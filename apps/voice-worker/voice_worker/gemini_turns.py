@@ -8,6 +8,13 @@ be non-empty for OBJECT type`, github.com/GreenArrow-7/Master-Suit/pull/248, 5 N
 shape on `generateContent`, discuss.ai.google.dev/t/56501), and the agent's words and the action it
 then calls stand as two model turns running, where the model wrote them as one.
 
+THE PREFIX. Google charges a tenth for the part of a request it has read before, and that part ends
+at the first difference (aistudio.google.com/docs/caching, read 19 Dec 2026). So what has been sent
+is not changed later, except where the caller heard less than was written. Gemini signs its answers,
+and Pipecat gives a signature to the first earlier answer whose words begin alike: a later answer's
+signature then lands on one cut short long before. Here it goes to the answer it came with, or to
+none.
+
 THE SECOND REQUEST. Most answers begin in about a second and one in ten takes much longer. When no
 word has come by `Plan.second_after_s` the same question is asked again beside the first, and
 whichever speaks first is the answer; the other is dropped before anything of it is read, so nothing
@@ -27,7 +34,11 @@ from google.genai.types import Content
 from loguru import logger
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.adapters.llm.services.gemini_adapter import GeminiLLMAdapter, GeminiLLMInvocationParams
-from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_context import (
+    LLMContext,
+    LLMContextMessage,
+    LLMSpecificMessage,
+)
 from pipecat.services.google.utils import close_stream
 from pipecat.utils.errors import ErrorCategory, classify_http_exception
 
@@ -39,6 +50,8 @@ _BUSY_WAIT_S: Final = 0.8
 #: that has asked much never saves up more than that.
 _SAVED_MOST: Final = 3.0
 _SAVED_AT_FIRST: Final = 1.0
+#: Beside a signature: which of the agent's turns it came with.
+_ANSWER: Final = "answer"
 #: For a dropped request to close its stream.
 _CLOSE_S: Final = 0.5
 
@@ -68,6 +81,49 @@ class GeminiTurns(GeminiLLMAdapter):
         )
         params["messages"] = one_model_turn(params["messages"])
         return params
+
+    def _from_universal_context_messages(
+        self,
+        universal_context_messages: list[LLMContextMessage],
+        *,
+        system_instruction: str | None = None,
+    ) -> GeminiLLMAdapter.ConvertedMessages:
+        return super()._from_universal_context_messages(
+            with_their_answers(universal_context_messages), system_instruction=system_instruction
+        )
+
+    def _apply_thought_signatures_to_messages(
+        self, thought_signature_dicts: list[dict[str, Any]], messages: list[Content]
+    ) -> None:
+        answers = [message for message in messages if message.role == "model"]
+        for signed in thought_signature_dicts:
+            if _ANSWER not in signed:
+                super()._apply_thought_signatures_to_messages([signed], messages)
+                continue
+            parts = answers[signed[_ANSWER]].parts
+            if parts and self._thought_signature_bookmark_matches_part(
+                signed["bookmark"], parts[-1]
+            ):
+                parts[-1].thought_signature = signed["signature"]
+
+
+def with_their_answers(messages: list[LLMContextMessage]) -> list[LLMContextMessage]:
+    """`messages` with each signature of spoken words told which of the agent's turns it came
+    with: the last one before it, since a reply is written in where it began (`ledger.sent`). One
+    with no turn before it is left out. An action's signature names its action and stays."""
+    told: list[LLMContextMessage] = []
+    answers = 0
+    for message in messages:
+        if isinstance(message, LLMSpecificMessage):
+            held = message.message
+            if isinstance(held, dict) and "text" in (held.get("bookmark") or {}):
+                if answers:
+                    told.append(LLMSpecificMessage(message.llm, {**held, _ANSWER: answers - 1}))
+                continue
+        elif message.get("role") == "assistant":
+            answers += 1
+        told.append(message)
+    return told
 
 
 def one_model_turn(messages: list[Content]) -> list[Content]:
@@ -327,4 +383,5 @@ __all__ = [
     "Plan",
     "has_begun",
     "one_model_turn",
+    "with_their_answers",
 ]

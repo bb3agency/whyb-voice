@@ -333,6 +333,14 @@ def told(text: str) -> Any:
     return {"role": "developer", "content": text}
 
 
+def _log_spent(asked: int, cached: int, answered: int, kind: str) -> None:
+    """One request's own counts. The report adds a call's up, and a sum does not say whether Google
+    missed a few requests whole or a little of each."""
+    logger.bind(
+        kind=kind, input_count=asked, cached_input_count=cached, output_count=answered
+    ).info("model_spent")
+
+
 class Thinking(GoogleLLMService):
     adapter_class = GeminiTurns
 
@@ -380,6 +388,7 @@ class Thinking(GoogleLLMService):
         await super().start_llm_usage_metrics(tokens)
 
     def _spent_on_the_second(self, asked: int, cached: int, answered: int) -> None:
+        _log_spent(asked, cached, answered, "second_model")
         spend = self._ledger.spend
         spend.second_model_input_tokens += asked
         spend.second_model_cached_tokens += cached
@@ -387,6 +396,7 @@ class Thinking(GoogleLLMService):
 
     def _spent(self, asked: int, cached: int, answered: int, *, side: bool = False) -> None:
         """`side`: asked outside Pipecat's request, so its usage metrics never saw it."""
+        _log_spent(asked, cached, answered, "side" if side else "reply")
         ledger = self._ledger
         for spend in (ledger.spend, ledger.side_spend) if side else (ledger.spend,):
             spend.input_tokens += asked
