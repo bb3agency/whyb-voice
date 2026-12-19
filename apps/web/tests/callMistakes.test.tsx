@@ -88,7 +88,7 @@ describe("the Training tab's mistakes on real calls", () => {
       ["needs_pip", "Needs Pip turned on to test a fix"],
       ["with_team", "Our team is looking at it"],
       ["agent_testing", "Testing a fix"],
-      ["agent_unseen", "Did not happen when we tried it again · watching calls"],
+      ["agent_unseen", "Not seen when retested · watching calls"],
       ["agent_watching", "Fixed on 2 Dec 2026 · watching calls"],
       ["agent_fixed", "Fixed itself · not seen in 8 calls"],
       ["fixed", "Gone · not seen in the last 8 calls"],
@@ -649,7 +649,7 @@ describe("Ops > Call mistakes", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain("Heard on 6 of 40 calls · 2 clients · last on 18 Dec 2026");
     expect(rows[0]!.textContent).toContain(
-      "Stopped 3 more times before callers heard it. Waiting for you since 18 Dec 2026. 1 agent waiting for you, 1 agent fixed, watching calls.",
+      "Stopped 3 more times before callers heard it. Waiting for you since 18 Dec 2026. 1 agent out of automatic tries, 1 agent fixed, watching calls.",
     );
     expect(rows[1]!.textContent).toContain("Came back");
     expect(rows[1]!.textContent).toContain("1 agent testing a fix.");
@@ -698,7 +698,7 @@ describe("Ops > Call mistakes", () => {
     );
     const item = await screen.findByRole("list", { name: "Mistakes waiting for you" });
     expect(item.textContent).toContain("Callers heard it on 6 calls · Varsha");
-    expect(item.textContent).toContain("Best rule so far, not proved");
+    expect(item.textContent).toContain("Best rule tried so far");
     expect(item.textContent).toContain("Mistake in 14 of 15 replays before, 9 of 15 with the rule");
     expect(item.textContent).toContain("The replay was not clearly better with it.");
     expect(item.textContent).toContain("A rule naming its own words. Calls showed the mistake again, so it was taken out.");

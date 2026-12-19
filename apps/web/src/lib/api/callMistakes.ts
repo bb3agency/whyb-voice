@@ -254,7 +254,7 @@ export function clientStateLine(
     case "agent_testing":
       return "Testing a fix";
     case "agent_unseen":
-      return "Did not happen when we tried it again · watching calls";
+      return "Not seen when retested · watching calls";
     case "agent_watching":
       return fixedOn ? `Fixed on ${fixedOn} · watching calls` : "Fixed · watching calls";
     case "agent_fixed":

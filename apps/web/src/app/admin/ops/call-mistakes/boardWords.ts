@@ -44,7 +44,7 @@ type CaseState = keyof typeof CASE_WORDS;
 
 /** Each state of an agent's case (`repair_cases.CaseState`), after the number of agents in it. */
 const CASE_WORDS = {
-  person: "waiting for you",
+  person: "out of automatic tries",
   script: "being fixed in the script",
   testing: "testing a fix",
   watching: "fixed, watching calls",

@@ -160,7 +160,7 @@ function AskRow({ ask }: { ask: RepairAsk }) {
               ? "Proposed rule for every client's agents"
               : proposal.proven
                 ? "Proposed rule"
-                : "Best rule so far, not proved"}
+                : "Best rule tried so far"}
           </p>
           <p className="mt-0.5 text-body text-ink [overflow-wrap:anywhere]">
             {proposal.rule ?? "It names the agent's own words, which stay on the client's account."}
@@ -193,7 +193,7 @@ function AskRow({ ask }: { ask: RepairAsk }) {
         {newest ? (
           <a
             href={viewAsHref(newest.client_slug, `/calls/${newest.call_id}`)}
-            className={TEXT_ACTION_SM}
+            className={`${TEXT_ACTION_SM} max-sm:-ml-2`}
             aria-label={`Open the newest call: ${ask.label}`}
           >
             Open the newest call
