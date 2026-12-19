@@ -17769,6 +17769,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/whatsapp/accounts/{account_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The latest messages WHYB Voice sent from this number */
+        get: operations["sent_history_v1_whatsapp_accounts__account_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/whatsapp/accounts/{account_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change the number's WhatsApp picture at Meta (JPG or PNG) */
+        post: operations["save_picture_v1_whatsapp_accounts__account_id__picture_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/whatsapp/accounts/{account_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How customers see this number on WhatsApp, read from Meta */
+        get: operations["read_profile_v1_whatsapp_accounts__account_id__profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the number's WhatsApp profile at Meta */
+        patch: operations["save_profile_v1_whatsapp_accounts__account_id__profile_patch"];
+        trace?: never;
+    };
     "/v1/whatsapp/connect": {
         parameters: {
             query?: never;
@@ -17780,6 +17832,23 @@ export interface paths {
         put?: never;
         /** Finish connecting WhatsApp: exchange Meta's code, register the number */
         post: operations["connect_v1_whatsapp_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/whatsapp/profile-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the WhatsApp profile form starts from: known details, categories, limits */
+        get: operations["profile_form_v1_whatsapp_profile_form_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -20469,6 +20538,11 @@ export interface components {
             statement: string;
             /** Voice Id */
             voice_id: string;
+        };
+        /** Body_save_picture_v1_whatsapp_accounts__account_id__picture_post */
+        Body_save_picture_v1_whatsapp_accounts__account_id__picture_post: {
+            /** File */
+            file: string;
         };
         /** Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post */
         Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post: {
@@ -36835,6 +36909,27 @@ export interface components {
             step: "hours" | "branches" | "services" | "faqs" | "staff" | "booking" | "contacts" | "languages";
         };
         /**
+         * ProfileDraft
+         * @description What the owner types before Meta's window opens: the profile, and the business name
+         *     Meta's window is filled in with (the display name itself is Meta's to review).
+         */
+        ProfileDraft: {
+            /** About */
+            about?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Business Name */
+            business_name?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Websites */
+            websites?: string[] | null;
+        };
+        /**
          * ProfileExamples
          * @description The examples inside the profile's empty fields; None shows no example.
          */
@@ -36859,6 +36954,24 @@ export interface components {
             staff_role?: string | null;
             /** Staff Spoken */
             staff_spoken?: string | null;
+        };
+        /**
+         * ProfileFields
+         * @description A change to the profile. A field left out stays as it is; an empty one is cleared.
+         */
+        ProfileFields: {
+            /** About */
+            about?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Websites */
+            websites?: string[] | null;
         };
         /**
          * ProfilePatch
@@ -46898,6 +47011,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Charged At */
+            last_charged_at: string | null;
             /** Last Delivered At */
             last_delivered_at: string | null;
             /** Last Event At */
@@ -46906,18 +47021,43 @@ export interface components {
             last_send_error: string | null;
             /** Last Send Error At */
             last_send_error_at: string | null;
+            messages: components["schemas"]["WhatsAppMessagesOut"];
             /** Messaging Limit */
             messaging_limit: string | null;
+            /** Name Decided At */
+            name_decided_at: string | null;
+            /** Name Rejection */
+            name_rejection: string | null;
             /** Name Status */
             name_status: string | null;
             /** Onboarding */
             onboarding: string;
+            /**
+             * Payment
+             * @enum {string}
+             */
+            payment: "unconfirmed" | "working" | "problem";
+            /** Payment Error At */
+            payment_error_at: string | null;
+            /** Profile Error */
+            profile_error: string | null;
+            /** Profile Waiting */
+            profile_waiting: boolean;
             /** Quality Rating */
             quality_rating: string | null;
             /** Registered */
             registered: boolean;
+            /** Removed In Meta */
+            removed_in_meta: boolean;
+            /** Send Block Code */
+            send_block_code: string | null;
             /** Setup Error */
             setup_error: string | null;
+            /**
+             * Signed In At
+             * Format: date-time
+             */
+            signed_in_at: string;
             /** Status */
             status: string;
             /** Templates Submitted */
@@ -46934,12 +47074,20 @@ export interface components {
             /** Webhooks Subscribed */
             webhooks_subscribed: boolean;
         };
+        /** WhatsAppCategoryOut */
+        WhatsAppCategoryOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
         /** WhatsAppConnectIn */
         WhatsAppConnectIn: {
             /** Business Id */
             business_id?: string | null;
             /** Code */
             code: string;
+            details?: components["schemas"]["ProfileDraft"] | null;
             /** Event */
             event: string;
             /** Phone Number Id */
@@ -46966,6 +47114,20 @@ export interface components {
             /** Received */
             received: number;
         };
+        /**
+         * WhatsAppMessagesOut
+         * @description WHYB Voice's ready-made messages in Meta's review. `total` 0 is not submitted yet.
+         */
+        WhatsAppMessagesOut: {
+            /** Approved */
+            approved: number;
+            /** Last Decided At */
+            last_decided_at: string | null;
+            /** Total */
+            total: number;
+            /** Waiting */
+            waiting: number;
+        };
         /** WhatsAppOptionsOut */
         WhatsAppOptionsOut: {
             /** Available */
@@ -46982,6 +47144,60 @@ export interface components {
             /** Accounts */
             accounts: components["schemas"]["WhatsAppAccountOut"][];
             setup: components["schemas"]["WhatsAppSetupOut"];
+        };
+        /**
+         * WhatsAppProfileFormOut
+         * @description What the profile form needs: what we already know, Meta's categories and its limits.
+         */
+        WhatsAppProfileFormOut: {
+            /** Categories */
+            categories: components["schemas"]["WhatsAppCategoryOut"][];
+            limits: components["schemas"]["WhatsAppProfileLimitsOut"];
+            suggested: components["schemas"]["ProfileDraft"];
+        };
+        /** WhatsAppProfileLimitsOut */
+        WhatsAppProfileLimitsOut: {
+            /** About */
+            about: number;
+            /** Address */
+            address: number;
+            /** Business Name */
+            business_name: number;
+            /** Description */
+            description: number;
+            /** Email */
+            email: number;
+            /** Website */
+            website: number;
+            /** Websites */
+            websites: number;
+        };
+        /**
+         * WhatsAppProfileOut
+         * @description The number's WhatsApp profile, read from Meta now. With `state` other than `ok` the
+         *     fields are unknown, not empty.
+         */
+        WhatsAppProfileOut: {
+            /** About */
+            about: string | null;
+            /** Address */
+            address: string | null;
+            /** Category */
+            category: string | null;
+            /** Description */
+            description: string | null;
+            /** Email */
+            email: string | null;
+            /** Picture Url */
+            picture_url: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "reconnect" | "unavailable";
+            waiting: components["schemas"]["ProfileFields"] | null;
+            /** Websites */
+            websites: string[];
         };
         /** WhatsAppSendIn */
         WhatsAppSendIn: {
@@ -47007,6 +47223,37 @@ export interface components {
              */
             status: "sent" | "blocked" | "failed";
         };
+        /** WhatsAppSentOut */
+        WhatsAppSentOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lead Id */
+            lead_id: string | null;
+            /** Name */
+            name: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "sent" | "not_sent" | "not_delivered";
+            /** Phone Last4 */
+            phone_last4: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "lead" | "call" | "team";
+            /** What */
+            what: string | null;
+        };
         /** WhatsAppSetupOut */
         WhatsAppSetupOut: {
             /** Available */
@@ -47027,6 +47274,7 @@ export interface components {
              * @enum {string}
              */
             choice: "new" | "business_app" | "grant_access" | "reconnect";
+            details?: components["schemas"]["ProfileDraft"] | null;
         };
         /** WhatsAppSignupOut */
         WhatsAppSignupOut: {
@@ -80508,6 +80756,138 @@ export interface operations {
             };
         };
     };
+    sent_history_v1_whatsapp_accounts__account_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppSentOut"][];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    save_picture_v1_whatsapp_accounts__account_id__picture_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_save_picture_v1_whatsapp_accounts__account_id__picture_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppProfileOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_profile_v1_whatsapp_accounts__account_id__profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppProfileOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    save_profile_v1_whatsapp_accounts__account_id__profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppProfileOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     connect_v1_whatsapp_connect_post: {
         parameters: {
             query?: never;
@@ -80528,6 +80908,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhatsAppConnectOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    profile_form_v1_whatsapp_profile_form_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppProfileFormOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

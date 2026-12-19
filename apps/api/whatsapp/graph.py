@@ -33,15 +33,40 @@ Wire facts, each read on Meta's own pages on 15 Oct 2026 (VERIFIED-VENDOR-DOCS, 
   (reference/whatsapp-business-phone-number/...); `messaging_limit_tier` "has been
   deprecated. Request the `whatsapp_business_manager_messaging_limit` field instead"
   (messaging-limits.md).
+* Number status: `status` `CONNECTED` is the one a number "must have ... in order to send and
+  receive messages via the API" (business-phone-numbers/phone-numbers.md, read 19 Dec 2026), so
+  such a number is already registered and is not registered again.
+* A number with two-step verification on is registered only with its own PIN, else error 133005;
+  `POST /<PHONE_NUMBER_ID> {"pin"}` sets a new one (business-phone-numbers/registration.md,
+  two-step-verification.md, read 19 Dec 2026).
+* `health_status` on the number lists every part a send goes through with its
+  `can_send_message` (`AVAILABLE`, `LIMITED`, `BLOCKED`) and, when blocked, `errors[].error_code`
+  (support/health-status.md, read 19 Dec 2026). Its overall word is not used: that page's own
+  example shows it `BLOCKED` for a calling problem while every part can send. The page does not
+  say that payment is among what it checks.
 * Templates: `POST /<WABA_ID>/message_templates` with `name`, `language`, `category`,
   `components` (positional `{{1}}` blanks with `example.body_text`); names are "lowercase
   alphanumeric characters and underscores"; review "can take up to 24 hours"
-  (templates/overview.md, templates/template-review.md).
+  (templates/overview.md, templates/template-review.md). A name already used in that language is
+  refused with subcode 2388024, and `GET /<WABA_ID>/message_templates?name=` finds it
+  (templates/template-management.md, reference/whatsapp-business-account/template-api, read
+  19 Dec 2026).
+* Business profile: `GET` and `POST /<PHONE_NUMBER_ID>/whatsapp_business_profile`
+  (reference/whatsapp-business-phone-number/whatsapp-business-profile-api, read 19 Dec 2026).
+  The reference's schema nests the fields under `data[0].business_profile` and its example does
+  not, so both are read.
+* Profile picture: the Resumable Upload API makes the `profile_picture_handle`. `POST
+  /<APP_ID>/uploads?file_name&file_length&file_type` answers `{"id": "upload:<session>"}`, then
+  `POST /upload:<session>` with the headers `Authorization: OAuth <token>` and `file_offset: 0`
+  and the raw bytes answers `{"h": "<handle>"}` (developers.facebook.com/docs/graph-api/guides/
+  upload, read 19 Dec 2026). The guide asks for a user access token; whether Meta takes the
+  client's business token there is UNKNOWN until a real account tries (OPERATIONS W-9).
 """
 
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -64,14 +89,30 @@ GRAPH_MAX_RESPONSE_BYTES: Final = 256 * 1024
 #: The phone number fields read after connecting and on every account refresh.
 PHONE_FIELDS: Final = (
     "display_phone_number,verified_name,quality_rating,name_status,"
-    "whatsapp_business_manager_messaging_limit"
+    "whatsapp_business_manager_messaging_limit,status,health_status"
 )
+TEMPLATE_FIELDS: Final = "id,name,language,status,components"
+PROFILE_FIELDS: Final = "about,address,description,email,profile_picture_url,websites,vertical"
+#: The session id Meta returns is spliced into the next path, so only its own characters pass.
+_UPLOAD_SESSION_RE: Final = re.compile(r"upload:[A-Za-z0-9+/=_.:~%?&-]{1,2048}")
+#: The most of Meta's own sentence about a refusal that is kept.
+USER_MESSAGE_MAX: Final = 300
 
 
 class GraphError(ProblemError):
-    """Meta refused or could not be reached. `meta_code` is Meta's numeric error code."""
+    """Meta refused or could not be reached. `meta_code` is Meta's numeric error code;
+    `user_message` is the sentence Meta writes to be shown to a person (`error_user_msg`),
+    which may quote what was sent and so is never logged."""
 
-    def __init__(self, step: str, *, status: int, meta_code: int | None) -> None:
+    def __init__(
+        self,
+        step: str,
+        *,
+        status: int,
+        meta_code: int | None,
+        user_message: str | None = None,
+        meta_subcode: int | None = None,
+    ) -> None:
         super().__init__(
             kind="dependency",
             code=f"whatsapp_{step}_failed",
@@ -82,6 +123,8 @@ class GraphError(ProblemError):
         self.step = step
         self.status = status
         self.meta_code = meta_code
+        self.meta_subcode = meta_subcode
+        self.user_message = user_message
 
     @property
     def token_dead(self) -> bool:
@@ -91,6 +134,10 @@ class GraphError(ProblemError):
 
 #: Meta's error code for an expired or invalidated access token.
 TOKEN_EXPIRED_CODE: Final = 190
+#: "Two-step verification PIN incorrect" (support/error-codes.md, read 19 Dec 2026).
+PIN_MISMATCH_CODE: Final = 133005
+#: "Content in This Language Already Exists".
+TEMPLATE_EXISTS_SUBCODE: Final = 2388024
 
 
 def token_refused(status: int, body: Any) -> bool:
@@ -113,12 +160,38 @@ class PhoneInfo:
     quality_rating: str | None
     name_status: str | None
     messaging_limit: str | None
+    #: Meta's connection status word for the number (`CONNECTED`, `PENDING`, …).
+    status: str | None = None
+    #: Whether `health_status` came back, and the error code of the first blocked part of the
+    #: client's own (its number, account or business).
+    health_read: bool = False
+    block_code: str | None = None
+
+
+def _error_int(body: Any, key: str) -> int | None:
+    error = body.get("error") if isinstance(body, dict) else None
+    code = error.get(key) if isinstance(error, dict) else None
+    return code if isinstance(code, int) and not isinstance(code, bool) else None
 
 
 def _meta_code(body: Any) -> int | None:
+    return _error_int(body, "code")
+
+
+def error_code(body: Any) -> int | None:
+    """Meta's numeric error code in an answer read outside `_call` (a send)."""
+    return _meta_code(body)
+
+
+def _user_message(body: Any) -> str | None:
     error = body.get("error") if isinstance(body, dict) else None
-    code = error.get("code") if isinstance(error, dict) else None
-    return code if isinstance(code, int) and not isinstance(code, bool) else None
+    words = error.get("error_user_msg") if isinstance(error, dict) else None
+    if not isinstance(words, str):
+        return None
+    return (
+        " ".join("".join(c if c.isprintable() else " " for c in words).split())[:USER_MESSAGE_MAX]
+        or None
+    )
 
 
 def _json(response: httpx.Response) -> Any:
@@ -136,14 +209,17 @@ async def _call(
     token: str | None = None,
     query: dict[str, str] | None = None,
     body: dict[str, Any] | None = None,
+    content: bytes | None = None,
+    extra_headers: dict[str, str] | None = None,
 ) -> Any:
     url = f"{GRAPH_BASE}{path}" + (f"?{urlencode(query)}" if query else "")
     headers = {"Authorization": f"Bearer {token}"} if token else {}
+    headers.update(extra_headers or {})
     try:
         async with egress_client(timeout=GRAPH_TIMEOUT_S, follow_redirects=False) as http:
             capped = await read_capped(
                 http,
-                http.build_request(method, url, headers=headers, json=body),
+                http.build_request(method, url, headers=headers, json=body, content=content),
                 max_bytes=GRAPH_MAX_RESPONSE_BYTES,
                 deadline_s=GRAPH_TIMEOUT_S,
             )
@@ -161,7 +237,13 @@ async def _call(
             "whatsapp_graph_refused",
             extra={"step": step, "status": response.status_code, "meta_code": code},
         )
-        raise GraphError(step, status=response.status_code, meta_code=code)
+        raise GraphError(
+            step,
+            status=response.status_code,
+            meta_code=code,
+            user_message=_user_message(parsed),
+            meta_subcode=_error_int(parsed, "error_subcode"),
+        )
     return parsed if parsed is not None else response.text
 
 
@@ -209,6 +291,15 @@ async def subscribe_app(*, waba_id: str, token: str) -> None:
     await _call("subscribe", "POST", f"/{waba_id}/subscribed_apps", token=token)
 
 
+async def unsubscribe_app(*, waba_id: str, token: str) -> None:
+    """Stop Meta sending us this account's events (subscribed-apps-api, read 19 Dec 2026)."""
+    await _call("unsubscribe", "DELETE", f"/{waba_id}/subscribed_apps", token=token)
+
+
+async def set_pin(*, phone_number_id: str, token: str, pin: str) -> None:
+    await _call("set_pin", "POST", f"/{phone_number_id}", token=token, body={"pin": pin})
+
+
 async def register_number(*, phone_number_id: str, token: str, pin: str) -> None:
     await _call(
         "register",
@@ -230,6 +321,25 @@ def _text(body: dict[str, Any], key: str) -> str | None:
     return None
 
 
+#: The parts of `health_status` that are the client's to fix. The APP is ours.
+_CLIENT_PARTS: Final = frozenset({"PHONE_NUMBER", "WABA", "BUSINESS"})
+
+
+def _blocked_by(health: Any) -> str | None:
+    entities = health.get("entities") if isinstance(health, dict) else None
+    for part in entities if isinstance(entities, list) else []:
+        if not isinstance(part, dict) or part.get("can_send_message") != "BLOCKED":
+            continue
+        if part.get("entity_type") not in _CLIENT_PARTS:
+            log.error("whatsapp_app_cannot_send", extra={"part": str(part.get("entity_type"))[:32]})
+            continue
+        errors = part.get("errors")
+        first = errors[0] if isinstance(errors, list) and errors else None
+        code = first.get("error_code") if isinstance(first, dict) else None
+        return str(code)[:16] if isinstance(code, int) else "unknown"
+    return None
+
+
 async def phone_info(*, phone_number_id: str, token: str) -> PhoneInfo:
     body = await _call(
         "phone_info", "GET", f"/{phone_number_id}", token=token, query={"fields": PHONE_FIELDS}
@@ -241,7 +351,69 @@ async def phone_info(*, phone_number_id: str, token: str) -> PhoneInfo:
         quality_rating=_text(data, "quality_rating"),
         name_status=_text(data, "name_status"),
         messaging_limit=_text(data, "whatsapp_business_manager_messaging_limit"),
+        status=_text(data, "status"),
+        health_read=isinstance(data.get("health_status"), dict),
+        block_code=_blocked_by(data.get("health_status")),
     )
+
+
+async def business_profile(*, phone_number_id: str, token: str) -> dict[str, Any]:
+    """The number's public WhatsApp profile, as Meta holds it."""
+    answer = await _call(
+        "profile_read",
+        "GET",
+        f"/{phone_number_id}/whatsapp_business_profile",
+        token=token,
+        query={"fields": PROFILE_FIELDS},
+    )
+    rows = answer.get("data") if isinstance(answer, dict) else None
+    first = rows[0] if isinstance(rows, list) and rows else None
+    if not isinstance(first, dict):
+        return {}
+    nested = first.get("business_profile")
+    return nested if isinstance(nested, dict) else first
+
+
+async def update_business_profile(
+    *, phone_number_id: str, token: str, fields: dict[str, Any]
+) -> None:
+    """Change only the fields given; the ones left out stay as Meta holds them."""
+    await _call(
+        "profile_save",
+        "POST",
+        f"/{phone_number_id}/whatsapp_business_profile",
+        token=token,
+        body={"messaging_product": "whatsapp", **fields},
+    )
+
+
+async def upload_picture(*, app_id: str, token: str, data: bytes, content_type: str) -> str:
+    """Upload one image and return the handle a business profile takes."""
+    session = await _call(
+        "picture_upload",
+        "POST",
+        f"/{app_id}/uploads",
+        token=token,
+        query={
+            "file_name": "profile.png" if content_type == "image/png" else "profile.jpg",
+            "file_length": str(len(data)),
+            "file_type": content_type,
+        },
+    )
+    session_id = session.get("id") if isinstance(session, dict) else None
+    if not isinstance(session_id, str) or not _UPLOAD_SESSION_RE.fullmatch(session_id):
+        raise GraphError("picture_upload", status=200, meta_code=None)
+    sent = await _call(
+        "picture_upload",
+        "POST",
+        f"/{session_id}",
+        content=data,
+        extra_headers={"Authorization": f"OAuth {token}", "file_offset": "0"},
+    )
+    handle = sent.get("h") if isinstance(sent, dict) else None
+    if not isinstance(handle, str) or not handle.strip() or len(handle) > 4096:
+        raise GraphError("picture_upload", status=200, meta_code=None)
+    return handle.strip()
 
 
 async def first_phone_number_id(*, waba_id: str, token: str) -> str | None:
@@ -287,6 +459,53 @@ async def create_template(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class HeldTemplate:
+    """A template Meta already holds under a name and language."""
+
+    template_id: str
+    status: str | None
+    body: str | None
+
+
+async def find_template(
+    *, waba_id: str, token: str, name: str, language: str
+) -> HeldTemplate | None:
+    answer = await _call(
+        "template_find",
+        "GET",
+        f"/{waba_id}/message_templates",
+        token=token,
+        query={"name": name, "fields": TEMPLATE_FIELDS},
+    )
+    rows = answer.get("data") if isinstance(answer, dict) else None
+    for row in rows if isinstance(rows, list) else []:
+        # Exact, because how loosely Meta matches `name` is not documented.
+        if (
+            not isinstance(row, dict)
+            or row.get("name") != name
+            or row.get("language") != language
+            or not str(row.get("id") or "").isdigit()
+        ):
+            continue
+        parts = row.get("components")
+        body = next(
+            (
+                part.get("text")
+                for part in (parts if isinstance(parts, list) else [])
+                if isinstance(part, dict) and part.get("type") == "BODY"
+            ),
+            None,
+        )
+        status = row.get("status")
+        return HeldTemplate(
+            template_id=str(row["id"]),
+            status=status if isinstance(status, str) else None,
+            body=body if isinstance(body, str) else None,
+        )
+    return None
+
+
 async def template_status(*, template_id: str, token: str) -> tuple[str | None, str | None]:
     """Read one template's review state: (Meta's status word, its rejected reason).
 
@@ -315,18 +534,28 @@ def dumps(value: Any) -> str:
 
 __all__ = [
     "GRAPH_BASE",
+    "PIN_MISMATCH_CODE",
+    "TEMPLATE_EXISTS_SUBCODE",
     "TOKEN_EXPIRED_CODE",
     "GraphError",
+    "HeldTemplate",
     "PhoneInfo",
     "TokenInfo",
+    "business_profile",
     "create_template",
     "dumps",
+    "error_code",
     "exchange_code",
+    "find_template",
     "first_phone_number_id",
     "phone_info",
     "register_number",
+    "set_pin",
     "subscribe_app",
     "template_status",
     "token_info",
     "token_refused",
+    "unsubscribe_app",
+    "update_business_profile",
+    "upload_picture",
 ]

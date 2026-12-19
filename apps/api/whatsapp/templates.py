@@ -343,6 +343,14 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
             examples=examples,
         )
     except graph.GraphError as exc:
+        if exc.meta_subcode == graph.TEMPLATE_EXISTS_SUBCODE:
+            held = await _held_by_meta(
+                waba_id=waba_id, token=token, name=str(row[0]), language=str(row[1]), ours=row[3]
+            )
+            if held is not None:
+                return await _adopt(
+                    session, template_id=template_id, tenant_id=UUID(str(row[5])), held=held
+                )
         if exc.token_dead:
             await token_health.mark_token_invalid(
                 session, account_id=UUID(str(row[6])), cause=exc.step
@@ -355,11 +363,65 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
             {"id": template_id, "code": f"meta_{exc.meta_code}" if exc.meta_code else exc.code},
         )
         return "submit_failed"
+    return await _with_meta(
+        session,
+        template_id=template_id,
+        tenant_id=UUID(str(row[5])),
+        meta_id=meta_id,
+        meta_status=meta_status,
+    )
+
+
+async def _held_by_meta(
+    *, waba_id: str, token: str, name: str, language: str, ours: str
+) -> graph.HeldTemplate | None:
+    """The template Meta already holds under this name, when it can stand for ours: a business
+    that connects again finds last time's templates still on its account, and Meta refuses to
+    create them twice. One whose blanks differ would be sent with the wrong values in them, so
+    it is left as a refusal."""
+    try:
+        held = await graph.find_template(waba_id=waba_id, token=token, name=name, language=language)
+    except graph.GraphError:
+        return None
+    if held is None or held.body is None or blanks(held.body) != blanks(ours):
+        return None
+    return held
+
+
+async def _adopt(
+    session: AsyncSession, *, template_id: UUID, tenant_id: UUID, held: graph.HeldTemplate
+) -> str:
+    # Meta's words are what will be sent, so they are what we show.
+    await session.execute(
+        text("UPDATE whatsapp_templates SET body = :b WHERE id = :id"),
+        {"id": template_id, "b": held.body},
+    )
+    return await _with_meta(
+        session,
+        template_id=template_id,
+        tenant_id=tenant_id,
+        meta_id=held.template_id,
+        meta_status=held.status,
+    )
+
+
+async def _with_meta(
+    session: AsyncSession,
+    *,
+    template_id: UUID,
+    tenant_id: UUID,
+    meta_id: str | None,
+    meta_status: str | None,
+) -> str:
+    """Record that Meta holds the template, and watch for its verdict when there is none yet."""
     status = map_meta_status(meta_status) or "pending"
     await session.execute(
         text(
-            "UPDATE whatsapp_templates SET status = :status, meta_status = :meta, "
-            "meta_template_id = :mid, submitted_at = now(), rejection_code = NULL, "
+            "UPDATE whatsapp_templates SET status = CAST(:status AS text), "
+            "meta_status = :meta, meta_template_id = :mid, submitted_at = now(), "
+            "rejection_code = NULL, "
+            # A verdict already given with the answer; the next one is later than it.
+            "decided_at = CASE WHEN CAST(:status AS text) = 'pending' THEN NULL ELSE now() END, "
             "updated_at = now() WHERE id = :id"
         ),
         {"id": template_id, "status": status, "meta": meta_status, "mid": meta_id},
@@ -370,7 +432,7 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
         await enqueue_outbox(
             session,
             job=TEMPLATE_CHECK_JOB,
-            payload={"tenant_id": str(row[5]), "template_id": str(template_id), "check": 0},
+            payload={"tenant_id": str(tenant_id), "template_id": str(template_id), "check": 0},
         )
     return status
 
@@ -469,12 +531,16 @@ class StatusUpdate:
     event: str
     reason: str | None
     new_category: str | None = None
+    #: When Meta decided (a webhook's own time); None for an answer read from Meta just now.
+    at: datetime | None = None
 
 
 async def apply_status_update(
     session: AsyncSession, *, account_id: UUID, update: StatusUpdate
 ) -> str | None:
-    """Record Meta's verdict on one template. Returns our new status, or None if unknown."""
+    """Record Meta's verdict on one template. Returns our status, or None for a template we
+    do not hold. A verdict older than the one recorded changes nothing: Meta's webhooks "can be
+    delayed or arrive out of order" (webhooks/overview.md, read 19 Dec 2026)."""
     ours = map_meta_status(update.event)
     params: dict[str, Any] = {
         "aid": account_id,
@@ -485,8 +551,18 @@ async def apply_status_update(
         "status": ours,
         "reason": (update.reason or "")[:128] or None,
         "cat": (update.new_category or "")[:32] or None,
-        "at": datetime.now(UTC),
+        "at": update.at or datetime.now(UTC),
     }
+    # `decided_at` is kept to the microsecond and a webhook's time is whole seconds, so a
+    # verdict of the same second is the newer one.
+    newer = (
+        "(CAST(:status AS text) IS NULL OR decided_at IS NULL "
+        "OR date_trunc('second', decided_at) <= CAST(:at AS timestamptz))"
+    )
+    mine = (
+        "account_id = :aid AND ((CAST(:mid AS text) IS NOT NULL "
+        "AND meta_template_id = CAST(:mid AS text)) OR (name = :name AND language = :lang))"
+    )
     result = await session.execute(
         text(
             "UPDATE whatsapp_templates SET "
@@ -501,14 +577,16 @@ async def apply_status_update(
             "ELSE CAST(:cat AS text) END, "
             "decided_at = CASE WHEN CAST(:status AS text) IS NULL THEN decided_at "
             "ELSE CAST(:at AS timestamptz) END, "
-            "updated_at = now() "
-            "WHERE account_id = :aid AND ((CAST(:mid AS text) IS NOT NULL "
-            "AND meta_template_id = CAST(:mid AS text)) "
-            "OR (name = :name AND language = :lang)) RETURNING status"
+            f"updated_at = now() WHERE {mine} AND {newer} RETURNING status"
         ),
         params,
     )
     row = result.first()
+    if row is None:
+        held = {key: params[key] for key in ("aid", "mid", "name", "lang")}
+        row = (
+            await session.execute(text(f"SELECT status FROM whatsapp_templates WHERE {mine}"), held)
+        ).first()
     return str(row[0]) if row is not None else None
 
 

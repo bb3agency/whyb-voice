@@ -16,8 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.actions import credentials as creds
 from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
-from apps.api.whatsapp import signup
+from apps.api.whatsapp import graph, profile, sends, signup
+from apps.api.whatsapp.webhooks import TOKEN_GONE
+
+log = get_logger(__name__)
 
 #: A client with more numbers than this is not a voice-agent SMB.
 MAX_ACCOUNTS_PER_TENANT: Final = 10
@@ -28,7 +32,8 @@ _COLUMNS: Final = (
     "registered, webhooks_subscribed, setup_error, templates_seeded_at, last_event_at, "
     "account_alert, account_alert_at, last_send_error, last_send_error_at, connected_at, "
     "disconnected_at, created_at, last_delivered_at, token_expires_at, token_checked_at, "
-    "token_invalid_at"
+    "token_invalid_at, profile_pending IS NOT NULL, profile_error, name_rejection, "
+    "name_decided_at, signed_in_at, last_charged_at, payment_error_at, send_block_code"
 )
 
 #: The owner's next step about the business token: nothing, reconnect before it expires, or
@@ -66,6 +71,25 @@ class Account:
     token_expires_at: datetime | None = None
     token_checked_at: datetime | None = None
     token_invalid_at: datetime | None = None
+    #: The owner's typed profile has not reached Meta yet.
+    profile_waiting: bool = False
+    profile_error: str | None = None
+    name_rejection: str | None = None
+    name_decided_at: datetime | None = None
+    signed_in_at: datetime | None = None
+    last_charged_at: datetime | None = None
+    payment_error_at: datetime | None = None
+    send_block_code: str | None = None
+
+    @property
+    def payment(self) -> sends.PaymentState:
+        return sends.payment_state(charged_at=self.last_charged_at, error_at=self.payment_error_at)
+
+    @property
+    def removed_in_meta(self) -> bool:
+        """The owner removed our app on Meta's side. A dead token alone does not say so, and a
+        Reconnect clears the token's refusal, so an old alert never outlives it."""
+        return self.token_invalid_at is not None and self.account_alert in TOKEN_GONE
 
     def token_state(self, *, now: datetime | None = None) -> TokenState:
         if self.token_invalid_at is not None:
@@ -108,6 +132,14 @@ def _account(row: Any) -> Account:
         token_expires_at=row[25],
         token_checked_at=row[26],
         token_invalid_at=row[27],
+        profile_waiting=bool(row[28]),
+        profile_error=row[29],
+        name_rejection=row[30],
+        name_decided_at=row[31],
+        signed_in_at=row[32],
+        last_charged_at=row[33],
+        payment_error_at=row[34],
+        send_block_code=row[35],
     )
 
 
@@ -135,6 +167,32 @@ async def get_account(session: AsyncSession, account_id: UUID) -> Account:
     if row is None:
         raise ProblemError.not_found("WhatsApp account")
     return _account(row)
+
+
+@dataclass(frozen=True, slots=True)
+class StandardMessages:
+    """How far WHYB Voice's ready-made messages are through Meta's review, for one account."""
+
+    total: int = 0
+    approved: int = 0
+    #: Written but not with Meta, or with Meta and undecided.
+    waiting: int = 0
+    last_decided_at: datetime | None = None
+
+
+async def standard_messages(session: AsyncSession) -> dict[UUID, StandardMessages]:
+    rows = (
+        await session.execute(
+            text(
+                "SELECT account_id, count(*), "
+                "count(*) FILTER (WHERE status = 'approved'), "
+                "count(*) FILTER (WHERE status IN ('draft', 'pending')), max(decided_at) "
+                "FROM whatsapp_templates WHERE origin = 'whyb' AND status <> 'deleted' "
+                "GROUP BY account_id"
+            )
+        )
+    ).all()
+    return {UUID(str(r[0])): StandardMessages(int(r[1]), int(r[2]), int(r[3]), r[4]) for r in rows}
 
 
 async def account_token(session: AsyncSession, *, tenant_id: UUID, account: Account) -> str:
@@ -185,20 +243,40 @@ async def finish_setup(
         await signup.queue_templates(
             session, account_id=account.id, tenant_id=tenant_id, again=True
         )
+    if outcome.status == "connected" and account.profile_waiting:
+        await profile.apply_pending(session, account_id=account.id, token=token)
     return outcome
 
 
-async def disconnect(session: AsyncSession, *, account_id: UUID) -> Account:
-    """Stop using the account: the token is deleted here, the row kept as history.
+async def _stop_events(session: AsyncSession, *, tenant_id: UUID, account: Account) -> None:
+    """Ask Meta to stop sending us this account's events, while we still hold the key to ask
+    with. Not being able to ask never keeps a client connected: an event for an account nobody
+    has live is dropped (`workers/whatsapp_meta._resolve`)."""
+    try:
+        token = await account_token(session, tenant_id=tenant_id, account=account)
+        await graph.unsubscribe_app(waba_id=account.waba_id, token=token)
+    except ProblemError as exc:
+        log.warning(
+            "whatsapp_events_not_stopped",
+            extra={"account_id": str(account.id), "code": exc.code},
+        )
+
+
+async def disconnect(session: AsyncSession, *, tenant_id: UUID, account_id: UUID) -> Account:
+    """Stop using the account: Meta is asked to stop sending us its events, the token is
+    deleted here, and the row is kept as history.
 
     Meta keeps our app's access until the owner removes it in Meta Business settings
     (embedded-signup/app-only-install.md describes the owner's side); the screen says so.
     """
     account = await get_account(session, account_id)
+    if account.status != "disconnected":
+        await _stop_events(session, tenant_id=tenant_id, account=account)
     await session.execute(
         text(
             "UPDATE whatsapp_accounts SET status = 'disconnected', disconnected_at = now(), "
-            "credential_id = NULL, updated_at = now() WHERE id = :id AND status <> 'disconnected'"
+            "credential_id = NULL, profile_pending = NULL, updated_at = now() "
+            "WHERE id = :id AND status <> 'disconnected'"
         ),
         {"id": account_id},
     )
@@ -210,10 +288,12 @@ async def disconnect(session: AsyncSession, *, account_id: UUID) -> Account:
 __all__ = [
     "MAX_ACCOUNTS_PER_TENANT",
     "Account",
+    "StandardMessages",
     "TokenState",
     "account_token",
     "disconnect",
     "finish_setup",
     "get_account",
     "list_accounts",
+    "standard_messages",
 ]

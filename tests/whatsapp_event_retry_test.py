@@ -40,8 +40,8 @@ async def _status(row_id: UUID) -> str:
 def failing(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     state: dict[str, Any] = {"fails": 1, "alarms": []}
 
-    async def _resolve(_waba: str) -> tuple[UUID, UUID]:
-        return uuid.uuid4(), uuid.uuid4()
+    async def _resolve(_waba: str) -> tuple[UUID, UUID, None]:
+        return uuid.uuid4(), uuid.uuid4(), None
 
     async def _apply(*_a: Any) -> str:
         if state["fails"]:

@@ -311,9 +311,9 @@ def _stub_whatsapp(monkeypatch: pytest.MonkeyPatch) -> tuple[uuid.UUID, list[Any
     async def _token(*_a: Any, **_k: Any) -> str:
         return "token"
 
-    async def _send(request: Any) -> tuple[int, str | None]:
+    async def _send(request: Any) -> swipe._Answer:
         sent.append(request)
-        return 200, "wamid.stub"
+        return swipe._Answer(200, "wamid.stub")
 
     async def _allowed(*_a: Any, **_k: Any) -> DispatchDecision:
         return DispatchDecision(allowed=True)

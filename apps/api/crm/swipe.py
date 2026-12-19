@@ -25,7 +25,7 @@ What this module adds:
 from __future__ import annotations
 
 from datetime import UTC, datetime, time, timedelta
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, NamedTuple
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -50,7 +50,7 @@ from apps.api.crm.models import CallFollowUpState
 from apps.api.crm.service import lead_phone
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
-from apps.api.whatsapp import accounts, templates
+from apps.api.whatsapp import accounts, graph, sends, templates
 from apps.api.whatsapp.webhooks import message_ref
 
 log = get_logger(__name__)
@@ -579,6 +579,10 @@ UNANSWERED_RULE: Final = "whatsapp_unanswered"
 _UNANSWERED_REASON: Final = "WhatsApp did not answer. Check the chat before sending it again."
 
 
+_PAYMENT_REASON: Final = (
+    "Meta could not take payment for this message. Open Integrations to fix the card in Meta."
+)
+
 #: The longest message id we keep. Meta's ids are `wamid.` plus base64, well under this.
 _MESSAGE_ID_MAX: Final = 256
 
@@ -601,12 +605,18 @@ def _message_id(response: Any) -> str | None:
     return None
 
 
-async def _send(request: Any) -> tuple[int, str | None] | None:
-    """Put the Graph request on the wire through the egress guard; the HTTP status and
-    Meta's message id, or None when no answer came back (connect failure, timeout, the send
-    deadline). Answered rather than raised: a raise here was a 500 on the leads screen with
-    nothing on the timeline, and a Follow-up step that failed its idempotency claim and
-    could send twice on retry."""
+class _Answer(NamedTuple):
+    status_code: int
+    message_id: str | None
+    #: Meta's error body when it refused, None otherwise.
+    refusal: Any = None
+
+
+async def _send(request: Any) -> _Answer | None:
+    """Put the Graph request on the wire through the egress guard; what Meta answered, or None
+    when no answer came back (connect failure, timeout, the send deadline). Answered rather
+    than raised: a raise here was a 500 on the leads screen with nothing on the timeline, and
+    a Follow-up step that failed its idempotency claim and could send twice on retry."""
     import httpx
 
     from apps.api.actions.execution import send_prepared
@@ -618,8 +628,12 @@ async def _send(request: Any) -> tuple[int, str | None] | None:
     except (httpx.HTTPError, TimeoutError) as exc:
         log.warning("lead_whatsapp_follow_up_unanswered", extra={"error": type(exc).__name__})
         return None
-    ok = 200 <= response.status_code < 300
-    return response.status_code, _message_id(response) if ok else None
+    if 200 <= response.status_code < 300:
+        return _Answer(response.status_code, _message_id(response))
+    try:
+        return _Answer(response.status_code, None, response.json())
+    except ValueError:
+        return _Answer(response.status_code, None)
 
 
 async def send_whatsapp_follow_up(
@@ -682,9 +696,13 @@ async def send_whatsapp_follow_up(
             chosen.name,
             None,
         )
-    status_code, message_id = answer
+    status_code, message_id, refusal = answer
     if 200 <= status_code < 300:
         return WhatsAppSendOut(status="sent"), chosen.name, message_id
+    if account.credential_id is not None:
+        await sends.note_refusal(
+            session, credential_id=account.credential_id, status=status_code, body=refusal
+        )
     log.warning(
         "lead_whatsapp_follow_up_failed",
         extra={"tenant_id": str(tenant_id), "lead_id": str(lead_id), "status_code": status_code},
@@ -693,7 +711,9 @@ async def send_whatsapp_follow_up(
         WhatsAppSendOut(
             status="failed",
             rule=f"whatsapp_http_{status_code}",
-            reason="WhatsApp did not accept the message. Try again in a minute.",
+            reason=_PAYMENT_REASON
+            if graph.error_code(refusal) == sends.PAYMENT_ERROR_CODE
+            else "WhatsApp did not accept the message. Try again in a minute.",
         ),
         chosen.name,
         None,

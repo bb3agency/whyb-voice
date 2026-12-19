@@ -372,6 +372,9 @@ RULES: tuple[Rule, ...] = (
     Rule("/v1/whatsapp/connect", "costly", _m("POST")),
     Rule("/v1/whatsapp/accounts/*/finish", "costly", _m("POST")),
     Rule("/v1/whatsapp/templates", "costly", _m("POST")),
+    # D-1148: each is a read or a write at Meta; the picture is two uploads and a save.
+    Rule("/v1/whatsapp/accounts/*/profile", "costly", _m("PATCH")),
+    Rule("/v1/whatsapp/accounts/*/picture", "costly", _m("POST")),
     # The forwarding test (D-746): real calls we pay for, also capped per client per day.
     Rule("/v1/forwarding/lines/*/tests", "costly", _m("POST")),
     # The in-app copilot (`apps/api/copilot/`). `costly` for the reason that profile names

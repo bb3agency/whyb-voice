@@ -8087,6 +8087,20 @@
         "title": "Body_record_hosted_clone_consent_v1_ops_voices_hosted_clone_consent_post",
         "type": "object"
       },
+      "Body_save_picture_v1_whatsapp_accounts__account_id__picture_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_save_picture_v1_whatsapp_accounts__account_id__picture_post",
+        "type": "object"
+      },
       "Body_send_complaint_proof_v1_admin_call_complaints__complaint_id__proof_post": {
         "properties": {
           "file": {
@@ -54440,6 +54454,102 @@
         "title": "ProfileBlockerOut",
         "type": "object"
       },
+      "ProfileDraft": {
+        "additionalProperties": false,
+        "description": "What the owner types before Meta's window opens: the profile, and the business name\nMeta's window is filled in with (the display name itself is Meta's to review).",
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "maxLength": 139,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "business_name": {
+            "anyOf": [
+              {
+                "maxLength": 75,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Name"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "websites": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                "maxItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Websites"
+          }
+        },
+        "title": "ProfileDraft",
+        "type": "object"
+      },
       "ProfileExamples": {
         "additionalProperties": false,
         "description": "The examples inside the profile's empty fields; None shows no example.",
@@ -54556,6 +54666,90 @@
           }
         },
         "title": "ProfileExamples",
+        "type": "object"
+      },
+      "ProfileFields": {
+        "additionalProperties": false,
+        "description": "A change to the profile. A field left out stays as it is; an empty one is cleared.",
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "maxLength": 139,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "websites": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                "maxItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Websites"
+          }
+        },
+        "title": "ProfileFields",
         "type": "object"
       },
       "ProfilePatch": {
@@ -81581,6 +81775,18 @@
             "title": "Id",
             "type": "string"
           },
+          "last_charged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Charged At"
+          },
           "last_delivered_at": {
             "anyOf": [
               {
@@ -81628,6 +81834,9 @@
             ],
             "title": "Last Send Error At"
           },
+          "messages": {
+            "$ref": "#/components/schemas/WhatsAppMessagesOut"
+          },
           "messaging_limit": {
             "anyOf": [
               {
@@ -81638,6 +81847,29 @@
               }
             ],
             "title": "Messaging Limit"
+          },
+          "name_decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Decided At"
+          },
+          "name_rejection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Rejection"
           },
           "name_status": {
             "anyOf": [
@@ -81654,6 +81886,42 @@
             "title": "Onboarding",
             "type": "string"
           },
+          "payment": {
+            "enum": [
+              "unconfirmed",
+              "working",
+              "problem"
+            ],
+            "title": "Payment",
+            "type": "string"
+          },
+          "payment_error_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Error At"
+          },
+          "profile_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Error"
+          },
+          "profile_waiting": {
+            "title": "Profile Waiting",
+            "type": "boolean"
+          },
           "quality_rating": {
             "anyOf": [
               {
@@ -81669,6 +81937,21 @@
             "title": "Registered",
             "type": "boolean"
           },
+          "removed_in_meta": {
+            "title": "Removed In Meta",
+            "type": "boolean"
+          },
+          "send_block_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Block Code"
+          },
           "setup_error": {
             "anyOf": [
               {
@@ -81679,6 +81962,11 @@
               }
             ],
             "title": "Setup Error"
+          },
+          "signed_in_at": {
+            "format": "date-time",
+            "title": "Signed In At",
+            "type": "string"
           },
           "status": {
             "title": "Status",
@@ -81728,6 +82016,17 @@
         "required": [
           "id",
           "status",
+          "signed_in_at",
+          "payment",
+          "payment_error_at",
+          "last_charged_at",
+          "send_block_code",
+          "removed_in_meta",
+          "name_rejection",
+          "name_decided_at",
+          "messages",
+          "profile_waiting",
+          "profile_error",
           "onboarding",
           "display_phone_number",
           "verified_name",
@@ -81751,6 +82050,25 @@
         "title": "WhatsAppAccountOut",
         "type": "object"
       },
+      "WhatsAppCategoryOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "WhatsAppCategoryOut",
+        "type": "object"
+      },
       "WhatsAppConnectIn": {
         "additionalProperties": false,
         "properties": {
@@ -81772,6 +82090,16 @@
             "minLength": 1,
             "title": "Code",
             "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "event": {
             "maxLength": 64,
@@ -81876,6 +82204,44 @@
         "title": "WhatsAppHookAckOut",
         "type": "object"
       },
+      "WhatsAppMessagesOut": {
+        "additionalProperties": false,
+        "description": "WHYB Voice's ready-made messages in Meta's review. `total` 0 is not submitted yet.",
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "last_decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Decided At"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "approved",
+          "waiting",
+          "last_decided_at"
+        ],
+        "title": "WhatsAppMessagesOut",
+        "type": "object"
+      },
       "WhatsAppOptionsOut": {
         "additionalProperties": false,
         "properties": {
@@ -81941,6 +82307,187 @@
           "accounts"
         ],
         "title": "WhatsAppOverviewOut",
+        "type": "object"
+      },
+      "WhatsAppProfileFormOut": {
+        "additionalProperties": false,
+        "description": "What the profile form needs: what we already know, Meta's categories and its limits.",
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/WhatsAppCategoryOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/WhatsAppProfileLimitsOut"
+          },
+          "suggested": {
+            "$ref": "#/components/schemas/ProfileDraft"
+          }
+        },
+        "required": [
+          "suggested",
+          "categories",
+          "limits"
+        ],
+        "title": "WhatsAppProfileFormOut",
+        "type": "object"
+      },
+      "WhatsAppProfileLimitsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "title": "About",
+            "type": "integer"
+          },
+          "address": {
+            "title": "Address",
+            "type": "integer"
+          },
+          "business_name": {
+            "title": "Business Name",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "integer"
+          },
+          "email": {
+            "title": "Email",
+            "type": "integer"
+          },
+          "website": {
+            "title": "Website",
+            "type": "integer"
+          },
+          "websites": {
+            "title": "Websites",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "business_name",
+          "about",
+          "description",
+          "email",
+          "address",
+          "website",
+          "websites"
+        ],
+        "title": "WhatsAppProfileLimitsOut",
+        "type": "object"
+      },
+      "WhatsAppProfileOut": {
+        "additionalProperties": false,
+        "description": "The number's WhatsApp profile, read from Meta now. With `state` other than `ok` the\nfields are unknown, not empty.",
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Url"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "reconnect",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "websites": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Websites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "category",
+          "about",
+          "description",
+          "email",
+          "address",
+          "websites",
+          "picture_url",
+          "waiting"
+        ],
+        "title": "WhatsAppProfileOut",
         "type": "object"
       },
       "WhatsAppSendIn": {
@@ -82019,6 +82566,96 @@
         "title": "WhatsAppSendOut",
         "type": "object"
       },
+      "WhatsAppSentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "outcome": {
+            "enum": [
+              "sent",
+              "not_sent",
+              "not_delivered"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "phone_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Last4"
+          },
+          "source": {
+            "enum": [
+              "lead",
+              "call",
+              "team"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "what": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "What"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "source",
+          "outcome",
+          "what",
+          "name",
+          "phone_last4",
+          "lead_id"
+        ],
+        "title": "WhatsAppSentOut",
+        "type": "object"
+      },
       "WhatsAppSetupOut": {
         "additionalProperties": false,
         "properties": {
@@ -82072,6 +82709,16 @@
             ],
             "title": "Choice",
             "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -131003,6 +131650,188 @@
         "x-whyb-permission": "org:manage"
       }
     },
+    "/v1/whatsapp/accounts/{account_id}/history": {
+      "get": {
+        "operationId": "sent_history_v1_whatsapp_accounts__account_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WhatsAppSentOut"
+                  },
+                  "title": "Response Sent History V1 Whatsapp Accounts  Account Id  History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The latest messages WHYB Voice sent from this number",
+        "tags": [
+          "whatsapp"
+        ],
+        "x-whyb-permission": "org:read"
+      }
+    },
+    "/v1/whatsapp/accounts/{account_id}/picture": {
+      "post": {
+        "operationId": "save_picture_v1_whatsapp_accounts__account_id__picture_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_save_picture_v1_whatsapp_accounts__account_id__picture_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Change the number's WhatsApp picture at Meta (JPG or PNG)",
+        "tags": [
+          "whatsapp"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/whatsapp/accounts/{account_id}/profile": {
+      "get": {
+        "operationId": "read_profile_v1_whatsapp_accounts__account_id__profile_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "How customers see this number on WhatsApp, read from Meta",
+        "tags": [
+          "whatsapp"
+        ],
+        "x-whyb-permission": "org:read"
+      },
+      "patch": {
+        "operationId": "save_profile_v1_whatsapp_accounts__account_id__profile_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Change the number's WhatsApp profile at Meta",
+        "tags": [
+          "whatsapp"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
     "/v1/whatsapp/connect": {
       "post": {
         "operationId": "connect_v1_whatsapp_connect_post",
@@ -131039,6 +131868,34 @@
           "whatsapp"
         ],
         "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/whatsapp/profile-form": {
+      "get": {
+        "operationId": "profile_form_v1_whatsapp_profile_form_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppProfileFormOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What the WhatsApp profile form starts from: known details, categories, limits",
+        "tags": [
+          "whatsapp"
+        ],
+        "x-whyb-permission": "org:read"
       }
     },
     "/v1/whatsapp/signup": {

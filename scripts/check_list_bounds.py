@@ -661,6 +661,25 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         )
         for key in ("GET /v1/whatsapp/templates", "POST /v1/whatsapp/templates")
     },
+    "GET /v1/whatsapp/accounts/{account_id}/history": BoundedByConstruction(
+        by="read with `LIMIT` `whatsapp/history.HISTORY_LIMIT`, in each arm and over them all."
+    ),
+    "GET /v1/whatsapp/profile-form": BoundedByConstruction(
+        by=(
+            "`whatsapp/profile.CATEGORIES`, a fixed table of Meta's; the suggested websites are "
+            "at most `profile.WEBSITES_MAX`."
+        )
+    ),
+    **{
+        key: BoundedByConstruction(
+            by="a profile's websites are cut to `whatsapp/profile.WEBSITES_MAX`, Meta's own limit."
+        )
+        for key in (
+            "GET /v1/whatsapp/accounts/{account_id}/profile",
+            "PATCH /v1/whatsapp/accounts/{account_id}/profile",
+            "POST /v1/whatsapp/accounts/{account_id}/picture",
+        )
+    },
     "GET /v1/admin/whatsapp": BoundedByConstruction(
         by=(
             "the clients listed are cut to `whatsapp/admin_routes.MAX_CLIENTS` (the most "

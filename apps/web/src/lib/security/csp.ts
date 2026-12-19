@@ -118,6 +118,9 @@ const RAZORPAY_CONNECT_ORIGINS = [
   "https://lumberjack-metrics.razorpay.com",
 ];
 const RAZORPAY_IMAGE_ORIGIN = "https://cdn.razorpay.com";
+/** Where a WhatsApp business profile's picture is served from: the host in Meta's own example of
+ *  `profile_picture_url` (whatsapp/business-profiles.md, read 19 Dec 2026). */
+const WHATSAPP_PICTURE_ORIGIN = "https://pps.whatsapp.net";
 /**
  * Google's file picker (D-703), admitted by PATH rather than by origin (D-734).
  *
@@ -264,7 +267,7 @@ export function buildContentSecurityPolicy(
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'${evalSource} ${RAZORPAY_CHECKOUT_ORIGIN} ${GOOGLE_PICKER_SCRIPT_SOURCES.join(" ")} ${FACEBOOK_SDK_SCRIPT_SOURCES.join(" ")}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: ${RAZORPAY_IMAGE_ORIGIN} ${FACEBOOK_ORIGINS[0]}`,
+    `img-src 'self' data: blob: ${RAZORPAY_IMAGE_ORIGIN} ${FACEBOOK_ORIGINS[0]} ${WHATSAPP_PICTURE_ORIGIN}`,
     "font-src 'self'",
     // pdf.js reads an attached PDF's text in a worker the bundler serves from our own origin
     // (`lib/copilot/pdfText.ts`, D-781). Without this, `worker-src` falls back to

@@ -61,10 +61,39 @@ SUBSCRIBE_TO: Final = (
     SECURITY,
 )
 
-#: The kinds whose `detail` names one message, which is what makes two of them differ.
-_HAS_MESSAGE_ID: Final = frozenset({"reply", "send_failed"})
+#: The kinds read from a `messages` change, which carry that message's own time.
+_FROM_MESSAGES: Final = frozenset({"reply", "send_failed", "delivered"})
+#: `pricing.type` of a status whose message Meta bills (webhooks/reference/messages/status.md,
+#: read 19 Dec 2026). The other types are free ones.
+BILLABLE_PRICING: Final = "regular"
 #: Message statuses that prove a message reached the person. `sent` only means Meta took it.
 DELIVERED_STATUSES: Final = frozenset({"delivered", "read"})
+
+#: Account-level codes (`_account_code`) that mean sending is stopped or at risk.
+#: `DISABLED_UPDATE` and `ACCOUNT_RESTRICTION` stand for a delivery that named no ban state
+#: or restriction, read the cautious way.
+ACCOUNT_STOPPING: Final = frozenset(
+    {
+        "PARTNER_REMOVED",
+        "PARTNER_APP_UNINSTALLED",
+        "DISABLED_UPDATE",
+        "DISABLE",
+        "SCHEDULE_FOR_DISABLE",
+        "ACCOUNT_VIOLATION",
+        "ACCOUNT_RESTRICTION",
+        "RESTRICTED_BIZ_INITIATED_MESSAGING",
+        "RESTRICTED_CUSTOMER_INITIATED_MESSAGING",
+        "ACCOUNT_DELETED",
+        "ACCOUNT_OFFBOARDED",
+        "BUSINESS_VERIFICATION_REJECTED",
+        "ACCOUNT_REVIEW_REJECTED",
+    }
+)
+#: The client took our app's access away in Meta Business settings: the token is dead.
+TOKEN_GONE: Final = frozenset({"PARTNER_REMOVED", "PARTNER_APP_UNINSTALLED"})
+#: Meta lifted what stopped the account. It returns to `connected` unless a set-up step or
+#: the token still needs the owner.
+ACCOUNT_RESTORED: Final = frozenset({"REINSTATE", "ACCOUNT_RECONNECTED", "ACCOUNT_REVIEW_APPROVED"})
 
 
 def _account_code(event: str | None, value: dict[str, Any]) -> str | None:
@@ -94,13 +123,16 @@ class WabaEvent:
     change: str
     code: str | None = None
     detail: dict[str, str] = field(default_factory=dict)
-    #: When Meta says it happened (the entry's `time`), for an event with no message id of its
-    #: own: a template paused, reinstated and paused again is three events, not two.
+    #: When Meta says it happened, in seconds: a message's own `timestamp`, else the entry's
+    #: `time`. It also tells two events apart that have no message id of their own: a template
+    #: paused, reinstated and paused again is three events, not two.
     at: str | None = None
 
     def key(self) -> str:
-        """The dedupe key: the same event redelivered hashes the same."""
-        return hashlib.sha256(graph.dumps(asdict(self)).encode()).hexdigest()
+        """The dedupe key: the same event redelivered hashes the same. One that names its
+        message is that message's, whenever it is told."""
+        told = replace(self, at=None) if self.detail.get("message_ref") else self
+        return hashlib.sha256(graph.dumps(asdict(told)).encode()).hexdigest()
 
     def payload(self) -> dict[str, Any]:
         return asdict(self)
@@ -115,6 +147,18 @@ def _s(value: Any, limit: int = 128) -> str | None:
         cleaned = "".join(ch for ch in value.strip() if ch.isprintable())
         return cleaned[:limit] or None
     return None
+
+
+#: Meta's `phone_number_name_update` decisions in the words of the number's own `name_status`,
+#: so the screen reads one vocabulary: a name the webhook calls REJECTED is DECLINED on the
+#: number (display-names.md, webhooks/reference/phone_number_name_update.md and
+#: business-phone-numbers/phone-numbers.md, read 19 Dec 2026).
+NAME_DECISIONS: Final[dict[str, str]] = {
+    "APPROVED": "APPROVED",
+    "REJECTED": "DECLINED",
+    "PENDING": "PENDING_REVIEW",
+    "DEFERRED": "PENDING_REVIEW",
+}
 
 
 def _id(value: Any) -> str | None:
@@ -211,8 +255,17 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
         kind = _s(info.get("alert_type"), 64) if isinstance(info, dict) else None
         return [WabaEvent(waba_id, "account", name, kind or _s(value.get("alert_type"), 64))]
     if name in ACCOUNT_FIELDS:
+        # Which app was removed, so another provider's removal is not read as ours.
+        info = value.get("waba_info")
+        app_id = _id(info.get("partner_app_id")) if isinstance(info, dict) else None
         return [
-            WabaEvent(waba_id, "account", name, _account_code(_s(value.get("event"), 64), value))
+            WabaEvent(
+                waba_id,
+                "account",
+                name,
+                _account_code(_s(value.get("event"), 64), value),
+                _detail(partner_app_id=app_id),
+            )
         ]
     if name == CAPABILITY:
         # A limit that moved, in either direction; a string tier or a bare number (webhooks/
@@ -242,9 +295,23 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
             )
         ]
     if name == PHONE_NAME:
-        return [WabaEvent(waba_id, "phone_name", name, _s(value.get("decision"), 32))]
+        return [
+            WabaEvent(
+                waba_id,
+                "phone_name",
+                name,
+                _s(value.get("decision"), 32),
+                _detail(
+                    reason=_s(value.get("rejection_reason"), 48),
+                    number=_id(value.get("display_phone_number")),
+                ),
+            )
+        ]
     if name == MESSAGES:
         events: list[WabaEvent] = []
+        # An account may hold numbers we do not send from; the worker leaves those alone.
+        metadata = value.get("metadata")
+        number_id = _id(metadata.get("phone_number_id")) if isinstance(metadata, dict) else None
         # A message a person sent to the client's number (D-940): only that it arrived and
         # from which number, so their Follow-up runs can stop. Its text is never read, and
         # its id travels only as `message_ref`: the raw `wamid.` holds the number in clear
@@ -264,15 +331,29 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                     _detail(
                         from_e164=f"+{sender}",
                         message_ref=message_ref(reply_id) if reply_id else None,
+                        number_id=number_id,
                     ),
+                    _s(message.get("timestamp"), 32),
                 )
             )
         statuses = value.get("statuses")
         for status in statuses if isinstance(statuses, list) else []:
             word = _s(status.get("status"), 16) if isinstance(status, dict) else None
             if word in DELIVERED_STATUSES:
-                # Only that a message from the number reached someone: no id, no recipient.
-                events.append(WabaEvent(waba_id, "delivered", name, word))
+                # Only that a message from the number reached someone, and whether Meta bills
+                # it: no id, no recipient.
+                pricing = status.get("pricing")
+                billed = isinstance(pricing, dict) and pricing.get("type") == BILLABLE_PRICING
+                events.append(
+                    WabaEvent(
+                        waba_id,
+                        "delivered",
+                        name,
+                        word,
+                        _detail(number_id=number_id, billed="yes" if billed else None),
+                        _s(status.get("timestamp"), 32),
+                    )
+                )
                 continue
             if not isinstance(status, dict) or word != "failed":
                 continue
@@ -286,11 +367,24 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                     "send_failed",
                     name,
                     code,
-                    _detail(message_ref=message_ref(failed) if failed else None),
+                    _detail(
+                        message_ref=message_ref(failed) if failed else None, number_id=number_id
+                    ),
+                    _s(status.get("timestamp"), 32),
                 )
             )
         return events
     return []
+
+
+def _waba_of(entry_id: str | None, name: str, value: dict[str, Any]) -> str | None:
+    """The account a change is about. A `PARTNER_*` `account_update` is addressed to OUR
+    business portfolio and names the client's account inside `waba_info`
+    (webhooks/reference/account_update.md, the "Partner app uninstalled" and "Partner removed"
+    examples, read 19 Dec 2026); read off the entry, a client removing us matched nobody."""
+    info = value.get("waba_info") if name == "account_update" else None
+    named = _id(info.get("waba_id")) if isinstance(info, dict) else None
+    return named or entry_id
 
 
 def extract_events(payload: Any) -> list[WabaEvent]:
@@ -303,19 +397,22 @@ def extract_events(payload: Any) -> list[WabaEvent]:
     for entry in entries if isinstance(entries, list) else []:
         if not isinstance(entry, dict):
             continue
-        waba_id = _id(entry.get("id"))
+        entry_id = _id(entry.get("id"))
         at = _s(entry.get("time"), 32)
         changes = entry.get("changes")
-        if waba_id is None or not isinstance(changes, list):
+        if not isinstance(changes, list):
             continue
         for change in changes:
             if not isinstance(change, dict) or not isinstance(change.get("value"), dict):
                 continue
             name = _s(change.get("field"), 64) or ""
+            waba_id = _waba_of(entry_id, name, change["value"])
+            if waba_id is None:
+                continue
             produced = _from_change(waba_id, name, change["value"])
             # Every change, even one we do not act on, is proof the account's webhooks work.
             found.extend(
-                event if event.kind in _HAS_MESSAGE_ID else replace(event, at=at)
+                event if event.kind in _FROM_MESSAGES and event.at else replace(event, at=at)
                 for event in produced or [WabaEvent(waba_id, "activity", name)]
             )
     return found
@@ -329,11 +426,16 @@ def event_from_payload(raw: dict[str, Any]) -> WabaEvent:
         change=str(raw.get("change") or ""),
         code=raw.get("code") if isinstance(raw.get("code"), str) else None,
         detail={str(k): str(v) for k, v in detail.items()} if isinstance(detail, dict) else {},
+        at=raw.get("at") if isinstance(raw.get("at"), str) else None,
     )
 
 
 __all__ = [
+    "ACCOUNT_RESTORED",
+    "ACCOUNT_STOPPING",
     "MAX_EVENTS_PER_DELIVERY",
+    "NAME_DECISIONS",
+    "TOKEN_GONE",
     "WABA_OBJECT",
     "WabaEvent",
     "event_from_payload",

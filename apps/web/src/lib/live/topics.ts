@@ -108,6 +108,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   leads: [
     ...SUMMARY,
+    // A message to a lead is a row on the lead's timeline (`lead_events`).
+    "whatsapp-history",
     "analytics",
     // Whether a WhatsApp follow-up may go: the lead's consent and the connection.
     "lead-whatsapp",
@@ -270,6 +272,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   agents: [
     ...SUMMARY,
+    // What an agent's action sent (`action_invocations`).
+    "whatsapp-history",
     "agent",
     // An agent's memory switch decides who it may remember (W7.3).
     "remembered-callers",
@@ -443,6 +447,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "callback-check",
     "admin/campaign-check",
     "own-numbers",
+    "whatsapp-form",
     // A new number's journey starts with the verified business and its certificate (D-1117).
     "new-number",
     "admin/new-numbers",
@@ -488,6 +493,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "lead-sources",
     "ingest-activity",
     "whatsapp",
+    "whatsapp-history",
     "admin/whatsapp",
     "lead-whatsapp",
     // A campaign's WhatsApp follow-up card waits on its message's approval (D-1041).
@@ -551,6 +557,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
 
 /** Families nothing announces, and why. */
 export const STATIC_FAMILIES: Record<string, string> = {
+  "whatsapp-profile":
+    "the number's WhatsApp profile as Meta holds it, read from Meta; each save puts its answer into this cache, and nothing announces a change made in WhatsApp Manager",
   "words-so-far": "every read is written to the audit log, so it reads on its own clock while opened",
   "email-health":
     "addresses our email service stopped delivering to; its reports are kept per address, across accounts, so no account is in scope to announce it",

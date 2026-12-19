@@ -1340,6 +1340,9 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # D-784: a client's own WhatsApp account, resolved under the caller's RLS.
     ("POST", "/v1/whatsapp/accounts/{account_id}/finish", {}, {}),
     ("POST", "/v1/whatsapp/accounts/{account_id}/disconnect", {}, {}),
+    ("GET", "/v1/whatsapp/accounts/{account_id}/profile", {}, {}),
+    ("PATCH", "/v1/whatsapp/accounts/{account_id}/profile", {"about": "Open"}, {}),
+    ("GET", "/v1/whatsapp/accounts/{account_id}/history", {}, {}),
     ("GET", "/v1/forwarding/lines/{line_id}/tests", {}, {}),
     (
         "POST",

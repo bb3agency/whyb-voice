@@ -119,6 +119,23 @@ class WhatsAppAccount(PKMixin, TimestampMixin, Base):
     token_checked_at: Mapped[datetime | None] = mapped_column()
     #: When Meta refused the token. Set, only a new signup (Reconnect) brings it back.
     token_invalid_at: Mapped[datetime | None] = mapped_column()
+    #: The details the owner typed before Meta's window opened (`profile.ProfileFields`), kept
+    #: until Meta's business profile takes them. The business's own facts, never a caller's.
+    profile_pending: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    #: Our code for why the last try to save them failed, or NULL.
+    profile_error: Mapped[str | None] = mapped_column(String(64))
+    #: Meta's reason code for a declined display name (`NAME_FORMAT_UNACCEPTABLE`, …).
+    name_rejection: Mapped[str | None] = mapped_column(String(48))
+    #: When Meta approved or declined the display name, from its webhook.
+    name_decided_at: Mapped[datetime | None] = mapped_column()
+    #: When the owner last went through Meta's window for this account (a Reconnect moves it).
+    signed_in_at: Mapped[datetime | None] = mapped_column()
+    #: The last message Meta counted as billable: the only proof that paying works (`sends`).
+    last_charged_at: Mapped[datetime | None] = mapped_column()
+    #: The last time Meta refused a message over payment (error 131042).
+    payment_error_at: Mapped[datetime | None] = mapped_column()
+    #: Meta's error code while its `health_status` says the number cannot send, or NULL.
+    send_block_code: Mapped[str | None] = mapped_column(String(16))
     connected_at: Mapped[datetime | None] = mapped_column()
     disconnected_at: Mapped[datetime | None] = mapped_column()
 

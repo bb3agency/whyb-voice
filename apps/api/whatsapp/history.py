@@ -1,0 +1,113 @@
+"""What WHYB Voice sent from a client's own number, from the records each sender already
+keeps (D-1148):
+
+* a message to a lead, typed on their page or sent by a Follow-up: `lead_events`, where Meta's
+  later "not delivered" is a second row with the same `message_ref`;
+* a message an agent's action sent on or after a call: `action_invocations`, kept 90 days
+  (`workers/action_audit.INVOCATION_LOG_DAYS`), for actions that use this account's key;
+* an alert to the client's own team: `team_alerts`, for a contact that uses this account's key.
+
+A number leaves here as its last four digits, as on every list (`crm/find`). The words of a
+message are not kept anywhere, so only its name is shown. `sent` means Meta took it: none of
+these rows proves that it arrived.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Final, Literal
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.crm.swipe import NOT_DELIVERED_RULE
+
+HISTORY_LIMIT: Final = 50
+
+Source = Literal["lead", "call", "team"]
+Outcome = Literal["sent", "not_sent", "not_delivered"]
+
+
+@dataclass(frozen=True, slots=True)
+class SentMessage:
+    id: UUID
+    at: datetime
+    source: Source
+    outcome: Outcome
+    #: The template's name, or the action's.
+    what: str | None
+    name: str | None
+    phone_last4: str | None
+    lead_id: UUID | None
+
+
+#: Each arm reads at most the page on its own, so a busy source cannot make the sort read the
+#: whole table. `delivered` and `link_sent` are the two action outcomes that put a message on
+#: WhatsApp (`actions/execution`); every other outcome sent nothing.
+_SQL: Final = """
+(SELECT e.id, e.created_at AS at, 'lead' AS source,
+        CASE WHEN e.payload->>'status' <> 'sent' THEN 'not_sent'
+             WHEN e.payload->>'message_ref' IS NOT NULL AND EXISTS (
+                 SELECT 1 FROM lead_events f WHERE f.lead_id = e.lead_id
+                 AND f.type = 'notification' AND f.payload->>'status' = 'failed'
+                 AND f.payload->>'message_ref' = e.payload->>'message_ref'
+             ) THEN 'not_delivered' ELSE 'sent' END AS outcome,
+        e.payload->>'template' AS what, l.name,
+        right(l.phone_e164, 4) AS last4, l.id AS lead_id
+   FROM lead_events e JOIN leads l ON l.id = e.lead_id AND l.deleted_at IS NULL
+  WHERE e.type = 'notification' AND e.payload->>'channel' = 'whatsapp'
+    AND e.payload->>'kind' = 'client_follow_up'
+    AND e.payload->>'status' IN ('sent', 'failed')
+    AND coalesce(e.payload->>'rule', '') <> :not_delivered
+  ORDER BY e.created_at DESC LIMIT :n)
+UNION ALL
+(SELECT i.id, i.created_at, 'call', 'sent', t.name, l.name,
+        right(CASE WHEN c.direction = 'outbound' THEN c.to_e164 ELSE c.from_e164 END, 4), l.id
+   FROM action_invocations i JOIN action_tools t ON t.id = i.tool_id
+   LEFT JOIN calls c ON c.engine_call_id = i.call_ref
+   LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL
+  WHERE i.status IN ('delivered', 'link_sent')
+    AND CASE t.kind WHEN 'whatsapp' THEN t.credential_id::text
+        WHEN 'payment_link' THEN t.config->'message'->>'credential_id' END = :cred
+  ORDER BY i.created_at DESC LIMIT :n)
+UNION ALL
+(SELECT a.id, coalesce(a.sent_at, a.updated_at), 'team',
+        CASE a.status WHEN 'sent' THEN 'sent' ELSE 'not_sent' END,
+        k.whatsapp_template, NULL, right(k.address, 4), NULL
+   FROM team_alerts a JOIN team_alert_contacts k ON k.id = a.contact_id
+  WHERE k.channel = 'whatsapp' AND a.status IN ('sent', 'failed')
+    AND k.whatsapp_credential_id = CAST(:cred AS uuid)
+  ORDER BY coalesce(a.sent_at, a.updated_at) DESC LIMIT :n)
+ORDER BY at DESC LIMIT :n
+"""
+
+
+async def recent(session: AsyncSession, *, credential_id: UUID) -> list[SentMessage]:
+    rows = (
+        await session.execute(
+            text(_SQL),
+            {
+                "cred": str(credential_id),
+                "n": HISTORY_LIMIT,
+                "not_delivered": NOT_DELIVERED_RULE,
+            },
+        )
+    ).all()
+    return [
+        SentMessage(
+            id=UUID(str(r.id)),
+            at=r.at,
+            source=r.source,
+            outcome=r.outcome,
+            what=r.what,
+            name=r.name,
+            phone_last4=r.last4,
+            lead_id=UUID(str(r.lead_id)) if r.lead_id is not None else None,
+        )
+        for r in rows
+    ]
+
+
+__all__ = ["HISTORY_LIMIT", "Outcome", "SentMessage", "Source", "recent"]

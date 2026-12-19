@@ -232,7 +232,7 @@ async def test_a_failed_step_leaves_the_account_needing_attention_and_finish_res
     ok_register = graph.register_number
 
     async def refuse(**kw: Any) -> None:
-        raise graph.GraphError("register", status=400, meta_code=133005)
+        raise graph.GraphError("register", status=400, meta_code=133016)
 
     monkeypatch.setattr(graph, "register_number", refuse)
     tenant_id, _ = await _client()

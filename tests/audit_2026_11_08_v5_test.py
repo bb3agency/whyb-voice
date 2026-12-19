@@ -98,13 +98,15 @@ async def test_send_hands_back_the_status_and_the_id(monkeypatch: pytest.MonkeyP
         return _response(200, {"messages": [{"id": "wamid.ok"}]})
 
     monkeypatch.setattr(execution, "send_prepared", _accepted)
-    assert await swipe._send(object()) == (200, "wamid.ok")
+    assert await swipe._send(object()) == (200, "wamid.ok", None)
 
     async def _refused(request: Any, *, client: httpx.AsyncClient) -> httpx.Response:
         return _response(400, {"messages": [{"id": "wamid.ignored"}]})
 
     monkeypatch.setattr(execution, "send_prepared", _refused)
-    assert await swipe._send(object()) == (400, None)
+    status, message_id, refusal = await swipe._send(object()) or (0, "", None)
+    assert (status, message_id) == (400, None)
+    assert refusal == {"messages": [{"id": "wamid.ignored"}]}
 
 
 async def _rows(tenant_id: uuid.UUID, lead_id: uuid.UUID) -> list[dict[str, Any]]:
