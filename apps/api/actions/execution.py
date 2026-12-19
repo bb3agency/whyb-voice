@@ -33,15 +33,16 @@ import hashlib
 import json
 import secrets
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
-from typing import Any, Final
+from typing import Any, Final, cast
 from urllib.parse import urlencode, urlsplit, urlunsplit
 from uuid import UUID, uuid4
+from weakref import WeakValueDictionary
 
 import httpx
 from sqlalchemy import text
@@ -434,8 +435,26 @@ _ACCESS: dict[tuple[str, int], tuple[str, float, dict[str, Any]]] = {}
 _ACCESS_SKEW_S: Final = 60.0
 
 
+#: One refresh of a connection at a time: calls that start together would each ask for a token,
+#: and Zoho gives a connection ten in ten minutes (crm/developer/docs/api/v8/
+#: token-validity.html, read 19 Dec 2026).
+#: Weak, so a lock lasts exactly as long as somebody holds it or waits for it.
+_REFRESHING: WeakValueDictionary[tuple[str, int], asyncio.Lock] = WeakValueDictionary()
+
+#: A refresh token a vendor replaced ours with, by the connection as it was read, until a row
+#: holding it is read instead. The vendor may already have ended the old one, so a save that
+#: fails must leave the next action able to use this one and to save it.
+_REPLACED: dict[tuple[str, int], str] = {}
+
+#: In a token's extras: the refresh token it belongs with, when that was not yet in the row.
+_BELONGS_WITH: Final = "belongs_with"
+
+
 def reset_access_cache() -> None:
     _ACCESS.clear()
+    _REFRESHING.clear()
+    _REPLACED.clear()
+    gsheets.forget_call_columns()
 
 
 def _forget_access_token(headers: dict[str, str]) -> None:
@@ -499,32 +518,49 @@ class TokenRefreshUnavailableError(Exception):
         self.status_code = status_code
 
 
-#: The extras key under which `_access_token` hands back a refresh token the vendor replaced
-#: ours with. Never cached: the caller that can write the credential keeps it.
-ROTATED_REFRESH: Final = "rotated_refresh_token"
-
-
 async def _access_token(
     cred: ResolvedCredential,
     *,
     credential_id: UUID,
     client: httpx.AsyncClient,
     force: bool = False,
+    min_left_s: float = 0.0,
 ) -> tuple[str, dict[str, Any]] | None:
     """(access token, token response extras such as Zoho's `api_domain`), or None when the
-    grant is gone. `force` skips the cache: the vendor refused the cached token."""
+    grant is gone. `force` skips the cache: the vendor refused the cached token.
+    `min_left_s` renews one that would not last that much longer."""
     key = (str(credential_id), cred.version)
-    now = time.monotonic()
-    cached = None if force else _ACCESS.get(key)
-    if cached is not None and cached[1] > now:
-        return cached[0], cached[2]
+
+    def kept() -> tuple[str, dict[str, Any]] | None:
+        held = None if force else _ACCESS.get(key)
+        if held is None or held[1] <= time.monotonic() + min_left_s:
+            return None
+        # Kept for a row that was never saved, and the owner has since connected another account.
+        if held[2].get(_BELONGS_WITH, cred.secret) != cred.secret:
+            return None
+        return held[0], held[2]
+
+    if (cached := kept()) is not None:
+        return cached
     if cred.kind not in oauth.OAUTH_KINDS:
         return None
-    kind: oauth.OAuthKind = cred.kind
+    turn = _REFRESHING.setdefault(key, asyncio.Lock())
+    async with turn:
+        # Whoever held the turn may have just renewed it.
+        return kept() or await _refreshed(cred, key=key, client=client)
+
+
+async def _refreshed(
+    cred: ResolvedCredential, *, key: tuple[str, int], client: httpx.AsyncClient
+) -> tuple[str, dict[str, Any]] | None:
+    """A new access token from the connection's refresh token, kept in `_ACCESS`."""
+    now = time.monotonic()
+    kind = cast("oauth.OAuthKind", cred.kind)
     accounts = cred.non_secret.get("accounts_server")
+    ours = _REPLACED.get(key, cred.secret)
     request = oauth.refresh_request(
         kind,
-        refresh_token=cred.secret,
+        refresh_token=ours,
         accounts_server=accounts if isinstance(accounts, str) else None,
     )
     response = await _send(request, client=client)
@@ -556,9 +592,18 @@ async def _access_token(
     extras = {"api_domain": body.get("api_domain") or cred.non_secret.get("api_domain")}
     _ACCESS[key] = (token, now + max(ttl - _ACCESS_SKEW_S, 0.0), extras)
     renewed = body.get("refresh_token")
-    if isinstance(renewed, str) and renewed and renewed != cred.secret:
-        return token, {**extras, ROTATED_REFRESH: renewed}
+    if isinstance(renewed, str) and renewed and renewed != ours:
+        _REPLACED[key] = renewed
     return token, extras
+
+
+async def access_for_call(
+    cred: ResolvedCredential, *, credential_id: UUID, client: httpx.AsyncClient, min_left_s: float
+) -> tuple[str, dict[str, Any]] | None:
+    """`_access_token` ahead of need (`actions/ready.py`), good for at least `min_left_s`."""
+    return await _access_token(
+        cred, credential_id=credential_id, client=client, min_left_s=min_left_s
+    )
 
 
 async def access_token_for(
@@ -1217,6 +1262,15 @@ def _sheet_failure(response: httpx.Response) -> ExecutionResult:
     return _refused("sheet_error", status_code=response.status_code)
 
 
+def _call_header(headers: list[str]) -> str:
+    """The header this sheet's rows are keyed by: the earlier one wherever it is there."""
+    return (
+        gsheets.LEGACY_CALL_COLUMN_HEADER
+        if _header_index(headers, gsheets.LEGACY_CALL_COLUMN_HEADER) is not None
+        else gsheets.CALL_COLUMN_HEADER
+    )
+
+
 async def _sheet_record(
     config: SheetsConfig,
     *,
@@ -1228,19 +1282,24 @@ async def _sheet_record(
     """One row per call: the headers we need are added to row 1 if missing, the call's row
     is found by our call column, and only our cells are written."""
     sheet_id, ws = config.spreadsheet_id, config.worksheet
-    response = await _send(
-        gsheets.read_range(spreadsheet_id=sheet_id, a1=f"{gsheets.a1_sheet(ws)}!1:1", token=token),
-        client=client,
-    )
-    if response.status_code != 200:
-        return _sheet_failure(response)
-    rows = gsheets.rows_of(_json(response))
-    headers = rows[0] if rows else []
-    key_header = (
-        gsheets.LEGACY_CALL_COLUMN_HEADER
-        if _header_index(headers, gsheets.LEGACY_CALL_COLUMN_HEADER) is not None
-        else gsheets.CALL_COLUMN_HEADER
-    )
+    read = await _sheet_at_once(config, token=token, client=client)
+    if isinstance(read, ExecutionResult):
+        return read
+    keys: list[str] | None = None
+    if read is not None:
+        headers, keys = read
+    else:
+        response = await _send(
+            gsheets.read_range(
+                spreadsheet_id=sheet_id, a1=f"{gsheets.a1_sheet(ws)}!1:1", token=token
+            ),
+            client=client,
+        )
+        if response.status_code != 200:
+            return _sheet_failure(response)
+        rows = gsheets.rows_of(_json(response))
+        headers = rows[0] if rows else []
+    key_header = _call_header(headers)
     wanted = [key_header, *(c.header for c in config.columns)]
     added = [h for h in wanted if _header_index(headers, h) is None]
     if added:
@@ -1258,22 +1317,24 @@ async def _sheet_record(
         headers = [*headers, *added]
     key_col = _header_index(headers, key_header)
     assert key_col is not None
-    letter = gsheets.column_letter(key_col)
-    response = await _send(
-        gsheets.read_range(
-            spreadsheet_id=sheet_id, a1=f"{gsheets.a1_sheet(ws)}!{letter}:{letter}", token=token
-        ),
-        client=client,
-        max_bytes=MAX_SHEET_BYTES,
-    )
-    if response.status_code != 200:
-        return _sheet_failure(response)
-    body = _json(response)
-    if body is None:
-        # Past the cap the column is unreadable, and reading it as empty would append a
-        # second row for a call that already has one.
-        return _refused("sheet_too_large")
-    keys = [row[0] if row else "" for row in gsheets.rows_of(body)]
+    if keys is None:
+        letter = gsheets.column_letter(key_col)
+        response = await _send(
+            gsheets.read_range(
+                spreadsheet_id=sheet_id, a1=f"{gsheets.a1_sheet(ws)}!{letter}:{letter}", token=token
+            ),
+            client=client,
+            max_bytes=MAX_SHEET_BYTES,
+        )
+        if response.status_code != 200:
+            return _sheet_failure(response)
+        body = _json(response)
+        if body is None:
+            # Past the cap the column is unreadable, and reading it as empty would append a
+            # second row for a call that already has one.
+            return _refused("sheet_too_large")
+        keys = [row[0] if row else "" for row in gsheets.rows_of(body)]
+        gsheets.remember_call_column(sheet_id, ws, key_col)
     cells: dict[int, str] = {key_col: call.call_ref or ""}
     for column in config.columns:
         value = values.get(column.param)
@@ -1303,6 +1364,45 @@ async def _sheet_record(
     if not _ok(response):
         return _sheet_failure(response)
     return ExecutionResult(ok=True, payload={"status": "saved"}, status=status)
+
+
+async def _sheet_at_once(
+    config: SheetsConfig, *, token: str, client: httpx.AsyncClient
+) -> tuple[list[str], list[str]] | ExecutionResult | None:
+    """Row 1 and our call column in one request, when an earlier save told us which column it
+    is: one read of the client's sixty a minute instead of two. None when that is not known or
+    no longer true (they moved a column, or an action wants a new one), and it is read in steps."""
+    sheet_id, ws = config.spreadsheet_id, config.worksheet
+    column = gsheets.call_column(sheet_id, ws)
+    if column is None:
+        return None
+    letter = gsheets.column_letter(column)
+    response = await _send(
+        gsheets.read_ranges(
+            spreadsheet_id=sheet_id,
+            ranges=[f"{gsheets.a1_sheet(ws)}!1:1", f"{gsheets.a1_sheet(ws)}!{letter}:{letter}"],
+            token=token,
+        ),
+        client=client,
+        max_bytes=MAX_SHEET_BYTES,
+    )
+    if response.status_code == 429:
+        return _sheet_failure(response)
+    if response.status_code != 200:
+        # The column may be gone from the grid, which the steps find out for themselves.
+        gsheets.forget_call_columns(sheet_id, ws)
+        return None
+    body = _json(response)
+    if body is None:
+        return _refused("sheet_too_large")
+    parts = gsheets.ranges_of(body)
+    headers = parts[0][0] if len(parts) == 2 and parts[0] else []
+    if _header_index(headers, _call_header(headers)) != column or any(
+        _header_index(headers, c.header) is None for c in config.columns
+    ):
+        gsheets.forget_call_columns(sheet_id, ws)
+        return None
+    return headers, [row[0] if row else "" for row in parts[1]]
 
 
 async def _sheet_lookup(
@@ -1477,7 +1577,9 @@ class _CrmLink:
         client: httpx.AsyncClient,
         token: str,
         extras: dict[str, Any],
+        keep: Callable[[], Awaitable[None]],
     ) -> None:
+        self.keep = keep
         self.cred = cred
         self.credential_id = credential_id
         self.client = client
@@ -1496,6 +1598,7 @@ class _CrmLink:
         if access is None:
             return response
         self.token, self.extras = access
+        await self.keep()
         return await _send(build(self.token), client=self.client)
 
 
@@ -1511,34 +1614,101 @@ async def _crm_access(
     if access is None:
         return _refused("auth_failed")
     token, extras = access
-    rotated = extras.pop(ROTATED_REFRESH, None)
-    if isinstance(rotated, str):
-        await _keep_rotated_refresh(session, tool=tool, cred=cred, secret=rotated)
+
+    async def keep() -> None:
+        await keep_replaced_refresh(session, tool=tool, cred=cred)
+
+    await keep()
     return _CrmLink(
-        cred, credential_id=tool.credential_id, client=client, token=token, extras=extras
+        cred,
+        credential_id=tool.credential_id,
+        client=client,
+        token=token,
+        extras=extras,
+        keep=keep,
     )
 
 
-async def _keep_rotated_refresh(
-    session: AsyncSession, *, tool: LoadedTool, cred: ResolvedCredential, secret: str
+def refresh_was_replaced(credential_id: UUID, cred: ResolvedCredential) -> bool:
+    return (str(credential_id), cred.version) in _REPLACED
+
+
+async def keep_replaced_refresh(
+    session: AsyncSession, *, tool: LoadedTool, cred: ResolvedCredential
 ) -> None:
-    """Keep the refresh token the vendor replaced ours with (RFC 6749 §6: the client MUST
-    discard the old one). A concurrent run that already kept it wins the CAS, and this
-    one's copy is the same grant, so a conflict is not an error."""
+    """Save the refresh token the vendor replaced ours with, if it did (RFC 6749 §6: the client
+    MUST discard the old one). A concurrent run that already kept it wins the CAS, and this
+    one's copy is the same grant, so a conflict is not an error.
+
+    It stays in `_REPLACED`, because the caller's transaction commits later and may not."""
     assert tool.credential_id is not None
+    credential, version = str(tool.credential_id), cred.version
+    secret = _REPLACED.get((credential, version))
+    if secret is None:
+        return
+    for old in [k for k in _REPLACED if k[0] == credential and k[1] < version]:
+        del _REPLACED[old]
     try:
         await rotate_credential(
             session,
             tenant_id=tool.tenant_id,
             credential_id=tool.credential_id,
             secret=secret,
-            expected_version=cred.version,
+            expected_version=version,
         )
     except ProblemError as exc:
         log.info(
             "action_refresh_token_not_kept",
-            extra={"credential_id": str(tool.credential_id), "code": exc.code},
+            extra={"credential_id": credential, "code": exc.code},
         )
+        return
+    # The token just minted is still good: without this every replaced refresh token cost the
+    # next action another refresh. Left under the old version too, for an action that read the
+    # connection before this.
+    held = _ACCESS.get((credential, version))
+    if held is not None:
+        _ACCESS[(credential, version + 1)] = (held[0], held[1], {**held[2], _BELONGS_WITH: secret})
+
+
+#: How long a caller's record is remembered in a client's CRM. Both vendors say a record just
+#: made is missing from their search for a while (Zoho …/v8/search-records.html, HubSpot
+#: …/crm/search-the-crm, read 19 Dec 2026), so the save after a call could make a second one;
+#: past an hour the search is asked again, and the client's own changes are what counts.
+CRM_RECORD_TTL_S: Final = 3600
+
+
+def _crm_record_key(link: _CrmLink, module: str, phone: str) -> str:
+    """A reconnect can put another CRM account in the same connection, where the id would be
+    somebody else's record. HubSpot names its account; Zoho's refresh token is never replaced
+    by a renewal, so there a new version means a reconnect."""
+    account = link.cred.non_secret.get("hub_id") or link.cred.version
+    material = json.dumps([str(link.credential_id), str(account), module, phone])
+    return f"actions:crm-record:{hashlib.sha256(material.encode()).hexdigest()}"
+
+
+async def _known_record(link: _CrmLink, module: str, phone: str) -> str | None:
+    try:
+        held = await get_redis().get(_crm_record_key(link, module, phone))
+    except Exception as exc:
+        log.warning("crm_record_unread", extra={"error": type(exc).__name__})
+        return None
+    return str(held) if held else None
+
+
+async def _remember_record(link: _CrmLink, module: str, phone: str, record_id: str) -> None:
+    try:
+        await get_redis().set(_crm_record_key(link, module, phone), record_id, ex=CRM_RECORD_TTL_S)
+    except Exception as exc:
+        log.warning("crm_record_not_kept", extra={"error": type(exc).__name__})
+
+
+def _refused_itself(response: httpx.Response) -> bool:
+    """A refusal of what was sent, and not of the connection or the moment."""
+    return (
+        response.status_code not in (401, 403, 429)
+        and response.status_code < 500
+        and not crm.zoho_busy(_json(response))
+    )
 
 
 def _crm_failure(response: httpx.Response, code: str) -> ExecutionResult:
@@ -1611,6 +1781,75 @@ async def _run_crm(
     return await _hubspot_push(link, phone=phone, fields=fields, note=note)
 
 
+@dataclass(frozen=True)
+class _CrmWrites:
+    """One vendor's requests for one caller. Each answers with the response and the id of the
+    record it found or wrote, or None."""
+
+    find: Callable[[], Awaitable[tuple[httpx.Response, str | None]]]
+    create: Callable[[], Awaitable[tuple[httpx.Response, str | None]]]
+    #: None when the action has nothing to write there.
+    update: Callable[[str], Awaitable[tuple[httpx.Response, str | None]]] | None
+    note: Callable[[str], Awaitable[tuple[httpx.Response, str | None]]] | None
+
+
+async def _crm_push(
+    link: _CrmLink, *, provider: str, module: str, phone: str, writes: _CrmWrites
+) -> ExecutionResult:
+    """The caller's record updated or made, and the call noted on it.
+
+    A remembered record is tried first. Neither vendor documents how a write to a deleted one is
+    refused, or how that differs from a value it will not take (read 20 Dec 2026), so a refusal
+    proves nothing about the record: it is looked for, and then made, with the same values. Only
+    what that writes replaces what we remember, so a bad value cannot make a second person."""
+    if writes.update is not None or writes.note is not None:
+        known = await _known_record(link, module, phone)
+        if known is not None:
+            saved = await _write_known(link, provider=provider, record_id=known, writes=writes)
+            if saved is not None:
+                return saved
+    response, found = await writes.find()
+    if found is None and response.status_code not in (200, 204):
+        return _crm_failure(response, "crm_error")
+    written = found
+    if found is None:
+        response, written = await writes.create()
+    elif writes.update is not None:
+        response, written = await writes.update(found)
+    if written is None:
+        return _crm_failure(response, "crm_error")
+    await _remember_record(link, module, phone, written)
+    action = "created" if found is None else "updated"
+    if writes.note is None:
+        return _saved(action, None)
+    response, noted = await writes.note(written)
+    return _noted(action, provider, response, noted)
+
+
+async def _write_known(
+    link: _CrmLink, *, provider: str, record_id: str, writes: _CrmWrites
+) -> ExecutionResult | None:
+    """The save on a remembered record, or None when it has to be looked for again."""
+    if writes.update is not None:
+        response, written = await writes.update(record_id)
+        if written is None:
+            return None if _refused_itself(response) else _crm_failure(response, "crm_error")
+    if writes.note is None:
+        return _saved("updated", None)
+    response, noted = await writes.note(record_id)
+    if noted is None and writes.update is None and _refused_itself(response):
+        return None
+    return _noted("updated", provider, response, noted)
+
+
+def _noted(
+    action: str, provider: str, response: httpx.Response, noted: str | None
+) -> ExecutionResult:
+    if noted is None:
+        log.info("crm_note_not_added", extra={"provider": provider, "status": response.status_code})
+    return _saved(action, "added" if noted is not None else "not_added")
+
+
 async def _zoho_push(
     link: _CrmLink,
     *,
@@ -1619,81 +1858,88 @@ async def _zoho_push(
     fields: dict[str, str],
     note: tuple[str, datetime] | None,
 ) -> ExecutionResult:
-    domain = crm.zoho_api_domain(link.extras.get("api_domain"))
-    if domain is None:
+    api = crm.zoho_api_domain(link.extras.get("api_domain"))
+    if api is None:
         return _refused("credential_unusable")
-    response = await link.send(
-        lambda t: crm.zoho_search(api_domain=domain, token=t, module=module, phone_e164=phone)
-    )
-    if response.status_code not in (200, 204):
-        return _crm_failure(response, "crm_error")
-    records = crm.zoho_records(_json(response)) if response.status_code == 200 else []
-    found = crm.zoho_latest(records)
-    target = str(found.get("id") or "") if found is not None else ""
-    written: str | None = target or None
-    if target and fields:
+    domain = api
+
+    def id_of(response: httpx.Response) -> str | None:
+        return crm.zoho_written_id(_json(response)) if _ok(response) else None
+
+    async def find() -> tuple[httpx.Response, str | None]:
         response = await link.send(
-            lambda t: crm.zoho_update(
-                api_domain=domain, token=t, module=module, record_id=target, record=fields
-            )
+            lambda t: crm.zoho_search(api_domain=domain, token=t, module=module, phone_e164=phone)
         )
-        written = crm.zoho_written_id(_json(response)) if _ok(response) else None
-    elif not target:
+        records = crm.zoho_records(_json(response)) if response.status_code == 200 else []
+        latest = crm.zoho_latest(records)
+        return response, (str(latest.get("id") or "") or None) if latest is not None else None
+
+    async def create() -> tuple[httpx.Response, str | None]:
         record = {"Last_Name": crm.UNNAMED_CALLER, **fields, "Phone": phone}
         response = await link.send(
             lambda t: crm.zoho_insert(api_domain=domain, token=t, module=module, record=record)
         )
-        written = crm.zoho_written_id(_json(response)) if _ok(response) else None
-    if written is None:
-        return _crm_failure(response, "crm_error")
-    action = "updated" if target else "created"
-    if note is None:
-        return _saved(action, None)
-    record_id, (said, _at) = written, note
-    response = await link.send(
-        lambda t: crm.zoho_note(
-            api_domain=domain, token=t, module=module, record_id=record_id, text=said
+        return response, id_of(response)
+
+    async def update(record_id: str) -> tuple[httpx.Response, str | None]:
+        response = await link.send(
+            lambda t: crm.zoho_update(
+                api_domain=domain, token=t, module=module, record_id=record_id, record=fields
+            )
         )
-    )
-    added = _ok(response) and crm.zoho_written_id(_json(response)) is not None
-    if not added:
-        log.info("crm_note_not_added", extra={"provider": "zoho", "status": response.status_code})
-    return _saved(action, "added" if added else "not_added")
+        return response, id_of(response)
+
+    async def add_note(record_id: str) -> tuple[httpx.Response, str | None]:
+        assert note is not None
+        response = await link.send(
+            lambda t: crm.zoho_note(
+                api_domain=domain, token=t, module=module, record_id=record_id, text=note[0]
+            )
+        )
+        return response, id_of(response)
+
+    writes = _CrmWrites(find, create, update if fields else None, add_note if note else None)
+    return await _crm_push(link, provider="zoho", module=module, phone=phone, writes=writes)
+
+
+#: HubSpot's one kind of record here; Zoho's is the module the client chose.
+_HUBSPOT_MODULE: Final = "contacts"
 
 
 async def _hubspot_push(
     link: _CrmLink, *, phone: str, fields: dict[str, str], note: tuple[str, datetime] | None
 ) -> ExecutionResult:
-    response = await link.send(lambda t: crm.hubspot_search(token=t, phone_e164=phone))
-    if response.status_code != 200:
-        return _crm_failure(response, "crm_error")
-    found = crm.hubspot_first_result(_json(response))
-    target = str(found["id"]) if found is not None else ""
-    written: str | None = target or None
-    if target and fields:
-        response = await link.send(
-            lambda t: crm.hubspot_update(token=t, record_id=target, properties=fields)
-        )
-        written = crm.hubspot_written_id(_json(response)) if _ok(response) else None
-    elif not target:
+    def id_of(response: httpx.Response) -> str | None:
+        return crm.hubspot_written_id(_json(response)) if _ok(response) else None
+
+    async def find() -> tuple[httpx.Response, str | None]:
+        response = await link.send(lambda t: crm.hubspot_search(token=t, phone_e164=phone))
+        first = crm.hubspot_first_result(_json(response)) if response.status_code == 200 else None
+        return response, str(first["id"]) if first is not None else None
+
+    async def create() -> tuple[httpx.Response, str | None]:
         properties = {**fields, "phone": phone}
         response = await link.send(lambda t: crm.hubspot_create(token=t, properties=properties))
-        written = crm.hubspot_written_id(_json(response)) if _ok(response) else None
-    if written is None:
-        return _crm_failure(response, "crm_error")
-    action = "updated" if target else "created"
-    if note is None:
-        return _saved(action, None)
-    record_id, (said, at) = written, note
-    response = await link.send(
-        lambda t: crm.hubspot_note(token=t, record_id=record_id, text=said, at=at)
-    )
-    added = _ok(response)
-    if not added:
-        log.info(
-            "crm_note_not_added", extra={"provider": "hubspot", "status": response.status_code}
+        return response, id_of(response)
+
+    async def update(record_id: str) -> tuple[httpx.Response, str | None]:
+        response = await link.send(
+            lambda t: crm.hubspot_update(token=t, record_id=record_id, properties=fields)
         )
-    return _saved(action, "added" if added else "not_added")
+        return response, id_of(response)
+
+    async def add_note(record_id: str) -> tuple[httpx.Response, str | None]:
+        assert note is not None
+        response = await link.send(
+            lambda t: crm.hubspot_note(token=t, record_id=record_id, text=note[0], at=note[1])
+        )
+        # Whatever the body says: an accepted note is on the record.
+        return response, record_id if _ok(response) else None
+
+    writes = _CrmWrites(find, create, update if fields else None, add_note if note else None)
+    return await _crm_push(
+        link, provider="hubspot", module=_HUBSPOT_MODULE, phone=phone, writes=writes
+    )
 
 
 # ------------------------------------------------------------ caller lookup ----
@@ -1752,6 +1998,9 @@ async def _run_caller_lookup(
         records = crm.zoho_records(_json(response)) if response.status_code == 200 else []
         if not records:
             return _crm_failure(response, "lookup_failed")
+        if len(records) == 1 and records[0].get("id"):
+            # The save after this call then goes straight to it.
+            await _remember_record(link, config.module, phone, str(records[0]["id"]))
         return _found(crm.zoho_lookup_details(records), len(records))
     response = await link.send(lambda t: crm.hubspot_search(token=t, phone_e164=phone))
     if response.status_code != 200:
@@ -1759,6 +2008,8 @@ async def _run_caller_lookup(
     results = crm.hubspot_results(_json(response))
     if not results:
         return ExecutionResult(ok=True, payload={"found": False}, status="not_found")
+    if len(results) == 1:
+        await _remember_record(link, _HUBSPOT_MODULE, phone, str(results[0]["id"]))
     return _found(crm.hubspot_lookup_details(results), len(results))
 
 
@@ -1807,11 +2058,14 @@ __all__ = [
     "REQUEST_TIMEOUT_S",
     "CallFacts",
     "ExecutionResult",
+    "access_for_call",
     "caller_of_call",
     "execute_action",
     "for_model",
     "free_slots",
+    "keep_replaced_refresh",
     "lead_values",
+    "refresh_was_replaced",
     "reset_access_cache",
     "resolve_values",
     "spoken_time",

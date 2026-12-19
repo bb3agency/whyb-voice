@@ -90,6 +90,7 @@ import httpx
 
 from apps.api.core.logging import get_logger
 from apps.api.integrations import service
+from apps.api.integrations.egress_guard import egress_client
 from apps.workers.sheets_sync import (
     VALUE_INPUT_OPTION,
     AppendResult,
@@ -215,7 +216,7 @@ class GoogleSheetsTransport:
 
     async def append(self, request: SheetAppend) -> AppendResult:
         owns_client = self._client is None
-        http = self._client or httpx.AsyncClient(
+        http = self._client or egress_client(
             timeout=service.DELIVERY_TIMEOUT_S, follow_redirects=False
         )
         try:

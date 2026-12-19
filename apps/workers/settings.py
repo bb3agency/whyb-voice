@@ -106,6 +106,7 @@ from apps.api.core.settings import (
     validate_bootstrap_env,
 )
 from apps.api.db.session import get_engine
+from apps.api.integrations.egress_guard import close_egress
 from apps.api.live.capture import LIVE_DRAIN_S, drain_in_flight, install_change_capture
 from apps.api.ops.call_words_store import refresh_call_words
 from apps.api.ops.fx_rates import start_fx_refresher, stop_fx_refresher
@@ -2667,6 +2668,8 @@ async def shutdown(ctx: dict[str, Any]) -> None:
     # publish through is closed. Bounded: a note is a hint and may be lost.
     with suppress(Exception):
         await asyncio.wait_for(drain_in_flight(), timeout=LIVE_DRAIN_S)
+    with suppress(Exception):
+        await close_egress()
     with suppress(Exception):
         await close_redis()
     with suppress(Exception):

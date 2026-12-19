@@ -132,6 +132,7 @@ from apps.api.ingest.meta import (
     RetrievedLead,
     flatten_field_data,
 )
+from apps.api.integrations.egress_guard import egress_client
 
 log = get_logger(__name__)
 
@@ -288,7 +289,7 @@ class GraphLeadRetriever:
             log.error("meta_graph_lead_id_refused", extra={"source_id": str(source_id)})
             return RetrievedLead(status=RetrievalStatus.PERMANENT, reason=MALFORMED_REASON)
         owns_client = self._client is None
-        http = self._client or httpx.AsyncClient(
+        http = self._client or egress_client(
             timeout=REQUEST_TIMEOUT_S,
             # Graph does not redirect a node read, and following one would replay the
             # Authorization header at whatever host answered.

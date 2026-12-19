@@ -454,15 +454,16 @@ async def test_a_unix_socket_is_never_an_egress_destination() -> None:
         await egress_guard._VettingNetworkBackend(_SocketRecorder()).connect_unix_socket("/x")
 
 
-def test_the_transport_in_use_is_the_vetting_one() -> None:
+async def test_the_transport_in_use_is_the_vetting_one() -> None:
     """`EgressTransport` replaces httpx's private `_pool`. If an httpx release renames it,
     the replacement would silently stop being the pool requests use; this is that alarm."""
     client = egress_client()
-    transport = client._transport
-    assert isinstance(transport, egress_guard.EgressTransport)
-    pool = transport._pool
-    assert isinstance(pool, httpcore.AsyncConnectionPool)
-    assert isinstance(pool._network_backend, egress_guard._VettingNetworkBackend)
+    kept = client._transport
+    assert isinstance(kept, egress_guard._Kept)
+    for url in ("https://graph.facebook.com/", "https://crm.example/"):
+        pool = kept.of(httpx.URL(url))._pool
+        assert isinstance(pool, httpcore.AsyncConnectionPool)
+        assert isinstance(pool._network_backend, egress_guard._VettingNetworkBackend)
 
 
 # ------------------------------------------------------------------ refusal classes

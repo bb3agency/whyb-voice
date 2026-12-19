@@ -24,6 +24,7 @@ from apps.api.core.platform_config import start_config_refresher, stop_config_re
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import get_engine
 from apps.api.flags.registry import assert_flag_registry_wellformed
+from apps.api.integrations.egress_guard import close_egress
 from apps.api.live.capture import LIVE_DRAIN_S, drain_in_flight, install_change_capture
 from apps.api.live.hub import end_live_streams, stop_hub
 from apps.api.ops.fx_rates import start_fx_refresher, stop_fx_refresher
@@ -116,6 +117,8 @@ async def _startup() -> AsyncIterator[None]:
             await stop_pricing_refresher()
         with suppress(Exception):
             await stop_config_refresher()
+        with suppress(Exception):
+            await close_egress()
 
 
 app: FastAPI = create_app(
