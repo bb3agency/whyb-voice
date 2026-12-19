@@ -64,7 +64,7 @@ export function ActionRow({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold text-ink">
           <span className="[overflow-wrap:anywhere]">{title}</span>
           {problem ? (
-            <StatusPill tone="warn">{problem}</StatusPill>
+            <StatusPill tone="warn" wrap>{problem}</StatusPill>
           ) : null}
         </p>
         {summary ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{summary}</p> : null}
@@ -88,7 +88,7 @@ export function ActionRow({
         disabled={switchDisabled}
         onChange={onToggle}
       />
-      {fix ? <span className="shrink-0 max-sm:order-last max-sm:basis-full max-sm:pl-13">{fix}</span> : null}
+      {fix ? <span className="shrink-0 max-sm:order-last max-sm:basis-full max-sm:pl-13 sm:w-32 sm:[&>*]:w-full">{fix}</span> : null}
       <button
         type="button"
         // On a phone the word is hidden and the chevron alone is the target, so it takes
