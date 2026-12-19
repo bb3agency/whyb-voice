@@ -73,6 +73,8 @@ class Reply:
     wait_s: float = 0.05
     gap_s: float = 0.02
     status: int = 200
+    #: Gemini 3 signs an answer in the chunk after its last words, and the signature goes back.
+    signature: str = ""
 
 
 @dataclass
@@ -448,7 +450,10 @@ def build(world: World) -> FastAPI:
                 yield event([{"text": piece}])
                 await asyncio.sleep(reply.gap_s)
             calls = [{"functionCall": {"name": n, "args": a}} for n, a in reply.calls]
-            yield event(calls or [{"text": ""}], last=True)
+            final: list[dict[str, Any]] = calls or [{"text": ""}]
+            if reply.signature:
+                final[0]["thoughtSignature"] = reply.signature
+            yield event(final, last=True)
 
         return StreamingResponse(stream(), media_type="text/event-stream")
 
