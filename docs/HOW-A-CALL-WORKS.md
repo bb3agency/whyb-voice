@@ -79,6 +79,6 @@ Afterwards: if our side failed before the agent spoke, the client is not charged
 the minutes are charged. The operator's call page says why under "How it ended". A copy that died without
 reporting has its call closed after about 15 minutes with what we had.
 
-**Campaign calls we cut short.** When this was written such a person counted as reached and was not rung again.
-The founder approved a "Call again" button on 19 Dec 2026 (never an automatic redial): branch
-`feat/call-again`. Change this paragraph when it is live.
+**Campaign calls we cut short.** When a fault of ours ends the talk before it had come to an outcome, that
+person does not count as reached. They are listed on the campaign's page and in Needs attention, with two
+buttons: **Call again** and **No need**. Nothing rings them by itself, because being rung twice annoys people.

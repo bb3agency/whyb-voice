@@ -38,6 +38,7 @@ from whyb_shared.engine import ExecutionSnapshot
 from whyb_shared.events import CallDirection, CallStatus, Speaker, TranscriptTurn
 from whyb_shared.extraction import ExtractionOutput
 
+from apps.api.campaigns import cut_short
 from apps.api.compliance.deletion import refile_erasure_for_late_records
 from apps.api.compliance.optout import detect_opt_out
 from apps.api.core.alerting import alert
@@ -388,6 +389,8 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
 
     async with tenant_session(tenant_id) as session:
         await lock_call_writes(session, call_id)
+        # A call we cut short may turn out to have come to its outcome first (D-1149).
+        await cut_short.settle_answered(session, call_id)
         # The new reading's summary may need its other language: queued last, as the
         # pipeline does (D-931).
         await queue_language_pass(session, tenant_id=tenant_id, call_id=call_id, reading=reading)

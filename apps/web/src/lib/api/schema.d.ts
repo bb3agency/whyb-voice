@@ -8028,6 +8028,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns/{campaign_id}/cut-short": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people whose call a fault of ours cut short, to call again or let go */
+        get: operations["cut_short_people_v1_campaigns__campaign_id__cut_short_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns/{campaign_id}/diagnosis": {
         parameters: {
             query?: never;
@@ -20260,7 +20277,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due";
+            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_cut_short" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due";
             /**
              * Occurred At
              * Format: date-time
@@ -21060,6 +21077,11 @@ export interface components {
             created_at?: string | null;
             /** Credits Used Inr */
             credits_used_inr?: string | null;
+            /**
+             * Cut Short
+             * @default false
+             */
+            cut_short: boolean;
             /**
              * Direction
              * @enum {string}
@@ -22135,6 +22157,11 @@ export interface components {
             created_at?: string | null;
             /** Credits Used Inr */
             credits_used_inr?: string | null;
+            /**
+             * Cut Short
+             * @default false
+             */
+            cut_short: boolean;
             /**
              * Direction
              * @enum {string}
@@ -24844,7 +24871,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "connected" | "no_answer" | "busy" | "voicemail" | "failed" | "do_not_call" | "calling" | "not_called";
+            outcome: "connected" | "no_answer" | "busy" | "voicemail" | "failed" | "cut_short" | "do_not_call" | "calling" | "not_called";
             /** Phone E164 */
             phone_e164: string;
             /** Waiting Reason */
@@ -26544,6 +26571,36 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /** CutShortOut */
+        CutShortOut: {
+            /** People */
+            people: components["schemas"]["CutShortPersonOut"][];
+            /** Total */
+            total: number;
+        };
+        /** CutShortPersonOut */
+        CutShortPersonOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Call Back At */
+            call_back_at: string | null;
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /** Last Said By */
+            last_said_by: ("caller" | "agent") | null;
+            /** Last Words */
+            last_words: string | null;
+            /** Name */
+            name: string | null;
+            /** Phone E164 */
+            phone_e164: string;
         };
         /** DailySummaryIn */
         DailySummaryIn: {
@@ -62098,7 +62155,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
-                outcome?: ("connected" | "no_answer" | "busy" | "voicemail" | "failed" | "do_not_call" | "calling" | "not_called") | null;
+                outcome?: ("connected" | "no_answer" | "busy" | "voicemail" | "failed" | "cut_short" | "do_not_call" | "calling" | "not_called") | null;
                 q?: string | null;
             };
             header?: never;
@@ -62252,6 +62309,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CostEstimateOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    cut_short_people_v1_campaigns__campaign_id__cut_short_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CutShortOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

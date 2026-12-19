@@ -28,6 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.campaigns.call_timing import Block, blocks_within
+from apps.api.crm.cut_short import cut_short_sql
 from apps.api.crm.outcomes import HUNG_UP_EARLY_S
 
 
@@ -77,8 +78,11 @@ BLOCK_CHANCE: Final = 0.9875
 
 #: A person picked up: the call connected (`crm/outcomes.CONNECTED_STATUSES`).
 _PICKED_UP: Final = "c.status = 'completed'"
-#: A call someone answered: it has an outcome and it is not "not answered".
-ANSWERED_SQL: Final = "(c.outcome_tag IS NOT NULL AND c.outcome_tag <> 'missed')"
+#: A call someone answered: it has an outcome, it is not "not answered", and we did not cut it
+#: short ourselves (D-1149), which says nothing of the person or the script.
+ANSWERED_SQL: Final = (
+    f"(c.outcome_tag IS NOT NULL AND c.outcome_tag <> 'missed' AND NOT {cut_short_sql('c')})"
+)
 
 
 @dataclass(frozen=True)

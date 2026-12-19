@@ -40,6 +40,8 @@ from apps.api.agents.where_it_works import AGENT_REF_COLUMN, engine_of_ref
 from apps.api.billing.display import display_inr
 from apps.api.billing.plans import IST
 from apps.api.billing.service import low_balance_line
+from apps.api.campaigns import cut_short
+from apps.api.campaigns.cut_short import WAITING_CALLS_SQL
 from apps.api.campaigns.service import campaigns_stopped_by_their_number
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL
 from apps.api.compliance.models import RIGHTS_REMINDER_DAYS
@@ -878,10 +880,12 @@ async def calls_needing_you(
                 "WHERE (c.outcome_tag = 'needs_you' OR c.follow_up_state = 'needs_you') "
                 "  AND c.follow_up_state IS DISTINCT FROM 'resolved' "
                 f"  AND {REAL_CALL_SQL} "
+                # Named once: `calls_cut_short` has the same person, with what to do.
+                f"  AND c.id NOT IN ({WAITING_CALLS_SQL}) "
                 "  AND c.created_at > now() - make_interval(days => :window) "
                 "ORDER BY c.created_at DESC, c.id LIMIT :limit"
             ),
-            {"window": WINDOW_DAYS, "limit": limit},
+            {"window": WINDOW_DAYS, "limit": limit, "days": cut_short.listed_days()},
         )
     ).all()
     words = await caller_words_for(session, await session_tenant(session)) if rows else None
@@ -901,6 +905,29 @@ async def calls_needing_you(
             )
         )
     return AttentionSource(kind="call_needs_you", items=items, total=_matching(rows))
+
+
+async def calls_cut_short(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> AttentionSource:
+    """People whose campaign call a fault of ours cut short, until the owner calls them again or
+    says there is no need (D-1149). Nothing rings them by itself."""
+    total, people = await cut_short.people(session, limit=limit)
+    words = await caller_words_for(session, await session_tenant(session)) if people else None
+    return AttentionSource(
+        kind="call_cut_short",
+        items=[
+            AttentionItem(
+                kind="call_cut_short",
+                id=str(person.call_id),
+                title=f"Call {person.name or f'a {(words or CallerWords()).caller}'} again",
+                detail=f"A fault on our side cut the call short. From {person.campaign_name}.",
+                rule=None,
+                occurred_at=person.at,
+                href=f"/campaigns/{person.campaign_id}",
+            )
+            for person in people
+        ],
+        total=total,
+    )
 
 
 async def failed_calls(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> AttentionSource:
@@ -1167,6 +1194,7 @@ async def attention_queue(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) 
         await broken_actions(session, limit=limit),
         await hot_leads(session, limit=limit),
         await calls_needing_you(session, limit=limit),
+        await calls_cut_short(session, limit=limit),
         await failed_calls(session, limit=limit),
         await forwarded_line_quiet(session, limit=limit),
         await low_credit(session),
@@ -1213,6 +1241,7 @@ __all__ = [
     "attention_queue",
     "blocked_leads",
     "caller_memory_paused",
+    "calls_cut_short",
     "calls_needing_you",
     "failed_calls",
     "failed_deliveries",

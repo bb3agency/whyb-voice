@@ -62,6 +62,7 @@ function recentCall(over: Partial<CallSummary> = {}): CallSummary {
     outcome_tag: "answered",
     summary_state: "ready",
     test_call: false,
+    cut_short: false,
     summary: null,
     lead_id: "lead-9",
     follow_up_state: null,

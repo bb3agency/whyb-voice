@@ -47,6 +47,7 @@ function call(over: Partial<CallSummary> = {}): CallSummary {
     outcome_tag: "answered",
     summary_state: "ready",
     test_call: false,
+    cut_short: false,
     sentiment: "positive",
     summary: "Caller asked for a Tuesday slot.",
     lead_id: "lead-a",

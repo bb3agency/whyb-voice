@@ -29,6 +29,7 @@ from whyb_shared.calling_window import (
 )
 
 from apps.api.agents.dial_through import dial_through, hold_for_dial
+from apps.api.campaigns import cut_short
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import check_dispatch
 from apps.api.core.alerting import record_compliance_block
@@ -72,7 +73,9 @@ class _PersonPlacedCall:
 
     `follows` is the call this one calls back about, linked in the same transaction: a dial whose
     answer is lost and which turns out never to have rung is counted by that link, and the next
-    press is then a new attempt (`place_call_back`)."""
+    press is then a new attempt (`place_call_back`). When that call was a campaign's and we cut it
+    short, its person moves to this one with it (`campaigns/cut_short.claim_for_call`), whichever
+    button was pressed."""
 
     def __init__(self, *, follows: UUID | None = None) -> None:
         self.call_id: UUID | None = None
@@ -87,6 +90,8 @@ class _PersonPlacedCall:
             ),
             {"id": call_id, "follows": self._follows},
         )
+        if self._follows is not None:
+            await cut_short.claim_for_call(intent, cut=self._follows, call_id=call_id)
 
 
 async def place_lead_call(
@@ -437,6 +442,9 @@ async def place_call_back(
     except Exception as refused:
         if dial_was_not_placed(refused):
             await _release_undialled_claim(tenant_id, claim)
+            if reserved.call_id is not None:
+                async with tenant_session(tenant_id) as undo_session:
+                    await cut_short.put_back(undo_session, reserved.call_id)
         raise
     result = CallbackOut(
         status="queued",

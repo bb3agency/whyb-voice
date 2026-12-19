@@ -44,6 +44,7 @@ const OUTCOME_TONE: Record<ContactOutcome, NoticeTone> = {
   busy: "neutral",
   voicemail: "neutral",
   failed: "warn",
+  cut_short: "warn",
   do_not_call: "stop",
   calling: "ok",
   not_called: "neutral",

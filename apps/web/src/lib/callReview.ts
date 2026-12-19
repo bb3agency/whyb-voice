@@ -92,7 +92,10 @@ export function businessOutcomeAside(call: OutcomeFields): string | null {
 }
 
 type VerdictFields = OutcomeFields &
-  Parameters<typeof outcomeReason>[0] & { goal?: CallDetail["goal"] };
+  Parameters<typeof outcomeReason>[0] & { goal?: CallDetail["goal"]; cut_short?: boolean };
+
+/** A call a fault of ours ended before it came to anything (D-1149): ours, never "Hung up early". */
+const CUT_SHORT_WORDS = "Cut short by us";
 
 /**
  * The call page's heading and the sentence under it. A call back booked on a call that
@@ -104,6 +107,9 @@ type VerdictFields = OutcomeFields &
  * still file the call under the call back.
  */
 export function verdictLead(call: VerdictFields): { heading: string | null; reason: string; goalLed: boolean } {
+  if (call.cut_short) {
+    return { heading: CUT_SHORT_WORDS, reason: "A fault on our side ended this call early.", goalLed: false };
+  }
   const goal = call.goal;
   if (call.outcome_tag !== "call_back_booked" || goal?.reached !== "yes") {
     return { heading: outcomeWords(call), reason: outcomeReason(call), goalLed: false };
@@ -347,6 +353,7 @@ const SAID_NO_KEY = "not_interested";
 // `outcome_tag` is any string, not the call log's enum: an Inbound line's list sends it
 // unnarrowed, and a tag this build does not know is printed in plain words, never refused.
 type CallOutcomeFields = Pick<CallSummary, "status"> & {
+  cut_short?: boolean;
   outcome_tag?: string | null;
   summary_state?: CallSummary["summary_state"];
   business_outcome?: string | null;
@@ -383,6 +390,8 @@ export function callOutcome(call: CallOutcomeFields): { words: string; kind: Out
     return { words: plainWords(call.status), kind: "neutral" };
   }
   if (call.status === "in_progress") return { words: "On the line", kind: "neutral" };
+  // Ahead of "Hung up early", which is how a call we broke would otherwise read.
+  if (call.cut_short) return { words: CUT_SHORT_WORDS, kind: "neutral" };
   const fact = lookup(FACT_KIND, call.outcome_tag);
   if (call.outcome_tag && fact) return { words: outcomeLabel(call.outcome_tag) ?? call.outcome_tag, kind: fact };
   const label = call.business_outcome_label?.trim();

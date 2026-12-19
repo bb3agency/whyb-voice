@@ -29,6 +29,7 @@ from apps.api.billing.plans import IST
 from apps.api.campaigns import account_improve, diagnose
 from apps.api.campaigns.learning import ANSWERED_SQL
 from apps.api.campaigns.models import WEEKLY_SUMMARY_MAX
+from apps.api.crm.cut_short import cut_short_sql
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
@@ -116,6 +117,8 @@ async def _worst_step(
                 "THEN c.step_progress->'steps' ELSE '[]'::jsonb END) s "
                 f"WHERE {_REAL} AND (c.campaign_id IS NOT NULL OR c.inbound_line_id IS NOT NULL) "
                 "AND (s->>'step') ~ '^[0-9]{1,3}$' "
+                # Where a call we cut short had got to is no step's fault.
+                f"AND NOT {cut_short_sql('c')} "
                 "GROUP BY 1, 2 ORDER BY 1, 2 LIMIT :n"
             ),
             {

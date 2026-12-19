@@ -185,6 +185,10 @@ class CallEnding(BaseModel):
     agent_spoke: bool | None = None
     #: Why a stand-in voice spoke part of the call; None when none did.
     stood_in: str | None = None
+    #: A fault of ours ended the conversation while the person was there (D-1149,
+    #: `engine/pipecat._cut_short`). Whether it had reached its outcome by then is not asked here
+    #: (`crm/cut_short`).
+    cut_short: bool = False
 
     @property
     def unserved(self) -> bool:

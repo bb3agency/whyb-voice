@@ -33,6 +33,7 @@ from apps.api.campaigns import archive as campaign_archive
 from apps.api.campaigns import (
     brief,
     controls,
+    cut_short,
     engine_numbers,
     estimate,
     line_types,
@@ -2237,6 +2238,57 @@ async def contact_results(
         counts=page.counts,
         included=page.included,
         everyone=page.everyone,
+    )
+
+
+class CutShortPersonOut(Strict):
+    #: The call we cut short. Call again is `POST /v1/calls/{call_id}/callback`; "No need" is
+    #: `PUT /v1/calls/{call_id}/follow-up` with `resolved`.
+    call_id: UUID
+    name: str | None
+    phone_e164: str
+    at: datetime
+    #: The last thing said before it broke, a few words, personal details masked.
+    last_words: str | None
+    last_said_by: Literal["caller", "agent"] | None
+    #: A call to them is already booked for then.
+    call_back_at: datetime | None
+
+
+class CutShortOut(Strict):
+    #: Everyone waiting; `people` is the latest `limit` of them.
+    total: int
+    people: list[CutShortPersonOut]
+
+
+@router.get(
+    "/{campaign_id}/cut-short",
+    response_model=CutShortOut,
+    openapi_extra=permission_meta("calls:read"),
+    summary="The people whose call a fault of ours cut short, to call again or let go",
+)
+async def cut_short_people(
+    campaign_id: UUID,
+    session: Session,
+    limit: int = Query(cut_short.SHOWN, ge=1, le=100),
+    _: Principal = Depends(requires("calls:read")),
+) -> CutShortOut:
+    await _campaign_exists(session, campaign_id)
+    total, people = await cut_short.people(session, campaign_id=campaign_id, limit=limit)
+    return CutShortOut(
+        total=total,
+        people=[
+            CutShortPersonOut(
+                call_id=p.call_id,
+                name=p.name,
+                phone_e164=p.phone_e164,
+                at=p.at,
+                last_words=p.last_words,
+                last_said_by=p.last_said_by,
+                call_back_at=p.call_back_at,
+            )
+            for p in people
+        ],
     )
 
 

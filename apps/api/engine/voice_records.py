@@ -348,6 +348,9 @@ class CallFacts(BaseModel):
     may_return: bool = False
     #: When the newest address that connected them again was written; 0 until one was.
     again_at: int = 0
+    #: Their stream closed while the phone company still had them, and nothing has connected them
+    #: again since.
+    line_lost: bool = False
     #: When the business's own phone was rung, because our loop lost them and could not have them
     #: back. Nothing after it is an agent's time.
     phoned_at: datetime | None = None
@@ -568,6 +571,7 @@ async def take_back(session: AsyncSession, row: CallRow, *, again_at: int = 0) -
             "parts": [*facts.parts, part],
             "began_ms": max(0, round((now - row.answered_at).total_seconds() * 1000)),
             "again_at": again_at or facts.again_at,
+            "line_lost": False,
             "phoned_at": None,
             "phone_s": None,
         }

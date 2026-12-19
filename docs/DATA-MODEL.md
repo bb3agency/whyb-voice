@@ -826,9 +826,12 @@ campaigns(id, tenant_id, agent_id, name, classification ENUM[promotional,transac
   -- because the two scrubs are run by different parties at different times. Nullable
   -- with no backfill: a campaign launched before the column has no honest answer.
 campaign_contacts(id, tenant_id, campaign_id, phone_e164, name, custom JSONB,
-  status ENUM[pending,dialing,connected,no_answer,failed,dnc_blocked,completed],
+  status ENUM[pending,dialing,connected,no_answer,failed,dnc_blocked,completed,cut_short],
   attempts INT, last_attempt_at, next_attempt_at, last_call_id NULL → calls ON DELETE
   SET NULL, dedupe_hash, UNIQUE(campaign_id, phone_e164))
+  -- cut_short (D-1149, c5a9e3f7b218): a fault of ours ended the conversation. Only the owner's
+  -- Call again dials them; INDEX ix_campaign_contacts_cut_short (tenant_id, phone_e164) WHERE
+  -- status = 'cut_short' finds them when another call with them is a conversation.
   -- next_attempt_at is what makes the per-CONTACT backoff ladder above real: the
   -- dispatcher claims "due pending contacts, oldest first" through
   -- INDEX ix_campaign_contacts_due (campaign_id, status, next_attempt_at).

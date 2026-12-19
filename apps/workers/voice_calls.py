@@ -131,6 +131,8 @@ async def _apply_callback(payload: Mapping[str, Any]) -> str:
     ref = str(payload.get("ref") or "")
     if payload["kind"] == "person":
         return await _apply_person(ref, fields)
+    if payload["kind"] == "lost":
+        return await _apply_lost(ref, fields)
     if payload["kind"] == "phoned":
         return await _apply_phoned(ref, fields)
     if payload["kind"] == "phone":
@@ -239,6 +241,27 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
             )
         await close_if_whole(session, call_id)
     return f"person:{status or 'heard'}"
+
+
+async def _apply_lost(ref: str, fields: Mapping[str, Any]) -> str:
+    """The person was on the line when our loop's stream closed. Kept until they are connected
+    again (`records.take_back`); a word of a break that was since mended says nothing."""
+    stated = str(fields.get("lost_at") or "")
+    if not ref or not stated.isdigit():
+        return "unknown"
+    tenant_id, call_id = records.parse_call_ref(ref)
+    async with tenant_session(tenant_id) as session:
+        row = await records.load_call(session, call_id, lock=True)
+        if row is None or row.dial_sealed is None:
+            return "unknown"
+        facts = row.facts()
+        if int(stated) <= facts.again_at:
+            return "lost:mended"
+        await records.save_facts(session, facts.model_copy(update={"line_lost": True}), row.id)
+        if row.settled_at is not None:
+            # Filed as a person who hung up; the pipeline reads it again.
+            await queue_ingest(session, row)
+    return "lost"
 
 
 async def _apply_phoned(ref: str, fields: Mapping[str, Any]) -> str:

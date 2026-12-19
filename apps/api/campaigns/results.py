@@ -37,6 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.rates import ROUNDING
 from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.core.errors import ProblemError
+from apps.api.crm.cut_short import cut_short_sql
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND, LEAD_BAND
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.db.like import contains_pattern, phone_suffix_pattern
@@ -47,6 +48,7 @@ ContactOutcome = Literal[
     "busy",
     "voicemail",
     "failed",
+    "cut_short",
     "do_not_call",
     "calling",
     "not_called",
@@ -68,6 +70,7 @@ _OUTCOME_SQL = """
            cc.waiting_reason,
            CASE
              WHEN cc.status IN ('connected', 'completed') THEN 'connected'
+             WHEN cc.status = 'cut_short' THEN 'cut_short'
              WHEN cc.status = 'dnc_blocked' THEN 'do_not_call'
              WHEN cc.status = 'dialing' THEN 'calling'
              WHEN cc.status = 'pending' AND cc.attempts = 0 THEN 'not_called'
@@ -89,12 +92,13 @@ _OUTCOME_SQL = """
 #:
 #: Answered only, because only an answered call has an outcome, a mood or captured values:
 #: a call-back nobody picked up leaves the person's earlier conversation as their answer.
-_LATEST_ANSWERED_SQL = """
+#: A call we cut short is no answer either (D-1149): what it came to is our doing, not theirs.
+_LATEST_ANSWERED_SQL = f"""
     SELECT DISTINCT ON (coalesce(k.to_e164, k.id::text))
            k.to_e164, k.id, k.lead_id, k.outcome_tag, k.sentiment, k.business_outcome,
            k.business_outcome_label, k.goal_reached, k.goal_reason
     FROM calls k
-    WHERE k.campaign_id = :cid AND k.status = 'completed'
+    WHERE k.campaign_id = :cid AND k.status = 'completed' AND NOT {cut_short_sql("k")}
     ORDER BY coalesce(k.to_e164, k.id::text), coalesce(k.started_at, k.created_at) DESC,
              k.id DESC
 """

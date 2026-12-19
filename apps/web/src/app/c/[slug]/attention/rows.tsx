@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
+import { ROW_LINK, useCallAgain } from "@/components/calls/callAgain";
 import { ActionRow, RowActionFace } from "@/components/console/actionRow";
 import { StatusPill } from "@/components/console/statusPill";
 import { formatIST, type NoticeTone } from "@/components/ui";
@@ -28,6 +30,8 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   lead_hot: { label: "Goal reached", tone: "ok", action: "Open the lead", rank: 3 },
   // L3-03: a call that ended asking the business to act, not yet marked handled.
   call_needs_you: { label: "Needs you", tone: "warn", action: "Open the call", rank: 3 },
+  // D-1149: a campaign call we cut short. The row has its own buttons (`CutShortRow`).
+  call_cut_short: { label: "Cut short by us", tone: "warn", action: "Call again", rank: 3 },
   call_failed: { label: "Call failed", tone: "stop", action: "Open the call", rank: 4 },
   delivery_failed: { label: "Delivery failed", tone: "stop", action: "Check the connection", rank: 5 },
   campaign_stalled: { label: "Campaign stalled", tone: "warn", action: "Open campaigns", rank: 6 },
@@ -62,6 +66,38 @@ export function kindLabel(kind: AttentionKind, stageLabel: (stage: string) => st
   return kind === "lead_hot" ? stageLabel("hot") : KIND_COPY[kind].label;
 }
 
+/** A campaign call we cut short, decided here: call them again, or no need. */
+function CutShortRow({ item, to }: { item: AttentionItem; to: string | null }) {
+  const again = useCallAgain(item.id, item.title);
+  return (
+    <ActionRow
+      wide
+      lead={
+        <StatusPill wrap tone={KIND_COPY.call_cut_short.tone}>
+          {KIND_COPY.call_cut_short.label}
+        </StatusPill>
+      }
+      title={
+        to ? (
+          <Link href={to} className={ROW_LINK}>
+            {item.title}
+          </Link>
+        ) : (
+          item.title
+        )
+      }
+      detail={
+        <>
+          {item.detail}
+          {again.answer}
+        </>
+      }
+      when={formatIST(item.occurred_at)}
+      action={again.buttons}
+    />
+  );
+}
+
 /**
  * One item. The whole row is the link to the fix (UX-DOCTRINE §4, one target per row), and the
  * action it leads to is named in words on the right; a row with no `href` is not a link and
@@ -71,6 +107,7 @@ export function kindLabel(kind: AttentionKind, stageLabel: (stage: string) => st
 export function Row({ item, to }: { item: AttentionItem; to: string | null }) {
   const stageLabel = useStageLabel();
   const copy = lookup(KIND_COPY, item.kind);
+  if (item.kind === "call_cut_short") return <CutShortRow item={item} to={to} />;
   return (
     <ActionRow
       wide

@@ -29,6 +29,7 @@ import {
 } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
+import { refreshCutShort } from "./cutShort";
 import { queryKeys } from "./hooks";
 import { invalidateEditedLead } from "./leads";
 import type { components } from "./schema";
@@ -111,6 +112,8 @@ export function useMarkCallFollowUp(session: Session) {
       // The calls screen's log renders the follow-up mark too, under its own family.
       void client.invalidateQueries({ queryKey: queryKeys.callsLog(session.orgSlug) });
       void client.invalidateQueries({ queryKey: queryKeys.call(session.orgSlug, callId) });
+      // A call marked handled leaves, or comes back to, the lists that wait on it.
+      refreshCutShort(client, session.orgSlug, callId);
     },
   });
 }

@@ -758,6 +758,7 @@ async def notify_campaign_finished(ctx: dict[str, Any], payload: dict[str, Any])
             campaign_finished.figures(result),
             words,
             goal=campaign_finished.goal_reached(result),
+            cut_short=int(result["outcomes"]["cut_short"]),
         )
         href = f"/campaigns/{campaign_id}"
         await preferences.post_bell(

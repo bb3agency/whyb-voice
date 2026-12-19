@@ -661,6 +661,9 @@ async def _after_stream(
             return plivo_stream_document(address, then=_stream_over_address(ours))
     if lost is None and ours:
         return _OVER
+    # Before the address that may connect them again is written: a note no newer than that address
+    # is of a break it mended.
+    broke_at = int(time.time())
     allowed = get_settings().own_loop_reconnects
     if lost is not None and lost.broke:
         # The call's report raises its own alarm, which names what broke.
@@ -680,11 +683,14 @@ async def _after_stream(
             log.warning("caller_not_connected_again", extra={"error": type(exc).__name__})
         else:
             log.info("caller_connected_again", extra={"times": made + 1})
+            tasks.add_task(_note_lost, call_id, lost, at=broke_at, nth=made + 1)
             return document
+    # Somebody we rang: the business's own phone is for its callers.
+    found = None if ours else await _phone_instead(fields)
+    if found is None and lost is not None:
+        tasks.add_task(_note_lost, call_id, lost, at=broke_at, nth=made + 1)
     if ours:
-        # Somebody we rang: the business's own phone is for its callers.
         return _OVER
-    found = await _phone_instead(fields)
     log.info("caller_not_taken", extra={"reason": "stream_closed", "rung": found is not None})
     if found is None:
         return _SORRY
@@ -706,6 +712,31 @@ def _reconnects_used_up(allowed: int) -> None:
         episode="voice_reconnects_used_up",
         carrier="plivo",
     )
+
+
+async def _note_lost(call_id: str, lost: HeldCaller, *, at: int, nth: int) -> None:
+    """The person was still on the line when our loop's stream closed. Our loop cannot say so of a
+    stream that broke: to it, they hung up. `nth`: which break of this call it is, so a second is
+    not taken for a repeat of the first."""
+    told = {
+        "CallUUID": call_id,
+        "CallStatus": "in-progress",
+        "lost_at": str(at),
+        "transfer": str(nth),
+    }
+    try:
+        await _take_in(
+            told,
+            Response(),
+            "plivo",
+            lost.ref,
+            kind="lost",
+            started=time.perf_counter(),
+            meter=_AFTER_THE_DOCUMENT,
+        )
+    except Exception as exc:
+        # A call cut short then reads as one the person ended.
+        alert("ROUTE_HANDLER", "voice_lost_unnoted", detail=type(exc).__name__, carrier="plivo")
 
 
 async def _note_phoned(carrier: CarrierName, call_id: str, lost: HeldCaller) -> None:
