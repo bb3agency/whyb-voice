@@ -67,5 +67,6 @@ export function vendorName(provider: string): string {
   if (provider === "sarvam") return "Sarvam";
   if (provider === "cartesia") return "Cartesia";
   if (provider === "gnani") return "Gnani";
+  if (provider === "plivo") return "Koyal (Plivo)";
   return provider;
 }

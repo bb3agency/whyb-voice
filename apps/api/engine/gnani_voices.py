@@ -3,32 +3,26 @@
 Only our own call loop speaks them (`hosted_voices.speaks_here`). Gnani documents no listing
 API, so its Voices page is the catalogue, held in `gnani_voices.json` beside this module; what
 its speech takes is `whyb_shared.gnani_speech`, which the loop reads too.
-
-A CALL NEVER DEPENDS ON THIS PROVIDER. Every session on one of these voices carries a Sarvam
-voice of the same gender (`stand_in_for`), which speaks from the first word when Gnani cannot be
-used and takes over when it fails (`voice_worker/gnani.py`).
+Who may use them, and who speaks when it cannot, is `clear_companies`.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 from typing import Any, Final
-from uuid import UUID
 
 import httpx
-from whyb_shared import gnani_speech, voice_lines
+from whyb_shared import gnani_speech
 from whyb_shared.engine import ByokVoiceTuning
 
 from apps.api.core.errors import ProblemError
-from apps.api.core.settings import get_settings, tenant_id_list
+from apps.api.core.settings import get_settings
 from apps.api.engine.capabilities import NO_CREDENTIALS_REASON, engine_not_configured
 from apps.api.engine.catalogue import HostedVoice, PreviewAudio
 from apps.api.engine.own_stack import (
     GNANI_PROVIDER,
-    clear_voice_id,
     gnani_voice_id,
     gnani_voice_of,
     preview_line,
@@ -78,47 +72,6 @@ def catalogue() -> dict[str, HostedVoice]:
     }
 
 
-@dataclass(frozen=True, slots=True)
-class StandIn:
-    """The Sarvam voice that speaks for a Gnani one."""
-
-    model: str
-    speaker: str
-
-
-def stand_in_for(voice_id: str | None) -> StandIn:
-    """Of the same gender, so a call that changes voice does not change who is speaking, and the
-    agent's AI sentence, which is worded for its voice's gender, stays right."""
-    held = catalogue().get(voice_id or "")
-    return StandIn(*voice_lines.stand_in_voice(held.gender if held is not None else None))
-
-
-def gnani_test_accounts() -> frozenset[UUID]:
-    """The accounts an operator lets use Gnani's voices before they are on for every client."""
-    return tenant_id_list(
-        get_settings().gnani_test_tenant_ids, unreadable="gnani_test_tenant_unparseable"
-    )
-
-
-def gnani_ready(tenant_id: UUID | None) -> bool:
-    """May this account choose, hear and speak with Gnani's voices? THE one question: our key is
-    saved, and an operator switched them on for every client or for this account. None asks for
-    clients at large."""
-    settings = get_settings()
-    return bool((settings.gnani_api_key or "").strip()) and (
-        settings.gnani_voices_enabled or tenant_id in gnani_test_accounts()
-    )
-
-
-def heard_voice_id(voice_id: str, tenant_id: UUID | None) -> str:
-    """The voice this account's callers hear for `voice_id`, by our id: its Sarvam stand-in while
-    the account may not use Gnani."""
-    if voice_id not in catalogue() or gnani_ready(tenant_id):
-        return voice_id
-    stand_in = stand_in_for(voice_id)
-    return clear_voice_id(stand_in.model, stand_in.speaker) or voice_id
-
-
 async def speak(
     *,
     voice_id: str,
@@ -164,12 +117,7 @@ async def speak(
 __all__ = [
     "BASE_URL",
     "SPEECH_PATH",
-    "StandIn",
     "catalogue",
-    "gnani_ready",
-    "gnani_test_accounts",
-    "heard_voice_id",
     "set_gnani_client",
     "speak",
-    "stand_in_for",
 ]

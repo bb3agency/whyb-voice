@@ -13,7 +13,7 @@ is the truth each step branches on:
 
 SWITCH   Probe the failed voice on our key for it (and for Studio read our voice provider's
          status); a failed probe pages. Sarvam refusing our account: handed to a person,
-         because it hears every caller, whoever speaks; Gnani or Cartesia refusing it: the
+         because it hears every caller, whoever speaks; Gnani, Koyal or Cartesia refusing it: the
          agent is moved, because Sarvam still hears. Then, under
          the per-agent cap (one switch per `healer_voice_switch_window_minutes`) and the fleet
          breaker (more than `healer_voice_breaker_agents` agents in

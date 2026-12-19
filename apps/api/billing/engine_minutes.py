@@ -48,9 +48,10 @@ from whyb_shared.engine import CostBreakdown
 
 from apps.api.billing import rates
 from apps.api.billing.cost_attestations import (
-    GNANI_VOICE_SUBJECT,
+    COMPANY_VOICE_SUBJECTS,
     LOOP_SESSION_SUBJECT,
     attested_cost,
+    attested_costs,
 )
 from apps.api.core.errors import ProblemError
 from apps.api.core.fx import usd_inr_rate_now
@@ -234,19 +235,17 @@ async def engine_minute_is_billable(
 
 async def attested_rate_keys(session: AsyncSession, *, engine: str, at: datetime) -> frozenset[str]:
     """Every rate key a minute on `engine` may be sold at, asked through the one door, and
-    on our own call loop, the one engine that speaks them, `GNANI_VOICE_SUBJECT` while the
-    characters a Gnani voice speaks are priced: such a voice is sold only with both
-    (`hosted_voices.HostedVoiceRow.priced_by`)."""
+    on our own call loop, the one engine that speaks them, the subject of each
+    company of `COMPANY_VOICE_SUBJECTS` whose characters are priced: a voice of theirs is sold only
+    with both (`hosted_voices.HostedVoiceRow.priced_by`)."""
     keys = [
         key
         for key in ENGINE_RATE_KEYS
         if await engine_minute_is_billable(session, engine=engine, rate_key=key, at=at)
     ]
-    if (
-        engine == "pipecat"
-        and await attested_cost(session, subject=GNANI_VOICE_SUBJECT, at=at) is not None
-    ):
-        keys.append(GNANI_VOICE_SUBJECT)
+    if engine == "pipecat":
+        costs = await attested_costs(session, at=at)
+        keys.extend(s for s in COMPANY_VOICE_SUBJECTS.values() if s in costs)
     return frozenset(keys)
 
 

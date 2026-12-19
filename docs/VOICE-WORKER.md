@@ -326,6 +326,20 @@ Gnani's and the Sarvam stand-in's, so a sentence moves across with no connection
 - Our own code adds the same to either voice: on the doubles, 11 to 12 ms from a sentence to its
   first sound for Gnani and 13 to 17 ms for Sarvam (medians of two runs).
 
+### A Koyal voice
+
+Plivo's Koyal speaks some Clear voices (D-1151) the way Gnani does, with the same stand-in, the same
+wait for a first sound and one change of voice a call (`voice_links.KoyalLink`). What differs:
+
+- Koyal can cancel a sentence, and names each sentence its sound belongs to. An interruption cancels
+  it and keeps the socket; sound still on its way is known by its name and dropped.
+- Plivo charges all the text it took, cancelled or not, so the report counts text when it is sent.
+- A Koyal voice speaks one language. English words and sentences stay in it; a caller who moves to
+  another language is answered by the stand-in for the rest of the call (`stand_in_why` `language`,
+  which alarms nobody).
+- Plivo closes a socket with no message for 5 minutes, and a ping is not one, so a quiet socket is
+  sent a cancel for a sentence that does not exist.
+
 `failed_provider` on the report names the first part that failed badly enough for the caller to
 notice; a failure that was hidden leaves it empty.
 

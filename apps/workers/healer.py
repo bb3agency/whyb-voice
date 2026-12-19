@@ -574,6 +574,7 @@ async def _detect_voice_domains(fleet: _FleetFindings, tally: Counter[str]) -> N
                 voices.OWN_VOICE_DOMAIN: "every Studio voice (our own voice key)",
                 voices.OWN_CLEAR_DOMAIN: "every Sarvam voice (our own key for them)",
                 voices.OWN_GNANI_DOMAIN: "every Gnani voice (our own key for them)",
+                voices.OWN_KOYAL_DOMAIN: "every Koyal voice (our own Plivo account for them)",
                 "spread": "agents on different voices",
             }.get(domain, f"the Clear voice {domain}")
             alert(

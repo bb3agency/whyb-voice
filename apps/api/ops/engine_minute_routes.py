@@ -30,9 +30,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import OWN_KEY_ENGINES
 
 from apps.api.billing.cost_attestations import (
+    COMPANY_VOICE_SUBJECTS,
     COST_SUBJECTS,
     FRACTION_SUBJECTS,
-    GNANI_VOICE_SUBJECT,
     INR_PER_KCHAR_SUBJECTS,
     SUBJECT_LABELS,
     USD_PER_MINUTE_SUBJECTS,
@@ -56,9 +56,7 @@ from apps.api.billing.engine_minutes import (
 )
 from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.own_stack_costs import (
-    GNANI_PAGE,
-    GNANI_READ_ON,
-    GNANI_SPEECH_INR_PER_KCHAR,
+    PUBLISHED_SPEECH,
     READ_ON,
     MinutePart,
     carrier_parts,
@@ -292,6 +290,9 @@ def _row(
 
 def _cost_row(subject: str, attested: AttestedCost | None) -> CostAttestationOut:
     fraction = subject in FRACTION_SUBJECTS
+    published = next(
+        (PUBLISHED_SPEECH[who] for who, s in COMPANY_VOICE_SUBJECTS.items() if s == subject), None
+    )
     value: str | None = None
     if attested is not None:
         value = _percent(attested.value) if fraction else typed_figure(attested.value)
@@ -314,11 +315,11 @@ def _cost_row(subject: str, attested: AttestedCost | None) -> CostAttestationOut
         source_note=attested.source_note if attested else None,
         **(
             {
-                "published": str(GNANI_SPEECH_INR_PER_KCHAR),
-                "published_read_on": GNANI_READ_ON.isoformat(),
-                "published_source": GNANI_PAGE,
+                "published": str(published.inr_per_kchar),
+                "published_read_on": published.read_on.isoformat(),
+                "published_source": published.page,
             }
-            if subject == GNANI_VOICE_SUBJECT
+            if published is not None
             else {}
         ),
     )

@@ -30,6 +30,7 @@ _VOICES = {
     "sarvam": ("bulbul:v4-flash", "kavitha_te_conversation"),
     "cartesia": ("sonic-3.6", "voice-1"),
     "gnani": ("timbre-v3.0", "Lakshmi"),
+    "plivo": ("koyal-v1", "voice-te-man"),
 }
 
 
@@ -54,6 +55,8 @@ def worker_settings(doubles: str, **over: Any) -> WorkerSettings:
         "cartesia_speech_http_url": f"{doubles}/cartesia-speech-http",
         "gnani_speech_url": f"{ws}/gnani-speech",
         "gnani_speech_http_url": f"{doubles}/gnani-speech-http",
+        "koyal_speech_url": f"{ws}/koyal-speech/{{auth_id}}",
+        "koyal_speech_http_url": f"{doubles}/koyal-speech-http/{{auth_id}}",
         "thinking_url": doubles,
     }
     return WorkerSettings(**{**values, **over})
@@ -83,7 +86,10 @@ def session_for(key: str, doubles: str, **over: Any) -> dict[str, Any]:
             "language": "te-IN",
             "speed": 1.1,
         },
-        "keys": dict.fromkeys(("sarvam", "google", "cartesia", "gnani"), f"key-{key}"),
+        "keys": {
+            **dict.fromkeys(("sarvam", "google", "cartesia", "gnani", "plivo_id"), f"key-{key}"),
+            "plivo_token": f"token-key-{key}",
+        },
         "manners": {
             "max_call_seconds": 600,
             "end_when_finished": True,

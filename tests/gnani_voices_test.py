@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx
 import pytest
-from apps.api.agents import engine_voices, gnani_offer
+from apps.api.agents import company_offer, engine_voices
 from apps.api.agents.hosted_voices import (
     hosted_voice_id,
     hosted_voice_unofferable_reason,
@@ -26,6 +26,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import gnani_voices, on_engine
+from apps.api.engine.clear_companies import GNANI
 from apps.api.engine.own_stack import GNANI_PROVIDER, gnani_voice_of
 from apps.api.engine.pipecat import PipecatEngine
 from apps.api.healer import voice as healer_voice
@@ -318,7 +319,8 @@ async def test_the_backup_engine_gives_the_agent_a_sarvam_voice_of_the_same_gend
 async def test_the_switch_is_refused_until_nothing_is_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    nothing = gnani_offer.GnaniReadiness(
+    nothing = company_offer.CompanyReadiness(
+        company=GNANI,
         enabled=False,
         key_saved=False,
         price_inr_per_kchar=None,
@@ -328,10 +330,10 @@ async def test_the_switch_is_refused_until_nothing_is_missing(
     )
     assert len(nothing.missing) == 5 and not nothing.ready
 
-    async def none_done(_session: Any) -> gnani_offer.GnaniReadiness:
+    async def none_done(*_asked: Any) -> company_offer.CompanyReadiness:
         return nothing
 
-    monkeypatch.setattr(gnani_offer, "gnani_readiness", none_done)
+    monkeypatch.setattr(company_offer, "company_readiness", none_done)
     async with untenanted_session() as session:
         with pytest.raises(ProblemError) as refused:
             await set_value(
@@ -343,12 +345,13 @@ async def test_the_switch_is_refused_until_nothing_is_missing(
                 expected_revision=0,
             )
         # Off is always allowed.
-        await gnani_offer.assert_gnani_may_switch_on(session, False)
-    assert refused.value.code == "gnani_voices_not_ready"
-    assert "Gnani API key" in (refused.value.remediation or "")
+        await company_offer.assert_may_switch_on(session, GNANI, False)
+    assert refused.value.code == "clear_company_not_ready"
+    assert "Gnani account" in (refused.value.remediation or "")
 
-    async def all_done(_session: Any) -> gnani_offer.GnaniReadiness:
-        return gnani_offer.GnaniReadiness(
+    async def all_done(*_asked: Any) -> company_offer.CompanyReadiness:
+        return company_offer.CompanyReadiness(
+            company=GNANI,
             enabled=False,
             key_saved=True,
             price_inr_per_kchar=Decimal("1.80"),
@@ -357,9 +360,9 @@ async def test_the_switch_is_refused_until_nothing_is_missing(
             disclosed=True,
         )
 
-    monkeypatch.setattr(gnani_offer, "gnani_readiness", all_done)
+    monkeypatch.setattr(company_offer, "company_readiness", all_done)
     async with untenanted_session() as session:
-        await gnani_offer.assert_gnani_may_switch_on(session, True)
+        await company_offer.assert_may_switch_on(session, GNANI, True)
 
 
 # --- when a voice goes wrong for callers --------------------------------------------------------

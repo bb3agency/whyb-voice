@@ -520,6 +520,20 @@ class Settings(BaseSettings):
     #: socket while the old one is being closed, and the two count together for a moment.
     gnani_connection_limit: int = Field(default=20, ge=1, le=10_000)
     gnani_connections_spare: int = Field(default=2, ge=0, le=100)
+    #: The Plivo sub-account that only speaks, with an id and a token of its own. Never
+    #: `plivo_auth_id`: that one places calls and spends our balance, and the call loop is sent this
+    #: one (`engine/koyal_voices`).
+    plivo_speech_auth_id: str | None = Field(default=None, max_length=64)
+    plivo_speech_auth_token: str | None = Field(default=None, max_length=128)
+    #: Plivo's Koyal voices for Clear, as the five settings of Gnani's above. Plivo lets a main
+    #: account and its sub-accounts hold 50 sockets and speech requests at once, counted together
+    #: (www.plivo.com/docs/models/text-to-speech/concepts/concurrency, read 19 Dec 2026); the spare
+    #: ones are for voice samples and openings made ahead.
+    koyal_voices_enabled: bool = False
+    koyal_disclosed: bool = False
+    koyal_test_tenant_ids: str | None = Field(default=None, max_length=2000)
+    koyal_connection_limit: int = Field(default=50, ge=1, le=10_000)
+    koyal_connections_spare: int = Field(default=5, ge=0, le=100)
     #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
     #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
     #: switched to.
@@ -785,10 +799,10 @@ class Settings(BaseSettings):
     #: 5.0 s); a call with nothing said either way ends after `idle_seconds`
     #: (`pipeline/pipeline-idle-detection.md:60`, 300; 0 never); a stalled call is reported
     #: after `heartbeat_seconds` (`pipeline/heartbeats.md:69`, 10; 0 never). `voice_failover`
-    #: lets a Studio or Gnani voice that fails be stood in for by a Sarvam voice instead of ending
-    #: the call. `first_sound_ms` is how long a Gnani voice has to begin a sentence before the
-    #: stand-in says it: under the 1.5 s a filler line waits by default, and over what any voice we
-    #: have timed takes.
+    #: lets a Studio, Gnani or Koyal voice that fails be stood in for by a Sarvam voice instead of
+    #: ending the call. `first_sound_ms` is how long a Gnani or Koyal voice has to begin a sentence
+    #: before the stand-in says it: under the 1.5 s a filler line waits by default, and over what
+    #: any voice we have timed takes.
     own_loop_voicemail_hold_opening: bool = True
     own_loop_voicemail_quiet_ms: int = Field(default=1000, ge=300, le=5000, multiple_of=100)
     own_loop_voicemail_message: bool = False

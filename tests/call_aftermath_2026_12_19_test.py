@@ -123,15 +123,16 @@ async def test_a_stand_in_for_a_studio_voice_is_alarmed_once_for_each_reason(
     assert not [r for r in raised if r["code"] == "voice_provider_failed"]
 
 
-async def test_a_gnani_stand_in_keeps_its_own_alarm_only(
-    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("company", ["gnani", "plivo"])
+async def test_a_clear_companys_stand_in_keeps_its_own_alarm_only(
+    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, company: str
 ) -> None:
     raised = _catch(monkeypatch)
     handle = await dial(place)
     await open_placed(loop, handle)
     row = await records.read_call(handle)
     async with tenant_session(place.tenant) as session:
-        facts = row.facts().model_copy(update={"spoken_by": service.GNANI_PROVIDER})
+        facts = row.facts().model_copy(update={"spoken_by": company})
         await records.save_facts(session, facts, row.id)
     await report(loop, handle, spend=CallSpend(stand_in_characters=9), stand_in_why="busy")
     assert "voice_stand_in_spoke" not in [r["code"] for r in raised]

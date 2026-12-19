@@ -32,7 +32,8 @@ MEASURE_PATH: Final = f"{SESSIONS_PATH}/measure"
 _STRICT = ConfigDict(extra="forbid")
 
 CarrierName = Literal["plivo", "exotel"]
-SpeechProvider = Literal["sarvam", "cartesia", "gnani"]
+#: `plivo` speaks with Koyal (`koyal_speech`).
+SpeechProvider = Literal["sarvam", "cartesia", "gnani", "plivo"]
 #: What a loop that does not say can speak with (`OpenSession.voices`).
 VOICES_BEFORE_GNANI: Final[tuple[str, ...]] = ("sarvam", "cartesia")
 
@@ -182,6 +183,8 @@ class SpeakingConfig(BaseModel):
     other_languages: list[str] = Field(default_factory=list, max_length=20)
     #: Whose way of reading digits, dates and amounts, when it is not the language's own (Cartesia).
     read_numbers_as: str | None = None
+    #: The one language a Koyal voice speaks (`koyal_speech.speaks`).
+    voice_language: str | None = None
     #: None leaves the loop its own (`voice_lines.stand_in_voice`).
     stand_in: StandInVoice | None = None
 
@@ -195,6 +198,9 @@ class SessionKeys(BaseModel):
     google: SecretStr
     cartesia: SecretStr | None = None
     gnani: SecretStr | None = None
+    #: The Plivo account that only speaks, never the one that holds our numbers.
+    plivo_id: SecretStr | None = None
+    plivo_token: SecretStr | None = None
 
 
 #: What the loop itself lets an agent do on the line. The last is the name Bolna's adapter gives
@@ -343,7 +349,7 @@ class LoopTuning(BaseModel):
     #: A voice of another company's that fails is replaced by a stand-in Sarvam voice for the rest
     #: of the call, rather than the call ending.
     voice_failover: bool = True
-    #: A Gnani voice that has made no sound by then is taken over by the stand-in.
+    #: A Gnani or Koyal voice that has made no sound by then is taken over by the stand-in.
     first_sound_ms: int = Field(default=1200, ge=300, le=5000)
 
 

@@ -81,10 +81,10 @@ from apps.api.engine import opening_sound, plivo_mpc
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.carriers import Carrier, PlivoCarrier, carrier, line_of_number, plus
-from apps.api.engine.gnani_voices import gnani_ready
+from apps.api.engine.clear_companies import COMPANIES, company_of, speaks_language
 from apps.api.engine.health import count_engine_failure
 from apps.api.engine.loop_check import is_check, note_check
-from apps.api.engine.own_stack import GNANI_PROVIDER, call_variables, gnani_voice_of
+from apps.api.engine.own_stack import call_variables
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
     EngineRejectedError,
@@ -103,7 +103,7 @@ from apps.api.reliability.carrier_signing import plivo_tokens
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.reliability.untaken_callers import note_refused, note_untaken
 from apps.api.reliability.warm_hand_over import warm_for
-from apps.api.worker import gnani_places
+from apps.api.worker import voice_places
 
 log = get_logger(__name__)
 
@@ -746,17 +746,24 @@ async def _with_its_opening(
 async def _own_voice(
     row: CallRow, facts: CallFacts, agent: HeldAgent, request: OpenSession
 ) -> bool:
-    """May this call be spoken in the agent's own voice? Only a Gnani voice can be refused: to a
-    client that may not use it (`gnani_ready`), to a loop built before it, and past our account's
-    limit (`gnani_places`). A caller who was connected again keeps the voice they were
+    """May this call be spoken in the agent's own voice? Only a Gnani or Koyal voice can be
+    refused: to a client that may not use it (`ClearCompany.ready`), to a loop built before it, for
+    an agent whose language it does not speak, and past our account's limit (`voice_places`). A
+    caller who was connected again keeps the voice they were
     listening to."""
-    if gnani_voice_of(agent.config.engine_voice_id) is None:
+    voice = agent.config.engine_voice_id
+    company = company_of(voice)
+    if company is None:
         return True
-    if not gnani_ready(row.tenant_id) or GNANI_PROVIDER not in request.voices:
+    if (
+        not company.ready(row.tenant_id)
+        or company.provider not in request.voices
+        or not speaks_language(voice, agent.config.language_primary)
+    ):
         return False
-    if facts.spoken_by and facts.spoken_by != GNANI_PROVIDER:
+    if facts.spoken_by and facts.spoken_by != company.provider:
         return False
-    given = await gnani_places.take(row.ref, time_limit_s=row.time_limit_s)
+    given = await voice_places.take(company, row.ref, time_limit_s=row.time_limit_s)
     return given or bool(facts.spoken_by)
 
 
@@ -859,6 +866,7 @@ def _so_far(row: CallRow, facts: CallFacts, *, recorded: bool) -> CameBack:
 
 def _keys_held(built: VoiceSession) -> bool:
     keys = [built.keys.sarvam, built.keys.google, built.keys.cartesia, built.keys.gnani]
+    keys += [built.keys.plivo_id, built.keys.plivo_token]
     return all(key is None or key.get_secret_value().strip() for key in keys)
 
 
@@ -994,12 +1002,12 @@ async def keep_so_far(ref: str, report: CallReport) -> None:
         facts = row.facts()
         if report.part == len(facts.parts):
             await _seal_report(session, row, report)
-    if facts.spoken_by == GNANI_PROVIDER:
+    if (company := COMPANIES.get(facts.spoken_by)) is not None:
         if report.stand_in_why:
             # Its socket is closed (`voice_worker/gnani.py`), so the place is another call's.
-            await gnani_places.give_back(ref)
+            await voice_places.give_back(company, ref)
         else:
-            await gnani_places.still_on(ref, time_limit_s=row.time_limit_s)
+            await voice_places.still_on(company, ref, time_limit_s=row.time_limit_s)
 
 
 async def _seal_report(session: AsyncSession, row: CallRow, report: CallReport) -> None:
@@ -1083,9 +1091,9 @@ async def record_report(ref: str, report: CallReport) -> None:
     # The recording of a caller who came back is one file, which this part was to put whole.
     whole = report.recorded if report.part else recorded
     _alarm_on(report, row, ids, lost=expected and not whole, spoken_by=facts.spoken_by)
-    if facts.spoken_by == GNANI_PROVIDER:
-        await gnani_places.give_back(ref)
-        await gnani_places.note_stand_in(report)
+    if (company := COMPANIES.get(facts.spoken_by)) is not None:
+        await voice_places.give_back(company, ref)
+        await voice_places.note_stand_in(company, report)
     log.info(
         "voice_call_reported",
         extra={**ids, "end_reason": report.end_reason, "turns": len(report.turns)},
@@ -1291,8 +1299,8 @@ def _alarm_on(
             episode=f"voice_call_broke:{what}",
             **ids,
         )
-    if report.spend.stand_in_characters and spoken_by != GNANI_PROVIDER:
-        # A Gnani voice's own alarm is `gnani_places.note_stand_in`.
+    if report.spend.stand_in_characters and spoken_by not in COMPANIES:
+        # Those companies' own alarm is `voice_places.note_stand_in`.
         _alarm_on_stand_in(report, ids)
     _alarm_on_counts(report, ids)
 

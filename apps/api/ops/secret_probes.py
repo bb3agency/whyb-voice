@@ -62,6 +62,8 @@ from apps.api.core.settings import get_settings
 from apps.api.engine.carriers import account_note
 from apps.api.engine.gnani_voices import BASE_URL as GNANI_BASE_URL
 from apps.api.engine.gnani_voices import SPEECH_PATH as GNANI_SPEECH_PATH
+from apps.api.engine.koyal_voices import BASE_URL as KOYAL_BASE_URL
+from apps.api.engine.koyal_voices import voices_listed
 from apps.api.ops.config_catalog import humanise
 
 log = get_logger(__name__)
@@ -263,6 +265,17 @@ PROBES: Mapping[str, Probe] = {
         refusal_statuses=(401, 403),
         inconclusive_detail="402 means the Gnani account is out of credit, and 429 that it is at "
         "its limit. Try again in a moment.",
+    ),
+    # The speech sub-account, by the list of its voices, which costs nothing. An accepted answer
+    # also proves that a sub-account's own pair opens Plivo's speech API, which their page says in
+    # words.
+    "plivo_speech_auth_token": Probe(
+        method="GET",
+        url=f"{KOYAL_BASE_URL}/v1/Account/{{plivo_speech_auth_id}}/TTS/Voices/",
+        headers=lambda value: _basic(str(get_settings().plivo_speech_auth_id), value),
+        source="Plivo Text-to-Speech API (GET TTS/Voices, Basic auth), read 19 Dec 2026",
+        verified=False,
+        describe=voices_listed,
     ),
     # THE EMAIL CREDENTIAL, TESTABLE FOR THE FIRST TIME. `smtp_password` never had a probe
     # and could not have one: a probe is an HTTP request and SMTP AUTH is a different

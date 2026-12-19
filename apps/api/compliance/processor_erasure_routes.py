@@ -88,7 +88,8 @@ _ASKS: Final[dict[str, _Ask]] = {
         ),
     ),
     "speech": _Ask(
-        holder="The speech companies: Sarvam, and Cartesia and Gnani where a voice of theirs spoke",
+        holder="The speech companies: Sarvam, and Cartesia, Gnani and Plivo where a voice of "
+        "theirs spoke",
         one_person=_ALL,
         everything=_ALL,
     ),

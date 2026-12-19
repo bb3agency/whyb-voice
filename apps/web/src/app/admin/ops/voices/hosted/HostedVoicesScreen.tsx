@@ -22,7 +22,7 @@ import type { HostedVoices } from "@/lib/api/opsHostedVoices";
 import { useRefreshVoiceCatalogue } from "@/lib/api/opsVoices";
 
 import { AddVoicesDrawer } from "./AddVoicesDrawer";
-import { GnaniVoicesCard } from "./GnaniVoicesCard";
+import { ClearCompanyCard } from "./ClearCompanyCard";
 import { FILTER_SELECT, HostedVoiceList, TierChips } from "./HostedVoiceList";
 import { StudioVoicesCard } from "./StudioVoicesCard";
 import { VoiceDrawer } from "./VoiceDrawer";
@@ -53,7 +53,7 @@ const PREVIEW_OPTIONS: { value: PreviewFilter; label: string }[] = [
 ];
 
 /**
- * The Voices page: the Clear voices of our Sarvam and Gnani keys and the Studio voices of our
+ * The Voices page: the Clear voices of our Sarvam, Gnani and Plivo accounts and the Studio voices of our
  * Cartesia key (D-1097), as the engine in use lists them.
  *
  * Task first: which voices clients can pick (one compact row each, filterable), adding more
@@ -115,7 +115,7 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
                 Refresh
               </ActionButton>
               <InfoTip label="Refresh">
-                Re-reads the Clear voices of Sarvam and Gnani and the Studio voices of our Cartesia
+                Re-reads the Clear voices of Sarvam, Gnani and Koyal and the Studio voices of our Cartesia
                 key. Clone a voice in Cartesia, then refresh: it appears here, not added yet.
                 Nothing here changes an agent or a call.
               </InfoTip>
@@ -238,7 +238,8 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
       </Section>
 
       {added.studio_ready ? <StudioVoicesCard /> : null}
-      <GnaniVoicesCard />
+      <ClearCompanyCard company="gnani" />
+      <ClearCompanyCard company="koyal" />
 
       {adding && <AddVoicesDrawer onClose={() => setAdding(false)} />}
       {open && (

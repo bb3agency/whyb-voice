@@ -41,7 +41,7 @@ from whyb_shared.languages import find_language, offered_language_tags
 from apps.api.agents.hosted_voices import (
     HostedVoiceRow,
     add_hosted_voice,
-    is_gnani_voice,
+    clear_company,
     list_hosted_voices,
     parse_hosted_voice_id,
     set_hosted_curation,
@@ -60,7 +60,7 @@ from apps.api.core.stepup import StepUpGate
 from apps.api.engine import engine_named, on_engine
 from apps.api.engine.carriers import callback_address, carrier
 from apps.api.engine.catalogue import HostsVoices
-from apps.api.engine.gnani_voices import gnani_ready, gnani_test_accounts
+from apps.api.engine.clear_companies import COMPANIES
 from apps.api.engine.loop_health import read_loop_health
 from apps.api.engine.own_stack import KeyHeld, read_bolna_account, read_bolna_keys
 from apps.api.ops import engine_switch as switch
@@ -234,14 +234,15 @@ def _hosting(engine: EngineName) -> HostsVoices:
 
 
 def _is_clear_here(engine: EngineName, row: HostedVoiceRow) -> bool:
+    company = clear_company(row.voice_id)
     return (
         row.source == "engine"
         and row.sold
         and row.withdrawn_at is None
         and speaks_here(engine, row.voice_id)
-        # A Gnani voice is on this screen once it is one every client may be offered; until then
-        # the Voices page has its steps.
-        and (gnani_ready(None) or not is_gnani_voice(row.voice_id))
+        # A Gnani or Koyal voice is on this screen once it is one every client may be offered; until
+        # then the Voices page has its steps.
+        and (company is None or company.ready(None))
     )
 
 
@@ -515,6 +516,7 @@ _OWN_ACCOUNTS: Final[tuple[tuple[str, str], ...]] = (
     ("gemini_api_key", "Google, the answers"),
     ("cartesia_api_key", "Cartesia, Studio voices"),
     ("gnani_api_key", "Gnani, Clear voices"),
+    ("plivo_speech_auth_token", "Plivo speech, Clear voices"),
 )
 _KEY_ANSWERS: Final[dict[ProbeOutcome, str]] = {
     "accepted": "It answered.",
@@ -534,15 +536,15 @@ async def _own_accounts(cfg: Settings) -> list[SetupProbeOut]:
             said=_KEY_ANSWERS.get(found.outcome, "It did not answer, so the key was not checked."),
         )
 
-    # Gnani is an extra: a call service with no key for it has nothing missing.
-    asked = [
-        (key, label)
-        for key, label in _OWN_ACCOUNTS
-        if key != "gnani_api_key"
-        or cfg.gnani_api_key
-        or cfg.gnani_voices_enabled
-        or gnani_test_accounts()
-    ]
+    # These are extras: a call service with no account at one has nothing missing.
+    unused = {
+        company.keys[-1]
+        for company in COMPANIES.values()
+        if not (
+            getattr(cfg, company.keys[-1]) or company.switched_on() or company.allowed_to_test()
+        )
+    }
+    asked = [(key, label) for key, label in _OWN_ACCOUNTS if key not in unused]
     return list(await asyncio.gather(*(ask(key, label) for key, label in asked)))
 
 

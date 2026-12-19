@@ -44,9 +44,9 @@ from whyb_shared.spoken_style import opening_in
 from apps.api.agents.hosted_voices import (
     STUDIO_VOICE_PROVIDER,
     HostedVoiceRow,
+    clear_company,
     hosted_voice_id,
     hosted_voice_unofferable_reason,
-    is_gnani_voice,
     is_own_stack_clear,
     offered_hosted_voices,
     parse_hosted_voice_id,
@@ -63,7 +63,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostsVoices
-from apps.api.engine.gnani_voices import heard_voice_id
+from apps.api.engine.clear_companies import GNANI, KOYAL, heard_voice_id
 from apps.api.engine.hosted_platform import engine_platform_label
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.healer.health import HEARD_SQL, SPOKE_SQL, call_check_params
@@ -73,9 +73,15 @@ log = get_logger(__name__)
 Rung = Literal["clear", "studio"]
 #: The one failure domain every Studio voice shares: our own voice key.
 OWN_VOICE_DOMAIN: Final = "own_voice_key"
-#: The one every Sarvam voice shares on the engines that speak them on our key, and Gnani's.
+#: The one every Sarvam voice shares on the engines that speak them on our key, and those of the
+#: other Clear companies.
 OWN_CLEAR_DOMAIN: Final = "own_clear_voice_key"
 OWN_GNANI_DOMAIN: Final = "own_gnani_voice_key"
+OWN_KOYAL_DOMAIN: Final = "own_koyal_voice_key"
+_COMPANY_DOMAINS: Final = {
+    GNANI.provider: OWN_GNANI_DOMAIN,
+    KOYAL.provider: OWN_KOYAL_DOMAIN,
+}
 
 
 def rung_of(voice_id: str | None) -> Rung:
@@ -86,16 +92,16 @@ def failure_domain(voice_id: str | None) -> str:
     """What fails together with this voice: the key of ours it speaks on, else the voice."""
     if is_studio_voice(voice_id):
         return OWN_VOICE_DOMAIN
-    if is_gnani_voice(voice_id):
-        return OWN_GNANI_DOMAIN
+    if (company := clear_company(voice_id)) is not None:
+        return _COMPANY_DOMAINS[company.provider]
     if is_own_stack_clear(voice_id):
         return OWN_CLEAR_DOMAIN
     return voice_id or "none"
 
 
 def heard_voice(voice_id: str, tenant_id: UUID) -> str:
-    """The voice whose sound failed: an agent on a Gnani voice its account may not use is heard in
-    the Sarvam stand-in, so that is the company to ask and to move away from."""
+    """The voice whose sound failed: an agent on a Gnani or Koyal voice its account may not use is
+    heard in the Sarvam stand-in, so that is the company to ask and to move away from."""
     ref = parse_hosted_voice_id(voice_id)
     if ref is None or ref.source != "engine":
         return voice_id
@@ -311,13 +317,15 @@ def probe_line(*, language: str, direction: str, business: str) -> str | None:
 
 def hears_callers(voice_id: str | None) -> bool:
     """Is this voice's company the one that hears every caller? Then its refusing our account is
-    not put right by another voice. Gnani and Cartesia only speak."""
+    not put right by another voice. Gnani, Koyal and Cartesia only speak."""
     return failure_domain(voice_id) == OWN_CLEAR_DOMAIN
 
 
-def _clear_key(voice_id: str) -> str | None:
-    cfg = get_settings()
-    return cfg.gnani_api_key if is_gnani_voice(voice_id) else cfg.sarvam_voice_api_key
+def _clear_key_saved(voice_id: str) -> bool:
+    company = clear_company(voice_id)
+    if company is not None:
+        return company.key_saved()
+    return bool((get_settings().sarvam_voice_api_key or "").strip())
 
 
 async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
@@ -334,7 +342,7 @@ async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
                 return Probe(ok=False, why="our_voice_key_not_installed", account_refused=True)
         elif not is_own_stack_clear(voice_id):
             return Probe(ok=False, why="not_a_voice_we_can_ask")
-        elif not (_clear_key(voice_id) or "").strip():
+        elif not _clear_key_saved(voice_id):
             return Probe(ok=False, why="our_voice_key_not_installed", account_refused=True)
         audio = await engine.preview_own_key_voice(
             voice_id=ref.vendor_id,
@@ -359,6 +367,7 @@ async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
 __all__ = [
     "OWN_CLEAR_DOMAIN",
     "OWN_GNANI_DOMAIN",
+    "OWN_KOYAL_DOMAIN",
     "OWN_VOICE_DOMAIN",
     "AgentVoice",
     "Probe",

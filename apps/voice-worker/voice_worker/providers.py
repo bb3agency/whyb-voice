@@ -46,7 +46,7 @@ from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
 from websockets.protocol import State
-from whyb_shared import gnani_speech
+from whyb_shared import gnani_speech, koyal_speech
 from whyb_shared.voice_session import HearingConfig, SpeakingConfig, VoiceSession
 
 from voice_worker.gemini_turns import Asking, GeminiTurns, Plan
@@ -55,7 +55,7 @@ from voice_worker.letters import ReplyLanguage, language_of
 from voice_worker.lines import stand_in_voice
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
 from voice_worker.tls import shared_tls as _tls
-from voice_worker.voice_links import GnaniLink, SarvamLink
+from voice_worker.voice_links import GnaniLink, KoyalLink, SarvamLink
 
 #: A dropped provider socket is reopened at once; these are the waits after a failed try.
 #: Pipecat's own start at four seconds, which on a phone is a dead line.
@@ -859,9 +859,11 @@ class CartesiaVoice(_OwnSocket, _Accounted, CartesiaTTSService):  # type: ignore
             yield frame
 
 
-#: `gnani.GnaniVoice` is the third. It is built on `_Accounted` here, so this module names it only
+#: `gnani.LinkedVoice` is the third. It is built on `_Accounted` here, so this module names it only
 #: where it makes one.
 Voice = SarvamVoice | CartesiaVoice | _Accounted
+#: The providers whose voice it is.
+LINKED: Final = ("gnani", "plivo")
 
 
 def _within(value: float | None, bounds: tuple[float, float]) -> float | None:
@@ -870,8 +872,8 @@ def _within(value: float | None, bounds: tuple[float, float]) -> float | None:
 
 def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) -> Voice:
     speaking = session.speaking
-    if speaking.provider == "gnani":
-        return _build_gnani(cfg, session, ledger)
+    if speaking.provider in LINKED:
+        return _build_linked(cfg, session, ledger)
     common: dict[str, Any] = {
         "sample_rate": SAMPLE_RATE,
         "stop_frame_timeout_s": _VOICE_QUIET_S,
@@ -941,6 +943,29 @@ def gnani_link(cfg: WorkerSettings, session: VoiceSession) -> GnaniLink:
     )
 
 
+def koyal_link(cfg: WorkerSettings, session: VoiceSession) -> KoyalLink:
+    speaking, keys = session.speaking, session.keys
+    if keys.plivo_id is None or keys.plivo_token is None:
+        raise ValueError("a Koyal voice needs a Plivo speech account")
+    return KoyalLink(
+        cfg.koyal_speech_url,
+        keys.plivo_id.get_secret_value(),
+        keys.plivo_token.get_secret_value(),
+        _tls(),
+        voice=speaking.voice,
+        voice_language=speaking.voice_language or speaking.language,
+        speed=speaking.speed,
+        volume=speaking.volume,
+        sample_rate=SAMPLE_RATE,
+    )
+
+
+def own_link(cfg: WorkerSettings, session: VoiceSession) -> GnaniLink | KoyalLink:
+    """The socket of a voice in `LINKED`."""
+    make = gnani_link if session.speaking.provider == "gnani" else koyal_link
+    return make(cfg, session)
+
+
 def stand_in_link(cfg: WorkerSettings, session: VoiceSession) -> SarvamLink:
     model, speaker = _stand_in(session)
     return SarvamLink(
@@ -954,14 +979,14 @@ def stand_in_link(cfg: WorkerSettings, session: VoiceSession) -> SarvamLink:
     )
 
 
-def _build_gnani(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) -> Voice:
+def _build_linked(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) -> Voice:
     # Built on `_Accounted` here, so it cannot be imported before this module is whole.
-    from voice_worker.gnani import GnaniVoice
+    from voice_worker.gnani import LinkedVoice
 
     speaking = session.speaking
-    return GnaniVoice(
+    return LinkedVoice(
         ledger,
-        own=gnani_link(cfg, session),
+        own=own_link(cfg, session),
         stand_in=stand_in_link(cfg, session) if session.loop.voice_failover else None,
         first_sound_s=session.loop.first_sound_ms / 1000,
         languages=(speaking.language, speaking.other_languages),
@@ -977,7 +1002,7 @@ def stand_in_behind(
     `voice` can no longer work (`is_usable`, `pipecat/pipeline/service_switcher.py:180-245`).
     None for a Sarvam voice: its stand-in would be the same provider on the same key, which fails
     with it, so the call still ends on the last line said over plain HTTP (`last_words`). None for
-    a Gnani voice, which holds its stand-in itself (`gnani.GnaniVoice`).
+    a Gnani or Koyal voice, which holds its stand-in itself (`gnani.LinkedVoice`).
 
     The stand-in is the voice a last line is said in when the agent's cannot speak, and it is the
     only second provider the loop holds a key for: the hearing and the model have none."""
@@ -1066,6 +1091,30 @@ async def _gnani_bytes(
     return answered.content
 
 
+async def _koyal_bytes(
+    http: httpx.AsyncClient, cfg: WorkerSettings, session: VoiceSession, text: str
+) -> bytes:
+    speaking, keys = session.speaking, session.keys
+    if keys.plivo_id is None or keys.plivo_token is None:
+        raise ValueError("a Koyal voice needs a Plivo speech account")
+    account = keys.plivo_id.get_secret_value()
+    answered = await http.post(
+        cfg.koyal_speech_http_url.replace("{auth_id}", account),
+        auth=(account, keys.plivo_token.get_secret_value()),
+        json={
+            "text": koyal_speech.readable(text),
+            **koyal_speech.options(
+                voice=speaking.voice,
+                speed=speaking.speed,
+                volume=speaking.volume,
+                audio=koyal_speech.phone_audio(SAMPLE_RATE),
+            ),
+        },
+    )
+    answered.raise_for_status()
+    return answered.content
+
+
 async def _sarvam_bytes(
     http: httpx.AsyncClient,
     cfg: WorkerSettings,
@@ -1107,6 +1156,8 @@ async def in_own_voice(
             return await _gnani_bytes(
                 http, cfg, keys.gnani.get_secret_value(), speaking, language, text
             )
+        if speaking.provider == "plivo":
+            return await _koyal_bytes(http, cfg, session, text)
         return await _sarvam_bytes(
             http,
             cfg,
@@ -1143,6 +1194,8 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> L
             elif speaking.provider == "gnani" and keys.gnani is not None:
                 key = keys.gnani.get_secret_value()
                 sound = await _gnani_bytes(http, cfg, key, speaking, language, text)
+            elif speaking.provider == "plivo":
+                sound = await _koyal_bytes(http, cfg, session, text)
             else:
                 sound = await by_sarvam(speaking.model, speaking.voice)
             return LastWords(sound, stand_in=False)
@@ -1163,8 +1216,8 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> L
                 text=text,
             )
 
-        # A Gnani voice that failed has already moved the call to the stand-in's voice.
-        ways = (stand_in, own) if speaking.provider == "gnani" else (own, stand_in)
+        # One that failed has already moved the call to the stand-in's voice.
+        ways = (stand_in, own) if speaking.provider in LINKED else (own, stand_in)
         for way in ways:
             try:
                 return await way()
@@ -1175,6 +1228,7 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> L
 
 
 __all__ = [
+    "LINKED",
     "Hearing",
     "LastWords",
     "Line",
@@ -1186,7 +1240,9 @@ __all__ = [
     "build_voice",
     "gnani_link",
     "in_own_voice",
+    "koyal_link",
     "last_words",
+    "own_link",
     "stand_in_behind",
     "stand_in_link",
     "told",

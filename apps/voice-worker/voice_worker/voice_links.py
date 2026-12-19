@@ -1,13 +1,14 @@
 """A voice provider's socket, held open for a whole call and asked for one piece at a time.
 
-`GnaniVoice` (`gnani.py`) speaks through two of these, its own and the Sarvam stand-in's. Both
+`LinkedVoice` (`gnani.py`) speaks through two of these, its own and the Sarvam stand-in's. Both
 are opened while the call is set up and again whenever they close, so a piece of speech never
 waits for a handshake that could have been made before it.
 
-ONE REQUEST A SOCKET, AND A SOCKET WITH AN UNFINISHED REQUEST IS NEVER USED AGAIN. Neither
-provider has a message that stops a request, and their sound carries no name, so what was still
-coming for a sentence the caller cut off would be heard as the next one. `say` therefore drops
-the socket unless the request ran to its end, and a new one is opened behind it at once.
+ONE REQUEST A SOCKET, AND ONE OF GNANI'S OR SARVAM'S WITH AN UNFINISHED REQUEST IS NEVER USED
+AGAIN. Neither has a message that stops a request, and their sound carries no name, so what was
+still coming for a sentence the caller cut off would be heard as the next one. `say` therefore
+drops the socket unless the request ran to its end, and a new one is opened behind it at once.
+Koyal has both, so its socket stays open (`KoyalLink`).
 """
 
 from __future__ import annotations
@@ -19,17 +20,18 @@ import ssl
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import suppress
 from typing import Any, Final, Literal
+from uuid import uuid4
 
 from loguru import logger
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.protocol import State
-from whyb_shared import gnani_speech
+from whyb_shared import gnani_speech, koyal_speech
 
 #: Why a voice could not say a piece: its key was refused, it had no place or no turn for us,
-#: the socket could not be opened, nothing came in time, it answered with an error, or the socket
-#: closed on it.
-Why = Literal["key", "busy", "refused", "slow", "error", "lost"]
+#: the socket could not be opened, nothing came in time, it answered with an error, the socket
+#: closed on it, the account is out of money, or the voice does not speak the language.
+Why = Literal["key", "busy", "refused", "slow", "error", "lost", "credit", "language"]
 
 #: One attempt to open a socket.
 _CONNECT_S: Final = 4.0
@@ -71,6 +73,9 @@ async def _close(socket: ClientConnection) -> None:
 class VoiceLink:
     """One provider's socket for one call."""
 
+    #: Messages held unread before the socket stops reading (`websockets`' own default).
+    _most_unread: int | None = 16
+
     def __init__(self, url: str, headers: Mapping[str, str], tls: ssl.SSLContext | None) -> None:
         self._url = url
         self._headers = dict(headers)
@@ -98,6 +103,20 @@ class VoiceLink:
         """The sound in an answer, empty when it holds none; None when the request is over.
         Raises `VoiceLostError` on the provider's error."""
         raise NotImplementedError
+
+    def _answer(self, raw: str | bytes) -> bytes | None:
+        """`_heard` of one message as it came off the wire."""
+        return self._heard(json.loads(raw))
+
+    def _why_refused(self, exc: Exception) -> Why:
+        return _why_refused(exc)
+
+    def _leave(self, socket: ClientConnection) -> None:
+        """A request was left before its end, so what is still coming for it must not be heard."""
+        self.reopen()
+
+    def speaks(self, language: str) -> bool:
+        return True
 
     def pieces(self, text: str) -> list[str]:
         """`text` as this provider reads it, in parts short enough for it."""
@@ -143,6 +162,7 @@ class VoiceLink:
                         ssl=self._tls,
                         close_timeout=_CLOSE_S,
                         max_size=None,
+                        max_queue=self._most_unread,
                         # Sound does not shrink, and unpacking it is work on every call's thread.
                         compression=None,
                     )
@@ -150,7 +170,7 @@ class VoiceLink:
                     self._socket = socket
                     await self._greet(socket)
             except Exception as exc:
-                why = _why_refused(exc)
+                why = self._why_refused(exc)
                 logger.bind(why=why, error=type(exc).__name__).warning("voice_socket_refused")
             else:
                 opened = loop.time()
@@ -165,7 +185,7 @@ class VoiceLink:
                 logger.warning("voice_socket_closed_at_once")
             self._refused = why
             self._news.set()
-            if why == "key":
+            if why in ("key", "credit"):
                 return
             wait = max(wait, _WAIT_BUSY_S) if why == "busy" else wait
             await asyncio.sleep(wait)
@@ -221,7 +241,7 @@ class VoiceLink:
                 while not done:
                     async with asyncio.timeout_at(by()):
                         raw = await socket.recv()
-                    sound = self._heard(json.loads(raw))
+                    sound = self._answer(raw)
                     if sound is None:
                         done = True
                     elif sound:
@@ -235,7 +255,7 @@ class VoiceLink:
                 raise VoiceLostError("error") from None
         finally:
             if not done:
-                self.reopen()
+                self._leave(socket)
 
 
 class GnaniLink(VoiceLink):
@@ -281,6 +301,119 @@ class GnaniLink(VoiceLink):
                 return None
             case "error":
                 raise VoiceLostError("error")
+        return b""
+
+
+#: Plivo's word for what went wrong (`troubleshooting/errors`); any other is `error`.
+_KOYAL_WHY: Final[dict[str, Why]] = {
+    "unauthorized": "key",
+    "forbidden": "key",
+    "insufficient_balance": "credit",
+    "usage_limit_exceeded": "credit",
+    "concurrency_limit": "busy",
+    "at_capacity": "refused",
+    "auth_unavailable": "refused",
+    "backend_error": "refused",
+    "draining": "refused",
+}
+
+
+class KoyalLink(VoiceLink):
+    """Plivo's Koyal (www.plivo.com/docs/models/text-to-speech `api/realtime`, 19 Dec 2026): each
+    piece is a reply of its own, named by a `context_id` never used before. Its sound comes as
+    binary messages that begin with that name, then a `done`. Both make an interruption cheap: the
+    reply is cancelled, its late sound is known by its name, and the socket stays."""
+
+    #: Nobody reads between one piece and the next, and Plivo drops a client that stops reading.
+    _most_unread = None
+
+    def __init__(
+        self,
+        url: str,
+        auth_id: str,
+        token: str,
+        tls: ssl.SSLContext | None,
+        *,
+        voice: str,
+        voice_language: str,
+        speed: float | None,
+        volume: float | None,
+        sample_rate: int,
+    ) -> None:
+        super().__init__(
+            url.replace("{auth_id}", auth_id), koyal_speech.authorization(auth_id, token), tls
+        )
+        self.model, self.voice, self._voice_language = koyal_speech.MODEL, voice, voice_language
+        self._options = koyal_speech.options(
+            voice=voice,
+            speed=speed,
+            volume=volume,
+            audio=koyal_speech.phone_audio(sample_rate),
+        )
+        self._context = ""
+
+    def speaks(self, language: str) -> bool:
+        return koyal_speech.speaks(self._voice_language, language)
+
+    def pieces(self, text: str) -> list[str]:
+        return gnani_speech.parts(koyal_speech.readable(text))
+
+    def message(self, text: str, language: str) -> dict[str, Any]:
+        return {
+            "type": "text",
+            "context_id": self._context,
+            "text": text,
+            "finish": True,
+            **self._options,
+        }
+
+    def _why_refused(self, exc: Exception) -> Why:
+        if isinstance(exc, InvalidStatus):
+            # An account with no money is refused with a 400, which says so only in its words.
+            with suppress(ValueError, AttributeError):
+                code = json.loads(exc.response.body or b"").get("code")
+                if code in _KOYAL_WHY:
+                    return _KOYAL_WHY[code]
+        return super()._why_refused(exc)
+
+    async def _still_here(self, socket: ClientConnection) -> None:
+        # It closes a socket with no message for 5 minutes, and a ping is not one. Cancelling a
+        # reply it does not know is documented to do nothing.
+        await socket.send(json.dumps({"type": "cancel", "context_id": "still-here"}))
+
+    async def _ask(self, socket: ClientConnection, text: str, language: str) -> None:
+        self._context = uuid4().hex
+        await socket.send(json.dumps(self.message(text, language)))
+
+    def _leave(self, socket: ClientConnection) -> None:
+        context, self._context = self._context, ""
+
+        async def cancel() -> None:
+            with suppress(Exception):
+                await socket.send(json.dumps({"type": "cancel", "context_id": context}))
+
+        task = asyncio.get_running_loop().create_task(cancel())
+        _closing.add(task)
+        task.add_done_callback(_closing.discard)
+
+    def _answer(self, raw: str | bytes) -> bytes | None:
+        if isinstance(raw, str):
+            return self._heard(json.loads(raw))
+        end = 2 + int.from_bytes(raw[:2], "little")
+        return raw[end:] if raw[2:end] == self._context.encode() else b""
+
+    def _heard(self, message: dict[str, Any]) -> bytes | None:
+        if message.get("context_id", self._context) != self._context:
+            return b""
+        match message["type"]:
+            case "done":
+                return None
+            case "error":
+                code = str(message.get("code") or "")
+                logger.bind(code=code).warning("koyal_refused")
+                raise VoiceLostError(_KOYAL_WHY.get(code, "error"))
+            case "warning":
+                logger.bind(code=str(message.get("code") or "")).warning("koyal_warned")
         return b""
 
 
@@ -332,4 +465,4 @@ class SarvamLink(VoiceLink):
         return b""
 
 
-__all__ = ["GnaniLink", "SarvamLink", "VoiceLink", "VoiceLostError", "Why"]
+__all__ = ["GnaniLink", "KoyalLink", "SarvamLink", "VoiceLink", "VoiceLostError", "Why"]

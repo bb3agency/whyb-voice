@@ -17868,6 +17868,138 @@
         "title": "CityOut",
         "type": "object"
       },
+      "ClearCompanyAccountOut": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tenant_id": {
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "name"
+        ],
+        "title": "ClearCompanyAccountOut",
+        "type": "object"
+      },
+      "ClearCompanyOut": {
+        "additionalProperties": false,
+        "description": "The voices of Gnani, or of Koyal, on the Clear level: the switch and what stands before\nit.",
+        "properties": {
+          "agents_to_change": {
+            "items": {
+              "$ref": "#/components/schemas/HostedVoiceAgentOut"
+            },
+            "title": "Agents To Change",
+            "type": "array"
+          },
+          "can_test": {
+            "title": "Can Test",
+            "type": "boolean"
+          },
+          "disclosed": {
+            "title": "Disclosed",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "key_saved": {
+            "title": "Key Saved",
+            "type": "boolean"
+          },
+          "live_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Calls"
+          },
+          "minutes_attested": {
+            "title": "Minutes Attested",
+            "type": "boolean"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "places": {
+            "title": "Places",
+            "type": "integer"
+          },
+          "price_inr_per_kchar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Inr Per Kchar"
+          },
+          "published_inr_per_kchar": {
+            "title": "Published Inr Per Kchar",
+            "type": "string"
+          },
+          "published_read_on": {
+            "title": "Published Read On",
+            "type": "string"
+          },
+          "published_source": {
+            "title": "Published Source",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "test_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/ClearCompanyAccountOut"
+            },
+            "title": "Test Accounts",
+            "type": "array"
+          },
+          "voices_on": {
+            "title": "Voices On",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "ready",
+          "key_saved",
+          "price_inr_per_kchar",
+          "published_inr_per_kchar",
+          "published_read_on",
+          "published_source",
+          "minutes_attested",
+          "voices_on",
+          "disclosed",
+          "missing",
+          "live_calls",
+          "places",
+          "can_test",
+          "test_accounts",
+          "agents_to_change"
+        ],
+        "title": "ClearCompanyOut",
+        "type": "object"
+      },
       "ClientAccountOut": {
         "additionalProperties": false,
         "properties": {
@@ -34548,138 +34680,6 @@
           "malformed"
         ],
         "title": "GlobalSuppressOut",
-        "type": "object"
-      },
-      "GnaniAccountOut": {
-        "additionalProperties": false,
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "tenant_id": {
-            "title": "Tenant Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tenant_id",
-          "name"
-        ],
-        "title": "GnaniAccountOut",
-        "type": "object"
-      },
-      "GnaniVoicesOut": {
-        "additionalProperties": false,
-        "description": "Gnani's voices on the Clear level: the switch and what stands before it.",
-        "properties": {
-          "agents_to_change": {
-            "items": {
-              "$ref": "#/components/schemas/HostedVoiceAgentOut"
-            },
-            "title": "Agents To Change",
-            "type": "array"
-          },
-          "can_test": {
-            "title": "Can Test",
-            "type": "boolean"
-          },
-          "disclosed": {
-            "title": "Disclosed",
-            "type": "boolean"
-          },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          },
-          "key_saved": {
-            "title": "Key Saved",
-            "type": "boolean"
-          },
-          "live_calls": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Live Calls"
-          },
-          "minutes_attested": {
-            "title": "Minutes Attested",
-            "type": "boolean"
-          },
-          "missing": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Missing",
-            "type": "array"
-          },
-          "places": {
-            "title": "Places",
-            "type": "integer"
-          },
-          "price_inr_per_kchar": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price Inr Per Kchar"
-          },
-          "published_inr_per_kchar": {
-            "title": "Published Inr Per Kchar",
-            "type": "string"
-          },
-          "published_read_on": {
-            "title": "Published Read On",
-            "type": "string"
-          },
-          "published_source": {
-            "title": "Published Source",
-            "type": "string"
-          },
-          "ready": {
-            "title": "Ready",
-            "type": "boolean"
-          },
-          "test_accounts": {
-            "items": {
-              "$ref": "#/components/schemas/GnaniAccountOut"
-            },
-            "title": "Test Accounts",
-            "type": "array"
-          },
-          "voices_on": {
-            "title": "Voices On",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "enabled",
-          "ready",
-          "key_saved",
-          "price_inr_per_kchar",
-          "published_inr_per_kchar",
-          "published_read_on",
-          "published_source",
-          "minutes_attested",
-          "voices_on",
-          "disclosed",
-          "missing",
-          "live_calls",
-          "places",
-          "can_test",
-          "test_accounts",
-          "agents_to_change"
-        ],
-        "title": "GnaniVoicesOut",
         "type": "object"
       },
       "GoLiveOut": {
@@ -128963,7 +128963,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GnaniVoicesOut"
+                  "$ref": "#/components/schemas/ClearCompanyOut"
                 }
               }
             },
@@ -129521,6 +129521,34 @@
           }
         },
         "summary": "Tag one hosted voice's tone and gender (audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/voices/koyal-voices": {
+      "get": {
+        "operationId": "koyal_voices_v1_ops_voices_koyal_voices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearCompanyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What is left to do before Plivo's Koyal voices can be offered",
         "tags": [
           "ops"
         ],

@@ -22,6 +22,7 @@ import time
 import wave
 from collections import defaultdict, deque
 from collections.abc import AsyncIterator
+from contextlib import suppress
 from dataclasses import dataclass, field
 from email import message_from_bytes
 from email.policy import HTTP
@@ -138,6 +139,20 @@ class CallWorld:
     gnani_overlaps: int = 0
     gnani_sockets: int = 0
     gnani_opened_at: list[float] = field(default_factory=list)
+    #: The same for Koyal, whose errors and closes carry Plivo's own words: the HTTP refusals
+    #: (status and code), the waits, the error codes it answers with, and after how much sound it
+    #: closes the socket with which code.
+    koyal_refuses: deque[tuple[int, str]] = field(default_factory=deque)
+    koyal_waits: deque[float | None] = field(default_factory=deque)
+    koyal_errors: deque[str] = field(default_factory=deque)
+    koyal_drops: deque[tuple[float, int]] = field(default_factory=deque)
+    #: Cancelled replies go on sounding for this many pieces, as what was on its way does.
+    koyal_late_pieces: int = 0
+    koyal_asked: list[dict[str, Any]] = field(default_factory=list)
+    koyal_cancelled: list[str] = field(default_factory=list)
+    koyal_billed: int = 0
+    koyal_sockets: int = 0
+    koyal_queries: list[str] = field(default_factory=list)
     #: A Sarvam voice socket opened again (after the caller cut in) is taken only after this.
     speech_reopen_wait_s: float = 0.0
     #: The first socket of each is taken only after this.
@@ -197,6 +212,9 @@ class World:
         #: Gnani's limit is the account's, over every call.
         self.gnani_open = 0
         self.gnani_limit = 20
+        #: Koyal's is too, over sockets and the replies past the first on each.
+        self.koyal_open = 0
+        self.koyal_limit = 50
 
     def by_key(self, key: str) -> CallWorld:
         return self.calls[key.removeprefix("key-")]
@@ -205,6 +223,7 @@ class World:
 #: Each voice has its own pitch, so a test can tell from the sound who spoke.
 SARVAM_HERTZ = 500
 GNANI_HERTZ = 1000
+KOYAL_HERTZ = 1500
 
 
 def _said(text: str, hertz: int = SARVAM_HERTZ) -> bytes:
@@ -693,6 +712,114 @@ def build(world: World) -> FastAPI:
             return JSONResponse({"success": False, "message": "no"}, status_code=500)
         call.spoken_http.append(body["text"])
         return Response(_said(body["text"], GNANI_HERTZ), media_type="application/octet-stream")
+
+    # -- Koyal (www.plivo.com/docs/models/text-to-speech `api/realtime`, read 19 Dec 2026) -------
+
+    _first = {"model_id", "voice_id", "output_format", "pace", "volume"}
+
+    def koyal_call(headers: Any, auth_id: str) -> CallWorld | None:
+        kind, _, pair = headers.get("authorization", "").partition(" ")
+        user, _, token = base64.b64decode(pair).decode().partition(":")
+        good = kind == "Basic" and user == auth_id and token == f"token-{user}"
+        return world.by_key(user) if good else None
+
+    def koyal_fault(message: dict[str, Any]) -> str | None:
+        """The field Plivo would refuse a first `text` for."""
+        for name, value in message.items():
+            if value is None or name not in _first | {"type", "context_id", "text", "finish"}:
+                return name
+        if not 1 <= len(message.get("context_id", "")) <= 128:
+            return "context_id"
+        for name, low, high in (("pace", 0.7, 1.2), ("volume", 0.5, 2.0)):
+            if not low <= message.get(name, low) <= high:
+                return name
+        return None if message.get("voice_id") else "voice_id"
+
+    @app.websocket("/koyal-speech/{auth_id}")
+    async def koyal_speech(ws: WebSocket, auth_id: str) -> None:
+        call = koyal_call(ws.headers, auth_id)
+        status, code = 0, ""
+        if call is None:
+            status, code = 401, "unauthorized"
+        else:
+            call.koyal_sockets += 1
+            call.koyal_queries.append(ws.url.query)
+            if call.koyal_refuses:
+                status, code = call.koyal_refuses.popleft()
+            elif world.koyal_open >= world.koyal_limit:
+                status, code = 429, "concurrency_limit"
+        if status or call is None:
+            body = {"api_id": "a", "error": "no", "code": code, "number": 1}
+            await ws.send_denial_response(JSONResponse(body, status_code=status))
+            return
+        await ws.accept()
+        world.koyal_open += 1
+        tasks: dict[str, asyncio.Task[None]] = {}
+        used: set[str] = set()
+
+        async def done(key: str, text: str, reason: str) -> None:
+            call.koyal_billed += len(text)
+            await ws.send_json(
+                {"type": "done", "context_id": key, "reason": reason, "characters": len(text)}
+            )
+
+        async def speak(key: str, text: str) -> None:
+            wait = call.koyal_waits.popleft() if call.koyal_waits else 0.0
+            drop = call.koyal_drops.popleft() if call.koyal_drops else None
+            head = len(key.encode()).to_bytes(2, "little") + key.encode()
+            sound, sent, late = _said(text, KOYAL_HERTZ), 0, call.koyal_late_pieces
+            step = RATE // 5 * 2 - 1
+            try:
+                await asyncio.sleep(3600 if wait is None else wait)
+                for at in range(0, len(sound), step):
+                    piece = sound[at : at + step]
+                    await ws.send_bytes(head + piece)
+                    sent += len(piece)
+                    if drop is not None and sent >= drop[0] * RATE * 2:
+                        await ws.close(code=drop[1])
+                        return
+                    await asyncio.sleep(_PIECE_S)
+                await done(key, text, "complete")
+            except asyncio.CancelledError:
+                with suppress(RuntimeError, WebSocketDisconnect):
+                    for n in range(late):
+                        await ws.send_bytes(head + sound[n * 320 : n * 320 + 3200])
+                    await done(key, text, "cancelled")
+
+        try:
+            while True:
+                message = await ws.receive_json()
+                key = message.get("context_id", "")
+                if message["type"] == "cancel":
+                    if key in tasks and not tasks[key].done():
+                        call.koyal_cancelled.append(key)
+                        tasks[key].cancel()
+                    continue
+                error = {"type": "error", "context_id": key, "status_code": 400, "message": "no"}
+                if (field_ := koyal_fault(message)) is not None or key in used:
+                    await ws.send_json({**error, "code": "invalid_request", "param": field_})
+                    continue
+                used.add(key)
+                if call.koyal_errors:
+                    await ws.send_json({**error, "code": call.koyal_errors.popleft()})
+                    continue
+                call.koyal_asked.append(message)
+                tasks[key] = asyncio.create_task(speak(key, message["text"]))
+        except (WebSocketDisconnect, RuntimeError):
+            return
+        finally:
+            world.koyal_open -= 1
+            for task in tasks.values():
+                task.cancel()
+
+    @app.post("/koyal-speech-http/{auth_id}")
+    async def koyal_http(request: Request, auth_id: str) -> Response:
+        call = koyal_call(request.headers, auth_id)
+        body = await request.json()
+        if call is None or call.refuse_speech_http:
+            return JSONResponse({"code": "unauthorized", "number": 4260}, status_code=401)
+        call.spoken_http.append(body["text"])
+        return Response(_said(body["text"], KOYAL_HERTZ), media_type="application/octet-stream")
 
     # -- Cartesia ------------------------------------------------------------------------------
 

@@ -504,6 +504,35 @@ them on. Sarvam still hears every caller and speaks if Gnani fails, so its key s
 **To stop using Gnani at once**, turn the switch off and take every test account off. The next call speaks in Sarvam; nothing is
 republished. Set another voice on the agents when there is time.
 
+## Koyal voices
+
+Plivo's Koyal speaks more voices on the Clear level, on our own call loop only. They are off until you
+switch them on. Sarvam still hears every caller and speaks if Koyal fails.
+
+1. **Account.** In Plivo's console make a sub-account only for speech, with no number in it. Never use the
+   main account's token: it can place calls and spend our balance, and this one is sent to the call
+   loop. Save its Auth ID as **Plivo speech account** (it begins with SA; another is refused), then its
+   Auth Token under Keys as `plivo_speech_auth_token`, and Test. "Accepted" also proves that a
+   sub-account may use Plivo's speech, which only their page has told us.
+2. **Price.** Engine minute prices: record Koyal per 1,000 characters WITH GST. Plivo said ₹0.65 plus
+   18% on 19 Dec 2026, which is ₹0.767. The Clear and Studio minutes of our own call loop must be
+   recorded too.
+3. **Voices.** Voices: Refresh, Add voices, press play, switch on the ones to sell. Telugu had two, Pavan
+   and Abhiram, both men. A voice speaks one language: a caller who moves to Hindi on a Telugu voice is
+   answered in Sarvam's from then on.
+4. **Make real test calls, before clients are told.** Koyal card, **Test on chosen accounts**: pick an
+   account we own. Give one agent the voice, publish it, ring it. Listen for a phone number, an amount, a
+   date, English words inside Telugu, and cutting in while it talks.
+5. **Check the bill.** Compare the characters on the call's cost rows with the sub-account's usage in Plivo.
+6. **Tell clients**, then turn on **Clients have been told about Koyal**, then **Switch on**.
+
+| What you see | What it means | What to do |
+|---|---|---|
+| Alarm `koyal_voice_stood_in` | A call changed to the Sarvam voice. Once a day for each reason | `key`: save a working token. `credit`: add money at Plivo, or raise its monthly limit. `busy`: the next row. `slow`, `lost`, `error`: Plivo's side; if it goes on, switch Koyal off |
+| Alarm `koyal_places_short` | Calls at once are close to, or past, Plivo's 50 speech connections | Ask Plivo for more, then raise **Koyal connections at once**. Calls past it speak in Sarvam meanwhile |
+| Alarm `voice_catalogue_empty` naming Koyal | Plivo did not give its list. The last one stands | Test the token; then Refresh |
+| Every Koyal call speaks in Sarvam | The switch is off and the account is not a test account, the token is gone, the agent's main language is not the voice's, or the loop running is older than this release | The Koyal card; then deploy the loop |
+
 ## Measure the delay
 
 How long the loop takes to answer, measured on the machine it runs on, with the providers, models,
