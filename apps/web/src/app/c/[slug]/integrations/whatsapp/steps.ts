@@ -67,8 +67,12 @@ function linked(account: WhatsAppAccount, number: ConnectionStep): ConnectionSte
   return { ...base, state: "waiting", line: "Comes after your number.", at: null };
 }
 
+/** Meta tells us nothing once our key is refused: the last answer is not shown as today's. */
+const UNSEEN = { state: "unknown", line: "We can't see this until you reconnect.", at: null } as const;
+
 function nameStep(account: WhatsAppAccount): ConnectionStep {
   const base = { id: "name" as const, label: "Business name" };
+  if (account.token_state === "invalid") return { ...base, ...UNSEEN };
   const at = account.name_decided_at;
   if (account.name_status === "DECLINED") {
     return { ...base, state: "problem", line: `Declined. ${nameRejection(account.name_rejection)}`, at };
@@ -87,6 +91,7 @@ function nameStep(account: WhatsAppAccount): ConnectionStep {
 function messagesStep(account: WhatsAppAccount): ConnectionStep {
   const { total, approved, waiting, last_decided_at } = account.messages;
   const base = { id: "messages" as const, label: "Ready-made messages", at: last_decided_at };
+  if (account.token_state === "invalid") return { ...base, ...UNSEEN };
   if (total === 0) {
     return { ...base, state: "waiting", line: "On their way to Meta for approval." };
   }

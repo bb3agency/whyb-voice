@@ -343,14 +343,14 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                 # Only that a message from the number reached someone, and whether Meta bills
                 # it: no id, no recipient.
                 pricing = status.get("pricing")
-                billed = isinstance(pricing, dict) and pricing.get("type") == BILLABLE_PRICING
+                counted = isinstance(pricing, dict) and pricing.get("type") == BILLABLE_PRICING
                 events.append(
                     WabaEvent(
                         waba_id,
                         "delivered",
                         name,
                         word,
-                        _detail(number_id=number_id, billed="yes" if billed else None),
+                        _detail(number_id=number_id, counted="yes" if counted else None),
                         _s(status.get("timestamp"), 32),
                     )
                 )

@@ -236,9 +236,8 @@ def walk(venv: str, only: str, shots: str) -> int:
         "only": [part for part in only.split(",") if part],
         "shots": shots,
     }
-    env = {**os.environ, "WALK": json.dumps(told)}
-    script = [_tool("node"), "walk/whatsapp.walk.mjs"]
-    return subprocess.run(script, cwd=ROOT / "apps/web", env=env).returncode
+    script = [_tool("node"), "walk/whatsapp.walk.mjs", json.dumps(told)]
+    return subprocess.run(script, cwd=ROOT / "apps/web").returncode
 
 
 def main() -> None:

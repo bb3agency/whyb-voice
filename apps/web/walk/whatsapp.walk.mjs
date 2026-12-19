@@ -13,7 +13,7 @@ import { deflateSync } from "node:zlib";
 
 import { chromium } from "playwright-core";
 
-const { world, api, meta, webPort, only, shots } = JSON.parse(process.env.WALK ?? "{}");
+const { world, api, meta, webPort, only, shots } = JSON.parse(process.argv[2]);
 const SITE = "http://localhost:3000";
 /** Meta, worker, row, live note, refetch. The page's own safety poll is slower than this. */
 const LIVE_MS = 20_000;
@@ -456,9 +456,45 @@ const PARTS = {
     await two.gone("Some standard messages did not reach Meta.", 60_000);
     ok("a message Meta did not take is sent again");
     await control("fail", { profile_read: [[500, 2]] });
+    await two.press("Check now");
+    await two.sees("Meta did not show us your profile just now.");
+    await two.press("Try again");
+    await two.button("Edit details").waitFor();
+    ok("a profile that could not be read says so, and Try again reads it");
     const forged = await event(SECOND, "account_update", { event: "ACCOUNT_VIOLATION" }, { forged: true });
     must(forged.answers[0] === 401, `a forged webhook was answered ${forged.answers[0]}`);
     ok("a webhook not signed by Meta is refused");
+  },
+
+  async longest({ two }) {
+    const name = "శ్రీ వెంకటేశ్వర రియల్ ఎస్టేట్ అండ్ కన్‌స్ట్రక్షన్స్ ప్రైవేట్ లిమిటెడ్";
+    await control("set", { waba: SECOND.waba, number: { verified_name: name } });
+    await two.press("Check now");
+    await two.sees(name);
+    await two.press("Edit details");
+    const drawer = two.page.getByRole("dialog", { name: "Edit details" });
+    await drawer.getByLabel("What you do").fill("మా ఇళ్ళు, స్థలాలు మరియు అపార్ట్‌మెంట్లు. ".repeat(20).slice(0, 512));
+    await drawer.getByLabel("Email", { exact: true }).fill(`${"sales.and.support.".repeat(5)}@sri-venkateswara-constructions.example`);
+    await drawer.getByLabel("Website", { exact: true }).fill(`https://www.sri-venkateswara-constructions.example/${"projects-in-vijayawada-".repeat(8)}`);
+    await drawer.getByLabel("Address").fill("Flat 402, Sri Sai Residency, ".repeat(9).slice(0, 256));
+    await drawer.getByRole("button", { name: "Save" }).click();
+    await drawer.waitFor({ state: "detached" });
+    await two.shot("7-longest-words");
+    ok("the longest words Meta allows fit, on a desktop and a phone");
+  },
+
+  /** Removed in Meta, and then given up here too: the key is dead, and Disconnect still works. */
+  async leave({ two }) {
+    await control("set", { waba: SECOND.waba, drop_keys: true });
+    await removed(SECOND, "PARTNER_APP_UNINSTALLED");
+    await two.sees("You removed WHYB Voice in Meta");
+    await two.sees("Not known now");
+    await two.gone("Quality high");
+    await two.press("Disconnect");
+    await two.sees("Nothing is being sent from this number now.");
+    await two.page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
+    await two.sees("I'm new to WhatsApp Business");
+    ok("what we can no longer see is not shown as current, and Disconnect takes the number off");
   },
 };
 
@@ -480,7 +516,7 @@ try {
     } catch (error) {
       failed += 1;
       console.log(`  FAULT  ${error instanceof Error ? error.message : error}`);
-      if (shots) await (name === "faults" ? two : one).page.screenshot({ path: join(shots, `fault-${name}.png`), fullPage: true }).catch(() => undefined);
+      if (shots) await (["faults", "longest", "leave"].includes(name) ? two : one).page.screenshot({ path: join(shots, `fault-${name}.png`), fullPage: true }).catch(() => undefined);
       // Every part stands on the one before it.
       break;
     }

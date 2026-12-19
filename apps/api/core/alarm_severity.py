@@ -700,6 +700,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Meta is sending signed events and no app secret is saved: every client's template
     # verdicts and account warnings are refused. Mailed at most once a day.
     "whatsapp_webhook_not_configured": "page",
+    # The owner reads it on the screen and tries again; their WhatsApp still works.
+    "whatsapp_profile_not_saved": "record",
     "whatsapp_template_not_usable": "attention",
     "whatsapp_template_recategorised": "attention",
     "whatsapp_template_quality_low": "attention",

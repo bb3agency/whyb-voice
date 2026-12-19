@@ -251,6 +251,17 @@
   --brand-soft: #10291d;
   --warn: #e0a54a;
   --warn-soft: #2b2210;
+  /* On this surface / on their own soft ground: danger 7.6 / 7.0, success 8.9 / 7.7, info
+     8.5 / 7.4. The light three were 2.5 here, and their pale grounds glared. */
+  --danger: #f58a8a;
+  --danger-soft: #33161b;
+  --danger-line: #5e2a32;
+  --success: #5fcb8f;
+  --success-soft: #10291d;
+  --success-line: #1f4d35;
+  --info: #8db4f2;
+  --info-soft: #14233f;
+  --info-line: #25406e;
   --chart-neutral: #475569;
   /* The light series' ink and plum are dark marks; on a dark ground they lift so every
      outcome dot stays at 3:1 (`tests/outcomeColours.test.ts`). */

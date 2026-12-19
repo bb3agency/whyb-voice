@@ -541,7 +541,7 @@ const CHECKLIST_STATE: Record<StepState, ChecklistItem["state"]> = {
   done: "done",
   waiting: "waiting",
   unknown: "waiting",
-  problem: "blocked",
+  problem: "problem",
 };
 
 /** The steps as the checklist draws them, with a time only where the server holds one. */
@@ -592,7 +592,9 @@ function ConnectedAccount({
   const [confirming, setConfirming] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const templatesId = useId();
-  const profile = useWhatsAppProfile(session, account.id, account.token_state !== "invalid" && account.registered);
+  // Once Meta refuses our key, what it last said about the number is history, not its state.
+  const reachable = account.token_state !== "invalid";
+  const profile = useWhatsAppProfile(session, account.id, reachable && account.registered);
   const steps = connectionSteps(account);
   const state = headline(account, steps);
   const quality = qualityLabel(account.quality_rating);
@@ -620,7 +622,7 @@ function ConnectedAccount({
           <div className="flex min-w-0 items-center gap-4">
             <ProfilePicture
               name={name}
-              url={profile.data?.picture_url ?? null}
+              url={reachable ? (profile.data?.picture_url ?? null) : null}
               className="h-12 w-12"
               initialsClassName="text-base"
             />
@@ -641,7 +643,7 @@ function ConnectedAccount({
             </button>
           </span>
         </div>
-        {(quality || limit) && (
+        {reachable && (quality || limit) && (
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {quality && <StatusPill tone={quality.tone}>{quality.text}</StatusPill>}
             {limit && <span className="text-meta text-ink-muted">{limit}</span>}
@@ -686,12 +688,12 @@ function ConnectedAccount({
         <div className="space-y-4">
           <Checklist label="Connection" items={stepItems(steps, paymentUrl, templatesId)} />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {account.token_state !== "invalid" && !account.setup_error && finishButton("Check now", "Checked")}
-            <span className="text-meta text-ink-muted">This updates by itself when Meta tells us.</span>
+            {reachable && !account.setup_error && finishButton("Check now", "Checked")}
+            {reachable && <span className="text-meta text-ink-muted">This updates by itself when Meta tells us.</span>}
           </div>
         </div>
         <div className="space-y-3">
-          {account.profile_error && !account.setup_error && account.token_state !== "invalid" && (
+          {account.profile_error && !account.setup_error && reachable && (
             <NoticeBox tone="warn" title="Your details are not on WhatsApp yet" role="status">
               {account.profile_error === "whatsapp_profile_refused"
                 ? "Meta refused one of them. Press Edit details to fix it."
@@ -730,7 +732,7 @@ function ConnectedAccount({
           onCancel={() => setConfirming(false)}
           onConfirm={() => disconnect.mutate(account.id, { onSuccess: () => setConfirming(false) })}
         >
-          <p>Your agents stop sending from this number now.</p>
+          <p>{reachable ? "Your agents stop sending from this number now." : "Nothing is being sent from this number now."}</p>
           <p>We delete our key to it.</p>
           <p>Your number, account and messages stay yours in Meta.</p>
         </ConfirmDialog>

@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { ArrowRight, Check, ChevronDown, ChevronRight, Clock3, Lock } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronRight, Clock3, Lock, TriangleAlert } from "lucide-react";
 
 import { InfoTip } from "./infoTip";
 import { TEXT_ACTION } from "./section";
 import { StatusPill } from "./statusPill";
 import { NOTICE_BAR, PRIMARY_BUTTON_SM, type NoticeTone } from "@/components/ui";
 
-export type ChecklistState = "done" | "todo" | "waiting" | "blocked";
+/** `blocked` cannot be done yet and wears a lock; `problem` is for the person to put right. */
+export type ChecklistState = "done" | "todo" | "waiting" | "blocked" | "problem";
 
 export type ChecklistItem = {
   id: string;
@@ -33,6 +34,7 @@ const STATE_TEXT: Record<ChecklistState, string> = {
   todo: "To do",
   waiting: "Waiting",
   blocked: "Blocked",
+  problem: "Needs you",
 };
 
 function Marker({ state }: { state: ChecklistState }) {
@@ -55,6 +57,13 @@ function Marker({ state }: { state: ChecklistState }) {
     return (
       <span aria-hidden className={`${base} bg-danger-soft text-danger`}>
         <Lock className="h-3 w-3" />
+      </span>
+    );
+  }
+  if (state === "problem") {
+    return (
+      <span aria-hidden className={`${base} bg-danger-soft text-danger`}>
+        <TriangleAlert className="h-3 w-3" />
       </span>
     );
   }
@@ -217,7 +226,7 @@ export function Checklist({
   const listRef = useRef<HTMLOListElement>(null);
   useFocusHandoff(listRef, items, nextId);
   const count = (
-    <span className={`flex items-center gap-1.5 text-[13px] tabular-nums ${allDone ? "text-brand-strong" : "text-ink-muted"}`}>
+    <span className={`flex items-center gap-1.5 text-[13px] tabular-nums ${allDone ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
       {allDone && <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />}
       {allDone ? allDoneLabel : countLabel(done, total)}
     </span>

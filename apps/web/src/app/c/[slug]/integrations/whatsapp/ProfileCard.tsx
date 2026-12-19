@@ -151,7 +151,8 @@ export function ProfileCard({
           {sent && picture.feedback.error != null && (
             <ProblemNotice error={picture.feedback.error} onRetry={() => picture.feedback.run(sent)} />
           )}
-          <p className="flex flex-wrap items-center gap-x-4 text-meta text-ink-muted">
+          {/* A declined name has this same way out on its own step. */}
+          {account.name_status !== "DECLINED" && <p className="flex flex-wrap items-center gap-x-4 text-meta text-ink-muted">
             <a href={managerUrl} target="_blank" rel="noreferrer" className={TEXT_ACTION}>
               Change the name in Meta
             </a>
@@ -159,7 +160,7 @@ export function ProfileCard({
               Meta checks every new name before customers see it, so the name is changed in WhatsApp
               Manager. Everything else here you change on this page.
             </Why>
-          </p>
+          </p>}
         </div>
       )}
       {editing && data && form.data && (

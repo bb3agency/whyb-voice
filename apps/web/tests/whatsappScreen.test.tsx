@@ -85,9 +85,9 @@ describe("the five steps and the header's word", () => {
       [
         { token_state: "invalid", removed_in_meta: true, status: "needs_attention" },
         "Removed in Meta",
-        "problem done problem done done",
+        "problem done problem unknown unknown",
       ],
-      [{ token_state: "invalid", status: "needs_attention" }, "Reconnect needed", "problem done problem done done"],
+      [{ token_state: "invalid", status: "needs_attention" }, "Reconnect needed", "problem done problem unknown unknown"],
       [
         { registered: false, setup_error: "whatsapp_register_failed", status: "needs_attention" },
         "One step not finished",
@@ -197,6 +197,7 @@ describe("a connected number", () => {
     expect(await screen.findByText("Name declined")).toBeTruthy();
     expect(screen.getByText(/Declined. Meta does not allow the way it is written./)).toBeTruthy();
     expect(screen.queryByText(/NAME_FORMAT/)).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Change the name in Meta" })).toHaveLength(1);
   });
 
   it("says the owner removed us in Meta, and offers one way back", async () => {
@@ -212,6 +213,30 @@ describe("a connected number", () => {
     expect(screen.getByText("Nothing is sent now. Your number is still yours.")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Reconnect WhatsApp" })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: /Finish set-up/ })).toBeNull();
+    // What Meta said before the removal is not shown as how things are.
+    expect(screen.getByText("Not known now")).toBeTruthy();
+    expect(screen.queryByText("Quality high")).toBeNull();
+    expect(screen.queryByText("12 of 12 approved.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByText("Nothing is being sent from this number now.")).toBeTruthy();
+  });
+
+  it("lists a message once, with a refused language in sight and the rest a tap away", async () => {
+    const [te] = TEMPLATES;
+    const three = [
+      te,
+      { ...te, id: "t-hi", language: "hi", status: "rejected", rejection_code: "INVALID_FORMAT" },
+      { ...te, id: "t-en", language: "en", body: "Here is the link you asked for, {{1}}. Thank you." },
+    ];
+    await screenWith({}, { "/v1/whatsapp/templates": three });
+    expect(await screen.findAllByText("Payment link")).toHaveLength(1);
+    expect(screen.getByText("Telugu, Hindi, English")).toBeTruthy();
+    expect(screen.getByText("2 of 3 approved")).toBeTruthy();
+    expect(screen.getByText("Rejected by Meta")).toBeTruthy();
+    expect(screen.getByText(/Put words before the first blank/)).toBeTruthy();
+    expect(screen.queryByText(/Here is the link/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Read Payment link" }));
+    expect(screen.getByText(/Here is the link you asked for, your order/)).toBeTruthy();
   });
 
   it("calls payment working only from a message Meta billed, and a refusal a problem with one button", async () => {

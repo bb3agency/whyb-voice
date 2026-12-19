@@ -259,11 +259,11 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
                 text(
                     "UPDATE whatsapp_accounts SET "
                     "last_delivered_at = GREATEST(last_delivered_at, CAST(:at AS timestamptz)), "
-                    "last_charged_at = CASE WHEN :billed "
+                    "last_charged_at = CASE WHEN :counted "
                     "THEN GREATEST(last_charged_at, CAST(:at AS timestamptz)) "
                     "ELSE last_charged_at END WHERE id = :id"
                 ),
-                {"id": account_id, "at": at, "billed": event.detail.get("billed") == "yes"},
+                {"id": account_id, "at": at, "counted": event.detail.get("counted") == "yes"},
             )
             return "delivery_recorded"
         if event.kind == "reply":

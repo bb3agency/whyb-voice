@@ -283,11 +283,15 @@ export function useBeginSignup(session: Session) {
   });
 }
 
+const PROFILE_AGAIN_MS = 20_000;
+
 /** How customers see the number, read from Meta. */
 export function useWhatsAppProfile(session: Session, accountId: string, enabled: boolean) {
   return useQuery({
     queryKey: whatsappKeys.profile(session.orgSlug, accountId),
     enabled,
+    // Meta being busy passes by itself, and nothing announces that it has.
+    refetchInterval: (query) => (query.state.data?.state === "unavailable" ? PROFILE_AGAIN_MS : false),
     queryFn: () =>
       apiRequest<WhatsAppProfile>(session, `${WHATSAPP_PATH}/accounts/${encodeURIComponent(accountId)}/profile`),
   });

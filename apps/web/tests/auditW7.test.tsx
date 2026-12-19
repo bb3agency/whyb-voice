@@ -74,7 +74,7 @@ describe("a template Meta turned down", () => {
   it("says what to change, never Meta's raw reason code", async () => {
     const { container } = await renderClientPage(<IntegrationsPage />, integrationRoutes());
     const rejected = (await screen.findByText("Rejected by Meta")).closest("li") as HTMLElement;
-    fireEvent.click(within(rejected).getByRole("button", { name: "Read" }));
+    fireEvent.click(within(rejected).getByRole("button", { name: /^Read / }));
     expect(
       within(rejected).getByText(
         "Put words before the first blank and after the last, and number the blanks 1, 2, 3.",

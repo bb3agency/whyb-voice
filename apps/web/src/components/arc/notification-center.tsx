@@ -132,7 +132,7 @@ export function NotificationCenter({
             count > 0 && (
               <span
                 aria-hidden
-                className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-surface bg-danger px-1 text-[9px] font-bold text-white"
+                className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-surface bg-danger px-1 text-[9px] font-bold text-white dark:text-app"
               >
                 {count > 99 ? "99+" : count}
               </span>

@@ -103,6 +103,14 @@ type PaymentWords = { pill: string; tone: NoticeTone; line: string; button: stri
  * it refused over payment (`apps/api/whatsapp/sends.py`).
  */
 export function paymentWords(account: WhatsAppAccount): PaymentWords {
+  if (account.token_state === "invalid") {
+    return {
+      pill: "Not known now",
+      tone: "neutral",
+      line: "We can't see this until you reconnect.",
+      button: "Open payment in Meta",
+    };
+  }
   if (account.payment === "problem") {
     const at = account.payment_error_at ? ` on ${formatIST(account.payment_error_at)}` : "";
     return {

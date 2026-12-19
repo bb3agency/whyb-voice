@@ -69,7 +69,7 @@ def _bucket_job_id(event: WabaEvent, bucket: int) -> str:
     second: it is what clears a payment problem, and one swallowed by an earlier one of the
     same minute would leave the problem on the owner's screen until the next message."""
     number = event.detail.get("number_id", "")
-    if event.detail.get("billed") and event.at is not None and event.at.isdigit():
+    if event.detail.get("counted") and event.at is not None and event.at.isdigit():
         return f"wa-{event.kind}:{event.waba_id}:{number}:billed:{event.at[:12]}"
     return f"wa-{event.kind}:{event.waba_id}:{number}:{bucket}"
 

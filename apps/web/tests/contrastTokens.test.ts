@@ -185,13 +185,13 @@ describe("the text shimmer's band", () => {
  * threshold on the surfaces they are painted on, including their own tinted ground.
  */
 describe("the status tones", () => {
-  for (const tone of ["warn", "danger", "success", "info"]) {
-    for (const ground of ["surface", "app", `${tone}-soft`]) {
-      it(`renders --${tone} on --${ground} at AA`, () => {
-        expect(contrast(token(":root {", tone), token(":root {", ground))).toBeGreaterThanOrEqual(
-          AA_NORMAL_TEXT,
-        );
-      });
+  for (const theme of [":root {", ".dark {"]) {
+    for (const tone of ["warn", "danger", "success", "info"]) {
+      for (const ground of ["surface", "app", `${tone}-soft`]) {
+        it(`renders --${tone} on --${ground} at AA in ${theme.slice(0, -2)}`, () => {
+          expect(contrast(token(theme, tone), token(theme, ground))).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+        });
+      }
     }
   }
 });

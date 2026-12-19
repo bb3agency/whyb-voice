@@ -245,8 +245,8 @@ export function PictureButton({
         type="file"
         accept="image/*"
         aria-label={label}
-        tabIndex={-1}
-        className="sr-only"
+        // The button is the control; this only holds the browser's file dialog.
+        hidden
         onChange={(event) => {
           const file = event.target.files?.[0];
           // Cleared, so choosing the same file again is a change the browser reports.

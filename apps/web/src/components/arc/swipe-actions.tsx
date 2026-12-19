@@ -174,7 +174,7 @@ export function SwipeActions({ label, primary, secondary = [], children, classNa
                 aria-busy={action.status === "pending" || undefined}
                 className={clsx(
                   ACTION_BUTTON,
-                  action.tone === "danger" ? "bg-danger text-white" : "bg-surface-muted text-ink",
+                  action.tone === "danger" ? "bg-danger text-white dark:text-app" : "bg-surface-muted text-ink",
                 )}
               >
                 {action.icon ? <span aria-hidden>{action.icon}</span> : null}
