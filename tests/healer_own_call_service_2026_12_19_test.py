@@ -337,21 +337,28 @@ async def test_a_failing_company_is_asked_whether_it_takes_our_key(loop_service:
     assert found["carrier_balance_unread"].waiting_for is None
 
 
-async def test_a_gnani_key_that_is_refused_waits_for_a_key_and_a_slow_moment_for_nobody(
-    loop_service: Service,
+@pytest.mark.parametrize(
+    ("code", "key"),
+    [
+        ("gnani_voice_stood_in", "gnani_api_key"),
+        ("koyal_voice_stood_in", "plivo_speech_auth_token"),
+    ],
+)
+async def test_a_clear_key_that_is_refused_waits_for_a_key_and_a_slow_moment_for_nobody(
+    loop_service: Service, code: str, key: str
 ) -> None:
-    await _alarm("gnani_voice_stood_in")
-    with configured(FakeCarrier(), engine="pipecat", gnani_api_key="gn-test"):
+    await _alarm(code)
+    with configured(FakeCarrier(), engine="pipecat", **{key: "test"}):
         await _tick()
-        assert "gnani_voice_stood_in" not in await _open(), "callers heard every word"
-        loop_service.refused = {"gnani_api_key"}
+        assert code not in await _open(), "callers heard every word"
+        loop_service.refused = {key}
         await _tick()
-        found = (await _open())["gnani_voice_stood_in"]
+        found = (await _open())[code]
         assert (found.state, found.waiting_for) == ("escalated", "engine_keys")
-        assert (await _shown(found))[2] == ("open_credential", "gnani_api_key")
+        assert (await _shown(found))[2] == ("open_credential", key)
         loop_service.refused = set()
         await _tick()
-        assert "gnani_voice_stood_in" not in await _open()
+        assert code not in await _open()
 
 
 async def test_a_low_balance_waits_for_money_and_full_lines_for_nobody(
