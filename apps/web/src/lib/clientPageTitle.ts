@@ -15,6 +15,8 @@ const UNLISTED: Readonly<Record<string, string>> = {
   "go-live": "Go live",
   // The Help menu's pages (W12.3): reached from the header, not the sidebar.
   help: "How WHYB Voice works",
+  // Opened from the person's name at the foot of the sidebar.
+  account: "Your account",
 };
 
 /** `nouns` names the leads screens in the account's words (`useLeadNouns`); omitted: "Leads". */

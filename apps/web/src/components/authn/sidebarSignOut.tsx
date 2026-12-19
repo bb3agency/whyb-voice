@@ -1,14 +1,9 @@
 "use client";
 
 /**
- * The way out, on every shell that has a sidebar.
- *
- * WHAT WAS MISSING. Both consoles showed WHO you are signed in as at the bottom of the
- * sidebar and offered no way to stop being them. The only sign-out in the product lived
- * on `/auth/account`, which a client user reaches through a link and an operator does not
- * reach at all — the admin realm has no account screen — so the honest answer to "how does
- * an operator sign out" was "close the tab and wait for the idle timer", and a shared or
- * unattended machine makes that a real exposure rather than an inconvenience.
+ * The identity strip at the foot of both sidebars: who you are signed in as, and on the same
+ * line the way out. One line rather than a row each, because the footer is fixed height taken
+ * from the list of screens above it.
  *
  * ONE COMPONENT, BOTH REALMS, and that is not a violation of the rule that keeps the two
  * realms' session logic apart. CLAUDE.md forbids SHARED SESSION LOGIC; this holds none.
@@ -41,13 +36,13 @@
  * depends on whether there is room to read it.
  */
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 import { LoaderCircle, LogOut } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { SIDEBAR_ROW_CLASS, SidebarLabel } from "@/components/sidebarCollapse";
+import { SIDEBAR_STRIP_BUTTON_CLASS } from "@/components/sidebarCollapse";
 import { TEXT_ACTION } from "@/components/console/section";
 import { NoticeBox } from "@/components/ui";
 
@@ -65,11 +60,15 @@ export interface SidebarSignOutProps {
   readonly authn: { signOut(): Promise<number> };
   /** Where this realm's people sign in — `ADMIN_SIGN_IN_PATH` or `CLIENT_SIGN_IN_PATH`. */
   readonly signInPath: string;
-  /** Matches the sidebar's collapsed state so the control collapses with its neighbours. */
+  /** On the collapsed rail the buttons stand under the avatar instead of beside the name. */
   readonly isCollapsed: boolean;
+  /** Who this is: the avatar and the name. */
+  readonly children: ReactNode;
+  /** Another icon button before the sign-out (`SIDEBAR_STRIP_BUTTON_CLASS`). */
+  readonly beside?: ReactNode;
 }
 
-export function SidebarSignOut({ authn, signInPath, isCollapsed }: SidebarSignOutProps) {
+export function SidebarSignOut({ authn, signInPath, isCollapsed, children, beside }: SidebarSignOutProps) {
   const leave = useCallback(
     (complete: boolean) => {
       const url = complete
@@ -107,35 +106,31 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed }: SidebarSignOu
 
   return (
     <div className="space-y-2">
-    <button
-      type="button"
-      // Presses are ignored while in flight: a second click would issue a second POST
-      // against a session the first one is already revoking, and the second reliably 401s,
-      // turning a successful sign-out into the incomplete notice. `aria-disabled` rather
-      // than `disabled`, as `ActionButton` does, so focus stays on the pressed row. Not an
-      // `ActionButton` itself: its centred faces would break this row's rail geometry.
-      aria-disabled={busy || undefined}
-      aria-busy={busy || undefined}
-      onClick={() => {
-        if (!busy) feedback.run();
-      }}
-      title={isCollapsed ? "Sign out" : undefined}
-      aria-label="Sign out"
-      // `px-4` inside the footer's `px-3` puts this glyph's centre on 36px — the collapsed
-      // rail's centre line, the same one every other leading glyph in the panel sits on
-      // (`components/sidebarCollapse.tsx`). It therefore does not move while the panel
-      // animates; only the label beside it does. Geometry and focus ring are the nav rows'.
-      className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink aria-disabled:cursor-progress dark:hover:bg-white/5`}
-    >
-      {busy ? (
-        <LoaderCircle aria-hidden className="h-4 w-4 shrink-0 motion-safe:animate-spin" />
-      ) : (
-        <LogOut aria-hidden className="h-4 w-4 shrink-0" />
-      )}
-      {/* Mounted in both states and faded, not unmounted: the only way out of the console
-          keeps its accessible name on the collapsed rail. */}
-      <SidebarLabel isCollapsed={isCollapsed}>{busy ? "Signing out…" : "Sign out"}</SidebarLabel>
-    </button>
+      <div className={`flex items-center gap-0.5 ${isCollapsed ? "lg:flex-col" : ""}`}>
+        <div className={`min-w-0 flex-1 ${isCollapsed ? "lg:w-full lg:flex-none" : ""}`}>{children}</div>
+        {beside}
+        <button
+          type="button"
+          // Presses are ignored while in flight: a second click would issue a second POST against
+          // a session the first one is already revoking, and the second reliably 401s, turning a
+          // successful sign-out into the incomplete notice. `aria-disabled` rather than
+          // `disabled`, as `ActionButton` does, so focus stays on the pressed button.
+          aria-disabled={busy || undefined}
+          aria-busy={busy || undefined}
+          onClick={() => {
+            if (!busy) feedback.run();
+          }}
+          title="Sign out"
+          aria-label={busy ? "Signing out…" : "Sign out"}
+          className={SIDEBAR_STRIP_BUTTON_CLASS}
+        >
+          {busy ? (
+            <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
+          ) : (
+            <LogOut aria-hidden className="h-4 w-4" />
+          )}
+        </button>
+      </div>
     {refused && !isCollapsed && (
       // `role="alert"`, because this appears after an action the person took and a screen
       // reader is otherwise never told the control did anything.

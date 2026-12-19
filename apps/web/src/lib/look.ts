@@ -22,6 +22,7 @@ export type LookRoute = {
 const CONVERTED: readonly LookRoute[] = [
   { path: "/c", exact: true },
   { path: "/c/*", exact: true },
+  { path: "/c/*/account" },
   { path: "/c/*/agents", exact: true },
   { path: "/c/*/agents/*", exact: true },
   { path: "/c/*/ai-assist" },

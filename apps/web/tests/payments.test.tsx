@@ -98,7 +98,7 @@ describe("auto top-up and the payment route it needs", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: /Approve a payment method/ }));
     const add = await screen.findByRole("link", { name: "Add your mobile number" });
-    expect(add.getAttribute("href")).toBe("/auth/account#mobile-number");
+    expect(add.getAttribute("href")).toBe("/c/acme/account#mobile-number");
   });
 
   it("offers the method and the switch where online payment is on, and states the setting while closed", async () => {

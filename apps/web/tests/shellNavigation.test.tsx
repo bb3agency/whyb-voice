@@ -11,7 +11,7 @@ import { MAIN_CONTENT_ID } from "@/components/ui";
 import { HOLDS_PATH } from "@/lib/api/holds";
 import { OPEN_CALL_LINE_REQUESTS_PATH } from "@/lib/api/callLines";
 import { KYC_REVIEWS_PATH } from "@/lib/api/kycReview";
-import { CLIENT_ACCOUNT_PATH } from "@/lib/authn/clientAuthn";
+import { clientAccountPath } from "@/lib/authn/clientAuthn";
 import { currentNavItem } from "@/lib/nav";
 import { seatLabel } from "@/lib/api/members";
 
@@ -334,7 +334,7 @@ describe("currentNavItem", () => {
 /**
  * THE ONE CONTROL ON THIS SHELL THAT IS ABOUT THE PERSON, NOT THE BUSINESS.
  *
- * `POST /password/change` shipped with a form on `/auth/account` and no door to it from
+ * `POST /password/change` shipped with a form on the account page and no door to it from
  * inside the console: the only link in the product was in the marketing header, which
  * nobody sees once they are working. A feature reachable only by typing a URL is the
  * half-wired defect at its quietest — every test green, and no client ever finds it.
@@ -383,14 +383,14 @@ describe("your own account", () => {
   it("is reachable from the client console", async () => {
     const container = await renderClientShell("/c/acme");
     const account = [...container.querySelectorAll("a[href]")].filter(
-      (a) => a.getAttribute("href") === CLIENT_ACCOUNT_PATH,
+      (a) => a.getAttribute("href") === clientAccountPath("acme"),
     );
-    expect(account, "no link from the console to /auth/account").toHaveLength(
-      1,
-    );
+    expect(account, "no link from the console to your account").toHaveLength(1);
     // The accessible name survives the collapsed rail, so it is asserted on the element
     // rather than on the expanded label alone.
-    expect(account[0].textContent).toMatch(/account/i);
+    expect(account[0].textContent).toMatch(/^Your account/);
+    // The name itself is the way there, so it is the row that names the business.
+    expect(account[0].textContent).toContain("Acme");
   });
 });
 
@@ -411,15 +411,13 @@ describe("your own account", () => {
 describe("the two consoles do not look like each other", () => {
   it("renders NO rail across the top of the admin window, and no leftover of one", async () => {
     // THE RAIL IS GONE (founder, 9 Sep 2026). It was an `h-1.5` slate bar above the
-    // sidebar and the content — which is why this shell was a COLUMN where the client
-    // shell is a row — and the founder removed it on the ground that the sidebar already
+    // sidebar and the content, and the founder removed it on the ground that the sidebar already
     // says "WHYB Voice admin / Operator console" and the identity block already says who
     // you are signed in as, so the realm is stated twice in words before any chrome.
     //
     // This asserts the ABSENCE and the SHAPE together, because half a removal is the
-    // likelier regression: a re-added rail, or a column wrapper left behind with one
-    // child in it. The outermost shell element must be the same expression the client
-    // shell uses.
+    // likelier regression: a re-added rail, or a wrapper left behind. The outermost shell
+    // element must be the same expression the client shell uses.
     const admin = await renderAdminShell("/admin");
     expect(admin.querySelector("[data-admin-realm-rail]")).toBeNull();
     expect(admin.querySelector(".h-1\\.5.bg-slate-900")).toBeNull();
@@ -431,7 +429,6 @@ describe("the two consoles do not look like each other", () => {
     const clientShell = (await renderClientShell("/c/acme")).querySelector(
       "[data-app-shell]",
     );
-    expect(adminShellClass).not.toContain("flex-col");
     expect(adminShellClass).toBe(clientShell?.className);
   });
 

@@ -1,11 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import ClientAccountPage from "@/app/(auth)/auth/account/page";
+import ClientAccountPage from "@/app/c/[slug]/account/page";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
 import { normaliseMobileNumber } from "@/lib/authn/mobileNumber";
 
-import { problem, stubApi, type Routes } from "./harness";
+import { problem, renderClientPage, stubApi, type Routes } from "./harness";
 
 /**
  * The Mobile number row on Your account (D-976). No code is sent to the number yet, so the
@@ -33,11 +33,7 @@ const ME = {
 };
 
 async function renderPage(routes: Routes) {
-  const calls = stubApi(routes);
-  await act(async () => {
-    render(<ClientAccountPage />);
-  });
-  return calls;
+  return (await renderClientPage(<ClientAccountPage />, routes, ME.organization.slug)).calls;
 }
 
 function bodyOf(calls: ReturnType<typeof stubApi>, suffix: string): unknown[] {

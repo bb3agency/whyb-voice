@@ -9,13 +9,15 @@
  */
 
 import type { components } from "@/lib/api/schema";
-import { CLIENT_ACCOUNT_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
+import { clientAccountPath, clientAuthn } from "@/lib/authn/clientAuthn";
 
 export type MobileNumberChange = components["schemas"]["MobileNumberOut"]["change"];
 
 /** Where an owner adds the number: the row's anchor on Your account. */
 export const MOBILE_NUMBER_ANCHOR = "mobile-number";
-export const ADD_MOBILE_NUMBER_PATH = `${CLIENT_ACCOUNT_PATH}#${MOBILE_NUMBER_ANCHOR}`;
+export function addMobileNumberPath(slug: string): string {
+  return `${clientAccountPath(slug)}#${MOBILE_NUMBER_ANCHOR}`;
+}
 
 /** What the number is for, said once wherever the number is asked for. No provider names. */
 export const MOBILE_NUMBER_USE = "For WhatsApp alerts and automatic top-ups.";

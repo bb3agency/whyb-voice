@@ -24,6 +24,10 @@ export const clientAuthn = createRealmAuthn("client");
 
 export const CLIENT_SIGN_IN_PATH = "/auth/sign-in";
 export const CLIENT_ACCOUNT_PATH = "/auth/account";
+/** The same page inside one business's console, for a person who has a business. */
+export function clientAccountPath(slug: string): string {
+  return `/c/${slug}/account`;
+}
 /**
  * Where a signed-in client user actually WORKS — the destination of a successful sign-in.
  *

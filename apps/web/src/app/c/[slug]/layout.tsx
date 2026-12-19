@@ -64,7 +64,7 @@ export default function ClientRealmLayout({
         {/* `data-app-shell` is what `globals.css` scopes its `overflow: hidden` pin to.
             The document scrolls by default; a shell that clips its own content is the only
             thing that needs the document to stop. */}
-        <div data-app-shell className="fixed inset-0 flex overflow-hidden bg-app font-sans">
+        <div data-app-shell className="fixed inset-0 flex flex-col overflow-hidden bg-app font-sans">
           {/* FIRST focusable thing in the shell, and outside `ClientRealmProvider` on
               purpose: the sidebar is 21 links, and a reader must be able to bypass them
               even while the session is still resolving and the fallback skeleton is what
@@ -83,8 +83,6 @@ export default function ClientRealmLayout({
             <ClientAgentRoster>
             <PaperworkProvider>
             <WrongAccountRedirect slug={slug} />
-            <ClientSidebar slug={slug} isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
-            <div className="flex flex-1 flex-col overflow-hidden">
               {/* ABOVE the view-as banner and the header, because it is a statement about
                   the whole window rather than about this screen — and it renders nothing at
                   all while online, so a connected user pays no DOM for it. */}
@@ -106,6 +104,9 @@ export default function ClientRealmLayout({
                   bar carries it. Renders nothing otherwise. */}
               <TrialBanner />
               <ClientTopHeader slug={slug} onMenuToggle={() => setIsMobileOpen(true)} />
+            <div className="flex min-h-0 flex-1">
+            <ClientSidebar slug={slug} isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
+            <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
               {/* Phones only: the bar has no room for the credit chip there. */}
               <CreditStrip slug={slug} />
               {/* `tabIndex={-1}` is what makes `SkipLink` actually skip: following a
@@ -131,6 +132,7 @@ export default function ClientRealmLayout({
               </main>
               {/* Under 768px: Home, Leads, Calls, Pip and the menu (W12.5). */}
               <PhoneBar slug={slug} onMore={() => setIsMobileOpen(true)} />
+            </div>
             </div>
             </PaperworkProvider>
             </ClientAgentRoster>
