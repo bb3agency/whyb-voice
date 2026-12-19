@@ -1,7 +1,8 @@
 """The agent side of a simulated call: what we would send the voice platform, as one model prompt.
 
 The system prompt is `compose_engine_prompt` over the holder's config (the campaign's or inbound
-line's, built by the publish path `agents/service.campaign_config` / `line_config`).
+line's, built by the publish path `agents/service.campaign_config` / `line_config`), framed as our
+own loop frames it for a call (`engine/own_stack.with_call_frame`).
 
 The tools offered are the platform's own in-call actions (`reliability/engine_actions.
 definitions`: do-not-call, call back), the knowledge search the prompt names, the holder's own
@@ -108,9 +109,25 @@ def tools_for(cfg: AgentConfig) -> tuple[dict[str, Any], ...]:
                 {p.name: (p.description, p.required) for p in spec.params},
             )
         )
-    if cfg.end_call_on_finish and all(t["function"]["name"] != END_CALL for t in out):
-        out.append(_function(END_CALL, END_CALL_ASK, {}))
     return tuple(out)
+
+
+def _on_a_call(
+    cfg: AgentConfig, prompt: str | None, contact_name: str
+) -> tuple[str, tuple[dict[str, Any], ...]]:
+    """The system prompt and tools as our own call loop carries them: the composed prompt with
+    the call's frame around it, and hanging up beside the other tools. `prompt` replaces the
+    whole prompt (a hand-slimmed candidate)."""
+    from apps.api.engine.own_stack import with_call_frame
+
+    system = prompt
+    if system is None:
+        framed = with_call_frame(compose_engine_prompt(cfg), cfg)
+        system = substitute_variables(framed, {"lead_name": contact_name or None})
+    tools = tools_for(cfg)
+    if cfg.end_call_on_finish and all(t["function"]["name"] != END_CALL for t in tools):
+        tools = (*tools, _function(END_CALL, END_CALL_ASK, {}))
+    return system, tools
 
 
 def _opening(cfg: AgentConfig, contact_name: str) -> str:
@@ -212,14 +229,15 @@ def fixture_agent(
     the fixture's script and is composed like it."""
     fixture = load_fixture(name)
     cfg = fixture_config(fixture, script=script, language=language)
+    system, tools = _on_a_call(cfg, prompt, fixture.contact_name)
     return AgentUnderTest(
         holder=f"fixture:{name}",
         language=cfg.language_primary,
         direction=fixture.direction,
-        system=prompt if prompt is not None else compose_engine_prompt(cfg),
+        system=system,
         first_words=_opening(cfg, fixture.contact_name),
         max_tokens=cfg.max_reply_tokens,
-        tools=tools_for(cfg),
+        tools=tools,
         known=fixture_known(fixture, script),
         contact_name=fixture.contact_name,
         prior_contact=fixture.prior_contact,
@@ -299,14 +317,15 @@ def config_agent(
     for the harness and for the draft gate (`apps/workers/script_sim_gate`), which builds the
     config over a draft that is not saved."""
     name = contact_name if outbound else ""
+    system, tools = _on_a_call(cfg, prompt, name)
     return AgentUnderTest(
         holder=holder,
         language=cfg.language_primary,
         direction="outbound" if outbound else "inbound",
-        system=prompt if prompt is not None else compose_engine_prompt(cfg),
+        system=system,
         first_words=_opening(cfg, name),
         max_tokens=cfg.max_reply_tokens,
-        tools=tools_for(cfg),
+        tools=tools,
         known=cfg.system_prompt or "",
         contact_name=name,
         # A campaign calls people already on its list; an inbound caller is unknown.

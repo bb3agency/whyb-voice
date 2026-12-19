@@ -42,6 +42,7 @@ from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken
 from whyb_shared.voice_session import END_CALL, END_CALL_NO_GOODBYE, END_CALL_TOO_SOON
 
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, OPT_OUT
+from apps.api.worker.in_call_knowledge import FOUND_SAY, NOT_FOUND_SAY
 from apps.workers.call_sim.agent import AgentUnderTest
 from apps.workers.call_sim.personas import BARE_OKAY, GARBLE, SILENCE, Persona
 from apps.workers.call_sim.scorecard import Recording, SimTurn, done_signal
@@ -136,7 +137,10 @@ def _tool_result(name: str, facts: Sequence[tuple[str, str]]) -> str:
     if name == ACTION_NAMES[CALLBACK]:
         return json.dumps({"status": "proposed", "say": "Read the time back and ask them."})
     if "knowledge" in name or "search" in name:
-        return json.dumps({"results": [f"{q} {a}" for q, a in facts] or ["No match."]})
+        if not facts:
+            return json.dumps({"status": "nothing_found", "say": NOT_FOUND_SAY})
+        found = " ".join(f"{q} {a}" for q, a in facts)
+        return json.dumps({"status": "found", "facts": found, "say": FOUND_SAY})
     return json.dumps({"status": "done"})
 
 
