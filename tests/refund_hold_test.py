@@ -15,7 +15,7 @@ from uuid import UUID
 
 import httpx
 import pytest
-from apps.api.billing import payments
+from apps.api.billing import payment_events, payments
 from apps.api.billing.payment_routes import RefundIn
 from apps.api.billing.razorpay_api import ProviderPayment, ProviderRefundRow
 from apps.api.billing.service import get_balance, record_entry
@@ -331,6 +331,50 @@ async def test_a_created_event_after_the_refund_processed_sets_nothing_aside() -
     assert await _refund_rows(tenant_id) == [Decimal("-1000.0000")]
 
 
+async def test_a_dashboard_refund_of_another_amount_than_was_set_aside_is_taken_whole() -> None:
+    """₹1,000 was set aside and ₹1,500 went back: the set-aside is returned first, so the wallet
+    loses exactly what the client was paid."""
+    tenant_id, pid, rid, order = await _dashboard_tenant("DEDIT")
+    await _post(_dashboard("refund.created", refund_id=rid, payment_id=pid, order_id=order))
+    await _assert_wallet(tenant_id, "1500.00")
+    processed = _dashboard("refund.processed", refund_id=rid, payment_id=pid, order_id=order)
+    processed["payload"]["refund"]["entity"]["amount"] = 150000
+
+    body = await _post(processed)
+
+    assert (body["status"], body["balance_inr"]) == ("refunded", "1000.00")
+    await _assert_wallet(tenant_id, "1000.00")
+    assert await _refund_rows(tenant_id) == [Decimal("-1500.0000")]
+
+
+async def test_a_stale_failure_of_a_processed_dashboard_refund_gives_nothing_back() -> None:
+    tenant_id, pid, rid, order = await _dashboard_tenant("DSTALE")
+    await _post(_dashboard("refund.processed", refund_id=rid, payment_id=pid, order_id=order))
+    await _post(_dashboard("refund.failed", refund_id=rid, payment_id=pid, order_id=order))
+    await _assert_wallet(tenant_id, "1500.00")
+
+
+async def test_a_created_refund_of_a_payment_never_credited_sets_nothing_aside() -> None:
+    tenant_id, _pid, rid, order = await _dashboard_tenant("DNONE")
+    other = _payment_id("DNONEFEE")
+    body = await _post(
+        _dashboard("refund.created", refund_id=rid, payment_id=other, order_id=order)
+    )
+    assert (body["status"], body["payment_id"]) == ("ignored", other)
+    await _assert_wallet(tenant_id, "2500.00")
+
+
+async def test_a_refund_event_nobody_can_read_is_refused_and_not_guessed_at() -> None:
+    """Only an event that names no account is looked up by its payment."""
+    tenant_id, pid, rid, order = await _dashboard_tenant("DSHAPE")
+    unread = _dashboard("refund.created", refund_id=rid, payment_id=pid, order_id=order)
+    unread["payload"]["refund"]["entity"]["amount"] = "1000"
+    with pytest.raises(ProblemError) as refused:
+        await payment_events.apply_refund_created(unread, event="refund.created", event_id=None)
+    assert refused.value.code != payment_events.UNATTRIBUTED_CODE
+    await _assert_wallet(tenant_id, "2500.00")
+
+
 async def test_our_own_created_event_sets_nothing_aside_a_second_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -404,6 +448,92 @@ async def test_reconciliation_sets_aside_a_pending_dashboard_refund(
 
     assert report.refunds_held_late == [rid]
     await _assert_wallet(tenant_id, "1500.00")
+
+
+def _paid(pid: str, notes: dict[str, str]) -> ProviderPayment:
+    return ProviderPayment(
+        payment_id=pid,
+        status="refunded",
+        amount_paise=250000,
+        currency="INR",
+        order_id=None,
+        method="upi",
+        international=False,
+        token_id=None,
+        customer_id=None,
+        notes=notes,
+        error_code=None,
+        created_at=0,
+        captured=True,
+    )
+
+
+async def test_reconciliation_marks_a_failed_dashboard_refund_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no set-aside to give back it leaves a mark, so a late `refund.created` holds nothing;
+    the next morning's pass finds the mark and writes no second one."""
+    from apps.api.billing import reconciliation
+
+    tenant_id, pid, rid, order = await _dashboard_tenant("RFAIL")
+    paid = _paid(pid, {payments.NOTES_TENANT_KEY: str(tenant_id)})
+    fake = FakeApi(payments=[paid], refunds=[_row(rid, pid, "failed", {})])
+    monkeypatch.setattr(reconciliation, "razorpay_api", lambda: fake)
+    monkeypatch.setattr(reconciliation, "alert", lambda *a, **k: None)
+
+    await reconciliation.reconcile()
+    await reconciliation.reconcile()
+
+    async with tenant_session(tenant_id) as session:
+        marks = await session.scalar(
+            text("SELECT count(*) FROM credit_ledger WHERE tenant_id = :t AND delta = 0"),
+            {"t": tenant_id},
+        )
+    assert marks == 1
+    late = await _post(_dashboard("refund.created", refund_id=rid, payment_id=pid, order_id=order))
+    assert late["status"] == "duplicate"
+    await _assert_wallet(tenant_id, "2500.00")
+
+
+async def test_reconciliation_moves_no_credit_for_a_refund_it_cannot_place(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A refund of a payment never credited (older than the window, so this pass does not credit
+    it either) sets nothing aside, and one whose payment names no account is reported once its
+    money has gone back, not while it is on its way."""
+    from apps.api.billing import reconciliation
+
+    tenant_id = await _tenant()
+    await _fund(tenant_id, payment_id=_payment_id("RKEPT"), amount_inr="2500.00")
+    uncredited, nobodys = _payment_id("RFEE"), _payment_id("RWHO")
+    waiting, gone, coming = _refund_id("RFEE"), _refund_id("RGONE"), _refund_id("RCOME")
+
+    class _WithAnOldPayment(FakeApi):
+        async def fetch_payment(self, payment_id: str) -> ProviderPayment:
+            assert payment_id == uncredited
+            return _paid(uncredited, {payments.NOTES_TENANT_KEY: str(tenant_id)})
+
+    fake = _WithAnOldPayment(
+        payments=[_paid(nobodys, {})],
+        refunds=[
+            _row(waiting, uncredited, "pending", {}),
+            _row(gone, nobodys, "processed", {}),
+            _row(coming, nobodys, "pending", {}),
+        ],
+    )
+    monkeypatch.setattr(reconciliation, "razorpay_api", lambda: fake)
+    monkeypatch.setattr(reconciliation, "alert", lambda *a, **k: None)
+
+    report = await reconciliation.reconcile()
+
+    assert report.refunds_held_late == []
+    assert [u for u in report.unexplained if u.startswith("refund:")] == [f"refund:{gone}"]
+    async with tenant_session(tenant_id) as session:
+        held = await session.scalar(
+            text("SELECT count(*) FROM credit_ledger WHERE tenant_id = :t AND delta < 0"),
+            {"t": tenant_id},
+        )
+    assert held == 0
 
 
 # --- what the client sees ----------------------------------------------------------------------

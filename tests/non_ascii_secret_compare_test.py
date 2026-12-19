@@ -17,6 +17,11 @@ def test_the_razorpay_webhook_signature_refuses_a_non_ascii_value() -> None:
     assert verify_signature(secret="whsec", body=b"{}", signature=_HOSTILE) is False
 
 
+def test_a_razorpay_webhook_with_no_signature_is_refused() -> None:
+    for absent in (None, ""):
+        assert verify_signature(secret="whsec", body=b"{}", signature=absent) is False
+
+
 def test_the_razorpay_checkout_signature_refuses_a_non_ascii_value() -> None:
     assert (
         verify_checkout_signature(

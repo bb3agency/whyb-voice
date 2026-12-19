@@ -206,6 +206,10 @@ def test_every_number_fits_the_rule() -> None:
         format_invoice_number("26-27", 1_000_000)
     with pytest.raises(ValueError):
         format_invoice_number("26-27", 0)
+    # Longer than sixteen characters, and a character the rule does not allow.
+    for year in ("2026-2027", "26_27"):
+        with pytest.raises(ValueError, match="at most 16"):
+            format_invoice_number(year, 1)
 
 
 def test_a_new_number_cannot_equal_an_old_one() -> None:
@@ -289,6 +293,23 @@ async def test_an_issued_document_does_not_change_when_settings_do(registered: A
     assert later["document_type"] == "invoice"
     assert later["issued_at"] == NOW.isoformat()
     assert later["invoice_number"].startswith("WHV/26-27/")
+
+
+async def test_the_operators_copy_of_an_issued_invoice_has_nothing_left_to_fix() -> None:
+    """Unregistered, an unissued month names the settings a registration would need. Once issued
+    the document is final, so naming them would ask for a change nothing can make."""
+    from tests.invoice_gst_test import _client, _make_admin
+
+    tenant_id = await _billed_tenant()
+    headers = {"Authorization": f"Bearer {await _make_admin()}"}
+    path = f"/v1/admin/tenants/{tenant_id}/invoice?month={MONTH}"
+    async with _client() as http:
+        before = await http.get(path, headers=headers)
+        assert (await _issue(tenant_id))[0] == "issued"
+        after = await http.get(path, headers=headers)
+    assert before.status_code == after.status_code == 200, after.text
+    assert before.json()["issued_at"] is None and before.json()["document_blockers"]
+    assert after.json()["issued_at"] is not None and after.json()["document_blockers"] == []
 
 
 async def test_the_issued_table_and_the_counter_refuse_edits() -> None:
