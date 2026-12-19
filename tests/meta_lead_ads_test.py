@@ -688,7 +688,8 @@ async def test_a_transient_graph_failure_is_deferred_to_metas_own_retry_ladder(
     # ...and the redelivery, once Graph is back, lands the lead for real.
     _wire(monkeypatch, _retriever(phone="9876504070", name="Late But Landed", consent=None))
     async with _client() as http:
-        raw, headers = _signed(_notification(leadgen_id="900000000000070"))
+        # The same bytes, as a redelivery is. A body made again carries the time of that moment,
+        # and a second later it is another event under the same id.
         landed = await http.post(
             f"/hooks/v1/ingest/meta/{webhook_id}", content=raw, headers=headers
         )

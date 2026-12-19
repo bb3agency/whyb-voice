@@ -73,9 +73,9 @@ def _account() -> tuple[str, dict[str, str]]:
     cfg = get_settings()
     auth_id = (cfg.plivo_speech_auth_id or "").strip()
     token = (cfg.plivo_speech_auth_token or "").strip()
-    if not auth_id or not token:
+    if not token or not auth_id.startswith(koyal_speech.SUBACCOUNT_PREFIX):
+        # A client may be the one listening to a sample, so the kind of account is not said here.
         raise engine_not_configured(f"{NO_CREDENTIALS_REASON}:{KOYAL_PROVIDER}")
-    assert_speech_account(auth_id)
     return auth_id, koyal_speech.authorization(auth_id, token)
 
 
@@ -85,10 +85,10 @@ def assert_speech_account(stored: object) -> None:
     if wanted and not wanted.startswith(koyal_speech.SUBACCOUNT_PREFIX):
         raise ProblemError.business_rule(
             "koyal_account_not_a_subaccount",
-            "This is not a Plivo sub-account's id, which begins with SA.",
-            remediation="In Plivo's console make a sub-account only for speech, with no number in "
-            "it, and save its own Auth ID and Auth Token. The main account's token can place calls "
-            "and spend our balance, and this one is sent to the call service.",
+            "This is not a sub-account's id, which begins with SA.",
+            remediation="In the phone company's console make a sub-account only for speech, with "
+            "no number in it, and save its own Auth ID and Auth Token. The main account's token "
+            "can place calls and spend our balance, and this one is sent to the call service.",
         )
 
 

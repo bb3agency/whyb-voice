@@ -400,7 +400,7 @@ async def test_the_main_account_left_in_the_servers_environment_is_never_used(
     assert heard_voice_id(MAN, uuid.uuid4()).startswith("sarvam-")
     with pytest.raises(ProblemError) as refused:
         await koyal_voices.speak(voice_id=MAN, text="Hello", language="te-IN")
-    assert refused.value.code == "koyal_account_not_a_subaccount" and not plivo.asked
+    assert refused.value.code == "engine_not_configured" and not plivo.asked
 
 
 async def test_check_now_asks_plivo_for_the_list_and_tells_a_wrong_token(
