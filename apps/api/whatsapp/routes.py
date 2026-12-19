@@ -27,7 +27,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
-from apps.api.whatsapp import accounts, history, profile, sends, signup, templates
+from apps.api.whatsapp import accounts, graph, history, profile, sends, signup, templates
 from apps.api.whatsapp.signup import CONNECTED_ACTION, RECONNECTED_ACTION
 
 router = APIRouter(prefix="/v1/whatsapp", tags=["whatsapp"])
@@ -194,6 +194,11 @@ class WhatsAppConnectOut(Strict):
     #: The number's two-step verification PIN: shown once, never stored by WHYB Voice.
     pin: str | None
     failed_step: str | None
+
+
+class WhatsAppPinOut(Strict):
+    #: Shown once. WHYB Voice never stores it.
+    pin: str
 
 
 class WhatsAppTemplateVariableIn(Strict):
@@ -440,6 +445,55 @@ async def finish(
         pin=outcome.pin,
         failed_step=outcome.failed_step,
     )
+
+
+@router.post(
+    "/accounts/{account_id}/pin",
+    response_model=WhatsAppPinOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Set a new two-step PIN on the WhatsApp number, shown once",
+)
+async def new_pin(
+    account_id: UUID,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("org:manage")),
+) -> WhatsAppPinOut:
+    tenant_id, _ = _owner(principal)
+    account = await accounts.get_account(session, account_id)
+    number_id, token = await _number_and_token(session, tenant_id=tenant_id, account=account)
+    if not account.registered or account.onboarding == "business_app":
+        raise ProblemError.business_rule(
+            "whatsapp_pin_not_ours",
+            "This number's PIN is set on your phone, in the WhatsApp Business app."
+            if account.onboarding == "business_app"
+            else "This number is not set up yet, so it has no PIN.",
+        )
+    await write_audit(
+        session,
+        action="whatsapp.pin_set",
+        actor=principal,
+        tenant_id=tenant_id,
+        object_type="whatsapp_account",
+        object_id=str(account_id),
+        ip=client_request_ip(request),
+    )
+    try:
+        pin = await signup.set_new_pin(
+            session, account_id=account_id, number_id=number_id, token=token
+        )
+    except graph.GraphError as exc:
+        if exc.token_dead:
+            raise profile.refusal(exc) from exc
+        # Not "nothing changed": Meta may have taken the PIN and answered too late.
+        raise ProblemError(
+            kind="dependency",
+            code="whatsapp_pin_not_confirmed",
+            title="Meta did not confirm the new PIN",
+            detail="We can't tell if the PIN changed.",
+            remediation="Press Set a new PIN again.",
+        ) from exc
+    return WhatsAppPinOut(pin=pin)
 
 
 @router.post(

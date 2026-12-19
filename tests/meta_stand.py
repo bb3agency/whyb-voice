@@ -63,6 +63,8 @@ class Account:
         self.profile: dict[str, Any] = {}
         self.templates: dict[str, dict[str, Any]] = {}
         self.keys: set[str] = set()
+        #: Names of deleted templates, which Meta gives to no new one for 30 days.
+        self.deleted: set[str] = set()
         #: Every message this number took, as it was asked for, with the id we gave it.
         self.sent: list[dict[str, Any]] = []
 
@@ -176,6 +178,8 @@ class Stand:
                 return failed
             body = await request.json()
             key = f"{body['name']}:{body['language']}"
+            if body["name"] in account.deleted:
+                return refusal(400, 100)
             if key in account.templates:
                 return refusal(400, 100, subcode=2388024)
             account.templates[key] = {"id": self.made_id(), "status": "PENDING", **body}
@@ -294,8 +298,9 @@ def build_stand() -> FastAPI:
         if body.get("drop_keys"):
             held.keys.clear()
             held.subscribed = False
-        for name in body.get("forget", []):
+        for name in (*body.get("forget", []), *body.get("delete", [])):
             held.templates = {k: t for k, t in held.templates.items() if t["name"] != name}
+        held.deleted = (held.deleted | set(body.get("delete", []))) - set(body.get("forget", []))
         for key, status in body.get("templates", {}).items():
             held.templates[key]["status"] = status
         return {}

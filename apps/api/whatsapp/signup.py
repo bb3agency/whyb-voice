@@ -317,6 +317,23 @@ async def _register(*, phone_number_id: str, token: str) -> str:
     return pin
 
 
+async def set_new_pin(
+    session: AsyncSession, *, account_id: UUID, number_id: str, token: str
+) -> str:
+    """Give a connected number a new two-step PIN and return it, to be shown once: the one from
+    connecting is lost when its answer never reached the owner. Never logged and never kept."""
+    pin = new_pin()
+    await graph.set_pin(phone_number_id=number_id, token=token, pin=pin)
+    await _pin_set(session, account_id=account_id)
+    return pin
+
+
+async def _pin_set(session: AsyncSession, *, account_id: UUID) -> None:
+    await session.execute(
+        text("UPDATE whatsapp_accounts SET pin_set_at = now() WHERE id = :id"), {"id": account_id}
+    )
+
+
 async def run_setup_steps(
     session: AsyncSession,
     *,
@@ -361,6 +378,7 @@ async def run_setup_steps(
         if onboarding != "business_app" and not registered:
             if info.status != NUMBER_CONNECTED:
                 outcome.pin = await _register(phone_number_id=phone_number_id, token=token)
+                await _pin_set(session, account_id=account_id)
             await session.execute(
                 text("UPDATE whatsapp_accounts SET registered = true WHERE id = :id"),
                 {"id": account_id},
@@ -675,6 +693,7 @@ __all__ = [
     "onboardings_this_week",
     "queue_templates",
     "run_setup_steps",
+    "set_new_pin",
     "signup_setup",
     "signup_unavailable",
     "start",
