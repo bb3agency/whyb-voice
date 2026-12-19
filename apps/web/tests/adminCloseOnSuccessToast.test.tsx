@@ -11,6 +11,7 @@ import {
   FLEET_FIXES_PATH,
   FLEET_SPEECH_HEALS_PATH,
   PLATFORM_MISTAKES_PATH,
+  REPAIRS_PATH,
   mistakeFixedPath,
 } from "@/lib/api/callMistakes";
 import { CALL_WORDS_PATH } from "@/lib/api/callWords";
@@ -37,6 +38,15 @@ describe("an admin dialog that closes on success still says it worked", () => {
   it("Ops > Call mistakes: a noted change toasts after the dialog closes", async () => {
     renderAdminPage(<ToastProvider>{<CallMistakesPage />}</ToastProvider>, {
       [ADMIN_ME_PATH]: OPERATOR,
+      [REPAIRS_PATH]: {
+        on: true,
+        window_days: 30,
+        totals: { found: 0, fixed: 0, proving: 0, waiting: 0, pip_off: 0 },
+        asks: [],
+        shared_rules: [],
+        spent_today_inr: "0",
+        daily_limit_inr: "300",
+      },
       [PLATFORM_MISTAKES_PATH]: {
         window_days: 30,
         engine: "pipecat",

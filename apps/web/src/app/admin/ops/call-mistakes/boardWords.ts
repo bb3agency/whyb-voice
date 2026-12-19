@@ -55,9 +55,11 @@ const CASE_WORDS = {
 } as const;
 
 function doing(row: PlatformMistake): string {
+  // An API from before this screen sends no cases.
+  const cases: Partial<Record<string, number>> = row.cases ?? {};
   const parts = (Object.keys(CASE_WORDS) as CaseState[])
-    .filter((state) => (row.cases[state] ?? 0) > 0)
-    .map((state) => `${formatCountOf(row.cases[state]!, "agent")} ${CASE_WORDS[state]}`);
+    .filter((state) => (cases[state] ?? 0) > 0)
+    .map((state) => `${formatCountOf(cases[state]!, "agent")} ${CASE_WORDS[state]}`);
   if (parts.length === 0) return "";
   const said = parts.join(", ");
   return `${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
