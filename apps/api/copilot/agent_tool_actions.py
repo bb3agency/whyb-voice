@@ -25,7 +25,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.actions import agent_tools
+from apps.api.actions import agent_tools, setups
 from apps.api.actions import service as actions_service
 from apps.api.actions.models import ACTION_KINDS
 from apps.api.actions.schema import ParamSpec, lead_field_key
@@ -81,6 +81,8 @@ class _ActionSetArgs(BaseModel):
     connection_id: UUID | None
     params_json: Annotated[str, Field(max_length=20_000)] | None
     config_json: Annotated[str, Field(max_length=20_000)] | None
+    #: Who a change is for when other agents use the same set-up (D-898's two choices).
+    scope: setups.Scope | None = None
 
 
 def _definition(
@@ -244,6 +246,20 @@ async def _plan_action_set(
     except ProblemError as problem:
         raise _definition_refused(problem) from problem
     await _check_lead_fields(session, parsed.agent_id, definition["params"])
+    others = [] if current is None else await _other_agents(session, current)
+    if others and parsed.scope is None:
+        raise WriteRefusedError(
+            f"{', '.join(others)} use this action too; ask whether the change is for just this "
+            "agent or for all of them, and call again with `scope`",
+            plain="Other agents use this too. Say if the change is for one agent or for all.",
+        )
+    reach = ""
+    if others:
+        reach = (
+            f" Changes it for {name} and {', '.join(others)}."
+            if parsed.scope == "all_agents"
+            else f" Only for {name}; {', '.join(others)} keep theirs."
+        )
     when = "during the call" if definition["trigger"] == "during_call" else "after the call"
     return Plan(
         object_id=str(parsed.agent_id),
@@ -252,6 +268,7 @@ async def _plan_action_set(
             f"{'Change' if current else 'Add'} “{definition['name']}” "
             f"({definition['kind']}, {when}) on “{name}”: {definition['description']}"
             + _where_it_sends(definition)
+            + reach
             + (" Live calls use it at once." if current is None or current.enabled else "")
         ),
         current=None if current is None else f"{current.name}: {current.description}",
@@ -261,9 +278,21 @@ async def _plan_action_set(
         args={
             "agent_id": str(parsed.agent_id),
             "action_id": None if parsed.action_id is None else str(parsed.action_id),
+            "scope": parsed.scope,
             **definition,
         },
     )
+
+
+async def _other_agents(session: AsyncSession, tool: actions_service.LoadedTool) -> list[str]:
+    """The other live agents that use the same set-up, by name."""
+    if tool.setup_id is None:
+        return []
+    return [
+        use.agent_name
+        for use in (await setups.live_uses(session)).get(tool.setup_id, [])
+        if use.agent_id != tool.agent_id
+    ]
 
 
 async def _execute_action_set(
@@ -282,6 +311,8 @@ async def _execute_action_set(
         "params": list(args["params"]),
         "config": dict(args["config"]),
     }
+    said = ""
+    reached = 1
     if args.get("action_id") is None:
         tool = await agent_tools.add_action(
             session,
@@ -291,21 +322,28 @@ async def _execute_action_set(
             **common,
         )
     else:
-        tool = await agent_tools.edit_action(
+        edited = await agent_tools.edit_action(
             session,
+            scope=args.get("scope"),
             agent_id=agent_id,
             tool_id=UUID(str(args["action_id"])),
             impersonating=actor.impersonating,
             **common,
         )
+        tool, reached = edited.tool, len(edited.changed)
+        if edited.kept:
+            said += f" {setups.names_of(edited.kept)} kept what they had: it would not work there."
+        if edited.switched_off:
+            said += f" It is now off for {setups.names_of(edited.switched_off)}."
     return Executed(
         applied=True,
-        detail=f"“{tool.name}” is saved and {'on' if tool.enabled else 'off'}.",
+        detail=f"“{tool.name}” is saved and {'on' if tool.enabled else 'off'}.{said}",
         audit_summary={
             "action_tool_id": str(tool.id),
             "kind": tool.kind,
             "created": args.get("action_id") is None,
             "enabled": tool.enabled,
+            "agents_changed": reached,
         },
     )
 
@@ -339,6 +377,13 @@ AGENT_ACTION_SET: Final = ActionTool(
             "connection_id": {**_NULLABLE_STR, "description": "A connection already made."},
             "params_json": {**_NULLABLE_STR, "description": "The values it sends, JSON list."},
             "config_json": {**_NULLABLE_STR, "description": "The kind's settings, JSON object."},
+            "scope": {
+                "anyOf": [
+                    {"type": "string", "enum": ["this_agent", "all_agents"]},
+                    {"type": "null"},
+                ],
+                "description": "Only when other agents use it too.",
+            },
         },
     ),
     plan=_plan_action_set,
@@ -355,6 +400,47 @@ class _SwitchArgs(BaseModel):
     agent_id: UUID
     action_id: UUID | None
     enabled: bool
+    every_agent: bool | None = None
+
+
+async def _ready_setup(
+    session: AsyncSession, agent_id: UUID, setup_id: UUID
+) -> setups.Setup | None:
+    """A set-up of the business's this agent does not use yet, by its own id."""
+    if await actions_service.get_agent_tool(session, agent_id=agent_id, tool_id=setup_id):
+        return None
+    return next((s for s in await setups.list_setups(session) if s.id == setup_id), None)
+
+
+async def _plan_every_agent(session: AsyncSession, parsed: _SwitchArgs) -> Plan:
+    if parsed.action_id is None:
+        raise WriteRefusedError(
+            "`every_agent` needs the `action_id` it is about",
+            plain="Say which action every agent should use.",
+        )
+    name = await agent_name(session, parsed.agent_id)
+    tool = await _one_tool(session, parsed.agent_id, parsed.action_id)
+    if parsed.enabled and not setups.may_be_for_every_agent(tool.kind, tool.config):
+        raise WriteRefusedError(
+            "this can message customers, ask for money or change the person's own system, so "
+            "each agent is chosen one by one; switch it on for one agent at a time",
+            plain="This one is switched on agent by agent.",
+        )
+    return Plan(
+        object_id=str(parsed.agent_id),
+        title="Use it on every agent" if parsed.enabled else "Stop giving it to new agents",
+        summary=(
+            f"“{tool.name}”, as set up on “{name}”, is switched on for all your agents, and new "
+            "agents start with it. Live calls follow at once."
+            if parsed.enabled
+            else f"New agents no longer start with “{tool.name}”. The agents that have it keep it."
+        ),
+        current=None,
+        proposed="every agent" if parsed.enabled else "the agents that have it",
+        cost=None,
+        reversal="Each agent has its own switch on its Actions tab.",
+        args=parsed.model_dump(mode="json"),
+    )
 
 
 async def _one_tool(
@@ -372,11 +458,17 @@ async def _one_tool(
 async def _plan_switch(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
     del actor
     parsed = parse_args(_SwitchArgs, args)
+    if parsed.every_agent:
+        return await _plan_every_agent(session, parsed)
     name = await agent_name(session, parsed.agent_id)
     word = "on" if parsed.enabled else "off"
     if parsed.action_id is None:
         held = await actions_service.actions_enabled(session, agent_id=parsed.agent_id)
         what, current = f"all of {name}'s in-call actions", "on" if held else "off"
+    elif parsed.enabled and (
+        ready := await _ready_setup(session, parsed.agent_id, parsed.action_id)
+    ):
+        what, current = f"“{ready.name}” on “{name}”, as it is already set up", "not on it"
     else:
         tool = await _one_tool(session, parsed.agent_id, parsed.action_id)
         what, current = f"“{tool.name}” on “{name}”", "on" if tool.enabled else "off"
@@ -399,8 +491,44 @@ async def _plan_switch(session: AsyncSession, actor: ToolActor, args: Mapping[st
 async def _execute_switch(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    del actor
     parsed = parse_args(_SwitchArgs, args)
+    if parsed.every_agent and parsed.action_id is not None:
+        tool = await _one_tool(session, parsed.agent_id, parsed.action_id)
+        setup = await setups.ensure_setup(session, tool)
+        spread = await agent_tools.set_every_agent(
+            session, setup_id=setup.id, enabled=parsed.enabled
+        )
+        return Executed(
+            applied=True,
+            detail=(
+                f"Switched on for {len(spread.changed)} more agent(s), and new ones start with it."
+                if parsed.enabled
+                else "New agents no longer start with it."
+            )
+            + (f" {setups.names_of(spread.has_own)} kept their own." if spread.has_own else "")
+            + (f" Not added to {setups.names_of(spread.left)}." if spread.left else ""),
+            audit_summary={
+                "setup_id": str(setup.id),
+                "every_agent": parsed.enabled,
+                "agents_switched_on": len(spread.changed),
+            },
+        )
+    if (
+        parsed.enabled
+        and parsed.action_id is not None
+        and await _ready_setup(session, parsed.agent_id, parsed.action_id)
+    ):
+        tool = await agent_tools.start_using(
+            session,
+            agent_id=parsed.agent_id,
+            setup_id=parsed.action_id,
+            impersonating=actor.impersonating,
+        )
+        return Executed(
+            applied=True,
+            detail=f"“{tool.name}” is added and {'on' if tool.enabled else 'off'}.",
+            audit_summary={"action_tool_id": str(tool.id), "enabled": tool.enabled},
+        )
     if parsed.action_id is None:
         await agent_tools.switch_all(session, agent_id=parsed.agent_id, enabled=parsed.enabled)
     else:
@@ -428,11 +556,13 @@ AGENT_ACTION_SWITCH: Final = ActionTool(
     schema=action_schema(
         "agent_action_switch",
         "Propose switching one in-call action on or off, or all of an agent's actions "
-        "(`action_id` null)." + PROPOSES_ONLY,
+        "(`action_id` null). An `action_id` from its ready list adds that set-up to this agent. "
+        "`every_agent` true: on for all agents and new ones." + PROPOSES_ONLY,
         {
             "agent_id": _ID,
             "action_id": _NULLABLE_STR,
             "enabled": {"type": "boolean"},
+            "every_agent": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
         },
     ),
     plan=_plan_switch,
@@ -459,7 +589,7 @@ async def _plan_remove(session: AsyncSession, actor: ToolActor, args: Mapping[st
         current=f"{tool.name} ({'on' if tool.enabled else 'off'})",
         proposed="removed",
         cost=None,
-        reversal="A removed action cannot be brought back; add it again on the Actions tab.",
+        reversal="It stays set up: switch it on for this agent again on its Actions tab.",
         args={"agent_id": str(parsed.agent_id), "action_id": str(parsed.action_id)},
     )
 

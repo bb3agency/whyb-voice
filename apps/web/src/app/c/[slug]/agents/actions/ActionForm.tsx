@@ -18,21 +18,28 @@ import { Section, TEXT_ACTION } from "@/components/console/section";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { SettingRows } from "@/components/console/settingRow";
 import { useFormValidation } from "@/components/formValidation";
+import { ScopeChoice } from "@/components/callHandlingRows";
 import { Why } from "@/components/why";
-import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice } from "@/components/ui";
+import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
 import {
   useCreateAction,
+  useCredentials,
   useUpdateAction,
+  type ActionSaved,
   type ActionTool,
   type ActionToolInput,
 } from "@/lib/api/actions";
 import { useAgent } from "@/lib/api/agents";
+import type { CallHandlingScope } from "@/lib/api/callHandling";
 import type { Session } from "@/lib/api/client";
+import { useWhatsApp } from "@/lib/api/whatsapp";
 
 import { AccountRow } from "./AccountRow";
 import { DEFAULT_INSTRUCTIONS, NAME_BASE, defaultParams, uniqueName } from "./jobs";
 import { KindFields, buildConfig, initialDraft, type KindDraft } from "./KindFields";
 import { ParamEditor } from "./ParamEditor";
+import { isShared, scopeHints, scopeSaveLabel } from "./sharing";
+import { ConnectWhatsApp, WhatsAppMessage } from "./WhatsAppMessage";
 import { credentialKindFor, fromParam, toParam, type DraftParam, type Kind, type Provider } from "./params";
 
 const DEFAULT_PROVIDER: Partial<Record<Kind, Provider>> = {
@@ -47,7 +54,7 @@ const DEFAULT_PROVIDER: Partial<Record<Kind, Provider>> = {
 const PROVIDER_CHOICES: Partial<Record<Kind, { value: Provider; label: string }[]>> = {
   whatsapp: [
     { value: "aisensy", label: "AiSensy" },
-    { value: "meta_cloud", label: "WhatsApp Cloud API" },
+    { value: "meta_cloud", label: "My own key from Meta" },
     { value: "interakt", label: "Interakt" },
   ],
   crm: [
@@ -72,17 +79,19 @@ export function ActionForm({
   onSaved,
   existing,
   takenNames = [],
+  agentName = "this agent",
 }: {
   kind: Kind;
   agentId: string;
   session: Session;
   onDone: () => void;
   /** After a successful save, before `onDone` (the orchestrator switches actions on). */
-  onSaved?: () => void;
+  onSaved?: (saved?: ActionSaved) => void;
   /** The stored action this form edits; absent, it creates a new one. */
   existing?: ActionTool;
   /** Names other actions on this agent already use, so a derived name never collides. */
   takenNames?: readonly string[];
+  agentName?: string;
 }) {
   const create = useCreateAction(session, agentId);
   const update = useUpdateAction(session, agentId);
@@ -109,9 +118,32 @@ export function ActionForm({
     existing ? existing.params.map(fromParam) : defaultParams(kind, provider),
   );
   const [draft, setDraft] = useState<KindDraft>(() => initialDraft(kind, existing));
+  const [scope, setScope] = useState<CallHandlingScope>("agent");
+  const shared = existing !== undefined && isShared([existing]);
+  // WhatsApp connected through our own sign-in lists its messages; a pasted key cannot.
+  const whatsapp = useWhatsApp(session, kind === "whatsapp");
+  const creds = useCredentials(session);
+  const signedIn = whatsapp.data?.accounts.some((a) => a.status === "connected") === true;
+  const [ownKey, setOwnKey] = useState(existing !== undefined && existing.provider !== "meta_cloud");
+  const holdsKey = creds.data?.some((c) => ["aisensy", "interakt", "meta_cloud"].includes(c.kind)) === true;
   const pickCredential = useCallback((id: string) => setCredentialId(id), []);
   // The details this agent captures, which "From the lead" can read by label.
   const capturedFields = useAgent(session, agentId).data?.extraction_fields ?? null;
+
+  // Once, when the reads land: a new action uses the connected WhatsApp, or the key there is.
+  const way: "loading" | "connect" | "message" | "key" =
+    kind !== "whatsapp"
+      ? "key"
+      : whatsapp.isPending || creds.isPending
+        ? "loading"
+        : ownKey
+          ? "key"
+          : signedIn
+            ? "message"
+            : holdsKey || existing
+              ? "key"
+              : "connect";
+  if (kind === "whatsapp" && way === "message" && provider !== "meta_cloud") setProvider("meta_cloud");
 
   const credentialKind = credentialKindFor(kind, provider);
   const fills = params.map((p) => p.name).filter(Boolean);
@@ -131,8 +163,11 @@ export function ActionForm({
     !accountOptional &&
     !(credentialKind === "google_sheets" ? draft.sheet_credential : credentialId);
   const whatsappMissing = kind === "payment_link" && !draft.msg_credential_id;
+  const messageMissing = way === "message" && !draft.template;
   const waitingFor =
-    accountMissing || whatsappMissing ? (
+    messageMissing ? (
+      "Choose a message first."
+    ) : accountMissing || whatsappMissing ? (
       <>
         {whatsappMissing && !accountMissing ? "Choose a WhatsApp account first." : "Choose an account first."}{" "}
         <Why inline>
@@ -157,18 +192,35 @@ export function ActionForm({
     };
   }
 
+  if (way === "loading") return <Skeleton rows={3} label="Checking your WhatsApp…" />;
+  if (way === "connect") {
+    return (
+      <div>
+        <ConnectWhatsApp session={session} onOwnKey={() => setOwnKey(true)} />
+        <div className="flex justify-end">
+          <button type="button" className={TEXT_ACTION} onClick={onDone}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const others = existing?.shared_with ?? [];
+
   return (
     <form
       className="min-w-0"
       noValidate
       onSubmit={valid.onSubmit(() => {
         const body = buildBody();
-        const done = () => {
-          onSaved?.();
+        const done = (saved?: ActionSaved) => {
+          onSaved?.(saved);
           onDone();
         };
-        if (existing) update.mutate({ toolId: existing.id, body }, { onSuccess: done });
-        else create.mutate(body, { onSuccess: done });
+        if (existing) {
+          const who = shared ? (scope === "all" ? "all_agents" : "this_agent") : null;
+          update.mutate({ toolId: existing.id, body: { ...body, scope: who } }, { onSuccess: (saved) => done(saved) });
+        } else create.mutate(body, { onSuccess: () => done() });
       })}
     >
       <Section
@@ -176,7 +228,20 @@ export function ActionForm({
         title={existing ? "Change the settings" : "Set it up"}
       >
         <div className="space-y-4">
-          {choices ? (
+          {way === "message" ? (
+            <WhatsAppMessage
+              session={session}
+              draft={draft}
+              onChange={setDraft}
+              params={params}
+              onParams={setParams}
+              when={description}
+              onWhen={setDescription}
+              fields={capturedFields}
+              valid={valid}
+            />
+          ) : null}
+          {choices && way !== "message" ? (
             <label className="block">
               <span className={FIELD_LABEL}>{kind === "caller_lookup" ? "Look the caller up in" : "Using"}</span>
               {/* The logo sits inside the field, so this select spans the form like the fields under it. */}
@@ -208,12 +273,15 @@ export function ActionForm({
             </label>
           ) : null}
 
-          <KindFields kind={kind} provider={provider} draft={draft} onChange={setDraft} session={session} valid={valid} />
+          {way === "message" ? null : (
+            <KindFields kind={kind} provider={provider} draft={draft} onChange={setDraft} session={session} valid={valid} />
+          )}
 
           {credentialKind && credentialKind !== "google_sheets" ? (
             <SettingRows className="border-y border-line">
               <AccountRow
-                label="Account"
+                label={way === "message" ? "Sent from" : "Account"}
+                service={way === "message" ? { name: "WhatsApp", logo: "whatsapp" } : undefined}
                 kind={credentialKind}
                 value={credentialId}
                 onChange={pickCredential}
@@ -221,6 +289,14 @@ export function ActionForm({
                 optional={accountOptional}
               />
             </SettingRows>
+          ) : null}
+          {kind === "whatsapp" && way === "key" && signedIn ? (
+            <button type="button" className={TEXT_ACTION} onClick={() => {
+                setOwnKey(false);
+                setCredentialId("");
+              }}>
+              Use my connected WhatsApp
+            </button>
           ) : null}
         </div>
 
@@ -233,6 +309,7 @@ export function ActionForm({
         >
           <p className="mb-3 text-meta text-ink-muted">{advancedFact}</p>
           <div className="space-y-3">
+            {way === "message" ? null : (
             <div>
               <label className="block">
                 <span className={FIELD_LABEL}>What your agent is told</span>
@@ -249,7 +326,8 @@ export function ActionForm({
               {valid.error("description")}
               <span className={FIELD_HINT}>Your agent decides when to do this from these words alone.</span>
             </div>
-            {kind !== "caller_lookup" ? (
+            )}
+            {kind !== "caller_lookup" && way !== "message" ? (
               <ParamEditor params={params} onChange={setParams} fields={capturedFields} />
             ) : null}
             <div className="flex flex-wrap gap-3">
@@ -278,8 +356,33 @@ export function ActionForm({
               </label>
               {valid.error("name")}
             </div>
+            {way === "message" && !existing ? (
+              <button
+                type="button"
+                className={TEXT_ACTION}
+                onClick={() => {
+                  setOwnKey(true);
+                  setProvider("aisensy");
+                  setCredentialId("");
+                  setParams(defaultParams(kind, "aisensy"));
+                }}
+              >
+                I use AiSensy or Interakt
+              </button>
+            ) : null}
           </div>
         </Disclosure>
+
+        {shared ? (
+          <div className="mt-5 border-t border-line pt-5">
+            <ScopeChoice
+              id="action"
+              scope={scope}
+              onChange={setScope}
+              hints={scopeHints(others, existing ? [existing] : [])}
+            />
+          </div>
+        ) : null}
 
         {save.isError ? (
           <div className="mt-4">
@@ -297,7 +400,11 @@ export function ActionForm({
             successLabel={existing ? "Saved" : "Turned on"}
             waitingFor={waitingFor}
           >
-            {existing ? "Save changes" : "Turn it on"}
+            {!existing
+              ? "Turn it on"
+              : !shared
+                ? "Save changes"
+                : scopeSaveLabel(scope, others, agentName)}
           </ActionButton>
         </div>
       </Section>

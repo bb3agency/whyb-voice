@@ -14,8 +14,8 @@ from uuid import UUID
 
 import httpx
 import pytest
+from apps.api.actions import agent_tools, execution, in_call, oauth, payment_links
 from apps.api.actions import credentials as creds
-from apps.api.actions import execution, in_call, oauth, payment_links
 from apps.api.actions import routes as action_routes
 from apps.api.actions import service as actions_service
 from apps.api.actions.execution import CallFacts, ExecutionResult, may_have_acted
@@ -626,7 +626,7 @@ async def test_whatsapp_connected_again_mends_its_actions(
         synced.append(agent_id)
         return "synced"
 
-    monkeypatch.setattr(action_routes, "sync_client_actions_now", _sync)
+    monkeypatch.setattr(agent_tools, "sync_client_actions_now", _sync)
     principal = Principal(realm="client", user_id=uuid.uuid4(), tenant_id=tenant_id, role="owner")
     request = Request(
         {"type": "http", "method": "POST", "path": "/", "headers": [], "client": None}

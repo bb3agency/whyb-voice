@@ -393,17 +393,30 @@
             "title": "Calendar Available",
             "type": "boolean"
           },
+          "ready": {
+            "items": {
+              "$ref": "#/components/schemas/SetupOut"
+            },
+            "title": "Ready",
+            "type": "array"
+          },
           "tools": {
             "items": {
               "$ref": "#/components/schemas/ToolOut"
             },
             "title": "Tools",
             "type": "array"
+          },
+          "warn_above": {
+            "title": "Warn Above",
+            "type": "integer"
           }
         },
         "required": [
           "api_actions_enabled",
           "tools",
+          "ready",
+          "warn_above",
           "calendar_available"
         ],
         "title": "ActionsSettingsOut",
@@ -4391,6 +4404,26 @@
           "computed_at"
         ],
         "title": "AgentReadinessOut",
+        "type": "object"
+      },
+      "AgentRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AgentRef",
         "type": "object"
       },
       "AgentReplyTimes": {
@@ -25046,6 +25079,43 @@
         "title": "CredentialTestOut",
         "type": "object"
       },
+      "CredentialUsageOut": {
+        "additionalProperties": false,
+        "description": "What stops if one connected account stops.",
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRef"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "credential_id": {
+            "format": "uuid",
+            "title": "Credential Id",
+            "type": "string"
+          },
+          "sheets": {
+            "title": "Sheets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "credential_id",
+          "agents",
+          "actions",
+          "sheets"
+        ],
+        "title": "CredentialUsageOut",
+        "type": "object"
+      },
       "CreditLotOut": {
         "additionalProperties": false,
         "description": "ONE LOT, as the admin wallet screen reads it (D-547).\n\nA lot is what one purchase, grant or migration created: credits, and the two per-minute\nrates FROZEN onto them at that instant. It is the object an operator is opening when\nthey credit a wallet, which is why every write below returns the one it touched rather\nthan leaving the console to guess which of five lots moved.\n\n**BOTH VENDOR SPELLINGS AND BOTH CLIENT LABELS.** `clear_inr_per_min` names the vendor\nbecause an operator has to connect a rate to the key they installed and the invoice they\nattested; `clear_label` is what the client reading their own screen calls it, so a\nsupport call is one vocabulary. Neither is composed in the browser.\n\nMoney and rates are exact decimal STRINGS on the wire for hard rule 7's reason \u2014 a rate\na browser parsed into a float and printed back is a rate nobody can reconcile. They are\ntyped `Decimal` here and serialise as strings through the same JSON encoder every other\nmoney field on this router uses.",
@@ -30105,6 +30175,42 @@
           "caller_memories_erased"
         ],
         "title": "ErasureScopeOut",
+        "type": "object"
+      },
+      "EveryAgentOut": {
+        "additionalProperties": false,
+        "description": "What making a set-up one for every agent did, by agent name.",
+        "properties": {
+          "every_agent": {
+            "title": "Every Agent",
+            "type": "boolean"
+          },
+          "has_own": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Has Own",
+            "type": "array"
+          },
+          "left": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Left",
+            "type": "array"
+          },
+          "switched_on": {
+            "title": "Switched On",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "every_agent",
+          "switched_on",
+          "has_own",
+          "left"
+        ],
+        "title": "EveryAgentOut",
         "type": "object"
       },
       "ExampleLimitsOut": {
@@ -66042,6 +66148,90 @@
         "title": "SetupLanguageOut",
         "type": "object"
       },
+      "SetupOut": {
+        "additionalProperties": false,
+        "description": "A set-up of the business this agent does not use.",
+        "properties": {
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "credential_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "params": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Params",
+            "type": "array"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "used_by": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRef"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "provider",
+          "name",
+          "description",
+          "trigger",
+          "credential_id",
+          "params",
+          "config",
+          "used_by"
+        ],
+        "title": "SetupOut",
+        "type": "object"
+      },
       "SetupProbeOut": {
         "additionalProperties": false,
         "properties": {
@@ -74671,8 +74861,119 @@
         "title": "ToldOut",
         "type": "object"
       },
+      "ToolEditIn": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "credential_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          },
+          "description": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "custom_api",
+              "whatsapp",
+              "calendar",
+              "sheets",
+              "payment_link",
+              "crm",
+              "caller_lookup"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/ParamIn"
+            },
+            "maxItems": 50,
+            "title": "Params",
+            "type": "array"
+          },
+          "pre_call_message": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pre Call Message"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "this_agent",
+                  "all_agents"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "trigger": {
+            "default": "during_call",
+            "enum": [
+              "during_call",
+              "after_call"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "description",
+          "config"
+        ],
+        "title": "ToolEditIn",
+        "type": "object"
+      },
       "ToolIn": {
         "additionalProperties": false,
+        "description": "A new action.",
         "properties": {
           "config": {
             "additionalProperties": true,
@@ -74799,6 +75100,10 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "every_agent": {
+            "title": "Every Agent",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -74808,9 +75113,20 @@
             "title": "Kind",
             "type": "string"
           },
+          "may_be_every_agent": {
+            "title": "May Be Every Agent",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "own_settings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Own Settings",
+            "type": "array"
           },
           "params": {
             "items": {
@@ -74842,9 +75158,46 @@
             ],
             "title": "Provider"
           },
+          "setup_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Id"
+          },
+          "shared_with": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRef"
+            },
+            "title": "Shared With",
+            "type": "array"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
+          },
           "trigger": {
             "title": "Trigger",
             "type": "string"
+          },
+          "twins": {
+            "items": {
+              "$ref": "#/components/schemas/TwinOut"
+            },
+            "title": "Twins",
+            "type": "array"
           }
         },
         "required": [
@@ -74859,7 +75212,14 @@
           "pre_call_message",
           "credential_id",
           "params",
-          "config"
+          "config",
+          "setup_id",
+          "own_settings",
+          "shared_with",
+          "every_agent",
+          "may_be_every_agent",
+          "twins",
+          "stopped"
         ],
         "title": "ToolOut",
         "type": "object"
@@ -74890,6 +75250,185 @@
           "figures"
         ],
         "title": "ToolQuality",
+        "type": "object"
+      },
+      "ToolSavedOut": {
+        "additionalProperties": false,
+        "description": "The action after a save, and what the save did to the other agents that use it.",
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "changed_agents": {
+            "title": "Changed Agents",
+            "type": "integer"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "credential_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "every_agent": {
+            "title": "Every Agent",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kept": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "may_be_every_agent": {
+            "title": "May Be Every Agent",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own_settings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Own Settings",
+            "type": "array"
+          },
+          "params": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Params",
+            "type": "array"
+          },
+          "pre_call_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pre Call Message"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "setup_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Id"
+          },
+          "shared_with": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRef"
+            },
+            "title": "Shared With",
+            "type": "array"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
+          },
+          "switched_off": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Switched Off",
+            "type": "array"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "twins": {
+            "items": {
+              "$ref": "#/components/schemas/TwinOut"
+            },
+            "title": "Twins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "agent_id",
+          "kind",
+          "provider",
+          "name",
+          "description",
+          "enabled",
+          "trigger",
+          "pre_call_message",
+          "credential_id",
+          "params",
+          "config",
+          "setup_id",
+          "own_settings",
+          "shared_with",
+          "every_agent",
+          "may_be_every_agent",
+          "twins",
+          "stopped",
+          "changed_agents",
+          "kept",
+          "switched_off"
+        ],
+        "title": "ToolSavedOut",
         "type": "object"
       },
       "TopUpAttemptOut": {
@@ -77145,6 +77684,30 @@
           "model_asked_ms"
         ],
         "title": "TurnTimingOut",
+        "type": "object"
+      },
+      "TwinOut": {
+        "additionalProperties": false,
+        "description": "Another set-up of the business that is exactly the same as this agent's.",
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRef"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "setup_id": {
+            "format": "uuid",
+            "title": "Setup Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "setup_id",
+          "agents"
+        ],
+        "title": "TwinOut",
         "type": "object"
       },
       "UnattributedSpendOut": {
@@ -85269,6 +85832,89 @@
         "tags": [
           "notifications"
         ]
+      }
+    },
+    "/v1/action-setups/{setup_id}": {
+      "delete": {
+        "operationId": "delete_setup_v1_action_setups__setup_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "setup_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Setup Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Delete a set-up no agent uses",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/action-setups/{setup_id}/every-agent": {
+      "put": {
+        "operationId": "set_every_agent_v1_action_setups__setup_id__every_agent_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "setup_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Setup Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnableIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EveryAgentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Make a set-up one for every agent, new ones too, or stop",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
       }
     },
     "/v1/admin/announcements": {
@@ -96410,6 +97056,56 @@
         "x-whyb-permission": "org:manage"
       }
     },
+    "/v1/agents/{agent_id}/actions/use/{setup_id}": {
+      "post": {
+        "operationId": "use_setup_v1_agents__agent_id__actions_use__setup_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "setup_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Setup Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Let an agent use an action already set up for the business (off in view-as)",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
     "/v1/agents/{agent_id}/actions/{tool_id}": {
       "delete": {
         "operationId": "delete_action_v1_agents__agent_id__actions__tool_id__delete",
@@ -96480,7 +97176,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ToolIn"
+                "$ref": "#/components/schemas/ToolEditIn"
               }
             }
           },
@@ -96491,7 +97187,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ToolOut"
+                  "$ref": "#/components/schemas/ToolSavedOut"
                 }
               }
             },
@@ -96504,7 +97200,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Edit an in-call action",
+        "summary": "Edit an in-call action, for this agent or for every agent that uses it",
         "tags": [
           "actions"
         ],
@@ -96565,6 +97261,66 @@
           }
         },
         "summary": "Switch one action on or off \u2014 live calls follow at once",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/agents/{agent_id}/actions/{tool_id}/join/{setup_id}": {
+      "post": {
+        "operationId": "join_setups_v1_agents__agent_id__actions__tool_id__join__setup_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "setup_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Setup Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Keep one set-up where two are exactly the same",
         "tags": [
           "actions"
         ],
@@ -96692,6 +97448,56 @@
           }
         },
         "summary": "Run an action once for real with sample values (audited as a test)",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/agents/{agent_id}/actions/{tool_id}/use-shared": {
+      "post": {
+        "operationId": "use_shared_settings_v1_agents__agent_id__actions__tool_id__use_shared_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Drop the settings this agent keeps for itself and use the shared ones",
         "tags": [
           "actions"
         ],
@@ -117125,6 +117931,38 @@
           "actions"
         ],
         "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/integrations/credentials/usage": {
+      "get": {
+        "operationId": "credentials_usage_v1_integrations_credentials_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CredentialUsageOut"
+                  },
+                  "title": "Response Credentials Usage V1 Integrations Credentials Usage Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Which agents use each connected account",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:read"
       }
     },
     "/v1/integrations/credentials/{credential_id}": {

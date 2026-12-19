@@ -3,11 +3,11 @@
 /**
  * WHAT AN AGENT CAN DO ON A CALL — the agent's Actions section (REDESIGN-2).
  *
- * The overview is three parts and every action is a peer in them (founder, 10 Oct 2026):
- * the one switch for actions on calls; "On this agent", one row per job that is set up
- * (booking is one row, though two calendar tools sit behind it); and "Add an action", the
- * catalogue of jobs not yet set up, in the same row style. Opening any of them goes to that
- * job's own view inside the section, under "← All actions", with the same header.
+ * Three parts, one under the other (founder, 19 Dec 2026, D-1155): what this agent uses, with
+ * the one switch for all of it; "Ready to switch on", what the business has already set up and
+ * this agent does not use; and "Add something new", where a service that is not connected yet
+ * says Connect. Booking is one row, though two calendar tools sit behind it. Opening any of
+ * them goes to that job's own view inside the section, under "← All actions".
  *
  * This file is the ORCHESTRATION only: which reads happen, what the master switch does, and
  * which view is showing. The views are `BookingJob` / `BookingSetup` (the booking job),
@@ -21,18 +21,17 @@ import { CalendarCheck, Code2, CreditCard, Database, MessageCircle, Sheet, UserS
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { Chooser, ChooserItem } from "@/components/console/chooser";
-import { EmptyState } from "@/components/console/emptyState";
-import { EmptySketch } from "@/components/console/emptySketch";
 import { IconTile } from "@/components/console/iconTile";
 import { PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton, ToggleSwitch } from "@/components/ui";
+import { NoticeBox, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton, ToggleSwitch } from "@/components/ui";
 import {
   useAgentActions,
   useCredentials,
   useSetActionEnabled,
   useSetBookingEnabled,
   useSetMasterSwitch,
+  useUseShared,
   type ActionTool,
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
@@ -48,6 +47,8 @@ import { ActionForm } from "./ActionForm";
 import { ActionHeader, ActionRow } from "./ActionRow";
 import { BookingJob } from "./BookingJob";
 import { BookingSetup } from "./BookingSetup";
+import { ReadyList } from "./ReadyList";
+import { namesOf, readyJobs, savedNote, shareLabel, sharedWith, type ReadyJob } from "./sharing";
 import { ToolDetail } from "./ToolDetail";
 import { useSwitchOnWithheld } from "./viewAsWithheld";
 import {
@@ -61,6 +62,7 @@ import {
   jobLogo,
   jobTitle,
   keptHours,
+  needsConnecting,
   readBooking,
   toolLogo,
   toolProblem,
@@ -90,11 +92,19 @@ type View =
   | { at: "setup"; job: JobId };
 
 /** The job a set-up tool belongs to; a kind this build does not know reads as a custom API. */
-function jobOf(tool: ActionTool): Job {
+function jobOf(tool: { kind: string }): Job {
   return jobFor(tool.kind) ?? JOBS.find((j) => j.id === "custom_api")!;
 }
 
-export function Actions({ agentId, session }: { agentId: string; session: Session }) {
+export function Actions({
+  agentId,
+  agentName = "this agent",
+  session,
+}: {
+  agentId: string;
+  agentName?: string;
+  session: Session;
+}) {
   const actions = useAgentActions(session, agentId);
   const creds = useCredentials(session);
   const setMaster = useSetMasterSwitch(session, agentId);
@@ -102,10 +112,14 @@ export function Actions({ agentId, session }: { agentId: string; session: Sessio
   const setBooking = useSetBookingEnabled(session, agentId);
   // Both are switches: the switch's own position is the success, and the failure is the
   // ProblemNotice under it.
+  const dropOwn = useUseShared(session, agentId);
+  useActionFeedback(dropOwn, { errorDisplay: "inline" });
   useActionFeedback(setMaster, { errorDisplay: "inline" });
   useActionFeedback(setEnabled, { errorDisplay: "inline" });
   useActionFeedback(setBooking, { errorDisplay: "inline" });
   const [requested, setView] = useState<View>({ at: "list" });
+  /** What the last booking save did to the other agents that use it. */
+  const [bookingNote, setBookingNote] = useState<string | null>(null);
   const eg = useVerticalExamples();
   const caps = capabilitiesOf(useBusinessCopy(session).data);
   const { href } = useClientRealm();
@@ -154,9 +168,14 @@ export function Actions({ agentId, session }: { agentId: string; session: Sessio
                     .filter((t) => t.kind !== "calendar")
                     .map(
                       (t) =>
-                        `${toolTitle(t)} (${t.enabled ? "on" : "off"}${toolProblem(t, creds.data) ? `, ${toolProblem(t, creds.data)}` : ""})`,
+                        `${toolTitle(t)} (${t.enabled ? "on" : "off"}${toolProblem(t, creds.data) ? `, ${toolProblem(t, creds.data)}` : ""}${t.shared_with.length ? `, shared with ${namesOf(t.shared_with)}` : ""})`,
                     ),
                 ].join("; ") || "none",
+            },
+            {
+              key: "ready",
+              label: "Already set up for the business, ready to switch on for this agent",
+              value: readyJobs(data.ready, data.tools).map((j) => toolTitle(j.setups[0]!)).join("; ") || "none",
             },
           ]
         : []),
@@ -216,13 +235,20 @@ export function Actions({ agentId, session }: { agentId: string; session: Sessio
             icon={ICONS[job.id]}
           />
           {view.at === "booking" ? (
-            <BookingJob
-              agentId={agentId}
-              session={session}
-              check={check}
-              book={book}
-              onChange={() => setView({ at: "change-booking" })}
-            />
+            <>
+              {bookingNote ? (
+                <NoticeBox tone="info" title="Saved">
+                  {bookingNote}
+                </NoticeBox>
+              ) : null}
+              <BookingJob
+                agentId={agentId}
+                session={session}
+                check={check}
+                book={book}
+                onChange={() => setView({ at: "change-booking" })}
+              />
+            </>
           ) : view.at === "change-booking" || (view.at === "setup" && view.job === "booking") ? (
             <BookingSetup
               agentId={agentId}
@@ -231,6 +257,8 @@ export function Actions({ agentId, session }: { agentId: string; session: Sessio
               masterOn={settings.api_actions_enabled}
               check={check}
               book={book}
+              agentName={agentName}
+              onSaved={(saved) => setBookingNote(savedNote(saved))}
               onDone={() => setView(hasBooking ? { at: "booking" } : { at: "list" })}
             />
           ) : view.at === "tool" && tool ? (
@@ -239,6 +267,7 @@ export function Actions({ agentId, session }: { agentId: string; session: Sessio
               agentId={agentId}
               session={session}
               takenNames={settings.tools.map((t) => t.name)}
+              agentName={agentName}
               onRemoved={back}
               onAddAnother={() => setView({ at: "setup", job: jobOf(tool).id })}
             />
@@ -248,6 +277,7 @@ export function Actions({ agentId, session }: { agentId: string; session: Sessio
               agentId={agentId}
               session={session}
               takenNames={settings.tools.map((t) => t.name)}
+              agentName={agentName}
               onSaved={switchOn}
               onDone={back}
             />
@@ -268,7 +298,7 @@ export function Actions({ agentId, session }: { agentId: string; session: Sessio
       ? "Not finished"
       : !bookingAccount && creds.data !== undefined
         ? "Not connected"
-        : null;
+        : (check.stopped ?? book.stopped);
   const bookingSummary = [
     bookingAccount ? `Google · ${bookingAccount.label}` : null,
     hoursLabel(kept),
@@ -288,6 +318,32 @@ export function Actions({ agentId, session }: { agentId: string; session: Sessio
         : REPEATABLE_JOBS.includes(j.id) || !setUpKinds.has(j.kind)),
   );
 
+  const ready = readyJobs(settings.ready, settings.tools);
+  const titleOfReady = (job: ReadyJob) =>
+    job.setups[0]!.kind === "calendar" ? jobTitle(BOOKING_JOB, eg) : toolTitle(job.setups[0]!);
+  const inUse = hasBooking || others.length > 0;
+  const onCount = settings.tools.filter((t) => t.enabled && t.trigger === "during_call").length;
+  const share = (tools: ActionTool[]) => {
+    const label = shareLabel(tools);
+    const users = sharedWith(tools);
+    return {
+      share: label,
+      sharedBy:
+        label !== "Same for all"
+          ? undefined
+          : tools.every((t) => t.every_agent)
+            ? "every agent"
+            : users.length > 0
+              ? `${namesOf(users)} too`
+              : undefined,
+      usingShared: dropOwn.isPending,
+      onUseShared:
+        label === "Only this agent"
+          ? () => dropOwn.mutate(tools.filter((t) => t.own_settings.length > 0).map((t) => t.id))
+          : undefined,
+    };
+  };
+
   return (
     <PageStack>
       {write.reason || onWithheld ? (
@@ -296,63 +352,44 @@ export function Actions({ agentId, session }: { agentId: string; session: Sessio
           <RestrictionNote reason={onWithheld} />
         </div>
       ) : null}
+      {onCount > settings.warn_above ? (
+        <NoticeBox tone="warn" title={`${agentName} has ${onCount} actions switched on`}>
+          It can pick the wrong one. Switch off what it rarely needs.
+        </NoticeBox>
+      ) : null}
 
       {/* A disabled <fieldset> disables every control inside it natively, including the
           ones the child components own, so no write can be reached without the grant. */}
       <fieldset disabled={!write.allowed} className="min-w-0">
         <PageColumns
           side={
-            <>
-              {catalogue.length > 0 ? (
-                <Section panel headingLevel={3} title="Add an action">
-                  <Chooser label="Things your agent can do">
-                    {catalogue.map((job) => {
-                      const unavailable = job.id === "booking" && !settings.calendar_available;
-                      return (
-                        <ChooserItem
-                          key={job.id}
-                          title={jobTitle(job, eg)}
-                          description={unavailable ? "Not on your account yet. Ask us." : jobLine(job, eg)}
-                          icon={<IconTile service={jobLogo(job)} icon={ICONS[job.id]} />}
-                          disabled={unavailable}
-                          onSelect={() => setView({ at: "setup", job: job.id })}
-                        />
-                      );
-                    })}
-                  </Chooser>
-                </Section>
-              ) : null}
-              {/* After-call work has one home each, account-wide; these only point there. */}
-              <Section panel headingLevel={3} title="After the call">
-                <div className="flex flex-wrap gap-3">
-                  <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/integrations`)}>
-                    Send results to a sheet or CRM
-                  </Link>
-                  <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/follow-ups`)}>
-                    Follow up after a call
-                  </Link>
-                </div>
-              </Section>
-            </>
+            /* After-call work has one home each, account-wide; these only point there. */
+            <Section panel headingLevel={3} title="After the call">
+              <div className="flex flex-wrap gap-3">
+                <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/integrations`)}>
+                  Send results to a sheet or CRM
+                </Link>
+                <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/follow-ups`)}>
+                  Follow up after a call
+                </Link>
+              </div>
+            </Section>
           }
         >
-          <Section panel headingLevel={3} title="On this agent">
-            <PanelSections>
-              <div className="space-y-3">
-                <p className="-mt-2 max-w-prose text-body text-ink-muted">
-                  Things it can do on calls. Changes apply at once.
-                </p>
-                <ToggleSwitch
-                  label="Use actions on calls"
-                  hint="One switch for every action on this agent."
-                  checked={settings.api_actions_enabled}
-                  disabled={setMaster.isPending || (!settings.api_actions_enabled && onWithheld !== null)}
-                  onChange={(next) => setMaster.mutate(next)}
-                />
-                {setMaster.isError ? <ProblemNotice error={setMaster.error} /> : null}
-              </div>
-              <div>
-                {hasBooking || others.length > 0 ? (
+          {inUse ? (
+            <Section panel headingLevel={3} title={`What ${agentName} uses on calls`}>
+              <PanelSections>
+                <div className="space-y-3">
+                  <ToggleSwitch
+                    label="Use actions on calls"
+                    hint="One switch for everything below. Changes apply at once."
+                    checked={settings.api_actions_enabled}
+                    disabled={setMaster.isPending || (!settings.api_actions_enabled && onWithheld !== null)}
+                    onChange={(next) => setMaster.mutate(next)}
+                  />
+                  {setMaster.isError ? <ProblemNotice error={setMaster.error} /> : null}
+                </div>
+                <div>
                   <ul className="-my-4 divide-y divide-line">
                     {hasBooking ? (
                       <ActionRow
@@ -373,6 +410,7 @@ export function Actions({ agentId, session }: { agentId: string; session: Sessio
                             setBooking.mutate({ toolIds: [check.id, book.id], enabled: next });
                         }}
                         onOpen={() => setView({ at: "booking" })}
+                        {...share([check, book].filter((t): t is ActionTool => t !== undefined))}
                       />
                     ) : null}
                     {others.map((tool) => {
@@ -384,28 +422,57 @@ export function Actions({ agentId, session }: { agentId: string; session: Sessio
                           summary={toolSummary(tool)}
                           logo={toolLogo(tool)}
                           icon={ICONS[job.id]}
-                          problem={toolProblem(tool, creds.data)}
+                          problem={toolProblem(tool, creds.data) ?? tool.stopped}
                           enabled={tool.enabled}
                           switchDisabled={setEnabled.isPending || (!tool.enabled && onWithheld !== null)}
                           onToggle={(next) => setEnabled.mutate({ toolId: tool.id, enabled: next })}
                           onOpen={() => setView({ at: "tool", toolId: tool.id })}
+                          {...share([tool])}
                         />
                       );
                     })}
                   </ul>
-                ) : (
-                  <EmptyState
-                    align="start"
-                    illustration={<EmptySketch kind="actions" />}
-                    message="Nothing is set up on this agent yet."
-                    hint="Pick something for it to do from the list below."
-                  />
-                )}
-                {setEnabled.error ? <ProblemNotice error={setEnabled.error} /> : null}
-                {setBooking.error ? <ProblemNotice error={setBooking.error} /> : null}
-              </div>
-            </PanelSections>
-          </Section>
+                  {setEnabled.error ? <ProblemNotice error={setEnabled.error} /> : null}
+                  {setBooking.error ? <ProblemNotice error={setBooking.error} /> : null}
+                  {dropOwn.error ? <ProblemNotice error={dropOwn.error} /> : null}
+                </div>
+              </PanelSections>
+            </Section>
+          ) : null}
+          <ReadyList
+            jobs={ready}
+            agentId={agentId}
+            agentName={agentName}
+            session={session}
+            accounts={creds.data}
+            titleOf={titleOfReady}
+            iconOf={(job) => ICONS[jobOf(job.setups[0]!).id]}
+            onUsed={switchOn}
+          />
+          {catalogue.length > 0 ? (
+            <Section
+              panel
+              headingLevel={3}
+              title={inUse || ready.length > 0 ? "Add something new" : `What should ${agentName} do on calls?`}
+            >
+              <Chooser label="Things your agent can do">
+                {catalogue.map((job) => {
+                  const unavailable = job.id === "booking" && !settings.calendar_available;
+                  return (
+                    <ChooserItem
+                      key={job.id}
+                      title={jobTitle(job, eg)}
+                      description={unavailable ? "Not on your account yet. Ask us." : jobLine(job, eg)}
+                      icon={<IconTile service={jobLogo(job)} icon={ICONS[job.id]} />}
+                      disabled={unavailable}
+                      action={unavailable ? undefined : needsConnecting(job, creds.data) ? "Connect" : "Set up"}
+                      onSelect={() => setView({ at: "setup", job: job.id })}
+                    />
+                  );
+                })}
+              </Chooser>
+            </Section>
+          ) : null}
         </PageColumns>
       </fieldset>
     </PageStack>

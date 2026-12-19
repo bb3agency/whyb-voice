@@ -684,7 +684,7 @@ lived in a route body it moved into a service both doors call.
 | `agent_prepare` | confirm, `org:manage`, `agent.prepared` | `lifecycle.prepare_agent` ("Get it ready") |
 | `agent_settings_set` | confirm, `agents:write` (owner settings also need `org:manage`, checked inside), `agent.settings_set` | `voice_tuning.set_voice_tuning`, `call_handling.set_agent_call_handling` (or, with `scope` `all_agents`, the "All my agents" choice: `call_handling.set_call_handling_for_all_agents`, D-898), `publishing.set_call_cap`, `llm_tiers.resolve_agent_tier` + `lifecycle.update_agent`, `publishing.set_caller_memory` |
 | `agent_handover_set` | confirm, `org:manage`, `agent.handoff.replace` | `handoff.replace_handoff` |
-| `agent_action_set` / `_switch` / `_remove` | confirm, `org:manage`, `action_tool.saved` / `.switched` / `.deleted` | `actions/agent_tools` (each re-syncs a live agent's actions) |
+| `agent_action_set` / `_switch` / `_remove` | confirm, `org:manage`, `action_tool.saved` / `.switched` / `.deleted` | `actions/agent_tools` (each re-syncs every agent it changed). `_set` takes `scope` (`this_agent`, `all_agents`) and refuses without it when other agents use the same set-up; `_switch` also adds a ready set-up by its id and, with `every_agent`, makes one for every agent (D-1155) |
 | `lead_fields_keep_draft` | confirm, `org:manage`, `lead_fields.draft_reviewed` | `agents/lead_fields_writes.keep_draft` |
 | `lead_fields_reset` | confirm, `org:manage`, `lead_fields.replaced` | `agents/lead_fields_writes.replace_with_standard` |
 | `lead_suggestion_answer` | confirm, `org:manage`, `lead_suggestions.answered` | `field_suggestions.accept` / `.dismiss`, on one campaign or line (D-1029) |

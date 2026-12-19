@@ -252,6 +252,7 @@ import {
   ROSTER_READINESS_PATH,
 } from "./fixtures/sharedReads";
 import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
+import { noneReady } from "./fixtures/actions";
 
 /**
  * The accessibility gate, over every screen the router serves.
@@ -3017,7 +3018,7 @@ const CLIENT_SCREENS: Screen[] = [
       // credentials. One tool of each state so the scan covers the configured-action row,
       // the master switch and the credential list.
       "/v1/agents/agent-1/actions": {
-        api_actions_enabled: true,
+        ...noneReady, api_actions_enabled: true,
         calendar_available: false,
         tools: [
           {
@@ -3435,7 +3436,7 @@ const CLIENT_SCREENS: Screen[] = [
       },
       "/v1/kb/uploads": [],
       [`/v1/agents/${AGENT.id}/actions`]: {
-        api_actions_enabled: true,
+        ...noneReady, api_actions_enabled: true,
         calendar_available: false,
         tools: [
           {

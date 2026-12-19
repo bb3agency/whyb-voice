@@ -12,12 +12,16 @@
  */
 
 import { formatINR } from "@/components/ui";
-import type { ActionTool, ActionToolInput } from "@/lib/api/actions";
+import type { ActionSetup, ActionTool, ActionToolInput } from "@/lib/api/actions";
+import { templateLanguageLabel } from "@/lib/api/whatsapp";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
 import type { VerticalExamples } from "@/lib/verticalExamples";
 
 import type { DraftParam, Kind, Provider } from "./params";
+
+/** What an agent's action and the business's set-up have in common: enough to name and draw it. */
+export type SetUpAction = Pick<ActionTool & ActionSetup, "kind" | "provider" | "name" | "trigger" | "config" | "credential_id">;
 
 /** A job is what the owner wants done. `booking` is two calendar tools behind one job. */
 export type JobId = "booking" | Exclude<Kind, "calendar">;
@@ -164,22 +168,42 @@ function nested(config: Record<string, unknown>, key: string): Record<string, un
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
-/** One plain line saying how an action is set up, for its row: "AiSensy · Template: price_list · en". */
-export function toolSummary(tool: ActionTool): string {
+/** The accounts any one of which lets a job run; empty where it can run with none. */
+const JOB_ACCOUNTS: Record<JobId, readonly string[]> = {
+  booking: ["google_calendar"],
+  caller_lookup: ["zoho_crm", "hubspot", "google_sheets", "custom_api"],
+  whatsapp: ["meta_cloud", "aisensy", "interakt"],
+  payment_link: ["razorpay"],
+  crm: ["zoho_crm", "hubspot"],
+  sheets: ["google_sheets"],
+  custom_api: [],
+};
+
+/** Does this job wait for an account to be connected? */
+export function needsConnecting(job: Job, accounts: readonly { kind: string }[] | undefined): boolean {
+  const kinds = JOB_ACCOUNTS[job.id];
+  return accounts !== undefined && kinds.length > 0 && !accounts.some((a) => kinds.includes(a.kind));
+}
+
+/** One plain line saying how an action is set up, for its row: "AiSensy · Price list · Telugu". */
+export function toolSummary(tool: SetUpAction): string {
   const c = tool.config;
   const provider = tool.provider ? (lookup(PROVIDER_WORD, tool.provider) ?? null) : null;
   const parts: (string | null)[] = [];
   switch (tool.kind) {
     case "whatsapp": {
       const template = str(c, "template");
-      parts.push(provider, template ? `Template: ${template}` : null, str(c, "language") || null);
+      const language = str(c, "language");
+      // The business's own WhatsApp needs no service name; another company's does.
+      parts.push(tool.provider === "meta_cloud" ? null : provider);
+      parts.push(template ? plainWords(template) : null, language ? templateLanguageLabel(language) : null);
       break;
     }
     case "payment_link": {
       const fixed = str(c, "fixed_amount_inr");
       parts.push("Razorpay", fixed ? `${formatINR(fixed)} each time` : "Amount agreed on the call");
       const template = str(nested(c, "message"), "template");
-      parts.push(template ? `Template: ${template}` : null);
+      parts.push(template ? plainWords(template) : null);
       break;
     }
     case "crm":
@@ -220,18 +244,18 @@ export function toolSummary(tool: ActionTool): string {
  * reads as not connected.
  */
 export function toolProblem(
-  tool: ActionTool,
+  tool: SetUpAction,
   accounts: readonly { id: string }[] | undefined,
 ): string | null {
   const known = (id: string | null | undefined) =>
     Boolean(id) && (accounts === undefined || accounts.some((a) => a.id === id));
   const needsAccount = tool.kind !== "custom_api";
   if (needsAccount && !known(tool.credential_id)) return "Not connected";
-  if (tool.kind === "whatsapp" && !str(tool.config, "template")) return "Needs a template";
+  if (tool.kind === "whatsapp" && !str(tool.config, "template")) return "Needs a message";
   if (tool.kind === "payment_link") {
     const msg = nested(tool.config, "message");
     if (!known(typeof msg.credential_id === "string" ? msg.credential_id : null)) return "WhatsApp not connected";
-    if (!str(msg, "template")) return "Needs a template";
+    if (!str(msg, "template")) return "Needs a message";
   }
   if (tool.kind === "custom_api" && !str(tool.config, "url")) return "Needs an address";
   return null;
@@ -240,7 +264,9 @@ export function toolProblem(
 /** The base of the derived `name` per job — the server's pattern is `^[a-zA-Z][a-zA-Z0-9_]*$`. */
 export const NAME_BASE: Record<Exclude<JobId, "booking">, string> = {
   caller_lookup: "look_up_the_caller",
-  whatsapp: "send_whatsapp",
+  // Not `send_whatsapp`: the server keeps that name for itself (`RESERVED_ACTION_NAMES`) and
+  // refused every new WhatsApp action saved under it.
+  whatsapp: "send_whatsapp_message",
   payment_link: "send_payment_link",
   crm: "save_to_crm",
   sheets: "save_to_sheet",
@@ -261,7 +287,7 @@ export function uniqueName(base: string, taken: readonly string[], keep?: string
 /** What the agent is told to do, per job, before the owner changes it. */
 export const DEFAULT_INSTRUCTIONS: Record<Exclude<JobId, "booking">, string> = {
   caller_lookup: "Use this first, before greeting, to find out who is calling.",
-  whatsapp: "Send this message once the caller asks for it on WhatsApp.",
+  whatsapp: "Send this when the caller asks for it on WhatsApp.",
   payment_link: "Send the payment link once the caller agrees to pay.",
   crm: "Save the caller once you know their name and what they want.",
   sheets: "Save the caller's answers as soon as they give their name and what they need.",
@@ -540,6 +566,9 @@ export function bookingTools(
   };
 }
 
+/** One calendar action or set-up, as far as the booking settings need it. */
+type BookingHalf = Pick<ActionTool, "config" | "credential_id" | "description">;
+
 /** The calendar tools on an agent, split into the booking job's two halves. */
 export function bookingParts(tools: readonly ActionTool[]): {
   check: ActionTool | undefined;
@@ -558,7 +587,7 @@ export function bookingParts(tools: readonly ActionTool[]): {
  * `open_days`), then — for an action made before the server kept hours — the sentence in
  * its instructions.
  */
-export function readBooking(check: ActionTool | undefined, book: ActionTool | undefined): BookingDraft {
+export function readBooking(check: BookingHalf | undefined, book: BookingHalf | undefined): BookingDraft {
   const source = book ?? check;
   const config = source?.config ?? {};
   const duration = Number(config.duration_min);
@@ -595,7 +624,7 @@ export function readBooking(check: ActionTool | undefined, book: ActionTool | un
 }
 
 /** The booking hours the server keeps for this job, or null when it takes bookings any time. */
-export function keptHours(check: ActionTool | undefined, book: ActionTool | undefined): BookingDraft | null {
+export function keptHours(check: BookingHalf | undefined, book: BookingHalf | undefined): BookingDraft | null {
   const config = (book ?? check)?.config ?? {};
   const kept = config.hours !== null && typeof config.hours === "object";
   return kept || (hourOf(config.opens) !== null && hourOf(config.closes) !== null) ? readBooking(check, book) : null;
@@ -624,6 +653,7 @@ export function toolTitle(tool: Pick<ActionTool, "kind" | "name">): string {
     const base = NAME_BASE[job.id];
     // `\\d`: in a template literal `\d` is just "d", which made the pattern `_d+`.
     if (tool.name === base || new RegExp(`^${base}_\\d+$`).test(tool.name)) return job.title;
+    if (job.id === "whatsapp" && /^send_whatsapp(_\d+)?$/.test(tool.name)) return job.title;
   }
   return plainWords(tool.name);
 }

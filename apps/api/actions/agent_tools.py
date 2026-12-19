@@ -1,6 +1,10 @@
 """An agent's in-call actions, changed: the writes behind the Actions tab's buttons and Pip's
 `agent_action_*` tools (D-700, D-893).
 
+An action is set up once for the business and used by its agents (`actions/setups.py`, D-1155),
+so a change here can reach agents other than the one whose page it was made on: every one of
+them is re-synced.
+
 Each function is the service step plus the re-sync of the live agent's vendor actions
 (`reliability/engine_actions.sync_client_actions_now`), so a switched-off action leaves a live
 agent in the same request whichever door changed it. The audit row stays with the caller:
@@ -12,13 +16,14 @@ on, so an action an operator creates or edits is left off. `impersonating` carri
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.actions import service
+from apps.api.actions import service, setups
 from apps.api.core.errors import ProblemError
 from apps.api.reliability.engine_actions import sync_client_actions_now
 
@@ -72,12 +77,34 @@ async def add_action(
     return tool
 
 
+async def sync_agents(session: AsyncSession, agent_ids: Iterable[UUID]) -> None:
+    """Every agent a change reached follows at once. One over its limit refuses the whole
+    change, named, because the owner may be looking at a different agent's page."""
+    for agent_id in agent_ids:
+        try:
+            await sync_client_actions_now(session, agent_id=agent_id)
+        except ProblemError as refused:
+            if refused.code != "client_actions_over_limit":
+                raise
+            name = (
+                await session.execute(
+                    text("SELECT name FROM agents WHERE id = :id"), {"id": agent_id}
+                )
+            ).scalar_one()
+            raise ProblemError.business_rule(
+                refused.code,
+                f"{name}: {refused.detail}",
+                remediation="Switch off an action that agent uses less, then try again.",
+            ) from refused
+
+
 async def edit_action(
     session: AsyncSession,
     *,
     agent_id: UUID,
     tool_id: UUID,
     impersonating: bool,
+    scope: setups.Scope | None = None,
     kind: str,
     provider: str | None,
     name: str,
@@ -87,33 +114,60 @@ async def edit_action(
     credential_id: UUID | None,
     params: list[dict[str, Any]],
     config: dict[str, Any],
+) -> setups.Edited:
+    """Change an action for this agent or for all that use it; `setups.edit` says who an
+    absent `scope` means."""
+    await assert_agent(session, agent_id)
+    edited = await setups.edit(
+        session,
+        agent_id=agent_id,
+        tool_id=tool_id,
+        scope=scope,
+        impersonating=impersonating,
+        values={
+            "kind": kind,
+            "provider": provider,
+            "name": name,
+            "description": description,
+            "trigger": trigger,
+            "pre_call_message": pre_call_message,
+            "credential_id": credential_id,
+            "params": params,
+            "config": config,
+        },
+    )
+    await sync_agents(session, edited.changed)
+    return edited
+
+
+async def start_using(
+    session: AsyncSession, *, agent_id: UUID, setup_id: UUID, impersonating: bool
+) -> service.LoadedTool:
+    """One press on "Ready to switch on". Left off under view-as, as a new action is."""
+    await assert_agent(session, agent_id)
+    tool = await setups.use(
+        session, agent_id=agent_id, setup_id=setup_id, enabled=not impersonating
+    )
+    await sync_agents(session, [agent_id])
+    return tool
+
+
+async def use_shared(
+    session: AsyncSession, *, agent_id: UUID, tool_id: UUID, impersonating: bool
 ) -> service.LoadedTool:
     await assert_agent(session, agent_id)
-    if await service.get_agent_tool(session, agent_id=agent_id, tool_id=tool_id) is None:
-        raise ProblemError.not_found("Action")
-    tool = await service.update_tool(
-        session,
-        tool_id=tool_id,
-        kind=kind,
-        provider=provider,
-        name=name,
-        description=description,
-        trigger=trigger,
-        pre_call_message=pre_call_message,
-        credential_id=credential_id,
-        params=params,
-        config=config,
+    tool = await setups.use_shared(
+        session, agent_id=agent_id, tool_id=tool_id, impersonating=impersonating
     )
-    # An operator's edit switches the action off, the rule `add_action` applies to a new one.
-    # Otherwise view-as could re-point a live action — its URL and the stored key sent with
-    # it — without the owner ever switching that configuration on.
-    if impersonating and tool.enabled:
-        await service.set_enabled(session, agent_id=agent_id, tool_id=tool_id, enabled=False)
-        reread = await service.get_agent_tool(session, agent_id=agent_id, tool_id=tool_id)
-        assert reread is not None
-        tool = reread
-    await sync_client_actions_now(session, agent_id=agent_id)
+    await sync_agents(session, [agent_id])
     return tool
+
+
+async def set_every_agent(session: AsyncSession, *, setup_id: UUID, enabled: bool) -> setups.Spread:
+    """The caller checks view-as may switch ON (`actions.switch_on`)."""
+    spread = await setups.set_every_agent(session, setup_id=setup_id, enabled=enabled)
+    await sync_agents(session, spread.changed)
+    return spread
 
 
 async def switch_action(
@@ -137,9 +191,12 @@ async def switch_all(session: AsyncSession, *, agent_id: UUID, enabled: bool) ->
 
 
 async def remove_action(session: AsyncSession, *, agent_id: UUID, tool_id: UUID) -> None:
+    """This agent stops using it. The set-up stays, ready for any agent to use."""
     await assert_agent(session, agent_id)
-    if not await service.delete_tool(session, agent_id=agent_id, tool_id=tool_id):
+    tool = await service.get_agent_tool(session, agent_id=agent_id, tool_id=tool_id)
+    if tool is None or not await service.delete_tool(session, agent_id=agent_id, tool_id=tool_id):
         raise ProblemError.not_found("Action")
+    await setups.forget_if_unusable(session, tool.setup_id)
     await sync_client_actions_now(session, agent_id=agent_id)
 
 
@@ -148,6 +205,10 @@ __all__ = [
     "assert_agent",
     "edit_action",
     "remove_action",
+    "set_every_agent",
+    "start_using",
     "switch_action",
     "switch_all",
+    "sync_agents",
+    "use_shared",
 ]

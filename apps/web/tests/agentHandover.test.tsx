@@ -17,6 +17,7 @@ import {
   teamAlertReads,
   noVoiceNotes,
 } from "./fixtures/sharedReads";
+import { noneReady } from "./fixtures/actions";
 
 // The handover panel lives in the workspace's Call handling section (D-657), so every test
 // here opens that section.
@@ -157,7 +158,7 @@ function routes(over: Record<string, unknown> = {}) {
     "/v1/kb/notes": { notes: [] },
     "/v1/organization/llm-defaults": clientLlmTiers({ available: [] }),
     "/v1/agents/agent-1/actions": {
-      api_actions_enabled: false,
+      ...noneReady, api_actions_enabled: false,
       calendar_available: false,
       tools: [],
     },

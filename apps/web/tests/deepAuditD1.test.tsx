@@ -20,6 +20,7 @@ import { useClientSession } from "@/lib/api/session";
 
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
 import { problem, renderAdminPage, renderClientPage, type Routes } from "./harness";
+import { noneReady, notShared } from "./fixtures/actions";
 
 /** Deep audit 10 Nov 2026, D1 (the web app). Each block fails on the source before its fix. */
 
@@ -123,7 +124,7 @@ describe("D1-04 a call-back's due mark counts down on an open screen", () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(new Date("2026-11-10T10:00:00Z"));
     const row: ScheduledCallback = {
-      id: "0192f0aa-3333-7000-8000-000000000001",
+      ...notShared, id: "0192f0aa-3333-7000-8000-000000000001",
       agent_id: "0192f0aa-2222-7000-8000-000000000002",
       lead_id: null,
       phone_e164: "+91******3211",
@@ -236,7 +237,7 @@ describe("D1-09 a view-as operator is not offered switching an action on", () =>
     organization: { id: "o1", name: "Sri Clinic", slug: "acme", status: "active" },
   };
   const OFF: ActionTool = {
-    id: "tool-1",
+    ...notShared, id: "tool-1",
     agent_id: "agent-1",
     kind: "custom_api",
     name: "Look up an order",
@@ -258,7 +259,7 @@ describe("D1-09 a view-as operator is not offered switching an action on", () =>
   it("holds the switches that would turn something on, and says why", async () => {
     await renderClientPage(<Panel />, {
       "/v1/me": VIEW_AS,
-      "/v1/agents/agent-1/actions": { api_actions_enabled: false, calendar_available: false, tools: [OFF] },
+      "/v1/agents/agent-1/actions": { ...noneReady, api_actions_enabled: false, calendar_available: false, tools: [OFF] },
       "/v1/integrations/credentials": [],
     });
     const master = await screen.findByRole("switch", { name: /use actions on calls/i });
@@ -271,7 +272,7 @@ describe("D1-09 a view-as operator is not offered switching an action on", () =>
     await renderClientPage(<Panel />, {
       "/v1/me": VIEW_AS,
       "/v1/agents/agent-1/actions": {
-        api_actions_enabled: true,
+        ...noneReady, api_actions_enabled: true,
         calendar_available: false,
         tools: [{ ...OFF, enabled: true }],
       },

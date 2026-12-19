@@ -7,6 +7,7 @@
  * `ActionForm`, whose Cancel / Save sit at its foot, so the view never shows both.
  */
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -14,7 +15,7 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
-import { Disclosure, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, ToggleSwitch } from "@/components/ui";
+import { Disclosure, NoticeBox, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, ToggleSwitch } from "@/components/ui";
 import {
   useCredentials,
   useDeleteAction,
@@ -22,11 +23,14 @@ import {
   type ActionTool,
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
+import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
 import { ActionForm } from "./ActionForm";
 import { AfterCallMove } from "./AfterCallMove";
-import { toolLogo, toolProblem, toolSummary } from "./jobs";
+import { SharingRows } from "./SharingRows";
+import { namesOf, savedNote } from "./sharing";
+import { toolLogo, toolProblem, toolSummary, toolTitle } from "./jobs";
 import { KINDS } from "./params";
 import { RunsPanel, TestPanel } from "./ToolRow";
 import { useSwitchOnWithheld } from "./viewAsWithheld";
@@ -35,7 +39,7 @@ import { useSwitchOnWithheld } from "./viewAsWithheld";
 const FIX_LABEL: Record<string, string> = {
   "Not connected": "Choose an account",
   "WhatsApp not connected": "Choose an account",
-  "Needs a template": "Add a template",
+  "Needs a message": "Choose a message",
   "Needs an address": "Add the address",
 };
 
@@ -46,6 +50,7 @@ export function ToolDetail({
   takenNames,
   onRemoved,
   onAddAnother,
+  agentName,
 }: {
   tool: ActionTool;
   agentId: string;
@@ -53,7 +58,9 @@ export function ToolDetail({
   takenNames: readonly string[];
   onRemoved: () => void;
   onAddAnother: () => void;
+  agentName: string;
 }) {
+  const { href } = useClientRealm();
   const creds = useCredentials(session);
   const setEnabled = useSetActionEnabled(session, agentId);
   const onWithheld = useSwitchOnWithheld(session);
@@ -61,10 +68,12 @@ export function ToolDetail({
   useActionFeedback(setEnabled, { errorDisplay: "inline" });
   const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline" });
   const [changing, setChanging] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   // A kind this build has no form for is listed and removable, never offered for editing.
   const editableKind = KINDS.find((k) => k === tool.kind);
-  const problem = toolProblem(tool, creds.data);
+  const missing = toolProblem(tool, creds.data);
+  const problem = missing ?? tool.stopped;
   const account = creds.data?.find((c) => c.id === tool.credential_id);
   const logo = toolLogo(tool);
 
@@ -76,6 +85,8 @@ export function ToolDetail({
         session={session}
         existing={tool}
         takenNames={takenNames}
+        agentName={agentName}
+        onSaved={(saved) => setNote(saved ? savedNote([saved]) : null)}
         onDone={() => setChanging(false)}
       />
     );
@@ -126,8 +137,17 @@ export function ToolDetail({
         </SettingRows>
         {problem ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <p className="text-meta text-warn">{problem}. It won&apos;t work until fixed.</p>
-            {editableKind ? (
+            <p className="text-meta text-warn">
+              {problem}.{" "}
+              {tool.shared_with.length > 0
+                ? `${namesOf([agentName, ...tool.shared_with])} can't use it. Fixing the account once fixes it for all.`
+                : "It won't work until fixed."}
+            </p>
+            {missing === null ? (
+              <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/integrations`)}>
+                Reconnect
+              </Link>
+            ) : editableKind ? (
               <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setChanging(true)}>
                 {lookup(FIX_LABEL, problem) ?? "Fix it"}
               </button>
@@ -135,6 +155,14 @@ export function ToolDetail({
           </div>
         ) : null}
       </div>
+
+      {note ? (
+        <NoticeBox tone="info" title="Saved">
+          {note}
+        </NoticeBox>
+      ) : null}
+
+      {tool.trigger === "during_call" ? <SharingRows tools={[tool]} agentId={agentId} session={session} /> : null}
 
       <div>
         <h4 className="text-body font-semibold text-ink">Try it</h4>
@@ -164,14 +192,14 @@ export function ToolDetail({
           aria-label={`Remove ${tool.name}`}
           onClick={() => setConfirmingRemoval(true)}
         >
-          Remove this action
+          {`Remove from ${agentName}`}
         </button>
       </div>
       {remove.error && !confirmingRemoval ? <ProblemNotice error={remove.error} /> : null}
 
       {confirmingRemoval && (
         <ConfirmDialog
-          title={`Remove the action “${tool.name}”?`}
+          title={`Remove “${toolTitle(tool)}” from ${agentName}?`}
           confirmLabel="Remove it"
           pendingLabel="Removing…"
           successLabel="Removed"
@@ -187,10 +215,8 @@ export function ToolDetail({
             })
           }
         >
-          <p>
-            It stops doing this at once. Anything sent stays sent.
-          </p>
-          <p>You can set it up again later, with the same credential.</p>
+          <p>{agentName} stops doing this at once. Anything sent stays sent.</p>
+          <p>It stays set up, ready to switch on again.</p>
         </ConfirmDialog>
       )}
     </div>

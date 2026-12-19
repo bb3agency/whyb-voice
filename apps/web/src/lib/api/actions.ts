@@ -22,6 +22,13 @@ type Schemas = components["schemas"];
 export type ActionsSettings = Schemas["ActionsSettingsOut"];
 export type ActionTool = Schemas["ToolOut"];
 export type ActionToolInput = Schemas["ToolIn"];
+/** A save, with who it is for when other agents use the same set-up (D-1155). */
+export type ActionToolEdit = Schemas["ToolEditIn"];
+export type ActionSaved = Schemas["ToolSavedOut"];
+/** Set up for the business already, and not used by this agent. */
+export type ActionSetup = Schemas["SetupOut"];
+export type AgentRef = Schemas["AgentRef"];
+export type CredentialUsage = Schemas["CredentialUsageOut"];
 export type ActionParam = Schemas["ParamIn"];
 export type IntegrationCredential = Schemas["CredentialOut"];
 export type NewCredential = Schemas["CreateCredentialIn"];
@@ -45,6 +52,8 @@ export function openSheetsPicker(session: Session, credentialId: string): Promis
 }
 
 export const actionKeys = {
+  /** Every agent's actions: one set-up serves several, so a change to one page can change another. */
+  all: (org: string) => ["actions", org] as const,
   agent: (org: string, agentId: string) => ["actions", org, agentId] as const,
   credentials: (org: string) => ["actions", "credentials", org] as const,
   connections: (org: string) => ["actions", "connections", org] as const,
@@ -191,7 +200,7 @@ export function useSetMasterSwitch(session: Session, agentId: string) {
         body: { enabled },
       }),
     onSuccess: () =>
-      void client.invalidateQueries({ queryKey: actionKeys.agent(session.orgSlug, agentId) }),
+      void client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
   });
 }
 
@@ -201,20 +210,20 @@ export function useCreateAction(session: Session, agentId: string) {
     mutationFn: (body: ActionToolInput) =>
       apiRequest<ActionTool>(session, agentPath(agentId), { method: "POST", body }),
     onSuccess: () =>
-      void client.invalidateQueries({ queryKey: actionKeys.agent(session.orgSlug, agentId) }),
+      void client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
   });
 }
 
 export function useUpdateAction(session: Session, agentId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ toolId, body }: { toolId: string; body: ActionToolInput }) =>
-      apiRequest<ActionTool>(session, `${agentPath(agentId)}/${encodeURIComponent(toolId)}`, {
+    mutationFn: ({ toolId, body }: { toolId: string; body: ActionToolEdit }) =>
+      apiRequest<ActionSaved>(session, `${agentPath(agentId)}/${encodeURIComponent(toolId)}`, {
         method: "PUT",
         body,
       }),
     onSuccess: () =>
-      void client.invalidateQueries({ queryKey: actionKeys.agent(session.orgSlug, agentId) }),
+      void client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
   });
 }
 
@@ -234,7 +243,7 @@ export function useSetActionEnabled(session: Session, agentId: string) {
   return useMutation({
     mutationFn: ({ toolId, enabled }: { toolId: string; enabled: boolean }) =>
       putEnabled(session, agentId, toolId, enabled),
-    onSuccess: () => client.invalidateQueries({ queryKey: actionKeys.agent(session.orgSlug, agentId) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
   });
 }
 
@@ -250,7 +259,7 @@ export function useSetBookingEnabled(session: Session, agentId: string) {
     mutationFn: async ({ toolIds, enabled }: { toolIds: readonly string[]; enabled: boolean }) => {
       for (const toolId of toolIds) await putEnabled(session, agentId, toolId, enabled);
     },
-    onSettled: () => client.invalidateQueries({ queryKey: actionKeys.agent(session.orgSlug, agentId) }),
+    onSettled: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
   });
 }
 
@@ -262,7 +271,94 @@ export function useDeleteAction(session: Session, agentId: string) {
         method: "DELETE",
       }),
     onSuccess: () =>
-      void client.invalidateQueries({ queryKey: actionKeys.agent(session.orgSlug, agentId) }),
+      void client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
+  });
+}
+
+const setupPath = (setupId: string) => `/v1/action-setups/${encodeURIComponent(setupId)}`;
+
+/** One after another: booking is two set-ups, and its second half needs the first to have landed. */
+async function inTurn<T, R>(items: readonly T[], act: (item: T) => Promise<R>): Promise<R[]> {
+  const done: R[] = [];
+  for (const item of items) done.push(await act(item));
+  return done;
+}
+
+/** This agent starts using what the business has already set up. Every half of a job at once. */
+export function useUseSetup(session: Session, agentId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (setupIds: readonly string[]) =>
+      inTurn(setupIds, (id) =>
+        apiRequest<ActionTool>(session, `${agentPath(agentId)}/use/${encodeURIComponent(id)}`, { method: "POST" }),
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
+  });
+}
+
+/** "Use the shared one": this agent drops the settings it kept for itself. */
+export function useUseShared(session: Session, agentId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (toolIds: readonly string[]) =>
+      inTurn(toolIds, (id) =>
+        apiRequest<ActionTool>(session, `${agentPath(agentId)}/${encodeURIComponent(id)}/use-shared`, {
+          method: "POST",
+        }),
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
+  });
+}
+
+/** Keep one set-up where two agents have exactly the same one. */
+export function useJoinSetups(session: Session, agentId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (pairs: readonly { toolId: string; setupId: string }[]) =>
+      inTurn(pairs, ({ toolId, setupId }) =>
+        apiRequest<ActionTool>(
+          session,
+          `${agentPath(agentId)}/${encodeURIComponent(toolId)}/join/${encodeURIComponent(setupId)}`,
+          { method: "POST" },
+        ),
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
+  });
+}
+
+/** One for every agent, new ones too, or stop giving it to new ones. */
+export function useSetEveryAgent(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ setupIds, enabled }: { setupIds: readonly string[]; enabled: boolean }) => {
+      const answers = await inTurn(setupIds, (id) =>
+        apiRequest<Schemas["EveryAgentOut"]>(session, `${setupPath(id)}/every-agent`, {
+          method: "PUT",
+          body: { enabled },
+        }),
+      );
+      const once = (names: string[]) => [...new Set(names)];
+      return { has_own: once(answers.flatMap((a) => a.has_own)), left: once(answers.flatMap((a) => a.left)) };
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
+  });
+}
+
+/** Delete a set-up no agent uses. */
+export function useDeleteSetup(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (setupIds: readonly string[]) =>
+      inTurn(setupIds, (id) => apiRequest<void>(session, setupPath(id), { method: "DELETE" })),
+    onSettled: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
+  });
+}
+
+/** Which agents use each connected account: "Used by Varsha and Kiran", and what removing one stops. */
+export function useCredentialUsage(session: Session): UseQueryResult<CredentialUsage[]> {
+  return useQuery({
+    queryKey: [...actionKeys.credentials(session.orgSlug), "usage"],
+    queryFn: () => apiRequest<CredentialUsage[]>(session, `${CREDS_PATH}/usage`),
   });
 }
 

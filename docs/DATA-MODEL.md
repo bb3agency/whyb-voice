@@ -2145,7 +2145,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 
 | Model file under `apps/api/` | Tables |
 |---|---|
-| `actions/models.py` | `action_invocations`, `action_tools`, `integration_credentials` |
+| `actions/models.py` | `action_invocations`, `action_setups`, `action_tools`, `integration_credentials` |
 | `agents/models.py` | `agent_engine_retirements`, `agent_test_labels`, `agent_test_runs`, `agent_voice_moves`, `agent_voice_notes`, `call_mistakes`, `call_variant_assignments`, `company_training_materials`, `company_trainings`, `handoff_attempts`, `inbound_line_sources`, `live_apply_runs`, `platform_mistake_fixes`, `prompt_experiment_variants`, `prompt_experiments` |
 | `api_keys/models.py` | `api_keys` |
 | `authn/models.py` | `auth_identities` |

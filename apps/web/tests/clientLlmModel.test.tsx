@@ -27,6 +27,7 @@ import {
 import { ENGINE_CATALOGUE_PATH } from "@/lib/api/engineCatalogue";
 import { businessProfileFixture } from "./businessProfileFixture";
 import { OPERATOR_MODEL_NAMES, operatorEngineCatalogue } from "./fixtures/engineCatalogue";
+import { noneReady } from "./fixtures/actions";
 
 // An agent's own model is the workspace's Model section; the settings page reads no
 // section, so the one mock serves both screens in this file.
@@ -489,7 +490,7 @@ function agentRoutes(over: Record<string, unknown> = {}) {
     "/v1/organization/llm-defaults": defaults(),
     // The other panels this screen mounts, stubbed so the only alert is the model panel's.
     "/v1/agents/agent-1/actions": {
-      api_actions_enabled: false,
+      ...noneReady, api_actions_enabled: false,
       calendar_available: false,
       tools: [],
     },

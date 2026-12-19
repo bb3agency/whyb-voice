@@ -7,14 +7,18 @@ founder's requirement). NOT append-only — a rotation is an UPDATE of the seale
 under an optimistic-concurrency `version` bump, which is the standard shape for a mutable
 credential and the one `credentials.py` argues for.
 
-`action_tools` — one in-call tool definition per (agent, name). Carries the LLM-facing
+`action_setups` — an in-call action as the CLIENT set it up, once, for any of its agents to
+use (D-1155).
+
+`action_tools` — one in-call tool definition per (agent, name): an agent's use of a set-up,
+with every value in it. Carries the LLM-facing
 description, the parameter spec (each slot bound to a static value, a call variable, or an
 AI-inferred argument), the kind-specific config, the trigger (during/after the call) and
 the reusable credential it uses. Mutable: editing a tool is an UPDATE; the change reaches
 live calls at the next publish (the "Apply to live calls" action), exactly as a voice or
 cap change does.
 
-Both are tenant-scoped with FORCEd RLS (hard rule 1). The migration ships the policy and a
+All are tenant-scoped with FORCEd RLS (hard rule 1). The migration ships the policy and a
 cross-tenant zero-rows test lives beside it.
 
 WHY THE SECRET IS BYTES HERE AND NOT AN `sm://` REFERENCE. The platform's own vendor keys
@@ -37,7 +41,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from apps.api.db.base import Base, PKMixin, TimestampMixin
@@ -141,6 +145,48 @@ class IntegrationCredential(PKMixin, TimestampMixin, Base):
     non_secret: Mapped[dict[str, object] | None] = mapped_column(JSONB)
 
 
+#: What messages a customer or asks for money: chosen agent by agent, never for every agent.
+PER_AGENT_KINDS = ("whatsapp", "payment_link")
+
+
+class ActionSetup(PKMixin, TimestampMixin, Base):
+    """One action as the business set it up, used by any number of its agents (D-1155).
+
+    The agents' own rows (`action_tools`) carry the values a call reads; `actions/setups.py`
+    is the one writer that keeps them the same as this one, setting by setting.
+    """
+
+    __tablename__ = "action_setups"
+    __table_args__ = (
+        CheckConstraint(f"kind IN {ACTION_KINDS!r}", name="kind_enum"),
+        CheckConstraint(f"trigger IN {ACTION_TRIGGERS!r}", name="trigger_enum"),
+        CheckConstraint(
+            f"provider IS NULL OR provider IN {ACTION_PROVIDERS!r}", name="provider_enum"
+        ),
+        CheckConstraint("length(btrim(name)) > 0", name="name_not_blank"),
+        CheckConstraint(
+            f"NOT (every_agent AND kind IN {PER_AGENT_KINDS!r})", name="every_agent_kind"
+        ),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    provider: Mapped[str | None] = mapped_column(String)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    trigger: Mapped[str] = mapped_column(String, nullable=False, server_default="during_call")
+    pre_call_message: Mapped[str | None] = mapped_column(Text)
+    credential_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("integration_credentials.id", ondelete="SET NULL")
+    )
+    config: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    params: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False)
+    #: The owner made it one for every agent: a new agent starts with it.
+    every_agent: Mapped[bool] = mapped_column(nullable=False, server_default="false")
+
+
 class ActionTool(PKMixin, TimestampMixin, Base):
     __tablename__ = "action_tools"
     __table_args__ = (
@@ -197,6 +243,17 @@ class ActionTool(PKMixin, TimestampMixin, Base):
     config: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
     params: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False)
 
+    #: The set-up this action comes from. NULL only on a row written by the release before
+    #: D-1155 during a deploy (`setups.ensure_setup` links it).
+    setup_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("action_setups.id", ondelete="SET NULL"), index=True
+    )
+    #: The settings this agent keeps for itself (`setups.settings_of`'s names). Their values
+    #: are the ones in this row; an edit to the set-up leaves them alone.
+    own_settings: Mapped[list[str]] = mapped_column(
+        ARRAY(String), nullable=False, server_default="{}"
+    )
+
 
 #: Where an invocation came from: a call, the background job that
 #: finished a slow in-call write, the post-call pipeline, or the client's Test button.
@@ -237,7 +294,9 @@ __all__ = [
     "ACTION_TRIGGERS",
     "INTEGRATION_KINDS",
     "INVOCATION_SOURCES",
+    "PER_AGENT_KINDS",
     "ActionInvocation",
+    "ActionSetup",
     "ActionTool",
     "IntegrationCredential",
 ]

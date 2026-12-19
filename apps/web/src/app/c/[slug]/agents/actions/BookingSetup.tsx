@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
+import { ScopeChoice } from "@/components/callHandlingRows";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, FilterChip, ProblemNotice } from "@/components/ui";
@@ -29,14 +30,17 @@ import {
   useCreateAction,
   useSetMasterSwitch,
   useUpdateAction,
+  type ActionSaved,
   type ActionTool,
 } from "@/lib/api/actions";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
+import type { CallHandlingScope } from "@/lib/api/callHandling";
 import type { Session } from "@/lib/api/client";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
 import { AccountRow } from "./AccountRow";
+import { isShared, scopeHints, scopeSaveLabel, sharedWith } from "./sharing";
 import { useSwitchOnWithheld } from "./viewAsWithheld";
 import {
   CLOSE_HOUR_CHOICES,
@@ -63,6 +67,8 @@ export function BookingSetup({
   check,
   book,
   onDone,
+  onSaved,
+  agentName = "this agent",
 }: {
   agentId: string;
   session: Session;
@@ -73,8 +79,15 @@ export function BookingSetup({
   check?: ActionTool;
   book?: ActionTool;
   onDone: () => void;
+  /** After a change is saved, with what it did to the other agents. */
+  onSaved?: (saved: ActionSaved[]) => void;
+  agentName?: string;
 }) {
   const editing = check !== undefined || book !== undefined;
+  const halves = [check, book].filter((t): t is ActionTool => t !== undefined);
+  const shared = isShared(halves);
+  const others = sharedWith(halves);
+  const [scope, setScope] = useState<CallHandlingScope>("agent");
   // Only a new job starts from the profile; a saved one keeps its own hours.
   const profileHours = useBusinessProfile(session, { enabled: !editing }).data?.hours;
   const [draft, setDraftState] = useState<BookingDraft>(() =>
@@ -172,10 +185,13 @@ export function BookingSetup({
         book: book?.name ?? uniqueName("book_the_time", taken),
       };
       const bodies = bookingTools(draft, names);
-      if (check) await update.mutateAsync({ toolId: check.id, body: bodies.check });
+      const who = shared ? (scope === "all" ? "all_agents" : "this_agent") : null;
+      const saved: ActionSaved[] = [];
+      if (check) saved.push(await update.mutateAsync({ toolId: check.id, body: { ...bodies.check, scope: who } }));
       else await create.mutateAsync(bodies.check);
-      if (book) await update.mutateAsync({ toolId: book.id, body: bodies.book });
+      if (book) saved.push(await update.mutateAsync({ toolId: book.id, body: { ...bodies.book, scope: who } }));
       else await create.mutateAsync(bodies.book);
+      onSaved?.(saved);
       if (!masterOn && onWithheld === null) await setMaster.mutateAsync(true);
       onDone();
     },
@@ -298,6 +314,12 @@ export function BookingSetup({
           </span>
         </Disclosure>
 
+        {shared ? (
+          <div className="mt-5 border-t border-line pt-5">
+            <ScopeChoice id="booking" scope={scope} onChange={setScope} hints={scopeHints(others, halves)} />
+          </div>
+        ) : null}
+
         {failure ? (
           <div className="mt-4">
             <ProblemNotice error={failure} />
@@ -315,7 +337,13 @@ export function BookingSetup({
             disabled={blocked !== null}
             successLabel={editing ? "Saved" : onWithheld ? "Set up" : "Turned on"}
           >
-            {editing ? "Save changes" : onWithheld ? "Set up booking" : "Turn on booking"}
+            {editing
+              ? shared
+                ? scopeSaveLabel(scope, others, agentName)
+                : "Save changes"
+              : onWithheld
+                ? "Set up booking"
+                : "Turn on booking"}
           </ActionButton>
         </div>
       </Section>

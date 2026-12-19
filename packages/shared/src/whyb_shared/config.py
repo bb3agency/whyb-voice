@@ -1841,6 +1841,9 @@ class Settings(BaseSettings):
     healer_founder_whatsapp: str | None = Field(
         default=None, max_length=16, pattern=r"^\+[1-9][0-9]{7,14}$"
     )
+    # Switched-on actions on one agent above which its page says there are many (D-1155). Vendors'
+    # advice runs from fewer than 20 tools (OpenAI) to 10 to 20 (Gemini), read 19 Dec 2026.
+    agent_actions_warn_above: int = Field(default=15, ge=3, le=30)
     # Fixing a mistake on real calls as a Pip draft on its line or campaign (D-985, D-1005,
     # playbook `call_mistake_fix`). Each is read per healer tick.
     # Drafts one mistake may get written before a person is asked.

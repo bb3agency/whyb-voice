@@ -28,7 +28,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, NamedTuple
+from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -706,61 +707,152 @@ async def inbound_stopped(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) 
     )
 
 
-#: What the client is told about an action whose connection is gone or refused (D-700). The
-#: agent already said "I can't do that right now" to the caller; this is the other half.
-ACTION_BROKEN_DETAIL = (
-    "The agent could not use this action on a call because the account it needs is not "
-    "connected or no longer accepts the connection. Callers are told it cannot be done "
-    "right now. Reconnect the account on the Integrations screen, then test the action."
-)
 #: Outcomes of a run that mean the connection is the problem
 #: (`actions/in_call.CONNECTION_BROKEN`, spelled here to keep crm off the actions package).
-_BROKEN_OUTCOMES = ("no_credential", "credential_unusable", "auth_failed")
+_BROKEN_OUTCOMES = frozenset({"no_credential", "credential_unusable", "auth_failed"})
+#: The service behind an action that cannot run without its account, by kind or provider, in
+#: the owner's words. An action on the client's own address may have no account at all.
+_SERVICE_WORDS: Mapping[str, str] = {
+    "google": "Google Calendar",
+    "whatsapp": "WhatsApp",
+    "razorpay": "Razorpay",
+    "zoho": "Zoho CRM",
+    "hubspot": "HubSpot",
+    "sheet": "Google Sheets",
+    "api": "Your own system",
+}
+
+
+def _service_of(kind: str, provider: str | None) -> str:
+    if kind == "whatsapp":
+        return "whatsapp"
+    return "sheet" if kind == "sheets" else provider or "api"
+
+
+def _names(names: Sequence[str]) -> str:
+    """Every agent by name: a stopped agent the owner is not told of keeps failing callers."""
+    unique = list(dict.fromkeys(names))
+    return unique[0] if len(unique) == 1 else f"{', '.join(unique[:-1])} and {unique[-1]}"
+
+
+class _Stopped(NamedTuple):
+    """One thing to mend, and the agents it stops."""
+
+    id: str
+    title: str
+    agents: list[str]
+    at: datetime
+    tool_ids: list[UUID]
+
+
+async def _stopped_accounts(session: AsyncSession) -> list[_Stopped]:
+    """Switched-on actions that cannot run, gathered by the ACCOUNT that stops them: one lost
+    account can stop every agent, and mending it once mends them all (D-1155).
+
+    An account is lost when an action's was removed (a LIVE state, like `inbound_stopped`), or
+    when the last run that used it, since it was last connected, was refused on it. A payment
+    link's run does not say which of its two accounts refused, so it speaks for itself only."""
+    tools = (
+        await session.execute(
+            text(
+                "SELECT t.id, t.name, t.kind, t.provider, t.credential_id, "
+                "t.config -> 'message' ->> 'credential_id', a.name, t.updated_at, r.status, "
+                "r.created_at FROM action_tools t JOIN agents a ON a.id = t.agent_id "
+                "LEFT JOIN LATERAL (SELECT i.status, i.created_at FROM action_invocations i "
+                " WHERE i.tool_id = t.id AND i.created_at > now() - make_interval(days => :window)"
+                " ORDER BY i.created_at DESC LIMIT 1) r ON true "
+                "WHERE t.enabled AND a.deleted_at IS NULL ORDER BY a.created_at, t.created_at"
+            ),
+            {"window": WINDOW_DAYS},
+        )
+    ).all()
+    if not tools:
+        return []
+    connected = {
+        str(r[0]): r[1]
+        for r in await session.execute(text("SELECT id, updated_at FROM integration_credentials"))
+    }
+    latest: dict[str, tuple[datetime, str]] = {}
+    for row in tools:
+        used, status, ran_at = str(row[4]), row[8], row[9]
+        since = connected.get(used)
+        if row[2] == "payment_link" or since is None or ran_at is None or ran_at <= since:
+            continue
+        if used not in latest or ran_at > latest[used][0]:
+            latest[used] = (ran_at, str(status))
+    refused = {a: at for a, (at, status) in latest.items() if status in _BROKEN_OUTCOMES}
+
+    groups: dict[str, _Stopped] = {}
+
+    def add(key: str, title: str, agent: str, at: datetime, tool: UUID) -> None:
+        held = groups.get(key)
+        if held is None:
+            groups[key] = _Stopped(key, title, [agent], at, [tool])
+        else:
+            held.agents.append(agent)
+            held.tool_ids.append(tool)
+            groups[key] = held._replace(at=max(held.at, at))
+
+    for tool_id, name, kind, provider, credential, message, agent, updated, status, ran_at in tools:
+        service = _service_of(kind, provider)
+        word = _SERVICE_WORDS.get(service, "An account")
+        needs_one = kind != "custom_api" and service != "api"
+        accounts: list[tuple[str | None, str]] = [
+            (None if credential is None else str(credential), word)
+        ]
+        if kind == "payment_link":
+            accounts.append((message, _SERVICE_WORDS["whatsapp"]))
+        stopped = False
+        for account, label in accounts:
+            if account is None or (needs_one and account not in connected):
+                if needs_one:
+                    add(f"lost:{label}", f"{label} is not connected", agent, updated, tool_id)
+                    stopped = True
+            elif account in refused:
+                add(account, f"{label} stopped working", agent, refused[account], tool_id)
+                stopped = True
+        since = connected.get(str(credential))
+        fresh = ran_at is not None and (since is None or ran_at > since)
+        own_run = kind == "payment_link" or credential is None
+        if not stopped and own_run and fresh and status in _BROKEN_OUTCOMES:
+            add(str(tool_id), f"“{name}” cannot run", agent, ran_at, tool_id)
+    return sorted(groups.values(), key=lambda g: (g.at, g.id), reverse=True)
+
+
+async def stopped_actions(session: AsyncSession) -> dict[UUID, str]:
+    """Each switched-on action that cannot run, with what is wrong, for the agent's own page:
+    the same answer Needs attention gives."""
+    return {tool: one.title for one in await _stopped_accounts(session) for tool in one.tool_ids}
+
+
+def _stopped_detail(agents: Sequence[str]) -> str:
+    names = list(dict.fromkeys(agents))
+    use = "uses" if len(names) == 1 else "use"
+    mend = "it" if len(names) == 1 else "all of them"
+    return (
+        f"{_names(names)} {use} it on calls, and {'tells' if len(names) == 1 else 'tell'} callers "
+        f"it can't be done right now. Reconnect it once and {mend} will work again."
+    )
 
 
 async def broken_actions(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> AttentionSource:
-    """Switched-on actions whose connection is gone (a LIVE state, like `inbound_stopped`),
-    or whose latest run in the window failed on its connection."""
-    rows = (
-        await session.execute(
-            text(
-                "WITH latest AS ("
-                " SELECT DISTINCT ON (tool_id) tool_id, status, created_at"
-                " FROM action_invocations"
-                " WHERE created_at > now() - make_interval(days => :window)"
-                " ORDER BY tool_id, created_at DESC),"
-                " broken AS ("
-                " SELECT t.id, t.name, a.name AS agent, l.created_at AS at"
-                " FROM latest l JOIN action_tools t ON t.id = l.tool_id"
-                " JOIN agents a ON a.id = t.agent_id"
-                " WHERE l.status = ANY(:outcomes) AND t.enabled AND a.deleted_at IS NULL"
-                " UNION"
-                " SELECT t.id, t.name, a.name, t.updated_at"
-                " FROM action_tools t JOIN agents a ON a.id = t.agent_id"
-                " WHERE t.enabled AND t.credential_id IS NULL AND a.deleted_at IS NULL"
-                " AND (t.kind IN ('whatsapp', 'calendar', 'payment_link', 'crm')"
-                "      OR (t.kind = 'caller_lookup' AND t.provider IN ('zoho', 'hubspot'))))"
-                " SELECT DISTINCT ON (id) id, name, agent, at, count(*) OVER () AS matching"
-                " FROM broken ORDER BY id, at DESC LIMIT :limit"
-            ),
-            {"window": WINDOW_DAYS, "outcomes": list(_BROKEN_OUTCOMES), "limit": limit},
-        )
-    ).all()
+    """Accounts that stop an agent's actions, each naming every agent it stops (D-700, D-1155)."""
+    stopped = await _stopped_accounts(session)
     return AttentionSource(
         kind="action_broken",
         items=[
             AttentionItem(
                 kind="action_broken",
-                id=str(row[0]),
-                title=f"“{row[1]}” on “{row[2]}” cannot run",
-                detail=ACTION_BROKEN_DETAIL,
+                id=one.id,
+                title=one.title,
+                detail=_stopped_detail(one.agents),
                 rule="connection",
-                occurred_at=row[3],
+                occurred_at=one.at,
                 href="/integrations",
             )
-            for row in rows
+            for one in stopped[:limit]
         ],
-        total=_matching(rows),
+        total=len(stopped),
     )
 
 

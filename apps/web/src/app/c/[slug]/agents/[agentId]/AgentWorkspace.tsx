@@ -202,7 +202,7 @@ function LiveAgent({ agent, slug }: { agent: Agent; slug: string }) {
           case "knowledge":
             return <TrainingTab agent={agent} slug={slug} />;
           case "actions":
-            return <ActionsTab agentId={agent.id} />;
+            return <ActionsTab agentId={agent.id} agentName={agent.name} />;
           case "notes":
             return <NotesTab agent={agent} slug={slug} />;
           case "voice":
@@ -217,7 +217,7 @@ function LiveAgent({ agent, slug }: { agent: Agent; slug: string }) {
   );
 }
 
-function ActionsTab({ agentId }: { agentId: string }) {
+function ActionsTab({ agentId, agentName }: { agentId: string; agentName: string }) {
   const session = useClientSession();
-  return <Actions agentId={agentId} session={session} />;
+  return <Actions agentId={agentId} agentName={agentName} session={session} />;
 }

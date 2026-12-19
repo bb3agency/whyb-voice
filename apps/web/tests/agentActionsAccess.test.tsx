@@ -7,6 +7,7 @@ import type { Me } from "@/lib/api/client";
 import { useClientSession } from "@/lib/api/session";
 
 import { renderClientPage } from "./harness";
+import { noneReady, notShared } from "./fixtures/actions";
 
 /**
  * Who may change what an agent does mid-call.
@@ -30,7 +31,7 @@ function me(role: "owner" | "staff", permissions: string[]): Me {
 }
 
 const TOOL: ActionTool = {
-  id: "tool-1",
+  ...notShared, id: "tool-1",
   agent_id: "agent-1",
   kind: "custom_api",
   name: "Look up an order",
@@ -45,7 +46,7 @@ const TOOL: ActionTool = {
 };
 
 const SETTINGS: ActionsSettings = {
-  api_actions_enabled: true,
+  ...noneReady, api_actions_enabled: true,
   calendar_available: false,
   tools: [TOOL],
 };
@@ -93,11 +94,11 @@ describe("the mid-call actions panel", () => {
     ).toBeTruthy();
 
     const master = screen.getByRole("switch", { name: /use actions on calls/i });
-    // REDESIGN-2: Remove and Test now sit behind each row's Manage, which the disabled
+    // REDESIGN-2: Remove and Test now sit behind each row's Change, which the disabled
     // fieldset closes off along with the master switch and every job in the chooser.
     const writes = [
       master,
-      screen.getByRole("button", { name: "Manage Look up an order" }),
+      screen.getByRole("button", { name: "Change Look up an order" }),
       screen.getByRole("button", { name: /your own api/i }),
       screen.getByRole("button", { name: /take bookings/i }),
     ];

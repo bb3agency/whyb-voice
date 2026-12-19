@@ -236,8 +236,9 @@ export function templateNameFrom(words: string): string {
     .slice(0, 60);
 }
 
-export function useWhatsApp(session: Session): UseQueryResult<WhatsAppOverview> {
+export function useWhatsApp(session: Session, enabled = true): UseQueryResult<WhatsAppOverview> {
   return useQuery({
+    enabled,
     queryKey: whatsappKeys.overview(session.orgSlug),
     queryFn: () => apiRequest<WhatsAppOverview>(session, WHATSAPP_PATH),
   });
