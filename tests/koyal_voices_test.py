@@ -670,9 +670,7 @@ def test_what_callers_hear_while_the_account_may_not_use_it(account: None) -> No
 
 
 def test_openings_made_before_there_were_koyal_voices_are_still_the_same_sound() -> None:
-    speaking = SpeakingConfig(
-        provider="sarvam", model="bulbul:v3", voice="priya", language="te-IN"
-    )
+    speaking = SpeakingConfig(provider="sarvam", model="bulbul:v3", voice="priya", language="te-IN")
     before = speaking.model_dump(mode="json", exclude={"voice_language"})
     told = {"made_as": opening_sound._MADE_AS, "text": "Hello", "speaking": before}
     key = hashlib.sha256(json.dumps(told, sort_keys=True).encode()).hexdigest()
