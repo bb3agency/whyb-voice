@@ -31,6 +31,7 @@ import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { Chooser, ChooserItem } from "@/components/console/chooser";
 import { PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
+import { ServiceLogo } from "@/components/console/serviceLogo";
 import { StatusPill } from "@/components/console/statusPill";
 import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, formatISTDay } from "@/components/ui";
 import { Why } from "@/components/why";
@@ -62,6 +63,8 @@ import { KeyGuides } from "./KeyGuides";
 import { ProfileCard, type PictureSave } from "./ProfileCard";
 import { Templates } from "./Templates";
 import { connectionSteps, headline, type ConnectionStep, type StepState } from "./steps";
+
+const LOGO = <ServiceLogo service="whatsapp" className="h-6 w-6" />;
 
 type GuideKind = "aisensy" | "interakt" | "meta_cloud";
 
@@ -106,14 +109,14 @@ export function WhatsAppSection({
 
   if (overview.isPending) {
     return (
-      <Section panel title="WhatsApp from your own number">
+      <Section panel icon={LOGO} title="WhatsApp from your own number">
         <Skeleton rows={3} />
       </Section>
     );
   }
   if (overview.isError) {
     return (
-      <Section panel title="WhatsApp from your own number">
+      <Section panel icon={LOGO} title="WhatsApp from your own number">
         <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />
       </Section>
     );
@@ -125,6 +128,7 @@ export function WhatsAppSection({
   return (
     <Section
       panel
+      icon={LOGO}
       title="WhatsApp from your own number"
       description="Send confirmations and payment links during calls."
     >

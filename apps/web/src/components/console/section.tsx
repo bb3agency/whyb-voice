@@ -20,6 +20,7 @@ const PANEL_ACTION = "sm:[&>:is(a,button)]:-my-1.5 touch:[&>:is(a,button):not(.b
  *
  * - `title` is the user's question or job ("Calls today", "Accounts your agents use"),
  *   never our schema's noun.
+ * - `icon` stands before the title: the logo of the service the block is about.
  * - `description` is ONE line. Reasoning belongs behind an ⓘ (`InfoTip`), not here.
  * - `info` is the reasoning behind an ⓘ beside the title (D-657). Never a compliance
  *   sentence or an error: those stay visible.
@@ -38,6 +39,7 @@ const PANEL_ACTION = "sm:[&>:is(a,button)]:-my-1.5 touch:[&>:is(a,button):not(.b
  */
 export function Section({
   title,
+  icon,
   description,
   info,
   action,
@@ -47,6 +49,7 @@ export function Section({
   className = "",
 }: {
   title: ReactNode;
+  icon?: ReactNode;
   description?: ReactNode;
   info?: ReactNode;
   action?: ReactNode;
@@ -63,6 +66,7 @@ export function Section({
     <section className={panel ? undefined : className}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <div className="flex min-w-0 items-center gap-1">
+          {icon ? <span className="mr-1.5 inline-flex shrink-0">{icon}</span> : null}
           <Heading className="min-w-0 [overflow-wrap:anywhere] text-heading text-ink">
             {title}
           </Heading>

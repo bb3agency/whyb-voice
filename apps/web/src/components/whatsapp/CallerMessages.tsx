@@ -82,7 +82,7 @@ function useWords(session: Session): Record<CallerMessageName, { title: string; 
   // Named for what this business is judged to take; a call back until then (G1-1).
   const offer = offerNoun(capabilitiesOf(useBusinessCopy(session).data));
   return {
-    missed_call: { title: "Missed your call", hint: "When a campaign rang someone every time and nobody answered." },
+    missed_call: { title: "Missed your call", hint: "After a campaign's last try, if nobody answered." },
     save_number: {
       title: "Save our number",
       hint: offer ? `Once to each caller, after ${offer} or a call back.` : "Once to each caller, after a call back.",

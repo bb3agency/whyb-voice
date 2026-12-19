@@ -255,6 +255,11 @@ class Owner {
     }
   }
 
+  /** The list of accounts agents use, with WhatsApp in it. */
+  get accounts() {
+    return this.page.locator("ul", { has: this.page.locator('li img[src$="/whatsapp.svg"]') }).first();
+  }
+
   async shot(name, section = this.page.locator("#whatsapp")) {
     if (!shots) return;
     mkdirSync(shots, { recursive: true });
@@ -338,6 +343,7 @@ const PARTS = {
     await one.page.getByLabel("Add a picture").setInputFiles({ name: "shop.png", mimeType: "image/png", buffer: PHOTO });
     await one.page.getByRole("group", { name: "How customers see you" }).locator("img").waitFor();
     await one.shot("1-before-connecting");
+    await one.shot("9-accounts-before", one.accounts);
     await one.press("Continue");
     one.will(FIRST, "CANCEL");
     await one.press("Connect WhatsApp");
@@ -558,6 +564,7 @@ const PARTS = {
     await one.sees("Meta last billed a message on");
     ok("working, once Meta has billed a message");
     await one.shot("3-connected");
+    await one.shot("9-accounts-connected", one.accounts);
     await status(FIRST, "failed", 60, UNPAID);
     await one.sees("Payment problem");
     must((await one.page.locator("#whatsapp").getByRole("link", { name: "Fix payment in Meta" }).count()) === 1, "not one way to fix it");

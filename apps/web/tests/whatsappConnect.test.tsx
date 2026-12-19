@@ -203,8 +203,9 @@ describe("Integrations > WhatsApp", () => {
     );
     // The number's name in the header and on the card of how customers see it.
     expect((await screen.findAllByText("Lakshmi Traders")).length).toBeGreaterThan(0);
-    // The sign-in buttons carry a hidden "Connected" success face; the status pill is the one shown.
-    expect(screen.getAllByText("Connected").filter((el) => !el.closest("[aria-hidden]"))).toHaveLength(1);
+    // The sign-in buttons carry a hidden "Connected" success face; the status pills are
+    // the ones shown: WhatsApp's row in the list and its own section.
+    expect(screen.getAllByText("Connected").filter((el) => !el.closest("[aria-hidden]"))).toHaveLength(2);
     expect(await screen.findByText("Payment link")).toBeTruthy();
     expect(screen.getAllByText("Approved").length).toBeGreaterThan(0);
     expect(screen.getByText("Rejected by Meta")).toBeTruthy();

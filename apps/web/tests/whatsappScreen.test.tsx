@@ -328,3 +328,43 @@ describe("a connected number", () => {
     }
   });
 });
+
+describe("WhatsApp in the list of accounts", () => {
+  const row = async (over: Routes = {}, account: Partial<WhatsAppAccount> = {}) => {
+    await screenWith(account, over);
+    await screen.findByRole("heading", { name: "WhatsApp from your own number" });
+    const logo = document.querySelector('li img[src="/brand/services/whatsapp.svg"]');
+    return within(logo?.closest("li") as HTMLElement);
+  };
+
+  it("stands after HubSpot with the section's own word, and leads to the section", async () => {
+    const whatsapp = await row({}, NEW);
+    expect(await whatsapp.findByText("Setting up, 3 of 5 done")).toBeTruthy();
+    expect(whatsapp.getByText(String(ACCOUNT.display_phone_number))).toBeTruthy();
+    const target = whatsapp.getByRole("link", { name: "Manage WhatsApp" }).getAttribute("href");
+    expect(document.getElementById(String(target).slice(1))).toBeTruthy();
+    expect(whatsapp.getByText("WhatsApp").closest("li")?.previousElementSibling?.textContent).toContain("HubSpot");
+  });
+
+  it("offers to connect when there is none", async () => {
+    const whatsapp = await row({ "/v1/whatsapp": WHATSAPP_READY });
+    expect(await whatsapp.findByText("Not connected")).toBeTruthy();
+    expect(whatsapp.getByRole("link", { name: "Connect WhatsApp" })).toBeTruthy();
+  });
+
+  it("is connected by a pasted provider key", async () => {
+    const whatsapp = await row({
+      "/v1/whatsapp": WHATSAPP_READY,
+      "/v1/integrations/credentials": [
+        { id: "k1", kind: "aisensy", label: "Shop number", last_four: "9f2c", version: 1, non_secret: {}, created_at: "2026-12-01T00:00:00Z" },
+      ],
+    });
+    expect(await whatsapp.findByText("Connected")).toBeTruthy();
+    expect(whatsapp.getByText(/^Shop number, /)).toBeTruthy();
+  });
+
+  it("says nothing about the state when it could not be read", async () => {
+    const whatsapp = await row({ "/v1/whatsapp": problem(500, "down") });
+    expect(whatsapp.queryByText(/onnected$/)).toBeNull();
+  });
+});
