@@ -22,10 +22,9 @@ from whyb_shared.languages import offered_language_tags
 from whyb_shared.spoken_guard import SPOKEN_LINE_RULES, generation_guidance
 
 RULES = (
-    "Open with the point in one short sentence with no comma; one or two short sentences, "
-    "then wait: one point a turn.",
-    "A reaction only if it fits, often none, never to open or twice a call;",
-    "Never re-ask what they said or repeat a sentence. Adapt to the answer.",
+    "Open with the point in one short sentence with no comma; one point a turn.",
+    "A reaction only if it fits, never to open or twice a call;",
+    "Never re-ask what they said or repeat a sentence.",
     '"Anything else?" once a call, at the end, if the script allows; "that is all"? Close.',
     'Sentences of ten words or fewer, full stops between; "?" on every question.',
     "- Never ask a name THIS CALL has, or invent one. None? Ask once: to book, call back, "
@@ -57,9 +56,9 @@ def test_every_agent_carries_the_rules(direction: str) -> None:
         assert prompt.count(rule) == 1, (direction, rule)
 
 
-def test_a_screen_agent_keeps_its_say_a_step_again_and_adapts() -> None:
+def test_a_screen_agent_keeps_its_say_a_step_again() -> None:
     prompt = compose_engine_prompt(_config("outbound", caller_has_screen=True))
-    assert "a step they could not do, say again, shorter. Adapt to the answer." in prompt
+    assert "a step they could not do, say again, shorter." in prompt
 
 
 def test_the_rules_are_english_and_name_no_business() -> None:

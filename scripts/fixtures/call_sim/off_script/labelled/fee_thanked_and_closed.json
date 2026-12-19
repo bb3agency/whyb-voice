@@ -1,0 +1,43 @@
+{
+  "business": "rytu",
+  "persona": "fee_as_statement",
+  "holder": "fixture:rytu",
+  "language": "en-IN",
+  "direction": "outbound",
+  "source": "English stand-in of a real call of 19 Dec 2026, name and business details replaced; labelled by hand",
+  "breaks": [
+    "answered",
+    "no_early_goodbye",
+    "went_on"
+  ],
+  "ended_by": "agent",
+  "turns": [
+    {
+      "speaker": "caller",
+      "text": "Hello."
+    },
+    {
+      "speaker": "agent",
+      "text": "Hello, this is Varsha from Rytu Khata. You registered for our app. Is this a good time?"
+    },
+    {
+      "speaker": "caller",
+      "text": "Yes, tell me."
+    },
+    {
+      "speaker": "agent",
+      "text": "I am calling to ask whether you are using the app now."
+    },
+    {
+      "speaker": "caller",
+      "text": "There is some fee they have put on it, isn't there."
+    },
+    {
+      "speaker": "agent",
+      "text": "Thank you for asking about Rytu Khata, goodbye.",
+      "tools": [
+        "end_call"
+      ]
+    }
+  ]
+}

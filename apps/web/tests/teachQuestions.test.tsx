@@ -1,13 +1,14 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { AnswersBeforeStart } from "@/app/c/[slug]/campaigns/AnswersBeforeStart";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
 import { SavedTests } from "@/components/improvement/SavedTests";
 import type { Me } from "@/lib/api/client";
 import type { TeachQuestion } from "@/lib/api/teachQuestions";
 
 import { expectNoA11yViolations } from "./a11y";
-import { problem, renderClientPage, type Routes } from "./harness";
+import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
 
 /**
  * Questions to answer (D-893). Each test names the failure it guards against: a draft
@@ -236,5 +237,81 @@ describe("a test written by hand", () => {
       caller_lines: ["Do you open on Sunday?", "What time?"],
       expected: "Says no, Monday to Saturday.",
     });
+  });
+});
+
+/**
+ * The same questions beside Start and under a line's script (D-1154). Fails if: the few that
+ * matter are not shown worst first with one button each, set-up's own questions crowd them, a
+ * caller's words are missing, an answer that says nothing yet is lost or not explained, or an
+ * empty card is shown.
+ */
+describe("what callers will ask, before a script is live", () => {
+  const likely = question({
+    key: "t_app_fee",
+    question: "Does the app cost anything to use?",
+    why: "likely",
+    callers: 0,
+    times: 0,
+    latest_call_id: null,
+    latest_at: null,
+    example: null,
+  });
+  const setup = question({ key: "timings", question: "When are you open?", why: "setup", callers: 0, example: null });
+
+  async function renderBefore(items: TeachQuestion[], over: Routes = {}) {
+    return await renderClientPage(<AnswersBeforeStart slug="acme" />, {
+      "/v1/me": OWNER,
+      "/v1/teach/questions": { items, open_count: items.length },
+      ...over,
+    });
+  }
+
+  it("shows the worst three with an Answer each, and links to the rest", async () => {
+    const more = ["a", "b", "c"].map((key) => ({ ...likely, key, question: `Question ${key}?` }));
+    const { container } = await renderBefore([question(), likely, ...more, setup]);
+    const list = await screen.findByRole("list", { name: "What callers will ask" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]?.textContent).toContain("3 callers asked");
+    expect(rows[0]?.textContent).toContain("Caller: “Delivery Kukatpally ki undha?”");
+    expect(rows[1]?.textContent).toContain("Does the app cost anything to use?");
+    expect(rows[1]?.textContent).toContain("Callers are likely to ask this");
+    expect(within(list).getAllByRole("button", { name: "Answer" })).toHaveLength(3);
+    expect(screen.getByText(/You can start without them/)).toBeTruthy();
+    const rest = screen.getByRole("link", { name: "See all 6 questions" });
+    expect(rest.getAttribute("href")).toContain("tab=questions");
+    await expectNoA11yViolations(container, "What callers will ask");
+  });
+
+  it("shows no card when only set-up is open", async () => {
+    const { calls } = await renderBefore([setup]);
+    await waitFor(() => expect(calls.some((c) => c.path.startsWith("/v1/teach/questions"))).toBe(true));
+    expect(screen.queryByText("What callers will ask")).toBeNull();
+  });
+
+  it("keeps the row and what was typed until the answer is saved", async () => {
+    await renderBefore([likely], { "POST /v1/teach/questions/t_app_fee/answer": stillLoading() });
+    fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "It is free." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save answer" }));
+    await waitFor(() => expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true));
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("It is free.");
+  });
+
+  it("says why an answer that only promises one is not kept, and keeps the words", async () => {
+    await renderBefore([likely], {
+      "POST /v1/teach/questions/t_app_fee/answer": problem(422, {
+        code: "answer_says_nothing_yet",
+        title: "We could not complete that",
+        detail: "This only says your team will explain. Your agents already say that when they do not know.",
+      }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
+    const box = screen.getByRole("textbox");
+    fireEvent.change(box, { target: { value: "Our team will explain." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save answer" }));
+    expect(await screen.findByText(/only says your team will explain/)).toBeTruthy();
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Our team will explain.");
   });
 });

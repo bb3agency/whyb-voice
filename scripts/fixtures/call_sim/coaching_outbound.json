@@ -1,0 +1,108 @@
+{
+  "about": "Fictional outbound coaching centre for the off-script callers (D-1154). Simulated: no customer data, no real business. Business words live here, never in code.",
+  "vertical": "education",
+  "business": "Bright Path Coaching",
+  "agent_name": "Kavya",
+  "contact_name": "Ravi",
+  "prior_contact": true,
+  "language": "en-IN",
+  "call_language": "te-IN",
+  "direction": "outbound",
+  "facts": [
+    [
+      "What classes do you run?",
+      "Evening maths and science classes for classes eight, nine and ten."
+    ],
+    [
+      "When are the classes?",
+      "Monday to Friday, six to eight in the evening."
+    ],
+    [
+      "Is there a trial class?",
+      "The first class is free; nothing has to be paid before it."
+    ]
+  ],
+  "asks_known": "What time are the classes?",
+  "asks_unknown": "How many of your students passed last year?",
+  "collect": [
+    [
+      "student_class",
+      "The student's class"
+    ],
+    [
+      "trial_day",
+      "Day for the free class"
+    ]
+  ],
+  "script": {
+    "schema_version": 2,
+    "business_line": "Bright Path Coaching, evening classes for school students",
+    "goal": "Invite parents who asked about the classes to bring their child to one free class, and note the day that suits them.",
+    "opening_line": "Hello, this is Kavya from Bright Path Coaching. You had asked about our evening classes. Is this a good time?",
+    "stages": [
+      {
+        "id": "why",
+        "name": "Why we call",
+        "instruction": "Say you are calling about the free first class and ask which class the child is in.",
+        "scripts": {
+          "en-IN": "Which class is your child studying in?"
+        },
+        "branches": [
+          {
+            "when": "They cannot talk now",
+            "target": "later"
+          },
+          {
+            "when": "They do not want it",
+            "target": "close"
+          }
+        ]
+      },
+      {
+        "id": "day",
+        "name": "Pick a day",
+        "instruction": "Ask which day this week suits them for the free class, and note it.",
+        "scripts": {
+          "en-IN": "Which day this week would suit you for the free class?"
+        },
+        "branches": []
+      },
+      {
+        "id": "later",
+        "name": "Call later",
+        "instruction": "Ask when to call back and book that call.",
+        "scripts": {
+          "en-IN": "When should I call you back?"
+        },
+        "branches": []
+      },
+      {
+        "id": "close",
+        "name": "Close",
+        "instruction": "Say what happens next in one line and say goodbye.",
+        "scripts": {
+          "en-IN": "Thank you, see you at the class."
+        },
+        "branches": []
+      }
+    ],
+    "step_outcomes": [
+      {
+        "step": 1,
+        "outcome": "The child's class is known."
+      },
+      {
+        "step": 2,
+        "outcome": "A day for the free class is agreed."
+      },
+      {
+        "step": 3,
+        "outcome": "A time to call back is agreed."
+      },
+      {
+        "step": 4,
+        "outcome": "The call is closed politely."
+      }
+    ]
+  }
+}

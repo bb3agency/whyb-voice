@@ -585,9 +585,10 @@ class TeachQuestionOut(Strict):
     #: The question in plain words.
     question: str
     topic: str
-    #: `callers` (asked on real calls) · `practice` (practice callers ask it and nothing
+    #: `callers` (asked on real calls) · `likely` (a saved script's callers will ask it and
+    #: nothing answers it) · `practice` (practice callers ask it and nothing
     #: known answers it) · `setup` (the business profile leaves it open).
-    why: Literal["callers", "practice", "setup"]
+    why: Literal["callers", "likely", "practice", "setup"]
     #: Calls on which a caller asked it; 0 for practice and setup questions.
     callers: int
     times: int
@@ -636,7 +637,8 @@ def _question_out(q: questions.Question) -> TeachQuestionOut:
     openapi_extra=permission_meta("calls:read"),
     summary="The questions the agents need answered, most-asked first, with drafted answers",
     description=(
-        "Open knowledge gaps grouped by topic, the facts practice callers need, and what the "
+        "Open knowledge gaps grouped by topic, what the callers of a saved script are likely "
+        "to ask, the facts practice callers need, and what the "
         "business profile leaves open, merged by topic. `agent_id` narrows the callers' "
         "questions to one agent; the rest belong to the account. A read queues drafts for "
         "questions whose inputs changed (`drafting`), except in a view-as session."

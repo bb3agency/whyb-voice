@@ -67,7 +67,7 @@ def test_off_composes_exactly_what_every_agent_had() -> None:
     off = _cfg()
     # A walk-through with the switch off keeps the ordinary speaking rules, not the screen's.
     assert screen_steps_bullet("te-IN") not in _how_to_speak(off)
-    assert "Never re-ask what they said or repeat a sentence. Adapt" in _how_to_speak(off)
+    assert "Never re-ask what they said or repeat a sentence." in _how_to_speak(off)
     assert compose_engine_prompt(off) == compose_engine_prompt(_cfg(caller_has_screen=False))
     assert call_instructions(off) == f"{CALL_INSTRUCTIONS}{WALK_THROUGH_REMINDER}"
     assert "caller_has_screen" not in off.model_dump()

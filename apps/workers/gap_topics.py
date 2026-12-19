@@ -4,7 +4,10 @@
 files it under a keyword topic. Keywords cannot hear a question in a script the word lists
 do not carry, and their menu is one view of a shop. This job asks the model once per call
 with gaps: here is the business, here are the topics it already has, file each question under
-one of them or name a new one in the owner's terms. The gaps are then re-filed
+one of them or name a new one in the owner's terms, and say in one plain sentence what the owner
+must answer. A caller's own line is often no question ("there is some fee on it, isn't there"),
+so that sentence is what the list asks (`teach/questions.store_wording`), with the caller's
+words beside it. The gaps are then re-filed
 (`insights.service.rename_call_topics`), merged where two questions are one topic.
 
 Queued by `insights.service.record_call_gaps` in the transaction that wrote the gaps.
@@ -22,6 +25,7 @@ Queued by `insights.service.record_call_gaps` in the transaction that wrote the 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
@@ -37,6 +41,7 @@ from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.insights import detection
 from apps.api.insights import service as gap_service
+from apps.api.teach.questions import plain_question, store_wording
 from apps.api.teach.teaching import ASSIST_FEATURE_KB_TEACH
 from apps.api.tenancy.business_copy import capabilities_for
 from apps.workers.lead_fields_draft import business_context
@@ -58,15 +63,18 @@ NAMED_PREFIX: Final = "t_"
 _MAX_KEY_WORDS_CHARS: Final = 60
 
 SYSTEM_PROMPT: Final = (
-    f"The phone agent of {BUSINESS_FRAME} could not answer some callers' questions. File "
-    "each numbered question under the topic this business's owner would put it under on "
-    "their list of questions to answer. When one of the known topics fits, give its key. "
+    f"The phone agent of {BUSINESS_FRAME} could not answer what some callers asked or "
+    "doubted. File each numbered question under the topic this business's owner would put it "
+    "under on their list of questions to answer. When one of the known topics fits, give its key. "
     "Otherwise name a new topic: 1 to 4 plain English words, a heading, in this business's "
     "own terms. The questions may be in any language or script; a topic name is always "
     "English. Questions about the same thing get the same topic. Never put a name, a number "
-    "or a price in a topic name. "
+    "or a price in a topic name. question: what the owner must tell the agent so it can "
+    "answer next time, as one short plain English question to the owner, such as 'Is there "
+    "a fee to use the app?', even when the caller said it as a statement; never a name, a "
+    "number or anything else that shows who asked. "
     'Return ONLY JSON: {"topics": [{"n": the question number, "key": a known key or null, '
-    '"name": the topic name}]}.'
+    '"name": the topic name, "question": the question to the owner}]}.'
 )
 
 _SCHEMA: Final = {
@@ -80,8 +88,9 @@ _SCHEMA: Final = {
                     "n": {"type": "integer"},
                     "key": {"anyOf": [{"type": "string"}, {"type": "null"}]},
                     "name": {"type": "string"},
+                    "question": {"type": "string"},
                 },
-                "required": ["n", "key", "name"],
+                "required": ["n", "key", "name", "question"],
                 "additionalProperties": False,
             },
         }
@@ -89,6 +98,15 @@ _SCHEMA: Final = {
     "required": ["topics"],
     "additionalProperties": False,
 }
+
+
+@dataclass(frozen=True, slots=True)
+class Named:
+    """One (key, label) per gap, and the plain question the owner is asked for each."""
+
+    topics: list[tuple[str, str]]
+    questions: list[str | None]
+
 
 _NOT_A_KEY: Final = re.compile(r"[^a-z0-9]+")
 _DIGIT: Final = re.compile(r"\d")
@@ -147,7 +165,20 @@ def prompt_for(description: str, known: dict[str, str], gaps: list[detection.Det
     return f"The business:\n{description}\n\nKnown topics:\n{topics}\n\nQuestions:\n{asked}"
 
 
-async def _known_topics(tenant_id: UUID) -> dict[str, str]:
+def parse_wording(raw: dict[str, Any], count: int) -> list[str | None]:
+    """The plain question for each numbered gap; None where the model gave none that can be shown
+    (`teach/questions.plain_question`). Never a reason to ask the model again: the caller's own
+    words are then shown, as before."""
+    out: list[str | None] = [None] * count
+    items = raw.get("topics")
+    for item in items if isinstance(items, list) else []:
+        n = item.get("n") if isinstance(item, dict) else None
+        if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= count:
+            out[n - 1] = plain_question(item.get("question"))
+    return out
+
+
+async def known_topics(tenant_id: UUID) -> dict[str, str]:
     """The canonical topics this business may have, then the ones its gaps already use."""
     async with tenant_session(tenant_id) as session:
         withheld = detection.withheld_topics(await capabilities_for(session, tenant_id))
@@ -204,13 +235,18 @@ async def _name(tenant_id: UUID, agent_id: UUID, call_id: UUID) -> str:
     leg = google_assist_leg()
     if not leg.serves_dashboard:
         return "no_model"
-    known = await _known_topics(tenant_id)
+    known = await known_topics(tenant_id)
     description, _vertical = await business_context(tenant_id)
+
+    def parse(raw: dict[str, Any]) -> Named | None:
+        topics = parse_topics(raw, len(gaps), known)
+        return None if topics is None else Named(topics, parse_wording(raw, len(gaps)))
+
     try:
-        answer: JsonAnswer[list[tuple[str, str]]] = await ask_json(
+        answer: JsonAnswer[Named] = await ask_json(
             prompt_for(description, known, gaps),
             SYSTEM_PROMPT,
-            parse=lambda raw: parse_topics(raw, len(gaps), known),
+            parse=parse,
             azure_format={
                 "type": "json_schema",
                 "json_schema": {"name": "gap_topics", "strict": True, "schema": _SCHEMA},
@@ -244,16 +280,26 @@ async def _name(tenant_id: UUID, agent_id: UUID, call_id: UUID) -> str:
         tenant_id=tenant_id,
         agent_id=agent_id,
         call_id=call_id,
-        named=[(gap.topic_key, topic) for gap, topic in zip(gaps, answer.value, strict=True)],
+        named=[(g.topic_key, topic) for g, topic in zip(gaps, answer.value.topics, strict=True)],
     )
+    if renamed:
+        async with tenant_session(tenant_id) as session:
+            for (key, label), wording in zip(
+                answer.value.topics, answer.value.questions, strict=True
+            ):
+                await store_wording(
+                    session, tenant_id=tenant_id, key=key, topic=label, question=wording
+                )
     return "named" if renamed else "stale"
 
 
 __all__ = [
     "JOB_NAME",
     "SYSTEM_PROMPT",
+    "known_topics",
     "name_gap_topics",
     "named_topic",
     "parse_topics",
+    "parse_wording",
     "prompt_for",
 ]

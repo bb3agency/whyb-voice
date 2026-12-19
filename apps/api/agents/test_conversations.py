@@ -120,6 +120,7 @@ from apps.api.reliability.engine_actions import (
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.teach import pinned as pinned_store
 from apps.api.teach import struggles as struggle_store
+from apps.api.teach.holding import said_in_knowledge
 from apps.api.tenancy.business_profile import profile_fact_lines
 
 #: The worker jobs (`apps/workers/agent_test_conversations`).
@@ -2080,27 +2081,22 @@ async def missing_facts(session: AsyncSession) -> list[MissingFact]:
     in passes only by the agent saying it does not have it, and a real caller gets the same
     answer. So the owner is told before the first run, where adding the facts helps, rather
     than after a run that looks like the agent's fault (D-849). Read from the business's
-    facts, its published knowledge documents and its profile's priced services, all of
-    which every agent of the client carries (D-689; the profile as [T0 FACTS] lines,
-    `tenancy/business_profile.fact_lines`). A business judged to quote no prices is never
-    asked for them."""
+    facts, its published knowledge documents and its profile's priced services (words that only
+    say somebody will explain the price are none, `teach/holding`), all of which every agent of
+    the client carries (D-689; the profile as [T0 FACTS] lines, `tenancy/business_profile.
+    fact_lines`). A business judged to quote no prices is never asked for them."""
     fit = await business_fit(session)
     if not _quotes_prices(fit):
         return []
     has_price = (
         await session.execute(
             text(
-                "SELECT EXISTS (SELECT 1 FROM kb_facts WHERE removed_at IS NULL "
-                "AND text ~* :pattern) OR EXISTS (SELECT 1 FROM kb_documents d "
-                "JOIN kb_sources s ON s.id = d.source_id WHERE s.is_active "
-                "AND s.published_at IS NOT NULL AND d.content ~* :pattern) "
-                "OR EXISTS (SELECT 1 FROM business_profiles p, "
+                "SELECT EXISTS (SELECT 1 FROM business_profiles p, "
                 "jsonb_array_elements(p.services) AS item "
                 "WHERE COALESCE(item->>'price_inr', '') <> '')"
-            ),
-            {"pattern": PRICE_PATTERN()},
+            )
         )
-    ).scalar_one()
+    ).scalar_one() or await said_in_knowledge(session, PRICE_PATTERN(), scripts=False)
     return [] if has_price else ["prices"]
 
 

@@ -116,11 +116,11 @@ def test_the_name_is_asked_for_a_booking_call_back_hand_over_or_at_the_close() -
 # --- 6. not knowing an answer is not doubt about going ahead ------------------------------
 
 
-def test_hesitating_closes_but_not_knowing_an_answer_gets_help() -> None:
-    assert "Hesitant or not interested? Offer once, then close politely." in VOICE_STYLE_GUIDANCE
+def test_a_plain_no_closes_but_a_doubt_or_not_knowing_gets_help() -> None:
     assert "Unsure of an answer? Explain or offer choices." in VOICE_STYLE_GUIDANCE
     prompt = compose_engine_prompt(_cfg())
-    assert "or no clear reply twice to one question: say so" in prompt
+    assert "a doubt is not a no. A plain no? One offer at most, then close." in prompt
+    assert "or no clear reply twice to one question? Say so" in prompt
 
 
 # --- 9. no fixed call-back promise in a v1 FAQ ---------------------------------------------

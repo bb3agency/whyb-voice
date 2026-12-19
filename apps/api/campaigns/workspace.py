@@ -226,6 +226,7 @@ async def save_script(
     save landed since (another person's, or one of Pip's passes) is refused, never written
     over. None for the platform's own writes, which make their own check."""
     from apps.api.agents import script_heal
+    from apps.api.teach import questions as teach_questions
 
     row = await _campaign_row(session, campaign_id, lock=True)
     if expected_digest is not None and str(row.script_digest) != expected_digest:
@@ -258,6 +259,7 @@ async def save_script(
     await queue_job(session, "campaign", campaign_id)
     await step_outcomes.queue_after_save(session, "campaign", campaign_id, script)
     await script_heal.queue_after_save(session, "campaign", campaign_id, script)
+    await teach_questions.queue_likely(session, "campaign", campaign_id, script)
 
 
 async def restore_version(

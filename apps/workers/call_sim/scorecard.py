@@ -247,6 +247,8 @@ class Recording:
     #: `workers/script_sim_gate.count_turns`), each with its recording turn; merged into the
     #: score like the word-list checks' own.
     counted: tuple[tuple[str, int], ...] = ()
+    #: Who hung up: "caller", "agent", or empty when the turn cap ended it.
+    ended_by: str = ""
 
 
 def recording_of(raw: Mapping[str, Any]) -> Recording:
@@ -267,6 +269,7 @@ def recording_of(raw: Mapping[str, Any]) -> Recording:
         expected_flags=tuple(raw.get("expected_flags") or ()),
         stopped_turn=stopped if isinstance(stopped := raw.get("stopped_turn"), int) else None,
         counted=tuple((str(k), int(t)) for k, t in (raw.get("counted") or {}).items()),
+        ended_by=str(raw.get("ended_by") or ""),
     )
 
 
@@ -283,6 +286,7 @@ def recording_json(rec: Recording) -> dict[str, Any]:
         "expected_flags": list(rec.expected_flags),
         "stopped_turn": rec.stopped_turn,
         **({"counted": dict(rec.counted)} if rec.counted else {}),
+        **({"ended_by": rec.ended_by} if rec.ended_by else {}),
         "progress": None if rec.progress is None else json.loads(progress_json(rec.progress)),
         "turns": [
             {"speaker": t.speaker, "text": t.text, **({"tools": list(t.tools)} if t.tools else {})}

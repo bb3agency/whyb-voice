@@ -1,5 +1,9 @@
 {
   "about": "English stand-in of the Rytu Khata campaign script Pip wrote (production, 25 Nov 2026). Simulated: no customer data. Its defects are kept on purpose (step names used as branch conditions, step 1 collecting five details, 'Not registered' placed after the close) so the scorecard measures the script as it ran.",
+  "vertical": "online_service",
+  "call_language": "te-IN",
+  "asks_known": "What does the app cost?",
+  "asks_unknown": "Can two people in my family use one account?",
   "business": "Rytu Khata",
   "agent_name": "Varsha",
   "contact_name": "Umesh",

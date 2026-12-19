@@ -58,6 +58,7 @@ import { JobAlerts } from "./JobAlerts";
 import { jobBack } from "./jobBack";
 import { jobFacts } from "./jobFacts";
 import { OtherCallSettings } from "./OtherCallSettings";
+import { AnswersBeforeStart } from "./AnswersBeforeStart";
 import { LaunchGate, useChecksLeft } from "./LaunchGate";
 import { ScheduleCards } from "./ScheduleCards";
 import { StartCampaign } from "./StartCampaign";
@@ -408,6 +409,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     checks: () => (
       <FoldGroup className="space-y-8">
         {launchGate}
+        <AnswersBeforeStart slug={slug} />
         <div className="flex justify-end">{startButton(false)}</div>
       </FoldGroup>
     ),

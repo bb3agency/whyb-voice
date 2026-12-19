@@ -151,7 +151,7 @@ async def test_call_b_a_worry_is_answered_and_not_hung_up_on(stand: Stand) -> No
     await phone.hang_up()
     report = await report_of(call)
     assert said_by(report, "agent") == [OPENING, USES_IT, ANSWER], "and no goodbye was heard"
-    assert "not_ended" in _told(call) and "the team will explain" in _told(call)
+    assert "not_ended" in _told(call) and "answer it as your instructions say" in _told(call)
     assert GOODBYE not in "".join(call.spoken), "nor paid for"
     assert {"kind": "goodbye_while_asking", "action": "retried", "count": 1} in report[
         "speech_stops"

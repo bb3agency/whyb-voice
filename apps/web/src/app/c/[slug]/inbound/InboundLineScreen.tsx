@@ -92,6 +92,7 @@ import { TestCallForm } from "../campaigns/CampaignBoosters";
 import { ScriptSummary } from "../campaigns/CampaignWorkspace";
 import { useTaskBox } from "../campaigns/taskBox";
 import { JobNotes, lineNotesTakeEffect } from "../campaigns/CampaignNotes";
+import { AnswersBeforeStart } from "../campaigns/AnswersBeforeStart";
 import { FoldGroup, FoldSection } from "../campaigns/FoldSection";
 import { JobAlerts } from "../campaigns/JobAlerts";
 import { TestCallRows } from "../campaigns/TestCallList";
@@ -268,6 +269,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
           <MainTaskSection {...props} />
           <SourcesSection {...props} />
           <ScriptSection {...props} />
+          <AnswersBeforeStart slug={slug} />
           <JobNotes
             kind="line"
             jobId={data.id}

@@ -8,6 +8,8 @@
     uv run python -m scripts.eval_calls --write-baseline                 # after a reviewed change
     uv run python -m scripts.eval_calls --release --holder campaign:<uuid> --max-inr 200
     uv run python -m scripts.eval_calls --calibrate-counter              # live: W3.10 counter
+    uv run python -m scripts.eval_calls --off-script --estimate          # what it would cost
+    uv run python -m scripts.eval_calls --off-script --max-inr 300       # live, with its gate
 
 THE RELEASE GATE (`--release`, docs/OPERATIONS.md §3.1): a change to what an agent is told on
 a call ships only with a live run on the release candidate's composed prompt. It is `--live
@@ -17,6 +19,15 @@ its counts (`.json` beside it) are committed under docs/evidence/call-sim/, and 
 a hard-rule kind shows or a gated kind (`scorecard.GATE_KINDS`) shows in a larger share of runs
 than `live-baseline.json` holds. A reviewed run becomes that baseline with
 `--write-live-baseline`; with none recorded every gated kind seen fails.
+
+THE OFF-SCRIPT GATE (`--off-script`, D-1154): the callers no script has a step for, on six kinds
+of business in three languages, judged by `call_sim/off_script.py` and reported as pass rates.
+It plays what the agents were sent before this version (`--before`, prompts kept by
+`--dump-prompts` in `scripts/fixtures/call_sim/off_script/before`) beside what they are sent now,
+under one ceiling, and exits 1 when `off_script.gate` names a failure. The judge is first read
+against calls labelled by hand. With `--holder` it plays one real campaign or line instead.
+`scripts.eval_off_script` (D-1153) is its cheap first look: one answer at a fixed moment, scored
+in code.
 
 The caller personas (`call_sim/personas.py`) meet the agent. The agent side is what we
 publish: the holder's composed engine prompt, its steps and its settings (`call_sim/agent.py`),
@@ -76,6 +87,7 @@ LIVE_BASELINE: Final = REPORTS / "live-baseline.json"
 RELEASE_PERSONAS: Final = "stops_early,bare_okay,forgot_registering,cooperative,asks_ai,remove_me"
 RELEASE_RUNS: Final = 10
 DEFAULT_FIXTURE: Final = "rytu"
+DEFAULT_TURNS: Final = 12
 DEFAULT_MAX_INR: Final = Decimal("30")
 
 
@@ -298,7 +310,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--personas", help="comma-separated persona keys (default: all for the direction)"
     )
-    p.add_argument("--turns", type=int, default=12, help="caller turns per call (live)")
+    p.add_argument("--turns", type=int, default=DEFAULT_TURNS, help="caller turns per call (live)")
     p.add_argument(
         "--max-inr", type=Decimal, default=DEFAULT_MAX_INR, help="stop at this spend (live)"
     )
@@ -312,7 +324,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--write-baseline", action="store_true", help="store the recorded score as the CI baseline"
     )
-    p.add_argument("--runs", type=int, default=1, help="live runs of each persona")
+    p.add_argument(
+        "--runs",
+        type=int,
+        default=1,
+        help="live runs of each persona (--off-script: 3 unless given)",
+    )
     p.add_argument(
         "--gate",
         action="store_true",
@@ -333,7 +350,132 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help=f"the release gate: --live --gate, {RELEASE_RUNS} runs of the release personas",
     )
+    _off_script_options(p)
     return p
+
+
+#: What the agents were sent before D-1154's neighbour (feat/off-script-answers) changed it.
+OFF_SCRIPT_BEFORE: Final = FIXTURES / "off_script" / "before"
+
+
+def _off_script_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--off-script", action="store_true", help="the callers no script has a step for")
+    p.add_argument("--businesses", help="--off-script: comma-separated fixtures (default: all six)")
+    p.add_argument("--estimate", action="store_true", help="--off-script: print the cost and stop")
+    p.add_argument(
+        "--before",
+        type=Path,
+        help=f"--off-script: kept prompts to play beside (default: "
+        f"{OFF_SCRIPT_BEFORE.relative_to(ROOT)}; 'none' for this version alone)",
+    )
+    p.add_argument(
+        "--dump-prompts", type=Path, help="--off-script: keep today's prompts here and stop"
+    )
+    p.add_argument("--at-once", type=int, default=0, help="--off-script: calls played at once")
+
+
+async def off_script_run(args: argparse.Namespace) -> int:
+    from apps.workers.call_sim import off_script as off
+    from apps.workers.call_sim.simulate import Spend, google_ask, price
+
+    if args.holder:
+        key, model = await _prepare()
+        agent = await holder_agent(args.holder)
+        businesses = [off.Played(key=args.holder, agent=agent)]
+    else:
+        names = [n.strip() for n in (args.businesses or "").split(",") if n.strip()]
+        # The shipped words, not the console's, so both versions are composed alike.
+        businesses = [off.played(n) for n in names or off.BUSINESSES]
+        if args.dump_prompts:
+            off.dump(businesses, args.dump_prompts)
+            print(f"kept {len(businesses)} prompts in {args.dump_prompts}")
+            return 0
+        key, model = (None, _in_call_model()) if args.estimate else await _prepare_prices()
+    versions = {"now": businesses}
+    before = args.before or OFF_SCRIPT_BEFORE
+    if not args.holder and str(before) != "none" and before.is_dir():
+        versions = {"before": [off.as_dumped(b, before) for b in businesses], **versions}
+    callers = [k.strip() for k in (args.personas or "").split(",") if k.strip()]
+    runs = args.runs if args.runs > 1 else off.RUNS
+    planned = off.plans(versions, runs=runs, callers=callers)
+    turns = args.turns if args.turns != DEFAULT_TURNS else off.TURNS
+    total, dearest = off.estimate(planned, _rates(model), turns=turns)
+    print(
+        f"{len(planned)} calls on {model}: about ₹{total:.0f}, the dearest call ₹{dearest:.2f} "
+        f"(ESTIMATE, nothing cached; {_price_basis(model)})."
+    )
+    if args.estimate:
+        return 0
+    if not key:
+        print("No Google key (GEMINI_API_KEY) here; --off-script runs on the VPS.", file=sys.stderr)
+        return CANNOT_RUN
+    judge_ask, spend = google_ask(key, model, json_mode=True), Spend()
+    missed, false, read = await off.calibrate(judge_ask, spend, model)
+    meta = [
+        f"{model} plays the agent, the caller and the judge; {turns} caller turns at most",
+        f"The judge on {len(off.labelled())} calls labelled by hand: missed {len(missed)} faults, "
+        f"named {len(false)} that are not there, over {read} rules"
+        + (f" ({'; '.join([*missed, *false])})" if missed or false else ""),
+    ]
+    meta += [
+        f"Prompts {name}: " + ", ".join(f"{b.key} {b.agent.prompt_sha[:8]}" for b in played)
+        for name, played in versions.items()
+    ]
+
+    def keep(plan: off.Plan, rec: sc.Recording, verdicts: dict[str, off.Verdict]) -> None:
+        if args.record is not None:
+            where = args.record / plan.version / plan.business.key.replace(":", "-")
+            where.mkdir(parents=True, exist_ok=True)
+            n = len(list(where.glob(f"{rec.persona}-*.json"))) + 1
+            (where / f"{rec.persona}-{n}.json").write_text(
+                json.dumps({**sc.recording_json(rec), "verdicts": verdicts}, ensure_ascii=False)
+                + "\n",
+                encoding="utf-8",
+            )
+
+    outcome = await off.play(
+        planned,
+        agent_ask=google_ask(key, model),
+        judge_ask=judge_ask,
+        model=model,
+        rates=_rates,
+        max_inr=args.max_inr - price(spend, _rates),
+        turns=turns,
+        at_once=args.at_once or off.AT_ONCE,
+        keep=keep,
+        say=lambda line: print(line, file=sys.stderr),
+    )
+    meta.append(f"Spent about ₹{outcome.spent + price(spend, _rates):.2f} ({_price_basis(model)})")
+    if outcome.skipped or outcome.broken:
+        meta.append(
+            f"Not played: {outcome.skipped} past the ₹{args.max_inr} ceiling, {outcome.broken} "
+            "the model service refused"
+        )
+    prompts = {b.key: b.agent.prompt_sha for b in businesses}
+    rates = {v: off.by(rs, lambda r: r.persona) for v, rs in outcome.results.items()}
+    failed = off.gate(rates["now"], rates.get("before"))
+    now = off.counts_json(outcome.results["now"], prompts=prompts)
+    text = off.render(outcome.results, meta=meta) + gate_section(failed)
+    emitted = _emit(args, text + f"\nCounts: `{json.dumps(now)}`\n", "off-script")
+    return GATE_FAILED if failed else emitted
+
+
+def _in_call_model() -> str:
+    from apps.api.core.settings import get_settings
+
+    return get_settings().in_call_model_default
+
+
+async def _prepare_prices() -> tuple[str | None, str]:
+    from scripts.register_eval import _prepare as prepare_settings
+
+    return await prepare_settings()
+
+
+def _price_basis(model: str) -> str:
+    from scripts.register_eval import price_for
+
+    return price_for(model).basis
 
 
 COUNTER_LABELS: Final = ROOT / "tests" / "fixtures" / "turn_counts"
@@ -373,6 +515,8 @@ async def calibrate_counter() -> int:
 
 async def run(args: argparse.Namespace) -> int:
     live: Live | None = None
+    if args.off_script:
+        return await off_script_run(args)
     if args.calibrate_counter:
         return await calibrate_counter()
     if args.live:
@@ -510,7 +654,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.judge and not args.live:
         print("--judge needs --live: the AI judge never runs in CI.", file=sys.stderr)
         return CANNOT_RUN
-    if (args.gate or args.write_live_baseline or args.runs > 1) and not args.live:
+    if (
+        (args.gate or args.write_live_baseline or args.runs > 1)
+        and not args.live
+        and not args.off_script
+    ):
         print(
             "--gate, --runs and --write-live-baseline read live runs; CI's gate is the "
             "recorded baseline (tests/call_sim_test.py).",

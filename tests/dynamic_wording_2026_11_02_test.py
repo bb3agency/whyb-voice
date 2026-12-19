@@ -40,6 +40,7 @@ from sqlalchemy import create_engine, text
 from tests.conftest import create_org_with_receptionist
 from whyb_shared.call_script import CallScript
 from whyb_shared.engine import (
+    ANYTHING_SAID_RULE,
     CALL_REASON_RULE,
     NAME_RULE,
     START_OF_CALL_HEADER,
@@ -112,8 +113,8 @@ def test_an_agent_that_places_calls_claims_nothing_the_call_does_not_say() -> No
 def test_the_agent_helps_from_its_knowledge_before_a_call_back_or_a_name() -> None:
     searches = _cfg("both").model_copy(update={"knowledge_tool": "search_knowledge"})
     prompt = compose_engine_prompt(searches)
-    assert "Answer what your knowledge holds; being an AI is no reason not to." in prompt
-    assert prompt.index("being an AI is no reason") < prompt.index("No answer after searching")
+    assert ANYTHING_SAID_RULE in prompt, "answered from its facts"
+    assert prompt.index(ANYTHING_SAID_RULE) < prompt.index("No answer after searching")
     # Not early, and since D-965 not after the first answer either: only when it is used.
     assert "early" not in NAME_RULE and "first answer" not in NAME_RULE
 

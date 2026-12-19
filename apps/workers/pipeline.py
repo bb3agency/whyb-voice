@@ -1562,6 +1562,29 @@ async def _step_facts(
     return step_truth.facts_of(script, progress, snapshot.transcript)
 
 
+async def _left_unanswered(
+    tenant_id: UUID, call_id: UUID, transcript: Sequence[TranscriptTurn]
+) -> tuple[frozenset[int], list[tuple[int, int | None]]]:
+    """What this call's stored readings say the caller raised, as positions in `transcript`: the
+    lines the first reading marked as a complaint or doubt, and the step reading's (caller line,
+    agent line) pairs left unanswered. A doubt said as a statement is heard no other way."""
+    at = {turn.idx: n for n, turn in enumerate(transcript)}
+    moments = await _stored_model_moments(tenant_id, call_id)
+    raised = frozenset(
+        at[m["turn_idx"]]
+        for m in moments
+        if m.get("kind") == "complaint" and m.get("turn_idx") in at
+    )
+    async with tenant_session(tenant_id) as session:
+        progress = await stored_progress(session, call_id)
+    pairs = [
+        (at[u.turn_idx], at.get(u.reply_idx) if u.reply_idx is not None else None)
+        for u in (progress.unanswered if progress is not None else ())
+        if u.turn_idx in at
+    ]
+    return raised, pairs
+
+
 async def _owner_insights_stage(
     tenant_id: UUID,
     agent_id: UUID,
@@ -1578,7 +1601,8 @@ async def _owner_insights_stage(
     """
     try:
         # STEP 3c — knowledge gaps: the questions this agent could not answer (D-Knowledge-Gaps).
-        # An inline string-match stage like STEP 2b/3b — no model call, no round trip — over the
+        # An inline stage like STEP 2b/3b — no model call — that matches strings and takes what
+        # STEP 3 and 3a already read of this call (`_left_unanswered`, D-1154), over the
         # REDACTED turns, so the caller-facing quotes it stores can never carry raw PII (hard
         # rule 6). It reads `redact(turn.text).text`, the same redaction STEP 2 wrote to
         # `transcript_turns.text_redacted`, and never `turn.text`. Exactly-once per call:
@@ -1591,6 +1615,7 @@ async def _owner_insights_stage(
                 gap_detection.RedactedTurn(speaker=turn.speaker, text=redact(turn.text).text)
                 for turn in snapshot.transcript
             ]
+            raised, unanswered = await _left_unanswered(tenant_id, call_id, snapshot.transcript)
             with span(
                 "pipeline.knowledge_gaps", call_id=str(call_id), agent_id=str(agent_id)
             ) as stage:
@@ -1599,6 +1624,8 @@ async def _owner_insights_stage(
                     agent_id=agent_id,
                     call_id=call_id,
                     turns=redacted_turns,
+                    raised=raised,
+                    unanswered=unanswered,
                 )
                 set_span_attributes(stage, gap_count=gap_count)
 

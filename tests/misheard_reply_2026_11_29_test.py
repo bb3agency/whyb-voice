@@ -12,6 +12,7 @@ from whyb_shared.engine import (
     CALL_INSTRUCTIONS,
     SCREEN_CALL_INSTRUCTIONS,
     SCREEN_STEP_REMINDER,
+    WAYS_OUT_RULE,
     AgentConfig,
     compose_engine_prompt,
 )
@@ -41,4 +42,4 @@ def test_a_real_refusal_still_ends_the_ask() -> None:
             caller_has_screen=True,
         )
     )
-    assert "Hesitant or not interested? Offer once, then close politely." in prompt
+    assert WAYS_OUT_RULE in prompt

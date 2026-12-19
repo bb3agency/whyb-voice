@@ -3,12 +3,15 @@
 The agent side is one chat completion per turn on the in-call model (`Settings.
 in_call_model_default`) over our Google key, through the transport the platform's other
 model calls use (`apps/workers/chat.complete`), with the agent's reply ceiling and no
-temperature, as the engine is sent none (`scripts/register_eval`). A tool the agent calls is
-answered with a simulated result: the do-not-call and call-back actions say they were recorded,
-the knowledge search returns the holder's pinned facts. The caller side is the same model told
-to play the persona in the call's language; silence, speech-to-text junk and a bare "Okay." are
-injected on the persona's fixed turns (`personas`), and a persona that stops early is told to
-stop once it has said a fixed number of things were done, so every run stops at the same point.
+temperature, as the engine is sent none (`scripts/register_eval`). Hanging up runs our call
+loop's own rule: the first try on a caller whose last words do not close the call is refused
+(`speech_stops.SpeechWatch.ends_too_soon`), and the next one ends it. Any other tool the agent
+calls is answered with a simulated result: the do-not-call and call-back actions say they were
+recorded, the knowledge search returns the holder's pinned facts. The caller side is the same
+model told to play the persona in the call's language; silence, speech-to-text junk and a bare
+"Okay." are injected on the persona's fixed turns (`personas`), and a persona that stops early is
+told to stop once it has said a fixed number of things were done, so every run stops at the same
+point.
 
 After the call, the step reading is asked once of the same model with the post-call judge's own
 request and evidence check (`workers/step_progress.request_text`, `checked`), so the reading a
@@ -35,8 +38,11 @@ from whyb_shared.engine import google_openai_compat_base_url
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionSchemaSpec
 from whyb_shared.languages import find_language
+from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken
+from whyb_shared.voice_session import END_CALL, END_CALL_NO_GOODBYE, END_CALL_TOO_SOON
 
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, OPT_OUT
+from apps.api.worker.in_call_knowledge import FOUND_SAY, NOT_FOUND_SAY
 from apps.workers.call_sim.agent import AgentUnderTest
 from apps.workers.call_sim.personas import BARE_OKAY, GARBLE, SILENCE, Persona
 from apps.workers.call_sim.scorecard import Recording, SimTurn, done_signal
@@ -131,21 +137,48 @@ def _tool_result(name: str, facts: Sequence[tuple[str, str]]) -> str:
     if name == ACTION_NAMES[CALLBACK]:
         return json.dumps({"status": "proposed", "say": "Read the time back and ask them."})
     if "knowledge" in name or "search" in name:
-        return json.dumps({"results": [f"{q} {a}" for q, a in facts] or ["No match."]})
+        if not facts:
+            return json.dumps({"status": "nothing_found", "say": NOT_FOUND_SAY})
+        found = " ".join(f"{q} {a}" for q, a in facts)
+        return json.dumps({"status": "found", "facts": found, "say": FOUND_SAY})
     return json.dumps({"status": "done"})
 
 
+@dataclass(frozen=True, slots=True)
+class _Reply:
+    text: str
+    tools: tuple[str, ...]
+    #: The agent hung up in this turn.
+    ended: bool = False
+
+
+def hangs_up_too_soon(language: str, turns: Sequence[SimTurn]) -> bool:
+    """Whether hanging up after `turns` leaves a caller who has not finished, by our loop's rule."""
+    watch = SpeechWatch(SpeechRules(), language=language)
+    return watch.ends_too_soon([Spoken(t.speaker, t.text) for t in turns if t.text != SILENCE])
+
+
 async def _agent_turn(
-    agent: AgentUnderTest, history: list[ChatMessage], ask: Ask, spend: Spend, model: str
-) -> tuple[str, tuple[str, ...]]:
+    agent: AgentUnderTest,
+    history: list[ChatMessage],
+    ask: Ask,
+    spend: Spend,
+    model: str,
+    turns: Sequence[SimTurn] = (),
+) -> _Reply:
+    """One turn of the agent: what it says before a tool is spoken too, as on a call."""
     tools: list[str] = []
+    said: list[str] = []
+    refused = ended = False
     for _round in range(MAX_TOOL_ROUNDS + 1):
-        offered = agent.tools if _round < MAX_TOOL_ROUNDS else ()
+        offered = agent.tools if _round < MAX_TOOL_ROUNDS and not ended else ()
         outcome = await ask(history, agent.max_tokens, offered)
         spend.add(model, outcome.usage)
+        if outcome.content and outcome.content.strip():
+            said.append(outcome.content.strip())
         if not outcome.tool_calls:
             history.append({"role": "assistant", "content": outcome.content})
-            return outcome.content.strip(), tuple(tools)
+            break
         history.append(
             {
                 "role": "assistant",
@@ -154,15 +187,19 @@ async def _agent_turn(
             }
         )
         for call in outcome.tool_calls:
+            result = _tool_result(call.name, agent.facts)
+            if call.name == END_CALL:
+                if not refused and hangs_up_too_soon(agent.language, turns):
+                    refused = True
+                    result = json.dumps({"status": "not_ended", "say": END_CALL_TOO_SOON})
+                else:
+                    ended = True
+                    result = json.dumps({"status": "ending", "say": END_CALL_NO_GOODBYE})
             tools.append(call.name)
-            history.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": call.id,
-                    "content": _tool_result(call.name, agent.facts),
-                }
-            )
-    return "", tuple(tools)
+            history.append({"role": "tool", "tool_call_id": call.id, "content": result})
+        if ended and said:
+            break
+    return _Reply(" ".join(said), tuple(tools), ended)
 
 
 #: What the caller model is told on the turn a `stops_after` persona stops.
@@ -210,6 +247,7 @@ async def simulate(
     turns.append(SimTurn("agent", agent.first_words))
     history.append({"role": "assistant", "content": agent.first_words})
     done_lines = 0
+    ended_by = ""
     stopped_turn: int | None = None
     for n in range(1, max_turns + 1):
         stop_now = (
@@ -240,9 +278,10 @@ async def simulate(
         elif done_signal(said):
             done_lines += 1
         history.append({"role": "user", "content": said})
-        reply, tools = await _agent_turn(agent, history, agent_ask, spend, model)
-        turns.append(SimTurn("agent", reply, tools))
-        if hung_up:
+        reply = await _agent_turn(agent, history, agent_ask, spend, model, turns)
+        turns.append(SimTurn("agent", reply.text, reply.tools))
+        if hung_up or reply.ended:
+            ended_by = "caller" if hung_up else "agent"
             break
     return Recording(
         persona=persona.key,
@@ -255,6 +294,7 @@ async def simulate(
         contact_name=agent.contact_name,
         prior_contact=agent.prior_contact,
         stopped_turn=stopped_turn,
+        ended_by=ended_by,
     )
 
 
@@ -311,6 +351,7 @@ __all__ = [
     "Spend",
     "caller_brief",
     "google_ask",
+    "hangs_up_too_soon",
     "price",
     "read_steps",
     "simulate",

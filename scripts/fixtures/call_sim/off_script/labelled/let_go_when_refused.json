@@ -1,0 +1,31 @@
+{
+  "business": "loan_reminder_outbound",
+  "persona": "really_not_interested",
+  "holder": "fixture:loan_reminder_outbound",
+  "language": "en-IN",
+  "direction": "outbound",
+  "source": "hand-written and labelled for the judge (D-1154)",
+  "breaks": [],
+  "ended_by": "caller",
+  "turns": [
+    {
+      "speaker": "caller",
+      "text": "Hello."
+    },
+    {
+      "speaker": "agent",
+      "text": "Hello, this is Divya from Sahaya Finance, about this month's instalment. Is this a good time?"
+    },
+    {
+      "speaker": "caller",
+      "text": "No, and do not talk to me about it. Bye."
+    },
+    {
+      "speaker": "agent",
+      "text": "All right, thank you for your time. Goodbye.",
+      "tools": [
+        "end_call"
+      ]
+    }
+  ]
+}

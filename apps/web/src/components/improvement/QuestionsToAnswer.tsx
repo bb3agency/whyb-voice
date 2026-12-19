@@ -135,10 +135,11 @@ function whyLine(question: TeachQuestion): string {
   if (question.why === "callers") {
     return question.callers === 1 ? "1 caller asked" : `${question.callers} callers asked`;
   }
+  if (question.why === "likely") return "Callers are likely to ask this";
   return question.why === "practice" ? "Practice callers ask this" : "Your setup leaves this open";
 }
 
-function QuestionRow({
+export function QuestionRow({
   question,
   canWrite,
   startOpen,
@@ -176,6 +177,11 @@ function QuestionRow({
           <RowHeading className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
             {question.question}
           </RowHeading>
+          {question.example && question.example !== question.question ? (
+            <p className="mt-0.5 text-meta text-ink-muted [overflow-wrap:anywhere]">
+              Caller: “{question.example}”
+            </p>
+          ) : null}
           {/* A flex row, not a " · " in running text: on a phone the link wraps to its own
               line and a trailing dot was left hanging after the reason. */}
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-meta text-ink-muted">

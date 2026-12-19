@@ -8581,7 +8581,7 @@ export interface paths {
          * Answer a question the agent could not: a note in What your agents know, picked
          * @description The answer goes into What your agents know, so every agent can give it, and the
          *     campaign picks it, so the next script Pip writes works it in; the owner updates the
-         *     script to put it on calls.
+         *     script to put it on calls. The question leaves What your agents know's own list too.
          */
         post: operations["answer_question_v1_campaigns__campaign_id__questions_answer_post"];
         delete?: never;
@@ -17586,7 +17586,7 @@ export interface paths {
         };
         /**
          * The questions the agents need answered, most-asked first, with drafted answers
-         * @description Open knowledge gaps grouped by topic, the facts practice callers need, and what the business profile leaves open, merged by topic. `agent_id` narrows the callers' questions to one agent; the rest belong to the account. A read queues drafts for questions whose inputs changed (`drafting`), except in a view-as session.
+         * @description Open knowledge gaps grouped by topic, what the callers of a saved script are likely to ask, the facts practice callers need, and what the business profile leaves open, merged by topic. `agent_id` narrows the callers' questions to one agent; the rest belong to the account. A read queues drafts for questions whose inputs changed (`drafting`), except in a view-as session.
          */
         get: operations["list_teach_questions_v1_teach_questions_get"];
         put?: never;
@@ -43077,7 +43077,7 @@ export interface components {
              * Why
              * @enum {string}
              */
-            why: "callers" | "practice" | "setup";
+            why: "callers" | "likely" | "practice" | "setup";
         };
         /** TeachQuestionsOut */
         TeachQuestionsOut: {

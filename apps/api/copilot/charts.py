@@ -608,7 +608,12 @@ async def _knowledge_gaps(session: AsyncSession, ctx: ToolContext, args: ChartAr
     assert ctx.tenant_id is not None
     found = await teach_questions.list_questions(session, tenant_id=ctx.tenant_id)
     shown = found.items[:MAX_CHART_ROWS]
-    why = {"callers": "Callers asked", "practice": "Practice test", "setup": "Setup"}
+    why = {
+        "callers": "Callers asked",
+        "likely": "Callers likely to ask",
+        "practice": "Practice test",
+        "setup": "Setup",
+    }
     rows = [[_clean(q.question), why.get(q.why, q.why), _n(q.callers)] for q in shown]
     return ChartSpec(
         chart="knowledge_gaps",

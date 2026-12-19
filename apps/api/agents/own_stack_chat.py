@@ -47,6 +47,7 @@ from whyb_shared.voice_session import (
     END_CALL,
     END_CALL_ASK,
     END_CALL_NO_GOODBYE,
+    END_CALL_TOO_SOON,
     HAND_OVER,
     HAND_OVER_REASON,
     HAND_OVER_REASON_ASK,
@@ -146,6 +147,9 @@ class _Reply:
         )
         watch.catch_up(before)
         self.note = watch.note(before)
+        self._too_soon = watch.ends_too_soon(before)
+        #: The agent hung up on what does not close a call, and is asked to think again as on one.
+        self.refused = False
         self._gate = watch.reply(before)
 
     def _sayable(self, text: str) -> list[str]:
@@ -153,10 +157,19 @@ class _Reply:
         return [line for line in lines if line]
 
     async def said(
-        self, outcome: ChatOutcome, ask_again: Callable[[str], Awaitable[ChatOutcome]]
+        self,
+        outcome: ChatOutcome,
+        ask_again: Callable[[str], Awaitable[ChatOutcome]],
+        *,
+        may_refuse: bool = True,
     ) -> str:
         gate = self._gate
         said = [line for text in self._sayable(outcome.content) for line in gate.offer(text)]
+        hangs_up = any(call.name == END_CALL for call in outcome.tool_calls)
+        if hangs_up and self._too_soon and may_refuse:
+            self.refused = True
+            gate.hang_up_refused()
+            return " ".join(said)
         if outcome.tool_calls:
             return " ".join([*said, *gate.tool_called()])
         if gate.needs_another or gate.only_reacted:
@@ -376,6 +389,7 @@ class OwnStackChat:
         loop = _OnOurLoop.model_validate(state["loop"]) if state["loop"] else None
         used: list[TestChatTool] = []
         said: list[str] = []
+        refused = False
         for round_no in range(_MAX_TOOL_ROUNDS + 1):
             spoken = _Reply(loop, messages) if loop is not None else None
             note = spoken.note if spoken is not None else None
@@ -389,7 +403,7 @@ class OwnStackChat:
                 async def ask_again(why: str) -> ChatOutcome:
                     return await self._ask(messages, [], model=model, loop=loop, told=why)
 
-                reply = await spoken.said(outcome, ask_again)
+                reply = await spoken.said(outcome, ask_again, may_refuse=not refused)
             said += [reply] if reply else []
             if not outcome.tool_calls:
                 messages.append({"role": "assistant", "content": reply})
@@ -402,7 +416,16 @@ class OwnStackChat:
                 }
             )
             over = False
+            stays = spoken is not None and spoken.refused
+            refused = refused or stays
             for call in outcome.tool_calls:
+                if call.name == END_CALL and stays:
+                    # Not among the actions used: the line was not closed.
+                    say = {"status": "not_ended", "say": END_CALL_TOO_SOON}
+                    messages.append(
+                        {"role": "tool", "tool_call_id": call.id, "content": json.dumps(say)}
+                    )
+                    continue
                 if call.name == END_CALL:
                     over = bool(reply)
                     say = _ENDING if over else {**_ENDING, "say": END_CALL_NO_GOODBYE}

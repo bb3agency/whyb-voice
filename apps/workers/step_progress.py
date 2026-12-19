@@ -17,6 +17,11 @@ decided by the furthest step the evidence shows (`crm/step_progress.progress_val
 campaign goal and the agent's business outcomes are mapped onto steps the same way, for the
 goal verdict and the outcome tag (`workers/step_truth`).
 
+The same answer names what the person raised and the agent left unanswered. No word list can hear
+it: "there is some fee on it, isn't there", said as a statement in Telugu, was answered with a
+goodbye on the Rytu Khata call of 19 Dec 2026 and nobody was asked for the answer. It rides on
+this request, so it costs a few tokens and no second call.
+
 The reading is taken BEFORE the extraction, so the extraction is asked against it and
 settled by it before anything is stored (`pipeline._step_facts`).
 
@@ -48,6 +53,7 @@ from apps.api.crm.step_progress import (
     STEP_STATES,
     StepProgress,
     StepReading,
+    Unanswered,
     holder_script,
     side_steps,
     store_progress,
@@ -99,8 +105,16 @@ ASK: Final = (
     "each outcome under OUTCOMES that means a step's outcome was reached to that step; leave "
     "out an outcome that means no step. claimed_done_turn: the number of the agent line that "
     "told the person the whole task or every step was done while a step on their way through "
-    "the call had not reached its outcome, else -1."
+    "the call had not reached its outcome, else -1. unanswered: each thing the person asked, "
+    "doubted or objected to about the business or what it offers, as a question or as a "
+    "statement, that the agent did not answer: it said it did not know, left it to its team, "
+    "talked past it or closed the call. For each give caller_turn and quote as above, and "
+    "reply_turn, the number of the agent line that should have answered it, else -1. Leave out "
+    "what the agent did answer, then or later, a request to hear something again, a request "
+    "for a person or a call back, and a plain no, not now or goodbye."
 )
+#: The most unanswered points one call files. A call with more is one the owner opens anyway.
+MAX_UNANSWERED: Final = 5
 
 _FORMAT: Final[dict[str, object]] = {
     "type": "json_schema",
@@ -167,6 +181,19 @@ _FORMAT: Final[dict[str, object]] = {
                 },
                 "goal_step": {"type": "integer"},
                 "claimed_done_turn": {"type": "integer"},
+                "unanswered": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "caller_turn": {"type": "integer"},
+                            "quote": {"type": "string"},
+                            "reply_turn": {"type": "integer"},
+                        },
+                        "required": ["caller_turn", "quote", "reply_turn"],
+                        "additionalProperties": False,
+                    },
+                },
                 "outcomes": {
                     "type": "array",
                     "items": {
@@ -184,6 +211,7 @@ _FORMAT: Final[dict[str, object]] = {
                 "goal_step",
                 "outcomes",
                 "claimed_done_turn",
+                "unanswered",
             ],
             "additionalProperties": False,
         },
@@ -351,6 +379,7 @@ def checked(
             goal_step=goal_step if isinstance(goal_step, int) and goal_step in names else None,
             outcomes=_outcomes(raw, names, outcomes),
             details=_details(raw, names, spec),
+            unanswered=_unanswered(raw, lines),
         ),
         sides,
     )
@@ -366,6 +395,25 @@ def checked(
     if isinstance(claimed, int) and lines.get(claimed, ("", ""))[0] == "agent" and unfinished:
         return replace(progress, claimed_done_turn=claimed)
     return progress
+
+
+def _unanswered(raw: dict[str, Any], lines: dict[int, tuple[str, str]]) -> tuple[Unanswered, ...]:
+    """The points left unanswered whose words are the caller's own. `reply_turn` stands when it is
+    an agent line after them; otherwise the next agent line is the one that should have."""
+    found: dict[int, Unanswered] = {}
+    rows = raw.get("unanswered")
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        quote = " ".join(str(row.get("quote") or "").split())[:_QUOTE_MAX]
+        turn = _quoted_turn(quote, row.get("caller_turn"), lines)
+        if turn is None or turn in found:
+            continue
+        after = [idx for idx in sorted(lines) if idx > turn and lines[idx][0] == "agent"]
+        named = row.get("reply_turn")
+        reply = named if named in after else next(iter(after), None)
+        found[turn] = Unanswered(turn_idx=turn, reply_idx=reply)
+    return tuple(found[turn] for turn in sorted(found)[:MAX_UNANSWERED])
 
 
 def _fields(

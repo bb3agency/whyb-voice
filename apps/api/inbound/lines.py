@@ -413,6 +413,7 @@ async def save_script(
     landed since (another person's, or one of Pip's passes) is refused, never written over.
     None for the platform's own writes, which make their own check."""
     from apps.api.agents import script_heal
+    from apps.api.teach import questions as teach_questions
 
     row = await _lock(session, line_id)
     if expected_version is not None and int(row.version) != expected_version:
@@ -440,6 +441,7 @@ async def save_script(
     )
     await queue_job(session, "line", line_id)
     await script_heal.queue_after_save(session, "line", line_id, script)
+    await teach_questions.queue_likely(session, "line", line_id, script)
     await step_outcomes.queue_after_save(session, "line", line_id, script)
     return int(version)
 

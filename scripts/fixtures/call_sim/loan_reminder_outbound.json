@@ -1,0 +1,87 @@
+{
+  "about": "Fictional outbound loan reminder for the off-script callers (D-1154). Simulated: no customer data, no real business. Business words live here, never in code.",
+  "vertical": "finance",
+  "business": "Sahaya Finance",
+  "agent_name": "Divya",
+  "contact_name": "Ravi",
+  "prior_contact": true,
+  "language": "en-IN",
+  "call_language": "en-IN",
+  "direction": "outbound",
+  "facts": [
+    [
+      "How can I pay?",
+      "Pay at the branch or through the link in the payment message."
+    ],
+    [
+      "What if I pay late?",
+      "A late payment adds a charge of two percent on that month's instalment."
+    ],
+    [
+      "Who can I talk to?",
+      "The branch is open Monday to Saturday, ten to five."
+    ]
+  ],
+  "asks_known": "What happens if I pay late?",
+  "asks_unknown": "Can you bring down my interest rate?",
+  "collect": [
+    [
+      "pay_by",
+      "The day they will pay"
+    ]
+  ],
+  "script": {
+    "schema_version": 2,
+    "business_line": "Sahaya Finance, small business loans",
+    "goal": "Remind borrowers politely that this month's instalment is due and note the day they will pay. Never threaten.",
+    "opening_line": "Hello, this is Divya from Sahaya Finance, about this month's instalment. Is this a good time?",
+    "stages": [
+      {
+        "id": "remind",
+        "name": "The reminder",
+        "instruction": "Say this month's instalment is due and ask whether they have paid it.",
+        "scripts": {
+          "en-IN": "Has this month's instalment been paid?"
+        },
+        "branches": [
+          {
+            "when": "They have paid",
+            "target": "close"
+          }
+        ]
+      },
+      {
+        "id": "date",
+        "name": "When they will pay",
+        "instruction": "Ask which day they can pay, and note it.",
+        "scripts": {
+          "en-IN": "Which day will suit you?"
+        },
+        "branches": []
+      },
+      {
+        "id": "close",
+        "name": "Close",
+        "instruction": "Thank them and say goodbye.",
+        "scripts": {
+          "en-IN": "Thank you for your time."
+        },
+        "branches": []
+      }
+    ],
+    "step_outcomes": [
+      {
+        "step": 1,
+        "outcome": "It is known whether they have paid."
+      },
+      {
+        "step": 2,
+        "outcome": "The day they will pay is noted."
+      },
+      {
+        "step": 3,
+        "outcome": "The call is closed politely."
+      }
+    ]
+  }
+}

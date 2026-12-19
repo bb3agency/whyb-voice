@@ -98,7 +98,7 @@ def test_the_prompt_carries_each_fix_and_keeps_the_locked_text() -> None:
         # F3: an answer that fits no option is asked again.
         "Ask what they meant, reworded; never guess, pick for them or count it done.",
         # F4: no promise to slow down.
-        "Talked over or too fast? Stop, answer, sorry once, no promise, go on shorter",
+        "Talked over or too fast? Stop, sorry once, no promise, go on shorter",
         # F5: one line for the close.
         "- Close: what happens next in one line, no recap, then one goodbye",
     ):

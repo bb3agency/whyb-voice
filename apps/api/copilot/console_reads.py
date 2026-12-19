@@ -462,8 +462,9 @@ async def _callbacks_list(
 # --- knowledge_questions ---------------------------------------------------------------
 
 
-_WHY_WORDS: Final = {
+_WHY_WORDS: Final[dict[teach_questions.Why, str]] = {
     "callers": "asked on {n} call(s)",
+    "likely": "callers are likely to ask it",
     "practice": "practice callers need it",
     "setup": "your setup leaves it open",
 }
@@ -489,7 +490,7 @@ async def _knowledge_questions(
         lines,
         total=found.open_count,
         shown_of="questions to answer",
-        nothing="Nothing to answer: no caller, practice caller or setup step is waiting on one.",
+        nothing="Nothing to answer: no caller, script or setup step is waiting on one.",
     )
 
 

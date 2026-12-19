@@ -36,6 +36,10 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Call mistakes are judged from calls.** The page lists only what callers still hear on the voice
   engine in use. A mistake a script causes is rewritten by Pip and put on calls at once; "with our
   team" is said only while somebody has it.
+- **Agents handle what the script does not list.** A question, a worry, a complaint, "who gave you my
+  number?", anger or another topic is answered first, from your facts, or the agent says plainly that
+  it does not have it and what it can offer. Then the call goes back to where it was. It ends only on
+  a clear no, when asked, or when all is done. Every live agent gets this by itself (D-1153).
 - **Gnani voices, ready but off**: 76 more voices for Clear at the same price. If Gnani is slow, full
   or down, the same sentence is said in a Sarvam voice. Off until its key, price and notice to clients
   are in; accounts you choose can make real test calls on it before that (D-1141).
