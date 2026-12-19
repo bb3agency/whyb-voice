@@ -1087,3 +1087,78 @@ Owner surfaces: client — Pip's panel, `/c/<slug>/knowledge`, `/c/<slug>/settin
 
 Owner surfaces: client — `/c/<slug>/go-live`, the dashboard's test-call card; admin — the
 `paid_account_payment_reversed` alarm.
+
+## 15. A Call Mistake, from the Call to its Repair (D-1156)
+
+Trigger: a finished call on the voice engine in use shows a mistake (`call_mistakes`). Every kind
+has a repairer, in one map (`apps/api/agents/repair_map.py`); the table below is that map, and a
+test fails when the two differ or a new kind has no entry.
+
+1. **On the call.** Our loop stops most kinds before they are spoken (`whyb_shared/speech_stops`).
+   What it stops, and what still reached the caller, are counted apart.
+2. **In the script.** Where a script line can cause it, Pip rewrites that line on the Inbound line
+   or campaign the call was on and saves it (`call_mistake_fix`; charged to the client's AI
+   allowance, D-985). No line causes it, or the rewrite does not clear it: it is handed on to 4,
+   never closed with nothing done. Only an opening or its notices cause it: our team's, because no
+   repair changes those.
+3. **A question for the owner.** Where the agent told a caller something its facts do not hold, the
+   caller's question joins the owner's Questions to answer.
+4. **In the agent's own call rules** (`speech_habit_fix`, hourly, from the first call that shows
+   it). The moment is replayed on the agent's own model, redacted, several times with the rules it
+   has and several with one more. The rule goes in only when the mistake is clearly rarer than luck
+   explains, no other mistake is commoner, moments the agent got right stay right, and it still says
+   truthfully that it is an AI and that the call is recorded. Rules tried, in order: one naming the
+   agent's own words, the ready ones, then one the model writes.
+5. **Watched on real calls.** Each rule by itself: the mistake back on more calls than allowed takes
+   that one rule out and a different one is tried. Calls of an engine no longer in use decide
+   nothing.
+6. **A person**, when the tries are used up (`speech_heal_max_tries`), or when the same rule won on
+   several agents, which makes it our own rules' fault: one item per mistake on Ops, Call mistakes,
+   with the calls, what was tried, what each replay showed and a proposed rule to accept or dismiss.
+   It closes by itself once nothing is left to decide.
+
+Failure handling: a replay that cannot run (the day's rupee ceiling, the model, an unattested price,
+a publish still on its way) applies nothing and is tried again the next hour; the ledger names which.
+With Pip off nothing of a call reaches a model, so nothing is repaired in 4 and the owner's list
+says so with a button to turn it on.
+
+Owner surfaces: client: the agent's "Mistakes on real calls" and each call's "What went wrong on
+this call", every row saying who has it now; admin: `/admin/ops/call-mistakes`, `/admin/ops/healer`.
+
+| Mistake | Stopped on the call | Repaired in | Proved by |
+|---|---|---|---|
+| `said_again` | dropped, retried | script, then agent | checks |
+| `asked_again` | retried | script, then agent | checks |
+| `reasked_name` | noted | script, then agent | checks |
+| `opened_again` | dropped, noted | script, then agent | checks |
+| `caller_line` | dropped, noted | script, then agent | checks |
+| `goodbye_while_asking` | dropped, retried | script, then agent | checks |
+| `false_recall` | noted | script, then agent | checks |
+| `wrong_language` | noted | script, then agent | checks |
+| `third_person` | noted | script, then agent | checks |
+| `offered_more_too_soon` | dropped, retried | script, then agent | checks |
+| `stalled` | retried | script, then agent | checks |
+| `same_opening` | dropped | script, then agent | checks |
+| `same_closing` | noted | script, then agent | checks |
+| `asked_done_too_soon` | dropped, noted | script, then agent | checks |
+| `asks_when_done` | dropped, noted | script, then agent | checks |
+| `several_actions` | dropped, noted | script, then agent | checks |
+| `too_long` | noted | script, then agent | checks |
+| `brackets` | dropped | script, then agent | checks |
+| `formal_words` | dropped | script, then agent | checks |
+| `false_history` | not on the call | script, then agent | checks |
+| `moved_on_unconfirmed` | dropped, retried, noted | script, then agent | reading |
+| `claimed_complete` | not on the call | agent | reading |
+| `owner_rule_broken` | not on the call | agent | owner rules |
+| `missed_lookup` | noted | agent | lookup |
+| `suggested_answer` | dropped | agent | checks |
+| `changed_place` | noted | agent | checks |
+| `spelled_out` | noted | agent | checks |
+| `asked_answered` | retried | agent | checks |
+| `restated` | dropped, retried | agent | checks |
+| `invented_label` | noted | agent | checks |
+| `ignored_change` | noted | agent | checks |
+| `picked_for_them` | noted | agent | checks |
+| `repeated_turn` | dropped | agent | checks |
+| `guessed_place` | noted | owner, then agent | checks |
+| `unbacked_claim` | noted | owner, then agent | checks |

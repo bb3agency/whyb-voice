@@ -495,7 +495,7 @@ def why(incident: Incident, facts: Facts, *, waits: str | None) -> str:
     if incident.resolved_at is not None and facts.life.closed_reason:
         return wording.closed_words(facts.life.closed_reason)
     if incident.resolved_at is None and incident.trigger_code == CALL_MISTAKE_REACHING:
-        return "Our own call rule has to change, not a client's script."
+        return "The automatic repairs did not settle it. A rule is proposed for you to accept."
     if incident.state == "escalated" and incident.playbook == OWN_CALL_SERVICE:
         found = wording.own_service_why(waits, facts.note)
         if found is not None:
@@ -573,7 +573,7 @@ def main_action(incident: Incident, facts: Facts, *, waits: str | None) -> Actio
     if incident.playbook == STATUS_POST:
         return Action("close", "Mark as handled")
     if incident.trigger_code == CALL_MISTAKE_REACHING:
-        return Action("open_mistakes", "Open Call mistakes", target=_reaching(incident))
+        return Action("open_mistakes", "Decide it", target=_reaching(incident))
     if incident.playbook == OWN_CALL_SERVICE:
         return _own_service_action(facts.note) if incident.state == "escalated" else None
     if facts.agent_gone:
@@ -722,7 +722,7 @@ async def results(session: AsyncSession, *, days: int, limit: int) -> list[Resul
 
 def _loose_problem(playbook: str, detail: str | None) -> str:
     """A step with no incident: the speech habits it names, else its playbook's title."""
-    kinds = re.search(r"kinds=([a-z_,]+)", detail or "")
+    kinds = re.search(r"\bkinds?=([a-z_,]+)", detail or "")
     if kinds:
         return "; ".join(mistake_words(k) for k in kinds[1].split(",") if k)
     book = PLAYBOOK_BY_KEY.get(playbook)
@@ -800,7 +800,7 @@ async def _check(
         runs=_tally(rows),
         failed=failed,
         line=wording.check_line(
-            runs=_tally(rows),
+            runs=None if key == SPEECH_HABIT_FIX else _tally(rows),
             failed=failed,
             # The speech sweep only queues agents; what it changed is each agent's own step.
             changed=speech_fixes

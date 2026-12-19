@@ -146,8 +146,32 @@ async def _record(**kwargs: Any) -> None:
 # --- the absorbed repair sweeps -------------------------------------------------------
 
 
-def healer_sweep(fn: Callable[..., Awaitable[str]]) -> Callable[..., Awaitable[str]]:
-    """Run a repair sweep as its playbook: skipped under a kill switch, ledgered either way.
+#: How long a quiet sweep's last row stands for its runs since.
+QUIET_FOR: Final = timedelta(hours=23)
+
+
+async def _said_already(playbook: str) -> bool:
+    """Whether the sweep's newest row is a good run inside `QUIET_FOR`."""
+    async with untenanted_session() as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT outcome = 'ok' AND at > now() - make_interval(secs => :s) "
+                    "FROM heal_actions WHERE playbook = :p AND step = 'schedule' "
+                    "ORDER BY at DESC, id DESC LIMIT 1"
+                ),
+                {"p": playbook, "s": int(QUIET_FOR.total_seconds())},
+            )
+        ).first()
+    return row is not None and bool(row[0])
+
+
+def healer_sweep(
+    fn: Callable[..., Awaitable[str]], *, quiet: bool = False
+) -> Callable[..., Awaitable[str]]:
+    """Run a repair sweep as its playbook: skipped under a kill switch, ledgered either way. A
+    `quiet` one only queues work that writes its own rows, so a good run is ledgered once a day
+    and after anything else, not every time.
 
     `functools.wraps` keeps the arq job name, which is the sweep's own."""
     playbook = PLAYBOOK_BY_JOB[fn.__name__]
@@ -173,6 +197,8 @@ def healer_sweep(fn: Callable[..., Awaitable[str]]) -> Callable[..., Awaitable[s
                 detail=ledger.failure(exc),
             )
             raise
+        if quiet and await _said_already(playbook.key):
+            return result
         await _record(
             playbook=playbook.key,
             step="schedule",

@@ -15,7 +15,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from apps.api.agents import call_mistakes, mistake_board, mistake_fixes, mistake_states
+from apps.api.agents import (
+    call_mistakes,
+    mistake_board,
+    mistake_fixes,
+    mistake_states,
+    speech_heal,
+)
 from apps.api.agents.mistake_board import BoardRow, board_state, read_board
 from apps.api.agents.mistake_states import KindRun, kind_run
 from apps.api.core.settings import get_settings
@@ -39,7 +45,7 @@ async def loop_in_use(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
     settings = get_settings()
     monkeypatch.setattr(settings, "engine", "pipecat")
     monkeypatch.setattr(settings, "call_mistake_enough_calls", 5)
-    monkeypatch.setattr(settings, "call_mistake_item_min_calls", 3)
+    monkeypatch.setattr(settings, "speech_heal_max_tries", 1)
     await _forget()
     yield
     await _forget()
@@ -176,13 +182,9 @@ def test_each_state_is_read_from_calls(
 
 
 def test_every_kind_has_somebody_who_fixes_it() -> None:
-    assert {mistake_board.fixed_in(k) for k in call_mistakes.LESSONS} == {
-        "script",
-        "agent",
-        "platform",
-    }
-    assert mistake_board.fixed_in("too_long") == "agent"
-    assert mistake_board.fixed_in("restated") == "platform"
+    assert {mistake_board.fixed_in(k) for k in call_mistakes.LESSONS} == {"script", "agent"}
+    assert mistake_board.fixed_in("too_long") == "script"
+    assert mistake_board.fixed_in("restated") == "agent"
     assert mistake_board.fixed_in("several_actions") == "script"
 
 
@@ -252,7 +254,8 @@ async def test_the_page_reads_the_states_and_a_note_moves_none(loop_in_use: None
     assert (row["state"], row["note"], row["noted_by"]) == ("reaching", "Reworded", "Ops Mistakes")
     assert (row["calls"], row["per_100_calls"], row["clean_calls"]) == (1, 50.0, 1)
     assert row["example"]["call_id"] == str(call_id) and row["example"]["turn_idx"] == 3
-    assert row["fixed_in"] == "platform"
+    assert row["fixed_in"] == "agent"
+    assert row["cases"] == {"testing": 1}
     assert {i["kind"] for i in body["items"]} == set(call_mistakes.LESSONS)
 
 
@@ -332,13 +335,35 @@ async def _items() -> list[tuple[str, str, str | None]]:
         return [(str(r[0]), str(r[1]), r[2]) for r in rows]
 
 
+async def _spend(tenant_id: uuid.UUID, agent_id: uuid.UUID, *, ago: timedelta) -> None:
+    """The one try this file allows of the agent's mistake, refused by its replay."""
+    async with tenant_session(tenant_id) as session:
+        await speech_heal.keep_unproven(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            kind=KIND,
+            rule=speech_heal.Rule("Say a point once.", "ready", "ready:1"),
+            engine="pipecat",
+            because="no_win",
+            proof=None,
+        )
+        await session.execute(
+            text("UPDATE agent_speech_heals SET applied_at = :at, settled_at = :at"),
+            {"at": NOW - ago},
+        )
+
+
 async def test_one_item_per_mistake_however_many_calls_show_it(loop_in_use: None) -> None:
     first, first_agent = await _tenant()
     second, second_agent = await _tenant()
     await _call(first, first_agent, ago=timedelta(hours=9), kinds=[KIND])
     await _call(second, second_agent, ago=timedelta(hours=8), kinds=[KIND])
-    assert await call_mistake_watch.watch_call_mistakes({}) == "opened=0 closed=0"
     newest = await _call(second, second_agent, ago=timedelta(hours=7), kinds=[KIND])
+    # Still the healer's: nobody is asked.
+    assert await call_mistake_watch.watch_call_mistakes({}) == "opened=0 closed=0"
+    await _spend(first, first_agent, ago=timedelta(hours=5))
+    await _spend(second, second_agent, ago=timedelta(hours=5))
     assert await call_mistake_watch.watch_call_mistakes({}) == "opened=1 closed=0"
     await _call(first, first_agent, ago=timedelta(hours=6), kinds=[KIND])
     assert await call_mistake_watch.watch_call_mistakes({}) == "opened=0 closed=0"
@@ -364,7 +389,8 @@ async def test_one_item_per_mistake_however_many_calls_show_it(loop_in_use: None
                 {"k": key},
             )
         ).scalar_one()
-    assert f"kind={KIND} calls=3 of 3" in detail and str(newest) in detail
+    assert f"kind={KIND} calls=3 agents=2" in detail and str(newest) in detail
+    assert "ready:1:no_win" in detail
 
     # Gone on one client only: the item stays. Gone on both: it closes by itself.
     for n in range(5):
@@ -382,6 +408,7 @@ async def test_an_item_a_person_closed_opens_again_only_for_newer_calls(
     tenant_id, agent_id = await _tenant()
     for hours in (9, 8, 7):
         await _call(tenant_id, agent_id, ago=timedelta(hours=hours), kinds=[KIND])
+    await _spend(tenant_id, agent_id, ago=timedelta(hours=6, minutes=30))
     await call_mistake_watch.watch_call_mistakes({})
     async with untenanted_session() as session:
         await session.execute(
@@ -429,12 +456,12 @@ async def test_the_owner_reads_the_calls_too(loop_in_use: None) -> None:
     await _call(tenant_id, agent_id, ago=timedelta(days=8), kinds=[KIND], handle="")
     assert await state() == ("earlier", 2, 0)
     await _call(tenant_id, agent_id, ago=timedelta(hours=20), kinds=[KIND])
-    assert await state() == ("fixing", 1, 0)
+    assert await state() == ("agent_testing", 1, 0)
     for n in range(5):
         await _call(tenant_id, agent_id, ago=timedelta(hours=10 - n))
     assert await state() == ("fixed", 1, 5)
     await _call(tenant_id, agent_id, ago=timedelta(hours=1), kinds=[KIND])
-    assert await state() == ("back", 2, 0)
+    assert await state() == ("agent_testing", 2, 0)
 
 
 async def test_our_team_is_not_at_work_on_what_only_old_calls_showed(

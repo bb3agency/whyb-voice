@@ -45,6 +45,7 @@ from whyb_shared.events import (
 )
 from whyb_shared.extraction import GoalVerdict, NextStepBy, OutcomeTag
 
+from apps.api.agents.call_mistakes import MistakeStatus
 from apps.api.agents.trial_panel import TrialPanelOut
 from apps.api.core.schemas import Strict
 
@@ -232,10 +233,13 @@ class CallMistakeOut(Strict):
     #: What has been done about it since: `repaired`, the line or campaign's script was
     #: repaired of what caused it after this call; `repairing`, Pip is repairing that script
     #: now; `in_script`, a line of that script still causes it, so the owner can have it
-    #: fixed there (`script_heal.still_in_script`); `told`, no line of the script causes it,
-    #: so our team has it as a rule of how the agent speaks; `agent_repaired`, a speech habit
-    #: the agent's own call rules have covered since this call (D-1089, `agents/speech_heal`).
-    fix: Literal["repaired", "repairing", "in_script", "told", "agent_repaired"]
+    #: fixed there (`script_heal.still_in_script`); `agent_repaired`, a rule in the agent's own
+    #: call rules is against it; `testing`, one is being proved on a replay; `unseen`, the replay
+    #: could not make it happen again; `gone`, enough calls since did not show it; `earlier`, only
+    #: calls before the engine in use did; `owner_question`, the caller asked what only the owner
+    #: can answer; `needs_pip`, a repair waits for the owner to turn Pip on; `with_team`, the
+    #: healer's tries are used up (`call_mistakes.mistake_statuses`).
+    fix: MistakeStatus
 
 
 class CallFixScriptOut(Strict):

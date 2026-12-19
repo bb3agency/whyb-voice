@@ -2387,45 +2387,90 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     "speech_heal_min_calls": _m(
         "healer",
         "speech-habits",
-        "Calls a habit shows on before it is fixed",
-        "Calls a habit must show on before it is fixed.",
-        details="A speech habit seen on this many of an agent's calls is written into its call "
-        "rules. Counted since the agent's last block went in. Habits: the same opening or ending "
-        "words, a line said twice, textbook words, words in brackets, a greeting mid-call, long "
-        "turns.",
+        "Calls a mistake shows on before it is repaired",
+        "Calls a mistake must show on before the healer repairs it.",
+        details="One repairs it from the first call that shows it.",
     ),
     "speech_heal_watch_calls": _m(
         "healer",
         "speech-habits",
-        "Calls watched after a block goes in",
-        "After this many of the agent's next calls, the block is kept or put back.",
+        "Calls watched after a rule goes in",
+        "After this many of the agent's next calls, the rule is kept or taken out.",
     ),
     "speech_heal_fixed_max_calls": _m(
         "healer",
         "speech-habits",
-        "Calls a fixed habit may still show on",
-        "Calls a fixed habit may still show on.",
-        details="Counted over watched calls. Above this, it goes to our team.",
+        "Calls a repaired mistake may still show on",
+        "Calls a repaired mistake may still show on.",
+        details="Counted over the watched calls. Above this the rule comes out and a different "
+        "one is tried.",
     ),
     "speech_heal_worse_per_100_calls": _m(
         "healer",
         "speech-habits",
-        "Rise in other mistakes that puts a block back",
-        "Rise in other mistakes that undoes a block.",
-        details="Per 100 calls. If the agent's other mistakes rise by more, the block is put back.",
+        "Rise in other mistakes that takes a rule out",
+        "Rise in other mistakes, per 100 calls, that takes a rule out.",
     ),
     "speech_heal_block_max_chars": _m(
         "healer",
         "speech-habits",
-        "Longest speech-habit block",
-        "The block is cut to this many characters, keeping each habit's most-used words.",
-        details="It is read on every turn of every call, after WHYB Voice's call rules.",
+        "Longest an agent's rules may be together",
+        "An agent's repair rules together never pass this many characters.",
+        details="They are read on every turn of every call. A new rule that does not fit takes "
+        "the place of the oldest one that held.",
     ),
     "speech_heal_calls_read": _m(
         "healer",
         "speech-habits",
         "Calls read for an agent's habits",
         "The agent's newest calls read for the words it keeps using.",
+    ),
+    "speech_heal_max_tries": _m(
+        "healer",
+        "speech-habits",
+        "Repairs tried before a person is asked",
+        "Different repairs tried for one mistake of one agent before you are asked.",
+    ),
+    "speech_heal_replay_moments": _m(
+        "healer",
+        "speech-habits",
+        "Moments a repair is replayed on",
+        "Calls that showed the mistake and are replayed before a repair goes in.",
+    ),
+    "speech_heal_replays": _m(
+        "healer",
+        "speech-habits",
+        "Replays of each moment",
+        "How many times each moment is answered with the present rules and with the repaired ones.",
+        details="More replays prove more and cost more.",
+    ),
+    "speech_heal_chance_percent": _m(
+        "healer",
+        "speech-habits",
+        "Chance a proven repair may be luck",
+        "A repair goes in only when luck explains the replay this rarely.",
+    ),
+    "speech_heal_platform_agents": _m(
+        "healer",
+        "speech-habits",
+        "Agents that make a mistake ours to fix",
+        "A mistake on this many agents is taken as a fault of our own rules.",
+        details="You get one item with the rule that worked, to accept for every agent.",
+    ),
+    "speech_heal_client_daily_inr": _m(
+        "healer",
+        "speech-habits",
+        "Most replays may cost for one client a day",
+        "Most that replays may cost us for one client in one day.",
+        details="Our cost, never charged to the client. At 0 no replays run, so no new rule "
+        "goes in.",
+    ),
+    "speech_heal_platform_daily_inr": _m(
+        "healer",
+        "speech-habits",
+        "Most replays may cost for all clients a day",
+        "Most that replays may cost us for all clients in one day.",
+        details="The day is an IST day.",
     ),
     "call_mistake_enough_calls": _m(
         "healer",
@@ -2434,14 +2479,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Calls in a row that must not show a mistake before it counts as gone.",
         details="Checked calls on the voice engine in use, for each client that had it. Fewer "
         "than this and the Call mistakes page says it cannot judge yet.",
-    ),
-    "call_mistake_item_min_calls": _m(
-        "healer",
-        "script-fixes",
-        "Calls that open a healer item",
-        "Calls that still show a mistake before our team gets a healer item.",
-        details="One item per kind of mistake, across every client. It closes by itself once "
-        "enough calls do not show it.",
     ),
     "call_mistakes_shown": _m(
         "healer",
@@ -3003,8 +3040,14 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "speech_heal_block_max_chars": ControlHint(unit="characters", help="200 to 1,500."),
     "caller_memory_calls_recalled": ControlHint(unit="calls", help="1 to 10."),
     "speech_heal_calls_read": ControlHint(unit="calls", help="2 to 100."),
+    "speech_heal_max_tries": ControlHint(unit="repairs", help="1 to 10."),
+    "speech_heal_replay_moments": ControlHint(unit="moments", help="1 to 10."),
+    "speech_heal_replays": ControlHint(unit="replays", help="3 to 20."),
+    "speech_heal_chance_percent": ControlHint(unit="percent", help="1 to 30."),
+    "speech_heal_platform_agents": ControlHint(unit="agents", help="2 to 100."),
+    "speech_heal_client_daily_inr": ControlHint(unit="per day", help="0 to 10,000."),
+    "speech_heal_platform_daily_inr": ControlHint(unit="per day", help="0 to 1,00,000."),
     "call_mistake_enough_calls": ControlHint(unit="calls", help="1 to 1,000."),
-    "call_mistake_item_min_calls": ControlHint(unit="calls", help="1 to 100."),
     "call_mistakes_shown": ControlHint(unit="mistakes", help="1 to 10."),
     "campaign_script_repair_rounds": ControlHint(unit="rounds"),
     "script_outline_repair_rounds": ControlHint(unit="rounds", help="1 to 5."),

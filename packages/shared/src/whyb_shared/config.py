@@ -1836,30 +1836,42 @@ class Settings(BaseSettings):
     call_mistake_fix_wait_minutes: int = Field(default=30, ge=1, le=1440)
     # Looks a fix may wait through, for a script only a person may change, before one is asked.
     call_mistake_fix_max_waits: int = Field(default=48, ge=1, le=1000)
-    # Fixing an agent's speech habits in its call rules (D-1089, playbook `speech_habit_fix`).
-    # Each is read on every run of the hourly sweep and of each agent's step.
-    # Calls a habit must show on, since the agent's block in force went in, before the
-    # agent's block is written again with it.
-    speech_heal_min_calls: int = Field(default=2, ge=1, le=50)
-    # Calls after a block goes in that decide whether it held.
+    # Repairing a call mistake by a rule in the agent's own call rules (D-1089, D-1156, playbook
+    # `speech_habit_fix`). Each is read on every run of the hourly sweep and of each agent's step.
+    # Calls a mistake must show on before it is repaired. 1: from the first sighting.
+    speech_heal_min_calls: int = Field(default=1, ge=1, le=50)
+    # Calls after a rule goes in that decide whether it held.
     speech_heal_watch_calls: int = Field(default=8, ge=2, le=100)
-    # Of those calls, the most that may still show a habit for it to count as fixed.
+    # Of those calls, the most that may still show the mistake for it to count as fixed.
     speech_heal_fixed_max_calls: int = Field(default=1, ge=0, le=50)
-    # How far the agent's other mistakes may rise, per 100 calls, before the block is put
-    # back as making the agent worse.
+    # How far the agent's other mistakes may rise, per 100 calls, before its newest rule is taken
+    # out as making the agent worse.
     speech_heal_worse_per_100_calls: int = Field(default=50, ge=0, le=1000)
-    # The longest block, in characters. Every character is in the prompt of every reply.
-    speech_heal_block_max_chars: int = Field(default=600, ge=200, le=1500)
-    # The agent's newest calls read for the words of its habits.
+    # The longest the agent's rules may be together. Each character is in the prompt of every
+    # reply.
+    speech_heal_block_max_chars: int = Field(default=900, ge=200, le=1500)
+    # The agent's newest calls read for the words it keeps using.
     speech_heal_calls_read: int = Field(default=20, ge=2, le=100)
+    # Different repairs tried for one mistake of one agent before a person is asked.
+    speech_heal_max_tries: int = Field(default=3, ge=1, le=10)
+    # The moments a mistake happened at that a repair is replayed on, newest calls first, and how
+    # many times each is replayed with the present rules and with the repaired ones.
+    speech_heal_replay_moments: int = Field(default=3, ge=1, le=10)
+    speech_heal_replays: int = Field(default=5, ge=3, le=20)
+    # How likely the replay's difference may be chance, in percent, for a repair to count as a win.
+    speech_heal_chance_percent: int = Field(default=10, ge=1, le=30)
+    # Agents that must make one mistake before its cause is taken as the platform's own rules.
+    speech_heal_platform_agents: int = Field(default=3, ge=2, le=100)
+    # What replays may cost us in one IST day, in rupees: for one client, and for all together.
+    # 0 stops replays, and with them every new repair of this kind.
+    speech_heal_client_daily_inr: Decimal = Field(default=Decimal("50"), ge=0, le=10_000)
+    speech_heal_platform_daily_inr: Decimal = Field(default=Decimal("300"), ge=0, le=100_000)
     # Mistakes a client's call page and an agent's "Mistakes on real calls" list show before
     # "Show all": the ones most worth the owner's attention (`call_mistakes.call_rank`).
     call_mistakes_shown: int = Field(default=3, ge=1, le=10)
     # Checked calls without a mistake, on the voice engine in use, before it counts as gone:
     # what every state on the Call mistakes board is worked out from.
     call_mistake_enough_calls: int = Field(default=20, ge=1, le=1000)
-    # Calls that still show a mistake before the healer opens its one item for our team.
-    call_mistake_item_min_calls: int = Field(default=3, ge=1, le=100)
     # Repairs Pip may ask for when a campaign script it writes breaks a rule, before it gives
     # up; a whole script is too long for the standby, so these are the only tries it has.
     campaign_script_repair_rounds: int = Field(default=2, ge=1, le=5)

@@ -489,9 +489,9 @@ TENANT_TABLES = [
     # kinds, version numbers and times. FORCE-RLS'd; NOT append-only, a fix moves through
     # its states on one row and its steps are in `heal_actions`.
     "agent_mistake_fixes",
-    # The healer's speech-habit blocks in one agent's call rules (D-1089): the agent's own
-    # redacted words said on two or more calls, no lead's name. FORCE-RLS'd; NOT
-    # append-only, a block moves watching -> fixed / rolled_back on one row.
+    # The healer's tries at repairing one agent's call mistakes by a rule in its call rules
+    # (D-1089, D-1156): our rules, or the agent's own redacted words said on two or more calls,
+    # no lead's name. FORCE-RLS'd; NOT append-only, a try moves through its states on one row.
     "agent_speech_heals",
     # What the in-app copilot remembers, per tenant AND per user (migration d4a9c17e6b02).
     # Tenant data of a shape nothing else here holds: prose a client's own STAFF typed about
@@ -892,6 +892,13 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "scores and preference for it: integers, a letter, an admin id and a timestamp. No "
         "tenant data, PII or credential, so no tenant_id. Reachable only behind "
         "`ops:manage`; every rating is audited."
+    ),
+    "platform_call_rules": (
+        "platform-scoped, admin realm only (D-1156). A rule an operator accepted into every "
+        "client's agents because several of them make the same call mistake: a kind name, one "
+        "English sentence of ours that names no business, the replay counts behind it, an admin "
+        "id and times. It is part of the platform's own call rules, so there is no tenant whose "
+        "row this could be. Written only behind `ops:manage` with a step-up, every row audited."
     ),
     "platform_mistake_fixes": (
         "platform-scoped, admin realm only (D-949). An operator's note of what was changed "

@@ -153,7 +153,7 @@ async def test_a_real_call_is_checked_and_the_owner_sees_what_went_wrong(
     labels = {m["kind"]: m["label"] for m in detail["mistakes"]}
     assert labels["said_again"] == call_mistakes.LESSONS["said_again"].label
     # On no line or campaign, so no script was repaired: our team has each one.
-    assert {m["fix"] for m in detail["mistakes"]} == {"told"}
+    assert {m["fix"] for m in detail["mistakes"]} == {"repairing"}
     assert listed.status_code == 200, listed.text
     body = listed.json()
     assert body["window_days"] == call_mistakes.WINDOW_DAYS

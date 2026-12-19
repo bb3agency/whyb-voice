@@ -9,10 +9,10 @@ WHAT MAY BE QUOTED, and why each limit is there:
 
 * Redacted text only (`transcript_turns.text_redacted`, hard rule 5), and any phrase still
   holding a redaction mark is dropped, so a number never reaches the block.
-* A phrase is kept only when the agent said it on `MIN_CALLS` different calls, and never
-  when it holds the name on any of those calls' leads or list rows: the block is the
-  agent's habit, never one caller's details, which is what keeps it outside a contact's
-  erasure.
+* A phrase is kept only when the agent said it on `MIN_CALLS` different calls (a textbook
+  word on one: it is a word of our own list, not the call's), and never when it holds the
+  name on any of those calls' leads or list rows: the rule is the agent's habit, never one
+  caller's details, which is what keeps it outside a contact's erasure.
 * A phrase that speaks of AI or of recording is never kept (`opening_notices.says_ai`,
   `denies_ai`, `says_recorded`): "say this at most once a call" must never reach the
   truthful answers or the notices (hard rule 5).
@@ -37,6 +37,7 @@ from whyb_shared.spoken_guard import opens_with_greeting, without_greeting
 
 from apps.api.agents import turn_checks
 from apps.api.agents.call_mistakes import LESSONS, StoredTurn, agent_replies
+from apps.api.agents.mistake_states import live_handles
 from apps.api.agents.script_lint import line_ending
 from apps.api.agents.speech_heal import ITEM_MAX_CHARS, Habits, Phrase, Swap
 from apps.workers.redaction import MASK, PHONE_MASK
@@ -118,8 +119,8 @@ def _greeting(reply: str) -> str | None:
 def habits_in(calls: Sequence[CallTurns], *, language: str, kinds: Collection[str]) -> Habits:
     """The words of each habit in `kinds` the agent showed across `calls`. A reaction or an
     ending counts once it opened or ended `turn_checks.STOCK_OPENER_REPLIES` replies in all;
-    a line once it was said again on one call and said on `MIN_CALLS`; a word, a bracket or a
-    greeting once it was said on `MIN_CALLS`."""
+    a line once it was said again on one call and said on `MIN_CALLS`; a bracket or a
+    greeting once it was said on `MIN_CALLS`; a textbook word once."""
     openers: dict[str, _Seen] = {}
     closers: dict[str, _Seen] = {}
     lines: dict[str, _Seen] = {}
@@ -163,7 +164,8 @@ def habits_in(calls: Sequence[CallTurns], *, language: str, kinds: Collection[st
     swaps = [
         Swap(formal, spoken, len(on))
         for (formal, spoken), on in words.items()
-        if len(on) >= MIN_CALLS and _quotable(formal, names)
+        # One call is enough: both words come from our own spoken-style list, not the call.
+        if _quotable(formal, names)
     ]
     return Habits(
         openers=kept(openers, least=stock),
@@ -180,7 +182,6 @@ def habits_in(calls: Sequence[CallTurns], *, language: str, kinds: Collection[st
         words=tuple(sorted(swaps, key=lambda s: (-s.count, s.formal))),
         brackets=kept(brackets),
         greetings=kept(greetings),
-        too_long="too_long" in kinds,
     )
 
 
@@ -192,8 +193,9 @@ _HAS_TURNS: Final = "EXISTS (SELECT 1 FROM transcript_turns t WHERE t.call_id = 
 async def recent_calls(
     session: AsyncSession, agent_id: UUID, *, since: datetime, limit: int
 ) -> list[CallTurns]:
-    """The agent's newest `limit` calls with a transcript since `since`, redacted, with the
-    names on each call's lead and list row (to leave out of the block, never shown)."""
+    """The agent's newest `limit` calls on the engine in use with a transcript since `since`,
+    redacted, with the names on each call's lead and list row (to leave out of the rule, never
+    shown)."""
     calls = (
         await session.execute(
             text(
@@ -202,10 +204,11 @@ async def recent_calls(
                 "(SELECT cc.name FROM campaign_contacts cc WHERE cc.campaign_id = c.campaign_id "
                 "AND cc.phone_e164 = CASE WHEN c.direction = 'outbound' THEN c.to_e164 "
                 "ELSE c.from_e164 END AND cc.name IS NOT NULL LIMIT 1) "
-                f"FROM calls c WHERE c.agent_id = :a AND c.started_at >= :since AND {_HAS_TURNS} "
+                "FROM calls c WHERE c.agent_id = :a AND c.started_at >= :since "
+                f"AND c.engine_call_id ~ :handles AND {_HAS_TURNS} "
                 "ORDER BY c.started_at DESC, c.id DESC LIMIT :n"
             ),
-            {"a": agent_id, "since": since, "n": limit},
+            {"a": agent_id, "since": since, "n": limit, "handles": live_handles()},
         )
     ).all()
     if not calls:
@@ -237,20 +240,6 @@ async def recent_calls(
     return out
 
 
-async def kind_calls_since(
-    session: AsyncSession, agent_id: UUID, *, since: datetime, kinds: Iterable[str]
-) -> dict[str, int]:
-    """Calls of the agent that started after `since` showing each of `kinds`."""
-    rows = await session.execute(
-        text(
-            "SELECT kind, count(DISTINCT call_id) FROM call_mistakes WHERE agent_id = :a "
-            "AND call_started_at > :since AND kind = ANY(:k) GROUP BY kind"
-        ),
-        {"a": agent_id, "since": since, "k": sorted(set(kinds))},
-    )
-    return {str(kind): int(n) for kind, n in rows}
-
-
 async def call_kinds(
     session: AsyncSession,
     agent_id: UUID,
@@ -260,8 +249,8 @@ async def call_kinds(
     limit: int,
     newest_first: bool,
 ) -> list[list[str]]:
-    """The mistake kinds each checked call of the agent showed, for calls that started after
-    `after` (and not after `before`): the first `limit` of them, or the newest. A call is
+    """The mistake kinds each checked call of the agent on the engine in use showed, for calls
+    after `after` (and not after `before`): the first `limit` of them, or the newest. A call is
     checked once it has a transcript, as `call_mistakes` counts clean calls."""
     order = "c.started_at DESC, c.id DESC" if newest_first else "c.started_at, c.id"
     rows = (
@@ -269,12 +258,18 @@ async def call_kinds(
             text(
                 "SELECT c.id, COALESCE(array_agg(m.kind) FILTER (WHERE m.kind IS NOT NULL), "
                 "'{}') FROM calls c LEFT JOIN call_mistakes m ON m.call_id = c.id "
-                "WHERE c.agent_id = :a AND c.started_at > :after "
+                "WHERE c.agent_id = :a AND c.started_at > :after AND c.engine_call_id ~ :handles "
                 "AND (CAST(:before AS timestamptz) IS NULL "
                 "OR c.started_at <= CAST(:before AS timestamptz)) "
                 f"AND {_HAS_TURNS} GROUP BY c.id, c.started_at ORDER BY {order} LIMIT :n"
             ),
-            {"a": agent_id, "after": after, "before": before, "n": limit},
+            {
+                "a": agent_id,
+                "after": after,
+                "before": before,
+                "n": limit,
+                "handles": live_handles(),
+            },
         )
     ).all()
     return [[str(k) for k in kinds if k in LESSONS] for _id, kinds in rows]
@@ -285,6 +280,5 @@ __all__ = [
     "CallTurns",
     "call_kinds",
     "habits_in",
-    "kind_calls_since",
     "recent_calls",
 ]

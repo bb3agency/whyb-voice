@@ -542,8 +542,8 @@ FUNCTIONS: list[Any] = [
         # Stored gaps and call mistakes read again after a check was narrowed (D-970),
         # from the outbox (migration a7d3e9c1f570, and again f5a9c3e1d7b2 for L5-05).
         recheck_call_quality,
-        # One agent's step of the speech-habit fix (D-1089), from the outbox, queued per
-        # agent and hour by the `heal_speech_habits` sweep.
+        # One agent's step of the call-mistake repair (D-1156), from the outbox, queued per
+        # agent and hour by the `heal_speech_habits` sweep and by a script fix that hands on.
         heal_agent_speech,
         # Notes from outbound calls filed under the person called, not the business's own
         # number (L5-02), from the outbox (migration f5a9c3e1d7b2).
@@ -1816,25 +1816,28 @@ CRON_JOBS = [
         second={45},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # D-1089. Hourly: one step of the speech-habit fix queued for each agent with a block
-    # being watched or a habit on enough calls (`workers/speech_heal`), run as the playbook
-    # `speech_habit_fix` so its kill switch reaches it. Retrying is safe: each agent's step
-    # is queued once per IST hour (`enqueue_outbox_once`).
+    # D-1089, D-1156. Hourly: one step of the call-mistake repair queued for each agent with a
+    # rule in force or a mistake on its calls (`workers/speech_heal`), run as the playbook
+    # `speech_habit_fix` so its kill switch reaches it. Quiet: each agent's step writes its own
+    # ledger rows. Retrying is safe: a step is queued once per IST hour (`enqueue_outbox_once`).
     _cron(
-        traced_job(healer_sweep(heal_speech_habits)),
+        traced_job(healer_sweep(heal_speech_habits, quiet=True)),
         walk=bounded(
-            "one admin read (`call_mistake_scan`, `agent_speech_heal_scan`, in-database "
+            "one admin read (`checked_call_scan`, `agent_speech_heal_scan`, in-database "
             "loops), then one tenant_session per due agent, at most `AGENTS_PER_TICK`"
         ),
         minute={27},
         second={15},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # Hourly: one healer item per call mistake that still reaches callers, closed once enough
-    # calls do not show it (`workers/call_mistake_watch`).
+    # Hourly: one healer item per call mistake a person has to decide about, closed once there is
+    # nothing left to decide (`workers/call_mistake_watch`).
     _cron(
         traced_job(watch_call_mistakes),
-        walk=bounded("one admin read of the mistakes board (in-database loops), one write"),
+        walk=bounded(
+            "one admin read of the repair cases (in-database loops), one short tenant_session "
+            "per account whose calls showed a mistake, one write"
+        ),
         minute={CALL_MISTAKE_WATCH_MINUTE},
         second={15},
         max_tries=WORKER_MAX_TRIES,

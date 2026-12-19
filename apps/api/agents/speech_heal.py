@@ -1,37 +1,32 @@
-"""The healer's fix of an agent's speech habits on real calls (D-1089).
+"""Repairs of an agent's call mistakes in its own call rules (D-1089, D-1156).
 
-Some mistakes on real calls are how the agent talks, not a line of any script: the same
-reaction opening reply after reply, the same tag ending them, a line said twice, a
-textbook word, a word in brackets read out, a greeting in the middle of the call, turns
-that run long (`HABIT_KINDS`). The script healer (`agents/mistake_fixes`) finds no line
-to repair for them, so before this they sat with our team as "Our team is fixing this".
+Most mistakes on real calls are how the agent talks, not a line of any script. The repair is one
+rule against one mistake, and this module owns the rules of one agent: what each says, which are
+in force, how each is judged, and whose turn it is when one does not help.
 
-This module is the agent-side fix. `agents/speech_habits` reads the agent's own recent
-calls for the concrete words of each habit; `compose_block` turns them into one short
-block of rules ("Never start a reply with ..."), which the agent's call rules carry last
-(`whyb_shared.engine.call_instructions`, `AgentConfig.speech_habits`), where the engine
-reads it after everything else on a call. Then the next calls are watched
-(`verdict`): the habits gone, it stays; still there, or the agent's other mistakes up, the
-block before it is put back and the kind goes to our team. Each block is a row of
-`agent_speech_heals`, so the history is the rollback: the block in force is the newest
-row that is watching or fixed (`live_block`).
+A row of `agent_speech_heals` is one TRY: one rule against one mistake. It goes in only after a
+replay showed that it helps (`workers/repair_replay`); one the replay did not favour is kept as
+`unproven`, so the next try is a different rule and a person can read what was tried. The rules in
+force are the rows watching or fixed, so taking one out is settling its row, and one mistake's
+rule never decides another's. Together they stay inside `speech_heal_block_max_chars`: a new one
+that does not fit takes the place of the oldest that held (`room_for`).
 
-The block is deterministic text built from the agent's own words, never a model's reading
-of its calls, so the self-reinforcing loop `call_mistakes` warns about cannot start here.
-It never touches the script, the opening line, the notices or the truthful-answer and
-confidentiality blocks: it lives only in the call rules, and a phrase that speaks of AI or
-recording is never put in it (`agents/speech_habits`).
+The rules are read last in the agent's call rules (`whyb_shared.engine.call_instructions`,
+`AgentConfig.speech_habits`), after everything else on a call. They come from
+`repair_rules.json`, from the concrete words the agent keeps using (`agents/speech_habits`), from
+the model when those are spent, or from a person. None may speak of the opening, the notices, AI,
+recording, do-not-call, a price or the instructions (`repair_map.rule_allowed`).
 
-The loop itself runs as the healer playbook `speech_habit_fix` (`workers/speech_heal`).
+The loop runs as the healer playbook `speech_habit_fix` (`workers/speech_heal`).
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any, Final
+from typing import Any, Final, Literal, Protocol
 from uuid import UUID
 
 from sqlalchemy import text
@@ -39,7 +34,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.spoken_guard import textbook_note
 
 from apps.api.agents.live_apply import queue_live_apply
-from apps.api.agents.models import SpeechHealEnding, SpeechHealState
+from apps.api.agents.models import SpeechHealEnding, SpeechHealSource, SpeechHealState
+from apps.api.agents.repair_map import ready_rules
 from apps.api.db.base import uuid7
 from apps.api.healer.playbooks import SPEECH_HABIT_FIX
 
@@ -48,7 +44,8 @@ PLAYBOOK: Final = SPEECH_HABIT_FIX
 #: The reason a heal's republish carries on `live_apply_runs`.
 LIVE_APPLY_REASON: Final = "speech_habits"
 
-#: The kinds this loop fixes in the agent. Each maps to the block's part that names it.
+#: The kinds whose first rule names the agent's own words: the opener it keeps using, the line it
+#: said twice.
 HABIT_KINDS: Final = frozenset(
     {
         "same_opening",
@@ -58,12 +55,8 @@ HABIT_KINDS: Final = frozenset(
         "formal_words",
         "brackets",
         "opened_again",
-        "too_long",
     }
 )
-
-HealState = SpeechHealState
-HealEnding = SpeechHealEnding
 
 #: The longest single phrase the block quotes: a habit is a few words or one sentence, and a
 #: longer quote would spend the budget on one item.
@@ -94,39 +87,6 @@ class Habits:
     words: tuple[Swap, ...] = ()
     brackets: tuple[Phrase, ...] = ()
     greetings: tuple[Phrase, ...] = ()
-    too_long: bool = False
-
-    def kinds(self) -> frozenset[str]:
-        """The kinds this block has words for."""
-        found: set[str] = set()
-        if self.openers:
-            found.add("same_opening")
-        if self.closers:
-            found.add("same_closing")
-        if self.lines:
-            found |= {"said_again", "asked_again"}
-        if self.words:
-            found.add("formal_words")
-        if self.brackets:
-            found.add("brackets")
-        if self.greetings:
-            found.add("opened_again")
-        if self.too_long:
-            found.add("too_long")
-        return frozenset(found)
-
-    def merged(self, older: Habits) -> Habits:
-        """These habits with an older block's kept, so a new block never drops a habit the
-        one before it had fixed. A phrase in both keeps the higher count."""
-        return Habits(
-            openers=_merge(self.openers, older.openers),
-            closers=_merge(self.closers, older.closers),
-            lines=_merge(self.lines, older.lines),
-            words=_merge_swaps(self.words, older.words),
-            brackets=_merge(self.brackets, older.brackets),
-            greetings=_merge(self.greetings, older.greetings),
-            too_long=self.too_long or older.too_long,
-        )
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -136,7 +96,6 @@ class Habits:
             "words": [[s.formal, s.spoken, s.count] for s in self.words],
             "brackets": [[p.text, p.count] for p in self.brackets],
             "greetings": [[p.text, p.count] for p in self.greetings],
-            "too_long": self.too_long,
         }
 
     @classmethod
@@ -154,45 +113,25 @@ class Habits:
             words=tuple(Swap(str(f), str(s), int(n)) for f, s, n in raw.get("words") or ()),
             brackets=phrases("brackets"),
             greetings=phrases("greetings"),
-            too_long=bool(raw.get("too_long")),
         )
 
 
-def _ranked[T: (Phrase, Swap)](items: Iterable[T]) -> tuple[T, ...]:
-    return tuple(sorted(items, key=lambda p: (-p.count, str(p))))
+# --- the rules ---------------------------------------------------------------------------
 
-
-def _merge(new: Sequence[Phrase], old: Sequence[Phrase]) -> tuple[Phrase, ...]:
-    by: dict[str, Phrase] = {}
-    for p in (*old, *new):
-        key = p.text.casefold()
-        if key not in by or p.count > by[key].count:
-            by[key] = p
-    return _ranked(by.values())
-
-
-def _merge_swaps(new: Sequence[Swap], old: Sequence[Swap]) -> tuple[Swap, ...]:
-    by: dict[str, Swap] = {}
-    for s in (*old, *new):
-        key = s.formal.casefold()
-        if key not in by or s.count > by[key].count:
-            by[key] = s
-    return _ranked(by.values())
-
-
-# --- the block ---------------------------------------------------------------------------
-
-#: The block's sentences. English like every platform rule; the quoted words are the
-#: agent's own, in whatever language it spoke them. Rules, not reasons: the engine reads the
-#: call rules on every turn, so every word costs on every turn.
-BLOCK_LEAD: Final = "Habits from your own calls, to stop:"
+#: What the agent's rules open with. English like every platform rule; the engine reads them on
+#: every turn, so every word costs on every turn.
+BLOCK_LEAD: Final = "Learned from your own calls:"
+#: The block's old opening, on rows from before D-1156.
+OLD_LEAD: Final = "Habits from your own calls, to stop:"
 _OPENERS: Final = "Never start a reply with {items}."
 _CLOSERS: Final = "Never end a reply with {items}."
 _LINES: Final = "Say each of these at most once a call: {items}."
 _WORDS: Final = "Never use {items}."
 _BRACKETS: Final = "Never say anything in brackets, as you did with {items}."
 _GREETINGS: Final = "Greet only in your first turn, never again with {items}."
-_TOO_LONG: Final = "Keep every reply to one or two short sentences."
+
+#: The longest rule built from the agent's own words: it may quote several.
+WORDS_RULE_MAX_CHARS: Final = 260
 
 
 def _quoted(items: Sequence[Phrase]) -> str:
@@ -214,37 +153,53 @@ def _sentences(h: Habits) -> list[str]:
         parts.append(_BRACKETS.format(items=_quoted(h.brackets)))
     if h.greetings:
         parts.append(_GREETINGS.format(items=_quoted(h.greetings)))
-    if h.too_long:
-        parts.append(_TOO_LONG)
     return parts
-
-
-def render(h: Habits) -> str:
-    """The block for `h`, or '' when it holds nothing."""
-    parts = _sentences(h)
-    return " ".join([BLOCK_LEAD, *parts]) if parts else ""
 
 
 _LISTS: Final = ("openers", "closers", "lines", "words", "brackets", "greetings")
 
 
-def compose_block(habits: Habits, max_chars: int) -> tuple[str, Habits]:
-    """The block for `habits` within `max_chars`, and the habits it kept. Over budget, the
-    least-used phrase of the longest list goes first, so every habit keeps its most-used
-    words for as long as anything fits; the long-turns rule, which has no words, goes last."""
+def words_rule(habits: Habits, max_chars: int = WORDS_RULE_MAX_CHARS) -> tuple[str, Habits]:
+    """The rule naming the words of `habits` within `max_chars`, and the words it kept: over
+    budget, the least-used of the longest list goes first. '' when there are none to name."""
     kept = habits
     while True:
-        block = render(kept)
-        if len(block) <= max_chars:
-            return block, kept
+        rule = " ".join(_sentences(kept))
+        if len(rule) <= max_chars:
+            return rule, kept
         longest = max(_LISTS, key=lambda name: (len(getattr(kept, name)), -_LISTS.index(name)))
-        items = getattr(kept, longest)
-        if items:
-            kept = replace(kept, **{longest: items[:-1]})
-        elif kept.too_long:
-            kept = replace(kept, too_long=False)
-        else:
-            return "", Habits()
+        kept = replace(kept, **{longest: getattr(kept, longest)[:-1]})
+
+
+def compose(rules: Iterable[str]) -> str:
+    """The agent's rules as its calls carry them, each said once; '' for none."""
+    said = list(dict.fromkeys(rule.strip() for rule in rules if rule.strip()))
+    return " ".join([BLOCK_LEAD, *said]) if said else ""
+
+
+@dataclass(frozen=True, slots=True)
+class Rule:
+    """One rule a try may put in: its words, where they come from, and which of its source."""
+
+    text: str
+    source: SpeechHealSource
+    key: str
+    habits: Habits = field(default_factory=Habits)
+
+
+def rules_to_try(
+    kind: str, tries: Sequence[Heal], *, words: Habits | None, in_force: str
+) -> list[Rule]:
+    """The rules against `kind` not among its `tries` (`counted`), best first: the agent's own
+    words, then the ready ones. One it already carries is no change, so it is left out."""
+    used = {h.rule_key for h in tries}
+    found: list[Rule] = []
+    if words is not None:
+        rule, kept = words_rule(words)
+        if rule:
+            found.append(Rule(rule, "words", "words", kept))
+    found += [Rule(r, "ready", f"ready:{n}") for n, r in enumerate(ready_rules(kind), 1)]
+    return [r for r in found if r.key not in used and r.text not in in_force]
 
 
 # --- the watch ---------------------------------------------------------------------------
@@ -252,13 +207,12 @@ def compose_block(habits: Habits, max_chars: int) -> tuple[str, Habits]:
 
 @dataclass(frozen=True, slots=True)
 class Tally:
-    """Checked calls of one agent and what they showed: before a block (its baseline) or
-    after it (its watch)."""
+    """Checked calls of one agent and what they showed, before a rule or after it."""
 
     calls: int = 0
-    #: Calls showing each of the block's kinds.
+    #: Calls showing each kind asked about.
     kinds: Mapping[str, int] = field(default_factory=dict)
-    #: Mistake rows of every other kind on those calls.
+    #: Mistake rows of every kind no rule in force is against.
     other: int = 0
 
     def as_json(self) -> dict[str, Any]:
@@ -275,9 +229,12 @@ class Tally:
         )
 
 
-def tally(calls: Iterable[Sequence[str]], kinds: Iterable[str]) -> Tally:
-    """A `Tally` of `calls`, each the mistake kinds it showed."""
-    wanted = frozenset(kinds)
+def tally(
+    calls: Iterable[Sequence[str]], kinds: Iterable[str], *, beside: Iterable[str] = ()
+) -> Tally:
+    """A `Tally` of `calls`, each the mistake kinds it showed. Kinds in `beside` have a rule of
+    their own in force, so they are neither asked about nor counted as other mistakes."""
+    wanted, ruled = frozenset(kinds), frozenset(beside)
     count = 0
     by: dict[str, int] = {}
     other = 0
@@ -286,17 +243,12 @@ def tally(calls: Iterable[Sequence[str]], kinds: Iterable[str]) -> Tally:
         for kind in set(shown):
             if kind in wanted:
                 by[kind] = by.get(kind, 0) + 1
-            else:
+            elif kind not in ruled:
                 other += 1
     return Tally(calls=count, kinds=by, other=other)
 
 
-@dataclass(frozen=True, slots=True)
-class Verdict:
-    state: HealState
-    ended_because: HealEnding | None
-    #: Each kind of the block: True when it fell to `fixed_max_calls` or fewer calls.
-    held: Mapping[str, bool]
+Verdict = Literal["fixed", "came_back", "worse"]
 
 
 def _per_100(rows: int, calls: int) -> float:
@@ -304,57 +256,75 @@ def _per_100(rows: int, calls: int) -> float:
 
 
 def verdict(
-    kinds: Iterable[str],
+    kind: str,
     baseline: Tally,
     after: Tally,
     *,
+    enough_calls: int,
     fixed_max_calls: int,
     worse_per_100_calls: int,
-) -> Verdict:
-    """What the watched calls say of a block. The agent's other mistakes rising by more than
-    `worse_per_100_calls` per 100 calls puts the block back whatever its own kinds did: the
-    rules cost the agent elsewhere. Otherwise it stays only when every kind fell to
-    `fixed_max_calls` calls or fewer; a kind still above it means the block did not hold."""
-    held = {k: after.kinds.get(k, 0) <= fixed_max_calls for k in sorted(set(kinds))}
+) -> Verdict | None:
+    """What the watched calls say of a rule against `kind`; None while they say nothing yet. A
+    mistake on more calls than a repaired one may show is back at once: no number of calls after
+    that would keep the rule. Whether the agent's other mistakes rose needs `enough_calls`."""
+    if after.kinds.get(kind, 0) > fixed_max_calls:
+        return "came_back"
+    if after.calls < enough_calls:
+        return None
     rise = _per_100(after.other, after.calls) - _per_100(baseline.other, baseline.calls)
-    if rise > worse_per_100_calls:
-        return Verdict("rolled_back", "worse", held)
-    if all(held.values()):
-        return Verdict("fixed", None, held)
-    return Verdict("rolled_back", "came_back", held)
+    return "worse" if rise > worse_per_100_calls else "fixed"
 
 
 # --- the rows ----------------------------------------------------------------------------
 
 _COLUMNS: Final = (
-    "id, agent_id, kinds, block, habits, state, ended_because, baseline, outcome, previous_id, "
-    "applied_at, settled_at"
+    "id, agent_id, kinds, block, habits, state, ended_because, baseline, outcome, "
+    "applied_at, settled_at, engine, source, rule_key, proof, watched_from, live_apply_run_id"
+)
+
+IN_FORCE: Final = ("watching", "fixed")
+#: The endings that count as a try of the mistake: the rule did not help, or the replay could not
+#: show that any would.
+TRIED: Final = frozenset(
+    {"came_back", "worse", "no_win", "not_reproduced", "not_judged", "no_wording"}
 )
 
 
 @dataclass(frozen=True, slots=True)
 class Heal:
-    """One block written into one agent's call rules, from when it went in to its verdict."""
+    """One try: one rule against one mistake of one agent."""
 
     id: UUID
     agent_id: UUID
     kinds: frozenset[str]
     block: str
     habits: Habits
-    state: HealState
-    ended_because: HealEnding | None
+    state: SpeechHealState
+    ended_because: SpeechHealEnding | None
     baseline: Tally
-    #: The watched calls' tally and each kind's verdict, once settled.
     outcome: Mapping[str, Any]
-    previous_id: UUID | None
     applied_at: datetime
     settled_at: datetime | None
+    #: None on a row from before D-1156.
+    engine: str | None = None
+    source: SpeechHealSource | None = None
+    rule_key: str | None = None
+    proof: Mapping[str, Any] | None = None
+    watched_from: datetime | None = None
+    live_apply_run_id: UUID | None = None
 
-    def held(self, kind: str) -> bool | None:
-        """Whether `kind` fell on the watched calls; None before the verdict."""
-        held = self.outcome.get("held") or {}
-        value = held.get(kind)
-        return None if value is None else bool(value)
+    @property
+    def rule(self) -> str:
+        """The rule as the agent's rules carry it, without the old block's own opening."""
+        return self.block.removeprefix(OLD_LEAD).strip()
+
+    @property
+    def since(self) -> datetime:
+        return self.watched_from or self.applied_at
+
+    @property
+    def last_at(self) -> datetime:
+        return self.settled_at or self.applied_at
 
 
 def _heal(row: Any) -> Heal:
@@ -368,36 +338,63 @@ def _heal(row: Any) -> Heal:
         ended_because=row[6],
         baseline=Tally.from_json(row[7]),
         outcome=row[8] or {},
-        previous_id=row[9],
-        applied_at=row[10],
-        settled_at=row[11],
+        applied_at=row[9],
+        settled_at=row[10],
+        engine=row[11],
+        source=row[12],
+        rule_key=row[13],
+        proof=row[14],
+        watched_from=row[15],
+        live_apply_run_id=row[16],
     )
 
 
-async def live_block(session: AsyncSession, *, agent_id: UUID) -> str:
-    """The block in force on the agent's calls now: the newest one watching or fixed, so
-    putting one back is settling it `rolled_back`. '' when there is none."""
-    found = (
-        await session.execute(
-            text(
-                "SELECT block FROM agent_speech_heals WHERE agent_id = :a "
-                "AND state IN ('watching', 'fixed') ORDER BY applied_at DESC, id DESC LIMIT 1"
-            ),
-            {"a": agent_id},
+@dataclass(frozen=True, slots=True)
+class PlatformRule:
+    """A rule every client's agents carry, and when an operator accepted it."""
+
+    text: str
+    accepted_at: datetime
+
+
+async def platform_rules(session: AsyncSession) -> dict[str, PlatformRule]:
+    """The rules an operator accepted for every client's agents, by the mistake each is against."""
+    rows = await session.execute(
+        text(
+            "SELECT kind, rule, accepted_at FROM platform_call_rules WHERE retired_at IS NULL "
+            "ORDER BY accepted_at, id"
         )
-    ).scalar_one_or_none()
-    return str(found or "")
+    )
+    return {str(kind): PlatformRule(str(rule), at) for kind, rule, at in rows}
+
+
+async def live_block(session: AsyncSession, *, agent_id: UUID) -> str:
+    """The rules on the agent's calls now: the ones every agent carries, then its own in the order
+    they went in. '' when there is none. Of the blocks from before D-1156 only the newest counts."""
+    rows = await session.execute(
+        text(
+            "SELECT block FROM agent_speech_heals WHERE agent_id = :a "
+            "AND state IN ('watching', 'fixed') AND (engine IS NOT NULL OR id = (SELECT id FROM "
+            "agent_speech_heals WHERE agent_id = :a AND state IN ('watching', 'fixed') "
+            "AND engine IS NULL ORDER BY applied_at DESC, id DESC LIMIT 1)) "
+            "ORDER BY applied_at, id"
+        ),
+        {"a": agent_id},
+    )
+    own = [str(block).removeprefix(OLD_LEAD) for (block,) in rows]
+    shared = [rule.text for rule in (await platform_rules(session)).values()]
+    return compose([*shared, *own])
 
 
 async def heals_of(session: AsyncSession, agent_id: UUID, *, since: datetime) -> list[Heal]:
-    """The agent's blocks applied since `since`, and whichever is still in force or watching
-    from before it, newest first."""
+    """The agent's tries made or settled since `since`, and whichever rule is still in force from
+    before it, newest first."""
     rows = (
         await session.execute(
             text(
                 f"SELECT {_COLUMNS} FROM agent_speech_heals WHERE agent_id = :a "
-                "AND (applied_at >= :since OR state IN ('watching', 'fixed')) "
-                "ORDER BY applied_at DESC, id DESC"
+                "AND (applied_at >= :since OR settled_at >= :since "
+                "OR state IN ('watching', 'fixed')) ORDER BY applied_at DESC, id DESC"
             ),
             {"a": agent_id, "since": since},
         )
@@ -405,157 +402,360 @@ async def heals_of(session: AsyncSession, agent_id: UUID, *, since: datetime) ->
     return [_heal(r) for r in rows]
 
 
-def in_force(heals: Sequence[Heal]) -> Heal | None:
-    """The block the agent's calls carry now, among `heals` (newest first)."""
-    return next((h for h in heals if h.state in ("watching", "fixed")), None)
+def rules_in_force[T: Try](heals: Sequence[T]) -> list[T]:
+    """The rules the agent's calls carry, oldest first, among `heals` (newest first)."""
+    return [h for h in reversed(heals) if h.state in IN_FORCE and h.engine is not None]
 
 
-def heal_for_kind(heals: Sequence[Heal], kind: str) -> Heal | None:
-    """The block that decides where `kind` stands, among `heals` (newest first): the newest
-    that names it, passing over one put back because of a different kind (the kind itself
-    held, and the block before is in force again)."""
-    for heal in heals:
-        if kind not in heal.kinds:
-            continue
-        if heal.state == "rolled_back" and heal.ended_because == "came_back" and heal.held(kind):
-            continue
-        return heal
-    return None
+def in_force[T: Try](heals: Sequence[T], kind: str) -> T | None:
+    return next((h for h in rules_in_force(heals) if kind in h.kinds), None)
 
 
-def with_team(heals: Sequence[Heal]) -> frozenset[str]:
-    """Kinds a block was put back over among `heals`: our team has them, so the loop does
-    not write them again while that block is in the window."""
-    kinds: set[str] = set()
-    for heal in heals:
-        if heal.state != "rolled_back":
-            continue
-        kinds |= {k for k in heal.kinds if heal.ended_because == "worse" or heal.held(k) is False}
-    return frozenset(kinds)
+def decided_at(
+    heals: Sequence[Try], kind: str, shared: Mapping[str, PlatformRule]
+) -> datetime | None:
+    """When a person last decided about `kind` for this agent: dismissed it, or gave every agent a
+    rule against it. Calls and tries from before then say nothing about what callers hear now."""
+    told = [h.last_at for h in heals if kind in h.kinds and h.ended_because == "by_person"]
+    if kind in shared:
+        told.append(shared[kind].accepted_at)
+    return max(told, default=None)
 
 
-async def apply_block(
+def counted[T: Try](heals: Sequence[T], kind: str, *, since: datetime | None = None) -> list[T]:
+    """The tries of `kind` that did not help, newest first, since a person last decided about it
+    (`decided_at`). One judged before D-1156 is none: several mistakes were judged by one block
+    then, on an engine that is gone."""
+    return [
+        h
+        for h in heals
+        if h.engine is not None
+        and kind in h.kinds
+        and h.ended_because in TRIED
+        and (since is None or h.last_at > since)
+    ]
+
+
+#: Where the repair of one mistake of one agent stands:
+#: - `watching`: a proved rule is in, and calls are being counted.
+#: - `held`: enough calls went by without it.
+#: - `unseen`: replayed as it happened, the agent did not do it again; the next calls will say.
+#: - `testing`: the next rule is about to be, or is being, replayed.
+#: - `spent`: the tries are used up, so a person has it.
+Standing = Literal["watching", "held", "unseen", "testing", "spent"]
+
+
+def standing(
+    kind: str,
+    heals: Sequence[Try],
+    *,
+    last_seen: datetime,
+    max_tries: int,
+    since: datetime | None = None,
+) -> Standing:
+    """`heals` newest first; `last_seen` is the newest call on the engine in use that showed it,
+    and `since` when a person last decided about it (`decided_at`)."""
+    current = in_force(heals, kind)
+    if current is not None:
+        return "held" if current.state == "fixed" else "watching"
+    if since is not None and last_seen <= since:
+        return "unseen"
+    tries = counted(heals, kind, since=since)
+    if len(tries) >= max_tries:
+        return "spent"
+    if tries and last_seen <= tries[0].last_at:
+        if tries[0].ended_because == "not_reproduced":
+            return "unseen"
+        if tries[0].ended_because == "not_judged":
+            # The same call again would say the same: nothing there can prove a repair.
+            return "spent"
+    return "testing"
+
+
+def room_for(rule: str, heals: Sequence[Heal], shared: Iterable[str], max_chars: int) -> list[Heal]:
+    """The rules to take out so that `rule` fits beside the agent's others and the ones every agent
+    carries (`shared`): the ones that held, oldest first. Raises `ValueError` when it does not fit
+    even then: the rest are being watched, and their calls decide first."""
+    everywhere = list(shared)
+    kept = rules_in_force(heals)
+    out: list[Heal] = []
+    while len(compose([*everywhere, *(h.rule for h in kept), rule])) > max_chars:
+        oldest = next((h for h in kept if h.state == "fixed"), None)
+        if oldest is None:
+            raise ValueError("no room")
+        kept.remove(oldest)
+        out.append(oldest)
+    return out
+
+
+async def _insert(
     session: AsyncSession,
     *,
     tenant_id: UUID,
     agent_id: UUID,
-    kinds: Iterable[str],
-    habits: Habits,
-    block: str,
+    kind: str,
+    rule: Rule,
+    engine: str,
     baseline: Tally,
-    previous_id: UUID | None,
+    proof: Mapping[str, Any] | None,
+    ended_because: SpeechHealEnding | None,
 ) -> UUID | None:
-    """Write `block` as the agent's block in force and republish its lines and campaigns
-    (`queue_live_apply`, in this transaction). None when another block is already being
-    watched: one at a time, which the partial unique index decides, not a read first."""
-    heal_id = uuid7()
     inserted = (
         await session.execute(
             text(
                 "INSERT INTO agent_speech_heals (id, tenant_id, agent_id, kinds, block, habits, "
-                "state, baseline, previous_id, applied_at, created_at, updated_at) VALUES (:id, "
-                ":t, :a, :k, :b, CAST(:h AS jsonb), 'watching', CAST(:base AS jsonb), :prev, "
-                "now(), now(), now()) ON CONFLICT (agent_id) WHERE state = 'watching' "
-                "DO NOTHING RETURNING id"
+                "state, ended_because, baseline, engine, source, rule_key, proof, applied_at, "
+                "watched_from, settled_at, created_at, updated_at) VALUES (:id, :t, :a, "
+                "ARRAY[CAST(:k AS text)], :b, CAST(:h AS jsonb), CAST(:s AS text), "
+                "CAST(:e AS text), CAST(:base AS jsonb), :engine, :source, :key, "
+                "CAST(:proof AS jsonb), now(), now(), "
+                "CASE WHEN CAST(:s AS text) = 'watching' THEN NULL ELSE now() END, now(), now()) "
+                "ON CONFLICT (agent_id, (kinds[1])) WHERE state IN ('watching', 'fixed') "
+                "AND engine IS NOT NULL DO NOTHING RETURNING id"
             ),
             {
-                "id": heal_id,
+                "id": uuid7(),
                 "t": tenant_id,
                 "a": agent_id,
-                "k": sorted(set(kinds)),
-                "b": block,
-                "h": json.dumps(habits.as_json(), ensure_ascii=False),
+                "k": kind,
+                "b": rule.text,
+                "h": json.dumps(rule.habits.as_json(), ensure_ascii=False),
+                "s": "watching" if ended_because is None else "unproven",
+                "e": ended_because,
                 "base": json.dumps(baseline.as_json()),
-                "prev": previous_id,
+                "engine": engine,
+                "source": rule.source,
+                "key": rule.key,
+                "proof": None if proof is None else json.dumps(dict(proof)),
             },
         )
     ).scalar_one_or_none()
-    if inserted is None:
-        return None
+    return None if inserted is None else UUID(str(inserted))
+
+
+async def republish(
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, heal_id: UUID | None = None
+) -> None:
+    """Put the agent's rules as they now stand on its lines and campaigns."""
     run_id = await queue_live_apply(
         session, scope="agent", reason=LIVE_APPLY_REASON, tenant_id=tenant_id, agent_id=agent_id
     )
-    await session.execute(
-        text("UPDATE agent_speech_heals SET live_apply_run_id = :r WHERE id = :id"),
-        {"r": run_id, "id": heal_id},
+    if heal_id is not None:
+        await session.execute(
+            text("UPDATE agent_speech_heals SET live_apply_run_id = :r WHERE id = :id"),
+            {"r": run_id, "id": heal_id},
+        )
+
+
+async def put_in(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    kind: str,
+    rule: Rule,
+    engine: str,
+    baseline: Tally,
+    proof: Mapping[str, Any] | None,
+    making_room: Sequence[Heal] = (),
+) -> UUID | None:
+    """Put `rule` into the agent's call rules and republish it, in this transaction. None when a
+    rule against the mistake is in already, which the partial unique index decides."""
+    heal_id = await _insert(
+        session,
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        kind=kind,
+        rule=rule,
+        engine=engine,
+        baseline=baseline,
+        proof=proof,
+        ended_because=None,
     )
+    if heal_id is None:
+        return None
+    for heal in making_room:
+        await take_out(session, heal, state="retired", because="made_room")
+    await republish(session, tenant_id=tenant_id, agent_id=agent_id, heal_id=heal_id)
     return heal_id
 
 
-async def settle(
-    session: AsyncSession, *, tenant_id: UUID, heal: Heal, found: Verdict, after: Tally
+async def keep_unproven(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    kind: str,
+    rule: Rule,
+    engine: str,
+    because: SpeechHealEnding,
+    proof: Mapping[str, Any] | None,
+) -> None:
+    """Keep a try no caller heard, with what the replay showed of it."""
+    await _insert(
+        session,
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        kind=kind,
+        rule=rule,
+        engine=engine,
+        baseline=Tally(),
+        proof=proof,
+        ended_because=because,
+    )
+
+
+async def take_out(
+    session: AsyncSession,
+    heal: Heal,
+    *,
+    state: Literal["rolled_back", "retired"],
+    because: SpeechHealEnding,
+    after: Tally | None = None,
 ) -> bool:
-    """Record `found` on a watched block, as a CAS on it still watching. A block put back
-    republishes the agent, so its calls carry the block before it again. False when another
-    run settled it first."""
-    outcome = {**after.as_json(), "held": dict(found.held)}
+    """Take a rule out of the agent's call rules, as a CAS on the state it was read in. The caller
+    republishes. False when another run settled it first."""
+    outcome = {**(after.as_json() if after is not None else dict(heal.outcome)), "was": heal.state}
     result = await session.execute(
         text(
             "UPDATE agent_speech_heals SET state = :s, ended_because = :e, "
             "outcome = CAST(:o AS jsonb), settled_at = now(), updated_at = now() "
-            "WHERE id = :id AND state = 'watching'"
+            "WHERE id = :id AND state = :was"
         ),
-        {"s": found.state, "e": found.ended_because, "o": json.dumps(outcome), "id": heal.id},
+        {"s": state, "e": because, "o": json.dumps(outcome), "id": heal.id, "was": heal.state},
     )
-    if not getattr(result, "rowcount", 0):
-        return False
-    if found.state == "rolled_back":
-        await queue_live_apply(
-            session,
-            scope="agent",
-            reason=LIVE_APPLY_REASON,
-            tenant_id=tenant_id,
-            agent_id=heal.agent_id,
-        )
-    return True
+    return bool(getattr(result, "rowcount", 0))
+
+
+async def keep(session: AsyncSession, heal: Heal, *, after: Tally) -> bool:
+    """Settle a watched rule as held, as a CAS on it still watching."""
+    result = await session.execute(
+        text(
+            "UPDATE agent_speech_heals SET state = 'fixed', outcome = CAST(:o AS jsonb), "
+            "settled_at = now(), updated_at = now() WHERE id = :id AND state = 'watching'"
+        ),
+        {"o": json.dumps(after.as_json()), "id": heal.id},
+    )
+    return bool(getattr(result, "rowcount", 0))
+
+
+async def watch_again(session: AsyncSession, heal: Heal, *, engine: str) -> None:
+    """The agent moved to another voice engine: what callers of the old one heard says nothing
+    about this one, so the rule's calls are counted from now."""
+    await session.execute(
+        text(
+            "UPDATE agent_speech_heals SET engine = :engine, state = 'watching', "
+            "settled_at = NULL, watched_from = now(), updated_at = now() "
+            "WHERE id = :id AND state = :was"
+        ),
+        {"engine": engine, "id": heal.id, "was": heal.state},
+    )
+
+
+async def close_tries(
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, kind: str, engine: str
+) -> None:
+    """A person dismissed the mistake: the tries so far are closed, and the healer begins again if
+    callers hear it after now."""
+    await session.execute(
+        text(
+            "INSERT INTO agent_speech_heals (id, tenant_id, agent_id, kinds, block, habits, state, "
+            "ended_because, baseline, engine, source, rule_key, applied_at, settled_at, "
+            "created_at, updated_at) VALUES (:id, :t, :a, ARRAY[CAST(:k AS text)], 'dismissed', "
+            "'{}', 'retired', 'by_person', '{}', :engine, 'team', 'dismissed', now(), now(), "
+            "now(), now())"
+        ),
+        {"id": uuid7(), "t": tenant_id, "a": agent_id, "k": kind, "engine": engine},
+    )
 
 
 @dataclass(frozen=True, slots=True)
 class FleetHeal:
-    """One agent's block on the operator's board: ids, kinds, states and counts, no words."""
+    """`Heal` as the operator's board reads it across clients. `rule` is None where it quotes the
+    agent's own words, which stay on its account."""
 
     id: UUID
+    tenant_id: UUID
     client_slug: str
     agent_id: UUID
     agent_name: str
     kinds: tuple[str, ...]
-    state: HealState
-    ended_because: HealEnding | None
+    state: SpeechHealState
+    ended_because: SpeechHealEnding | None
     block_chars: int
     calls_watched: int
     applied_at: datetime
     settled_at: datetime | None
+    engine: str | None
+    source: SpeechHealSource | None
+    rule_key: str | None
+    rule: str | None
+    proof: Mapping[str, Any] | None
+
+    @property
+    def last_at(self) -> datetime:
+        return self.settled_at or self.applied_at
 
 
-async def fleet_heals(session: AsyncSession, *, since: datetime, limit: int) -> list[FleetHeal]:
-    """Every client's speech-habit blocks applied since `since` or still in force, the ones
-    being watched first. Called from an `admin_session()`: `agent_speech_heal_scan` enters
-    each client under its own tenant id."""
+class Try(Protocol):
+    """What a try is judged by, wherever it was read: `Heal` in the client's own session,
+    `FleetHeal` across clients."""
+
+    @property
+    def kinds(self) -> Collection[str]: ...
+
+    @property
+    def state(self) -> SpeechHealState: ...
+
+    @property
+    def ended_because(self) -> SpeechHealEnding | None: ...
+
+    @property
+    def engine(self) -> str | None: ...
+
+    @property
+    def last_at(self) -> datetime: ...
+
+
+async def fleet_heals(
+    session: AsyncSession, *, since: datetime, limit: int, decisions: bool = False
+) -> list[FleetHeal]:
+    """Every client's tries made since `since` or still in force, the ones being watched first.
+    Called from an `admin_session()`: `agent_speech_heal_scan` enters each client under its own
+    tenant id. A dismissal is not a try, so it is left out unless `decisions`."""
     rows = (
         await session.execute(
             text(
-                "SELECT s.heal_id, o.slug, s.agent_id, s.agent_name, s.kinds, s.state, "
-                "s.ended_because, s.block_chars, s.calls_watched, s.applied_at, s.settled_at "
+                "SELECT s.heal_id, s.scanned_tenant_id, o.slug, s.agent_id, s.agent_name, s.kinds, "
+                "s.state, s.ended_because, s.block_chars, s.calls_watched, s.applied_at, "
+                "s.settled_at, s.engine, s.source, s.rule_key, s.rule, s.proof "
                 "FROM agent_speech_heal_scan(:since) s "
                 "JOIN organizations o ON o.id = s.scanned_tenant_id "
+                "WHERE :decisions OR s.ended_because IS DISTINCT FROM 'by_person' "
                 "ORDER BY (s.state = 'watching') DESC, s.applied_at DESC LIMIT :n"
             ),
-            {"since": since, "n": limit},
+            {"since": since, "n": limit, "decisions": decisions},
         )
     ).all()
     return [
         FleetHeal(
             id=r[0],
-            client_slug=str(r[1]),
-            agent_id=r[2],
-            agent_name=str(r[3] or ""),
-            kinds=tuple(sorted(r[4] or ())),
-            state=r[5],
-            ended_because=r[6],
-            block_chars=int(r[7] or 0),
-            calls_watched=int(r[8] or 0),
-            applied_at=r[9],
-            settled_at=r[10],
+            tenant_id=r[1],
+            client_slug=str(r[2]),
+            agent_id=r[3],
+            agent_name=str(r[4] or ""),
+            kinds=tuple(sorted(r[5] or ())),
+            state=r[6],
+            ended_because=r[7],
+            block_chars=int(r[8] or 0),
+            calls_watched=int(r[9] or 0),
+            applied_at=r[10],
+            settled_at=r[11],
+            engine=r[12],
+            source=r[13],
+            rule_key=r[14],
+            rule=r[15],
+            proof=r[16],
         )
         for r in rows
     ]
@@ -570,22 +770,33 @@ __all__ = [
     "FleetHeal",
     "Habits",
     "Heal",
-    "HealEnding",
-    "HealState",
     "Phrase",
+    "PlatformRule",
+    "Rule",
+    "Standing",
     "Swap",
     "Tally",
     "Verdict",
-    "apply_block",
-    "compose_block",
+    "close_tries",
+    "compose",
+    "counted",
+    "decided_at",
     "fleet_heals",
-    "heal_for_kind",
     "heals_of",
     "in_force",
+    "keep",
+    "keep_unproven",
     "live_block",
-    "render",
-    "settle",
+    "platform_rules",
+    "put_in",
+    "republish",
+    "room_for",
+    "rules_in_force",
+    "rules_to_try",
+    "standing",
+    "take_out",
     "tally",
     "verdict",
-    "with_team",
+    "watch_again",
+    "words_rule",
 ]

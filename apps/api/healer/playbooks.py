@@ -13,10 +13,10 @@ working voice and back, with the owner told and free to choose another. `call_mi
 (D-985, D-1005, amending D-701 clause 6): a mistake on real calls that a line of the script it
 was spoken from causes is rewritten by Pip in that line, saved and put on that Inbound line's or
 campaign's calls at once, then checked by the same script check. It is a version of the script,
-so the owner can put back the one before it. `speech_habit_fix` (D-1089) writes
-a habit the agent's own calls show and no script line causes (the same opening words, a
-line said twice, a textbook word) into its call rules as one block, watches the next calls
-and puts the block before it back if they do not improve. Everything else that changes how
+so the owner can put back the one before it. `speech_habit_fix` (D-1089, D-1156)
+repairs every other call mistake by one rule in the agent's own call rules: it goes in only after a
+replay of the moment it happened showed that it clearly helps, its next calls are watched, and it
+comes out, and a different one is tried, if they do not improve. Everything else that changes how
 an agent behaves — its model, knowledge, its disclosure lines and notices, any other
 script change — stays a proposal (`healer/proposals.py`) a person approves. The model is the
 narrow, pre-approved, verified, reversible actions AI-SRE tools automate (Datadog Bits AI,
@@ -63,8 +63,8 @@ VOICE_DOMAIN_FAILING: Final = "voice_domain_failing"
 #: The playbook for what only our own call loop can fail at: its keys, its server, its phone
 #: company's account. Its job opens and closes its incidents (`workers/own_loop_heal`).
 OWN_CALL_SERVICE: Final = "own_call_service"
-#: A speaking mistake its prevention during the call did not stop; its own hourly watch opens and
-#: closes these, one per kind of mistake.
+#: A call mistake a person has to decide about (D-1156): its own hourly watch opens and closes
+#: these, one per kind of mistake.
 CALL_MISTAKE_REACHING: Final = "call_mistake_reaching"
 
 
@@ -186,8 +186,8 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         action="Find the lines of the script of the Inbound line or campaign the call was on "
         "that cause the mistake, and have Pip rewrite only those, save the script and put it on "
         "calls at once (billed to the client's AI allowance); wait while one of Pip's drafts is "
-        "open there or the allowance is used up. Closes when no line causes it: how the agent "
-        "talks is the speech rules' to fix.",
+        "open there or the allowance is used up. When no line causes it, or the rewrite does not "
+        "clear it, hand it on to the agent's own call rules.",
         verify="The script check that named the lines finds none of them any more.",
         undo="The repair is a version of the script, so the owner can put back the one before it "
         "on the line's or campaign's page.",
@@ -199,19 +199,18 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
     ),
     Playbook(
         key=SPEECH_HABIT_FIX,
-        title="Fix an agent's speech habits in its call rules",
+        title="Fix a call mistake in the agent's own call rules",
         triggers=(),
-        action="For a habit seen on several of an agent's calls that no script line causes "
-        "(the same opening or ending words, a line said twice, textbook words, words in "
-        "brackets, a greeting mid-call, long turns), read the agent's own calls for the words "
-        "and write them as one block of rules after its call rules; republish its lines and "
-        "campaigns. Never the script, the opening, the notices or the truthful answers.",
-        verify="On the agent's next calls each habit falls to the console's limit and its "
-        "other mistakes do not rise.",
-        undo="Put the block before it back with a republish and hand the habit to our team.",
-        # The steps read the console's `speech_heal_*` settings; these are the registry's
-        # shape only.
-        max_attempts=1,
+        action="For each mistake the script does not cause, replay the moment it happened on the "
+        "agent's own model with one more rule, and put the rule in its call rules when it "
+        "clearly helps; republish its lines and campaigns. Our cost, under a daily limit. Never "
+        "the script, the opening, the notices, the truthful answers, prices or facts.",
+        verify="Before: the replay shows the mistake clearly less often and nothing else worse. "
+        "After: the agent's next calls show it no more than the console allows.",
+        undo="Take that one rule out with a republish and try a different one; after the "
+        "console's number of tries, ask a person.",
+        # The steps read the console's `speech_heal_*` settings instead (`effective_limits`).
+        max_attempts=3,
         cooldown_s=60 * 60,
         blast_radius="agent",
         job="heal_speech_habits",
@@ -249,11 +248,11 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
     ),
     Playbook(
         key=CALL_MISTAKE_REACHING,
-        title="A speaking mistake still reaches callers",
+        title="A call mistake needs a decision",
         triggers=(),
-        action="Tell a person that one kind of speaking mistake still reaches callers although "
-        "it is meant to be stopped during the call. Repairs nothing.",
-        verify="The hourly check closes it once calls stop showing that mistake.",
+        action="Tell a person once a mistake's automatic repairs are used up, or several agents "
+        "make it, with what was tried and a rule to accept. Repairs nothing.",
+        verify="The hourly check closes it once nothing is left to decide.",
         undo="Not applicable.",
         max_attempts=0,
         cooldown_s=60 * 60,
@@ -326,6 +325,8 @@ def effective_limits(playbook: Playbook) -> tuple[int, int]:
     if playbook.key == CALL_MISTAKE_FIX:
         settings = get_settings()
         return settings.call_mistake_fix_max_attempts, settings.call_mistake_fix_wait_minutes * 60
+    if playbook.key == SPEECH_HABIT_FIX:
+        return get_settings().speech_heal_max_tries, playbook.cooldown_s
     if playbook.key == VOICE_FALLBACK:
         settings = get_settings()
         return settings.healer_voice_candidates, settings.healer_voice_probe_minutes * 60

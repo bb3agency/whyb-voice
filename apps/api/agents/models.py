@@ -2330,20 +2330,40 @@ class AgentVoiceMove(PKMixin, TimestampMixin, Base):
     to_voice: Mapped[str] = mapped_column(Text, nullable=False)
 
 
-#: `agent_speech_heals.state` (D-1089): the block is in the agent's call rules and its next
-#: calls are being watched; it held; it was put back.
-SpeechHealState = Literal["watching", "fixed", "rolled_back"]
+#: `agent_speech_heals.state` (D-1156): the rule is in the agent's call rules and its next calls
+#: are being watched; it held; it was put back because calls showed it did not help; the replay
+#: did not show it helps, so no caller heard it; or it was taken out for a reason that says
+#: nothing about it.
+SpeechHealState = Literal["watching", "fixed", "rolled_back", "unproven", "retired"]
 SPEECH_HEAL_STATES: Final[tuple[SpeechHealState, ...]] = get_args(SpeechHealState)
-#: Why a block was put back: a kind it named did not fall, or the agent's other mistakes rose.
-SpeechHealEnding = Literal["came_back", "worse"]
+#: Why a rule is not in force. On calls: the mistake came back, or the agent's others rose. On the
+#: replay: no clear win, the mistake did not happen again, nothing could judge it there, or no
+#: rule could be written. Neither: the engine it was made on is gone, it made room for a newer
+#: one, or a person decided.
+SpeechHealEnding = Literal[
+    "came_back",
+    "worse",
+    "no_win",
+    "not_reproduced",
+    "not_judged",
+    "no_wording",
+    "engine_changed",
+    "made_room",
+    "by_person",
+]
 SPEECH_HEAL_ENDINGS: Final[tuple[SpeechHealEnding, ...]] = get_args(SpeechHealEnding)
+#: Where a rule's words come from: the agent's own calls, `repair_rules.json`, the model, or a
+#: person.
+SpeechHealSource = Literal["words", "ready", "written", "team"]
+SPEECH_HEAL_SOURCES: Final[tuple[SpeechHealSource, ...]] = get_args(SpeechHealSource)
 
 
 class AgentSpeechHeal(PKMixin, TimestampMixin, Base):
-    """One block of rules the healer wrote into one agent's call rules from its own real
-    calls (D-1089, `agents/speech_heal`). The newest watching or fixed row is the block in
-    force, so the rows are the rollback history. The block quotes the agent's own redacted
-    words, said on two or more calls, never a lead's name."""
+    """One try at repairing one call mistake of one agent by a rule in its call rules (D-1089,
+    D-1156, `agents/speech_heal`). The watching and fixed rows are the rules in force, so the
+    rows are the history and settling one is the way back. A rule built from the agent's `words`
+    quotes only its own redacted ones said on two or more calls, never a lead's name. A row with
+    no `engine` is from before D-1156: one block for several mistakes."""
 
     __tablename__ = "agent_speech_heals"
     __table_args__ = (
@@ -2352,18 +2372,26 @@ class AgentSpeechHeal(PKMixin, TimestampMixin, Base):
             f"ended_because IS NULL OR {_among('ended_because', SPEECH_HEAL_ENDINGS)}",
             name="ended_because_enum",
         ),
+        CheckConstraint("(state <> 'watching') = (settled_at IS NOT NULL)", name="settled_iff"),
         CheckConstraint(
-            "(state IN ('fixed', 'rolled_back')) = (settled_at IS NOT NULL)", name="settled_iff"
+            "(state NOT IN ('watching', 'fixed')) = (ended_because IS NOT NULL)",
+            name="ended_iff_out",
         ),
         CheckConstraint(
-            "(state = 'rolled_back') = (ended_because IS NOT NULL)", name="ended_iff_rolled_back"
+            f"source IS NULL OR {_among('source', SPEECH_HEAL_SOURCES)}", name="source_enum"
+        ),
+        CheckConstraint(
+            "engine IS NULL OR (cardinality(kinds) = 1 AND source IS NOT NULL "
+            "AND rule_key IS NOT NULL)",
+            name="one_mistake_a_try",
         ),
         CheckConstraint("block <> ''", name="block_not_blank"),
         Index(
-            "uq_agent_speech_heals_watching",
+            "uq_agent_speech_heals_in_force",
             "agent_id",
+            text("(kinds[1])"),
             unique=True,
-            postgresql_where=text("state = 'watching'"),
+            postgresql_where=text("state IN ('watching', 'fixed') AND engine IS NOT NULL"),
         ),
         Index("ix_agent_speech_heals_agent", "tenant_id", "agent_id", text("applied_at DESC")),
         Index("ix_agent_speech_heals_previous", "previous_id"),
@@ -2375,16 +2403,17 @@ class AgentSpeechHeal(PKMixin, TimestampMixin, Base):
     agent_id: Mapped[UUID] = mapped_column(
         ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
     )
+    #: The one mistake it repairs; several on a row from before D-1156.
     kinds: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
+    #: The rule.
     block: Mapped[str] = mapped_column(Text, nullable=False)
-    #: The words the block was built from (`speech_heal.Habits.as_json`).
+    #: The words the rule was built from (`speech_heal.Habits.as_json`).
     habits: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     state: Mapped[str] = mapped_column(Text, nullable=False, server_default="watching")
     ended_because: Mapped[str | None] = mapped_column(Text)
-    #: The calls before the block (`speech_heal.Tally`), and after it with each kind's verdict.
+    #: The calls before the rule (`speech_heal.Tally`), and after it.
     baseline: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     outcome: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    #: The block in force when this one went in.
     previous_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("agent_speech_heals.id", ondelete="SET NULL")
     )
@@ -2394,6 +2423,48 @@ class AgentSpeechHeal(PKMixin, TimestampMixin, Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: The voice engine the try was made on.
+    engine: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str | None] = mapped_column(Text)
+    #: Which rule of its source it is, so the next try is a different one.
+    rule_key: Mapped[str | None] = mapped_column(Text)
+    #: The replay's counts (`speech_heal.Proof`): numbers, a model name and rupees, no words.
+    proof: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    #: Calls after this judge it; later than `applied_at` when a watch began again on a new engine.
+    watched_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PlatformCallRule(PKMixin, Base):
+    """A rule an operator accepted into every client's agents, because several agents make the
+    same mistake and its cause is the platform's own rules (D-1156). One in force per kind.
+    Platform state: a kind, a rule of ours and an admin id, so no `tenant_id`."""
+
+    __tablename__ = "platform_call_rules"
+    __table_args__ = (
+        CheckConstraint("length(btrim(rule)) > 0", name="rule_present"),
+        CheckConstraint("(retired_by IS NULL) = (retired_at IS NULL)", name="retired_by_iff"),
+        Index(
+            "uq_platform_call_rules_in_force",
+            "kind",
+            unique=True,
+            postgresql_where=text("retired_at IS NULL"),
+        ),
+    )
+
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    rule: Mapped[str] = mapped_column(Text, nullable=False)
+    #: What the replays on the agents it was found in showed, before and after, added up.
+    proof: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    accepted_by: Mapped[UUID] = mapped_column(
+        ForeignKey("admin_users.id", ondelete="RESTRICT"), nullable=False
+    )
+    accepted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    retired_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("admin_users.id", ondelete="RESTRICT")
+    )
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 #: What a company training material could be (the table is retired, D-996).

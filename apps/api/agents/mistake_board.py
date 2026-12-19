@@ -1,8 +1,9 @@
 """The operator's board of mistakes on real calls: what still reaches callers, across every
 client, worked out from the calls on the engine in use (`agents/mistake_states`).
 
-The page and the hourly watch (`workers/call_mistake_watch`), which opens and closes the one
-healer item a kind has, read this same board, so the list and the item never disagree.
+What callers hear is here; who is repairing it, and what a person is asked, is
+`agents/repair_cases`, which the hourly watch (`workers/call_mistake_watch`) opens and closes the
+one healer item of a kind by.
 """
 
 from __future__ import annotations
@@ -16,9 +17,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents import mistake_fixes, speech_heal, turn_checks
+from apps.api.agents import mistake_fixes, speech_heal
 from apps.api.agents.call_mistakes import LESSONS, WINDOW_DAYS
 from apps.api.agents.mistake_states import CheckedCalls, KindRun, Sighting, live_handles
+from apps.api.agents.repair_map import REPAIRS
 from apps.api.agents.speech_stops import speech_stops_by_kind
 from apps.api.core.settings import get_settings
 from apps.api.healer import incidents
@@ -41,10 +43,9 @@ _ORDER: Final[dict[BoardState, int]] = {
     "never_seen": 4,
 }
 
-#: Where a kind is fixed: `script` (Pip repairs the line that causes it, on its Inbound line
-#: or campaign), `agent` (the healer writes a rule into the agent's own call rules) or `platform` (a
-#: rule of ours; nobody else can fix it).
-FixedIn = Literal["script", "agent", "platform"]
+#: Where a kind's repair begins (`repair_map.REPAIRS`): the script line that causes it, or a rule
+#: in the agent's own call rules.
+FixedIn = Literal["script", "agent"]
 
 #: The healer item of a kind that still reaches callers: one per kind, for our team. Its key
 #: ends in the kind, which is how the healer page links to the kind on the board.
@@ -63,9 +64,7 @@ def item_key(kind: str) -> str:
 
 
 def fixed_in(kind: str) -> FixedIn:
-    if kind in speech_heal.HABIT_KINDS:
-        return "agent"
-    return "platform" if kind in turn_checks.IN_CALL_KINDS else "script"
+    return "script" if "script" in REPAIRS[kind].places else "agent"
 
 
 def board_state(
@@ -149,9 +148,11 @@ class Tried:
     #: that still wait for their owner.
     drafts: int = 0
     drafts_waiting: int = 0
-    #: Rules written into an agent's own call rules, and how many were taken out again.
+    #: Rules put into an agent's own call rules, and how many came out because calls showed they
+    #: did not help; and the ones a replay refused before any caller heard them.
     agent_rules: int = 0
     agent_rules_out: int = 0
+    agent_rules_refused: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,8 +237,9 @@ async def _tried(session: AsyncSession, *, since: datetime) -> dict[str, Tried]:
         kind: Tried(
             drafts=len(drafts.get(kind, ())),
             drafts_waiting=drafts.get(kind, []).count("proposed"),
-            agent_rules=len(rules.get(kind, ())),
+            agent_rules=len([s for s in rules.get(kind, ()) if s != "unproven"]),
             agent_rules_out=rules.get(kind, []).count("rolled_back"),
+            agent_rules_refused=rules.get(kind, []).count("unproven"),
         )
         for kind in drafts.keys() | rules.keys()
     }

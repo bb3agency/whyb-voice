@@ -41,7 +41,7 @@ from apps.api.insights.schemas import (
     KnowledgeGapListOut,
     KnowledgeGapOut,
 )
-from apps.api.reliability.service import enqueue_outbox
+from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 from apps.api.tenancy.business_copy import capabilities_for
 
 log = get_logger(__name__)
@@ -174,6 +174,40 @@ async def _gaps_of_call(
         )
         for r in rows
     ]
+
+
+async def add_call_gap(
+    *, tenant_id: UUID, agent_id: UUID, call_id: UUID, question: str, answer: str
+) -> bool:
+    """File a question the agent answered with something its facts do not hold (D-1156): it did
+    not say it could not answer, so the string match above never saw a gap. `question` and
+    `answer` are redacted turns. False when this call has the question already."""
+    async with tenant_session(tenant_id) as session:
+        withheld = detection.withheld_topics(await capabilities_for(session, tenant_id))
+        known = await _gaps_of_call(session, tenant_id, call_id)
+        gap = detection.unbacked_answer(question, answer, withheld=withheld)
+        if any(gap.question_redacted == g.question_redacted for g in known):
+            return False
+        if any(gap.topic_key == g.topic_key for g in known):
+            return False
+        # Naming the topics may fold this question into another of the call, so what says it was
+        # filed is the naming's own message, queued once per call and question.
+        queued = await enqueue_outbox_once(
+            session,
+            job=NAME_TOPICS_JOB,
+            payload={
+                "tenant_id": str(tenant_id),
+                "agent_id": str(agent_id),
+                "call_id": str(call_id),
+            },
+            dedupe_key=f"unbacked-answer:{call_id}",
+        )
+        if queued is None:
+            return False
+        await _replace_call_gaps(
+            session, tenant_id=tenant_id, agent_id=agent_id, call_id=call_id, gaps=[*known, gap]
+        )
+    return True
 
 
 async def call_gaps(*, tenant_id: UUID, call_id: UUID) -> list[detection.DetectedGap]:
@@ -600,6 +634,7 @@ async def list_gaps(
 __all__ = [
     "MAX_PAGE",
     "NAME_TOPICS_JOB",
+    "add_call_gap",
     "call_gaps",
     "list_gaps",
     "record_call_gaps",

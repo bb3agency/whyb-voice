@@ -136,6 +136,8 @@ _OUTCOMES = (
     # Our own call service and the mistakes that still reach callers, by their own watches.
     ("passing", "mitigated"),
     ("no_longer_judged", "resolved"),
+    ("repairing", "resolved"),
+    ("handed_on", "resolved"),
 )
 
 

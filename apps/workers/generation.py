@@ -104,6 +104,8 @@ TASKS: Final[Mapping[str, TaskSettings]] = MappingProxyType(
             "turns failed tests into small script edits and facts, each with a reason", 0.3
         ),
         "weekly_summary": _draft("one paragraph from the week's own figures"),
+        "repair_judge": _classify("whether a replayed reply makes one named mistake"),
+        "repair_rule": _draft("one rule against a mistake the ready rules did not stop", 0.6),
         # --- write in the business's voice: some variety wanted -------------------------
         "first_run_questions": _draft("asks the owner what the brief leaves out", 0.3),
         "company_training_proposal": _draft("proposes training lines from the facts", 0.3),

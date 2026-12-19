@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Final, Literal
+from typing import Final
 from uuid import UUID
 
 from sqlalchemy import text
@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import REFUSAL_REASONS, RefusalReason
 
 from apps.api.agents import script_heal
-from apps.api.agents.call_mistakes import LESSONS
+from apps.api.agents.call_mistakes import LESSONS, MistakeStatus, mistake_statuses
 from apps.api.agents.mistake_fixes import Holder, HolderKind
 from apps.api.campaigns.learning import ANSWERED_SQL
 from apps.api.crm.cut_short import cut_short_sql
@@ -40,11 +40,6 @@ TOP_MISTAKES: Final = 5
 #: The steps read; a script has far fewer, and a reading from an older, longer script stops
 #: here rather than growing the answer.
 MAX_STEPS: Final = 30
-
-#: What has been done about a mistake kind since the latest call that showed it, in the call
-#: page's terms (`script_heal.call_fix_states`): the script was repaired of it, a repair is
-#: under way, or no repair reached it and our team has it.
-FixStatus = Literal["repaired", "repairing", "told"]
 
 
 def _id_column(kind: HolderKind) -> str:
@@ -169,7 +164,8 @@ class HolderMistake:
     calls: int
     last_call_id: UUID
     last_seen_at: datetime
-    status: FixStatus
+    #: In the call page's terms: since the latest call that showed it.
+    status: MistakeStatus
 
 
 async def holder_mistakes(
@@ -180,7 +176,9 @@ async def holder_mistakes(
             text(
                 "SELECT m.kind, count(DISTINCT m.call_id) AS calls, "
                 "(array_agg(m.call_id ORDER BY m.call_started_at DESC, m.call_id DESC))[1] "
-                "AS last_call, max(m.call_started_at) AS last_at "
+                "AS last_call, max(m.call_started_at) AS last_at, "
+                "(array_agg(m.agent_id ORDER BY m.call_started_at DESC, m.call_id DESC))[1] "
+                "AS agent_id "
                 "FROM call_mistakes m JOIN calls c ON c.id = m.call_id "
                 f"WHERE {_holder_calls(holder.kind)} AND m.call_started_at >= :since "
                 "AND m.kind = ANY(:kinds) "
@@ -190,8 +188,11 @@ async def holder_mistakes(
         )
     ).all()
     out: list[HolderMistake] = []
+    statuses: dict[UUID, dict[str, MistakeStatus]] = {}
     for r in rows:
         kind = str(r.kind)
+        if r.agent_id not in statuses:
+            statuses[r.agent_id] = await mistake_statuses(session, r.agent_id)
         # Judged against the latest call showing it, as that call's own page judges it.
         fix = (
             await script_heal.call_fix_states(
@@ -209,7 +210,7 @@ async def holder_mistakes(
                 calls=int(r.calls),
                 last_call_id=r.last_call,
                 last_seen_at=r.last_at,
-                status=fix or "told",
+                status=fix or statuses[r.agent_id].get(kind, "earlier"),
             )
         )
     return out
@@ -304,7 +305,6 @@ __all__ = [
     "WINDOW_DAYS",
     "DropOff",
     "EarlyHangUps",
-    "FixStatus",
     "HolderMistake",
     "ReasonCount",
     "StepCount",

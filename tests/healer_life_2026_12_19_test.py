@@ -25,7 +25,7 @@ from uuid import UUID
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from apps.api.agents import call_mistakes
+from apps.api.agents import call_mistakes, repair_cases
 from apps.api.agents import service as agents_service
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -541,7 +541,7 @@ async def test_a_call_on_no_line_is_repaired_on_the_agents_line_with_the_same_ca
     assert not await _repair_queued(tenant_id, "campaign", clean)
 
 
-async def test_a_mistake_whose_line_was_archived_closes() -> None:
+async def test_a_mistake_whose_line_was_archived_is_handed_on() -> None:
     tenant_id, agent_id = await _agent("lifeshelved")
     line_id = await _line(tenant_id, agent_id)
     await _call(tenant_id, agent_id, "x_", line_id=line_id, kind=KIND)
@@ -551,10 +551,10 @@ async def test_a_mistake_whose_line_was_archived_closes() -> None:
         )
     fix = await _step(tenant_id, agent_id)
     assert fix.incident_id is not None
-    assert (await _read(fix.incident_id)).closed_reason == "cause_gone"
+    assert (await _read(fix.incident_id)).closed_reason == "handed_on"
 
 
-async def test_one_handed_over_is_looked_at_when_its_script_changes_and_then_closes() -> None:
+async def test_one_handed_over_is_looked_at_when_its_script_changes_and_then_handed_on() -> None:
     tenant_id, agent_id, line_id, incident_id = await _handed_over("lifeedit", "attempts_spent")
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -569,7 +569,7 @@ async def test_one_handed_over_is_looked_at_when_its_script_changes_and_then_clo
     assert woken.next_attempt_at is not None and woken.next_attempt_at <= datetime.now(UTC)
     await _step(tenant_id, agent_id)
     after = await _read(incident_id)
-    assert (after.state, after.closed_reason) == ("resolved", "cause_gone")
+    assert (after.state, after.closed_reason) == ("resolved", "handed_on")
 
 
 async def test_one_handed_over_whose_script_can_be_repaired_is() -> None:
@@ -580,10 +580,13 @@ async def test_one_handed_over_whose_script_can_be_repaired_is() -> None:
     assert (await _read(incident_id)).state == "mitigated"
 
 
-async def test_a_mistake_whose_repairs_were_spent_is_not_billed_for_another() -> None:
+async def test_a_mistake_whose_repairs_were_spent_is_not_billed_for_another(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(repair_cases, "repairs_on", lambda: True)
     tenant_id, agent_id, line_id, incident_id = await _handed_over("lifespent", "attempts_spent")
     await _step(tenant_id, agent_id)
-    assert (await _read(incident_id)).state == "escalated"
+    assert (await _read(incident_id)).closed_reason == "handed_on"
     assert not await _repair_queued(tenant_id, "line", line_id)
 
 
@@ -771,16 +774,16 @@ def test_a_refusal_keeps_its_code_and_words_and_nothing_else_does() -> None:
     assert ledger.failure(again).startswith("carrier_not_configured")
 
 
-async def test_a_speech_habit_step_that_changed_nothing_is_ledgered_once(
+async def test_a_repair_step_that_changed_nothing_is_ledgered_once(
     on_bolna: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tenant_id, agent_id = await _agent("lifespeech")
     payload = {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}
     for _hour in range(3):
         assert await speech_heal.heal_agent_speech({"job_try": 1}, payload) == "nothing_due"
-    monkeypatch.setattr(get_settings(), "speech_heal_min_calls", 1)
+    # What only calls of a removed engine showed is no work for today.
     await _call(tenant_id, agent_id, "old_", kind="same_opening")
-    assert await speech_heal.heal_agent_speech({"job_try": 1}, payload) == "retired_calls_only"
+    assert await speech_heal.heal_agent_speech({"job_try": 1}, payload) == "nothing_due"
     async with untenanted_session() as session:
         rows = (
             await session.execute(
@@ -793,7 +796,6 @@ async def test_a_speech_habit_step_that_changed_nothing_is_ledgered_once(
         ).all()
     assert [(r[0], str(r[1]).partition(":")[0]) for r in rows] == [
         ("skipped", "nothing_due"),
-        ("skipped", "retired_calls_only"),
     ]
 
 

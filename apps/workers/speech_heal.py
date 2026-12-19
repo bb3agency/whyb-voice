@@ -1,38 +1,45 @@
-"""The healer playbook `speech_habit_fix` (D-1089): an agent's speech habits on real calls,
-fixed in its own call rules.
+"""The healer playbook `speech_habit_fix` (D-1089, D-1156): an agent's call mistakes, repaired in
+its own call rules.
 
 Two jobs:
 
-`heal_speech_habits` (hourly cron, run as the playbook's sweep so the kill switches and the
-ledger reach it) lists, in one directory session, the agents with a block being watched and
-the agents with a habit kind (`speech_heal.HABIT_KINDS`) on `speech_heal_min_calls` calls in
-the window, and queues one `heal_agent_speech` per agent through the outbox, keyed per agent
-and IST hour, so two workers on one tick queue it once and a failed one lands in the
-outbox's dead letters (replayed by the `outbox_replay` playbook).
+`heal_speech_habits` (hourly cron, run as the playbook's sweep so the kill switches reach it)
+lists, in one directory session, the agents with a rule in force and the agents whose calls on the
+engine in use showed any mistake, and queues one `heal_agent_speech` per agent through the outbox,
+keyed per agent and IST hour, so two workers on one tick queue it once and a failed one lands in
+the outbox's dead letters (replayed by the `outbox_replay` playbook).
 
-`heal_agent_speech` takes one step for one agent:
+`heal_agent_speech` does one agent's work, alone (`_alone`):
 
-WATCH    A block is being watched: once `speech_heal_watch_calls` checked calls have started
-         since it went in, `speech_heal.verdict` keeps it (`fixed`) or puts the block
-         before it back (`rolled_back`, republished at once) and tells our team.
-ACT      Otherwise, each habit kind seen on `speech_heal_min_calls` calls since the block in
-         force went in, and not put back within the window, is read off the agent's newest
-         calls (`speech_habits.habits_in`); the words found join the block in force, cut to
-         `speech_heal_block_max_chars`, and go in as a new block, with the calls before it
-         as its baseline (`speech_heal.apply_block`, republished through live apply).
+RETIRE   A block from before D-1156, written against several mistakes at once and judged on an
+         engine that is gone, comes out, and every mistake in it is looked at afresh. A rule made
+         on another engine than the one in use is watched again from now.
+WATCH    Each rule in force is judged by itself on the calls after it went in
+         (`speech_heal.verdict`). One waiting for calls holds up nothing else. A rule whose mistake
+         came back comes out at once; where the agent's other mistakes rose, the newest rule does.
+QUESTION Where the agent said what its facts do not hold because a caller asked, the question is
+         put on the owner's unanswered questions.
+REPAIR   Each mistake still heard, with no rule in force, no script repair under way and tries
+         left (`speech_heal.standing`) is replayed (`workers/repair_replay`): the present rules
+         first, then one rule after another until one clearly wins, which goes in, or the tries are
+         spent, and a person has it (`workers/call_mistake_watch`).
 
-Both steps are idempotent: the watch settles with a CAS on the row still watching and the
-act inserts behind a partial unique index, so a redelivery finds nothing to do. Ids, kinds
-and counts are logged and ledgered, never a phrase (hard rule 6). A step that changed nothing
-is ledgered when its outcome is not the agent's last one, so the ledger says why an agent the
-sweep queued was left alone without a row an hour (D-1135).
+Every write is a CAS or behind the one-rule-per-mistake index, so a redelivery finds nothing to do.
+Ids, kinds and counts are logged and ledgered, never a phrase (hard rule 6), and a step that
+changed nothing is ledgered only when its outcome is not the agent's last one.
 
-The block reaches calls only where they run on our call rules
+Rules reach calls only where they run on our call rules
 (`engine/hosted_platform.runs_our_call_rules`); anywhere else the sweep does nothing.
 """
 
 from __future__ import annotations
 
+import secrets
+import time
+from collections import Counter
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
@@ -40,31 +47,45 @@ from uuid import UUID
 from arq import Retry
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import jittered_delay_s
 from whyb_shared.calling_window import IST
+from whyb_shared.turn_checks import asks_question
 
-from apps.api.agents import speech_habits, speech_heal
-from apps.api.agents.call_mistakes import WINDOW_DAYS
-from apps.api.agents.speech_heal import HABIT_KINDS, PLAYBOOK, Heal
+from apps.api.agents import mistake_fixes, speech_habits, speech_heal
+from apps.api.agents.call_mistakes import LESSONS, WINDOW_DAYS
+from apps.api.agents.mistake_states import Sighting, agent_calls, live_handles
+from apps.api.agents.models import SpeechHealEnding
+from apps.api.agents.own_stack_chat import chat_engine
+from apps.api.agents.repair_map import REPAIRS
+from apps.api.agents.speech_heal import IN_FORCE, PLAYBOOK, Heal, PlatformRule, Rule, Tally
+from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.redis import get_redis, release_lease
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine.hosted_platform import runs_our_call_rules
-from apps.api.healer import ledger, relevance
+from apps.api.healer import ledger
 from apps.api.healer.playbooks import in_shadow, may_run
+from apps.api.insights import service as gap_service
 from apps.api.reliability.service import enqueue_outbox_once
+from apps.workers import repair_replay
+from apps.workers.repair_replay import Bench, CannotReplayError, Purse
 
 log = get_logger(__name__)
 
 AGENT_JOB: Final = "heal_agent_speech"
-#: Agents queued per sweep: each step is a few reads and at most one republish, and the
-#: next hour picks up the rest.
+#: Agents queued per sweep; the next hour picks up the rest.
 AGENTS_PER_TICK: Final = 200
 #: How long before the next try after a database error.
 RETRY_AFTER_S: Final = 60
-ROLLED_BACK: Final = "speech_habit_fix_rolled_back"
+#: A new mistake is not begun once a step has run this long, well inside arq's job timeout: the
+#: next hour goes on from there.
+BEGIN_WITHIN_S: Final = 120
+#: How long one agent's step may hold the agent: past arq's job timeout, so a killed one frees it.
+ALONE_S: Final = 360
 ABANDONED: Final = "speech_habit_sweep_abandoned"
 
 
@@ -76,11 +97,10 @@ def _since(now: datetime) -> datetime:
 
 _DUE: Final = (
     "SELECT tenant_id, agent_id FROM ("
-    "SELECT s.scanned_tenant_id AS tenant_id, s.agent_id FROM call_mistake_scan(:since) s "
-    "WHERE s.kind = ANY(:kinds) GROUP BY s.scanned_tenant_id, s.agent_id, s.kind "
-    "HAVING count(DISTINCT s.call_id) >= :n "
+    "SELECT s.scanned_tenant_id AS tenant_id, s.agent_id "
+    "FROM checked_call_scan(:since, :handles) s WHERE cardinality(s.kinds) > 0 "
     "UNION SELECT h.scanned_tenant_id, h.agent_id FROM agent_speech_heal_scan(:since) h "
-    "WHERE h.state = 'watching') due GROUP BY tenant_id, agent_id "
+    "WHERE h.state IN ('watching', 'fixed')) due GROUP BY tenant_id, agent_id "
     "ORDER BY tenant_id, agent_id LIMIT :limit"
 )
 
@@ -88,17 +108,11 @@ _DUE: Final = (
 async def _sweep(now: datetime) -> str:
     if not runs_our_call_rules(get_settings().engine):
         return "skipped:call_rules_off"
-    settings = get_settings()
     async with admin_session() as directory:
         due = (
             await directory.execute(
                 text(_DUE),
-                {
-                    "since": _since(now),
-                    "kinds": sorted(HABIT_KINDS),
-                    "n": settings.speech_heal_min_calls,
-                    "limit": AGENTS_PER_TICK,
-                },
+                {"since": _since(now), "handles": live_handles(), "limit": AGENTS_PER_TICK},
             )
         ).all()
     hour = now.astimezone(IST).strftime("%Y%m%d%H")
@@ -134,7 +148,7 @@ async def heal_speech_habits(ctx: dict[str, Any]) -> str:
         alert(
             "WORKER_TERMINAL",
             ABANDONED,
-            detail=f"{type(exc).__name__} after {attempt} attempt(s); habits wait an hour",
+            detail=f"{type(exc).__name__} after {attempt} attempt(s); repairs wait an hour",
         )
         raise
 
@@ -142,186 +156,549 @@ async def heal_speech_habits(ctx: dict[str, Any]) -> str:
 # --- one agent -----------------------------------------------------------------------------
 
 
-async def _record(tenant_id: UUID, agent_id: UUID, *, step: str, outcome: str, detail: str) -> None:
+@dataclass(slots=True)
+class _Agent:
+    tenant_id: UUID
+    id: UUID
+    language: str
+    now: datetime
+    heals: list[Heal]
+    #: The calls on the engine in use that showed each mistake, oldest first.
+    seen: dict[str, list[Sighting]]
+    #: The rules every client's agents carry.
+    platform: dict[str, PlatformRule]
+    #: What the engine should hold of its rules, before this step changes any: as they are written
+    #: now, or as the block from before D-1156 was.
+    published: tuple[str, ...] = ()
+
+    @property
+    def since(self) -> datetime:
+        return _since(self.now)
+
+    @property
+    def shared(self) -> list[str]:
+        return [rule.text for rule in self.platform.values()]
+
+    @property
+    def present(self) -> str:
+        own = [h.rule for h in speech_heal.rules_in_force(self.heals)]
+        return speech_heal.compose([*self.shared, *own])
+
+    def decided_at(self, kind: str) -> datetime | None:
+        return speech_heal.decided_at(self.heals, kind, self.platform)
+
+    def tries(self, kind: str) -> list[Heal]:
+        return speech_heal.counted(self.heals, kind, since=self.decided_at(kind))
+
+
+async def _record(agent: _Agent, *, step: str, outcome: str, detail: str) -> None:
     async with untenanted_session() as session:
         await ledger.record(
             session,
             playbook=PLAYBOOK,
             step=step,  # type: ignore[arg-type]
             outcome=outcome,  # type: ignore[arg-type]
-            tenant_id=tenant_id,
-            agent_id=agent_id,
+            tenant_id=agent.tenant_id,
+            agent_id=agent.id,
             detail=detail,
         )
 
 
-async def _watch(tenant_id: UUID, agent_id: UUID, heal: Heal) -> str:
-    settings = get_settings()
+async def read_agent(tenant_id: UUID, agent_id: UUID, now: datetime) -> _Agent | None:
+    """The agent and its mistakes; None once it is archived or deleted."""
     async with tenant_session(tenant_id) as session:
-        calls = await speech_habits.call_kinds(
-            session,
-            agent_id,
-            after=heal.applied_at,
-            limit=settings.speech_heal_watch_calls,
-            newest_first=False,
-        )
-        if len(calls) < settings.speech_heal_watch_calls:
-            return "watching"
-        after = speech_heal.tally(calls, heal.kinds)
-        found = speech_heal.verdict(
-            heal.kinds,
-            heal.baseline,
-            after,
-            fixed_max_calls=settings.speech_heal_fixed_max_calls,
-            worse_per_100_calls=settings.speech_heal_worse_per_100_calls,
-        )
-        if in_shadow(PLAYBOOK):
-            settled = False
-        else:
-            settled = await speech_heal.settle(
-                session, tenant_id=tenant_id, heal=heal, found=found, after=after
-            )
-    detail = f"{found.state} {found.ended_because or ''} kinds={','.join(sorted(heal.kinds))}"
-    if in_shadow(PLAYBOOK):
-        await _record(tenant_id, agent_id, step="verify", outcome="shadow", detail=detail)
-        return "shadow"
-    if not settled:
-        return "settled_elsewhere"
-    await _record(
-        tenant_id,
-        agent_id,
-        step="verify" if found.state == "fixed" else "undo",
-        outcome="ok",
-        detail=detail,
-    )
-    if found.state == "rolled_back":
-        missed = [k for k, held in found.held.items() if not held]
-        alert(
-            "WORKER_STALL",
-            ROLLED_BACK,
-            detail=(
-                f"A speech-habit block did not hold ({found.ended_because}); the block before "
-                f"it is back. Kinds: {', '.join(missed) or 'all'}."
-            ),
-            tenant_id=str(tenant_id),
-            agent_id=str(agent_id),
-            reason=found.ended_because or "",
-            episode=f"{agent_id}:speech_habits",
-        )
-    return found.state
-
-
-async def _agent_language(tenant_id: UUID, agent_id: UUID) -> str | None:
-    async with tenant_session(tenant_id) as session:
-        row = (
+        language = (
             await session.execute(
                 text(
-                    "SELECT language_primary FROM agents WHERE id = :a AND deleted_at IS NULL "
-                    "AND status <> 'archived'"
+                    "SELECT COALESCE(language_primary, '') FROM agents WHERE id = :a "
+                    "AND deleted_at IS NULL AND status <> 'archived'"
                 ),
                 {"a": agent_id},
             )
-        ).first()
-    return None if row is None else str(row[0] or "")
+        ).scalar_one_or_none()
+        if language is None:
+            return None
+        calls = await agent_calls(session, agent_id, since=_since(now))
+        agent = _Agent(
+            tenant_id=tenant_id,
+            id=agent_id,
+            language=str(language),
+            now=now,
+            heals=await speech_heal.heals_of(session, agent_id, since=_since(now)),
+            seen={k: s for k, s in calls.seen.items() if k in LESSONS},
+            platform=await speech_heal.platform_rules(session),
+        )
+        old = next((h for h in agent.heals if h.engine is None and h.state in IN_FORCE), None)
+        block = await speech_heal.live_block(session, agent_id=agent_id)
+        agent.published = (block, old.block) if old is not None else (block,)
+        return agent
 
 
-async def _act(tenant_id: UUID, agent_id: UUID, heals: list[Heal], now: datetime) -> str:
+async def _again(agent: _Agent) -> None:
+    async with tenant_session(agent.tenant_id) as session:
+        agent.heals = await speech_heal.heals_of(session, agent.id, since=agent.since)
+
+
+# --- retire ----------------------------------------------------------------------------------
+
+
+async def _retire(agent: _Agent) -> int:
+    """Take out what was decided on an engine no longer in use. Returns how many rows moved."""
+    engine = get_settings().engine
+    old = [h for h in agent.heals if h.state in IN_FORCE and h.engine is None]
+    moved = [h for h in speech_heal.rules_in_force(agent.heals) if h.engine != engine]
+    if not old and not moved:
+        return 0
+    if in_shadow(PLAYBOOK):
+        await _record(
+            agent,
+            step="undo",
+            outcome="shadow",
+            detail=f"would retire {len(old)} old block(s) and watch {len(moved)} rule(s) again",
+        )
+        return 0
+    done = 0
+    async with tenant_session(agent.tenant_id) as session:
+        for heal in old:
+            done += await speech_heal.take_out(
+                session, heal, state="retired", because="engine_changed"
+            )
+        for heal in moved:
+            await speech_heal.watch_again(session, heal, engine=engine)
+        if done:
+            await speech_heal.republish(session, tenant_id=agent.tenant_id, agent_id=agent.id)
+    if done:
+        await _record(
+            agent,
+            step="undo",
+            outcome="ok",
+            detail=f"retired {done} old block(s), judged on an engine no longer in use",
+        )
+    await _again(agent)
+    return done
+
+
+# --- watch -----------------------------------------------------------------------------------
+
+
+async def _published_at(session: AsyncSession, heal: Heal) -> datetime:
+    """When the rule's calls begin: once it reached the agent's lines, not when it was written."""
+    finished = None
+    if heal.live_apply_run_id is not None:
+        finished = (
+            await session.execute(
+                text("SELECT finished_at FROM live_apply_runs WHERE id = :r"),
+                {"r": heal.live_apply_run_id},
+            )
+        ).scalar_one_or_none()
+    return max(heal.since, finished) if finished is not None else heal.since
+
+
+async def _judge(
+    agent: _Agent, heal: Heal, kinds_ruled: set[str]
+) -> tuple[speech_heal.Verdict | None, Tally]:
     settings = get_settings()
-    current = speech_heal.in_force(heals)
-    since = current.applied_at if current is not None else _since(now)
-    language = await _agent_language(tenant_id, agent_id)
-    if language is None:
-        return "agent_gone"
-    async with tenant_session(tenant_id) as session:
-        seen = await speech_habits.kind_calls_since(
-            session, agent_id, since=since, kinds=HABIT_KINDS
+    (kind,) = heal.kinds
+    async with tenant_session(agent.tenant_id) as session:
+        start = heal.last_at if heal.state == "fixed" else await _published_at(session, heal)
+        calls = await speech_habits.call_kinds(
+            session,
+            agent.id,
+            after=start,
+            limit=settings.speech_heal_watch_calls,
+            # A rule that held is judged on its newest calls: a mistake returns long after.
+            newest_first=heal.state == "fixed",
         )
-        held_back = speech_heal.with_team(heals)
-        due = {k for k, n in seen.items() if n >= settings.speech_heal_min_calls} - held_back
-        if not due:
-            return "nothing_due"
-        if not any(
-            [
-                (
-                    await relevance.mistake_calls(
-                        session, agent_id=agent_id, kind=kind, days=WINDOW_DAYS
-                    )
-                )[1]
-                for kind in sorted(due)
-            ]
-        ):
-            return "retired_calls_only"
-        calls = await speech_habits.recent_calls(
-            session, agent_id, since=_since(now), limit=settings.speech_heal_calls_read
-        )
-        found = speech_habits.habits_in(calls, language=language, kinds=due)
-        older = current.habits if current is not None else speech_heal.Habits()
-        block, kept = speech_heal.compose_block(
-            found.merged(older), settings.speech_heal_block_max_chars
-        )
-        covered = kept.kinds() & (due | (current.kinds if current is not None else frozenset()))
-        if not block or not covered & due:
-            return "nothing_found"
-        baseline = speech_heal.tally(
-            await speech_habits.call_kinds(
-                session,
-                agent_id,
-                after=_since(now),
-                before=now,
-                limit=settings.speech_heal_watch_calls,
-                newest_first=True,
-            ),
-            covered,
+    after = speech_heal.tally(calls, [kind], beside=kinds_ruled)
+    found = speech_heal.verdict(
+        kind,
+        heal.baseline,
+        after,
+        enough_calls=settings.speech_heal_watch_calls,
+        fixed_max_calls=settings.speech_heal_fixed_max_calls,
+        worse_per_100_calls=settings.speech_heal_worse_per_100_calls,
+    )
+    if heal.state == "fixed" and found != "came_back":
+        return None, after
+    return found, after
+
+
+async def _watch(agent: _Agent) -> Counter[str]:
+    """Judge every rule in force, each by its own mistake. Where the agent's other mistakes rose,
+    several rules may be in, and only the newest comes out: the others were in before the rise."""
+    done: Counter[str] = Counter()
+    rules = speech_heal.rules_in_force(agent.heals)
+    ruled = {k for h in rules for k in h.kinds}
+    newest = rules[-1].id if rules else None
+    for heal in rules:
+        found, after = await _judge(agent, heal, ruled)
+        if found == "worse" and heal.id != newest:
+            found = "fixed"
+        if found is None:
+            continue
+        (kind,) = heal.kinds
+        detail = (
+            f"{found} kind={kind} rule={heal.rule_key} calls={after.calls} "
+            f"showed={after.kinds.get(kind, 0)}"
         )
         if in_shadow(PLAYBOOK):
-            heal_id = None
-        else:
-            heal_id = await speech_heal.apply_block(
-                session,
-                tenant_id=tenant_id,
-                agent_id=agent_id,
-                kinds=covered,
-                habits=kept,
-                block=block,
-                baseline=baseline,
-                previous_id=current.id if current is not None else None,
+            await _record(agent, step="verify", outcome="shadow", detail=detail)
+            continue
+        async with tenant_session(agent.tenant_id) as session:
+            if found == "fixed":
+                settled = await speech_heal.keep(session, heal, after=after)
+            else:
+                settled = await speech_heal.take_out(
+                    session, heal, state="rolled_back", because=found, after=after
+                )
+                if settled:
+                    await speech_heal.republish(
+                        session, tenant_id=agent.tenant_id, agent_id=agent.id
+                    )
+        if settled:
+            done[found] += 1
+            await _record(
+                agent, step="verify" if found == "fixed" else "undo", outcome="ok", detail=detail
             )
-    detail = f"kinds={','.join(sorted(covered))} chars={len(block)}"
+    if done:
+        await _again(agent)
+    return done
+
+
+# --- a question only the owner can answer --------------------------------------------------
+
+
+async def _ask_owner(agent: _Agent) -> int:
+    """Put on the owner's unanswered questions what a caller asked and the agent answered from
+    nowhere. One per call, once: a call that has the question already is left alone."""
+    asked = 0
+    for kind, repair in REPAIRS.items():
+        if "owner" not in repair.places:
+            continue
+        for seen in agent.seen.get(kind, [])[-get_settings().speech_heal_replay_moments :]:
+            async with tenant_session(agent.tenant_id) as session:
+                row = (
+                    await session.execute(
+                        text(
+                            "SELECT (SELECT btrim(q.text_redacted) FROM transcript_turns q "
+                            "WHERE q.call_id = :c AND q.speaker = 'caller' AND q.idx < :at "
+                            "ORDER BY q.idx DESC LIMIT 1), (SELECT a.text_redacted "
+                            "FROM transcript_turns a WHERE a.call_id = :c AND a.idx = :at)"
+                        ),
+                        {"c": seen.call_id, "at": seen.turn_idx},
+                    )
+                ).one()
+            question, answer = str(row[0] or ""), str(row[1] or "")
+            if not question or not asks_question(question):
+                continue
+            asked += await gap_service.add_call_gap(
+                tenant_id=agent.tenant_id,
+                agent_id=agent.id,
+                call_id=seen.call_id,
+                question=question,
+                answer=answer,
+            )
+    return asked
+
+
+# --- repair ----------------------------------------------------------------------------------
+
+
+async def _in_script(agent: _Agent, kinds: list[str]) -> set[str]:
+    """The kinds a script repair still has: one under way or waiting, or one that went in with no
+    call since showing the mistake."""
+    async with tenant_session(agent.tenant_id) as session:
+        fixes = await mistake_fixes.latest_fixes(session, agent.id, kinds)
+    held: set[str] = set()
+    for kind, fix in fixes.items():
+        under_way = fix.state in ("fixing", "proposed")
+        went_in = fix.live_at if fix.state in ("live", "fixed") else None
+        if under_way or (went_in is not None and agent.seen[kind][-1].started_at <= went_in):
+            held.add(kind)
+    return held
+
+
+async def _due(agent: _Agent) -> list[str]:
+    """The mistakes to repair now, on the most calls first."""
+    settings = get_settings()
+    kinds: list[str] = []
+    for kind, sightings in agent.seen.items():
+        told = agent.decided_at(kind)
+        calls = [s for s in sightings if told is None or s.started_at > told]
+        if len(calls) < settings.speech_heal_min_calls:
+            continue
+        stands = speech_heal.standing(
+            kind,
+            agent.heals,
+            last_seen=calls[-1].started_at,
+            max_tries=settings.speech_heal_max_tries,
+            since=told,
+        )
+        if stands == "testing":
+            kinds.append(kind)
+    in_script = await _in_script(agent, kinds) if kinds else set()
+    return sorted((k for k in kinds if k not in in_script), key=lambda k: (-len(agent.seen[k]), k))
+
+
+#: The rule kept on a try that never came to one.
+_NO_RULE: Final = Rule("none tried", "ready", "none")
+
+
+async def _keep(
+    agent: _Agent, kind: str, rule: Rule, because: SpeechHealEnding, proof: dict[str, Any] | None
+) -> None:
+    async with tenant_session(agent.tenant_id) as session:
+        await speech_heal.keep_unproven(
+            session,
+            tenant_id=agent.tenant_id,
+            agent_id=agent.id,
+            kind=kind,
+            rule=rule,
+            engine=get_settings().engine,
+            because=because,
+            proof=proof,
+        )
+    await _record(
+        agent, step="act", outcome="refused", detail=f"{because} kind={kind} rule={rule.key}"
+    )
+
+
+async def _next_rule(agent: _Agent, bench: Bench, kind: str) -> Rule | None:
+    """The next rule to replay: the agent's own words, a ready one, then one the model writes."""
+    settings = get_settings()
+    words = None
+    if kind in speech_heal.HABIT_KINDS:
+        async with tenant_session(agent.tenant_id) as session:
+            calls = await speech_habits.recent_calls(
+                session, agent.id, since=agent.since, limit=settings.speech_heal_calls_read
+            )
+        words = speech_habits.habits_in(calls, language=agent.language, kinds={kind})
+    tries = agent.tries(kind)
+    ready = speech_heal.rules_to_try(kind, tries, words=words, in_force=bench.present)
+    if ready:
+        return ready[0]
+    written = await repair_replay.write_rule(bench.purse, bench.wrong[0], kind, tries)
+    return None if written is None else Rule(written, "written", f"written:{len(tries) + 1}")
+
+
+async def _put_in(
+    agent: _Agent, kind: str, rule: Rule, making_room: list[Heal], proof: dict[str, Any]
+) -> bool:
+    settings = get_settings()
+    async with tenant_session(agent.tenant_id) as session:
+        before = await speech_habits.call_kinds(
+            session,
+            agent.id,
+            after=agent.since,
+            before=agent.now,
+            limit=settings.speech_heal_watch_calls,
+            newest_first=True,
+        )
+        ruled = {k for h in speech_heal.rules_in_force(agent.heals) for k in h.kinds}
+        heal_id = await speech_heal.put_in(
+            session,
+            tenant_id=agent.tenant_id,
+            agent_id=agent.id,
+            kind=kind,
+            rule=rule,
+            engine=settings.engine,
+            baseline=speech_heal.tally(before, [kind], beside=ruled),
+            proof=proof,
+            making_room=making_room,
+        )
+    return heal_id is not None
+
+
+async def _open_bench(agent: _Agent, kind: str, purse: Purse) -> Bench:
+    settings = get_settings()
+    chat = chat_engine()
+    if chat is None:
+        raise CannotReplayError("no_engine")
+    wrong, right = await repair_replay.load_moments(
+        agent.tenant_id, agent.id, kind, limit=settings.speech_heal_replay_moments
+    )
+    bench = Bench(
+        chat=chat,
+        purse=purse,
+        kind=kind,
+        published=agent.published,
+        present=agent.present,
+        wrong=wrong,
+        right=right,
+        replays=settings.speech_heal_replays,
+    )
+    await bench.open()
+    return bench
+
+
+async def _repair(agent: _Agent, kind: str, purse: Purse) -> str:
+    """Replay one mistake and put in the first rule that clearly wins. Returns what came of it."""
+    settings = get_settings()
+    shadow = in_shadow(PLAYBOOK)
+    paid = purse.spent
+    bench = await _open_bench(agent, kind, purse)
+    if not bench.wrong:
+        if not shadow:
+            await _keep(agent, kind, _NO_RULE, "not_judged", None)
+        return "not_judged"
+    if not await bench.measure_present():
+        if not shadow:
+            proof = repair_replay.present_proof(bench)
+            await _keep(agent, kind, _NO_RULE, "not_reproduced", proof)
+        return "not_reproduced"
+    while len(agent.tries(kind)) < settings.speech_heal_max_tries:
+        rule = await _next_rule(agent, bench, kind)
+        if rule is None:
+            if shadow:
+                await _record(
+                    agent, step="act", outcome="shadow", detail=f"no rule left to try kind={kind} "
+                )
+                return "shadow"
+            await _keep(agent, kind, _NO_RULE, "no_wording", repair_replay.present_proof(bench))
+            await _again(agent)
+            continue
+        try:
+            making_room = speech_heal.room_for(
+                rule.text, agent.heals, agent.shared, settings.speech_heal_block_max_chars
+            )
+        except ValueError:
+            return "no_room"
+        out = {h.id for h in making_room}
+        kept = [h.rule for h in speech_heal.rules_in_force(agent.heals) if h.id not in out]
+        shown = await bench.try_rules(speech_heal.compose([*agent.shared, *kept, rule.text]))
+        proof = {**shown.as_json(), "cost_inr": str(purse.spent - paid)}
+        paid = purse.spent
+        detail = (
+            f"kind={kind} rule={rule.key} before={shown.before.made}/{shown.before.replies} "
+            f"after={shown.after.made}/{shown.after.replies}"
+        )
+        if shadow:
+            await _record(agent, step="act", outcome="shadow", detail=f"won={shown.won} {detail}")
+            return "shadow"
+        if not shown.won:
+            await _keep(agent, kind, rule, "worse" if shown.worse else "no_win", proof)
+            await _again(agent)
+            continue
+        if not await _put_in(agent, kind, rule, making_room, proof):
+            return "in_force_elsewhere"
+        await _record(agent, step="act", outcome="ok", detail=detail)
+        await _again(agent)
+        return "applied"
+    return "spent"
+
+
+async def show_repair(agent: _Agent, kind: str, purse: Purse) -> str:
+    """Replay one mistake on the agent's present rules and on the next one against it, changing
+    nothing (`scripts/replay_repairs`). In numbers and codes, never a word of a call."""
+    bench = await _open_bench(agent, kind, purse)
+    if not bench.wrong:
+        return "nothing to judge it by on its calls"
+    proved = await bench.measure_present()
+    before = f"{bench.before.made} of {bench.before.replies} replies make it with today's rules"
+    if not proved:
+        return f"{before}, too few to prove a repair on"
+    rule = await _next_rule(agent, bench, kind)
+    if rule is None:
+        return f"{before}; no rule is left to try"
+    own = [h.rule for h in speech_heal.rules_in_force(agent.heals)]
+    shown = await bench.try_rules(speech_heal.compose([*agent.shared, *own, rule.text]))
+    after = f"{shown.after.made} of {shown.after.replies} with rule {rule.key}"
+    verdict = "a clear win" if shown.won else "worse elsewhere" if shown.worse else "no clear win"
+    return f"{before}, {after}: {verdict}"
+
+
+async def _not_shown_yet(agent: _Agent, due: list[str]) -> list[str]:
+    """In dry run nothing is kept of a try, so what the ledger holds of one is why the same call is
+    not replayed, and paid for, again every hour."""
+    left: list[str] = []
+    async with untenanted_session() as session:
+        for kind in due:
+            shown = await session.execute(
+                text(
+                    "SELECT 1 FROM heal_actions WHERE playbook = :p AND agent_id = :a "
+                    "AND step = 'act' AND outcome = 'shadow' AND at > :seen "
+                    "AND detail LIKE '%kind=' || :k || ' %' LIMIT 1"
+                ),
+                {
+                    "p": PLAYBOOK,
+                    "a": agent.id,
+                    "k": kind,
+                    "seen": agent.seen[kind][-1].started_at,
+                },
+            )
+            if shown.first() is None:
+                left.append(kind)
+    return left
+
+
+async def _repairs(agent: _Agent, purse: Purse) -> Counter[str]:
+    done: Counter[str] = Counter()
+    due = await _due(agent)
     if in_shadow(PLAYBOOK):
-        await _record(tenant_id, agent_id, step="act", outcome="shadow", detail=detail)
-        return "shadow"
-    if heal_id is None:
-        return "watching_elsewhere"
-    await _record(tenant_id, agent_id, step="act", outcome="ok", detail=detail)
-    return "applied"
+        due = await _not_shown_yet(agent, due)
+    if not due:
+        return done
+    async with tenant_session(agent.tenant_id) as session:
+        allowed = await account_content_may_reach_models(session, tenant_id=agent.tenant_id)
+    if not allowed:
+        done["pip_off"] = len(due)
+        return done
+    began = time.monotonic()
+    for kind in due:
+        if time.monotonic() - began > BEGIN_WITHIN_S:
+            done["next_hour"] += 1
+            continue
+        try:
+            done[await _repair(agent, kind, purse)] += 1
+        except CannotReplayError as stopped:
+            # Each of these stops every mistake of the agent alike: money, the model, the engine,
+            # or a publish on its way.
+            done[stopped.reason] += 1
+            break
+    return done
 
 
 async def heal_agent(tenant_id: UUID, agent_id: UUID, *, now: datetime | None = None) -> str:
-    """One step of the loop for one agent (the module docstring's WATCH or ACT)."""
-    now = now or datetime.now(UTC)
-    async with tenant_session(tenant_id) as session:
-        heals = await speech_heal.heals_of(session, agent_id, since=_since(now))
-    watching = next((h for h in heals if h.state == "watching"), None)
-    if watching is not None:
-        return await _watch(tenant_id, agent_id, watching)
-    return await _act(tenant_id, agent_id, heals, now)
+    """One agent's step (the module docstring). Returns what it did, in codes and counts."""
+    agent = await read_agent(tenant_id, agent_id, now or datetime.now(UTC))
+    if agent is None:
+        return "agent_gone"
+    done: Counter[str] = Counter()
+    if retired := await _retire(agent):
+        done["retired"] = retired
+    done += await _watch(agent)
+    if questions := await _ask_owner(agent):
+        done["questions"] = questions
+    done += await _repairs(agent, Purse(tenant_id))
+    waiting = sum(h.state == "watching" for h in speech_heal.rules_in_force(agent.heals))
+    if not done:
+        return "watching" if waiting else "nothing_due"
+    return " ".join(f"{what}={n}" for what, n in sorted(done.items()))
 
 
-#: The outcomes of a step that changed nothing, in words. The others write their own row.
+#: What a step that left the agent as it was is ledgered as. The rest write their own rows.
 _LEFT_ALONE: Final[dict[str, str]] = {
-    "nothing_due": "no habit on enough new calls",
-    "nothing_found": "a habit on its calls, but no words of it said on two calls",
-    "retired_calls_only": "its habits are only on calls of a voice engine no longer in use",
-    "watching": "a block is in its call rules; waiting for enough new calls to judge it",
+    "nothing_due": "no mistake on its calls needs a rule now",
+    "watching": "its rules are in; waiting for enough new calls to judge them",
     "agent_gone": "the agent was archived or deleted",
+    "pip_off": "the owner has Pip off, and a repair is proved on a model",
+    "client_ceiling": "today's replay budget for this client is used up",
+    "platform_ceiling": "today's replay budget for all clients is used up",
+    "ai_paused": "AI spend is paused platform-wide",
+    "model_unavailable": "the model did not answer",
+    "model_not_priced": "nobody attested what the agent's model costs",
+    "not_measured": "the model did not say what its answers cost",
+    "not_published_yet": "its last rules are still being put on its lines",
+    "no_call_rules": "the engine holds no call rules of ours for it",
+    "no_room": "its rules are full and all are being watched",
 }
 
 
 async def _record_left_alone(tenant_id: UUID, agent_id: UUID, outcome: str) -> None:
-    words = _LEFT_ALONE.get(outcome)
-    if words is None:
+    code = next((c for c in _LEFT_ALONE if c in outcome), None)
+    if code is None:
         return
-    detail = f"{outcome}: {words}"
+    detail = f"{code}: {_LEFT_ALONE[code]}"
     async with untenanted_session() as session:
         if await ledger.last_detail(session, playbook=PLAYBOOK, agent_id=agent_id) == (
             "verify",
@@ -340,6 +717,20 @@ async def _record_left_alone(tenant_id: UUID, agent_id: UUID, outcome: str) -> N
         )
 
 
+@asynccontextmanager
+async def _alone(agent_id: UUID) -> AsyncIterator[bool]:
+    """One step at a time for one agent: two at once would each pay for the same replays. A lease,
+    so a worker killed in the middle frees the agent by itself. Yields False when it is taken."""
+    key, token = f"whyb:speech-heal:{agent_id}", secrets.token_hex(8)
+    redis = get_redis()
+    taken = bool(await redis.set(key, token, nx=True, ex=ALONE_S))
+    try:
+        yield taken
+    finally:
+        if taken:
+            await release_lease(redis, key, token)
+
+
 async def heal_agent_speech(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """THE OUTBOX JOB for one agent. A database error retries, climbing; the last try raises
     and the outbox keeps the message as a dead letter for `outbox_replay`."""
@@ -348,7 +739,10 @@ async def heal_agent_speech(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     if not may_run(PLAYBOOK) or not runs_our_call_rules(get_settings().engine):
         return "skipped:healer_paused"
     try:
-        outcome = await heal_agent(tenant_id, agent_id)
+        async with _alone(agent_id) as alone:
+            if not alone:
+                return "skipped:already_running"
+            outcome = await heal_agent(tenant_id, agent_id)
     except (DBAPIError, OSError) as exc:
         log.warning(
             "speech_heal_agent_retry",
@@ -374,4 +768,6 @@ __all__ = [
     "heal_agent",
     "heal_agent_speech",
     "heal_speech_habits",
+    "read_agent",
+    "show_repair",
 ]

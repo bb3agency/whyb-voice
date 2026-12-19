@@ -343,6 +343,11 @@ ERASURE_EXEMPT: dict[str, str] = {
         "un-recorded would spring the cancelled card back into force on every reader at "
         "once. RLS-exempt on the same ground."
     ),
+    "platform_call_rules": (
+        "one sentence of the platform's own call rules, the kind it is about, replay counts and "
+        "the admin who accepted it; only a rule shipped with the product can be one, never a "
+        "caller's or a client's words (`agents/repair_cases.accept_for_every_agent`)"
+    ),
     "platform_mistake_fixes": (
         "An operator's one-line note that a mistake kind of the platform's own speaking "
         "rules is fixed (D-949): a kind, the note, an admin id and a time. Platform state "

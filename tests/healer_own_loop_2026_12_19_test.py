@@ -559,15 +559,15 @@ async def test_a_speech_habit_block_reaches_the_next_calls_instructions(
 ) -> None:
     block = "Never begin two replies with the word Certainly."
     async with tenant_session(live.tenant) as session:
-        heal_id = await speech_heal.apply_block(
+        heal_id = await speech_heal.put_in(
             session,
             tenant_id=live.tenant,
             agent_id=live.agent,
-            kinds=["same_opening"],
-            habits=speech_heal.Habits(),
-            block=block,
+            kind="same_opening",
+            rule=speech_heal.Rule(block, "ready", "ready:1"),
+            engine="pipecat",
             baseline=speech_heal.Tally(),
-            previous_id=None,
+            proof=None,
         )
     assert heal_id is not None
     await _publish(live)

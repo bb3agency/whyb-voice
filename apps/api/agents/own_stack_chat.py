@@ -23,7 +23,8 @@ the owner typed and what their own agent said; there is no caller in it.
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any, Final, cast
 from uuid import UUID, uuid4
 
@@ -86,6 +87,20 @@ _MAX_REPLY_TOKENS: Final = 700
 _DONE_SAY: Final = "Done. Carry on with the call. It gave back no details, so do not make any up."
 #: The name the knowledge look-up is offered under when the engine's limits name none.
 OWN_KNOWLEDGE_TOOL: Final = "search_knowledge"
+
+
+@dataclass(frozen=True, slots=True)
+class Answered:
+    """One turn of the agent's."""
+
+    #: What a caller would have heard.
+    said: str
+    #: What the model wrote, before our loop stopped or changed any of it.
+    written: str
+    tools: tuple[TestChatTool, ...]
+    #: Every answer the model gave for it, each paid for.
+    outcomes: tuple[ChatOutcome, ...]
+    model: str
 
 
 class _OnOurLoop(BaseModel):
@@ -372,10 +387,32 @@ class OwnStackChat:
             session, state = uuid4().hex, await self._begin(ref)
         messages = state["messages"]
         messages.append({"role": "user", "content": message[:4000]})
+        turn = await self._turn(ref, state, messages)
+        await redis.set(
+            _KEY.format(session=session),
+            json.dumps({**state, "messages": _recent(messages)}, ensure_ascii=False),
+            ex=_TTL_S,
+        )
+        return TestChatTurn(
+            session=str(session),
+            reply=turn.said,
+            tools=tuple(tool.name for tool in turn.tools),
+            failed_part_way=not turn.said,
+            tool_results=turn.tools,
+            mode="call",
+        )
+
+    async def _turn(
+        self, ref: str, state: dict[str, Any], messages: list[dict[str, Any]]
+    ) -> Answered:
+        """The agent's turn after the last line of `messages`, which it adds its own lines to."""
         tools, model = state["tools"], state["model"]
         loop = _OnOurLoop.model_validate(state["loop"]) if state["loop"] else None
         used: list[TestChatTool] = []
         said: list[str] = []
+        written: list[str] = []
+        outcomes: list[ChatOutcome] = []
+        reply = ""
         for round_no in range(_MAX_TOOL_ROUNDS + 1):
             spoken = _Reply(loop, messages) if loop is not None else None
             note = spoken.note if spoken is not None else None
@@ -383,11 +420,15 @@ class OwnStackChat:
             outcome = await self._ask(
                 messages, offered, model=model, loop=loop, told=note.text if note else None
             )
+            outcomes.append(outcome)
             reply = outcome.content.strip()
+            written += [reply] if reply else []
             if spoken is not None:
 
                 async def ask_again(why: str) -> ChatOutcome:
-                    return await self._ask(messages, [], model=model, loop=loop, told=why)
+                    again = await self._ask(messages, [], model=model, loop=loop, told=why)
+                    outcomes.append(again)
+                    return again
 
                 reply = await spoken.said(outcome, ask_again)
             said += [reply] if reply else []
@@ -413,21 +454,29 @@ class OwnStackChat:
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": answer})
             if over:
                 break
-        # On a call everything said before and after an action is one turn of the agent's.
-        reply = " ".join(said) if loop is not None else reply
-        await redis.set(
-            _KEY.format(session=session),
-            json.dumps({**state, "messages": _recent(messages)}, ensure_ascii=False),
-            ex=_TTL_S,
+        return Answered(
+            # On a call everything said before and after an action is one turn of the agent's.
+            said=" ".join(said) if loop is not None else reply,
+            written=" ".join(written),
+            tools=tuple(used),
+            outcomes=tuple(outcomes),
+            model=model,
         )
-        return TestChatTurn(
-            session=str(session),
-            reply=reply,
-            tools=tuple(tool.name for tool in used),
-            failed_part_way=not reply,
-            tool_results=tuple(used),
-            mode="call",
-        )
+
+    async def begin(self, ref: EngineAgentRef) -> dict[str, Any]:
+        """The state `answer_at` runs on: the agent as its calls have it, read once."""
+        return await self._begin(ref)
+
+    async def answer_at(
+        self, ref: EngineAgentRef, state: Mapping[str, Any], *, prompt: str, lines: Sequence[Spoken]
+    ) -> Answered:
+        """The agent's next turn after `lines`, on `prompt` in place of its instructions. Nothing
+        is kept, so one moment can be answered again and again (`workers/repair_replay`)."""
+        messages: list[dict[str, Any]] = [{"role": "system", "content": prompt}]
+        for line in lines:
+            role = "user" if line.speaker == "caller" else "assistant"
+            messages.append({"role": role, "content": line.text})
+        return await self._turn(ref, dict(state), messages)
 
 
 def _recent(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -447,4 +496,4 @@ def chat_engine(engine: VoiceEngine | None = None) -> OwnStackChat | None:
     return OwnStackChat(held) if held.name in OWN_KEY_ENGINES else None
 
 
-__all__ = ["OWN_KNOWLEDGE_TOOL", "OwnStackChat", "chat_engine"]
+__all__ = ["OWN_KNOWLEDGE_TOOL", "Answered", "OwnStackChat", "chat_engine"]

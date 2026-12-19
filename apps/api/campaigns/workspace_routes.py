@@ -1126,7 +1126,7 @@ class HolderMistakeOut(_Out):
     last_seen_at: datetime
     #: `repaired` (the script was repaired of it since), `repairing` (a repair is under
     #: way), `told` (no repair reached it, so our team has it): the call page's words.
-    status: diagnose.FixStatus
+    status: diagnose.MistakeStatus
 
 
 class EarlyHangUpsOut(_Out):
