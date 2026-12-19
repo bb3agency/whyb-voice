@@ -69,6 +69,7 @@ FREE_TEXT: Final[dict[str, str]] = {
     "voice_worker_service_host": "a name chosen when the call loop was deployed",
     "pipecat_cloud_env_set": "a name chosen when the call loop was deployed",
     "plivo_auth_id": "an id issued in the phone company's console",
+    "plivo_speech_auth_id": "an id issued in the phone company's console",
     "exotel_account_sid": "an id issued in the phone company's dashboard",
     "exotel_api_host": "a server name the phone company gives, checked by its pattern",
     "exotel_flow_id": "a number from the phone company's dashboard, checked by its pattern",
