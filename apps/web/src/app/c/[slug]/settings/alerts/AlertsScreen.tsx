@@ -28,7 +28,7 @@ import {
 } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
-import { ADD_MOBILE_NUMBER_PATH } from "@/lib/authn/mobileNumber";
+import { addMobileNumberPath } from "@/lib/authn/mobileNumber";
 import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
 import { useClientRealm } from "@/lib/api/session";
 import { useDailySummary } from "@/lib/api/proof";
@@ -189,7 +189,7 @@ export function AlertsScreen() {
                           <ServiceLogo service="whatsapp" className="h-5 w-5" />
                           <span>WhatsApp</span> <StatusPill>Off · needs your mobile number</StatusPill>
                         </p>
-                        <Link className={SECONDARY_BUTTON_SM} href={ADD_MOBILE_NUMBER_PATH}>
+                        <Link className={SECONDARY_BUTTON_SM} href={href(addMobileNumberPath(session.orgSlug))}>
                           Add your mobile number
                         </Link>
                       </div>

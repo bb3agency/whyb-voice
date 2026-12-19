@@ -174,7 +174,7 @@ describe("the client's own WhatsApp alert opt-in", () => {
     expect(await screen.findByText("Off · needs your mobile number")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Add your mobile number" }).getAttribute("href"),
-    ).toBe("/auth/account#mobile-number");
+    ).toBe("/c/acme/account#mobile-number");
     expect(screen.queryByRole("link", { name: "Contact us" })).toBeNull();
     expect(container.textContent).not.toContain("We cannot do that");
     expect(screen.queryByRole("alert")).toBeNull();

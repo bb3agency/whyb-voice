@@ -102,7 +102,7 @@ import { BrandIcon } from "@/components/brand";
  *   nav padding 12 + row padding 16 + half a 16px icon    = 36   (nav rows)
  *   brand row padding 18 + half a 36px mark               = 36   (brand)
  *   footer padding 12 + identity row padding 6 + half 36  = 36   (avatar / shield)
- *   footer padding 12 + button padding 16 + half a 16 icon = 36  (sign out)
+ *   footer padding 12 + half the 48 left, centred        = 36   (sign out, under the avatar)
  *   rail 72 - toggle row padding 22 - half a 28px button  = 36   (collapse toggle)
  *
  * A consequence worth having: expanded, every label in the panel starts at x=56 and the
@@ -188,14 +188,18 @@ export function SidebarLabel({
 export const SIDEBAR_ROW_CLASS =
   "mb-px flex items-center gap-3 overflow-hidden rounded-lg px-4 py-1.5 text-[14px] font-medium touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
 
+/** An icon button at the end of the identity strip: switch business, sign out. */
+export const SIDEBAR_STRIP_BUTTON_CLASS =
+  "press flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted motion-safe:transition-colors hover:bg-ink/[0.04] hover:text-ink aria-disabled:cursor-progress focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:h-11 touch:w-11 dark:hover:bg-white/5";
+
 /**
- * The footer that holds the identity block and the way out.
+ * The footer that holds the identity strip.
  *
  * `px-3` matches the `<nav>` above it, so every hover pill in the panel — nav row,
  * identity row, sign-out — starts at the same x. It used to be `p-4`, which put the
  * footer's rows 4px in from the nav's.
  */
-export const SIDEBAR_FOOTER_CLASS = "border-t border-line px-3 py-4";
+export const SIDEBAR_FOOTER_CLASS = "border-t border-line px-3 py-2";
 
 /**
  * The identity row inside that footer. `p-1.5` inside the footer's `px-3` puts its 36px

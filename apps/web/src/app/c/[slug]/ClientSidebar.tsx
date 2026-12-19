@@ -3,7 +3,7 @@
 import { BuildStamp } from "@/components/UpdateWatcher";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, CircleHelp, UserRound } from "lucide-react";
+import { ChevronDown, CircleHelp } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 
 import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
@@ -23,7 +23,7 @@ import {
 } from "@/components/sidebarCollapse";
 import { AgentMark } from "@/components/console/agentMark";
 import { Avatar } from "@/components/ui";
-import { clientAuthn, CLIENT_ACCOUNT_PATH, CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
+import { clientAccountPath, clientAuthn, CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
 import { ACCOUNT_TOUR_ATTR, accountTourIdOf } from "@/lib/accountTour";
 import { useAgents } from "@/lib/api/agents";
 import { useAgreementsReadiness } from "@/lib/api/agreements";
@@ -243,6 +243,55 @@ export function ClientSidebar({
     );
   };
 
+  const viewing = Boolean(session.impersonateOrg) || me.data?.impersonating === true;
+  const accountHref = clientAccountPath(slug);
+  const onAccount = pathname === accountHref;
+  const identity = (
+    <>
+      {/* On your account the row is tinted the avatar's own colour, so the avatar turns white. */}
+      <Avatar name={me.data?.organization?.name ?? null} className={onAccount ? "h-9 w-9 bg-surface!" : undefined} />
+      {/* `—` is an honest absence marker while the read is in flight and a
+          PERMANENT, unexplained one after it fails: two dashes where the account
+          name should be, on the one place in the shell that says whose account this
+          is, and no way to tell "still loading" from "we lost the API". `TopHeader`
+          and the admin shell's `HeldCount` both solved this by giving the failure a
+          mark of its own, and this is the same answer in the same amber.
+
+          `<span className="block">` rather than `<p>`: `SidebarLabel` is a `<span>`
+          (it has to be — its other call sites are inside `<a>` and `<button>`, where
+          a block-level label is the wrong element), and a `<p>` inside a `<span>` is
+          invalid markup that the parser silently unnests. */}
+      <SidebarLabel isCollapsed={isCollapsed}>
+        {me.error != null ? (
+          <>
+            <span className="block truncate text-sm font-semibold text-warn">
+              Account not read
+            </span>
+            <span className="block truncate text-xs text-ink-muted">
+              Reload to see whose account this is
+            </span>
+          </>
+        ) : (
+          <>
+            {/* A business name is arbitrary ("Sri Lakshmi Multispeciality Dental Clinic") and
+                the panel is a fixed 255px, so it takes a second line, with the whole name as its
+                title. One line on the collapsed rail: wrapped in no width, its height would push
+                the footer up. */}
+            <span
+              title={me.data?.organization?.name ?? undefined}
+              className={`text-sm font-semibold text-ink ${isCollapsed ? "block truncate" : "line-clamp-2 whitespace-normal [overflow-wrap:anywhere]"}`}
+            >
+              {me.data?.organization?.name ?? "—"}
+            </span>
+            <span className="block truncate text-xs text-ink-muted">
+              {seatLabel(me.data) ?? "—"}
+            </span>
+          </>
+        )}
+      </SidebarLabel>
+    </>
+  );
+
   return (
     <NavDrawer
       isOpen={isMobileOpen}
@@ -290,59 +339,7 @@ export function ClientSidebar({
         )}
       </nav>
 
-      {/* Who you are signed in AS. The design put a person's name and photo here;
-          `/v1/me` returns the organization and the role and no name at all, so this
-          shows what the server actually knows. An invented "John Carter" on a
-          console an operator can also be impersonating into is worse than useless —
-          it is the one place the screen must not be vague about whose account this
-          is. */}
       <div className={SIDEBAR_FOOTER_CLASS}>
-        <BusinessSwitch
-          slug={slug}
-          name={me.data?.organization?.name ?? null}
-          viewing={Boolean(session.impersonateOrg) || me.data?.impersonating === true}
-          className={SIDEBAR_IDENTITY_ROW_CLASS}
-        >
-          <Avatar name={me.data?.organization?.name ?? null} />
-          {/* `—` is an honest absence marker while the read is in flight and a
-              PERMANENT, unexplained one after it fails: two dashes where the account
-              name should be, on the one place in the shell that says whose account this
-              is, and no way to tell "still loading" from "we lost the API". `TopHeader`
-              and the admin shell's `HeldCount` both solved this by giving the failure a
-              mark of its own, and this is the same answer in the same amber.
-
-              `<span className="block">` rather than `<p>`: `SidebarLabel` is a `<span>`
-              (it has to be — its other call sites are inside `<a>` and `<button>`, where
-              a block-level label is the wrong element), and a `<p>` inside a `<span>` is
-              invalid markup that the parser silently unnests. */}
-          <SidebarLabel isCollapsed={isCollapsed}>
-            {me.error != null ? (
-              <>
-                <span className="block truncate text-sm font-semibold text-warn">
-                  Account not read
-                </span>
-                <span className="block truncate text-xs text-ink-muted">
-                  Reload to see whose account this is
-                </span>
-              </>
-            ) : (
-              <>
-                {/* A business name is arbitrary ("Sri Lakshmi Multispeciality Dental
-                    Clinic") and the panel is a fixed 255px, so the name wraps. Not on the
-                    collapsed rail: wrapped in no width, its height would push the footer up. */}
-                <span
-                  title={me.data?.organization?.name ?? undefined}
-                  className={`block text-sm font-semibold text-ink ${isCollapsed ? "truncate" : "whitespace-normal [overflow-wrap:anywhere]"}`}
-                >
-                  {me.data?.organization?.name ?? "—"}
-                </span>
-                <span className="block truncate text-xs text-ink-muted">
-                  {seatLabel(me.data) ?? "—"}
-                </span>
-              </>
-            )}
-          </SidebarLabel>
-        </BusinessSwitch>
         {look ? <BalanceRow slug={slug} onOpen={onClose} /> : null}
         {/* Help on a phone (W12.3), where the header has no room for its menu: the pages
             hold the tour and the way to a person too. */}
@@ -356,43 +353,38 @@ export function ClientSidebar({
           <CircleHelp aria-hidden className="h-4 w-4 shrink-0" />
           <SidebarLabel isCollapsed={isCollapsed}>Help</SidebarLabel>
         </Link>
-        {/* THE WAY TO YOUR OWN LOGIN, and it had no door from in here at all.
-            `/auth/account` is where a signed-in person verifies their address, changes
-            their password and ends every other session — and until this link existed the
-            only route to it was the marketing header, which nobody sees once they are
-            working in the console. A shipped control nobody can reach is the half-wired
-            defect in its quietest form: everything works, and no client ever finds it.
-
-            NOT in `clientNavigation()`, deliberately: every entry there is a `/c/<slug>`
-            route (`lib/copilot/navigate.ts` relies on exactly that to decide what the
-            assistant may open), and this one belongs to neither slug nor console. It sits
-            with the sign-out because that is the other thing on this shell that is about
-            the PERSON rather than about the business, and it is styled as its twin so the
-            collapsed rail keeps one column of glyphs. */}
-        <Link
-          href={CLIENT_ACCOUNT_PATH}
-          title={isCollapsed ? "Your account" : undefined}
-          className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink`}
-        >
-          <UserRound aria-hidden className="h-4 w-4 shrink-0" />
-          {/* Mounted and faded rather than unmounted, for `SidebarSignOut`'s reason: the
-              accessible name survives the collapsed rail. */}
-          <SidebarLabel isCollapsed={isCollapsed}>Your account</SidebarLabel>
-        </Link>
-        {/* One control for BOTH client roles. The owner and the staff member see the same
-            shell with different nav groups, so a role-specific sign-out would be two
-            spellings of one thing — and the one person who must always be able to leave
-            is the one whose role the server has not answered for yet. */}
+        {/* ONE STRIP: whose account this is, which opens your own login, then the way out. The same
+            for the owner and for staff. Your account is not in `clientNavigation()`: that list is
+            the business's screens, and this is about the person. */}
         <SidebarSignOut
           authn={clientAuthn}
           signInPath={CLIENT_SIGN_IN_PATH}
           isCollapsed={isCollapsed}
-        />
+          beside={<BusinessSwitch slug={slug} name={me.data?.organization?.name ?? null} viewing={viewing} />}
+        >
+          {viewing ? (
+            // An operator has no login here, so there is no account page of theirs to open.
+            <div className={SIDEBAR_IDENTITY_ROW_CLASS}>{identity}</div>
+          ) : (
+            <Link
+              href={accountHref}
+              onClick={onClose}
+              title={isCollapsed ? ACCOUNT_LABEL : undefined}
+              aria-current={onAccount ? "page" : undefined}
+              className={`${SIDEBAR_IDENTITY_ROW_CLASS} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${onAccount ? selected.row : "hover:bg-ink/[0.04]"}`}
+            >
+              <span className="sr-only">{ACCOUNT_LABEL}:</span>
+              {identity}
+            </Link>
+          )}
+        </SidebarSignOut>
         {!isCollapsed && <BuildStamp className="mt-2 px-2" />}
       </div>
     </NavDrawer>
   );
 }
+
+const ACCOUNT_LABEL = "Your account";
 
 const NONE_CLOSED: ReadonlySet<string> = new Set();
 

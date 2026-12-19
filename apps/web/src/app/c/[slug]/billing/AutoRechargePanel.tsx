@@ -22,7 +22,7 @@ import {
   formatINR,
   formatIST,
 } from "@/components/ui";
-import { ADD_MOBILE_NUMBER_PATH } from "@/lib/authn/mobileNumber";
+import { addMobileNumberPath } from "@/lib/authn/mobileNumber";
 import {
   MANDATE_STATUS_TEXT,
   type MandateMethod,
@@ -354,7 +354,7 @@ export function AutoRechargePanel({
         <ProblemNotice error={checkoutProblem ?? latestFailure(save, start, confirm)} />
         {start.error instanceof ApiProblem && start.error.code === NEEDS_CONTACT && (
           // The approval needs the approver's mobile, added on Your account (D-976).
-          <Link className={SECONDARY_BUTTON_SM} href={ADD_MOBILE_NUMBER_PATH}>
+          <Link className={SECONDARY_BUTTON_SM} href={addMobileNumberPath(session.orgSlug)}>
             Add your mobile number
           </Link>
         )}

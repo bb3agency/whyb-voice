@@ -31,17 +31,6 @@ export function IdentityBars() {
   );
 }
 
-/** The two account rows, while `/v1/me` is in flight. */
-export function AccountRowsSkeleton() {
-  return (
-    <div role="status" aria-live="polite" className="divide-y divide-line border-y border-line">
-      <span className="sr-only">Reading your account…</span>
-      <RowBars value="w-32" />
-      <RowBars value="w-48" />
-    </div>
-  );
-}
-
 /** Everything under the page heading, while the session itself is being checked. */
 export function AccountPageSkeleton() {
   return (

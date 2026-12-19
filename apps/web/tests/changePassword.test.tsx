@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import ClientAccountPage from "@/app/(auth)/auth/account/page";
+import ClientAccountPage from "@/app/c/[slug]/account/page";
 import AdminSessionPage from "@/app/(auth)/auth/admin/page";
 import { revokedSentence } from "@/components/authn/passwordRow";
 import { adminAuthn } from "@/lib/authn/adminAuthn";
@@ -16,7 +16,7 @@ import { MIN_PASSWORD_CHARS_BY_REALM } from "@/lib/authn/password";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
 import { createRealmAuthn } from "@/lib/authn/realm";
 
-import { problem, stubApi, type ApiCall, type Routes } from "./harness";
+import { problem, renderClientPage, stubApi, type ApiCall, type Routes } from "./harness";
 
 /**
  * "Change password" on both realms' account screens (`POST /password/change`).
@@ -71,6 +71,11 @@ async function renderPage(
     render(ui);
   });
   return calls;
+}
+
+/** The client's page lives inside the console, so it is drawn in the console's realm. */
+async function renderClientAccount(ui: React.ReactElement, routes: Routes): Promise<ApiCall[]> {
+  return (await renderClientPage(ui, { "/v1/me": ME, ...routes }, ME.organization.slug)).calls;
 }
 
 /**
@@ -139,7 +144,7 @@ afterEach(() => {
 
 describe("the client realm's account screen", () => {
   it("says every other session ends BEFORE anything is submitted", async () => {
-    await renderPage(<ClientAccountPage />, {});
+    await renderClientAccount(<ClientAccountPage />, {});
     await openPasswordForm();
     // The person whose phone is about to be signed out has to be told while they can
     // still decide not to — a warning after the click is an explanation, not a choice.
@@ -149,7 +154,7 @@ describe("the client realm's account screen", () => {
   });
 
   it("sends both passwords and says how many devices were signed out", async () => {
-    const calls = await renderPage(<ClientAccountPage />, {
+    const calls = await renderClientAccount(<ClientAccountPage />, {
       "POST /v1/auth/client/password/change": CHANGED(2),
     });
     await fillAndSave();
@@ -172,7 +177,7 @@ describe("the client realm's account screen", () => {
   });
 
   it("puts a wrong current password under the current-password box", async () => {
-    await renderPage(<ClientAccountPage />, {
+    await renderClientAccount(<ClientAccountPage />, {
       "POST /v1/auth/client/password/change": problem(401, {
         kind: "auth",
         type: "urn:whyb:auth/invalid_current_password",
@@ -193,7 +198,7 @@ describe("the client realm's account screen", () => {
   });
 
   it("puts an unchanged password under the new-password box", async () => {
-    await renderPage(<ClientAccountPage />, {
+    await renderClientAccount(<ClientAccountPage />, {
       "POST /v1/auth/client/password/change": problem(422, {
         kind: "validation",
         type: "urn:whyb:auth/password_unchanged",
@@ -212,7 +217,7 @@ describe("the client realm's account screen", () => {
   });
 
   it("renders the blocklist's own reason, which depends on what was typed", async () => {
-    await renderPage(<ClientAccountPage />, {
+    await renderClientAccount(<ClientAccountPage />, {
       "POST /v1/auth/client/password/change": problem(422, {
         kind: "validation",
         type: "urn:whyb:auth/password_unacceptable",
@@ -239,7 +244,7 @@ describe("the client realm's account screen", () => {
   });
 
   it("refuses a password below THIS realm's floor without asking the server", async () => {
-    const calls = await renderPage(<ClientAccountPage />, {});
+    const calls = await renderClientAccount(<ClientAccountPage />, {});
     // One short of the realm's floor (`authn/policy.MIN_CHARS_BY_REALM`).
     await fillAndSave("x".repeat(MIN_PASSWORD_CHARS_BY_REALM.client - 1));
     expect(
@@ -256,7 +261,7 @@ describe("the client realm's account screen", () => {
   });
 
   it("says too many attempts in the notice, where a 429 belongs", async () => {
-    await renderPage(<ClientAccountPage />, {
+    await renderClientAccount(<ClientAccountPage />, {
       "POST /v1/auth/client/password/change": problem(429, {
         kind: "auth",
         type: "urn:whyb:auth/too_many_attempts",
@@ -276,7 +281,7 @@ describe("the client realm's account screen", () => {
   });
 
   it("keeps the button unusable until the repeat matches", async () => {
-    await renderPage(<ClientAccountPage />, {});
+    await renderClientAccount(<ClientAccountPage />, {});
     await openPasswordForm();
     fireEvent.change(await screen.findByLabelText("Current password"), {
       target: { value: CURRENT },
@@ -298,7 +303,7 @@ describe("the client realm's account screen", () => {
   });
 
   it("gives each password box its own reveal control", async () => {
-    await renderPage(<ClientAccountPage />, {});
+    await renderClientAccount(<ClientAccountPage />, {});
     await openPasswordForm();
     // The founder's decision is that every password field can be revealed; the a11y
     // requirement is that a screen-reader user listing the buttons can tell them apart.

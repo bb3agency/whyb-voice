@@ -386,53 +386,48 @@ function IdentityFooter({ isCollapsed }: { isCollapsed: boolean }) {
 
   return (
     <div className={SIDEBAR_FOOTER_CLASS}>
-      {/* The realm in the CHROME as well as in the words, and — since the rail across the
-          top of the window was removed (9 Sep 2026) — the shell's only realm marker that
-          is not a word. `components/realmChrome.tsx`. */}
-      <div
-        // NAMED, so the shell-distinguishability test keys on the MARKER rather than on
-        // whichever utility class sorts first in `ADMIN_REALM_IDENTITY_CLASS` — that was
-        // `border`, which every nav link also carries, so the assertion matched a link.
-        data-realm-marker="admin"
-        className={`${SIDEBAR_IDENTITY_ROW_CLASS} ${ADMIN_REALM_IDENTITY_CLASS}`}
-      >
-        <span
-          aria-hidden
-          // The glyph rides the row's own tint rather than a white wash: the row is no
-          // longer a dark slab (`ADMIN_REALM_IDENTITY_CLASS`), so `bg-white/15` would be a
-          // near-invisible smudge in light mode and `text-white` unreadable on it.
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
+      {/* The way out is on the identity's own line, and NOT gated on the identity read: an operator
+          whose `/v1/admin/me` is failing is exactly the one who most needs it. */}
+      <SidebarSignOut authn={adminAuthn} signInPath={ADMIN_SIGN_IN_PATH} isCollapsed={isCollapsed}>
+        {/* The realm in the CHROME as well as in the words, and — since the rail across the
+            top of the window was removed (9 Sep 2026) — the shell's only realm marker that
+            is not a word. `components/realmChrome.tsx`. */}
+        <div
+          // NAMED, so the shell-distinguishability test keys on the MARKER rather than on
+          // whichever utility class sorts first in `ADMIN_REALM_IDENTITY_CLASS` — that was
+          // `border`, which every nav link also carries, so the assertion matched a link.
+          data-realm-marker="admin"
+          className={`${SIDEBAR_IDENTITY_ROW_CLASS} ${ADMIN_REALM_IDENTITY_CLASS}`}
         >
-          <ShieldCheck className="h-4 w-4" />
-        </span>
-        {/* `<span className="block">` rather than `<p>`: `SidebarLabel` is a `<span>`, and
-            a `<p>` inside one is invalid markup the parser silently unnests. */}
-        <SidebarLabel isCollapsed={isCollapsed}>
-          <span className="block truncate text-sm font-semibold">
-            Admin console
+          <span
+            aria-hidden
+            // The glyph rides the row's own tint rather than a white wash: the row is no
+            // longer a dark slab (`ADMIN_REALM_IDENTITY_CLASS`), so `bg-white/15` would be a
+            // near-invisible smudge in light mode and `text-white` unreadable on it.
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
+          >
+            <ShieldCheck className="h-4 w-4" />
           </span>
-          {/* SHORT ENOUGH TO READ, rather than long and cut. This said `${role} · signed
-              in across every client`, which is 42 characters in a label that has ~171px
-              (255px panel less the footer's `px-3`, the row's `p-1.5`, the 36px glyph and
-              the gap) — so what an operator actually read was "superadmin · signed in
-              acros…", a phrase that ends mid-word and conveys nothing after the role. The
-              fix is the copy, not a `title`: a tooltip on a sentence nobody can read is a
-              workaround, and the cut fact — that this session is not inside any single
-              client — is sayable in three words. */}
-          <span className="block truncate text-xs text-ink-muted">
-            {role ? `${role} · all clients` : "All clients"}
-          </span>
-        </SidebarLabel>
-      </div>
-      {/* Directly under the identity it ends, because "who am I" and "stop being them"
-          are one question asked twice. NOT gated on the identity read: an operator whose
-          `/v1/admin/me` is failing is exactly the one who most needs the way out, and the
-          nav above already refuses to hide entries for that reason. */}
-      <SidebarSignOut
-        authn={adminAuthn}
-        signInPath={ADMIN_SIGN_IN_PATH}
-        isCollapsed={isCollapsed}
-      />
+          {/* `<span className="block">` rather than `<p>`: `SidebarLabel` is a `<span>`, and
+              a `<p>` inside one is invalid markup the parser silently unnests. */}
+          <SidebarLabel isCollapsed={isCollapsed}>
+            <span className="block truncate text-sm font-semibold">
+              Admin console
+            </span>
+            {/* SHORT ENOUGH TO READ, rather than long and cut. This said `${role} · signed
+                in across every client`, which is 42 characters in a label that has ~171px
+                (255px panel less the footer's `px-3`, the row's `p-1.5`, the 36px glyph and
+                the gap) — so what an operator actually read was "superadmin · signed in
+                acros…", a phrase that ends mid-word and conveys nothing after the role. The
+                fix is the copy, not a `title`: a tooltip on a sentence nobody can read is a
+                workaround, and the cut fact — that this session is not inside any single
+                client — is sayable in three words. */}
+            <span className="block truncate text-xs text-ink-muted">
+              {role ? `${role} · all clients` : "All clients"}
+            </span>
+          </SidebarLabel>
+        </div>
+      </SidebarSignOut>
       {!isCollapsed && <BuildStamp className="mt-2 px-2" />}
     </div>
   );

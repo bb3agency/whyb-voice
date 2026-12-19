@@ -52,6 +52,7 @@ import AdminLayout from "@/app/admin/layout";
 import AcceptInvitationPage from "@/app/(auth)/auth/accept-invitation/page";
 import GoogleCallbackPage from "@/app/(auth)/auth/google/callback/page";
 import ClientAccountPage from "@/app/(auth)/auth/account/page";
+import YourAccountPage from "@/app/c/[slug]/account/page";
 import AdminBootstrapPage from "@/app/(auth)/auth/admin/bootstrap/page";
 import AdminForgotPasswordPage from "@/app/(auth)/auth/admin/forgot-password/page";
 import AdminSessionPage from "@/app/(auth)/auth/admin/page";
@@ -3196,6 +3197,13 @@ const CLIENT_SCREENS: Screen[] = [
         ],
       },
     },
+  },
+  {
+    // Your own sign-in, inside the console: email, number, password, sessions and who you are.
+    file: "c/[slug]/account/page.tsx",
+    realm: "client",
+    element: () => <YourAccountPage />,
+    routes: { "GET /v1/auth/client/session": CLIENT_SESSION_ROW, "/v1/me": ME },
   },
   {
     // Help with a support contact set, so the tour button and both ways to a person are swept.
@@ -6363,10 +6371,11 @@ const AUTHN_SCREENS: Screen[] = [
     file: "(auth)/auth/account/page.tsx",
     realm: "admin",
     element: () => <ClientAccountPage />,
-    // `/v1/me` is the account block at the top of the page — which account this session is
-    // in and what this person is in it. Without it the sweep would scan the refusal arm
-    // and call the page covered.
-    routes: { "GET /v1/auth/client/session": CLIENT_SESSION_ROW, "/v1/me": ME },
+    // A login in no business: anyone in one is sent on to the console's own page.
+    routes: {
+      "GET /v1/auth/client/session": CLIENT_SESSION_ROW,
+      "/v1/me": { ...ME, organization: null, role: null },
+    },
   },
 ];
 
