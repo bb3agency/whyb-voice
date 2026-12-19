@@ -424,7 +424,8 @@ async def test_the_call_page_says_the_script_was_repaired_instead_of_our_team_to
         "said_again": "repaired",
         "same_opening": "repairing",
     }
-    assert {m["fix"] for m in before} == {"told"}
+    # Recording them opened a script fix each, which Pip has not written yet.
+    assert {m["fix"] for m in before} == {"repairing"}
 
 
 async def test_a_tenant_never_reads_another_tenants_repair_state() -> None:

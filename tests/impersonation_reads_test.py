@@ -120,6 +120,10 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "every client's script fixes for those mistakes (D-985), the same operator board; "
         "a client sees its own agent's through GET /v1/agents/{agent_id}/call-mistakes"
     ),
+    "/v1/ops/call-mistakes/repairs": (
+        "what the healer found, proved and leaves to a person (D-1156), the same operator board; "
+        "a client sees its own agent's through GET /v1/agents/{agent_id}/call-mistakes"
+    ),
     "/v1/ops/voice-comparison/setup": "the comparison's set-up state (D-946), admin console only",
     "/v1/ops/voice-comparison/voices": "the comparison's candidate voices (D-946), admin only",
     "/v1/ops/voice-comparison/sentences": "the comparison's test sentences (D-946), admin only",
