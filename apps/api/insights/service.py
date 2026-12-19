@@ -25,7 +25,7 @@ can only ever see one tenant's rows, proven by `insights/rls_test.py`.
 from __future__ import annotations
 
 from collections.abc import Collection, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any, Final
 from uuid import UUID
 
@@ -33,6 +33,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.logging import get_logger
+from apps.api.crm.step_progress import Unanswered, stored_progress
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session
@@ -179,22 +180,102 @@ async def _gaps_of_call(
     ]
 
 
-async def add_call_gap(
-    *, tenant_id: UUID, agent_id: UUID, call_id: UUID, question: str, answer: str
+@dataclass(frozen=True, slots=True)
+class Raised:
+    """What a call's two stored readings say the caller raised, by `transcript_turns.idx`."""
+
+    #: Caller lines the first reading marked as a complaint or doubt.
+    doubts: frozenset[int]
+    #: What the step reading says was left without an answer.
+    unanswered: tuple[Unanswered, ...]
+
+
+async def raised_on_call(session: AsyncSession, call_id: UUID) -> Raised:
+    """Both readings of one call. A doubt said as a statement is heard no other way (D-1154)."""
+    stored = (
+        await session.execute(
+            text("SELECT moments FROM call_extractions WHERE call_id = :c"), {"c": call_id}
+        )
+    ).scalar()
+    moments = [m for m in stored if isinstance(m, dict)] if isinstance(stored, list) else []
+    progress = await stored_progress(session, call_id)
+    return Raised(
+        doubts=frozenset(
+            m["turn_idx"]
+            for m in moments
+            if m.get("source") == "model"
+            and m.get("kind") == "complaint"
+            and isinstance(m.get("turn_idx"), int)
+        ),
+        unanswered=progress.unanswered if progress is not None else (),
+    )
+
+
+async def ask_what_was_guessed(*, tenant_id: UUID, agent_id: UUID, call_id: UUID, at: int) -> bool:
+    """Put what a caller asked on the owner's questions, where the agent's line `at` answered it
+    from nowhere (D-1156). A doubt said as a statement is asked of the owner like a question; what
+    the call's own readings filed already is not asked again, whichever piece of the caller's turn
+    they named."""
+    async with tenant_session(tenant_id) as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT idx, speaker, btrim(COALESCE(text_redacted, '')) FROM transcript_turns "
+                    "WHERE call_id = :c AND idx <= :at ORDER BY idx DESC"
+                ),
+                {"c": call_id, "at": at},
+            )
+        ).all()
+        raised = await raised_on_call(session, call_id)
+    if not rows or rows[0][0] != at:
+        return False
+    lines: dict[int, str] = {}
+    for idx, speaker, words in rows[1:]:
+        if speaker == "caller":
+            if words:
+                lines[int(idx)] = str(words)
+        elif lines:
+            break
+    if any(u.turn_idx in lines for u in raised.unanswered):
+        return False
+    asked = next(
+        (i for i, said in lines.items() if i in raised.doubts or detection.caller_asked(said)),
+        None,
+    )
+    if asked is None:
+        return False
+    return await _add_call_gap(
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        call_id=call_id,
+        question=lines[asked],
+        turn=frozenset(lines.values()),
+        answer=str(rows[0][2]),
+    )
+
+
+async def _add_call_gap(
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    call_id: UUID,
+    question: str,
+    turn: frozenset[str],
+    answer: str,
 ) -> bool:
-    """File a question the agent answered with something its facts do not hold (D-1156): it did
-    not say it could not answer, so the string match above never saw a gap. `question` and
-    `answer` are redacted turns. False when this call has the question already."""
+    """File one question the agent guessed at: it did not say it could not answer, so the string
+    match above never saw a gap. `turn` is every line of the caller's turn `question` is in. All
+    of it is redacted text. False when this call has the question already."""
     async with tenant_session(tenant_id) as session:
         withheld = detection.withheld_topics(await capabilities_for(session, tenant_id))
         known = await _gaps_of_call(session, tenant_id, call_id)
         gap = detection.unbacked_answer(question, answer, withheld=withheld)
-        if any(gap.question_redacted == g.question_redacted for g in known):
+        if any(g.question_redacted in turn for g in known):
             return False
         if any(gap.topic_key == g.topic_key for g in known):
             return False
         # Naming the topics may fold this question into another of the call, so what says it was
-        # filed is the naming's own message, queued once per call and question.
+        # filed is the naming's own message, queued once per call.
         queued = await enqueue_outbox_once(
             session,
             job=NAME_TOPICS_JOB,
@@ -655,7 +736,8 @@ async def list_gaps(
 __all__ = [
     "MAX_PAGE",
     "NAME_TOPICS_JOB",
-    "add_call_gap",
+    "Raised",
+    "ask_what_was_guessed",
     "call_gaps",
     "list_gaps",
     "record_call_gaps",

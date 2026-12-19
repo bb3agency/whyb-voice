@@ -43,6 +43,7 @@ import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
+import { AccountFixes } from "./AccountFixes";
 import { ActionForm } from "./ActionForm";
 import { ActionHeader, ActionRow } from "./ActionRow";
 import { BookingJob } from "./BookingJob";
@@ -88,7 +89,7 @@ type View =
   | { at: "list" }
   | { at: "booking" }
   | { at: "change-booking" }
-  | { at: "tool"; toolId: string }
+  | { at: "tool"; toolId: string; changing?: boolean }
   | { at: "setup"; job: JobId };
 
 /** The job a set-up tool belongs to; a kind this build does not know reads as a custom API. */
@@ -264,6 +265,7 @@ export function Actions({
           ) : view.at === "tool" && tool ? (
             <ToolDetail
               tool={tool}
+              startChanging={view.at === "tool" && view.changing === true}
               agentId={agentId}
               session={session}
               takenNames={settings.tools.map((t) => t.name)}
@@ -389,53 +391,61 @@ export function Actions({
                   />
                   {setMaster.isError ? <ProblemNotice error={setMaster.error} /> : null}
                 </div>
-                <div>
-                  <ul className="-my-4 divide-y divide-line">
-                    {hasBooking ? (
-                      <ActionRow
-                        title={jobTitle(BOOKING_JOB, eg)}
-                        summary={bookingSummary}
-                        logo="google_calendar"
-                        icon={CalendarCheck}
-                        problem={bookingProblem}
-                        enabled={bookingOn}
-                        switchDisabled={
-                          setBooking.isPending ||
-                          check === undefined ||
-                          book === undefined ||
-                          (!bookingOn && onWithheld !== null)
-                        }
-                        onToggle={(next) => {
-                          if (check && book)
-                            setBooking.mutate({ toolIds: [check.id, book.id], enabled: next });
-                        }}
-                        onOpen={() => setView({ at: "booking" })}
-                        {...share([check, book].filter((t): t is ActionTool => t !== undefined))}
-                      />
-                    ) : null}
-                    {others.map((tool) => {
-                      const job = jobOf(tool);
-                      return (
-                        <ActionRow
-                          key={tool.id}
-                          title={toolTitle(tool)}
-                          summary={toolSummary(tool)}
-                          logo={toolLogo(tool)}
-                          icon={ICONS[job.id]}
-                          problem={toolProblem(tool, creds.data) ?? tool.stopped}
-                          enabled={tool.enabled}
-                          switchDisabled={setEnabled.isPending || (!tool.enabled && onWithheld !== null)}
-                          onToggle={(next) => setEnabled.mutate({ toolId: tool.id, enabled: next })}
-                          onOpen={() => setView({ at: "tool", toolId: tool.id })}
-                          {...share([tool])}
-                        />
-                      );
-                    })}
-                  </ul>
-                  {setEnabled.error ? <ProblemNotice error={setEnabled.error} /> : null}
-                  {setBooking.error ? <ProblemNotice error={setBooking.error} /> : null}
-                  {dropOwn.error ? <ProblemNotice error={dropOwn.error} /> : null}
-                </div>
+                <AccountFixes session={session} accounts={creds.data}>
+                  {(fixFor) => (
+                    <div>
+                      <ul className="-my-4 divide-y divide-line">
+                        {hasBooking ? (
+                          <ActionRow
+                            title={jobTitle(BOOKING_JOB, eg)}
+                            summary={bookingSummary}
+                            logo="google_calendar"
+                            icon={CalendarCheck}
+                            problem={bookingProblem}
+                            enabled={bookingOn}
+                            switchDisabled={
+                              setBooking.isPending ||
+                              check === undefined ||
+                              book === undefined ||
+                              (!bookingOn && onWithheld !== null)
+                            }
+                            onToggle={(next) => {
+                              if (check && book)
+                                setBooking.mutate({ toolIds: [check.id, book.id], enabled: next });
+                            }}
+                            onOpen={() => setView({ at: "booking" })}
+                            fix={fixFor([check, book].find((t) => t?.stopped) ?? check ?? book, jobTitle(BOOKING_JOB, eg), () =>
+                              setView({ at: "change-booking" }),
+                            )}
+                            {...share([check, book].filter((t): t is ActionTool => t !== undefined))}
+                          />
+                        ) : null}
+                        {others.map((tool) => {
+                          const job = jobOf(tool);
+                          return (
+                            <ActionRow
+                              key={tool.id}
+                              title={toolTitle(tool)}
+                              summary={toolSummary(tool)}
+                              logo={toolLogo(tool)}
+                              icon={ICONS[job.id]}
+                              problem={toolProblem(tool, creds.data) ?? tool.stopped}
+                              enabled={tool.enabled}
+                              switchDisabled={setEnabled.isPending || (!tool.enabled && onWithheld !== null)}
+                              onToggle={(next) => setEnabled.mutate({ toolId: tool.id, enabled: next })}
+                              onOpen={() => setView({ at: "tool", toolId: tool.id })}
+                              fix={fixFor(tool, toolTitle(tool), () => setView({ at: "tool", toolId: tool.id, changing: true }))}
+                              {...share([tool])}
+                            />
+                          );
+                        })}
+                      </ul>
+                      {setEnabled.error ? <ProblemNotice error={setEnabled.error} /> : null}
+                      {setBooking.error ? <ProblemNotice error={setBooking.error} /> : null}
+                      {dropOwn.error ? <ProblemNotice error={dropOwn.error} /> : null}
+                    </div>
+                  )}
+                </AccountFixes>
               </PanelSections>
             </Section>
           ) : null}

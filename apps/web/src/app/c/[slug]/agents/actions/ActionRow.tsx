@@ -3,13 +3,15 @@
 /**
  * ONE ACTION, ONE ROW, and every action the same row (founder, REDESIGN-2): its icon, its
  * name, one line of how it is set up, its own switch, a chip only when something is wrong,
- * and Change. Booking is not special here; it opens into its own view like the rest.
+ * and Change. Where its account is what is wrong, the button says Reconnect or Connect instead
+ * and starts it, and the chevron beside it still opens the action. Booking is not special here;
+ * it opens into its own view like the rest.
  *
  * `ActionHeader` is the top of every action's own view, so a set-up row and the page it
  * opens read as the same thing.
  */
 
-import type { ComponentType, SVGProps } from "react";
+import type { ComponentType, ReactNode, SVGProps } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { IconTile } from "@/components/console/iconTile";
@@ -31,6 +33,7 @@ export function ActionRow({
   sharedBy,
   onUseShared,
   usingShared = false,
+  fix = null,
   onToggle,
   onOpen,
 }: {
@@ -48,13 +51,16 @@ export function ActionRow({
   /** The way back to the shared settings, for an agent that has its own. */
   onUseShared?: () => void;
   usingShared?: boolean;
+  /** The button that mends its account (`AccountFixes`). */
+  fix?: ReactNode;
   onToggle: (next: boolean) => void;
   onOpen: () => void;
 }) {
   return (
-    <li className="flex items-center gap-4 py-4 max-sm:gap-3">
+    // On a phone the mending button takes a line of its own, under the words it answers.
+    <li className={`flex items-center gap-4 py-4 max-sm:gap-3 ${fix ? "max-sm:flex-wrap" : ""}`}>
       <IconTile service={logo} icon={icon} />
-      <div className="min-w-0 flex-1">
+      <div className={`min-w-0 flex-1 ${fix ? "max-sm:basis-1/3" : ""}`}>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold text-ink">
           <span className="[overflow-wrap:anywhere]">{title}</span>
           {problem ? (
@@ -82,6 +88,7 @@ export function ActionRow({
         disabled={switchDisabled}
         onChange={onToggle}
       />
+      {fix ? <span className="shrink-0 max-sm:order-last max-sm:basis-full max-sm:pl-13">{fix}</span> : null}
       <button
         type="button"
         // On a phone the word is hidden and the chevron alone is the target, so it takes
@@ -90,7 +97,7 @@ export function ActionRow({
         aria-label={`Change ${title}`}
         onClick={onOpen}
       >
-        <span className="max-sm:sr-only">Change</span>
+        <span className={fix ? "sr-only" : "max-sm:sr-only"}>Change</span>
         <ChevronRight aria-hidden className="h-4 w-4" />
       </button>
     </li>

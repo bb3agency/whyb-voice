@@ -50,7 +50,6 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import jittered_delay_s
 from whyb_shared.calling_window import IST
-from whyb_shared.turn_checks import asks_question
 
 from apps.api.agents import mistake_fixes, speech_habits, speech_heal
 from apps.api.agents.call_mistakes import LESSONS, WINDOW_DAYS
@@ -376,27 +375,11 @@ async def _ask_owner(agent: _Agent) -> int:
         if "owner" not in repair.places:
             continue
         for seen in agent.seen.get(kind, [])[-get_settings().speech_heal_replay_moments :]:
-            async with tenant_session(agent.tenant_id) as session:
-                row = (
-                    await session.execute(
-                        text(
-                            "SELECT (SELECT btrim(q.text_redacted) FROM transcript_turns q "
-                            "WHERE q.call_id = :c AND q.speaker = 'caller' AND q.idx < :at "
-                            "ORDER BY q.idx DESC LIMIT 1), (SELECT a.text_redacted "
-                            "FROM transcript_turns a WHERE a.call_id = :c AND a.idx = :at)"
-                        ),
-                        {"c": seen.call_id, "at": seen.turn_idx},
-                    )
-                ).one()
-            question, answer = str(row[0] or ""), str(row[1] or "")
-            if not question or not asks_question(question):
-                continue
-            asked += await gap_service.add_call_gap(
+            asked += await gap_service.ask_what_was_guessed(
                 tenant_id=agent.tenant_id,
                 agent_id=agent.id,
                 call_id=seen.call_id,
-                question=question,
-                answer=answer,
+                at=seen.turn_idx,
             )
     return asked
 

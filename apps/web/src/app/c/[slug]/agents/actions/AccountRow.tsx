@@ -66,10 +66,12 @@ export function AccountRow({
   const mine = creds.data?.filter((c) => c.kind === kind);
   const chosen = mine?.find((c) => c.id === value);
 
-  // The first account is the obvious choice: pre-select it rather than ask.
+  // The first account is the obvious choice: pre-select it rather than ask, also in place of one
+  // that was disconnected. An account this row has just connected is not in the list yet.
+  const gone = value !== "" && mine !== undefined && !chosen && complete.data?.id !== value;
   useEffect(() => {
-    if (!value && !optional && mine && mine.length > 0) onChange(mine[0]?.id ?? "");
-  }, [value, optional, mine, onChange]);
+    if ((!value || gone) && !optional && mine && mine.length > 0) onChange(mine[0]?.id ?? "");
+  }, [value, gone, optional, mine, onChange]);
 
   // A sign-in that just finished for this kind becomes the choice.
   useEffect(() => {

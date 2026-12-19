@@ -61,6 +61,7 @@ function routes(who: Me) {
     "/v1/me": who,
     "/v1/agents/agent-1/actions": SETTINGS,
     "/v1/integrations/credentials": [],
+    "/v1/integrations/connections/status": { google_calendar: true, google_sheets: true, zoho_crm: true, hubspot: true },
     "PUT /v1/agents/agent-1/actions/enabled": { ...SETTINGS, api_actions_enabled: false },
   };
 }

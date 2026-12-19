@@ -7,7 +7,6 @@
  * `ActionForm`, whose Cancel / Save sit at its foot, so the view never shows both.
  */
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -23,9 +22,9 @@ import {
   type ActionTool,
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
-import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
+import { AccountFixes } from "./AccountFixes";
 import { ActionForm } from "./ActionForm";
 import { AfterCallMove } from "./AfterCallMove";
 import { SharingRows } from "./SharingRows";
@@ -35,10 +34,9 @@ import { KINDS } from "./params";
 import { RunsPanel, TestPanel } from "./ToolRow";
 import { useSwitchOnWithheld } from "./viewAsWithheld";
 
-/** The one press that fixes each `toolProblem`: every one is fixed in the action's own form. */
+/** The one press that fixes each `toolProblem` that is not its account's (`AccountFixes` mends
+ * those): every one is fixed in the action's own form. */
 const FIX_LABEL: Record<string, string> = {
-  "Not connected": "Choose an account",
-  "WhatsApp not connected": "Choose an account",
   "Needs a message": "Choose a message",
   "Needs an address": "Add the address",
 };
@@ -51,6 +49,7 @@ export function ToolDetail({
   onRemoved,
   onAddAnother,
   agentName,
+  startChanging = false,
 }: {
   tool: ActionTool;
   agentId: string;
@@ -59,21 +58,21 @@ export function ToolDetail({
   onRemoved: () => void;
   onAddAnother: () => void;
   agentName: string;
+  /** Open on the form rather than on what is set: the row's button asked for it. */
+  startChanging?: boolean;
 }) {
-  const { href } = useClientRealm();
   const creds = useCredentials(session);
   const setEnabled = useSetActionEnabled(session, agentId);
   const onWithheld = useSwitchOnWithheld(session);
   const remove = useDeleteAction(session, agentId);
   useActionFeedback(setEnabled, { errorDisplay: "inline" });
   const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline" });
-  const [changing, setChanging] = useState(false);
+  const [changing, setChanging] = useState(startChanging);
   const [note, setNote] = useState<string | null>(null);
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   // A kind this build has no form for is listed and removable, never offered for editing.
   const editableKind = KINDS.find((k) => k === tool.kind);
-  const missing = toolProblem(tool, creds.data);
-  const problem = missing ?? tool.stopped;
+  const problem = toolProblem(tool, creds.data) ?? tool.stopped;
   const account = creds.data?.find((c) => c.id === tool.credential_id);
   const logo = toolLogo(tool);
 
@@ -143,15 +142,16 @@ export function ToolDetail({
                 ? `${namesOf([agentName, ...tool.shared_with])} can't use it. Fixing the account once fixes it for all.`
                 : "It won't work until fixed."}
             </p>
-            {missing === null ? (
-              <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/integrations`)}>
-                Reconnect
-              </Link>
-            ) : editableKind ? (
-              <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setChanging(true)}>
-                {lookup(FIX_LABEL, problem) ?? "Fix it"}
-              </button>
-            ) : null}
+            <AccountFixes session={session} accounts={creds.data}>
+              {(fixFor) =>
+                fixFor(tool, toolTitle(tool), () => setChanging(true)) ??
+                (editableKind ? (
+                  <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setChanging(true)}>
+                    {lookup(FIX_LABEL, problem) ?? "Fix it"}
+                  </button>
+                ) : null)
+              }
+            </AccountFixes>
           </div>
         ) : null}
       </div>

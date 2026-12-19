@@ -526,7 +526,8 @@ def with_rules(prompt: str, published: Sequence[str], rules: str) -> str:
     something else: a publish is on its way, and a replay would be of an agent nobody calls."""
     held = next((p for p in published if p and p in prompt), None)
     if held is not None:
-        return prompt.replace(held, rules)
+        # `call_instructions` joins the rules to its frame by a space, and adds none without them.
+        return prompt.replace(held, rules) if rules else prompt.replace(f" {held}", "")
     if any(published) or speech_heal.BLOCK_LEAD in prompt or speech_heal.OLD_LEAD in prompt:
         raise CannotReplayError("not_published_yet")
     frame = next((f for f in _FRAMES if f in prompt), None)

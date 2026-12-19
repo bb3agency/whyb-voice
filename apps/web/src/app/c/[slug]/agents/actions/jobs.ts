@@ -12,7 +12,7 @@
  */
 
 import { formatINR } from "@/components/ui";
-import type { ActionSetup, ActionTool, ActionToolInput } from "@/lib/api/actions";
+import type { ActionSetup, ActionTool, ActionToolInput, OAuthKind } from "@/lib/api/actions";
 import { templateLanguageLabel } from "@/lib/api/whatsapp";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
@@ -259,6 +259,69 @@ export function toolProblem(
   }
   if (tool.kind === "custom_api" && !str(tool.config, "url")) return "Needs an address";
   return null;
+}
+
+/** The kind of connected account an action runs on, from the service it was saved with. */
+function accountKind(tool: SetUpAction): string | null {
+  switch (tool.kind) {
+    case "calendar":
+      return "google_calendar";
+    case "sheets":
+      return "google_sheets";
+    case "whatsapp":
+      return tool.provider;
+    case "payment_link":
+      return "razorpay";
+    case "crm":
+    case "caller_lookup":
+      if (tool.provider === "zoho") return "zoho_crm";
+      return tool.provider === "sheet" ? "google_sheets" : tool.provider;
+    default:
+      return null;
+  }
+}
+
+const SIGN_IN_KINDS: readonly string[] = ["google_calendar", "google_sheets", "zoho_crm", "hubspot"] satisfies OAuthKind[];
+
+export interface AccountFix {
+  label: "Reconnect" | "Connect";
+  /** The account is one you sign in to; `replaces` is the connection the sign-in renews. */
+  signInTo?: OAuthKind;
+  replaces?: string;
+  /** The account is mended on Integrations: in its WhatsApp section, or among the keys. */
+  onIntegrations?: "whatsapp" | "keys";
+}
+
+/**
+ * How the account that stops an action is mended, or null when its account is not the problem
+ * (no message chosen, no address) or nothing is. With none of these set, the account to use is
+ * chosen in the action's own form: one is connected already.
+ */
+export function accountFix(
+  tool: SetUpAction & Pick<ActionTool, "stopped">,
+  accounts: readonly { id: string; kind: string }[] | undefined,
+): AccountFix | null {
+  if (accounts === undefined) return null;
+  const problem = toolProblem(tool, accounts);
+  const placeOf = (kind: string | null): Pick<AccountFix, "onIntegrations"> => ({
+    onIntegrations: kind === "meta_cloud" ? "whatsapp" : "keys",
+  });
+  if (problem === "Not connected") {
+    const kind = accountKind(tool);
+    if (accounts.some((a) => a.kind === kind)) return { label: "Connect" };
+    if (kind && SIGN_IN_KINDS.includes(kind)) return { label: "Connect", signInTo: kind as OAuthKind };
+    return { label: "Connect", ...placeOf(kind) };
+  }
+  if (problem === "WhatsApp not connected") {
+    if (accounts.some((a) => JOB_ACCOUNTS.whatsapp.includes(a.kind))) return { label: "Connect" };
+    return { label: "Connect", onIntegrations: "whatsapp" };
+  }
+  const account = accounts.find((a) => a.id === tool.credential_id);
+  if (problem || !tool.stopped || !account) return null;
+  if (SIGN_IN_KINDS.includes(account.kind)) {
+    return { label: "Reconnect", signInTo: account.kind as OAuthKind, replaces: account.id };
+  }
+  return { label: "Reconnect", ...placeOf(account.kind) };
 }
 
 /** The base of the derived `name` per job — the server's pattern is `^[a-zA-Z][a-zA-Z0-9_]*$`. */

@@ -185,8 +185,8 @@ export function useOAuthComplete(session: Session) {
         method: "POST",
         body: { code, state, accounts_server: accountsServer, replaces },
       }),
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: actionKeys.credentials(session.orgSlug) }),
+    // Every agent's actions too: a reconnected account is what had stopped them.
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["actions"] }),
   });
 }
 

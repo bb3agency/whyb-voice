@@ -1,7 +1,9 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { Actions } from "@/app/c/[slug]/agents/actions/Actions";
+import { accountFix } from "@/app/c/[slug]/agents/actions/jobs";
+import { OAUTH_RETURN_KEY, noteOAuthReturn } from "@/app/c/[slug]/integrations/oauthReturn";
 import type { ActionTool, ActionsSettings, IntegrationCredential } from "@/lib/api/actions";
 import { useClientSession } from "@/lib/api/session";
 
@@ -92,12 +94,75 @@ describe("setting up an action that needs an account", () => {
 });
 
 describe("a stored action that is not connected", () => {
-  it("puts the one fix beside the problem, and it opens the action's form", async () => {
-    await renderClientPage(<Panel />, routes([], { ...EMPTY, tools: [CRM] }));
+  const CONNECT = "Connect the account for Save callers to Zoho or HubSpot";
+
+  it("puts the one fix beside the problem, where another account is there to choose", async () => {
+    await renderClientPage(<Panel />, routes([ZOHO], { ...EMPTY, tools: [{ ...CRM, credential_id: "cred-gone" }] }));
     fireEvent.click(await screen.findByRole("button", { name: /Change Save callers/ }));
 
     expect(await screen.findByText(/Not connected\. It won.t work until fixed\./)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Choose an account" }));
+    fireEvent.click(await screen.findByRole("button", { name: CONNECT }));
     expect(await screen.findByRole("heading", { name: "Change the settings" })).toBeTruthy();
+    expect(await screen.findByText("Zoho · sri@example.in"), "in place of the one that is gone").toBeTruthy();
+  });
+
+  it("says Connect on its row and starts the sign-in, still opening from the arrow beside it", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
+    const { calls } = await renderClientPage(<Panel />, {
+      ...routes([], { ...EMPTY, tools: [CRM] }),
+      "/v1/integrations/oauth/zoho_crm/connect": { authorize_url: "https://accounts.zoho.in/oauth" },
+    });
+    const connect = await screen.findByRole("button", { name: CONNECT });
+    expect(connect.textContent).toContain("Connect");
+    expect(screen.getByRole("button", { name: /Change Save callers/ })).toBeTruthy();
+    fireEvent.click(connect);
+    await waitFor(() => expect(open).toHaveBeenCalledWith("https://accounts.zoho.in/oauth", "whyb-connect", expect.any(String)));
+    expect(calls.some((c) => c.path.endsWith("/oauth/zoho_crm/connect"))).toBe(true);
+    open.mockRestore();
+  });
+
+  it("renews the same account where it stopped working, and the action works again", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
+    const stopped = { ...CRM, credential_id: ZOHO.id, stopped: "Zoho CRM stopped working" };
+    const { calls } = await renderClientPage(<Panel />, {
+      ...routes([ZOHO], { ...EMPTY, tools: [stopped] }),
+      "/v1/integrations/oauth/zoho_crm/connect": { authorize_url: "https://accounts.zoho.in/oauth" },
+      "POST /v1/integrations/oauth/zoho_crm/callback": ZOHO,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Reconnect the account for Save callers to Zoho or HubSpot" }));
+    await waitFor(() => expect(open).toHaveBeenCalled());
+    noteOAuthReturn("zoho", { code: "c", state: "s", accountsServer: null });
+    const reads = calls.filter((c) => c.path.endsWith("/agents/agent-1/actions")).length;
+    window.dispatchEvent(new StorageEvent("storage", { key: OAUTH_RETURN_KEY }));
+    await waitFor(() => {
+      const sent = calls.find((c) => c.path.endsWith("/oauth/zoho_crm/callback"));
+      expect(JSON.parse(sent?.body ?? "{}").replaces).toBe(ZOHO.id);
+      expect(calls.filter((c) => c.path.endsWith("/agents/agent-1/actions")).length).toBeGreaterThan(reads);
+    });
+    expect(screen.queryByRole("heading", { name: "Change the settings" })).toBeNull();
+    open.mockRestore();
+  });
+});
+
+describe("how an action's account is mended", () => {
+  const accounts = [ZOHO, { ...ZOHO, id: "cred-wa", kind: "meta_cloud" }, { ...ZOHO, id: "cred-rzp", kind: "razorpay" }];
+  const on = (over: Partial<ActionTool>) => accountFix({ ...CRM, ...over }, accounts);
+
+  it("goes where that account is kept, and nowhere when the account is not the problem", () => {
+    const refused = { stopped: "WhatsApp stopped working", config: { template: "app_link" } };
+    expect(on({ kind: "whatsapp", provider: "meta_cloud", credential_id: "cred-wa", ...refused })).toEqual({
+      label: "Reconnect",
+      onIntegrations: "whatsapp",
+    });
+    expect(on({ kind: "sheets", provider: "google" })).toEqual({ label: "Connect", signInTo: "google_sheets" });
+    expect(accountFix({ ...CRM, kind: "payment_link", provider: "razorpay" }, [])).toEqual({
+      label: "Connect",
+      onIntegrations: "keys",
+    });
+    expect(on({ kind: "payment_link", provider: "razorpay", credential_id: "cred-rzp" })).toEqual({ label: "Connect" });
+    expect(on({ kind: "whatsapp", provider: "meta_cloud", credential_id: "cred-wa" })).toBeNull();
+    expect(on({ kind: "custom_api", provider: null, config: { url: "https://a.in" }, stopped: "It cannot run" })).toBeNull();
+    expect(on({ credential_id: ZOHO.id })).toBeNull();
+    expect(accountFix(CRM, undefined), "not while the accounts load").toBeNull();
   });
 });

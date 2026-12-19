@@ -28,6 +28,7 @@ import {
 import type { Session } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
 
+import { AccountFixes } from "./AccountFixes";
 import { addMinutesLocal, daysLabel, hoursLabel, keptHours, lengthLabel, readBooking } from "./jobs";
 import { SharingRows } from "./SharingRows";
 import { ToolRow } from "./ToolRow";
@@ -56,6 +57,8 @@ export function BookingJob({
   const parts = [check, book].filter((t): t is ActionTool => t !== undefined);
   const on = parts.length === 2 && parts.every((t) => t.enabled);
   const account = creds.data?.find((c) => c.id === settings.credentialId);
+  const problem =
+    creds.data !== undefined && !account ? "Not connected" : parts.map((t) => t.stopped).find(Boolean);
   const change = (
     <button type="button" className={TEXT_ACTION} onClick={onChange}>
       Change
@@ -108,6 +111,14 @@ export function BookingJob({
         />
         <SettingRow label="Days" value={daysLabel(settings.days)} action={change} />
       </SettingRows>
+      {problem ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p className="text-meta text-warn">{problem}. It can&apos;t book until fixed.</p>
+          <AccountFixes session={session} accounts={creds.data}>
+            {(fixFor) => fixFor(parts.find((t) => t.stopped) ?? parts[0], "booking", onChange)}
+          </AccountFixes>
+        </div>
+      ) : null}
       {parts.length < 2 ? (
         <p className="mt-3 text-meta text-warn">
           Half set up. It can&apos;t book yet.

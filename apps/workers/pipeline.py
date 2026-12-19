@@ -1569,20 +1569,14 @@ async def _left_unanswered(
     lines the first reading marked as a complaint or doubt, and the step reading's (caller line,
     agent line) pairs left unanswered. A doubt said as a statement is heard no other way."""
     at = {turn.idx: n for n, turn in enumerate(transcript)}
-    moments = await _stored_model_moments(tenant_id, call_id)
-    raised = frozenset(
-        at[m["turn_idx"]]
-        for m in moments
-        if m.get("kind") == "complaint" and m.get("turn_idx") in at
-    )
     async with tenant_session(tenant_id) as session:
-        progress = await stored_progress(session, call_id)
+        raised = await gap_service.raised_on_call(session, call_id)
     pairs = [
         (at[u.turn_idx], at.get(u.reply_idx) if u.reply_idx is not None else None)
-        for u in (progress.unanswered if progress is not None else ())
+        for u in raised.unanswered
         if u.turn_idx in at
     ]
-    return raised, pairs
+    return frozenset(at[idx] for idx in raised.doubts if idx in at), pairs
 
 
 async def _owner_insights_stage(
