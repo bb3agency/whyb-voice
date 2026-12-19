@@ -64,12 +64,7 @@
    "type": "function",
    "function": {
     "name": "cancel_return_call",
-    "description": "Call this when the caller no longer wants a call back they were promised: 'actually, don't ring me back'. It cancels every call back waiting for them and stops their follow-up calls. If they asked never to be called again at all, use add_number_to_do_not_call instead. Do what the answer's 'say' tells you.",
-    "parameters": {
-     "type": "object",
-     "properties": {},
-     "required": []
-    }
+    "description": "Call this when the caller no longer wants a call back they were promised: 'actually, don't ring me back'. It cancels every call back waiting for them and stops their follow-up calls. If they asked never to be called again at all, use add_number_to_do_not_call instead. Do what the answer's 'say' tells you."
    }
   },
   {
@@ -95,12 +90,7 @@
    "type": "function",
    "function": {
     "name": "end_call",
-    "description": "Hang up. Call it in the same reply as your goodbye, once the person has what they need or asks to stop. Never call it without a goodbye, and never to answer a question, a doubt or a worry, about a price or a fee too: that is not the end of the call.",
-    "parameters": {
-     "type": "object",
-     "properties": {},
-     "required": []
-    }
+    "description": "Hang up. Call it in the same reply as your goodbye, once the person has what they need or asks to stop. Never call it without a goodbye, and never to answer a question, a doubt or a worry, about a price or a fee too: that is not the end of the call."
    }
   }
  ],

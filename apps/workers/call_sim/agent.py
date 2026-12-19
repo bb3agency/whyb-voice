@@ -65,20 +65,18 @@ class AgentUnderTest:
 
 
 def _function(name: str, description: str, params: dict[str, tuple[str, bool]]) -> dict[str, Any]:
-    return {
-        "type": "function",
-        "function": {
-            "name": name,
-            "description": description,
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    k: {"type": "string", "description": d} for k, (d, _r) in params.items()
-                },
-                "required": [k for k, (_d, r) in params.items() if r],
+    function: dict[str, Any] = {"name": name, "description": description}
+    if params:
+        # Google refuses a whole request over one tool declared with an empty object, so one that
+        # takes nothing has no `parameters`, as our loop declares it (`voice_worker/gemini_turns`).
+        function["parameters"] = {
+            "type": "object",
+            "properties": {
+                k: {"type": "string", "description": d} for k, (d, _r) in params.items()
             },
-        },
-    }
+            "required": [k for k, (_d, r) in params.items() if r],
+        }
+    return {"type": "function", "function": function}
 
 
 def tools_for(cfg: AgentConfig) -> tuple[dict[str, Any], ...]:

@@ -195,6 +195,17 @@ async def test_the_judge_is_measured_against_the_labels() -> None:
     assert "fee_answered: only_what_it_can" in false
 
 
+def test_no_tool_is_declared_with_an_empty_object() -> None:
+    """Google answers 400 to the whole request for one, so every call of a live run would fail."""
+    for name in off.BUSINESSES:
+        now = off.played(name)
+        for business in (now, off.as_dumped(now, eval_calls.OFF_SCRIPT_BEFORE)):
+            declared = {t["function"]["name"]: t["function"] for t in business.agent.tools}
+            assert "parameters" not in declared[END_CALL]
+            for tool in declared.values():
+                assert "parameters" not in tool or tool["parameters"]["properties"], tool["name"]
+
+
 # --- hanging up in the simulator --------------------------------------------------------
 
 
