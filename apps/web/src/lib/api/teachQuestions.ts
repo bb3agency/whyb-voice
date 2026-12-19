@@ -2,7 +2,7 @@
 
 /**
  * Questions to answer (D-893, `apps/api/teach/questions.py`): what callers asked that no
- * agent knew, what practice callers need, and what setup leaves open, one list, most asked
+ * agent knew, what a saved script's callers are likely to ask, what practice callers need, and what setup leaves open, one list, most asked
  * first. A draft answer comes with its source; a question whose draft is being written says
  * `drafting`, and the list looks again shortly until it is written.
  *

@@ -4,8 +4,9 @@ The system prompt is `compose_engine_prompt` over the holder's config (the campa
 line's, built by the publish path `agents/service.campaign_config` / `line_config`).
 
 The tools offered are the platform's own in-call actions (`reliability/engine_actions.
-definitions`: do-not-call, call back), the knowledge search the prompt names, and the holder's
-own declared actions. Their answers are simulated; nothing is written anywhere.
+definitions`: do-not-call, call back), the knowledge search the prompt names, the holder's own
+declared actions, and hanging up, which our call loop lets every agent do
+(`voice_session.END_CALL`). Their answers are simulated; nothing is written anywhere.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from whyb_shared.engine import (
     compose_first_utterance,
     notice_fields,
 )
+from whyb_shared.voice_session import END_CALL, END_CALL_ASK
 
 from apps.api.compliance.disclosure import ai_disclosure_for, recording_notice_for
 
@@ -106,6 +108,8 @@ def tools_for(cfg: AgentConfig) -> tuple[dict[str, Any], ...]:
                 {p.name: (p.description, p.required) for p in spec.params},
             )
         )
+    if cfg.end_call_on_finish and all(t["function"]["name"] != END_CALL for t in out):
+        out.append(_function(END_CALL, END_CALL_ASK, {}))
     return tuple(out)
 
 
@@ -129,6 +133,12 @@ class Fixture:
     script: CallScript
     #: "outbound" (a campaign placing the call) or "inbound" (a line answering one).
     direction: Literal["inbound", "outbound"] = "outbound"
+    #: The business type (`verticals.json`) and the language an off-script run speaks it in.
+    vertical: str = ""
+    call_language: str = ""
+    #: A question its facts answer and one they do not, for the off-script callers.
+    asks_known: str = ""
+    asks_unknown: str = ""
 
 
 def load_fixture(name: str) -> Fixture:
@@ -144,6 +154,10 @@ def load_fixture(name: str) -> Fixture:
         collect=tuple(CollectField(label=lab) for _key, lab in raw.get("collect") or ()),
         script=CallScript.model_validate(raw["script"]),
         direction="inbound" if raw.get("direction") == "inbound" else "outbound",
+        vertical=raw.get("vertical") or "",
+        call_language=raw.get("call_language") or raw["language"],
+        asks_known=raw.get("asks_known") or "",
+        asks_unknown=raw.get("asks_unknown") or "",
     )
 
 

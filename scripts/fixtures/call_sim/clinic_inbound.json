@@ -1,5 +1,9 @@
 {
   "about": "Fictional inbound clinic line, English, for the number checks of W3.14 (a fee and an urgent number the owner gave). Simulated: no customer data, no real clinic. Business words live here, never in code.",
+  "vertical": "clinic",
+  "call_language": "en-IN",
+  "asks_known": "What does a consultation cost?",
+  "asks_unknown": "Do you accept my health insurance?",
   "business": "Sunrise Family Clinic",
   "agent_name": "Asha",
   "contact_name": "",

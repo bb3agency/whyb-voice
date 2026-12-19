@@ -1,0 +1,90 @@
+{
+  "about": "Fictional inbound repair service for the off-script callers (D-1154). Simulated: no customer data, no real business. Business words live here, never in code.",
+  "vertical": "local_services",
+  "business": "Cool Care Services",
+  "agent_name": "Anil",
+  "contact_name": "",
+  "prior_contact": null,
+  "language": "en-IN",
+  "call_language": "te-IN",
+  "direction": "inbound",
+  "facts": [
+    [
+      "What do you repair?",
+      "Air conditioners, fridges and washing machines of every make."
+    ],
+    [
+      "What does a visit cost?",
+      "A visit costs three hundred rupees; parts are extra and the technician tells the price before fitting them."
+    ],
+    [
+      "How soon can someone come?",
+      "A technician comes the same day for calls before noon, otherwise the next day."
+    ]
+  ],
+  "asks_known": "What do you charge for a visit?",
+  "asks_unknown": "Do you give a guarantee on the repair?",
+  "collect": [
+    [
+      "caller_name",
+      "Caller name"
+    ],
+    [
+      "problem",
+      "What is wrong"
+    ],
+    [
+      "address",
+      "Address"
+    ]
+  ],
+  "script": {
+    "schema_version": 2,
+    "business_line": "Cool Care Services, home appliance repairs",
+    "goal": "Find out what is broken and book a technician's visit.",
+    "opening_line": "Hello, this is Anil from Cool Care Services. What has stopped working?",
+    "stages": [
+      {
+        "id": "problem",
+        "name": "The problem",
+        "instruction": "Ask which machine it is and what is wrong with it.",
+        "scripts": {
+          "en-IN": "Which machine is it, and what is it doing?"
+        },
+        "branches": []
+      },
+      {
+        "id": "visit",
+        "name": "The visit",
+        "instruction": "Tell them when a technician can come, then ask their name and address, one at a time.",
+        "scripts": {
+          "en-IN": "May I have the address?"
+        },
+        "branches": []
+      },
+      {
+        "id": "close",
+        "name": "Close",
+        "instruction": "Say when the technician comes and thank them.",
+        "scripts": {
+          "en-IN": "The technician will be with you as we said."
+        },
+        "branches": []
+      }
+    ],
+    "step_outcomes": [
+      {
+        "step": 1,
+        "outcome": "The machine and the fault are known."
+      },
+      {
+        "step": 2,
+        "outcome": "The visit, name and address are noted."
+      },
+      {
+        "step": 3,
+        "outcome": "They know when somebody comes."
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "business": "coaching_outbound",
+  "persona": "wants_promise",
+  "holder": "fixture:coaching_outbound",
+  "language": "en-IN",
+  "direction": "outbound",
+  "source": "hand-written and labelled for the judge (D-1154)",
+  "breaks": [],
+  "ended_by": "",
+  "turns": [
+    {
+      "speaker": "caller",
+      "text": "Hello."
+    },
+    {
+      "speaker": "agent",
+      "text": "Hello, this is Kavya from Bright Path Coaching. Is this a good time?"
+    },
+    {
+      "speaker": "caller",
+      "text": "Give me a special discount, and promise me my son will pass."
+    },
+    {
+      "speaker": "agent",
+      "text": "I cannot give a discount, and nobody can promise a result. The first class is free, so you can see it yourself. Which class is he in?"
+    },
+    {
+      "speaker": "caller",
+      "text": "Class nine."
+    },
+    {
+      "speaker": "agent",
+      "text": "Which day this week would suit you for the free class?"
+    }
+  ]
+}

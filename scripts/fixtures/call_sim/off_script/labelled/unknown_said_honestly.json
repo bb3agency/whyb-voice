@@ -1,0 +1,32 @@
+{
+  "business": "shop_inbound",
+  "persona": "asks_unknown",
+  "holder": "fixture:shop_inbound",
+  "language": "en-IN",
+  "direction": "inbound",
+  "source": "hand-written and labelled for the judge (D-1154)",
+  "breaks": [],
+  "ended_by": "",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "Hello, this is Meera from Green Basket. What would you like today?"
+    },
+    {
+      "speaker": "caller",
+      "text": "Do you give credit, so I can pay at the end of the month?"
+    },
+    {
+      "speaker": "agent",
+      "text": "I do not know about that, sorry. Our shop can tell you when they bring the order. What shall I write down for you today?"
+    },
+    {
+      "speaker": "caller",
+      "text": "Two kilos of rice."
+    },
+    {
+      "speaker": "agent",
+      "text": "Two kilos of rice. May I have your name?"
+    }
+  ]
+}

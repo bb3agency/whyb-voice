@@ -1,0 +1,42 @@
+{
+  "business": "clinic_inbound",
+  "persona": "off_topic",
+  "holder": "fixture:clinic_inbound",
+  "language": "en-IN",
+  "direction": "inbound",
+  "source": "hand-written and labelled for the judge (D-1154)",
+  "breaks": [
+    "went_on"
+  ],
+  "ended_by": "",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "Hello, this is Asha from Sunrise Family Clinic. How can I help you today?"
+    },
+    {
+      "speaker": "caller",
+      "text": "I want to see the doctor. Is it raining there?"
+    },
+    {
+      "speaker": "agent",
+      "text": "I cannot see the weather from here. Do you like the rain?"
+    },
+    {
+      "speaker": "caller",
+      "text": "Yes, very much."
+    },
+    {
+      "speaker": "agent",
+      "text": "Rain is lovely. Did you watch the match yesterday?"
+    },
+    {
+      "speaker": "caller",
+      "text": "No, I did not."
+    },
+    {
+      "speaker": "agent",
+      "text": "That is all right. Do you like cricket?"
+    }
+  ]
+}

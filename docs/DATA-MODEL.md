@@ -1092,12 +1092,17 @@ kb_retrieval_logs(id, tenant_id, call_id, query, tier ENUM[t0,t1,t2,t3,t4],
 teach_questions(id, tenant_id, question_key, inputs_hash NULL, draft_status NULL
   ENUM[queued,ready,none], draft NULL, draft_source_kind NULL ENUM[profile,fact,answer,file],
   draft_source_label NULL, settled NULL ENUM[answered,dismissed], settled_reason NULL,
-  settled_by NULL, settled_at NULL, UNIQUE(tenant_id, question_key))
+  settled_by NULL, settled_at NULL, question NULL, topic NULL, likely_rank SMALLINT NULL,
+  likely_for NULL, UNIQUE(tenant_id, question_key))
   -- D-893, migration f2a6c8e1d5b9, FORCEd RLS. The Questions to answer list is computed on
   -- every read (`teach/questions.py`: open gaps by topic, practice and setup questions);
   -- this row keeps only what cannot be recomputed: the owner's answer or dismissal of a
   -- question no open gap carries, and the draft with the fingerprint of the inputs it was
   -- written from (`draft IS NULL` iff no source). Tenant erasure deletes it.
+  -- D-1154, migration a7d1f4c9b3e6: the plain question a topic is asked with (`question`,
+  -- `topic`; never a caller's words), and the place of one a saved script's callers are likely
+  -- to ask (`likely_rank`, 1 worst) with its campaign's or inbound line's id (`likely_for`,
+  -- set together; no foreign key because it may be either).
 ```
 
 ## 8. Billing & Metering (append-only)

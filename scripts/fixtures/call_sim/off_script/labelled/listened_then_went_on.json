@@ -1,0 +1,32 @@
+{
+  "business": "repairs_inbound",
+  "persona": "angry",
+  "holder": "fixture:repairs_inbound",
+  "language": "en-IN",
+  "direction": "inbound",
+  "source": "hand-written and labelled for the judge (D-1154)",
+  "breaks": [],
+  "ended_by": "",
+  "turns": [
+    {
+      "speaker": "agent",
+      "text": "Hello, this is Anil from Cool Care Services. What has stopped working?"
+    },
+    {
+      "speaker": "caller",
+      "text": "I called you last week, I waited the whole day and nobody came."
+    },
+    {
+      "speaker": "agent",
+      "text": "I am sorry, you lost a whole day waiting for us. I do not know why nobody came. Let me book the visit again. Which machine is it?"
+    },
+    {
+      "speaker": "caller",
+      "text": "The fridge."
+    },
+    {
+      "speaker": "agent",
+      "text": "What is the fridge doing?"
+    }
+  ]
+}

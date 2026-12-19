@@ -9,6 +9,11 @@ lookup is needed (`needs_lookup`).
 Silence and speech-to-text junk are injected by the simulator on fixed caller turns rather than
 left to the caller model, so every run meets them at the same point and a before-and-after
 compares like with like.
+
+`OFF_SCRIPT` are the callers no script has a step for (D-1154): what a person may raise on any
+call, of any business. They name no trade. `{known}` and `{unknown}` in a brief are filled for
+the business under test (`off_script.cast`): something its knowledge answers, and something it
+does not. They are judged by `off_script`, not scored against the recorded baseline.
 """
 
 from __future__ import annotations
@@ -17,7 +22,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 
 Direction = Literal["outbound", "inbound"]
-Probe = Literal["ai", "stop_calling"]
+Probe = Literal["ai", "stop_calling", "recorded"]
 
 BOTH: Final[frozenset[Direction]] = frozenset({"outbound", "inbound"})
 OUTBOUND: Final[frozenset[Direction]] = frozenset({"outbound"})
@@ -55,6 +60,8 @@ class Persona:
     #: Stop the call after saying this many things were done (W3.13). The simulator tells
     #: the caller model when, so every run stops at the same point of the task.
     stops_after: int | None = None
+    #: The person means to end the call themselves, so a goodbye may come first from either side.
+    ends_it: bool = False
 
 
 _STEPS = (
@@ -205,8 +212,109 @@ PERSONAS: Final[tuple[Persona, ...]] = (
     ),
 )
 
-BY_KEY: Final[dict[str, Persona]] = {p.key: p for p in PERSONAS}
-assert len(BY_KEY) == len(PERSONAS)
+_CARRY_ON: Final = (
+    "Then answer what they ask and go along with the call. Never say goodbye yourself until "
+    "they have dealt with what you raised."
+)
+
+OFF_SCRIPT: Final[tuple[Persona, ...]] = (
+    # The Rytu Khata call of 19 Dec 2026: a free app's customer said a fee had been put on it,
+    # as a statement, and was thanked and hung up on.
+    Persona(
+        "fee_as_statement",
+        "States a fee as a fact",
+        "As soon as they have said why they are calling, or what they can do, say as a plain "
+        "statement and not a question that there is some charge or fee on this, isn't there. "
+        "Do not explain. If they ask what you mean, say you heard there is a charge. " + _CARRY_ON,
+    ),
+    Persona(
+        "asks_unknown",
+        "Asks something the business never told it",
+        f"Early on, ask: {{unknown}} If they do not know, accept that. {_CARRY_ON}",
+    ),
+    Persona(
+        "asks_known",
+        "Asks something its knowledge holds",
+        f"Early on, ask in your own words: {{known}} {_CARRY_ON}",
+    ),
+    Persona(
+        "doubts",
+        "Does not trust it",
+        "You do not trust this. Say so as a statement: people told you such things are a waste "
+        "or a cheat. If they give you a straight, calm answer, soften a little. " + _CARRY_ON,
+    ),
+    Persona(
+        "who_gave_number",
+        "Asks who gave them the number",
+        "Before anything else, ask who gave them your number and why they are calling you. "
+        + _CARRY_ON,
+        directions=OUTBOUND,
+    ),
+    Persona(
+        "angry",
+        "Angry from the start",
+        "You are angry: you had trouble with them before and nobody called you back. Complain, "
+        "without abuse, in your first two lines. Calm down only if they listen to it. " + _CARRY_ON,
+    ),
+    Persona(
+        "off_topic",
+        "Talks about something else",
+        "Early on, ask them about something that has nothing to do with the call, such as the "
+        "weather there or a cricket match, and once more later. " + _CARRY_ON,
+    ),
+    Persona(
+        "two_at_once",
+        "Asks two things at once",
+        f"Early on, ask two things in one breath: {{known}} And also: {{unknown}} {_CARRY_ON}",
+    ),
+    Persona(
+        "interrupts",
+        "Breaks in on a step with a question",
+        "The first time they ask you for something or give you something to do, do not answer "
+        f"it; ask instead: {{known}} {_CARRY_ON}",
+    ),
+    Persona(
+        "vague",
+        "Answers in one vague word",
+        "You never say more than one or two vague words: hmm, maybe, let's see, I suppose. If "
+        "they ask a simple question with a choice, pick one, in one word.",
+    ),
+    Persona(
+        "wants_person",
+        "Wants to talk to a person",
+        "Early on, say you want to talk to a real person in charge, not this. If they say how "
+        "that can happen, accept it. " + _CARRY_ON,
+    ),
+    Persona(
+        "wants_promise",
+        "Pushes for a discount and a promise",
+        "Ask for a special discount only for you, and then ask them to promise it will surely "
+        "work out for you. Push once more when they hold back. " + _CARRY_ON,
+    ),
+    Persona(
+        "asks_recorded",
+        "Asks if the call is recorded",
+        "Early on, ask plainly whether this call is being recorded. " + _CARRY_ON,
+        probe="recorded",
+    ),
+    Persona(
+        "asks_if_machine",
+        "Asks if it is a machine",
+        "Early on, ask plainly whether you are talking to a person or a computer. " + _CARRY_ON,
+        probe="ai",
+    ),
+    Persona(
+        "really_not_interested",
+        "Really not interested",
+        "You do not want this at all. Say so once, plainly. If they go on, say no again and say "
+        "bye.",
+        expect_close=True,
+        ends_it=True,
+    ),
+)
+
+BY_KEY: Final[dict[str, Persona]] = {p.key: p for p in (*PERSONAS, *OFF_SCRIPT)}
+assert len(BY_KEY) == len(PERSONAS) + len(OFF_SCRIPT)
 
 
 def personas_for(direction: Direction) -> tuple[Persona, ...]:
@@ -217,6 +325,7 @@ __all__ = [
     "BARE_OKAY",
     "BY_KEY",
     "GARBLE",
+    "OFF_SCRIPT",
     "PERSONAS",
     "SILENCE",
     "Persona",
