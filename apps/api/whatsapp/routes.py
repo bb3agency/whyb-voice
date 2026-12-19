@@ -186,6 +186,7 @@ class WhatsAppSentOut(Strict):
     #: The last four digits only; the full number is on the person's own page.
     phone_last4: str | None
     lead_id: UUID | None
+    reason: str | None
 
 
 class WhatsAppConnectOut(Strict):
@@ -649,8 +650,11 @@ async def sent_history(
             name=m.name,
             phone_last4=m.phone_last4,
             lead_id=m.lead_id,
+            reason=m.reason,
         )
-        for m in await history.recent(session, credential_id=account.credential_id)
+        for m in await history.recent(
+            session, account_id=account.id, credential_id=account.credential_id
+        )
     ]
 
 

@@ -62,6 +62,25 @@ const verdict = (account, name, language, word, more = {}) =>
     reason: more.reason ?? "NONE",
   }, more);
 
+const MISSED = "whyb_missed_call", SAVE = "whyb_save_our_number";
+/** Something that happens to this client and not on its screen (`tests/whatsapp_walk_world`). */
+const happen = (what, about = {}) => control("happen", { what, ...about });
+const missed = (who, phone) => happen("missed", { tenant: who.tenant, phone });
+const booked = (who, phone) => happen("booked", { tenant: who.tenant, phone });
+/** The messages one client's number took for a person. */
+const taken = async (account, phone) =>
+  (await held(account)).sent.filter((m) => !phone || m.to === phone.slice(1));
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(found, said, limit = LIVE_MS) {
+  for (const end = Date.now() + limit; ; await pause(300)) {
+    const value = await found();
+    if (value) return value;
+    must(Date.now() < end, said);
+  }
+}
+/** Long enough for a job to have run had there been one to run. */
+const settledAfter = 4_000;
+
 /** A small PNG that is wider than it is tall, as a shop's photo would be. */
 function photo() {
   const [width, height] = [900, 600];
@@ -180,6 +199,43 @@ class Owner {
     await busy.first().waitFor({ state: "detached", timeout: 40_000 });
   }
 
+  /** The panel with the two switches, and a history drawer read afresh. */
+  get panel() {
+    return this.page.locator("#caller-messages");
+  }
+
+  async says(text, limit = LIVE_MS) {
+    await this.panel.getByText(text).first().waitFor({ timeout: limit }).catch(async () => {
+      throw new Fault(`the messages panel never said: ${text}\n--- it says\n${await this.panel.innerText()}`);
+    });
+  }
+
+  /** Flip one switch, with the emailed code already typed for it. */
+  async flip(name, verb, on = true) {
+    await happen("code", { user: this.who.user, action: `${verb}:${this.who.slug}` });
+    const toggle = this.panel.getByRole("switch", { name });
+    await until(async () => !(await toggle.isDisabled()), `${name} cannot be pressed`);
+    await toggle.setChecked(on, { force: true, timeout: 15_000 }).catch(() => undefined);
+    await until(async () => (await toggle.isChecked()) === on, `${name} did not turn ${on ? "on" : "off"}`);
+  }
+
+  async history(...rows) {
+    await this.press("See history");
+    const drawer = this.page.getByRole("dialog", { name: "Messages we sent" });
+    for (const row of rows) {
+      await drawer.getByRole("listitem").filter({ hasText: row[0] }).filter({ hasText: row[1] }).first()
+        .waitFor({ timeout: LIVE_MS }).catch(async () => {
+          throw new Fault(`the history has no row with ${row.join(" and ")}\n${await drawer.innerText()}`);
+        });
+    }
+    return drawer;
+  }
+
+  async closeDrawer() {
+    await this.page.keyboard.press("Escape");
+    await this.page.getByRole("dialog").waitFor({ state: "detached" });
+  }
+
   /** What the owner will have done in Meta's window when it closes. */
   will(account, name = "FINISH") {
     this.next = {
@@ -199,15 +255,16 @@ class Owner {
     }
   }
 
-  async shot(name) {
+  async shot(name, section = this.page.locator("#whatsapp")) {
     if (!shots) return;
     mkdirSync(shots, { recursive: true });
-    const section = this.page.locator("#whatsapp");
     // The app's own bars and Next's development mark are not part of the screen pictured.
-    const style = "header, nav, nextjs-portal, [data-slot='live-calls'] { visibility: hidden !important }";
+    const style = "header:not([role=dialog] header), nav, nextjs-portal, [data-slot='live-calls'] { visibility: hidden !important }";
     for (const [size, width, height] of [["desktop", 1440, 1000], ["phone", 390, 844]]) {
       await this.page.setViewportSize({ width, height });
-      const tall = await section.evaluate((el) => Math.ceil(el.getBoundingClientRect().height));
+      // A drawer is as tall as the window; a section is pictured whole.
+      const drawer = (await section.getAttribute("role")) === "dialog";
+      const tall = drawer ? -500 : await section.evaluate((el) => Math.ceil(el.getBoundingClientRect().height));
       await this.page.setViewportSize({ width, height: Math.max(height, tall + 500) });
       for (const theme of ["light", "dark"]) {
         await this.page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), theme === "dark");
@@ -227,6 +284,50 @@ class Owner {
 const held = async (account) => (await control("state")).accounts[account.waba];
 
 const PARTS = {
+  /** Before any WhatsApp: nothing can be switched on, and a missed call sends nothing. */
+  async unconnected({ one, two }) {
+    await one.says("Connect your WhatsApp to switch these on.");
+    must(await one.panel.getByRole("switch", { name: /Missed your call/ }).isDisabled(), "it could be switched on");
+    must((await one.panel.getByRole("link", { name: "Connect WhatsApp" }).count()) === 1, "not one way to fix it");
+    await one.shot("8-callers-not-connected", one.panel);
+    ok("no WhatsApp: the switches are off and held, with one button");
+
+    await happen("key", { tenant: world[1].tenant, kind: "aisensy" });
+    await happen("key", { tenant: world[1].tenant, kind: "interakt" });
+    await two.says("Add this message at your WhatsApp provider first.");
+    await two.shot("8-callers-provider-setup", two.panel);
+    for (const [message, kind, label, name] of [
+      [/Missed your call/, "Interakt", "Template code name", "missed_x1"],
+      [/Save our number/, "AiSensy", "Campaign name", "Save us"],
+    ]) {
+      await two.panel.getByRole("listitem").filter({ has: two.page.getByRole("switch", { name: message }) })
+        .getByRole("button", { name: "Show me how" }).click();
+      const drawer = two.page.getByRole("dialog");
+      await drawer.getByLabel("Send it through").selectOption({ label: `${kind}, Sri Homes` });
+      await drawer.getByLabel(label).fill(name);
+      await two.shot(`8-callers-${kind.toLowerCase()}`, drawer);
+      await drawer.getByRole("button", { name: "It's approved, use it" }).click();
+      await drawer.waitFor({ state: "detached" });
+      await two.says(`Through ${kind}, in English.`);
+    }
+    await two.flip(/Missed your call/, "missed_call_message");
+    await two.flip(/Save our number/, "save_number_message");
+    await missed(world[1], "+919848020001");
+    await booked(world[1], "+919848020002");
+    const asked = await until(async () => {
+      const made = await throughKeys();
+      return made.length >= 2 && made;
+    }, "AiSensy and Interakt were not asked");
+    const ofInterakt = asked.find((a) => a.host === "api.interakt.ai").body;
+    const ofAiSensy = asked.find((a) => a.host === "backend.aisensy.com").body;
+    must(asked.length === 2 && ofInterakt.phoneNumber === "9848020001" && ofInterakt.template.name === "missed_x1", "Interakt was asked for something else");
+    must(ofAiSensy.destination === "+919848020002" && ofAiSensy.campaignName === "Save us" && ofAiSensy.templateParams[0] === "Sri Homes", "AiSensy was asked for something else");
+    await two.says(/Through Interakt, in English\. Last sent/);
+    ok("through a pasted key: the owner names the message, and each company is asked once for it");
+    await two.flip(/Missed your call/, "missed_call_message", false);
+    await two.flip(/Save our number/, "save_number_message", false);
+  },
+
   async connect({ one }) {
     await one.details({
       Category: "Shopping and Retail",
@@ -266,6 +367,19 @@ const PARTS = {
     await one.gone("Save your WhatsApp PIN now");
   },
 
+  /** Switched on while Meta is still checking: it waits, and sends nothing meanwhile. */
+  async waiting({ one }) {
+    await one.says(/Meta is checking this message/);
+    await one.flip(/Missed your call/, "missed_call_message");
+    await one.says(/It starts by itself/);
+    await one.shot("8-callers-waiting", one.panel);
+    await missed(world[0], "+919848010001");
+    await one.history(["Missed your call", "Meta had not approved the message yet."]);
+    await one.closeDrawer();
+    must((await taken(FIRST)).length === 0, "a message went before Meta approved it");
+    ok("waiting for Meta: nothing is sent, and the history says why");
+  },
+
   async name({ one }) {
     const say = (decision, reason, at, more = {}) =>
       event(FIRST, "phone_number_name_update", {
@@ -288,17 +402,129 @@ const PARTS = {
 
   async messages({ one }) {
     const templates = Object.values((await held(FIRST)).templates);
-    must(templates.length >= 4, "the ready-made messages were not submitted");
+    must(templates.length >= 6, "the ready-made messages were not submitted");
     const [first, ...others] = templates;
     await verdict(FIRST, first.name, first.language, "REJECTED", { at: 30, reason: "INVALID_FORMAT" });
     await one.sees("1 need you.");
     ok("a refused message, on its own row");
+    const approved = Object.fromEntries(Object.keys((await held(FIRST)).templates).map((key) => [key, "APPROVED"]));
+    await control("set", { waba: FIRST.waba, templates: approved });
     await verdict(FIRST, first.name, first.language, "APPROVED", { at: 40 });
     for (const t of others) await verdict(FIRST, t.name, t.language, "APPROVED", { at: 40, times: 2 });
     await verdict(FIRST, first.name, first.language, "REJECTED", { at: 30, reason: "INVALID_FORMAT" });
     await one.sees(`${templates.length} of ${templates.length} approved.`, 40_000);
     await one.sees(/^Connected$/);
     ok("all approved, some told twice and one out of order; the header says Connected");
+  },
+
+  /** The two messages, from the client's own number, once each. */
+  async callers({ one }) {
+    await one.sees("Not confirmed");
+    const [ravi, sita, gopi, uma, late] = [11, 12, 13, 14, 15].map((n) => `+9198480100${n}`);
+    await one.says("Goes in English and Hindi.");
+    const call = await missed(world[0], ravi);
+    const [first] = await until(async () => {
+      const sent = await taken(FIRST, ravi);
+      return sent.length && sent;
+    }, "the missed call brought no message");
+    must(first.template === MISSED && first.language === "en" && first.values.join() === "Lakshmi Traders", "the wrong words");
+    await one.says(/Last sent/);
+    await happen("again", { job: call.job, payload: call.payload });
+    await pause(settledAfter);
+    must((await taken(FIRST, ravi)).length === 1, "a job done twice messaged the person twice");
+    ok("a missed call: one message, from the client's number, however often the job runs");
+
+    await one.flip(/Save our number/, "save_number_message");
+    await booked(world[0], sita);
+    const [saved] = await until(async () => {
+      const sent = await taken(FIRST, sita);
+      return sent.length && sent;
+    }, "the booking brought no message");
+    must(saved.template === SAVE && saved.language === "hi" && /^\+9180\d{8}$/.test(saved.values[1]), "not the calling number, in the caller's language");
+    await booked(world[0], sita);
+    await pause(settledAfter);
+    must((await taken(FIRST, sita)).length === 1, "the second booking asked the caller again");
+    await one.shot("8-callers-on", one.panel);
+    ok("save our number: in the caller's Hindi, once ever");
+
+    await control("fail", { send: ["silent"] });
+    await missed(world[0], late);
+    await until(async () => (await taken(FIRST, late)).length, "never asked");
+    await one.history(["Missed your call", "WhatsApp did not answer. Check the chat."]);
+    await one.closeDrawer();
+    must((await taken(FIRST, late)).length === 1, "a message nobody confirmed was sent again");
+    ok("Meta took it and never answered: shown as not confirmed, and not sent again");
+
+    await control("fail", { send: [[500, 131000]] });
+    await missed(world[0], gopi);
+    await until(async () => (await taken(FIRST, gopi)).length, "the retry never came", 90_000);
+    await pause(settledAfter);
+    must((await taken(FIRST, gopi)).length === 1, "the retry went twice");
+    ok("Meta could not send it just then: tried again, and sent once");
+
+    await status(FIRST, "failed", 1, { id: first.id, errors: [{ code: 131026, title: "Message undeliverable" }] });
+    const drawer = await one.history(["Not delivered", "WhatsApp could not deliver it to this person."], ["Save our number", "Sent"]);
+    await one.shot("8-callers-history", drawer);
+    await one.closeDrawer();
+    ok("Meta's later report turns that one row to Not delivered");
+
+    await control("fail", { send: [[400, 131042]] });
+    await missed(world[0], uma);
+    await one.says("Meta could not charge your card.");
+    must((await one.panel.getByRole("link", { name: "Fix payment in Meta" }).count()) === 1, "not one way to pay");
+    await one.sees("Payment problem");
+    await one.shot("8-callers-payment", one.panel);
+    await pause(settledAfter);
+    must((await taken(FIRST, uma)).length === 0, "an unpaid message went");
+    await status(FIRST, "delivered", 30, BILLED);
+    await one.says("Goes in English and Hindi.");
+    ok("Meta refuses it over payment: said once with its button, and gone when Meta bills again");
+  },
+
+  /** Meta turns the message down, then takes it back. */
+  async refused({ one }) {
+    const person = "+919848010021";
+    for (const language of ["en", "hi"]) {
+      await control("set", { waba: FIRST.waba, templates: { [`${MISSED}:${language}`]: "REJECTED" } });
+      await verdict(FIRST, MISSED, language, "REJECTED", { at: 60, reason: "PROMOTIONAL" });
+    }
+    await one.says(/Meta did not approve this message\./);
+    await one.says("On, but nothing is sent until this is fixed.");
+    await one.shot("8-callers-refused", one.panel);
+    await missed(world[0], person);
+    await one.history(["Missed your call", "Meta did not approve the message."]);
+    await one.closeDrawer();
+    must((await taken(FIRST, person)).length === 0, "a refused message went");
+    ok("refused by Meta: nothing is sent, the row says so, and its button opens Meta");
+    for (const language of ["en", "hi"]) {
+      await control("set", { waba: FIRST.waba, templates: { [`${MISSED}:${language}`]: "APPROVED" } });
+      await verdict(FIRST, MISSED, language, "APPROVED", { at: 70 });
+    }
+    await one.gone("On, but nothing is sent until this is fixed.");
+  },
+
+  /** An account connected before these messages existed, and Meta's word that never came. */
+  async older({ one }) {
+    await control("set", { waba: FIRST.waba, forget: [MISSED, SAVE] });
+    const { walk } = await happen("before", { tenant: world[0].tenant, names: [MISSED, SAVE] });
+    must(walk.startsWith("queued:1 "), `the hourly walk found ${walk}`);
+    const made = await until(async () => {
+      const keys = Object.keys((await held(FIRST)).templates).filter((k) => k.startsWith(MISSED) || k.startsWith(SAVE));
+      return keys.length === 4 && keys;
+    }, "the messages did not reach Meta");
+    await one.says(/Meta is checking this message/);
+    ok("an account connected earlier is given the new messages by the hourly walk");
+    await control("set", { waba: FIRST.waba, templates: Object.fromEntries(made.map((k) => [k, "APPROVED"])) });
+    await pause(settledAfter);
+    await one.says(/Meta is checking this message/);
+    const checks = async () => (await control("state")).asked.filter((a) => a === "template_status").length;
+    const already = await checks();
+    const { due } = await happen("day", { tenant: world[0].tenant });
+    must(due === 4, `${due} templates were due their daily check`);
+    await until(async () => (await one.panel.getByText("Goes in English and Hindi.").count()) === 2, "the messages never came back");
+    // More than one each when the check that sending them queued falls due in the same moment.
+    must((await checks()) - already >= 4, "Meta was not asked for each");
+    ok("Meta approved them and no webhook came: the daily check finds out");
   },
 
   async quality({ one }) {
@@ -318,7 +544,6 @@ const PARTS = {
   },
 
   async payment({ one }) {
-    await one.sees("Not confirmed");
     await status(FIRST, "delivered", 50, BILLED);
     await one.sees("Meta last billed a message on");
     ok("working, once Meta has billed a message");
@@ -375,6 +600,13 @@ const PARTS = {
     await one.sees("Removed in Meta");
     ok("removing us in Meta shows at once");
     await one.shot("6-removed-in-meta");
+    await one.says("Your WhatsApp has to be connected again.");
+    await one.shot("8-callers-reconnect", one.panel);
+    const before = (await taken(FIRST)).length;
+    await missed(world[0], "+919848010031");
+    await pause(settledAfter);
+    must((await taken(FIRST)).length === before, "a removed account sent a message");
+    ok("removed in Meta: nothing is sent, and the switches say why");
     await new Promise((r) => setTimeout(r, 2500));
     await one.press("Reconnect WhatsApp");
     one.will(FIRST);
@@ -466,6 +698,29 @@ const PARTS = {
     ok("a webhook not signed by Meta is refused");
   },
 
+  /** One client's message goes from that client's number, with both connected. */
+  async apart({ one, two }) {
+    const person = "+919848020009";
+    const others = (await taken(FIRST)).length;
+    const waiting = Object.keys((await held(SECOND)).templates);
+    await control("set", { waba: SECOND.waba, templates: Object.fromEntries(waiting.map((k) => [k, "APPROVED"])) });
+    await happen("day", { tenant: world[1].tenant });
+    await two.says("Goes in English and Hindi.");
+    await two.flip(/Missed your call/, "missed_call_message");
+    await missed(world[1], person);
+    const [sent] = await until(async () => {
+      const mine = await taken(SECOND, person);
+      return mine.length && mine;
+    }, "the second client's message never went");
+    must(sent.values.join() === "Sri Homes", "another business's name");
+    must((await taken(FIRST)).length === others, "it left on the first client's number");
+    must((await throughKeys()).length === 2, "it went through the key instead of the connected WhatsApp");
+    await one.history();
+    must(!(await one.page.getByRole("dialog").innerText()).includes(person.slice(-4)), "a neighbour's history has it");
+    await one.closeDrawer();
+    ok("each client's message leaves on its own number and shows in its own history");
+  },
+
   async longest({ two }) {
     const name = "శ్రీ వెంకటేశ్వర రియల్ ఎస్టేట్ అండ్ కన్‌స్ట్రక్షన్స్ ప్రైవేట్ లిమిటెడ్";
     await control("set", { waba: SECOND.waba, number: { verified_name: name } });
@@ -498,6 +753,10 @@ const PARTS = {
   },
 };
 
+/** What AiSensy and Interakt were asked in this walk. */
+const asksBefore = (await control("state")).elsewhere.length;
+const throughKeys = async () => (await control("state")).elsewhere.slice(asksBefore);
+
 const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP localhost:3000 127.0.0.1:${webPort}`] });
 const one = new Owner(browser, world[0]);
 const two = new Owner(browser, world[1]);
@@ -516,7 +775,7 @@ try {
     } catch (error) {
       failed += 1;
       console.log(`  FAULT  ${error instanceof Error ? error.message : error}`);
-      if (shots) await (["faults", "longest", "leave"].includes(name) ? two : one).page.screenshot({ path: join(shots, `fault-${name}.png`), fullPage: true }).catch(() => undefined);
+      if (shots) await (["faults", "apart", "longest", "leave"].includes(name) ? two : one).page.screenshot({ path: join(shots, `fault-${name}.png`), fullPage: true }).catch(() => undefined);
       // Every part stands on the one before it.
       break;
     }

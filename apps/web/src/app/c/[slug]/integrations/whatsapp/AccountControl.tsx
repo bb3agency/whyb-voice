@@ -20,7 +20,9 @@ import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, type NoticeTone } from "@/components/ui";
 import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
-import { useWhatsAppHistory, type WhatsAppAccount, type WhatsAppSent } from "@/lib/api/whatsapp";
+import { notSentWords } from "@/lib/api/callerMessages";
+import { PURPOSE_LABELS, useWhatsAppHistory, type WhatsAppAccount, type WhatsAppSent } from "@/lib/api/whatsapp";
+import { lookup } from "@/lib/lookup";
 
 const CAN = [
   "Send the messages you switch on.",
@@ -209,6 +211,7 @@ export function YourAccount({
 
 const SOURCES: Record<WhatsAppSent["source"], string> = {
   lead: "To a lead",
+  caller: "To a caller",
   call: "From a call",
   team: "To your team",
 };
@@ -216,10 +219,13 @@ const OUTCOMES: Record<WhatsAppSent["outcome"], { text: string; tone: NoticeTone
   sent: { text: "Sent", tone: "ok" },
   not_sent: { text: "Not sent", tone: "stop" },
   not_delivered: { text: "Not delivered", tone: "warn" },
+  unconfirmed: { text: "Not confirmed", tone: "warn" },
 };
 
 /** A template or action name as words: "whyb_payment_link_v1" reads "payment link". */
 export function messageName(what: string | null): string {
+  const ours = lookup(PURPOSE_LABELS, what);
+  if (ours) return ours;
   const words = (what ?? "").replace(/^whyb_/, "").replace(/_v\d+$/, "").replaceAll("_", " ").trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : "Message";
 }
@@ -268,6 +274,7 @@ function History({
                 <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
                   {messageName(row.what)}. {SOURCES[row.source]}. {formatIST(row.at)}
                 </p>
+                {row.reason && <p className="text-meta text-ink">{notSentWords(row.reason)}</p>}
               </div>
               <StatusPill tone={outcome.tone}>{outcome.text}</StatusPill>
             </li>

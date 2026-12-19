@@ -10,9 +10,8 @@ description of the code:
    reaper (`_reap_stuck_dialing`) really does put an already-failed contact back on the
    ladder, so "once" cannot rest on the status transition alone.
 2. **A contact still on the ladder does not escalate.** Attempt 1 of 3 is not a gap.
-3. **A refusal is visible, never silent.** With no BSP configured — the state the
-   decision log actually leaves us in — the escalation records a failed delivery on the
-   lead timeline and tells a human. It does not vanish, and it does not report success.
+3. **It goes from the CLIENT'S OWN WhatsApp, or not at all** (D-1152). Not connected, not
+   approved, or unpaid: nothing is sent, and the lead's timeline says why.
 4. **Consent and DNC bite here too.** The follow-up is a business-initiated message to a
    consumer who did not answer a phone call, so it goes through the same
    `check_dispatch` gate every dial does (DNC read live, calling hours, the big red
@@ -40,6 +39,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+import httpx
 import pytest
 from apps.api.campaigns import service as campaigns
 from apps.api.compliance.consent import (
@@ -49,19 +49,15 @@ from apps.api.compliance.consent import (
 from apps.api.compliance.service import add_to_dnc
 from apps.api.core.logging import JsonFormatter
 from apps.api.core.queue import WORKER_MAX_TRIES, redis_settings
-from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.workers import campaign_dispatch, whatsapp
-from apps.workers.whatsapp import (
-    ESCALATION_JOB_NAME,
-    Destination,
-    SendResult,
-    SendStatus,
-    escalate_campaign_contact,
-)
+from apps.api.whatsapp import caller_messages as cm
+from apps.workers import caller_messages, campaign_dispatch, whatsapp
+from apps.workers.caller_messages import ESCALATION_JOB_NAME, escalate_campaign_contact
+from apps.workers.whatsapp import SendResult, SendStatus
 from arq import Retry
 from sqlalchemy import text
+from tests.caller_message_support import Wire, connect_whatsapp, number_id, switch
 from tests.conftest import accept_agreements, create_org_with_receptionist, fund_wallet
 from tests.national_dnd_test import record_test_scrub
 from tests.platform_support import requires_posix_signals
@@ -145,11 +141,19 @@ async def _tenant(prefix: str) -> tuple[UUID, UUID]:
             text("UPDATE agents SET status = 'live', direction = 'outbound' WHERE id = :a"),
             {"a": agent_id},
         )
+    await switch(tenant_id, "missed_call")
     _TENANTS.append(tenant_id)
     return tenant_id, agent_id
 
 
-async def _campaign(tenant_id: UUID, agent_id: UUID) -> UUID:
+async def _campaign(
+    tenant_id: UUID,
+    agent_id: UUID,
+    *,
+    phone: str = CONTACT_TEST_E164,
+    status: str = "running",
+    classification: str = "promotional",
+) -> UUID:
     number_id, template_id = uuid7(), uuid7()
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -180,7 +184,7 @@ async def _campaign(tenant_id: UUID, agent_id: UUID) -> UUID:
             tenant_id=tenant_id,
             agent_id=agent_id,
             name="Escalation offers",
-            classification="promotional",
+            classification=classification,
             number_id=number_id,
             dlt_template_id=template_id,
             concurrency=2,
@@ -191,7 +195,7 @@ async def _campaign(tenant_id: UUID, agent_id: UUID) -> UUID:
             session,
             tenant_id=tenant_id,
             campaign_id=campaign_id,
-            contacts=[{"phone": CONTACT_TEST_E164, "name": "Ravi"}],
+            contacts=[{"phone": phone, "name": "Ravi"}],
         )
         # The national DND scrub SEC-COMP §3 asks for (migration a1c8e40f27b9).
         # A promotional campaign is launch-ready only once an access provider has
@@ -199,7 +203,8 @@ async def _campaign(tenant_id: UUID, agent_id: UUID) -> UUID:
         # production writer — `tests/national_dnd_test.py` proves the refusal is real.
         await record_test_scrub(session, campaign_id)
         await session.execute(
-            text("UPDATE campaigns SET status = 'running' WHERE id = :c"), {"c": campaign_id}
+            text("UPDATE campaigns SET status = :s WHERE id = :c"),
+            {"s": status, "c": campaign_id},
         )
     return UUID(str(campaign_id))
 
@@ -214,6 +219,17 @@ async def _dialled_contact(prefix: str, *, attempts: int = 3) -> Fixture:
     """
     tenant_id, agent_id = await _tenant(prefix)
     campaign_id = await _campaign(tenant_id, agent_id)
+    return await dialled(tenant_id, agent_id, campaign_id, attempts=attempts)
+
+
+async def dialled(
+    tenant_id: UUID,
+    agent_id: UUID,
+    campaign_id: UUID,
+    *,
+    attempts: int = 3,
+    phone: str = CONTACT_TEST_E164,
+) -> Fixture:
     call_id, lead_id = uuid7(), uuid7()
     async with tenant_session(tenant_id) as session:
         contact_id = (
@@ -234,7 +250,7 @@ async def _dialled_contact(prefix: str, *, attempts: int = 3) -> Fixture:
                 "tid": tenant_id,
                 "aid": agent_id,
                 "ecid": f"exec_{call_id.hex[:12]}",
-                "to": CONTACT_TEST_E164,
+                "to": phone,
             },
         )
         await session.execute(
@@ -248,7 +264,7 @@ async def _dialled_contact(prefix: str, *, attempts: int = 3) -> Fixture:
                 "id": lead_id,
                 "tid": tenant_id,
                 "aid": agent_id,
-                "phone": CONTACT_TEST_E164,
+                "phone": phone,
                 "cid": call_id,
             },
         )
@@ -347,54 +363,38 @@ async def _contact_status(fixture: Fixture) -> str:
         )
 
 
-class _Transport:
-    """Counts attempts, so "did it try again?" is answerable."""
-
-    name = "test"
-
-    def __init__(self, result: SendResult) -> None:
-        self.result = result
-        self.attempts = 0
-        self.last: whatsapp.WhatsAppMessage | None = None
-
-    async def send(self, message: whatsapp.WhatsAppMessage) -> SendResult:
-        self.attempts += 1
-        self.last = message
-        return self.result
-
-
 def _capture_alerts(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, Any]]:
     fired: list[tuple[str, str, Any]] = []
 
     def _record(stage: str, code: str, **kwargs: Any) -> None:
         fired.append((stage, code, kwargs.get("detail")))
 
-    monkeypatch.setattr(whatsapp, "alert", _record)
+    monkeypatch.setattr(caller_messages, "alert", _record)
     return fired
 
 
-async def _enable(
-    monkeypatch: pytest.MonkeyPatch, fixture: Fixture, transport: _Transport | None = None
-) -> _Transport:
-    """Turn the channel on for one test, with a REAL recorded messaging opt-in.
+async def _connected(fixture: Fixture) -> None:
+    async with tenant_session(fixture.tenant_id) as session:
+        held = (await session.execute(text("SELECT count(*) FROM whatsapp_accounts"))).scalar()
+    if not held:
+        await connect_whatsapp(fixture.tenant_id)
 
-    Nothing about the consent gate is patched. Until migration `c2f7a91b4e63` the
-    `messaging` purpose was not a permitted member of the ledger's CHECK, so this suite
-    stood in for it by monkeypatching `resolve_escalation_destination` — a stand-in that
-    could not tell a working gate from a broken one. Now the opt-in is written the way
-    the client-facing surface writes it, through
-    `compliance.consent.record_messaging_consent`, and the worker's own resolver reads
-    it back. A regression in the read, the write, the purpose, the validity window or
-    the phone normalisation fails every test in this file rather than none of them.
 
-    The setting is still flipped, because `whatsapp_enabled` is the operator's
-    switch-on checklist, not a compliance gate — and the transport is still a sink,
-    because there is no BSP.
-    """
-    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
-    sink = transport or _Transport(SendResult(SendStatus.DELIVERED))
-    monkeypatch.setattr(whatsapp, "get_whatsapp_transport", lambda: sink)
+async def _enable(monkeypatch: pytest.MonkeyPatch, fixture: Fixture, *answers: Any) -> Wire:
+    """The client's WhatsApp connected with the message approved, and a REAL recorded
+    messaging opt-in, written through `compliance.consent.record_messaging_consent` and read
+    back by the worker's own gate. Only the wire is a stand-in."""
+    sink = _wire(monkeypatch, *answers)
+    await _connected(fixture)
     await _opt_in(fixture)
+    return sink
+
+
+def _wire(monkeypatch: pytest.MonkeyPatch, *answers: Any) -> Wire:
+    sink = Wire()
+    if answers:
+        sink.answers = list(answers)
+    monkeypatch.setattr(cm, "send_prepared", sink)
     return sink
 
 
@@ -420,7 +420,6 @@ async def _opt_in(fixture: Fixture, *, phone: str = CONTACT_TEST_E164) -> None:
 
 async def test_an_exhausted_contact_queues_an_escalation(monkeypatch: pytest.MonkeyPatch) -> None:
     """The gap ROADMAP §3 records: today this contact just stops."""
-    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
     fixture = await _dialled_contact("queue")
 
     assert await _resolve(fixture) == "failed"
@@ -439,7 +438,6 @@ async def test_a_contact_still_on_the_ladder_does_not_escalate(
 ) -> None:
     """Attempt 1 of 3 is a retry, not a dead end. Escalating here would message someone
     while we are still trying to phone them."""
-    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
     fixture = await _dialled_contact("early", attempts=1)
 
     assert await _resolve(fixture) == "pending"
@@ -452,7 +450,6 @@ async def test_escalation_fires_once_even_when_the_reaper_re_ladders_the_contact
     """`_reap_stuck_dialing` returns a stranded contact to `pending` with its attempt
     count intact and no ceiling on it, so a contact can reach "exhausted" more than
     once. One enquiry, one follow-up: the outbox row already written is what says so."""
-    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
     fixture = await _dialled_contact("twice")
 
     assert await _resolve(fixture) == "failed"
@@ -469,7 +466,6 @@ async def test_the_escalation_is_queued_in_the_callers_transaction(
 ) -> None:
     """Transactional outbox: a contact that never finished failing has nobody to
     follow up. Both writes share a fate or neither happens."""
-    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
     fixture = await _dialled_contact("atomic")
 
     class _RollbackError(Exception):
@@ -494,56 +490,77 @@ async def test_the_escalation_is_queued_in_the_callers_transaction(
 # --------------------------------------------------------------------------------
 
 
-async def test_with_no_provider_the_escalation_records_a_failed_delivery(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("templates", "reason"),
+    [
+        (None, "whatsapp_not_connected"),
+        ({"en": "pending", "hi": "pending"}, "whatsapp_template_waiting"),
+        ({"en": "rejected", "hi": "rejected"}, "whatsapp_template_refused"),
+    ],
+)
+async def test_what_the_client_cannot_send_yet_is_recorded_and_pages_nobody(
+    monkeypatch: pytest.MonkeyPatch, templates: dict[str, str] | None, reason: str
 ) -> None:
-    """The state the decision log actually leaves us in: no BSP is chosen, so there is
-    no adapter. That must read as an undelivered follow-up on the lead's timeline and
-    reach a human — not as success, and not as nothing at all."""
-    fixture = await _exhausted_contact("noprovider")
-    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
-    settings = get_settings()
-    monkeypatch.setattr(settings, "whatsapp_provider", None)
-    monkeypatch.setattr(settings, "app_env", "prod")
-
-    async def _opted_in(session: Any, *, tenant_id: UUID, phone_e164: str) -> Destination:
-        return Destination(to_e164=phone_e164, opt_in_at=datetime.now(UTC))
-
-    monkeypatch.setattr(whatsapp, "resolve_escalation_destination", _opted_in)
+    """The client's own screen shows it with the button that fixes it, so an operator paged
+    once per contact would only learn to ignore it."""
+    fixture = await _exhausted_contact("cannot")
+    sink = _wire(monkeypatch)
+    await _opt_in(fixture)
+    if templates is not None:
+        await connect_whatsapp(fixture.tenant_id, templates=templates)
     fired = _capture_alerts(monkeypatch)
 
     result = await escalate_campaign_contact({"job_try": 1}, fixture.payload)
 
-    assert result == "rejected no_provider_configured"
+    assert result == f"rejected {reason}"
     events = await _escalation_events(fixture)
     assert len(events) == 1
-    assert events[0]["delivered"] is False
-    assert events[0]["reason"] == "no_provider_configured"
+    assert events[0]["delivered"] is False and events[0]["reason"] == reason
     assert events[0]["contact_id"] == str(fixture.contact_id)
-    assert [(stage, code) for stage, code, _ in fired] == [
-        ("WORKER_TERMINAL", "campaign_escalation_rejected")
-    ]
+    assert sink.sent == [] and fired == []
 
 
-async def test_the_channel_being_off_is_recorded_rather_than_vanishing(
+async def test_a_message_meta_will_not_charge_for_is_recorded_and_not_tried_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`whatsapp_enabled` is off until a human finishes the switch-on checklist. Unlike
-    the hot-lead alert, this escalation has NO other channel — email is not sent to a
-    consumer — so "we did not follow up" is a fact the timeline has to carry. It is not
-    an incident, though: nobody is paged per contact for a feature that is switched off.
-    """
-    fixture = await _exhausted_contact("off")
-    monkeypatch.setattr(get_settings(), "whatsapp_enabled", False)
+    fixture = await _exhausted_contact("unpaid")
+    sink = await _enable(monkeypatch, fixture, Wire.refused(400, 131042))
     fired = _capture_alerts(monkeypatch)
 
-    result = await escalate_campaign_contact({"job_try": 1}, fixture.payload)
+    assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == (
+        "rejected whatsapp_payment_problem"
+    )
 
-    assert result == "rejected whatsapp_disabled"
-    events = await _escalation_events(fixture)
-    assert len(events) == 1 and events[0]["delivered"] is False
-    assert events[0]["reason"] == "whatsapp_disabled"
-    assert fired == [], "a switched-off channel is not an incident"
+    async with tenant_session(fixture.tenant_id) as session:
+        ready = await cm.readiness(session, "missed_call")
+    assert ready.state == "payment", "the owner's screen says what stopped it"
+    assert len(sink.sent) == 1 and fired == []
+
+
+async def test_nobody_is_messaged_outside_the_calling_hours(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fixture = await _exhausted_contact("night")
+    sink = await _enable(monkeypatch, fixture)
+    late = datetime(2026, 8, 11, 22, 30, tzinfo=UTC)
+    monkeypatch.setattr("apps.api.compliance.service.ist_now", lambda: late)
+
+    assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == (
+        "rejected blocked_calling_hours"
+    )
+    assert sink.sent == []
+
+
+async def test_switched_off_nothing_is_queued_or_sent(monkeypatch: pytest.MonkeyPatch) -> None:
+    fixture = await _dialled_contact("off")
+    sink = await _enable(monkeypatch, fixture)
+    await switch(fixture.tenant_id, "missed_call", on=False)
+
+    assert await _resolve(fixture) == "failed"
+
+    assert await _escalations_queued(fixture) == []
+    assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == "switched_off"
+    assert sink.sent == [] and await _escalation_events(fixture) == []
 
 
 # --------------------------------------------------------------------------------
@@ -568,7 +585,7 @@ async def test_a_number_on_the_dnc_list_is_never_messaged(
     result = await escalate_campaign_contact({"job_try": 1}, fixture.payload)
 
     assert result == "rejected blocked_dnc"
-    assert sink.attempts == 0, "the number is never handed to a processor to find out"
+    assert len(sink.sent) == 0, "the number is never handed to a processor to find out"
     events = await _escalation_events(fixture)
     assert events[0]["delivered"] is False and events[0]["reason"] == "blocked_dnc"
     assert fired == [], "honouring an opt-out is the system working, not an incident"
@@ -583,15 +600,14 @@ async def test_a_recipient_with_no_recorded_opt_in_is_refused_not_retried(
     took. Nothing we hold today can evidence it — so the honest answer is a refusal,
     recorded, and never a retry: the same row is just as un-opted-in in two minutes."""
     fixture = await _exhausted_contact("noptin")
-    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
-    sink = _Transport(SendResult(SendStatus.DELIVERED))
-    monkeypatch.setattr(whatsapp, "get_whatsapp_transport", lambda: sink)
+    sink = _wire(monkeypatch)
+    await _connected(fixture)
     fired = _capture_alerts(monkeypatch)
 
     result = await escalate_campaign_contact({"job_try": 1}, fixture.payload)
 
     assert result == "rejected recipient_not_opted_in"
-    assert sink.attempts == 0
+    assert len(sink.sent) == 0
     events = await _escalation_events(fixture)
     assert events[0]["delivered"] is False
     assert fired == [], "an un-opted-in consumer is the default state, not an alert per contact"
@@ -608,20 +624,21 @@ async def test_a_recorded_opt_in_is_what_turns_the_escalation_on(
     with a gate that is stuck open or stuck shut.
     """
     fixture = await _exhausted_contact("optin")
-    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
-    sink = _Transport(SendResult(SendStatus.DELIVERED))
-    monkeypatch.setattr(whatsapp, "get_whatsapp_transport", lambda: sink)
+    sink = _wire(monkeypatch)
+    await _connected(fixture)
     _capture_alerts(monkeypatch)
 
     before = await escalate_campaign_contact({"job_try": 1}, fixture.payload)
     assert before == "rejected recipient_not_opted_in"
-    assert sink.attempts == 0
+    assert len(sink.sent) == 0
 
     await _opt_in(fixture)
 
     assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == "sent"
-    assert sink.attempts == 1, "a recorded opt-in must actually reach the transport"
-    assert sink.last is not None and sink.last.to_e164 == CONTACT_TEST_E164
+    assert len(sink.sent) == 1, "a recorded opt-in must actually reach the transport"
+    request: Any = sink.sent[0]
+    assert f"+{request.json_body['to']}" == CONTACT_TEST_E164
+    assert request.url.endswith(f"/{number_id(fixture.tenant_id)}/messages"), "the client's number"
     events = await _escalation_events(fixture)
     assert len(events) == 1, "one record per contact, updated as the outcome changes"
     assert events[0]["delivered"] is True
@@ -649,7 +666,7 @@ async def test_a_withdrawal_supersedes_the_opt_in_without_editing_it(
     assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == (
         "rejected recipient_not_opted_in"
     )
-    assert sink.attempts == 0
+    assert len(sink.sent) == 0
 
     async with tenant_session(fixture.tenant_id) as session:
         rows = (
@@ -673,9 +690,8 @@ async def test_an_opt_in_older_than_the_validity_window_is_not_current(
     and DPDP binds consent to the purpose it was given for — so a stale opt-in is a
     record of something that WAS true. The row survives; the permission does not."""
     fixture = await _exhausted_contact("stale")
-    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
-    sink = _Transport(SendResult(SendStatus.DELIVERED))
-    monkeypatch.setattr(whatsapp, "get_whatsapp_transport", lambda: sink)
+    sink = _wire(monkeypatch)
+    await _connected(fixture)
     _capture_alerts(monkeypatch)
     stale = datetime.now(UTC) - timedelta(days=MESSAGING_CONSENT_VALIDITY_DAYS + 1)
     async with tenant_session(fixture.tenant_id) as session:
@@ -701,7 +717,7 @@ async def test_an_opt_in_older_than_the_validity_window_is_not_current(
     assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == (
         "rejected recipient_not_opted_in"
     )
-    assert sink.attempts == 0, "a year-old opt-in does not authorise today's message"
+    assert len(sink.sent) == 0, "a year-old opt-in does not authorise today's message"
 
 
 async def test_consent_to_be_called_back_is_not_consent_to_be_messaged(
@@ -712,9 +728,8 @@ async def test_consent_to_be_called_back_is_not_consent_to_be_messaged(
     WABA they have never heard of — Meta requires an opt-in that names the business and
     the channel, and DPDP §6 forbids reusing consent given for another purpose."""
     fixture = await _exhausted_contact("purpose")
-    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
-    sink = _Transport(SendResult(SendStatus.DELIVERED))
-    monkeypatch.setattr(whatsapp, "get_whatsapp_transport", lambda: sink)
+    sink = _wire(monkeypatch)
+    await _connected(fixture)
     _capture_alerts(monkeypatch)
     async with tenant_session(fixture.tenant_id) as session:
         for purpose in ("callback", "recording", "marketing"):
@@ -736,53 +751,36 @@ async def test_consent_to_be_called_back_is_not_consent_to_be_messaged(
     assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == (
         "rejected recipient_not_opted_in"
     )
-    assert sink.attempts == 0
+    assert len(sink.sent) == 0
 
 
 async def test_the_template_carries_no_consumer_data(monkeypatch: pytest.MonkeyPatch) -> None:
     """What crosses to a foreign processor is the CLIENT's business name — so the
     recipient knows who is contacting them, which Meta requires — and nothing else. No
-    lead name, no call summary, no extracted field, and the message type has no body
-    field to smuggle them into."""
+    lead name, no call summary, no extracted field."""
     fixture = await _exhausted_contact("template")
     sink = await _enable(monkeypatch, fixture)
 
     assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == "sent"
 
-    assert sink.last is not None
-    assert sink.last.template == whatsapp.TEMPLATE_MISSED_CALL
-    assert sink.last.variables == ("Escalation Motors",)
-    assert "Ravi" not in str(sink.last.variables)
-    assert not hasattr(sink.last, "body")
+    assert sink.template() == ("whyb_missed_call", "en", ["Escalation Motors"])
+    assert "Ravi" not in str(sink.sent[0].json_body)
 
 
-async def test_the_follow_up_is_in_the_contacts_language_where_its_template_is_approved(
+async def test_the_follow_up_is_in_the_contacts_language_where_it_is_approved(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The contact never answered, so the call has no language and the agent's (Telugu)
-    decides — once the template is approved in Telugu."""
-    fixture = await _exhausted_contact("localete")
-    sink = await _enable(monkeypatch, fixture)
-    monkeypatch.setattr(get_settings(), "whatsapp_template_locale", "en_IN")
-    monkeypatch.setattr(whatsapp, "TEMPLATE_MISSED_CALL_LOCALES", ("en", "te"))
-
-    assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == "sent"
-
-    assert sink.last is not None and sink.last.locale == "te"
-
-
-async def test_a_language_without_an_approved_follow_up_falls_back_to_the_platform_locale(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Only the English body is approved: a Telugu agent's contact gets the platform locale,
-    never a (template, language) pair Meta has not approved."""
-    fixture = await _exhausted_contact("localefb")
-    sink = await _enable(monkeypatch, fixture)
-    monkeypatch.setattr(get_settings(), "whatsapp_template_locale", "en_IN")
-
-    assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == "sent"
-
-    assert sink.last is not None and sink.last.locale == "en_IN"
+    decides — once the template is approved in Telugu. Until then it is the English."""
+    for prefix, held, language in (
+        ("localete", {"en": "approved", "te": "approved"}, "te"),
+        ("localefb", {"en": "approved", "te": "pending"}, "en"),
+    ):
+        fixture = await _exhausted_contact(prefix)
+        await connect_whatsapp(fixture.tenant_id, templates=held)
+        sink = await _enable(monkeypatch, fixture)
+        assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == "sent"
+        assert sink.template()[1] == language
 
 
 # --------------------------------------------------------------------------------
@@ -800,7 +798,7 @@ async def test_a_delivered_escalation_is_recorded_and_never_repeated(
     second = await escalate_campaign_contact({"job_try": 1}, fixture.payload)
 
     assert (first, second) == ("sent", "duplicate")
-    assert sink.attempts == 1, "a replayed outbox row must not message the person twice"
+    assert len(sink.sent) == 1, "a replayed outbox row must not message the person twice"
     events = await _escalation_events(fixture)
     assert len(events) == 1
     assert events[0]["delivered"] is True
@@ -813,9 +811,7 @@ async def test_a_retry_re_sends_instead_of_being_deduped_away(
     """The trap in the idempotence check: a recorded ATTEMPT must not satisfy it, or
     every retry returns `duplicate` and the ladder is decorative."""
     fixture = await _exhausted_contact("second-try")
-    await _enable(
-        monkeypatch, fixture, _Transport(SendResult(SendStatus.TRANSPORT_FAILED, "http_502"))
-    )
+    await _enable(monkeypatch, fixture, Wire.refused(500, 131000))
     _capture_alerts(monkeypatch)
     with pytest.raises(Retry):
         await escalate_campaign_contact({"job_try": 1}, fixture.payload)
@@ -823,7 +819,7 @@ async def test_a_retry_re_sends_instead_of_being_deduped_away(
     succeeding = await _enable(monkeypatch, fixture)
     assert await escalate_campaign_contact({"job_try": 2}, fixture.payload) == "sent"
 
-    assert succeeding.attempts == 1, "the retry must reach the transport again"
+    assert len(succeeding.sent) == 1, "the retry must reach the transport again"
     events = await _escalation_events(fixture)
     assert len(events) == 1, "one record per contact, whatever it took to deliver"
     assert events[0]["delivered"] is True
@@ -851,7 +847,7 @@ async def test_the_hot_lead_alert_and_the_escalation_cannot_answer_for_each_othe
     sink = await _enable(monkeypatch, fixture)
 
     assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == "sent"
-    assert sink.attempts == 1, "the hot-lead alert's success must not mark the follow-up done"
+    assert len(sink.sent) == 1, "the hot-lead alert's success must not mark the follow-up done"
 
     events = await _escalation_events(fixture)
     assert len(events) == 1
@@ -866,6 +862,33 @@ async def test_the_hot_lead_alert_and_the_escalation_cannot_answer_for_each_othe
             )
         ).all()
     assert len(hot) == 1 and dict(hot[0][0])["delivered"] is True, "the alert row survives"
+
+
+async def test_silence_and_a_dead_worker_are_never_sent_over(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A read timeout, or a worker that died after its claim, may have reached the person."""
+    silent = await _exhausted_contact("silent")
+    sink = await _enable(monkeypatch, silent, httpx.ReadTimeout("slow"), Wire.taken())
+    assert await escalate_campaign_contact({"job_try": 1}, silent.payload) == "unanswered"
+    assert await escalate_campaign_contact({"job_try": 2}, silent.payload) == "duplicate"
+    assert len(sink.sent) == 1
+
+    died = await _exhausted_contact("died")
+    sink = await _enable(monkeypatch, died)
+    async with tenant_session(died.tenant_id) as session:
+        claimed = await caller_messages._claim_contact(
+            session, tenant_id=died.tenant_id, contact_id=died.contact_id, attempt=1
+        )
+    assert not isinstance(claimed, str)
+    with pytest.raises(Retry):
+        await escalate_campaign_contact({"job_try": 2}, died.payload)
+    async with tenant_session(died.tenant_id) as session:
+        await session.execute(
+            text("UPDATE lead_events SET updated_at = now() - interval '5 minutes'")
+        )
+    assert await escalate_campaign_contact({"job_try": 3}, died.payload) == "unanswered"
+    assert sink.sent == []
 
 
 # --------------------------------------------------------------------------------
@@ -938,12 +961,10 @@ async def test_a_transport_blip_really_is_retried_by_a_real_worker(
     """arq 0.28 retries for `Retry`, `RetryJob` and `CancelledError` and NOTHING else,
     so a plain raise would make `max_tries` decorative and this ladder imaginary."""
     fixture = await _exhausted_contact("ladder")
-    await _enable(
-        monkeypatch, fixture, _Transport(SendResult(SendStatus.TRANSPORT_FAILED, "connect_timeout"))
-    )
+    await _enable(monkeypatch, fixture, httpx.ConnectTimeout("slow"))
     _capture_alerts(monkeypatch)
     # The real ladder is measured in tens of seconds; its SHAPE is what is under test.
-    monkeypatch.setattr(whatsapp, "RETRY_BACKOFF_S", (0.02, 0.02))
+    monkeypatch.setattr(caller_messages, "RETRY_BACKOFF_S", (0.02, 0.02))
 
     attempts = await _run_one_job_to_exhaustion(
         escalate_campaign_contact, fixture.payload, max_tries=WORKER_MAX_TRIES
@@ -962,12 +983,10 @@ async def test_a_transport_blip_really_is_retried_by_a_real_worker(
 async def test_a_rejection_stops_on_the_first_attempt_on_a_real_worker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An unapproved template is a verdict, not a blip: three retries reach the same
-    answer a minute later and burn a person's follow-up window doing it."""
+    """A refusal is a verdict, not a blip: three retries reach the same answer a minute
+    later."""
     fixture = await _exhausted_contact("verdict")
-    sink = await _enable(
-        monkeypatch, fixture, _Transport(SendResult(SendStatus.REJECTED, "template_not_approved"))
-    )
+    sink = await _enable(monkeypatch, fixture, Wire.refused(400, 132001))
     _capture_alerts(monkeypatch)
 
     attempts = await _run_one_job_to_exhaustion(
@@ -975,16 +994,14 @@ async def test_a_rejection_stops_on_the_first_attempt_on_a_real_worker(
     )
 
     assert attempts == 1, f"a verdict must not be retried; the worker ran it {attempts} time(s)"
-    assert sink.attempts == 1
+    assert len(sink.sent) == 1
 
 
 async def test_the_last_attempt_tells_a_human(monkeypatch: pytest.MonkeyPatch) -> None:
     """Exhaustion is the end of the ladder, not the end of the story: the lead is still
     cold and only a person can do anything about it."""
     fixture = await _exhausted_contact("exhausted")
-    await _enable(
-        monkeypatch, fixture, _Transport(SendResult(SendStatus.TRANSPORT_FAILED, "http_502"))
-    )
+    await _enable(monkeypatch, fixture, Wire.refused(500, 131000))
     fired = _capture_alerts(monkeypatch)
 
     result = await escalate_campaign_contact({"job_try": WORKER_MAX_TRIES}, fixture.payload)
@@ -1016,17 +1033,12 @@ async def test_no_phone_number_reaches_the_logs(
         assert await escalate_campaign_contact({"job_try": 1}, delivered.payload) == "sent"
 
         refused = await _exhausted_contact("nolog-consent")
-        monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
-        monkeypatch.setattr(
-            whatsapp, "get_whatsapp_transport", lambda: _Transport(SendResult(SendStatus.DELIVERED))
-        )
+        _wire(monkeypatch)
         _capture_alerts(monkeypatch)
         await escalate_campaign_contact({"job_try": 1}, refused.payload)
 
         failing = await _exhausted_contact("nolog-fail")
-        await _enable(
-            monkeypatch, failing, _Transport(SendResult(SendStatus.TRANSPORT_FAILED, "http_502"))
-        )
+        await _enable(monkeypatch, failing, Wire.refused(500, 131000))
         _capture_alerts(monkeypatch)
         await escalate_campaign_contact({"job_try": WORKER_MAX_TRIES}, failing.payload)
 

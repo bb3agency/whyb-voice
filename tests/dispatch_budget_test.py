@@ -53,6 +53,7 @@ from apps.api.tenancy.models import CALL_LINES_MAX
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import ACTIVE_STATUSES, TenantWork
 from sqlalchemy import text
+from tests.caller_message_support import switch
 from tests.conftest import (
     accept_agreements,
     bind_number_for_tests,
@@ -644,6 +645,7 @@ async def test_a_dial_the_vendor_may_have_started_ends_the_contact_rather_than_r
     campaign_id = await _launched_campaign(
         tenant_id, agent_id, number_id, template_id, name="Last rung", phones=("9876640001",)
     )
+    await switch(tenant_id, "missed_call")
     # Two attempts already spent; the claim below burns the third. Both outcomes end
     # the contact here, which is why the assertions below reach for the call row.
     async with tenant_session(tenant_id) as session:
@@ -713,6 +715,7 @@ async def test_a_refusal_that_proves_no_line_was_seized_spends_the_ladder_and_co
     campaign_id = await _launched_campaign(
         tenant_id, agent_id, number_id, template_id, name="Throttled", phones=("9876660001",)
     )
+    await switch(tenant_id, "missed_call")
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE campaign_contacts SET attempts = 2 WHERE campaign_id = :c"),

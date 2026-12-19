@@ -148,7 +148,7 @@ Meta asks for "a video of your app, or WhatsApp Manager, being used to create a 
 template". Script, about 60 seconds:
 
 1. Show `app.whybvoice.com` > **Integrations > WhatsApp > Message templates**. Point at the
-   four WHYB Voice templates in Telugu, Hindi and English and their status.
+   WHYB Voice templates, their languages and their status.
 2. Press **Add a template**. Name `order_ready`, category Utility, language English, body
    "Your order from Lakshmi Traders is ready for pickup, {{1}}. Thank you." with the
    example "Ravi". Show the preview, then **Send to Meta for review**.
@@ -247,7 +247,8 @@ All seven take effect on the next request; no deploy.
 4. In WhatsApp Manager > Overview, **Add payment method**: "Once your customer adds a payment
    method, they are fully onboarded" (`embedded-signup/onboarding-customers-as-a-tech-
    provider.md`, step 5).
-5. Clients' WhatsApp (`/admin/ops/whatsapp`) should show the account **Connected**, 12 templates submitted, and
+5. Clients' WhatsApp (`/admin/ops/whatsapp`) should show the account **Connected**, its templates submitted (16 for a business that takes
+   bookings and payments: four in three languages, two in two), and
    "Last heard from Meta" within a few minutes. Templates are reviewed in "up to 24 hours"
    (`templates/template-review.md`).
 6. When a template is approved, set up **Send a WhatsApp message** on the test agent with it

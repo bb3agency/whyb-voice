@@ -3,6 +3,7 @@
  * Meta set-up is not finished and the client has no account: the Integrations screen shows
  * the provider-key guides. Screens that merely host the section spread it into their routes.
  */
+import type { CallerMessage, CallerMessages } from "@/lib/api/callerMessages";
 import type {
   AdminWhatsApp,
   WhatsAppAccount,
@@ -27,7 +28,42 @@ export const WHATSAPP_OFF: WhatsAppOverview = {
   accounts: [],
 };
 
-export const WHATSAPP_OFF_ROUTES = { "/v1/whatsapp": WHATSAPP_OFF };
+const CALLER_MESSAGE = {
+  enabled: false,
+  state: "not_connected",
+  languages: [],
+  keys: [],
+  provider: null,
+  last: null,
+} satisfies Partial<CallerMessage>;
+
+/** The two messages to callers (D-1152), before any WhatsApp is connected. */
+export const MISSED_CALL: CallerMessage = {
+  ...CALLER_MESSAGE,
+  message: "missed_call",
+  words: [{ language: "en", body: "This is {{1}}. We tried to call you. Thank you." }],
+  blanks: ["Your business name"],
+  suggested_name: "whyb_missed_call",
+};
+export const SAVE_NUMBER: CallerMessage = {
+  ...CALLER_MESSAGE,
+  message: "save_number",
+  words: [
+    { language: "en", body: "From {{1}}, our next call comes from {{2}}. Thank you." },
+    { language: "hi", body: "नमस्ते, {{1}} की अगली कॉल {{2}} से आएगी। धन्यवाद।" },
+  ],
+  blanks: ["Your business name", "The number your agent calls from"],
+  suggested_name: "whyb_save_our_number",
+};
+export function callerMessages(over: Partial<CallerMessage> = {}): CallerMessages {
+  return { messages: [{ ...MISSED_CALL, ...over }, { ...SAVE_NUMBER, ...over }] };
+}
+export const CALLER_MESSAGES_PATH = "/v1/whatsapp/caller-messages";
+
+export const WHATSAPP_OFF_ROUTES = {
+  "/v1/whatsapp": WHATSAPP_OFF,
+  [CALLER_MESSAGES_PATH]: callerMessages(),
+};
 
 export const WHATSAPP_READY: WhatsAppOverview = {
   ...WHATSAPP_OFF,
@@ -116,6 +152,7 @@ export const SENT: WhatsAppSent[] = [
     name: "Ravi",
     phone_last4: "2345",
     lead_id: "0192f0aa-8888-7000-8000-000000000001",
+    reason: null,
   },
   {
     id: "0192f0aa-7777-7000-8000-000000000002",
@@ -126,11 +163,13 @@ export const SENT: WhatsAppSent[] = [
     name: null,
     phone_last4: "7890",
     lead_id: null,
+    reason: null,
   },
 ];
 
 /** What the section reads beside the overview: the profile, the form and the history. */
 export const WHATSAPP_DETAIL_ROUTES = {
+  [CALLER_MESSAGES_PATH]: callerMessages({ state: "ready", languages: ["en", "hi"] }),
   "/v1/whatsapp/profile-form": PROFILE_FORM,
   [`/v1/whatsapp/accounts/${ACCOUNT.id}/profile`]: PROFILE,
   [`/v1/whatsapp/accounts/${ACCOUNT.id}/history`]: SENT,

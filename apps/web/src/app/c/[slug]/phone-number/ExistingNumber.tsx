@@ -30,7 +30,6 @@ import {
   RestrictionNote,
   SECONDARY_BUTTON,
   Skeleton,
-  ToggleSwitch,
   formatPhone,
 } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
@@ -39,17 +38,13 @@ import {
   useChangeLine,
   useForwarding,
   useRemoveLine,
-  useSaveNumberSwitch,
-  useSetSaveNumber,
   type ForwardedLine,
   type ForwardingMode,
 } from "@/lib/api/forwarding";
 import { AskForMoreLines } from "@/components/callLines/AskForMoreLines";
 import { AddCallLine } from "./AddCallLine";
 import { callsAtOnce, useMyCallLines } from "@/lib/api/callLines";
-import { useBusinessCopy } from "@/lib/api/businessCopy";
 import { useWriteAccess } from "@/lib/api/hooks";
-import { capabilitiesOf, offerNoun } from "@/lib/businessCapabilities";
 import { useClientRealm } from "@/lib/api/session";
 
 /**
@@ -328,39 +323,5 @@ function LineSettings({
         </ConfirmDialog>
       )}
     </div>
-  );
-}
-
-export function SaveNumber({ session }: { session: Session }) {
-  const state = useSaveNumberSwitch(session);
-  const set = useSetSaveNumber(session);
-  // The switch itself shows the new state; a refusal is drawn under it.
-  useActionFeedback(set, { errorDisplay: "inline" });
-  const write = useWriteAccess(session, "org:manage", "change the save-our-number message");
-  // Named for what this business is judged to take; a call back until then (G1-1).
-  const offer = offerNoun(capabilitiesOf(useBusinessCopy(session).data));
-  return (
-    <Section
-      panel
-      title="Ask callers to save your number"
-      info="Sent once to each caller on WhatsApp, only to callers who agreed to messages and are not on your do-not-call list, in their language. It names your business and the number your agent calls from. We pay for it."
-    >
-      {state.isLoading ? (
-        <Skeleton rows={1} label="Loading the setting" />
-      ) : state.error || !state.data ? (
-        <ProblemNotice what="This setting did not load." error={state.error ?? new Error("This setting did not load.")} onRetry={() => void state.refetch()} />
-      ) : (
-        <div className="space-y-2">
-          <ToggleSwitch
-            label={offer ? `Send one message after ${offer}` : "Send one message after a call back"}
-            hint={offer ? `After ${offer} or a call back, on WhatsApp.` : "After a call back or what your agent arranges, on WhatsApp."}
-            checked={state.data.enabled}
-            disabled={!write.allowed || set.isPending}
-            onChange={(next) => set.mutate(next)}
-          />
-          {set.error != null && <ProblemNotice error={set.error} />}
-        </div>
-      )}
-    </Section>
   );
 }

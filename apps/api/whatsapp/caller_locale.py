@@ -1,25 +1,17 @@
-"""The language a WhatsApp from WHYB Voice's own business account goes out in when the
-recipient is a CALLER (a client's customer), not the client's owner.
+"""The language a WhatsApp to a CALLER (a client's customer) goes out in.
 
-A template is approved by Meta per (name, language) pair, so a send may only name a
-language that template was approved in; anything else fails at Meta. Each caller-facing
-template therefore declares the languages it was submitted in, and this picks one per
-caller: the language the source call was held in (`calls.summary_language`), else the
-agent's own (`agents.language_primary`), else the platform setting
-`whatsapp_template_locale`. When the caller's language has no approved template the
-platform setting is used rather than the agent's, because a Tamil caller of a Telugu agent
-is no better served by Telugu than by the platform default.
+A template is approved by Meta per (name, language) pair, so a send may only name a language
+that pair was approved in. This picks one per caller: the language the source call was held in
+(`calls.summary_language`), else the agent's own (`agents.language_primary`), else English,
+because a Tamil caller of a Telugu agent is no better served by Telugu than by English.
 
-Owner-facing sends (the hot-lead alert, the owner digest, the healer's pages, the
-campaign-archive and account-closure notices) stay on the platform setting: one language
-per business owner is the console's choice, not a caller's.
+Messages to the client's owner from our own number follow the console's
+`whatsapp_template_locale` instead.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection
-
-from apps.api.core.settings import get_settings
 
 
 def language_head(tag: str | None) -> str:
@@ -40,7 +32,7 @@ def caller_locale(
     call_summarised: bool = False,
 ) -> str:
     """The locale to send a caller-facing template in. `approved` is the set of languages
-    that template was submitted and approved in.
+    that template may be sent in now; English is the answer whether or not it is among them.
 
     A NULL `call_language` means either an English call or one whose language was never read
     (`calls.summary_language`). A call that WAS summarised and has no local-language summary
@@ -51,7 +43,7 @@ def caller_locale(
     head = language_head(call_language) or language_head(agent_language)
     if head and head in approved:
         return head
-    return get_settings().whatsapp_template_locale
+    return ENGLISH
 
 
 __all__ = ["caller_locale", "language_head"]

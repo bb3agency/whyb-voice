@@ -8,7 +8,7 @@ section below argues at length why a `callback` grant may not be spent as a `mes
 one, and that argument is the reason the two writers are separate functions rather than
 one function with a `purpose` argument a caller could pass the wrong value to.
 
-The gap this closes: `workers/whatsapp.escalate_campaign_contact` has refused every
+The gap this closes: `workers/caller_messages.escalate_campaign_contact` has refused every
 campaign follow-up since it shipped, because it asks `consent_ledger` for a `messaging`
 purpose the CHECK constraint did not permit. Migration `c2f7a91b4e63` makes the purpose
 exist; this module is how a row gets into it, and the single place that reads one back.
@@ -49,7 +49,8 @@ Two conclusions the code below is built on:
    a Consent Registrar and cannot write to DLT. So this ledger is what we can show —
    which is why every row must carry a source and a grant must carry evidence. It does
    not substitute for DNC scrubbing, and it is not consulted INSTEAD of the dispatch
-   gate: `_send_escalation` calls `check_dispatch` first and this second.
+   gate: `actions/whatsapp.assert_recipient_may_be_messaged` asks `check_dispatch`
+   first and this second.
 2. **Consent goes stale.** Meta publishes no expiry, but TRAI's amendment set the
    direction of travel (nothing indefinite; inferred consent dies with the relationship)
    and DPDP's purpose limitation points the same way; the widely-given practical

@@ -35,26 +35,18 @@ below, **₹0.115 per utility or authentication message, ₹0.8631 per marketing
 REPORTED (third-party copies of Meta's 1 July 2026 rate card); Meta's page links the INR
 figures only as a download, which was not read.
 
-The category question decides the whole cost story, and our two messages are in
-different categories:
+Only what WHYB Voice sends for itself is on this bill: a message to a client's caller goes from
+the client's own WhatsApp and is charged to the client's card (D-1152).
 
     hot-lead alert  → UTILITY. A service notification to our own paying customer about
       (whatsapp.py)   activity on their own account. Business-initiated with no open
                       service window, so the free-in-window carve-out never applies to
                       it.
                       ₹0.115 each.
-    campaign        → MARKETING, and we should not pretend otherwise. Utility requires
-    escalation        the message to follow up a specific transaction the recipient
-      (whatsapp.py)   already made; a follow-up to a consumer who did not answer a
-                      cold-ish outbound call is re-engagement with no prior transaction
-                      attached. Meta re-categorises templates that claim otherwise, and
-                      a re-categorisation is silent and retroactive on price.
-                      ₹0.8631 each — 7.5x the utility rate.
 
-At a launch month of ~100 hot-lead alerts and ~1,000 campaign escalations that is
-100 x ₹0.115 + 1,000 x ₹0.8631 ≈ **₹875/month of Meta spend**. Every BSP floor exceeds
-it: AiSensy and Interakt from ₹1,499/agent/mo, WATI Growth ₹2,199/mo. So a BSP would
-more than double the cost of this feature *before its own per-message markup* (WATI's
+At a launch month of ~100 hot-lead alerts that is 100 x ₹0.115 ≈ **₹12/month of Meta
+spend**. Every BSP floor exceeds it: AiSensy and Interakt from ₹1,499/agent/mo, WATI
+Growth ₹2,199/mo, *before its own per-message markup* (WATI's
 has been independently measured at 20-257% depending on category) — and D-32 already
 recorded this exact shape of error for LiveKit: at launch volume the monthly floor
 dominates the per-message rate.
@@ -182,10 +174,7 @@ GRAPH_HOST = "https://graph.facebook.com"
 #
 # OPERATIONAL GATE — "WhatsApp Cloud API first live send". To close it:
 #   1. WABA created, business verified, a number onboarded to Cloud API.
-#   2. `whyb_hot_lead_v1` and `whyb_missed_call_follow_up_v1` submitted and
-#      APPROVED, with their categories confirmed as UTILITY and MARKETING respectively —
-#      if Meta lands the second one somewhere else, the cost model in this docstring
-#      changes and D-91's arithmetic must be re-run before any campaign volume.
+#   2. `whyb_hot_lead_v1` submitted and APPROVED, with its category confirmed as UTILITY.
 #   3. One real send to a staff number, confirming: the request shape is accepted, the
 #      recipient format Meta wants, and that a 200 body really carries `messages[0].id`.
 #   4. One deliberate FAILURE (an unapproved template name) to confirm `_classify`'s

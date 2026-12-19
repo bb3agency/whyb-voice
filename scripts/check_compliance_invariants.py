@@ -971,7 +971,7 @@ def unevidenced_messages(roots: Iterable[Path] | None = None) -> list[str]:
     Deliberately NOT "must call `check_dispatch`": the hot-lead alert messages OUR CLIENT
     (their own owner's number), not a consumer, and DNC/calling-hours are the wrong
     questions to ask about a business we are notifying about their own leads. The
-    consumer-facing send (`_send_escalation`) does pass `check_dispatch`, and section 2's
+    messages to callers (`workers/caller_messages`) do pass `check_dispatch`, and section 2's
     reasoning does not reach it — so that one is pinned behaviourally in
     `tests/campaign_escalation_test.py` rather than guessed at from the syntax.
     """

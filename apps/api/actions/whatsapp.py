@@ -13,9 +13,9 @@ client's own alert opt-in, which is a different regime). It lives on this path s
 provider branch can forget it.
 
 **AND IT IS `check_dispatch` FIRST, THEN THE OPT-IN — THE SAME TWO QUESTIONS IN THE SAME
-ORDER AS `workers/whatsapp._send_escalation`.** This path used to ask only the second one,
-and the divergence had a concrete victim: a person on the tenant's DNC list who had once
-granted messaging consent was refused by the campaign escalation and messaged by the
+ORDER FOR EVERY MESSAGE TO A CALLER (`workers/caller_messages`).** This path used to ask only
+the second one, and the divergence had a concrete victim: a person on the tenant's DNC list
+who had once granted messaging consent was refused by the campaign escalation and messaged by the
 in-call action. One outbound channel cannot have two answers to "may we contact this
 person" (hard rule 5: `check_dispatch` is the ONE gate every outbound path calls), and the
 disagreement was not a considered split — the campaign leg simply had the gate and this
@@ -270,7 +270,7 @@ async def assert_recipient_may_be_messaged(
     recipient_e164: str,
     spoken: SpokenConsent | None = None,
 ) -> str:
-    """The gate, then the opt-in — the order and the arguments `_send_escalation` uses.
+    """The gate, then the opt-in — the one order for every message to a caller.
 
     Returns the normalized E.164 both were asked about, and the send must be addressed to
     THAT string: the raw value is model- or engine-supplied (`98765 43210`, `09876543210`),

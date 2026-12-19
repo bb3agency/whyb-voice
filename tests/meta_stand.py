@@ -4,7 +4,10 @@ It answers at `graph.facebook.com` only what Meta's own pages describe, with the
 codes those pages give (the pages are named in `apps/api/whatsapp/graph.py` and `sends.py`), and
 refuses a call made with a key it did not issue. Around it are the walk's controls: what Meta
 holds for an account, which step fails next and how, and webhooks signed with the app secret and
-posted to our real address, late, twice or badly signed.
+posted to our real address, late, twice or badly signed. `/control/happen` is the client's own
+day instead: a campaign nobody answered, a caller who booked (`tests/whatsapp_walk_world`).
+
+It answers for AiSensy and Interakt too, only to keep what was asked of them.
 
 A request nobody here answers is kept in `strangers`, and the walk fails on any.
 """
@@ -27,6 +30,7 @@ APP_ID: Final = os.environ.get("META_APP_ID", "2421617778451023")
 APP_SECRET: Final = os.environ.get("META_APP_SECRET", "walk-app-secret")
 HOOK: Final = os.environ.get("WALK_HOOK", "https://api.whyb-walk.test/hooks/v1/meta/whatsapp")
 GRAPH_HOST: Final = "graph.facebook.com"
+PROVIDERS: Final = ("backend.aisensy.com", "api.interakt.ai")
 #: Longer than our own limit on one Graph call (`graph.GRAPH_TIMEOUT_S`).
 SILENCE_S: Final = 9.0
 
@@ -59,6 +63,8 @@ class Account:
         self.profile: dict[str, Any] = {}
         self.templates: dict[str, dict[str, Any]] = {}
         self.keys: set[str] = set()
+        #: Every message this number took, as it was asked for, with the id we gave it.
+        self.sent: list[dict[str, Any]] = []
 
     def health(self) -> dict[str, Any]:
         parts = []
@@ -83,6 +89,7 @@ class Stand:
         #: The next answers of a step: `[status, code]`, `[status, code, words]` or `"silent"`.
         self.faults: dict[str, list[Any]] = {}
         self.strangers: list[str] = []
+        self.elsewhere: list[dict[str, Any]] = []
         self.asked: list[str] = []
         self.next_id = 7000
 
@@ -138,6 +145,7 @@ class Stand:
             return JSONResponse({"h": f"4::{hashlib.sha256(body).hexdigest()[:20]}"})
         for held in account.templates.values():
             if held["id"] == parts[0] and method == "GET":
+                self.asked.append("template_status")
                 return JSONResponse({"id": held["id"], "status": held["status"]})
         self.strangers.append(f"{method} {request.url.path}")
         return refusal(404, 803)
@@ -194,6 +202,8 @@ class Stand:
             account.pin = pin
             account.number["status"] = "CONNECTED"
             return JSONResponse({"success": True})
+        if tail == "messages" and method == "POST":
+            return await self._message(account, await request.json())
         if tail == "whatsapp_business_profile" and method == "GET":
             if failed := await self.fault("profile_read"):
                 return failed
@@ -210,6 +220,26 @@ class Stand:
             return JSONResponse({"success": True})
         self.strangers.append(f"{method} {request.url.path}")
         return refusal(404, 803)
+
+    async def _message(self, account: Account, body: dict[str, Any]) -> Response:
+        template = body["template"]
+        name, language = template["name"], template["language"]["code"]
+        values = [p["text"] for c in template.get("components", []) for p in c["parameters"]]
+        asked = {"to": body["to"], "template": name, "language": language, "values": values}
+        if self.faults.get("send") == ["silent"]:
+            # A message Meta took and answered too late: the person has it.
+            account.sent.append({**asked, "id": f"wamid.late{self.made_id()}"})
+        if failed := await self.fault("send"):
+            return failed
+        held = account.templates.get(f"{name}:{language}")
+        if held is None or held["status"] != "APPROVED":
+            return refusal(400, 132001)
+        blanks = held["components"][0]["text"].count("{{")
+        if blanks != len(values):
+            return refusal(400, 132000)
+        made = {**asked, "id": f"wamid.walk{self.made_id()}"}
+        account.sent.append(made)
+        return JSONResponse({"messaging_product": "whatsapp", "messages": [{"id": made["id"]}]})
 
     async def deliver(self, body: dict[str, Any]) -> list[int]:
         """One webhook, as Meta posts it. `at` is seconds from now; `times` repeats it."""
@@ -242,6 +272,9 @@ def build_stand() -> FastAPI:
     async def by_host(request: Request, rest: Any) -> Response:
         if request.headers.get("host", "").split(":")[0] == GRAPH_HOST:
             return await stand.graph(request)
+        if (host := request.headers.get("host", "").split(":")[0]) in PROVIDERS:
+            stand.elsewhere.append({"host": host, "body": await request.json()})
+            return JSONResponse({"result": True, "id": stand.made_id()})
         answered: Response = await rest(request)
         return answered
 
@@ -261,6 +294,8 @@ def build_stand() -> FastAPI:
         if body.get("drop_keys"):
             held.keys.clear()
             held.subscribed = False
+        for name in body.get("forget", []):
+            held.templates = {k: t for k, t in held.templates.items() if t["name"] != name}
         for key, status in body.get("templates", {}).items():
             held.templates[key]["status"] = status
         return {}
@@ -274,11 +309,18 @@ def build_stand() -> FastAPI:
     async def event(body: dict[str, Any]) -> dict[str, Any]:
         return {"answers": await stand.deliver(body)}
 
+    @app.post("/control/happen")
+    async def happen(body: dict[str, Any]) -> dict[str, Any]:
+        from tests import whatsapp_walk_world
+
+        return await whatsapp_walk_world.happen(**body)
+
     @app.get("/control/state")
     async def state() -> dict[str, Any]:
         return {
             "strangers": stand.strangers,
             "asked": stand.asked,
+            "elsewhere": stand.elsewhere,
             "accounts": {
                 waba: {
                     "subscribed": a.subscribed,
@@ -286,6 +328,7 @@ def build_stand() -> FastAPI:
                     "profile": a.profile,
                     "number": a.number,
                     "templates": a.templates,
+                    "sent": a.sent,
                 }
                 for waba, a in stand.accounts.items()
             },
@@ -296,5 +339,9 @@ def build_stand() -> FastAPI:
 
 if __name__ == "__main__":
     import uvicorn
+    from apps.api.db.session import get_engine
+    from apps.api.live.capture import install_change_capture
 
+    # What `/control/happen` writes is announced to the open screens, as our own processes do.
+    install_change_capture(get_engine())
     uvicorn.run(build_stand(), host="0.0.0.0", port=9000)

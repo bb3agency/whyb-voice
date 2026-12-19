@@ -157,6 +157,7 @@ from apps.workers.call_translation import backfill_call_translations, translate_
 from apps.workers.caller_embeddings import CALLER_EMBED_MINUTES, embed_caller_chunks
 from apps.workers.caller_help import judge_caller_help
 from apps.workers.caller_memory_refile import refile_caller_memories
+from apps.workers.caller_messages import escalate_campaign_contact, send_save_number_message
 from apps.workers.campaign_archive_notice import notify_campaign_archived
 from apps.workers.campaign_dispatch import TICK_SECONDS, dispatch_campaign_tick
 from apps.workers.campaign_engine_agents import sweep_campaign_engine_agents
@@ -265,7 +266,6 @@ from apps.workers.follow_ups import (
 from apps.workers.forwarding import (
     FORWARDING_SWEEP_MINUTE,
     hang_up_forwarding_test,
-    send_save_number_message,
     settle_forwarding_test,
     sweep_forwarded_lines,
 )
@@ -474,11 +474,13 @@ from apps.workers.weekly_summary import (
     SUMMARY_WEEKDAY,
     write_weekly_summaries,
 )
-from apps.workers.whatsapp import escalate_campaign_contact, notify_hot_lead_whatsapp
+from apps.workers.whatsapp import notify_hot_lead_whatsapp
 from apps.workers.whatsapp_meta import (
+    MISSING_TEMPLATES_MINUTE,
     check_whatsapp_template,
     check_whatsapp_token,
     ingest_whatsapp_event,
+    queue_missing_whatsapp_templates,
     seed_whatsapp_templates,
 )
 
@@ -504,10 +506,10 @@ FUNCTIONS: list[Any] = [
     for fn in (
         ingest_engine_event,
         # The forwarding test's settlement and its legs' hang-up, deferred from the place
-        # (`apps/api/forwarding/testing.py`), and the "save our number" WhatsApp from the
-        # outbox (D-746).
+        # (`apps/api/forwarding/testing.py`, D-746).
         settle_forwarding_test,
         hang_up_forwarding_test,
+        # The "save our number" WhatsApp, from the client's own number (D-1152).
         send_save_number_message,
         # Clients' own WhatsApp (D-784): Meta's webhook events, applied per client, and the
         # standard templates submitted to a newly connected account (from the outbox).
@@ -1344,7 +1346,14 @@ CRON_JOBS = [
         minute={FORWARDING_SWEEP_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # The DPDP §12 equivalent of the line above, and the reason it exists is that there
+    # Ready-made WhatsApp messages added after a client connected reach Meta (D-1152).
+    _cron(
+        traced_job(queue_missing_whatsapp_templates),
+        walk=fleet_wide("one directory read, then one tenant session per account"),
+        minute={MISSING_TEMPLATES_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # The DPDP §12 equivalent of the forwarded-line walk, and the reason it exists is that there
     # WAS no equivalent: an erasure request whose job was lost to a deploy sat open
     # forever with nothing watching (P6.5). Hourly rather than half-hourly because
     # `ERASURE_OVERDUE_AFTER` is an hour — a tighter cadence would re-report the same

@@ -52,7 +52,7 @@ CONCURRENCY_FINDINGS: Final = ("both_arrived", "one_arrived", "not_tested")
 TEST_STATUSES: Final = ("placing", "ringing", "settled", "failed")
 TEST_OUTCOMES: Final = ("arrived", "not_arrived", "answered_on_phone", "not_placed")
 LEG_STATUSES: Final = ("placing", "live", "ended", "failed")
-SAVE_NUMBER_STATUSES: Final = ("queued", "sent", "refused", "failed")
+SAVE_NUMBER_STATUSES: Final = ("queued", "sent", "refused", "failed", "not_delivered")
 #: How many published numbers one client may record. A business advertises one or two.
 MAX_LINES: Final = 5
 
@@ -224,6 +224,12 @@ class SaveNumberMessage(PKMixin, TimestampMixin, Base):
     refusal_code: Mapped[str | None] = mapped_column(String(64))
     language: Mapped[str | None] = mapped_column(String(8))
     sent_at: Mapped[datetime | None]
+    #: The client's WhatsApp account it went from; NULL when none did, or through a pasted key.
+    account_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("whatsapp_accounts.id", ondelete="SET NULL")
+    )
+    #: `whatsapp.webhooks.message_ref` of Meta's id, which a failed delivery is matched by.
+    message_ref: Mapped[str | None] = mapped_column(String(64))
 
 
 __all__ = [

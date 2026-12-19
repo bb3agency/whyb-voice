@@ -4129,6 +4129,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             text("DELETE FROM forwarding_test_legs WHERE tenant_id = :tid"), {"tid": tenant_id}
         )
         await session.execute(text("DELETE FROM save_number_messages"))
+        await session.execute(text("DELETE FROM caller_message_providers"))
         # The client's own WhatsApp accounts and their templates (D-784): the business's own
         # number and message wording, gone with the account. Templates first (they point at
         # their account); the business token is an `integration_credentials` row.

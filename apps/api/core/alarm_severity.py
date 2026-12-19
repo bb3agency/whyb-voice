@@ -734,6 +734,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "resend_unreachable": "record",
     "email_event_not_applied": "attention",
     "hot_lead_whatsapp_rejected": "attention",
+    "whatsapp_templates_walk_incomplete": "attention",
     "campaign_escalation_exhausted": "attention",
     "campaign_escalation_rejected": "attention",
     "campaign_escalation_unrecordable": "attention",

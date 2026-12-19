@@ -661,6 +661,20 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         )
         for key in ("GET /v1/whatsapp/templates", "POST /v1/whatsapp/templates")
     },
+    **{
+        key: BoundedByConstruction(
+            by=(
+                "the messages are `whatsapp/caller_messages.CALLER_MESSAGES`, two in code; each "
+                "one's languages, words and blanks are its `templates.STANDARD` entry's, and the "
+                "keys are read with `LIMIT` 20 in `caller_messages.keys`."
+            )
+        )
+        for key in (
+            "GET /v1/whatsapp/caller-messages",
+            "PUT /v1/whatsapp/caller-messages/{message}",
+            "PUT /v1/whatsapp/caller-messages/{message}/provider",
+        )
+    },
     "GET /v1/whatsapp/accounts/{account_id}/history": BoundedByConstruction(
         by="read with `LIMIT` `whatsapp/history.HISTORY_LIMIT`, in each arm and over them all."
     ),

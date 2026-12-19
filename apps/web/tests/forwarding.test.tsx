@@ -2,13 +2,14 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import PhoneNumberPage from "@/app/c/[slug]/phone-number/page";
-import { SaveNumber } from "@/app/c/[slug]/phone-number/ExistingNumber";
 import ExistingNumberPage from "@/app/c/[slug]/phone-number/existing-number/page";
 import { ForwardingCard } from "@/app/admin/tenants/[tenantId]/numbers/ForwardingCard";
+import { CallerMessagesPanel } from "@/components/whatsapp/CallerMessages";
 import { dialledForm, renderCode } from "@/lib/api/forwarding";
 import { useClientRealm } from "@/lib/api/session";
 
 import { ADMIN_FORWARDING, CODES, LINE, READY_TO_FORWARD, SETTLED_TEST, WITH_LINE } from "./fixtures/forwarding";
+import { CALLER_MESSAGES_PATH, callerMessages } from "./fixtures/whatsapp";
 import { problem, renderAdminPage, renderClientPage, type Routes } from "./harness";
 
 const ME = {
@@ -25,7 +26,7 @@ function settingsRoutes(over: Routes = {}): Routes {
     "/v1/forwarding": WITH_LINE,
     "/v1/forwarding/codes": CODES,
     "/v1/forwarding/lines/l1/tests?limit=5": [SETTLED_TEST],
-    "/v1/forwarding/save-number": { enabled: false },
+    [CALLER_MESSAGES_PATH]: callerMessages({ state: "ready", languages: ["en"] }),
     ...over,
   };
 }
@@ -46,7 +47,7 @@ function PhoneNumbersSettingsPage() {
 
 function SaveNumberSetting() {
   const { session } = useClientRealm();
-  return <SaveNumber session={session} />;
+  return <CallerMessagesPanel session={session} only="save_number" />;
 }
 
 describe("Phone numbers > Your existing number", () => {
@@ -156,8 +157,10 @@ describe("Phone numbers > Your existing number", () => {
   it("offers the save-our-number switch, off by default", async () => {
     await renderClientPage(<SaveNumberSetting />, settingsRoutes());
     // No business copy yet: named for a call back, never an assumed booking (G1-1).
-    const toggle = await screen.findByRole("switch", { name: /Send one message after a call back/ });
+    const toggle = await screen.findByRole("switch", { name: /Save our number.*after a call back/ });
     expect((toggle as HTMLInputElement).checked).toBe(false);
+    // The other message to callers has no business on this screen.
+    expect(screen.queryByRole("switch", { name: /Missed your call/ })).toBeNull();
   });
 });
 

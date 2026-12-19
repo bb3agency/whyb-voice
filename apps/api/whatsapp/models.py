@@ -182,12 +182,38 @@ class WhatsAppTemplate(PKMixin, TimestampMixin, Base):
     decided_at: Mapped[datetime | None] = mapped_column()
 
 
+class CallerMessageProvider(PKMixin, TimestampMixin, Base):
+    """One of the two messages to callers as its owner set it up at the company whose key they
+    pasted (`caller_messages`, D-1152). Goes with the key."""
+
+    __tablename__ = "caller_message_providers"
+    __table_args__ = (
+        CheckConstraint(_in("message", ("missed_call", "save_number")), name="message_enum"),
+        CheckConstraint(_digits("phone_number_id", nullable=True), name="phone_number_id_digits"),
+        UniqueConstraint("tenant_id", "message"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    message: Mapped[str] = mapped_column(String(16), nullable=False)
+    credential_id: Mapped[UUID] = mapped_column(
+        ForeignKey("integration_credentials.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: AiSensy: the Live API campaign's name. Interakt: the template's code name. Meta: its name.
+    template: Mapped[str] = mapped_column(String(512), nullable=False)
+    language: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: A pasted Meta token names no number of its own.
+    phone_number_id: Mapped[str | None] = mapped_column(String(64))
+
+
 __all__ = [
     "ACCOUNT_STATUSES",
     "ONBOARDINGS",
     "TEMPLATE_CATEGORIES",
     "TEMPLATE_ORIGINS",
     "TEMPLATE_STATUSES",
+    "CallerMessageProvider",
     "WhatsAppAccount",
     "WhatsAppTemplate",
 ]

@@ -11548,24 +11548,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/forwarding/save-number": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Whether callers who book get one WhatsApp asking them to save your number */
-        get: operations["get_save_number_v1_forwarding_save_number_get"];
-        /** Switch the save-our-number WhatsApp on or off */
-        put: operations["put_save_number_v1_forwarding_save_number_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/go-live": {
         parameters: {
             query?: never;
@@ -17821,6 +17803,57 @@ export interface paths {
         patch: operations["save_profile_v1_whatsapp_accounts__account_id__profile_patch"];
         trace?: never;
     };
+    "/v1/whatsapp/caller-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The two WhatsApps to your callers: whether each is on and can go out */
+        get: operations["read_caller_messages_v1_whatsapp_caller_messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/whatsapp/caller-messages/{message}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch one WhatsApp to your callers on or off */
+        put: operations["switch_caller_message_v1_whatsapp_caller_messages__message__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/whatsapp/caller-messages/{message}/provider": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say under which name you added this message at your WhatsApp provider */
+        put: operations["set_caller_message_provider_v1_whatsapp_caller_messages__message__provider_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/whatsapp/connect": {
         parameters: {
             query?: never;
@@ -22544,6 +22577,110 @@ export interface components {
             engine_synced: boolean;
             /** Opening Line */
             opening_line: string;
+        };
+        /** CallerMessageKeyOut */
+        CallerMessageKeyOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+        };
+        /** CallerMessageLastOut */
+        CallerMessageLastOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Reason */
+            reason: string | null;
+            /** Sent */
+            sent: boolean;
+        };
+        /** CallerMessageOut */
+        CallerMessageOut: {
+            /** Blanks */
+            blanks: string[];
+            /** Enabled */
+            enabled: boolean;
+            /** Keys */
+            keys: components["schemas"]["CallerMessageKeyOut"][];
+            /** Languages */
+            languages: string[];
+            last: components["schemas"]["CallerMessageLastOut"] | null;
+            /**
+             * Message
+             * @enum {string}
+             */
+            message: "missed_call" | "save_number";
+            provider: components["schemas"]["CallerMessageProviderOut"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "payment" | "waiting" | "unsent" | "refused" | "account_problem" | "reconnect" | "provider_setup" | "not_connected";
+            /** Suggested Name */
+            suggested_name: string;
+            /** Words */
+            words: components["schemas"]["CallerMessageWordsOut"][];
+        };
+        /** CallerMessageProviderIn */
+        CallerMessageProviderIn: {
+            /**
+             * Credential Id
+             * Format: uuid
+             */
+            credential_id: string;
+            /** Language */
+            language: string;
+            /** Phone Number Id */
+            phone_number_id?: string | null;
+            /** Template */
+            template: string;
+        };
+        /**
+         * CallerMessageProviderOut
+         * @description Where the owner set the message up, when they use a pasted key.
+         */
+        CallerMessageProviderOut: {
+            /**
+             * Credential Id
+             * Format: uuid
+             */
+            credential_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "meta" | "meta_cloud" | "aisensy" | "interakt";
+            /** Language */
+            language: string;
+            /** Phone Number Id */
+            phone_number_id: string | null;
+            /** Template */
+            template: string;
+        };
+        /** CallerMessageSwitchIn */
+        CallerMessageSwitchIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** CallerMessageWordsOut */
+        CallerMessageWordsOut: {
+            /** Body */
+            body: string;
+            /** Language */
+            language: string;
+        };
+        /** CallerMessagesOut */
+        CallerMessagesOut: {
+            /** Messages */
+            messages: components["schemas"]["CallerMessageOut"][];
         };
         /**
          * CallerNoticeOut
@@ -33183,7 +33320,7 @@ export interface components {
          *
          *     `lead_events.payload` is JSONB written by six producers in three deployables
          *     (`crm.service.update_lead`, `ingest.service._timeline`, `workers.pipeline`,
-         *     `workers.notifications`, and two paths in `workers.whatsapp`), with no schema
+         *     `workers.notifications`, `workers.whatsapp` and `workers.caller_messages`), with no schema
          *     between them and the column. Every one of them was read before this model was
          *     written, and today every one of them stores ids, authored rule/reason codes,
          *     booleans and counters — no phone number, no transcript text, no extraction payload
@@ -40205,16 +40342,6 @@ export interface components {
         SaveIn: {
             /** Items */
             items: components["schemas"]["TeachItemIO"][];
-        };
-        /** SaveNumberIn */
-        SaveNumberIn: {
-            /** Enabled */
-            enabled: boolean;
-        };
-        /** SaveNumberOut */
-        SaveNumberOut: {
-            /** Enabled */
-            enabled: boolean;
         };
         /** SavedOut */
         SavedOut: {
@@ -47243,14 +47370,16 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "sent" | "not_sent" | "not_delivered";
+            outcome: "sent" | "not_sent" | "not_delivered" | "unconfirmed";
             /** Phone Last4 */
             phone_last4: string | null;
+            /** Reason */
+            reason: string | null;
             /**
              * Source
              * @enum {string}
              */
-            source: "lead" | "call" | "team";
+            source: "lead" | "caller" | "call" | "team";
             /** What */
             what: string | null;
         };
@@ -68901,70 +69030,6 @@ export interface operations {
             };
         };
     };
-    get_save_number_v1_forwarding_save_number_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SaveNumberOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    put_save_number_v1_forwarding_save_number_put: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Confirm-Action"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveNumberIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SaveNumberOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     read_go_live_v1_go_live_get: {
         parameters: {
             query?: never;
@@ -80875,6 +80940,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhatsAppProfileOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_caller_messages_v1_whatsapp_caller_messages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallerMessagesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    switch_caller_message_v1_whatsapp_caller_messages__message__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Confirm-Action"?: string | null;
+            };
+            path: {
+                message: "missed_call" | "save_number";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallerMessageSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallerMessageOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_caller_message_provider_v1_whatsapp_caller_messages__message__provider_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message: "missed_call" | "save_number";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallerMessageProviderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallerMessageOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

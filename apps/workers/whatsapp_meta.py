@@ -4,8 +4,10 @@
   webhooks.py`) to the client it belongs to: a template's review verdict, an account or
   number event, a failed delivery. The WABA names the client through
   `whatsapp_waba_session`, then everything runs under that client's `tenant_session`.
-* `seed_whatsapp_templates` submits WHYB Voice's standard templates to a newly connected
-  account (enqueued through the outbox by `api/whatsapp/signup.queue_templates`).
+* `seed_whatsapp_templates` submits WHYB Voice's standard templates to a connected account
+  (enqueued through the outbox by `api/whatsapp/signup.queue_templates`);
+  `queue_missing_whatsapp_templates` finds, every hour, the accounts connected before a
+  standard template or one of its languages was added.
 
 Alarms an operator acts on: a rejected or paused template, an account Meta restricted or a
 partner removal, a number whose quality dropped, and repeated delivery failures.
@@ -23,6 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
+from apps.api.campaigns.engine_numbers import live_tenants
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -30,7 +33,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session, whatsapp_waba_session
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
-from apps.api.whatsapp import accounts, graph, sends, templates, token_health
+from apps.api.whatsapp import accounts, graph, sends, signup, templates, token_health
 from apps.api.whatsapp.webhooks import (
     ACCOUNT_RESTORED,
     ACCOUNT_STOPPING,
@@ -39,6 +42,7 @@ from apps.api.whatsapp.webhooks import (
     WabaEvent,
     event_from_payload,
 )
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
 
@@ -304,8 +308,10 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
                 # A message sent to a lead said "sent" when Meta took it; the owner reads
                 # the lead's timeline, not our alert, so the failure goes there too.
                 from apps.api.crm.swipe import record_whatsapp_not_delivered
+                from apps.api.whatsapp.caller_messages import record_not_delivered
 
-                await record_whatsapp_not_delivered(session, ref=ref, meta_code=event.code)
+                if not await record_whatsapp_not_delivered(session, ref=ref, meta_code=event.code):
+                    await record_not_delivered(session, ref=ref, meta_code=event.code)
             alert(
                 "WORKER_DELIVERY",
                 "whatsapp_message_not_delivered",
@@ -572,10 +578,59 @@ async def seed_whatsapp_templates(ctx: dict[str, Any], payload: dict[str, Any]) 
     return "seeded"
 
 
+#: The hourly walk's minute: one no other fleet-wide walk uses.
+MISSING_TEMPLATES_MINUTE: Final = 59
+
+
+async def _queue_missing(tenant_id: UUID) -> bool:
+    from apps.api.crm.swipe import connected_account
+
+    async with tenant_session(tenant_id) as session:
+        account = await connected_account(session)
+        if account is None or account.templates_seeded_at is None:
+            # Not connected, or its first submission is still owed and shown on its screen.
+            return False
+        if not await templates.standard_missing(
+            session, tenant_id=tenant_id, account_id=account.id
+        ):
+            return False
+        await signup.queue_templates(
+            session, account_id=account.id, tenant_id=tenant_id, again=True
+        )
+    return True
+
+
+async def queue_missing_whatsapp_templates(ctx: dict[str, Any]) -> str:
+    """Hourly: queue the ready-made messages a connected account does not have yet. Each is
+    stored before it is sent to Meta, so an account is queued once for each addition."""
+    queued = failed = probed = 0
+    tenants = await live_tenants()
+    async for tenant_id in resumed_walk("whatsapp_templates", tenants, WalkBudget()):
+        probed += 1
+        try:
+            queued += await _queue_missing(tenant_id)
+        except Exception:
+            failed += 1
+            log.exception("whatsapp_templates_missing_unread", extra={"tenant_id": str(tenant_id)})
+    if failed or probed < len(tenants):
+        alert(
+            "WORKER_TERMINAL",
+            "whatsapp_templates_walk_incomplete",
+            detail=(
+                f"{failed} client(s) could not be checked and {len(tenants) - probed} were not "
+                "reached for a ready-made WhatsApp message they still lack; the walk runs again "
+                "in an hour, after the last one reached"
+            ),
+        )
+    return f"queued:{queued} failed:{failed} unreached:{len(tenants) - probed}"
+
+
 __all__ = [
+    "MISSING_TEMPLATES_MINUTE",
     "TEMPLATE_CHECKS",
     "check_whatsapp_template",
     "check_whatsapp_token",
     "ingest_whatsapp_event",
+    "queue_missing_whatsapp_templates",
     "seed_whatsapp_templates",
 ]

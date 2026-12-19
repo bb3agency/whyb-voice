@@ -334,6 +334,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.tenancy.signup_routes import public_router as public_signup_router
     from apps.api.tenancy.signup_routes import router as signup_router
     from apps.api.whatsapp.admin_routes import router as admin_whatsapp_router
+    from apps.api.whatsapp.caller_message_routes import router as caller_message_router
     from apps.api.whatsapp.hook_routes import router as whatsapp_hook_router
     from apps.api.whatsapp.routes import router as whatsapp_router
     from apps.api.worker.engine_actions import router as engine_actions_router
@@ -768,6 +769,7 @@ def _mount_routers(application: FastAPI) -> None:
     # Clients' own WhatsApp through Meta's Embedded Signup (D-784): the client screen, the
     # operator view, and Meta's signed webhook for every client's account.
     application.include_router(whatsapp_router)
+    application.include_router(caller_message_router)
     application.include_router(admin_whatsapp_router)
     application.include_router(whatsapp_hook_router)
     # Resend's signed bounce and complaint webhook (D-1130).

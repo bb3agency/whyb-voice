@@ -587,7 +587,7 @@ _PAYMENT_REASON: Final = (
 _MESSAGE_ID_MAX: Final = 256
 
 
-def _message_id(response: Any) -> str | None:
+def sent_message_id(response: Any) -> str | None:
     """Meta's id for the accepted message, `messages[0].id`
     (developers.facebook.com/docs/whatsapp/cloud-api/reference/messages, read 9 Nov 2026).
     A failed-delivery webhook names the message by the same id ("Use `statuses.id` to
@@ -629,7 +629,7 @@ async def _send(request: Any) -> _Answer | None:
         log.warning("lead_whatsapp_follow_up_unanswered", extra={"error": type(exc).__name__})
         return None
     if 200 <= response.status_code < 300:
-        return _Answer(response.status_code, _message_id(response))
+        return _Answer(response.status_code, sent_message_id(response))
     try:
         return _Answer(response.status_code, None, response.json())
     except ValueError:
@@ -816,6 +816,7 @@ __all__ = [
     "record_whatsapp_on_timeline",
     "schedule_lead_callback",
     "send_whatsapp_follow_up",
+    "sent_message_id",
     "set_call_follow_up",
     "standing_refusal",
     "whatsapp_options",

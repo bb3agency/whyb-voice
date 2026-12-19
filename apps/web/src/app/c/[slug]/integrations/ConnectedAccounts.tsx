@@ -60,6 +60,7 @@ import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 import type { KeyKind } from "../agents/actions/params";
 import { useAccountSignIn } from "./useAccountSignIn";
 import { WhatsAppSection } from "./whatsapp/WhatsAppSection";
+import { CallerMessagesPanel } from "@/components/whatsapp/CallerMessages";
 import { wordsFor } from "@/lib/plainWords";
 import { useScrollToHash } from "@/lib/scrollToHash";
 
@@ -399,6 +400,9 @@ export function ConnectedAccounts({
             requestAnimationFrame(() => keysRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
           }}
         />
+      </div>
+      <div id="caller-messages" className="scroll-mt-5">
+        <CallerMessagesPanel session={session} />
       </div>
 
       {probe.isError || (remove.error && pendingDelete === null) ? (

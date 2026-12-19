@@ -215,7 +215,7 @@ import { hubUsageIdle } from "./billingHub";
 import { workspaceRoutes } from "./copilotWorkspaceFixture";
 import { addDays, todayIST } from "@/components/arc/ist-dates";
 import { noReply, problem, renderClientPage, type Routes } from "./harness";
-import { ADMIN_WHATSAPP, WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
+import { ADMIN_WHATSAPP, CALLER_MESSAGES_PATH, WHATSAPP_OFF_ROUTES, callerMessages } from "./fixtures/whatsapp";
 import { adminBusinessProfileFixture, businessProfileFixture } from "./businessProfileFixture";
 import { RATE_CARD_ROUTES } from "./fixtures/rateCard";
 import { LEAD_CALLING_ROUTES } from "./fixtures/leadCalling";
@@ -4018,7 +4018,7 @@ const CLIENT_SCREENS: Screen[] = [
         whyb_numbers: [{ id: "new-1", e164: "+918047110001", answering: true }],
       },
       "/v1/call-lines": { call_lines: 2, in_progress: 1, on_trial: false },
-      "/v1/forwarding/save-number": { enabled: true },
+      [CALLER_MESSAGES_PATH]: callerMessages({ enabled: true, state: "reconnect" }),
       "/v1/campaigns/numbers": [
         {
           id: "num-1",

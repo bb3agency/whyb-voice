@@ -81,6 +81,8 @@ export const PURPOSE_LABELS: Record<string, string> = {
   details_requested: "The details you asked for",
   payment_link: "Payment link",
   callback_time: "Call-back time",
+  missed_call: "Missed your call",
+  save_number: "Save our number",
 };
 
 /**

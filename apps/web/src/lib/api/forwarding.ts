@@ -34,13 +34,11 @@ export type ForwardingMode = LineInput["mode"];
 
 export const FORWARDING_PATH = "/v1/forwarding";
 export const FORWARDING_CODES_PATH = "/v1/forwarding/codes";
-export const SAVE_NUMBER_PATH = "/v1/forwarding/save-number";
 
 export const forwardingKeys = {
   all: (org: string) => ["forwarding", org] as const,
   codes: (org: string) => ["forwarding", org, "codes"] as const,
   tests: (org: string, line: string) => ["forwarding", org, "tests", line] as const,
-  saveNumber: (org: string) => ["forwarding", org, "save-number"] as const,
   admin: (tenant: string) => ["admin", "forwarding", tenant] as const,
 };
 
@@ -144,30 +142,6 @@ export function useRunTest(session: Session, lineId: string) {
       void client.invalidateQueries({ queryKey: forwardingKeys.tests(session.orgSlug, lineId) });
       void client.invalidateQueries({ queryKey: forwardingKeys.all(session.orgSlug) });
     },
-  });
-}
-
-export function useSaveNumberSwitch(session: Session): UseQueryResult<Schemas["SaveNumberOut"]> {
-  return useQuery({
-    queryKey: forwardingKeys.saveNumber(session.orgSlug),
-    queryFn: () => apiRequest<Schemas["SaveNumberOut"]>(session, SAVE_NUMBER_PATH),
-  });
-}
-
-export function useSetSaveNumber(session: Session) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (enabled: boolean) => {
-      const confirmAction = accountAction(session, "save_number_message");
-      return withAccountCode(confirmAction, "Changing what we send to your callers.", () =>
-        apiRequest<Schemas["SaveNumberOut"]>(session, SAVE_NUMBER_PATH, {
-          method: "PUT",
-          body: { enabled },
-          confirmAction,
-        }),
-      );
-    },
-    onSuccess: (state) => client.setQueryData(forwardingKeys.saveNumber(session.orgSlug), state),
   });
 }
 

@@ -9,7 +9,10 @@ What runs is ours and real: Postgres, Redis, the object store, the API, the work
 app. Meta is `tests/meta_stand.py`: its Graph API at `graph.facebook.com`, behind a certificate
 only these containers trust, and its webhooks signed and posted to our real address. Meta's window
 is a page the browser is served in place of `www.facebook.com`, so our own code checks its origin.
-The stack's networks have no way out, so nothing here reaches Meta.
+The stack's networks have no way out, so nothing here reaches Meta, AiSensy or Interakt.
+
+The workers keep our calling hours by a clock that is always inside them (`tests/walk_workers`), so
+the walk can be run at night; the hours themselves are held by the unit tests.
 
 The walk itself is `apps/web/walk/whatsapp.walk.mjs`. Needs Docker, Node and the Chromium that
 `playwright-core install chromium` puts on this machine.
@@ -48,6 +51,7 @@ INSIDE, OUTSIDE, TLS = f"{NAME}-inside", f"{NAME}-outside", f"{NAME}-tls"
 #: Public, which the guard on our outbound calls requires of any address it is sent to.
 WORLD_RANGE = "157.240.22.0/24"
 GRAPH, HOOKS = "graph.facebook.com", "api.whyb-walk.test"
+PROVIDERS = ("backend.aisensy.com", "api.interakt.ai")
 #: What the browser on this machine is given: the API, and the stand-in's controls.
 API_PORT, STAND_PORT, WEB_PORT = 18080, 18081, 18082
 WEB_LOG = Path(tempfile.gettempdir()) / f"{NAME}-web.log"
@@ -90,7 +94,8 @@ def _front() -> str:
             "client_max_body_size 8m; } }\n"
         )
 
-    return "events {}\nhttp {\n" + server(GRAPH, "meta:9000") + server(HOOKS, "api:8000") + "}\n"
+    outside = " ".join((GRAPH, *PROVIDERS))
+    return "events {}\nhttp {\n" + server(outside, "meta:9000") + server(HOOKS, "api:8000") + "}\n"
 
 
 def _door() -> str:
@@ -148,7 +153,7 @@ def up(venv: str) -> None:
     docker("network", "create", "--internal", "--subnet", WORLD_RANGE, OUTSIDE)
     docker("volume", "create", TLS)
     made = ["-v", f"{TLS}:/tls", "-v", f"{venv}:/opt/venv:ro", UV, "/opt/venv/bin/python"]
-    docker("run", "--rm", *made, "-c", _CERTIFICATE, GRAPH, HOOKS)
+    docker("run", "--rm", *made, "-c", _CERTIFICATE, GRAPH, HOOKS, *PROVIDERS)
     keep("front.conf", _front())
     keep("door.conf", _door())
 
@@ -164,13 +169,13 @@ def up(venv: str) -> None:
     docker("run", "--rm", "--network", INSIDE, *stack, UV, "sh", "-ec", prepare)
 
     start("meta", *stack, UV, "python", "-m", "tests.meta_stand", world=[])
-    names = [part for name in (GRAPH, HOOKS) for part in ("--alias", name)]
+    names = [part for name in (GRAPH, HOOKS, *PROVIDERS) for part in ("--alias", name)]
     nginx = ["-v", f"{TLS}:/tls:ro", NGINX, "nginx", "-g", "daemon off;", "-c"]
     start("front", *nginx, "/tls/front.conf", world=names)
     api = "uvicorn apps.api.main:app --host 0.0.0.0 --port 8000"
     start("api", *stack, UV, *api.split(), world=[])
     for name, which in (("workers", "WorkerSettings"), ("workers-bulk", "BulkWorkerSettings")):
-        start(name, *stack, UV, "arq", f"apps.workers.settings.{which}", world=[])
+        start(name, *stack, UV, "python", "-m", "tests.walk_workers", which, world=[])
     ask = "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz/live')"
     until("api", "exec", f"{NAME}-api", "python", "-c", ask)
 

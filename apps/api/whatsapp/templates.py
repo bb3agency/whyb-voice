@@ -2,9 +2,9 @@
 client's own (D-784).
 
 Every in-call WhatsApp is a template, because we cannot see the client's 24-hour window
-(`actions/whatsapp.py`). On connect, WHYB Voice submits up to four UTILITY templates (those the
+(`actions/whatsapp.py`). On connect, WHYB Voice submits its UTILITY templates (those the
 business needs, `standard_for`) to the client's account, in each language it may use that
-has the founder's wording (`standard_languages`); the client may add their own. Meta
+the template has wording for (`languages_for`); the client may add their own. Meta
 reviews each one ("can take up to 24 hours", templates/template-review.md, read 15 Oct
 2026) and reports the outcome on the `message_template_status_update` webhook, which
 `apply_status_update` records.
@@ -93,6 +93,9 @@ class StandardTemplate:
 BUSINESS_NAME_VARIABLE: Final = "Your business name"
 #: The blank that holds the number a person calls the business on.
 BUSINESS_PHONE_VARIABLE: Final = "Your phone number"
+#: The two messages to a client's callers (`whatsapp/caller_messages`), by purpose.
+MISSED_CALL: Final = "missed_call"
+SAVE_NUMBER: Final = "save_number"
 #: The language a standard template is always submitted in: Meta's own plain English code,
 #: the safe fallback `spoken_lines` documents for a language with no line.
 FALLBACK_LANGUAGE: Final = "en"
@@ -135,6 +138,20 @@ STANDARD: Final[tuple[StandardTemplate, ...]] = (
         variables=("Your business name", "Call-back time", "Your phone number"),
         examples=("Your business", "Friday 18 October, 4 pm", "+91 98765 43210"),
         bodies=spoken_lines.lines("whatsapp.callback_time"),
+    ),
+    StandardTemplate(
+        purpose=MISSED_CALL,
+        name="whyb_missed_call",
+        variables=(BUSINESS_NAME_VARIABLE,),
+        examples=("Your business",),
+        bodies=spoken_lines.lines("whatsapp.missed_call"),
+    ),
+    StandardTemplate(
+        purpose=SAVE_NUMBER,
+        name="whyb_save_our_number",
+        variables=(BUSINESS_NAME_VARIABLE, "The number your agent calls from"),
+        examples=("Your business", "+91 98765 43210"),
+        bodies=spoken_lines.lines("whatsapp.save_number"),
     ),
 )
 
@@ -448,14 +465,32 @@ def standard_for(caps: Capabilities) -> tuple[StandardTemplate, ...]:
     )
 
 
-def standard_languages(tenant_id: UUID | None = None) -> tuple[str, ...]:
-    """The Meta codes this business's standard templates are submitted in: each language it
-    may use (`client_template_languages`) that every standard template has wording for, and
-    plain English always. A language the platform starts offering joins once its lines are in
-    `spoken_lines.json`; none is listed here."""
-    written = set.intersection(*(set(t.bodies) for t in STANDARD))
-    offered = [code for code in client_template_languages(tenant_id) if code in written]
+def languages_for(template: StandardTemplate, tenant_id: UUID | None = None) -> tuple[str, ...]:
+    """The Meta codes one standard template is submitted in for this business: each language it
+    may use (`client_template_languages`) that THIS template has wording for, and plain English
+    always. Per template, so one still without a language's wording does not take that language
+    away from the others; it joins once its line is in `spoken_lines.json`."""
+    offered = [code for code in client_template_languages(tenant_id) if code in template.bodies]
     return tuple(dict.fromkeys([*offered, FALLBACK_LANGUAGE]))
+
+
+async def standard_missing(session: AsyncSession, *, tenant_id: UUID, account_id: UUID) -> bool:
+    """Whether the account lacks a standard template this business now gets: one added, or
+    given another language, after the account was connected."""
+    held = {
+        (str(r[0]), str(r[1]))
+        for r in (
+            await session.execute(
+                text("SELECT name, language FROM whatsapp_templates WHERE account_id = :a"),
+                {"a": account_id},
+            )
+        ).all()
+    }
+    return any(
+        (template.name, language) not in held
+        for template in standard_for(await capabilities_for(session, tenant_id))
+        for language in languages_for(template, tenant_id)
+    )
 
 
 def _clean(value: object) -> str | None:
@@ -488,10 +523,9 @@ async def seed_standard(
             {"tid": tenant_id, "aid": account_id},
         )
     ).one()
-    languages = standard_languages(tenant_id)
     for template in standard_for(await capabilities_for(session, tenant_id)):
         examples = _examples(template, _clean(business_name), _clean(phone))
-        for language in languages:
+        for language in languages_for(template, tenant_id):
             new_id = await insert_template(
                 session,
                 tenant_id=tenant_id,
@@ -598,6 +632,8 @@ __all__ = [
     "MAX_TEMPLATES_PER_ACCOUNT",
     "MAX_VARIABLES",
     "META_STATUS",
+    "MISSED_CALL",
+    "SAVE_NUMBER",
     "STANDARD",
     "TEMPLATE_CHECK_JOB",
     "StandardTemplate",
@@ -607,10 +643,11 @@ __all__ = [
     "check_template",
     "client_template_languages",
     "insert_template",
+    "languages_for",
     "map_meta_status",
     "refuse_duplicate",
     "seed_standard",
     "standard_for",
-    "standard_languages",
+    "standard_missing",
     "submit",
 ]

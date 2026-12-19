@@ -602,6 +602,9 @@ TENANT_TABLES = [
     # (`db/session.whatsapp_waba_session`); writes are own-tenant only.
     "whatsapp_accounts",
     "whatsapp_templates",
+    # How a client on a pasted WhatsApp key set up the two messages to its callers (D-1152,
+    # migration a4d7c2e9f156).
+    "caller_message_providers",
     # D-869 (migration b9e4d2a7c513): which announcements an account has put away, and how
     # far each person has read the bell's feed. Neither holds a caller's data; both are an
     # account's own state and FORCE-RLS'd like every other one.

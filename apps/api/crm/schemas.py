@@ -1350,7 +1350,7 @@ class LeadTimelineEventOut(Strict):
 
     `lead_events.payload` is JSONB written by six producers in three deployables
     (`crm.service.update_lead`, `ingest.service._timeline`, `workers.pipeline`,
-    `workers.notifications`, and two paths in `workers.whatsapp`), with no schema
+    `workers.notifications`, `workers.whatsapp` and `workers.caller_messages`), with no schema
     between them and the column. Every one of them was read before this model was
     written, and today every one of them stores ids, authored rule/reason codes,
     booleans and counters — no phone number, no transcript text, no extraction payload

@@ -121,14 +121,6 @@ class CodesOut(Strict):
     read_on: str
 
 
-class SaveNumberIn(Strict):
-    enabled: bool
-
-
-class SaveNumberOut(Strict):
-    enabled: bool
-
-
 class AdminForwardingOut(Strict):
     lines: list[LineOut]
     recent_tests: list[ForwardingTestOut]
@@ -145,7 +137,5 @@ __all__ = [
     "LineChangeIn",
     "LineIn",
     "LineOut",
-    "SaveNumberIn",
-    "SaveNumberOut",
     "WhybNumberOut",
 ]

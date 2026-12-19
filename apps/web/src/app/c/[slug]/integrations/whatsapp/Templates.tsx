@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The connected WhatsApp account's message templates: WHYB Voice's four standard ones in
- * Telugu, Hindi and English, and the owner's own (D-784).
+ * The connected WhatsApp account's message templates: WHYB Voice's standard ones, each in the
+ * languages it is written in, and the owner's own (D-784).
  *
  * Every in-call WhatsApp is a template, and Meta reviews each one before it can be sent, in
  * "up to 24 hours". The list says each template's state in words; the form checks Meta's

@@ -107,6 +107,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "my-call-lines",
   ],
   leads: [
+    // The last message to a person a campaign could not reach is on their timeline (D-1152).
+    "whatsapp-callers",
     ...SUMMARY,
     // A message to a lead is a row on the lead's timeline (`lead_events`).
     "whatsapp-history",
@@ -351,6 +353,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "pin-card",
   ],
   numbers: [
+    // The "save our number" messages (`save_number_messages`, D-1152).
+    "whatsapp-callers",
+    "whatsapp-history",
     // The dashboard's test-call panel asks for a number when the account has none.
     "dashboard",
     "attention",
@@ -398,6 +403,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "admin/ops/dnc-global",
   ],
   account: [
+    // The switches of the two messages to callers are on `organizations` (D-1152).
+    "whatsapp-callers",
     ...SUMMARY,
     "me",
     // The owner's daily summary switch is on `organizations` (D-944).
@@ -485,6 +492,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "pins",
   ],
   integrations: [
+    // Whether the messages to callers can go: the connection, the templates, a pasted key.
+    "whatsapp-callers",
     // A failed delivery is an item in the attention queue and the bell (`crm/attention.
     // failed_deliveries` reads `webhook_deliveries`), and leaves it when sent again.
     ...SUMMARY,

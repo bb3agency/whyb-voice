@@ -2240,14 +2240,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Maintenance notice lead time",
         "How far ahead clients are told about a planned maintenance window.",
     ),
-    "whatsapp_message_inr": _m(
-        "notifications",
-        "whatsapp",
-        "Cost of one WhatsApp we send",
-        "Our cost of one WhatsApp message, in rupees.",
-        details="From Meta's rate card. Records the cost of the save-our-number message, which we "
-        "absorb.",
-    ),
     "whatsapp_enabled": _m(
         "notifications",
         "whatsapp",
@@ -3037,7 +3029,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "paid_test_daily_call_cap": ControlHint(unit="calls a day"),
     "own_number_test_max_seconds": ControlHint(kind="duration", unit="seconds"),
     "forwarding_test_daily_cap": ControlHint(unit="tests a day"),
-    "whatsapp_message_inr": ControlHint(unit="rupees"),
     "bolna_max_concurrent_calls": ControlHint(unit="calls at once"),
     "bolna_low_wallet_usd": ControlHint(unit="dollars"),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),

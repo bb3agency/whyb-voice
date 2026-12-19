@@ -2317,9 +2317,9 @@ async def _exhaust_contact(
     if tenant_id is None or campaign_id is None:
         log.info("campaign_contact_exhausted", extra={"escalation_queued": False})
         return True
-    # Local import: `whatsapp` is a worker peer and a module-level import here would drag
-    # the notification stack into the dispatch tick's hot path.
-    from apps.workers.whatsapp import enqueue_campaign_escalation
+    # Local import: a module-level one would drag the WhatsApp senders into the dispatch
+    # tick's hot path.
+    from apps.workers.caller_messages import enqueue_campaign_escalation
 
     queued = await enqueue_campaign_escalation(
         session, tenant_id=tenant_id, campaign_id=campaign_id, contact_id=contact_id
