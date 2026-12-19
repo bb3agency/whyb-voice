@@ -5,7 +5,7 @@ import { changeFrom, draftOf } from "@/app/c/[slug]/integrations/whatsapp/Profil
 import { draftWebsites, withScheme } from "@/app/c/[slug]/integrations/whatsapp/ProfileFields";
 import { connectionSteps, headline } from "@/app/c/[slug]/integrations/whatsapp/steps";
 import IntegrationsPage from "@/app/c/[slug]/integrations/page";
-import type { WhatsAppAccount } from "@/lib/api/whatsapp";
+import type { WhatsAppAccount, WhatsAppProfile } from "@/lib/api/whatsapp";
 
 import {
   ACCOUNT,
@@ -128,8 +128,8 @@ describe("a profile change", () => {
   });
 
   it("starts from what the owner typed before connecting while Meta has not taken it", () => {
-    const waiting = { ...PROFILE, description: null, waiting: { description: "Typed first", category: null } };
-    expect(draftOf({ ...waiting } as typeof PROFILE).description).toBe("Typed first");
+    const waiting: WhatsAppProfile = { ...PROFILE, description: null, waiting: { description: "Typed first" } };
+    expect(draftOf(waiting).description).toBe("Typed first");
   });
 
   it("puts https:// in front of an address typed without it", () => {
@@ -209,7 +209,7 @@ describe("a connected number", () => {
       account_alert_at: "2026-12-18T06:00:00Z",
     });
     expect(await screen.findByText("You removed WHYB Voice in Meta")).toBeTruthy();
-    expect(screen.getByText("Nothing is sent now. Your number and messages are still yours.")).toBeTruthy();
+    expect(screen.getByText("Nothing is sent now. Your number is still yours.")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Reconnect WhatsApp" })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: /Finish set-up/ })).toBeNull();
   });

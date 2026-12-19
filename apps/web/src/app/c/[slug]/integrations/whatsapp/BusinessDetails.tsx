@@ -88,7 +88,7 @@ function DetailsForm({ value, form, onBack, onDone }: Props & { form: WhatsAppPr
         </h3>
         <p className="mt-1 text-body text-ink-muted">Customers see this. You can change it any time.</p>
       </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <ProfileFields before draft={draft} onChange={setDraft} form={form} valid={valid} />
         <div className="space-y-3 max-lg:order-first">
           <ChatProfile

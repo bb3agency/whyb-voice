@@ -8,9 +8,9 @@
  * that for a profile that was wiped.
  */
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { useActionFeedback, type ActionFeedback } from "@/components/arc/feedback";
 import { Drawer, DrawerSubmit } from "@/components/console/drawer";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
@@ -18,10 +18,11 @@ import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, SECONDARY_B
 import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
 import {
-  useSaveWhatsAppPicture,
   useSaveWhatsAppProfile,
-  useWhatsAppProfile,
   useWhatsAppProfileForm,
+  type PictureToSave,
+  type useSaveWhatsAppPicture,
+  type useWhatsAppProfile,
   type WhatsAppAccount,
   type WhatsAppProfile,
   type WhatsAppProfileChange,
@@ -61,41 +62,36 @@ export function changeFrom(profile: WhatsAppProfile, draft: Draft): WhatsAppProf
   return change;
 }
 
+/** The one save of a picture, owned by the section: the picture chosen before connecting goes out
+ *  from there, before this card exists, and its progress and refusal still show here. */
+export type PictureSave = {
+  mutation: ReturnType<typeof useSaveWhatsAppPicture>;
+  feedback: ActionFeedback<PictureToSave>;
+};
+
 export function ProfileCard({
   session,
   account,
   profile,
   canWrite,
   managerUrl,
-  firstPicture,
-  onFirstPictureTaken,
+  picture,
 }: {
   session: Session;
   account: WhatsAppAccount;
   profile: ReturnType<typeof useWhatsAppProfile>;
   canWrite: boolean;
   managerUrl: string;
-  /** The picture chosen before connecting, sent as soon as there is a number to put it on. */
-  firstPicture: Blob | null;
-  onFirstPictureTaken: () => void;
+  picture: PictureSave;
 }) {
   const form = useWhatsAppProfileForm(session);
-  const savePicture = useSaveWhatsAppPicture(session, account.id);
-  const pictureFeedback = useActionFeedback(savePicture, { errorDisplay: "inline" });
   const [editing, setEditing] = useState(false);
   // Meta can take a moment to serve a new picture, so the one just sent is shown until then.
-  const chosen = usePictureUrl(savePicture.isError ? null : (savePicture.variables ?? null));
+  const sent = picture.mutation.variables?.accountId === account.id ? picture.mutation.variables : undefined;
+  const saving = sent !== undefined && picture.mutation.isPending;
+  const chosen = usePictureUrl(sent && !picture.mutation.isError ? sent.picture : null);
   const reachable = account.token_state !== "invalid";
   const data = profile.data;
-
-  const { run } = pictureFeedback;
-  const sent = useRef<Blob | null>(null);
-  useEffect(() => {
-    if (!firstPicture || sent.current === firstPicture || account.status !== "connected") return;
-    sent.current = firstPicture;
-    run(firstPicture);
-    onFirstPictureTaken();
-  }, [firstPicture, account.status, run, onFirstPictureTaken]);
 
   const category = data?.category
     ? (form.data?.categories.find((c) => c.id === data.category)?.label ?? null)
@@ -139,9 +135,9 @@ export function ProfileCard({
           />
           <div className="flex flex-wrap items-start gap-2">
             <PictureButton
-              label={savePicture.isPending ? "Saving picture…" : data.picture_url || chosen ? "Change picture" : "Add a picture"}
-              disabled={!canWrite || savePicture.isPending}
-              onPicture={run}
+              label={saving ? "Saving picture…" : data.picture_url || chosen ? "Change picture" : "Add a picture"}
+              disabled={!canWrite || picture.mutation.isPending}
+              onPicture={(made) => picture.feedback.run({ accountId: account.id, picture: made })}
             />
             <button
               type="button"
@@ -152,16 +148,13 @@ export function ProfileCard({
               Edit details
             </button>
           </div>
-          {pictureFeedback.error != null && (
-            <ProblemNotice
-              error={pictureFeedback.error}
-              onRetry={savePicture.variables ? () => run(savePicture.variables) : undefined}
-            />
+          {sent && picture.feedback.error != null && (
+            <ProblemNotice error={picture.feedback.error} onRetry={() => picture.feedback.run(sent)} />
           )}
-          <p className="text-meta text-ink-muted">
+          <p className="flex flex-wrap items-center gap-x-4 text-meta text-ink-muted">
             <a href={managerUrl} target="_blank" rel="noreferrer" className={TEXT_ACTION}>
               Change the name in Meta
-            </a>{" "}
+            </a>
             <Why inline>
               Meta checks every new name before customers see it, so the name is changed in WhatsApp
               Manager. Everything else here you change on this page.

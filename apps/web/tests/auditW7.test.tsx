@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import IntegrationsPage from "@/app/c/[slug]/integrations/page";
 
-import { TEMPLATES, WHATSAPP_CONNECTED } from "./fixtures/whatsapp";
+import { TEMPLATES, WHATSAPP_CONNECTED, WHATSAPP_DETAIL_ROUTES } from "./fixtures/whatsapp";
 import { renderClientPage, type Routes } from "./harness";
 
 /** Frontend audit lane W7 (8 Nov 2026): first agent, numbers, KYC, settings sub-pages. */
@@ -33,6 +33,7 @@ function integrationRoutes(over: Routes = {}): Routes {
     "/v1/integrations/events": { events: ["lead.created"], sheets_delivery_available: false },
     "/v1/whatsapp": WHATSAPP_CONNECTED,
     "/v1/whatsapp/templates": TEMPLATES,
+    ...WHATSAPP_DETAIL_ROUTES,
     ...over,
   };
 }

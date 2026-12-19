@@ -569,6 +569,8 @@ describe("the second mobile pass", () => {
       "the toolbar's compact Import CSV button beside Paste and Add; its empty state is a FileDrop",
     "components/copilot/Attachments.tsx":
       "Pip's composer paperclip (D-781): a compact button inside the ask box, beside the text, where a dashed drop box would not fit; the whole ask box takes drops",
+    "app/c/[slug]/integrations/whatsapp/ProfileFields.tsx":
+      "Change picture, a button under the round picture it changes (D-1148): that picture is the preview of the choice, and a drop box beside it would show the same thing twice",
   };
 
   it("hands every file to FileDrop", () => {

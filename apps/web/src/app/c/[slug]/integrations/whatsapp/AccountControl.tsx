@@ -15,7 +15,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { Drawer } from "@/components/console/drawer";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, type NoticeTone } from "@/components/ui";
 import { Why } from "@/components/why";
@@ -55,16 +55,16 @@ function Lines({ heading, lines, mark }: { heading: string; lines: readonly stri
 export function WhatWeCanDo() {
   return (
     <Section headingLevel={3} title="What WHYB Voice can do">
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Lines heading="We can" lines={CAN} mark={<Check className="text-success" />} />
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <Lines heading="We can" lines={CAN} mark={<Check className="text-brand-strong dark:text-brand-bright" />} />
         <Lines heading="We cannot" lines={CANNOT} mark={<X className="text-ink-muted" />} />
       </div>
-      <p className="mt-3">
+      <div className="mt-3">
         <Why label="What happens when you connect?">
           We set a 6-digit PIN on your number and show it to you once. Meta asks for it if you move
           the number to another company.
         </Why>
-      </p>
+      </div>
     </Section>
   );
 }
@@ -108,7 +108,7 @@ export function paymentWords(account: WhatsAppAccount): PaymentWords {
     return {
       pill: "Problem",
       tone: "stop",
-      line: `Meta could not charge for a message${at}. Messages may not go out.`,
+      line: `Meta could not charge for a message${at}.`,
       button: "Fix payment in Meta",
     };
   }
@@ -123,7 +123,7 @@ export function paymentWords(account: WhatsAppAccount): PaymentWords {
   return {
     pill: "Not confirmed",
     tone: "neutral",
-    line: "Add your card in Meta once. Meta charges it for WhatsApp messages.",
+    line: "Add your card in Meta once. It pays for WhatsApp messages.",
     button: "Add card in Meta",
   };
 }
@@ -231,7 +231,7 @@ function History({
   if (history.data.length === 0) {
     return (
       <p className="text-body text-ink-muted">
-        Nothing sent yet. A message shows here as soon as an agent or your team sends one.
+        Nothing sent yet. Each message shows here once it is sent.
       </p>
     );
   }

@@ -302,6 +302,12 @@ async def test_a_template_meta_still_holds_is_taken_up_not_failed(
     assert (await submit("order_two"))[0] == "submit_failed"
 
 
+@pytest.mark.parametrize(("status", "code"), [(0, None), (401, 190), (400, 100)])
+def test_metas_answer_is_never_our_own_status(status: int, code: int | None) -> None:
+    """Meta's 401 sent on as ours would sign the owner out, and 0 is no answer at all."""
+    assert graph.GraphError("code_exchange", status=status, meta_code=code).status == 503
+
+
 # --- the profile routes ---------------------------------------------------------------------
 
 

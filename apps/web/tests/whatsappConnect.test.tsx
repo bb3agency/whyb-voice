@@ -143,7 +143,7 @@ describe("Integrations > WhatsApp", () => {
     expect(await screen.findByText("I'm new to WhatsApp Business")).toBeTruthy();
     expect(screen.queryByText("I use the WhatsApp Business app and want to keep it")).toBeNull();
     await pastTheDetails();
-    expect(screen.getByText(/A card for Meta, which charges it per message. We add nothing./)).toBeTruthy();
+    expect(screen.getByText(/A card for Meta, charged per message. We add nothing./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "See Meta’s prices" }).getAttribute("href")).toContain(
       "developers.facebook.com",
     );

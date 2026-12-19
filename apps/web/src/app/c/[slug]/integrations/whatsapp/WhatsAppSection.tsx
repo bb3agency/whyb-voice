@@ -23,7 +23,7 @@
  */
 
 import { MessageCircle, Smartphone, Store } from "lucide-react";
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -45,6 +45,7 @@ import {
   useConnectWhatsApp,
   useDisconnectWhatsApp,
   useFinishWhatsApp,
+  useSaveWhatsAppPicture,
   useWhatsApp,
   useWhatsAppProfile,
   type SignupChoice,
@@ -58,7 +59,7 @@ import { WhatWeCanDo, YourAccount } from "./AccountControl";
 import { BusinessDetails, detailsOf, type BusinessOnWhatsApp } from "./BusinessDetails";
 import { ProfilePicture } from "./ChatProfile";
 import { KeyGuides } from "./KeyGuides";
-import { ProfileCard } from "./ProfileCard";
+import { ProfileCard, type PictureSave } from "./ProfileCard";
 import { Templates } from "./Templates";
 import { connectionSteps, headline, type ConnectionStep, type StepState } from "./steps";
 
@@ -87,13 +88,20 @@ export function WhatsAppSection({
   // Typed before Meta's window opens. `ready` says the owner has gone on to the window.
   const [business, setBusiness] = useState<BusinessOnWhatsApp | null>(null);
   const [ready, setReady] = useState(false);
-  // The chosen picture waits for the account it belongs to: Meta takes it only for a number.
-  const [firstPicture, setFirstPicture] = useState<{ accountId: string; picture: Blob } | null>(null);
-  const pictureTaken = useCallback(() => setFirstPicture(null), []);
+  // The chosen picture waits for a number that is ready: Meta takes one only for a number.
+  const [firstPicture, setFirstPicture] = useState<Blob | null>(null);
+  const savePicture = useSaveWhatsAppPicture(session);
+  const pictureFeedback = useActionFeedback(savePicture, { errorDisplay: "inline" });
   // Connecting registers the number, and so does the set-up step after it when Meta refused
   // the first try: whichever did it carries the PIN once. An answer without one keeps the last.
-  const keepPin = (result: WhatsAppConnected) => {
+  const settled = (result: WhatsAppConnected, picture: Blob | null) => {
     if (result.pin) setPin(result.pin);
+    if (picture && result.account.status === "connected") {
+      setFirstPicture(null);
+      pictureFeedback.run({ accountId: result.account.id, picture });
+    } else {
+      setFirstPicture(picture);
+    }
   };
 
   if (overview.isPending) {
@@ -122,7 +130,16 @@ export function WhatsAppSection({
     >
       <div className="space-y-8">
         {pin && (
-          <NoticeBox tone="ok" title="Save your WhatsApp PIN now" role="status">
+          <NoticeBox
+            tone="ok"
+            title="Save your WhatsApp PIN now"
+            role="status"
+            action={
+              <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setPin(null)}>
+                I saved it
+              </button>
+            }
+          >
             <span className="block">
               Your number&rsquo;s two-step PIN is{" "}
               <strong className="font-mono text-ink tabular-nums tracking-[0.2em]">{pin}</strong>. Keep it
@@ -138,9 +155,8 @@ export function WhatsAppSection({
             account={account}
             canWrite={canWrite}
             paymentUrl={setup.payment_method_url}
-            firstPicture={firstPicture?.accountId === account.id ? firstPicture.picture : null}
-            onFirstPictureTaken={pictureTaken}
-            onFinished={keepPin}
+            picture={{ mutation: savePicture, feedback: pictureFeedback }}
+            onFinished={(result) => settled(result, firstPicture)}
           />
         ))}
 
@@ -201,10 +217,7 @@ export function WhatsAppSection({
                 details={choice === "new" ? business : null}
                 onBack={() => (choice === "new" ? setReady(false) : setChoice(null))}
                 onConnected={(result) => {
-                  keepPin(result);
-                  if (choice === "new" && business?.picture) {
-                    setFirstPicture({ accountId: result.account.id, picture: business.picture });
-                  }
+                  settled(result, choice === "new" ? (business?.picture ?? null) : null);
                   setBusiness(null);
                   setReady(false);
                   setChoice(null);
@@ -399,7 +412,7 @@ function ConnectSteps({ choice, pricingUrl }: { choice: SignupChoice; pricingUrl
           )}
           {choice === "business_app" && <li>The WhatsApp Business app, updated.</li>}
           {isExisting && <li>Admin access to your provider&rsquo;s WhatsApp account.</li>}
-          <li>A card for Meta, which charges it per message. We add nothing.</li>
+          <li>A card for Meta, charged per message. We add nothing.</li>
         </ul>
       </div>
 
@@ -418,7 +431,7 @@ function ConnectSteps({ choice, pricingUrl }: { choice: SignupChoice; pricingUrl
       </div>
 
       <p className="text-meta text-ink-muted">
-        Meta charges your card for WhatsApp messages. Your WHYB credits pay for calls.{" "}
+        Your card pays for WhatsApp. WHYB credits pay for calls.{" "}
         <a href={pricingUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
           See Meta&rsquo;s prices
         </a>
@@ -478,7 +491,7 @@ function Problems({
           }
         >
           {account.removed_in_meta ? (
-            "Nothing is sent now. Your number and messages are still yours."
+            "Nothing is sent now. Your number is still yours."
           ) : (
             <Why inline>
               Meta can end its link to your number, and it ends if the app is removed in Meta
@@ -561,17 +574,14 @@ function ConnectedAccount({
   account,
   canWrite,
   paymentUrl,
-  firstPicture,
-  onFirstPictureTaken,
+  picture,
   onFinished,
 }: {
   session: Session;
   account: WhatsAppAccount;
   canWrite: boolean;
   paymentUrl: string;
-  /** The picture chosen before connecting, for this account's profile. */
-  firstPicture: Blob | null;
-  onFirstPictureTaken: () => void;
+  picture: PictureSave;
   /** The set-up step answered: it may carry the number's PIN, which is shown once. */
   onFinished: (result: WhatsAppConnected) => void;
 }) {
@@ -672,7 +682,7 @@ function ConnectedAccount({
         {finish.isError && <ProblemNotice error={finish.error} />}
       </div>
 
-      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
         <div className="space-y-4">
           <Checklist label="Connection" items={stepItems(steps, paymentUrl, templatesId)} />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -684,8 +694,8 @@ function ConnectedAccount({
           {account.profile_error && !account.setup_error && account.token_state !== "invalid" && (
             <NoticeBox tone="warn" title="Your details are not on WhatsApp yet" role="status">
               {account.profile_error === "whatsapp_profile_refused"
-                ? "Meta did not accept one of them. Press Edit details, fix it and save."
-                : "Meta was busy. Press Check now to send them again."}
+                ? "Meta refused one of them. Press Edit details to fix it."
+                : "Meta was busy. Press Check now to try again."}
             </NoticeBox>
           )}
           <ProfileCard
@@ -694,11 +704,12 @@ function ConnectedAccount({
             profile={profile}
             canWrite={canWrite}
             managerUrl={paymentUrl}
-            firstPicture={firstPicture}
-            onFirstPictureTaken={onFirstPictureTaken}
+            picture={picture}
           />
         </div>
       </div>
+
+      <WhatWeCanDo />
 
       <YourAccount session={session} account={account} managerUrl={paymentUrl} />
 
@@ -707,8 +718,6 @@ function ConnectedAccount({
           <Templates session={session} account={account} canWrite={canWrite} />
         </div>
       )}
-
-      <WhatWeCanDo />
 
       {confirming && (
         <ConfirmDialog
@@ -721,8 +730,9 @@ function ConnectedAccount({
           onCancel={() => setConfirming(false)}
           onConfirm={() => disconnect.mutate(account.id, { onSuccess: () => setConfirming(false) })}
         >
-          <p>Your agents stop sending from this number now, and we delete our key to it.</p>
-          <p>Your number, your WhatsApp account and your messages stay yours in Meta.</p>
+          <p>Your agents stop sending from this number now.</p>
+          <p>We delete our key to it.</p>
+          <p>Your number, account and messages stay yours in Meta.</p>
         </ConfirmDialog>
       )}
     </PanelSections>

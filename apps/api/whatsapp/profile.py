@@ -247,7 +247,7 @@ def refusal(exc: graph.GraphError) -> ProblemError:
             "WHYB Voice can no longer reach this WhatsApp account.",
             remediation="Press Reconnect WhatsApp and pick the same number in Meta's window.",
         )
-    if exc.meta_code in _BAD_VALUE_CODES or exc.status == 422:
+    if exc.meta_code in _BAD_VALUE_CODES or exc.meta_status == 422:
         said = f" Meta says: {exc.user_message}" if exc.user_message else ""
         return ProblemError.business_rule(
             PROFILE_REFUSED,

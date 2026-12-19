@@ -271,6 +271,8 @@ Record the date in OPERATIONS §2 W-4.
 - **W-7** — a Telugu and a Hindi speaker read the standard templates
   (`apps/api/whatsapp/templates.py`) before the first paying client connects.
 - **W-8** — counsel on the in-call spoken opt-in.
+- **W-9** — the client's WhatsApp screen against a real account: the picture upload, a half-filled
+  sign-up window, and the payment row moving when the card is added.
 
 ## When something goes wrong later
 

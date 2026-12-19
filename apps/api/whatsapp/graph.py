@@ -121,7 +121,9 @@ class GraphError(ProblemError):
             remediation="Try again in a minute. If it keeps failing, contact WHYB Voice support.",
         )
         self.step = step
-        self.status = status
+        #: Meta's HTTP status, 0 when nothing came back. Not `status`, which is what OUR
+        #: caller is answered with: Meta's 401 there would sign the owner out of WHYB Voice.
+        self.meta_status = status
         self.meta_code = meta_code
         self.meta_subcode = meta_subcode
         self.user_message = user_message
@@ -129,7 +131,7 @@ class GraphError(ProblemError):
     @property
     def token_dead(self) -> bool:
         """Meta no longer accepts the business token: only a new signup brings it back."""
-        return self.status == 401 or self.meta_code == TOKEN_EXPIRED_CODE
+        return self.meta_status == 401 or self.meta_code == TOKEN_EXPIRED_CODE
 
 
 #: Meta's error code for an expired or invalidated access token.

@@ -2165,7 +2165,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `quality/models.py` | `qa_call_samples`, `qa_reports` |
 | `teach/models.py` | `agent_rule_proposals`, `call_test_case_drafts`, `kb_facts`, `kb_teachings` |
 | `tenancy/models.py` | `call_line_requests` |
-| `whatsapp/models.py` | `whatsapp_accounts`, `whatsapp_templates` |
+| `whatsapp/models.py` | `whatsapp_accounts` (D-1148, migration `c3f8a1d6e2b7`, adds `signed_in_at`, `name_rejection`, `name_decided_at`, `last_charged_at`, `payment_error_at`, `send_block_code`, and `profile_pending`/`profile_error`: the business details typed before connecting, until Meta's profile takes them), `whatsapp_templates` |
 
 ## 10. Migration & Integrity Rules
 

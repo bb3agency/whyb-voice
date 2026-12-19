@@ -319,10 +319,12 @@ export function useSaveWhatsAppProfile(session: Session, accountId: string) {
   });
 }
 
-export function useSaveWhatsAppPicture(session: Session, accountId: string) {
+export type PictureToSave = { accountId: string; picture: Blob };
+
+export function useSaveWhatsAppPicture(session: Session) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (picture: Blob) => {
+    mutationFn: ({ accountId, picture }: PictureToSave) => {
       const form = new FormData();
       form.append("file", picture, "profile.jpg");
       return apiUpload<WhatsAppProfile>(
@@ -331,7 +333,8 @@ export function useSaveWhatsAppPicture(session: Session, accountId: string) {
         form,
       );
     },
-    onSuccess: (profile) => client.setQueryData(whatsappKeys.profile(session.orgSlug, accountId), profile),
+    onSuccess: (profile, { accountId }) =>
+      client.setQueryData(whatsappKeys.profile(session.orgSlug, accountId), profile),
     onError: () => refreshConnection(client, session),
   });
 }
