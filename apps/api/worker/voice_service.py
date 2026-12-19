@@ -53,6 +53,7 @@ from whyb_shared.voice_session import (
     VoiceSession,
 )
 
+from apps.api.actions.ready import make_ready_soon
 from apps.api.agents.engine_moves import kept_ref
 from apps.api.agents.handoff import (
     HANDOFF_CAME_BACK_SAY,
@@ -705,6 +706,8 @@ async def _take(
         await _opened(session, row, request.carrier_call_id, built.prompt_sha256)
     if request.announces:
         await held_callers.hold(request.carrier_call_id, ref=row.ref, again=facts.may_return)
+    if route is not None and not facts.no_credit:
+        make_ready_soon(tenant_id, route.agent_id)
     log.info("voice_session_opened", extra={**ids, "direction": row.direction})
     if (
         agent.forward is not None

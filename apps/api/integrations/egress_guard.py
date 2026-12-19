@@ -94,8 +94,10 @@ is only vetted for the hop we make, so the redirect must stay unfollowed.
 from __future__ import annotations
 
 import asyncio
+import functools
 import ipaddress
 import socket
+import ssl
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Final
@@ -120,6 +122,29 @@ _DEFAULT_PORT: Final[dict[str, int]] = {"http": 80, "https": 443}
 # lookup sits on a request path at registration and inside `DELIVERY_TIMEOUT_S` at
 # delivery, and a tenant-controlled nameserver decides how long it takes to answer.
 DNS_TIMEOUT_S: Final[float] = 5.0
+
+#: The vendors a client's actions run on, and how long (seconds) an idle connection to each is
+#: kept for the next request. Each is well under the time that vendor itself was seen to hold
+#: one open (19 Dec 2026: Zoho 35, Meta 70, AiSensy 120, Google 240, Interakt 300, HubSpot 400,
+#: Razorpay over 420): a request sent as the other end closes gets no answer, and an unanswered
+#: WhatsApp or booking may not be sent again (`actions/execution.UNANSWERED`).
+VENDOR_KEEPALIVE_S: Final[dict[str, float]] = {
+    "accounts.zoho.in": 20.0,
+    "accounts.zoho.com": 20.0,
+    "www.zohoapis.in": 20.0,
+    "www.zohoapis.com": 20.0,
+    "graph.facebook.com": 45.0,
+    "backend.aisensy.com": 80.0,
+    "www.googleapis.com": 170.0,
+    "sheets.googleapis.com": 170.0,
+    "oauth2.googleapis.com": 170.0,
+    "api.interakt.ai": 170.0,
+    "api.hubapi.com": 170.0,
+    "api.razorpay.com": 170.0,
+}
+#: Anybody else's server, whose limit we do not know. Node and Apache close theirs after 5 s by
+#: default, so this stays well inside that.
+OTHER_KEEPALIVE_S: Final[float] = 2.0
 
 # The IPv6 blocks whose entire purpose is to carry an IPv4 destination across a
 # translator. Refused WHOLESALE rather than unwrapped: the embedded address sits at a
@@ -586,7 +611,12 @@ class _VettingNetworkBackend(httpcore.AsyncNetworkBackend):
     """
 
     def __init__(self, inner: httpcore.AsyncNetworkBackend | None = None) -> None:
-        self._inner = inner if inner is not None else socket_backend()
+        # Chosen per connection when not given, because the transport outlives any one client.
+        self._given = inner
+
+    @property
+    def _inner(self) -> httpcore.AsyncNetworkBackend:
+        return self._given if self._given is not None else socket_backend()
 
     async def connect_tcp(
         self,
@@ -635,17 +665,76 @@ class EgressTransport(httpx.AsyncHTTPTransport):
     is the vetting one, so an httpx upgrade that renames `_pool` fails CI, not silently.
     """
 
-    def __init__(self, *, network_backend: httpcore.AsyncNetworkBackend | None = None) -> None:
-        super().__init__(trust_env=False)
-        # httpx's own pool defaults (`httpx._config.DEFAULT_LIMITS`), restated because the
-        # pool is built here rather than by httpx.
+    def __init__(
+        self,
+        *,
+        network_backend: httpcore.AsyncNetworkBackend | None = None,
+        keepalive_s: float = OTHER_KEEPALIVE_S,
+    ) -> None:
+        super().__init__(verify=_tls(), trust_env=False)
         self._pool = httpcore.AsyncConnectionPool(
-            ssl_context=httpx.create_ssl_context(trust_env=False),
-            max_connections=100,
+            ssl_context=_tls(),
+            # No ceiling: the pool serves the whole process, so one client's endpoint that
+            # stops answering would otherwise hold every other client's requests in a queue.
+            # What bounds it is the request and job limits above it, as before it was shared.
+            max_connections=None,
             max_keepalive_connections=20,
-            keepalive_expiry=5.0,
+            keepalive_expiry=keepalive_s,
             network_backend=_VettingNetworkBackend(network_backend),
         )
+
+
+@functools.cache
+def _tls() -> ssl.SSLContext:
+    """One for the process. Building it reads the whole certificate store, about 20 ms in
+    which the event loop serves nobody, and it used to be built for every request."""
+    return httpx.create_ssl_context(trust_env=False)
+
+
+class _Kept(httpx.AsyncBaseTransport):
+    """This event loop's connections, kept open between clients: by far the larger part of a
+    short request is opening one. A pool for each length of time a connection may idle, which
+    depends on who is at the other end (`VENDOR_KEEPALIVE_S`).
+
+    Only connections are shared. Each `egress_client` is a new httpx client, so a cookie one
+    tenant's request was given is never sent with another's, and every address is still vetted
+    when its connection is opened. Closing a client leaves these open.
+    """
+
+    def __init__(self) -> None:
+        self._pools: dict[float, EgressTransport] = {}
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        return await self.of(request.url).handle_async_request(request)
+
+    def of(self, url: httpx.URL) -> EgressTransport:
+        idle_s = VENDOR_KEEPALIVE_S.get(url.host, OTHER_KEEPALIVE_S)
+        if idle_s not in self._pools:
+            self._pools[idle_s] = EgressTransport(keepalive_s=idle_s)
+        return self._pools[idle_s]
+
+    async def aclose(self) -> None:
+        """A client closing. `close_egress` is what closes the connections."""
+
+    async def close(self) -> None:
+        pools, self._pools = list(self._pools.values()), {}
+        for pool in pools:
+            await pool.aclose()
+
+
+#: By event loop, which a connection belongs to. A process has one; the tests have many, so
+#: those of loops already closed are dropped as a new one arrives.
+_KEPT: dict[asyncio.AbstractEventLoop, _Kept] = {}
+
+
+def _kept() -> _Kept:
+    loop = asyncio.get_running_loop()
+    held = _KEPT.get(loop)
+    if held is None:
+        for ended in [known for known in _KEPT if known.is_closed()]:
+            del _KEPT[ended]
+        held = _KEPT[loop] = _Kept()
+    return held
 
 
 def egress_client(**kwargs: Any) -> httpx.AsyncClient:
@@ -653,8 +742,16 @@ def egress_client(**kwargs: Any) -> httpx.AsyncClient:
 
     Callers still run `assert_public_http_url` first (it is what gives the client a
     refusal they can act on) and still follow redirects by hand, re-vetting each hop.
+    Cheap to make and to close for one request: the connections outlive it (`_Kept`).
     """
-    return httpx.AsyncClient(transport=EgressTransport(), trust_env=False, **kwargs)
+    return httpx.AsyncClient(transport=_kept(), trust_env=False, **kwargs)
+
+
+async def close_egress() -> None:
+    """Close this loop's kept connections, when the process stops."""
+    held = _KEPT.pop(asyncio.get_running_loop(), None)
+    if held is not None:
+        await held.close()
 
 
 #: Headers describing the bytes ON THE WIRE. A response rebuilt from the decoded body must
@@ -723,11 +820,14 @@ __all__ = [
     "ALLOWED_PORTS",
     "ALLOWED_SCHEMES",
     "DNS_TIMEOUT_S",
+    "OTHER_KEEPALIVE_S",
+    "VENDOR_KEEPALIVE_S",
     "CappedResponse",
     "EgressRefusedError",
     "EgressTransport",
     "VettedDestination",
     "assert_public_http_url",
+    "close_egress",
     "connectable_addresses",
     "egress_client",
     "loopback_is_allowed",

@@ -160,6 +160,7 @@ import httpx
 
 from apps.api.actions.whatsapp import template_text
 from apps.api.core.logging import get_logger
+from apps.api.integrations.egress_guard import egress_client
 from apps.workers.whatsapp import SendResult, SendStatus, WhatsAppMessage
 
 # The import above goes ONE way: this module depends on the seam, never the reverse at
@@ -282,7 +283,7 @@ class CloudApiWhatsAppTransport:
     async def send(self, message: WhatsAppMessage) -> SendResult:
         url = f"{GRAPH_HOST}/{self._graph_version}/{self._phone_number_id}/messages"
         owns_client = self._client is None
-        http = self._client or httpx.AsyncClient(timeout=SEND_TIMEOUT_S, follow_redirects=False)
+        http = self._client or egress_client(timeout=SEND_TIMEOUT_S, follow_redirects=False)
         try:
             # A WALL-CLOCK DEADLINE, because `httpx.Timeout(10.0)` is not one: it is four
             # ten-second budgets, and the READ one is the maximum wait for A CHUNK, not

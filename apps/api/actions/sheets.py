@@ -70,6 +70,38 @@ def read_range(*, spreadsheet_id: str, a1: str, token: str) -> PreparedRequest:
     )
 
 
+def read_ranges(*, spreadsheet_id: str, ranges: list[str], token: str) -> PreparedRequest:
+    """Several ranges in one request, which counts as one against the client's quota
+    (…/sheets/api/limits, read 19 Dec 2026)."""
+    query = "&".join(f"ranges={quote(a1, safe='')}" for a1 in ranges)
+    return PreparedRequest(
+        method="GET",
+        url=f"{SHEETS_BASE}/{quote(spreadsheet_id, safe='')}/values:batchGet?{query}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
+#: Where a save last found our call column, by (spreadsheet, worksheet). Checked against row 1
+#: every time it is used, so a client moving their columns costs one more read, not a wrong row.
+_CALL_COLUMNS: dict[tuple[str, str], int] = {}
+
+
+def call_column(spreadsheet_id: str, worksheet: str) -> int | None:
+    return _CALL_COLUMNS.get((spreadsheet_id, worksheet))
+
+
+def remember_call_column(spreadsheet_id: str, worksheet: str, column: int) -> None:
+    _CALL_COLUMNS[(spreadsheet_id, worksheet)] = column
+
+
+def forget_call_columns(spreadsheet_id: str = "", worksheet: str = "") -> None:
+    """One sheet's column, or every one when none is named."""
+    if spreadsheet_id:
+        _CALL_COLUMNS.pop((spreadsheet_id, worksheet), None)
+    else:
+        _CALL_COLUMNS.clear()
+
+
 def append_row(
     *, spreadsheet_id: str, worksheet: str, row: list[str], token: str
 ) -> PreparedRequest:
@@ -115,6 +147,12 @@ def rows_of(body: object) -> list[list[str]]:
     return [[str(v) for v in row] if isinstance(row, list) else [] for row in values]
 
 
+def ranges_of(body: object) -> list[list[list[str]]]:
+    """Each range of a `read_ranges` answer, in the order they were asked for."""
+    parts = body.get("valueRanges") if isinstance(body, dict) else None
+    return [rows_of(part) for part in parts] if isinstance(parts, list) else []
+
+
 def digits_tail(raw: str, n: int = 10) -> str:
     """The last `n` digits of a phone number as typed in a sheet (`098765 43210`,
     `+91-98765-43210`), so two spellings of one Indian mobile compare equal."""
@@ -140,12 +178,17 @@ __all__ = [
     "LOOKUP_MAX_ROWS",
     "a1_sheet",
     "append_row",
+    "call_column",
     "cell",
     "column_letter",
     "digits_tail",
     "find_row",
+    "forget_call_columns",
     "picker_configured",
+    "ranges_of",
     "read_range",
+    "read_ranges",
+    "remember_call_column",
     "rows_of",
     "write_cells",
 ]
