@@ -2165,7 +2165,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `copilot/routine_models.py` | `copilot_routine_runs`, `copilot_routines` |
 | `crm/models.py` | `call_engine_signals`, `lead_notes` |
 | `flags/models.py` | `tenant_feature_flags` |
-| `forwarding/models.py` | `forwarded_lines`, `forwarding_test_legs`, `forwarding_tests`, `save_number_messages` |
+| `forwarding/models.py` | `forwarded_lines`, `forwarding_test_legs`, `forwarding_tests`, `save_number_messages` (since D-1152 also which WhatsApp account sent it and the one-way `message_ref` a failed delivery is matched by; `d5b8e1f3a962` adds `scheduled` and `due_at` for one waiting for calling hours) |
 | `insights/models.py` | `knowledge_gap_occurrences`, `knowledge_gaps` |
 | `integrations/models.py` | `integration_event_cursors`, `integration_events` |
 | `legal/models.py` | `legal_acceptances` |
@@ -2174,7 +2174,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `quality/models.py` | `qa_call_samples`, `qa_reports` |
 | `teach/models.py` | `agent_rule_proposals`, `call_test_case_drafts`, `kb_facts`, `kb_teachings` |
 | `tenancy/models.py` | `call_line_requests` |
-| `whatsapp/models.py` | `whatsapp_accounts`, `whatsapp_templates` |
+| `whatsapp/models.py` | `whatsapp_accounts` (D-1148, migration `c3f8a1d6e2b7`, adds `signed_in_at`, `name_rejection`, `name_decided_at`, `last_charged_at`, `payment_error_at`, `send_block_code`, and `profile_pending`/`profile_error`: the business details typed before connecting, until Meta's profile takes them; `d5b8e1f3a962` adds `send_block_at` and `pin_set_at`), `whatsapp_templates`, `caller_message_providers` (D-1152, migration `a4d7c2e9f156`: for a client on a pasted AiSensy, Interakt or Meta key, the name and language one of the two messages to callers has there; deleted with the key) |
 
 ## 10. Migration & Integrity Rules
 

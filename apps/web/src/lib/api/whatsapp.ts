@@ -10,13 +10,13 @@
  * 5 minutes. The PIN in the connect answer is shown once: WHYB Voice never stores it.
  */
 
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { baseOf, languageLabel } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
 
 import { adminSession } from "./admin";
-import { apiRequest, type Session } from "./client";
+import { apiRequest, apiUpload, type Session } from "./client";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -29,6 +29,11 @@ export type WhatsAppConnected = Schemas["WhatsAppConnectOut"];
 export type WhatsAppTemplate = Schemas["WhatsAppTemplateOut"];
 export type WhatsAppTemplateInput = Schemas["WhatsAppTemplateIn"];
 export type AdminWhatsApp = Schemas["AdminWhatsAppOut"];
+export type WhatsAppProfile = Schemas["WhatsAppProfileOut"];
+export type WhatsAppProfileForm = Schemas["WhatsAppProfileFormOut"];
+export type WhatsAppProfileChange = Schemas["ProfileFields"];
+export type WhatsAppDetails = Schemas["ProfileDraft"];
+export type WhatsAppSent = Schemas["WhatsAppSentOut"];
 export type SignupChoice = Schemas["WhatsAppSignupIn"]["choice"];
 
 export const WHATSAPP_PATH = "/v1/whatsapp";
@@ -44,6 +49,9 @@ export function whatsappConnectPath(slug: string): string {
 export const whatsappKeys = {
   overview: (org: string) => ["whatsapp", org] as const,
   templates: (org: string) => ["whatsapp", org, "templates"] as const,
+  profile: (org: string, accountId: string) => ["whatsapp-profile", org, accountId] as const,
+  profileForm: (org: string) => ["whatsapp-form", org] as const,
+  history: (org: string, accountId: string) => ["whatsapp-history", org, accountId] as const,
   admin: () => ["admin", "whatsapp"] as const,
 };
 
@@ -73,6 +81,8 @@ export const PURPOSE_LABELS: Record<string, string> = {
   details_requested: "The details you asked for",
   payment_link: "Payment link",
   callback_time: "Call-back time",
+  missed_call: "Missed your call",
+  save_number: "Save our number",
 };
 
 /**
@@ -206,12 +216,20 @@ export function templateState(status: string): { text: string; tone: "ok" | "war
   }
 }
 
-/** An account's state as the owner reads it. */
-export function accountState(account: WhatsAppAccount): { text: string; tone: "ok" | "warn" | "stop" | "neutral" } {
-  if (account.status === "connected") return { text: "Connected", tone: "ok" };
-  if (account.status === "needs_attention") return { text: "Needs attention", tone: "warn" };
-  if (account.status === "connecting") return { text: "Setting up", tone: "neutral" };
-  return { text: "Disconnected", tone: "neutral" };
+/**
+ * Why Meta declined the business name, from `rejection_reason` on its webhook (webhooks/
+ * reference/phone_number_name_update, read 19 Dec 2026).
+ */
+export const NAME_REJECTIONS: Record<string, string> = {
+  NAME_EMPLOYEE_ISSUE: "It has a person's name in it.",
+  NAME_INDIVIDUAL_ISSUE: "It has a person's name in it.",
+  NAME_ENDCLIENT_NOTRELATED: "It has another business's name in it.",
+  NAME_FORMAT_UNACCEPTABLE: "Meta does not allow the way it is written.",
+  NAME_NOT_CONSISTENT: "It does not match your business's other pages.",
+};
+
+export function nameRejection(code: string | null): string {
+  return (code ? lookup(NAME_REJECTIONS, code) : undefined) ?? "Meta did not say why.";
 }
 
 /** The blanks a template body uses, in order: `{{1}}`, `{{2}}`… */
@@ -252,10 +270,88 @@ export function useWhatsAppTemplates(session: Session, enabled = true): UseQuery
   });
 }
 
+/** Everything on the screen about the connection. Called when a write FAILS too: a connect whose
+ *  answer was lost on the way may still have connected, and the server is who knows. */
+function refreshConnection(client: QueryClient, session: Session): Promise<unknown> {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: whatsappKeys.overview(session.orgSlug) }),
+    client.invalidateQueries({ queryKey: ["whatsapp-profile", session.orgSlug] }),
+  ]);
+}
+
 export function useBeginSignup(session: Session) {
   return useMutation({
-    mutationFn: (choice: SignupChoice) =>
-      apiRequest<WhatsAppSignup>(session, `${WHATSAPP_PATH}/signup`, { method: "POST", body: { choice } }),
+    mutationFn: (body: { choice: SignupChoice; details?: WhatsAppDetails }) =>
+      apiRequest<WhatsAppSignup>(session, `${WHATSAPP_PATH}/signup`, { method: "POST", body }),
+  });
+}
+
+const PROFILE_AGAIN_MS = 20_000;
+
+/** How customers see the number, read from Meta. */
+export function useWhatsAppProfile(session: Session, accountId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: whatsappKeys.profile(session.orgSlug, accountId),
+    enabled,
+    // Meta being busy passes by itself, and nothing announces that it has.
+    refetchInterval: (query) => (query.state.data?.state === "unavailable" ? PROFILE_AGAIN_MS : false),
+    queryFn: () =>
+      apiRequest<WhatsAppProfile>(session, `${WHATSAPP_PATH}/accounts/${encodeURIComponent(accountId)}/profile`),
+  });
+}
+
+/** What the profile form starts from: known details, Meta's categories and its limits. */
+export function useWhatsAppProfileForm(session: Session, enabled = true) {
+  return useQuery({
+    queryKey: whatsappKeys.profileForm(session.orgSlug),
+    enabled,
+    queryFn: () => apiRequest<WhatsAppProfileForm>(session, `${WHATSAPP_PATH}/profile-form`),
+  });
+}
+
+export function useSaveWhatsAppProfile(session: Session, accountId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: WhatsAppProfileChange) =>
+      apiRequest<WhatsAppProfile>(session, `${WHATSAPP_PATH}/accounts/${encodeURIComponent(accountId)}/profile`, {
+        method: "PATCH",
+        body,
+      }),
+    onSuccess: (profile) => {
+      client.setQueryData(whatsappKeys.profile(session.orgSlug, accountId), profile);
+      return client.invalidateQueries({ queryKey: whatsappKeys.overview(session.orgSlug) });
+    },
+    // A refusal can mean Meta no longer takes our key, which only a fresh read finds out.
+    onError: () => refreshConnection(client, session),
+  });
+}
+
+export type PictureToSave = { accountId: string; picture: Blob };
+
+export function useSaveWhatsAppPicture(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ accountId, picture }: PictureToSave) => {
+      const form = new FormData();
+      form.append("file", picture, "profile.jpg");
+      return apiUpload<WhatsAppProfile>(
+        session,
+        `${WHATSAPP_PATH}/accounts/${encodeURIComponent(accountId)}/picture`,
+        form,
+      );
+    },
+    onSuccess: (profile, { accountId }) =>
+      client.setQueryData(whatsappKeys.profile(session.orgSlug, accountId), profile),
+    onError: () => refreshConnection(client, session),
+  });
+}
+
+export function useWhatsAppHistory(session: Session, accountId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: whatsappKeys.history(session.orgSlug, accountId),
+    enabled,
+    queryFn: () =>
+      apiRequest<WhatsAppSent[]>(session, `${WHATSAPP_PATH}/accounts/${encodeURIComponent(accountId)}/history`),
   });
 }
 
@@ -264,10 +360,7 @@ export function useConnectWhatsApp(session: Session) {
   return useMutation({
     mutationFn: (body: WhatsAppConnectInput) =>
       apiRequest<WhatsAppConnected>(session, `${WHATSAPP_PATH}/connect`, { method: "POST", body }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: whatsappKeys.overview(session.orgSlug) });
-      void client.invalidateQueries({ queryKey: whatsappKeys.templates(session.orgSlug) });
-    },
+    onSettled: () => refreshConnection(client, session),
   });
 }
 
@@ -280,7 +373,20 @@ export function useFinishWhatsApp(session: Session) {
         `${WHATSAPP_PATH}/accounts/${encodeURIComponent(accountId)}/finish`,
         { method: "POST" },
       ),
-    onSuccess: () => client.invalidateQueries({ queryKey: whatsappKeys.overview(session.orgSlug) }),
+    onSettled: () => refreshConnection(client, session),
+  });
+}
+
+/** A new two-step PIN for the number. The answer holds it once; nothing here keeps it. */
+export function useNewWhatsAppPin(session: Session) {
+  return useMutation({
+    mutationFn: (accountId: string) =>
+      apiRequest<Schemas["WhatsAppPinOut"]>(
+        session,
+        `${WHATSAPP_PATH}/accounts/${encodeURIComponent(accountId)}/pin`,
+        { method: "POST" },
+      ),
+    gcTime: 0,
   });
 }
 

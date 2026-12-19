@@ -411,4 +411,4 @@ def test_routing_reaches_the_compiled_facts_only_for_a_section_that_holds_someth
 def test_standard_messages_follow_what_the_business_does() -> None:
     assert standard_for(UNKNOWN) == STANDARD == standard_for(SHOP)
     purposes = {t.purpose for t in standard_for(APP)}
-    assert purposes == {"details_requested", "callback_time"}
+    assert purposes == {"details_requested", "callback_time", "missed_call", "save_number"}

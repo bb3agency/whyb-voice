@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import IntegrationsPage from "@/app/c/[slug]/integrations/page";
 
-import { TEMPLATES, WHATSAPP_CONNECTED } from "./fixtures/whatsapp";
+import { TEMPLATES, WHATSAPP_CONNECTED, WHATSAPP_DETAIL_ROUTES } from "./fixtures/whatsapp";
 import { renderClientPage, type Routes } from "./harness";
 
 /** Frontend audit lane W7 (8 Nov 2026): first agent, numbers, KYC, settings sub-pages. */
@@ -33,6 +33,7 @@ function integrationRoutes(over: Routes = {}): Routes {
     "/v1/integrations/events": { events: ["lead.created"], sheets_delivery_available: false },
     "/v1/whatsapp": WHATSAPP_CONNECTED,
     "/v1/whatsapp/templates": TEMPLATES,
+    ...WHATSAPP_DETAIL_ROUTES,
     ...over,
   };
 }
@@ -73,7 +74,7 @@ describe("a template Meta turned down", () => {
   it("says what to change, never Meta's raw reason code", async () => {
     const { container } = await renderClientPage(<IntegrationsPage />, integrationRoutes());
     const rejected = (await screen.findByText("Rejected by Meta")).closest("li") as HTMLElement;
-    fireEvent.click(within(rejected).getByRole("button", { name: "Read" }));
+    fireEvent.click(within(rejected).getByRole("button", { name: /^Read / }));
     expect(
       within(rejected).getByText(
         "Put words before the first blank and after the last, and number the blanks 1, 2, 3.",

@@ -16,7 +16,6 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, record_admin_tenant_read, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import admin_db, db
@@ -24,7 +23,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.db.session import tenant_session
-from apps.api.forwarding import codes, save_number, service, testing
+from apps.api.forwarding import codes, service, testing
 from apps.api.forwarding.models import MAX_LINES
 from apps.api.forwarding.schemas import (
     AdminForwardingOut,
@@ -37,10 +36,9 @@ from apps.api.forwarding.schemas import (
     LineChangeIn,
     LineIn,
     LineOut,
-    SaveNumberIn,
-    SaveNumberOut,
     WhybNumberOut,
 )
+from apps.api.whatsapp.caller_messages import read_switch
 
 router = APIRouter(prefix="/v1/forwarding", tags=["forwarding"])
 admin_router = APIRouter(prefix="/v1/admin/forwarding", tags=["admin"])
@@ -61,7 +59,6 @@ MAX_TESTS_PAGE = 20
 #: The client confirmation verbs (`<verb>:<org slug>`, D-730).
 ADD_ACTION = "add_forwarded_number"
 TEST_ACTION = "forwarding_test"
-SAVE_NUMBER_ACTION = "save_number_message"
 
 
 def _line_out(line: service.LineView) -> LineOut:
@@ -278,47 +275,6 @@ async def get_codes(principal: Reader) -> CodesOut:
     )
 
 
-@router.get(
-    "/save-number",
-    response_model=SaveNumberOut,
-    summary="Whether callers who book get one WhatsApp asking them to save your number",
-    openapi_extra=permission_meta("org:read"),
-)
-async def get_save_number(session: Session, principal: Reader) -> SaveNumberOut:
-    return SaveNumberOut(enabled=await save_number.read_switch(session))
-
-
-@router.put(
-    "/save-number",
-    response_model=SaveNumberOut,
-    summary="Switch the save-our-number WhatsApp on or off",
-    openapi_extra=permission_meta("org:manage"),
-)
-async def put_save_number(
-    payload: SaveNumberIn,
-    session: Session,
-    principal: Writer,
-    request: Request,
-    code: ClientActionCode,
-    x_confirm_action: ConfirmAction = None,
-) -> SaveNumberOut:
-    # A code typed for this act: it decides whether we message the business's callers.
-    await code.require(x_confirm_action, client_confirmation(request, SAVE_NUMBER_ACTION))
-    assert principal.tenant_id is not None
-    changed = await save_number.write_switch(session, enabled=payload.enabled)
-    await write_audit(
-        session,
-        actor=principal,
-        action="forwarding.save_number_switched",
-        tenant_id=principal.tenant_id,
-        object_type="organization",
-        object_id=str(principal.tenant_id),
-        ip=client_request_ip(request),
-        summary={"enabled": payload.enabled, "changed": changed},
-    )
-    return SaveNumberOut(enabled=payload.enabled)
-
-
 @admin_router.get(
     "/tenants/{tenant_id}",
     response_model=AdminForwardingOut,
@@ -342,7 +298,7 @@ async def admin_forwarding(
             )
         ).all()
         tests = [await testing.read_test(scoped, UUID(str(row[0]))) for row in rows]
-        enabled = await save_number.read_switch(scoped)
+        enabled = await read_switch(scoped, "save_number")
         sent = int(
             (
                 await scoped.execute(

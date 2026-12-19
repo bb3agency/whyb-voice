@@ -64,6 +64,11 @@ BUSINESS_TYPES = frozenset(
 
 #: {file: (strings with trade words, why)}.
 TRADE_ALLOWED: dict[str, tuple[int, str]] = {
+    "apps/api/whatsapp/profile.py": (
+        3,
+        "Meta's own fixed list of business categories, in WhatsApp's words, for the owner to "
+        "pick from; every business sees the whole list",
+    ),
     "packages/shared/src/whyb_shared/spoken_numbers.py": (
         5,
         "the units an Indian amount is said in, in every business's calls; "

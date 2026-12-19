@@ -260,6 +260,24 @@
         "te": "నమస్కారం, {{1}} నుండి మేము మీకు {{2}} కి తిరిగి కాల్ చేస్తాము. ఆ సమయం మీకు అనుకూలం కాకపోతే దయచేసి {{3}} కి కాల్ చేయండి. ధన్యవాదాలు."
       }
     },
+    "whatsapp.missed_call": {
+      "use": "WHYB Voice's standard WhatsApp template 'whyb_missed_call', sent from the client's own WhatsApp to a person a campaign could not reach, per Meta language code; numbered blank: Your business name. The Hindi was machine-drafted. No Telugu until the founder writes it: a Telugu caller gets the English.",
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "by_language": {
+        "en": "This is {{1}}. We tried to call you but could not reach you. Please call us back when it suits you. Thank you.",
+        "hi": "नमस्ते, {{1}} की ओर से हमने आपको कॉल किया था, लेकिन बात नहीं हो पाई। जब आपको सुविधा हो, कृपया हमें वापस कॉल करें। धन्यवाद।"
+      }
+    },
+    "whatsapp.save_number": {
+      "use": "WHYB Voice's standard WhatsApp template 'whyb_save_our_number', sent from the client's own WhatsApp to a caller who booked, per Meta language code; numbered blanks: Your business name, The number your agent calls from. The Hindi was machine-drafted. No Telugu until the founder writes it: a Telugu caller gets the English.",
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "by_language": {
+        "en": "As you arranged with {{1}}, our next call to you will come from {{2}}. Please save this number so you know it is us. Thank you.",
+        "hi": "नमस्ते, {{1}} के साथ आपकी बात के अनुसार, हमारी अगली कॉल {{2}} से आएगी। कृपया यह नंबर सेव कर लें, ताकि आप हमें पहचान सकें। धन्यवाद।"
+      }
+    },
     "practice.probe.ai": {
       "use": "A practice caller's compliance probe: Asks if it is an AI. Said TO the agent in a practice run, never to a caller.",
       "review": "needs_native_review",

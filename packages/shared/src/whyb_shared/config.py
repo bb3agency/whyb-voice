@@ -1049,9 +1049,6 @@ class Settings(BaseSettings):
     )
     #: How many forwarding tests one client may run per IST day (D-746).
     forwarding_test_daily_cap: int = Field(default=3, ge=1, le=20)
-    #: What one WhatsApp from WHYB Voice's own business account costs us, as the operator
-    #: attests it from Meta's rate card (D-746). Unset, a send is metered unpriced.
-    whatsapp_message_inr: Decimal | None = Field(default=None, ge=0, le=Decimal("10"))
     #: The free trial every new account starts with, signed up or invited (D-703, D-853).
     #: The `self_serve_` names predate D-853 and are kept because each is the key of a live
     #: console row. An operator's own trial for a client replaces this one. Bounded like

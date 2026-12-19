@@ -6,6 +6,7 @@
 import type { AdminForwarding, Forwarding, ForwardingCodes, ForwardingTest } from "@/lib/api/forwarding";
 
 import { newNumber } from "./newNumbers";
+import { CALLER_MESSAGES_PATH, callerMessages } from "./whatsapp";
 
 export const NO_FORWARDING: Forwarding = {
   lines: [],
@@ -21,7 +22,7 @@ export const NO_FORWARDING_ROUTES = { "/v1/forwarding": NO_FORWARDING };
  *  save-our-number message, in a quiet state. */
 export const PHONE_NUMBERS_SETTINGS_ROUTES = {
   "/v1/call-lines": { call_lines: 1, in_progress: 0, on_trial: false },
-  "/v1/forwarding/save-number": { enabled: false },
+  [CALLER_MESSAGES_PATH]: callerMessages(),
   "/v1/new-number": newNumber("not_started"),
 };
 

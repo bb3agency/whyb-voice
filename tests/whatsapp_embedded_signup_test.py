@@ -232,7 +232,7 @@ async def test_a_failed_step_leaves_the_account_needing_attention_and_finish_res
     ok_register = graph.register_number
 
     async def refuse(**kw: Any) -> None:
-        raise graph.GraphError("register", status=400, meta_code=133005)
+        raise graph.GraphError("register", status=400, meta_code=133016)
 
     monkeypatch.setattr(graph, "register_number", refuse)
     tenant_id, _ = await _client()
@@ -333,12 +333,12 @@ def test_standard_templates_go_in_the_languages_the_business_may_use_with_its_ow
     """FAILS IF: the standard templates' languages are a fixed list rather than what the
     platform offers the business and the founder has worded, or an example names a business
     or a number other than the one under review."""
-    written = set.intersection(*(set(t.bodies) for t in templates.STANDARD))
-    offered = templates.standard_languages()
-    assert templates.FALLBACK_LANGUAGE in offered and set(offered) <= written
+    for template in templates.STANDARD:
+        offered = templates.languages_for(template)
+        assert templates.FALLBACK_LANGUAGE in offered and set(offered) <= set(template.bodies)
     monkeypatch.setattr(templates, "client_template_languages", lambda _t=None: ("hi", "en_IN"))
-    assert templates.standard_languages() == ("hi", templates.FALLBACK_LANGUAGE)
     callback = next(t for t in templates.STANDARD if t.purpose == "callback_time")
+    assert templates.languages_for(callback) == ("hi", templates.FALLBACK_LANGUAGE)
     filled = templates._examples(callback, "Spice Route Kitchen", "+91 90000 00001")
     assert filled[0] == "Spice Route Kitchen" and filled[2] == "+91 90000 00001"
     assert templates._examples(callback, None, None) == callback.examples
@@ -376,8 +376,9 @@ async def test_metas_verdict_reaches_the_template(
             waba_id="1",
             token="t",
         )
-        languages = templates.standard_languages(tenant_id)
-        assert counts["submitted"] == len(templates.STANDARD) * len(languages)
+        assert counts["submitted"] == sum(
+            len(templates.languages_for(t, tenant_id)) for t in templates.STANDARD
+        )
         variables = (
             await session.execute(
                 text(
@@ -461,16 +462,17 @@ async def test_a_template_meta_never_received_is_submitted_again_by_the_next_see
             ).scalar_one()
 
     first = await seed()
-    languages = len(templates.standard_languages(tenant_id))
-    assert first["failed"] == languages
+    count = {t.name: len(templates.languages_for(t, tenant_id)) for t in templates.STANDARD}
+    missing = count["whyb_payment_link"]
+    assert first["failed"] == missing
     assert await seeded_at() is None, "an account with failed templates is not called seeded"
 
     down["name"] = ""
     second = await seed()
     assert second == {
-        "submitted": languages,
+        "submitted": missing,
         "failed": 0,
-        "already": languages * (len(templates.STANDARD) - 1),
+        "already": sum(count.values()) - missing,
     }
     assert await seeded_at() is not None
     async with tenant_session(tenant_id) as session:

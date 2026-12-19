@@ -336,9 +336,8 @@ AI_STT_UNIT_TYPE = "ai_stt_min"
 #: `forwarding_test_min`: the minutes of the call we place to check a client's forwarding
 #: (D-746), both our outbound legs and the forwarded arrival on the client's number.
 FORWARDING_TEST_UNIT_TYPE = "forwarding_test_min"
-#: `whatsapp_msg`: one WhatsApp WHYB Voice sends from its own business account to a caller
-#: (the "save our number" message, D-746). Its own unit, so a message is never a minute.
-WHATSAPP_MESSAGE_UNIT_TYPE = "whatsapp_msg"
+#: `whatsapp_msg`: one WhatsApp WHYB Voice sent from its own business account to a caller
+#: (D-746). Nothing writes it since D-1152; the ledger is append-only, so its rows stay ours.
 PLATFORM_ABSORBED_UNIT_TYPES = (
     "ai_assist_ktok_in",
     "ai_assist_ktok_out",

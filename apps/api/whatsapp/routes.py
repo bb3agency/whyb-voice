@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,7 +27,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
-from apps.api.whatsapp import accounts, signup, templates
+from apps.api.whatsapp import accounts, graph, history, profile, sends, signup, templates
 from apps.api.whatsapp.signup import CONNECTED_ACTION, RECONNECTED_ACTION
 
 router = APIRouter(prefix="/v1/whatsapp", tags=["whatsapp"])
@@ -50,9 +50,38 @@ class WhatsAppSetupOut(Strict):
     payment_method_url: str
 
 
+class WhatsAppMessagesOut(Strict):
+    """WHYB Voice's ready-made messages in Meta's review. `total` 0 is not submitted yet."""
+
+    total: int
+    approved: int
+    waiting: int
+    last_decided_at: datetime | None
+
+
 class WhatsAppAccountOut(Strict):
     id: UUID
     status: str
+    #: When the owner last signed in with Meta for this account.
+    signed_in_at: datetime
+    #: Meta charges the owner's own card. `working` only once Meta has counted a message as
+    #: billable (`last_charged_at`), `problem` when it has since refused one over payment
+    #: (`payment_error_at`), and `unconfirmed` until either happens.
+    payment: sends.PaymentState
+    payment_error_at: datetime | None
+    last_charged_at: datetime | None
+    #: Meta's error code while it says this number cannot send (`health_status`), else null.
+    send_block_code: str | None
+    #: The owner removed WHYB Voice from the account on Meta's side; `account_alert_at` is when.
+    removed_in_meta: bool
+    #: Meta's reason code for a declined business name, when it gave one.
+    name_rejection: str | None
+    name_decided_at: datetime | None
+    messages: WhatsAppMessagesOut
+    #: The business details typed before connecting are not on the WhatsApp profile yet;
+    #: `profile_error` says why the last try failed.
+    profile_waiting: bool
+    profile_error: str | None
     onboarding: str
     display_phone_number: str | None
     verified_name: str | None
@@ -83,6 +112,9 @@ class WhatsAppOverviewOut(Strict):
 class WhatsAppSignupIn(Strict):
     #: `reconnect` signs in again for a number already connected, when Meta refuses its key.
     choice: Literal["new", "business_app", "grant_access", "reconnect"]
+    #: What the owner typed first, to fill Meta's window in. Read for `new` only: the other
+    #: choices are numbers that already have a profile, which must not be overwritten.
+    details: profile.ProfileDraft | None = None
 
 
 class WhatsAppSignupOut(Strict):
@@ -101,6 +133,60 @@ class WhatsAppConnectIn(Strict):
     waba_id: str = Field(min_length=1, max_length=64, pattern=r"^[0-9]+$")
     phone_number_id: str | None = Field(default=None, max_length=64, pattern=r"^[0-9]*$")
     business_id: str | None = Field(default=None, max_length=64, pattern=r"^[0-9]*$")
+    #: The same details again: put on the number's profile once it is connected.
+    details: profile.ProfileDraft | None = None
+
+
+class WhatsAppCategoryOut(Strict):
+    id: str
+    label: str
+
+
+class WhatsAppProfileLimitsOut(Strict):
+    business_name: int
+    about: int
+    description: int
+    email: int
+    address: int
+    website: int
+    websites: int
+
+
+class WhatsAppProfileFormOut(Strict):
+    """What the profile form needs: what we already know, Meta's categories and its limits."""
+
+    suggested: profile.ProfileDraft
+    categories: list[WhatsAppCategoryOut]
+    limits: WhatsAppProfileLimitsOut
+
+
+class WhatsAppProfileOut(Strict):
+    """The number's WhatsApp profile, read from Meta now. With `state` other than `ok` the
+    fields are unknown, not empty."""
+
+    state: Literal["ok", "reconnect", "unavailable"]
+    category: str | None
+    about: str | None
+    description: str | None
+    email: str | None
+    address: str | None
+    websites: list[str]
+    picture_url: str | None
+    #: What the owner typed before connecting and Meta has not taken yet, else null.
+    waiting: profile.ProfileFields | None
+
+
+class WhatsAppSentOut(Strict):
+    id: UUID
+    at: datetime
+    source: history.Source
+    outcome: history.Outcome
+    what: str | None
+    name: str | None
+    #: The last four digits only; the full number is on the person's own page.
+    phone_last4: str | None
+    lead_id: UUID | None
+    reason: str | None
 
 
 class WhatsAppConnectOut(Strict):
@@ -108,6 +194,11 @@ class WhatsAppConnectOut(Strict):
     #: The number's two-step verification PIN: shown once, never stored by WHYB Voice.
     pin: str | None
     failed_step: str | None
+
+
+class WhatsAppPinOut(Strict):
+    #: Shown once. WHYB Voice never stores it.
+    pin: str
 
 
 class WhatsAppTemplateVariableIn(Strict):
@@ -141,10 +232,26 @@ class WhatsAppTemplateOut(Strict):
     decided_at: datetime | None
 
 
-def _account_out(a: accounts.Account) -> WhatsAppAccountOut:
+def _account_out(a: accounts.Account, messages: accounts.StandardMessages) -> WhatsAppAccountOut:
     return WhatsAppAccountOut(
         id=a.id,
         status=a.status,
+        signed_in_at=a.signed_in_at or a.created_at,
+        payment=a.payment,
+        payment_error_at=a.payment_error_at,
+        last_charged_at=a.last_charged_at,
+        send_block_code=a.send_block_code,
+        removed_in_meta=a.removed_in_meta,
+        name_rejection=a.name_rejection,
+        name_decided_at=a.name_decided_at,
+        messages=WhatsAppMessagesOut(
+            total=messages.total,
+            approved=messages.approved,
+            waiting=messages.waiting,
+            last_decided_at=messages.last_decided_at,
+        ),
+        profile_waiting=a.profile_waiting,
+        profile_error=a.profile_error,
         onboarding=a.onboarding,
         display_phone_number=a.display_phone_number,
         verified_name=a.verified_name,
@@ -167,6 +274,11 @@ def _account_out(a: accounts.Account) -> WhatsAppAccountOut:
     )
 
 
+async def _one_account_out(session: AsyncSession, a: accounts.Account) -> WhatsAppAccountOut:
+    counts = await accounts.standard_messages(session)
+    return _account_out(a, counts.get(a.id, accounts.StandardMessages()))
+
+
 def _owner(principal: Principal) -> tuple[UUID, UUID]:
     assert principal.tenant_id is not None
     assert_view_as_may(principal, "integrations.connect")
@@ -177,13 +289,14 @@ def _owner(principal: Principal) -> tuple[UUID, UUID]:
     return principal.tenant_id, principal.client_user_id
 
 
-def extras_for(choice: str) -> dict[str, Any]:
+def extras_for(choice: str, details: profile.ProfileDraft | None = None) -> dict[str, Any]:
     """FB.login `extras` for each choice. v4 sends `{setup: {}}` (embedded-signup/
     implementation.md); the coexistence flow adds `featureType:
     whatsapp_business_app_onboarding` and `sessionInfoVersion: "3"`
     (onboarding-business-app-users, read 15 Oct 2026). How v4 selects "app-only install"
     for an existing account is not documented (only a v3 snippet exists): the standard flow
     is opened and the client picks their existing account inside it (OPERATIONS gate W-5).
+    A new number's window is filled in from what the owner typed (`profile.signup_prefill`).
     """
     if choice == "business_app":
         return {
@@ -191,7 +304,7 @@ def extras_for(choice: str) -> dict[str, Any]:
             "featureType": "whatsapp_business_app_onboarding",
             "sessionInfoVersion": "3",
         }
-    return {"setup": {}}
+    return {"setup": profile.signup_prefill(details) if choice == "new" else {}}
 
 
 @router.get(
@@ -204,6 +317,8 @@ async def overview(
     session: Session, _: Principal = Depends(requires("org:read"))
 ) -> WhatsAppOverviewOut:
     setup = await signup.signup_setup(session)
+    counts = await accounts.standard_messages(session)
+    none = accounts.StandardMessages()
     return WhatsAppOverviewOut(
         setup=WhatsAppSetupOut(
             available=setup.available,
@@ -212,7 +327,9 @@ async def overview(
             pricing_url=PRICING_URL,
             payment_method_url=PAYMENT_METHOD_URL,
         ),
-        accounts=[_account_out(a) for a in await accounts.list_accounts(session)],
+        accounts=[
+            _account_out(a, counts.get(a.id, none)) for a in await accounts.list_accounts(session)
+        ],
     )
 
 
@@ -242,7 +359,7 @@ async def begin_signup(
         app_id=str(setup.app_id),
         config_id=str(setup.config_id),
         graph_version=setup.graph_version,
-        extras=extras_for(payload.choice),
+        extras=extras_for(payload.choice, payload.details),
     )
 
 
@@ -270,6 +387,7 @@ async def connect(
             waba_id=payload.waba_id,
             phone_number_id=payload.phone_number_id or None,
             business_id=payload.business_id or None,
+            details=payload.details,
         ),
     )
     account = await accounts.get_account(session, outcome.account_id)
@@ -291,7 +409,9 @@ async def connect(
         },
     )
     return WhatsAppConnectOut(
-        account=_account_out(account), pin=outcome.pin, failed_step=outcome.failed_step
+        account=await _one_account_out(session, account),
+        pin=outcome.pin,
+        failed_step=outcome.failed_step,
     )
 
 
@@ -321,8 +441,59 @@ async def finish(
         summary={"status": account.status, "failed_step": outcome.failed_step or ""},
     )
     return WhatsAppConnectOut(
-        account=_account_out(account), pin=outcome.pin, failed_step=outcome.failed_step
+        account=await _one_account_out(session, account),
+        pin=outcome.pin,
+        failed_step=outcome.failed_step,
     )
+
+
+@router.post(
+    "/accounts/{account_id}/pin",
+    response_model=WhatsAppPinOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Set a new two-step PIN on the WhatsApp number, shown once",
+)
+async def new_pin(
+    account_id: UUID,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("org:manage")),
+) -> WhatsAppPinOut:
+    tenant_id, _ = _owner(principal)
+    account = await accounts.get_account(session, account_id)
+    number_id, token = await _number_and_token(session, tenant_id=tenant_id, account=account)
+    if not account.registered or account.onboarding == "business_app":
+        raise ProblemError.business_rule(
+            "whatsapp_pin_not_ours",
+            "This number's PIN is set on your phone, in the WhatsApp Business app."
+            if account.onboarding == "business_app"
+            else "This number is not set up yet, so it has no PIN.",
+        )
+    await write_audit(
+        session,
+        action="whatsapp.pin_set",
+        actor=principal,
+        tenant_id=tenant_id,
+        object_type="whatsapp_account",
+        object_id=str(account_id),
+        ip=client_request_ip(request),
+    )
+    try:
+        pin = await signup.set_new_pin(
+            session, account_id=account_id, number_id=number_id, token=token
+        )
+    except graph.GraphError as exc:
+        if exc.token_dead:
+            raise profile.refusal(exc) from exc
+        # Not "nothing changed": Meta may have taken the PIN and answered too late.
+        raise ProblemError(
+            kind="dependency",
+            code="whatsapp_pin_not_confirmed",
+            title="Meta did not confirm the new PIN",
+            detail="We can't tell if the PIN changed.",
+            remediation="Press Set a new PIN again.",
+        ) from exc
+    return WhatsAppPinOut(pin=pin)
 
 
 @router.post(
@@ -340,7 +511,7 @@ async def disconnect(
     tenant_id, _ = _owner(principal)
     key = (await accounts.get_account(session, account_id)).credential_id
     agents = [] if key is None else await agents_using_credential(session, credential_id=key)
-    account = await accounts.disconnect(session, account_id=account_id)
+    account = await accounts.disconnect(session, tenant_id=tenant_id, account_id=account_id)
     # Their WhatsApp actions leave the live agents now, as when a key is removed on its own.
     await resync_agents(session, agents)
     await write_audit(
@@ -352,7 +523,193 @@ async def disconnect(
         object_id=str(account_id),
         ip=client_request_ip(request),
     )
-    return _account_out(account)
+    return await _one_account_out(session, account)
+
+
+@router.get(
+    "/profile-form",
+    response_model=WhatsAppProfileFormOut,
+    openapi_extra=permission_meta("org:read"),
+    summary="What the WhatsApp profile form starts from: known details, categories, limits",
+)
+async def profile_form(
+    session: Session, principal: Principal = Depends(requires("org:read"))
+) -> WhatsAppProfileFormOut:
+    assert principal.tenant_id is not None
+    return WhatsAppProfileFormOut(
+        # The billing address is the owner's; staff reading this screen are not shown it.
+        suggested=await profile.suggested(
+            session, tenant_id=principal.tenant_id, with_email=principal.role == "owner"
+        ),
+        categories=[
+            WhatsAppCategoryOut(id=key, label=label) for key, label in profile.CATEGORIES.items()
+        ],
+        limits=WhatsAppProfileLimitsOut(
+            business_name=profile.PORTFOLIO_NAME_MAX,
+            about=profile.ABOUT_MAX,
+            description=profile.DESCRIPTION_MAX,
+            email=profile.EMAIL_MAX,
+            address=profile.ADDRESS_MAX,
+            website=profile.WEBSITE_MAX,
+            websites=profile.WEBSITES_MAX,
+        ),
+    )
+
+
+async def _profile_out(
+    session: AsyncSession, *, tenant_id: UUID, account: accounts.Account
+) -> WhatsAppProfileOut:
+    if account.token_invalid_at is not None or account.credential_id is None:
+        found = profile.Profile(state="reconnect")
+    elif account.phone_number_id is None:
+        found = profile.Profile(state="unavailable")
+    else:
+        found = await profile.read(
+            session,
+            account_id=account.id,
+            phone_number_id=account.phone_number_id,
+            token=await accounts.account_token(session, tenant_id=tenant_id, account=account),
+        )
+    return WhatsAppProfileOut(
+        state=found.state,
+        category=found.category,
+        about=found.about,
+        description=found.description,
+        email=found.email,
+        address=found.address,
+        websites=found.websites,
+        picture_url=found.picture_url,
+        waiting=await profile.pending(session, account_id=account.id),
+    )
+
+
+async def _number_and_token(
+    session: AsyncSession, *, tenant_id: UUID, account: accounts.Account
+) -> tuple[str, str]:
+    token = await accounts.account_token(session, tenant_id=tenant_id, account=account)
+    if account.phone_number_id is None:
+        raise ProblemError.business_rule(
+            "whatsapp_account_not_ready",
+            "This WhatsApp account is not ready yet.",
+            remediation="Finish connecting it first.",
+        )
+    return account.phone_number_id, token
+
+
+@router.get(
+    "/accounts/{account_id}/profile",
+    response_model=WhatsAppProfileOut,
+    openapi_extra=permission_meta("org:read"),
+    summary="How customers see this number on WhatsApp, read from Meta",
+)
+async def read_profile(
+    account_id: UUID, session: Session, principal: Principal = Depends(requires("org:read"))
+) -> WhatsAppProfileOut:
+    assert principal.tenant_id is not None
+    account = await accounts.get_account(session, account_id)
+    return await _profile_out(session, tenant_id=principal.tenant_id, account=account)
+
+
+@router.patch(
+    "/accounts/{account_id}/profile",
+    response_model=WhatsAppProfileOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Change the number's WhatsApp profile at Meta",
+)
+async def save_profile(
+    account_id: UUID,
+    payload: profile.ProfileFields,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("org:manage")),
+) -> WhatsAppProfileOut:
+    tenant_id, _ = _owner(principal)
+    account = await accounts.get_account(session, account_id)
+    number_id, token = await _number_and_token(session, tenant_id=tenant_id, account=account)
+    await profile.save(
+        session, account_id=account.id, phone_number_id=number_id, token=token, change=payload
+    )
+    await write_audit(
+        session,
+        action="whatsapp.profile_updated",
+        actor=principal,
+        tenant_id=tenant_id,
+        object_type="whatsapp_account",
+        object_id=str(account_id),
+        ip=client_request_ip(request),
+        summary={"fields": ",".join(sorted(payload.model_dump(exclude_none=True)))},
+    )
+    return await _profile_out(session, tenant_id=tenant_id, account=account)
+
+
+@router.post(
+    "/accounts/{account_id}/picture",
+    response_model=WhatsAppProfileOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Change the number's WhatsApp picture at Meta (JPG or PNG)",
+)
+async def save_picture(
+    account_id: UUID,
+    session: Session,
+    request: Request,
+    file: Annotated[UploadFile, File()],
+    principal: Principal = Depends(requires("org:manage")),
+) -> WhatsAppProfileOut:
+    tenant_id, _ = _owner(principal)
+    account = await accounts.get_account(session, account_id)
+    # One byte past the limit is enough to know; the rest is never read into memory.
+    data = await file.read(profile.PICTURE_MAX_BYTES + 1)
+    if len(data) > profile.PICTURE_MAX_BYTES:
+        raise ProblemError(
+            kind="validation",
+            code="whatsapp_picture_too_large",
+            title="That picture is too large",
+            detail="Send a picture under 1 MB.",
+            remediation="Choose a smaller picture.",
+            status=413,
+        )
+    number_id, token = await _number_and_token(session, tenant_id=tenant_id, account=account)
+    await profile.save_picture(phone_number_id=number_id, token=token, data=data)
+    await write_audit(
+        session,
+        action="whatsapp.picture_updated",
+        actor=principal,
+        tenant_id=tenant_id,
+        object_type="whatsapp_account",
+        object_id=str(account_id),
+        ip=client_request_ip(request),
+    )
+    return await _profile_out(session, tenant_id=tenant_id, account=account)
+
+
+@router.get(
+    "/accounts/{account_id}/history",
+    response_model=list[WhatsAppSentOut],
+    openapi_extra=permission_meta("org:read"),
+    summary="The latest messages WHYB Voice sent from this number",
+)
+async def sent_history(
+    account_id: UUID, session: Session, _: Principal = Depends(requires("org:read"))
+) -> list[WhatsAppSentOut]:
+    account = await accounts.get_account(session, account_id)
+    if account.credential_id is None:
+        return []
+    return [
+        WhatsAppSentOut(
+            id=m.id,
+            at=m.at,
+            source=m.source,
+            outcome=m.outcome,
+            what=m.what,
+            name=m.name,
+            phone_last4=m.phone_last4,
+            lead_id=m.lead_id,
+            reason=m.reason,
+        )
+        for m in await history.recent(
+            session, account_id=account.id, credential_id=account.credential_id
+        )
+    ]
 
 
 _TEMPLATE_COLUMNS: Final = (

@@ -107,7 +107,11 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "my-call-lines",
   ],
   leads: [
+    // The last message to a person a campaign could not reach is on their timeline (D-1152).
+    "whatsapp-callers",
     ...SUMMARY,
+    // A message to a lead is a row on the lead's timeline (`lead_events`).
+    "whatsapp-history",
     "analytics",
     // Whether a WhatsApp follow-up may go: the lead's consent and the connection.
     "lead-whatsapp",
@@ -270,6 +274,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   agents: [
     ...SUMMARY,
+    // What an agent's action sent (`action_invocations`).
+    "whatsapp-history",
     "agent",
     // An agent's memory switch decides who it may remember (W7.3).
     "remembered-callers",
@@ -347,6 +353,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "pin-card",
   ],
   numbers: [
+    // The "save our number" messages (`save_number_messages`, D-1152).
+    "whatsapp-callers",
+    "whatsapp-history",
     // The dashboard's test-call panel asks for a number when the account has none.
     "dashboard",
     "attention",
@@ -394,6 +403,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "admin/ops/dnc-global",
   ],
   account: [
+    // The switches of the two messages to callers are on `organizations` (D-1152).
+    "whatsapp-callers",
     ...SUMMARY,
     "me",
     // The owner's daily summary switch is on `organizations` (D-944).
@@ -443,6 +454,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "callback-check",
     "admin/campaign-check",
     "own-numbers",
+    "whatsapp-form",
     // A new number's journey starts with the verified business and its certificate (D-1117).
     "new-number",
     "admin/new-numbers",
@@ -480,6 +492,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "pins",
   ],
   integrations: [
+    // Whether the messages to callers can go: the connection, the templates, a pasted key.
+    "whatsapp-callers",
     // A failed delivery is an item in the attention queue and the bell (`crm/attention.
     // failed_deliveries` reads `webhook_deliveries`), and leaves it when sent again.
     ...SUMMARY,
@@ -488,6 +502,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "lead-sources",
     "ingest-activity",
     "whatsapp",
+    "whatsapp-history",
     "admin/whatsapp",
     "lead-whatsapp",
     // A campaign's WhatsApp follow-up card waits on its message's approval (D-1041).
@@ -551,6 +566,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
 
 /** Families nothing announces, and why. */
 export const STATIC_FAMILIES: Record<string, string> = {
+  "whatsapp-profile":
+    "the number's WhatsApp profile as Meta holds it, read from Meta; each save puts its answer into this cache, and nothing announces a change made in WhatsApp Manager",
   "words-so-far": "every read is written to the audit log, so it reads on its own clock while opened",
   "email-health":
     "addresses our email service stopped delivering to; its reports are kept per address, across accounts, so no account is in scope to announce it",

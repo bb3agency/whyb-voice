@@ -2,9 +2,9 @@
 client's own (D-784).
 
 Every in-call WhatsApp is a template, because we cannot see the client's 24-hour window
-(`actions/whatsapp.py`). On connect, WHYB Voice submits up to four UTILITY templates (those the
+(`actions/whatsapp.py`). On connect, WHYB Voice submits its UTILITY templates (those the
 business needs, `standard_for`) to the client's account, in each language it may use that
-has the founder's wording (`standard_languages`); the client may add their own. Meta
+the template has wording for (`languages_for`); the client may add their own. Meta
 reviews each one ("can take up to 24 hours", templates/template-review.md, read 15 Oct
 2026) and reports the outcome on the `message_template_status_update` webhook, which
 `apply_status_update` records.
@@ -93,6 +93,9 @@ class StandardTemplate:
 BUSINESS_NAME_VARIABLE: Final = "Your business name"
 #: The blank that holds the number a person calls the business on.
 BUSINESS_PHONE_VARIABLE: Final = "Your phone number"
+#: The two messages to a client's callers (`whatsapp/caller_messages`), by purpose.
+MISSED_CALL: Final = "missed_call"
+SAVE_NUMBER: Final = "save_number"
 #: The language a standard template is always submitted in: Meta's own plain English code,
 #: the safe fallback `spoken_lines` documents for a language with no line.
 FALLBACK_LANGUAGE: Final = "en"
@@ -135,6 +138,20 @@ STANDARD: Final[tuple[StandardTemplate, ...]] = (
         variables=("Your business name", "Call-back time", "Your phone number"),
         examples=("Your business", "Friday 18 October, 4 pm", "+91 98765 43210"),
         bodies=spoken_lines.lines("whatsapp.callback_time"),
+    ),
+    StandardTemplate(
+        purpose=MISSED_CALL,
+        name="whyb_missed_call",
+        variables=(BUSINESS_NAME_VARIABLE,),
+        examples=("Your business",),
+        bodies=spoken_lines.lines("whatsapp.missed_call"),
+    ),
+    StandardTemplate(
+        purpose=SAVE_NUMBER,
+        name="whyb_save_our_number",
+        variables=(BUSINESS_NAME_VARIABLE, "The number your agent calls from"),
+        examples=("Your business", "+91 98765 43210"),
+        bodies=spoken_lines.lines("whatsapp.save_number"),
     ),
 )
 
@@ -281,14 +298,15 @@ async def insert_template(
     variables: list[dict[str, str]],
     origin: str,
     purpose: str | None,
+    revive_deleted: bool = True,
 ) -> UUID | None:
     """One draft row. None when this account already has the name in this language.
 
-    Except a row whose submission to Meta failed: that one becomes the draft again, with
-    this content, and its id is returned so the caller submits it. Meta never received it,
-    so there is nothing on Meta's side to collide with; refusing the name instead left a
-    `submit_failed` template that nobody could send again (the client's create was
-    refused as a duplicate, the standard seeding counted it as already there)."""
+    Except a row whose submission to Meta failed, or one deleted or archived there: that one
+    becomes the draft again, with this content, and its id is returned so the caller submits
+    it. Nothing on Meta's side holds the name, and refusing it left a template that nobody
+    could send again. `revive_deleted` is False where no person asked for it: what the owner
+    deleted on purpose stays deleted."""
     row = (
         await session.execute(
             text(
@@ -299,8 +317,10 @@ async def insert_template(
                 "ON CONFLICT (account_id, name, language) DO UPDATE SET "
                 "category = EXCLUDED.category, body = EXCLUDED.body, "
                 "variables = EXCLUDED.variables, status = 'draft', rejection_code = NULL, "
-                "updated_at = now() WHERE whatsapp_templates.status = 'submit_failed' "
-                "RETURNING id"
+                "meta_status = NULL, meta_template_id = NULL, decided_at = NULL, "
+                "category_changed_to = NULL, updated_at = now() "
+                "WHERE whatsapp_templates.status = 'submit_failed' "
+                "OR (:revive AND whatsapp_templates.status = 'deleted') RETURNING id"
             ),
             {
                 "id": uuid7(),
@@ -313,6 +333,7 @@ async def insert_template(
                 "vars": graph.dumps(variables),
                 "origin": origin,
                 "purpose": purpose,
+                "revive": revive_deleted,
             },
         )
     ).first()
@@ -343,6 +364,14 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
             examples=examples,
         )
     except graph.GraphError as exc:
+        if exc.meta_subcode == graph.TEMPLATE_EXISTS_SUBCODE:
+            held = await _held_by_meta(
+                waba_id=waba_id, token=token, name=str(row[0]), language=str(row[1]), ours=row[3]
+            )
+            if held is not None:
+                return await _adopt(
+                    session, template_id=template_id, tenant_id=UUID(str(row[5])), held=held
+                )
         if exc.token_dead:
             await token_health.mark_token_invalid(
                 session, account_id=UUID(str(row[6])), cause=exc.step
@@ -355,11 +384,65 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
             {"id": template_id, "code": f"meta_{exc.meta_code}" if exc.meta_code else exc.code},
         )
         return "submit_failed"
+    return await _with_meta(
+        session,
+        template_id=template_id,
+        tenant_id=UUID(str(row[5])),
+        meta_id=meta_id,
+        meta_status=meta_status,
+    )
+
+
+async def _held_by_meta(
+    *, waba_id: str, token: str, name: str, language: str, ours: str
+) -> graph.HeldTemplate | None:
+    """The template Meta already holds under this name, when it can stand for ours: a business
+    that connects again finds last time's templates still on its account, and Meta refuses to
+    create them twice. One whose blanks differ would be sent with the wrong values in them, so
+    it is left as a refusal."""
+    try:
+        held = await graph.find_template(waba_id=waba_id, token=token, name=name, language=language)
+    except graph.GraphError:
+        return None
+    if held is None or held.body is None or blanks(held.body) != blanks(ours):
+        return None
+    return held
+
+
+async def _adopt(
+    session: AsyncSession, *, template_id: UUID, tenant_id: UUID, held: graph.HeldTemplate
+) -> str:
+    # Meta's words are what will be sent, so they are what we show.
+    await session.execute(
+        text("UPDATE whatsapp_templates SET body = :b WHERE id = :id"),
+        {"id": template_id, "b": held.body},
+    )
+    return await _with_meta(
+        session,
+        template_id=template_id,
+        tenant_id=tenant_id,
+        meta_id=held.template_id,
+        meta_status=held.status,
+    )
+
+
+async def _with_meta(
+    session: AsyncSession,
+    *,
+    template_id: UUID,
+    tenant_id: UUID,
+    meta_id: str | None,
+    meta_status: str | None,
+) -> str:
+    """Record that Meta holds the template, and watch for its verdict when there is none yet."""
     status = map_meta_status(meta_status) or "pending"
     await session.execute(
         text(
-            "UPDATE whatsapp_templates SET status = :status, meta_status = :meta, "
-            "meta_template_id = :mid, submitted_at = now(), rejection_code = NULL, "
+            "UPDATE whatsapp_templates SET status = CAST(:status AS text), "
+            "meta_status = :meta, meta_template_id = :mid, submitted_at = now(), "
+            "rejection_code = NULL, "
+            # A verdict already given with the answer; the next one is later than it.
+            "decided_at = CASE WHEN CAST(:status AS text) = 'pending' THEN NULL ELSE now() END, "
             "updated_at = now() WHERE id = :id"
         ),
         {"id": template_id, "status": status, "meta": meta_status, "mid": meta_id},
@@ -370,7 +453,7 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
         await enqueue_outbox(
             session,
             job=TEMPLATE_CHECK_JOB,
-            payload={"tenant_id": str(row[5]), "template_id": str(template_id), "check": 0},
+            payload={"tenant_id": str(tenant_id), "template_id": str(template_id), "check": 0},
         )
     return status
 
@@ -386,14 +469,37 @@ def standard_for(caps: Capabilities) -> tuple[StandardTemplate, ...]:
     )
 
 
-def standard_languages(tenant_id: UUID | None = None) -> tuple[str, ...]:
-    """The Meta codes this business's standard templates are submitted in: each language it
-    may use (`client_template_languages`) that every standard template has wording for, and
-    plain English always. A language the platform starts offering joins once its lines are in
-    `spoken_lines.json`; none is listed here."""
-    written = set.intersection(*(set(t.bodies) for t in STANDARD))
-    offered = [code for code in client_template_languages(tenant_id) if code in written]
+def languages_for(template: StandardTemplate, tenant_id: UUID | None = None) -> tuple[str, ...]:
+    """The Meta codes one standard template is submitted in for this business: each language it
+    may use (`client_template_languages`) that THIS template has wording for, and plain English
+    always. Per template, so one still without a language's wording does not take that language
+    away from the others; it joins once its line is in `spoken_lines.json`."""
+    offered = [code for code in client_template_languages(tenant_id) if code in template.bodies]
     return tuple(dict.fromkeys([*offered, FALLBACK_LANGUAGE]))
+
+
+async def standard_missing(session: AsyncSession, *, tenant_id: UUID, account_id: UUID) -> bool:
+    """Whether the account lacks a standard template this business now gets: one added, or
+    given another language, after the account was connected."""
+    held = await _held_standard(session, account_id=account_id)
+    return any(
+        not held & {(template.name, language), (template.purpose, language)}
+        for template in standard_for(await capabilities_for(session, tenant_id))
+        for language in languages_for(template, tenant_id)
+    )
+
+
+async def _held_standard(session: AsyncSession, *, account_id: UUID) -> set[tuple[str, str]]:
+    """(name, language) and (purpose, language) of every template the account has had. By
+    purpose too, because one sent again after a deletion has a new name."""
+    rows = await session.execute(
+        text(
+            "SELECT name, language, CASE WHEN origin = 'whyb' THEN purpose END "
+            "FROM whatsapp_templates WHERE account_id = :a"
+        ),
+        {"a": account_id},
+    )
+    return {(str(key), str(r[1])) for r in rows for key in (r[0], r[2]) if key is not None}
 
 
 def _clean(value: object) -> str | None:
@@ -412,12 +518,18 @@ def _examples(
     )
 
 
-async def seed_standard(
-    session: AsyncSession, *, tenant_id: UUID, account_id: UUID, waba_id: str, token: str
-) -> dict[str, int]:
-    """Store and submit every standard template this business needs and does not have."""
-    counts = {"submitted": 0, "failed": 0, "already": 0}
-    business_name, phone = (
+def _variables(template: StandardTemplate, examples: tuple[str, ...]) -> list[dict[str, str]]:
+    return [
+        {"label": label, "example": example}
+        for label, example in zip(template.variables, examples, strict=True)
+    ]
+
+
+async def _own_details(
+    session: AsyncSession, *, tenant_id: UUID, account_id: UUID
+) -> tuple[str | None, str | None]:
+    """The business's name and its WhatsApp number, for the examples Meta reviews."""
+    row = (
         await session.execute(
             text(
                 "SELECT o.name, a.display_phone_number FROM organizations o "
@@ -426,10 +538,35 @@ async def seed_standard(
             {"tid": tenant_id, "aid": account_id},
         )
     ).one()
-    languages = standard_languages(tenant_id)
+    return _clean(row[0]), _clean(row[1])
+
+
+async def _unsent_names(session: AsyncSession, *, account_id: UUID) -> set[tuple[str, str]]:
+    rows = await session.execute(
+        text(
+            "SELECT name, language FROM whatsapp_templates "
+            "WHERE account_id = :a AND status = 'submit_failed'"
+        ),
+        {"a": account_id},
+    )
+    return {(str(r[0]), str(r[1])) for r in rows}
+
+
+async def seed_standard(
+    session: AsyncSession, *, tenant_id: UUID, account_id: UUID, waba_id: str, token: str
+) -> dict[str, int]:
+    """Store and submit every standard template this business needs and has never had. One the
+    owner deleted at Meta is not sent again (`send_standard_again` is for that)."""
+    counts = {"submitted": 0, "failed": 0, "already": 0}
+    business_name, phone = await _own_details(session, tenant_id=tenant_id, account_id=account_id)
+    unsent = await _unsent_names(session, account_id=account_id)
+    held = await _held_standard(session, account_id=account_id)
     for template in standard_for(await capabilities_for(session, tenant_id)):
-        examples = _examples(template, _clean(business_name), _clean(phone))
-        for language in languages:
+        examples = _examples(template, business_name, phone)
+        for language in languages_for(template, tenant_id):
+            if (template.purpose, language) in held and (template.name, language) not in unsent:
+                counts["already"] += 1
+                continue
             new_id = await insert_template(
                 session,
                 tenant_id=tenant_id,
@@ -438,12 +575,10 @@ async def seed_standard(
                 language=language,
                 category="UTILITY",
                 body=template.bodies[language],
-                variables=[
-                    {"label": label, "example": example}
-                    for label, example in zip(template.variables, examples, strict=True)
-                ],
+                variables=_variables(template, examples),
                 origin="whyb",
                 purpose=template.purpose,
+                revive_deleted=False,
             )
             if new_id is None:
                 counts["already"] += 1
@@ -461,6 +596,87 @@ async def seed_standard(
     return counts
 
 
+#: A standard template in one of these states goes to Meta again when its owner asks.
+SENT_AGAIN: Final = frozenset({"submit_failed", "deleted", "disabled"})
+
+
+def _next_name(name: str, taken: set[str]) -> str:
+    """`whyb_missed_call`, `whyb_missed_call_2`, `whyb_missed_call_3`: the first one free."""
+    numbered = re.fullmatch(r"(.+)_(\d+)", name)
+    base, count = (numbered[1], int(numbered[2])) if numbered else (name, 1)
+    while (candidate := f"{base}_{count + 1}") in taken:
+        count += 1
+    return candidate
+
+
+async def send_standard_again(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    account_id: UUID,
+    waba_id: str,
+    token: str,
+    template: StandardTemplate,
+) -> None:
+    """The owner asked for one standard message back, in every language it is missing in.
+
+    One Meta has held before goes under a new name: "If you delete an approved template, you
+    cannot create a new template with the same name for 30 days", and a disabled one "cannot be
+    deleted" and keeps its name (templates/template-management, read 20 Dec 2026). One that
+    never reached Meta keeps its name, unless Meta itself refuses it."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT id, name, language, status FROM whatsapp_templates WHERE account_id = :a "
+                "AND origin = 'whyb' AND purpose = :p ORDER BY language FOR UPDATE"
+            ),
+            {"a": account_id, "p": template.purpose},
+        )
+    ).all()
+    taken = {
+        str(r[0])
+        for r in await session.execute(
+            text("SELECT name FROM whatsapp_templates WHERE account_id = :a"), {"a": account_id}
+        )
+    }
+    fresh = _next_name(str(rows[0].name) if rows else template.name, taken)
+    examples = _examples(
+        template, *await _own_details(session, tenant_id=tenant_id, account_id=account_id)
+    )
+
+    async def send(row: Any, name: str) -> str | None:
+        await session.execute(
+            text(
+                "UPDATE whatsapp_templates SET name = :n, body = :b, variables = "
+                "CAST(:v AS jsonb), status = 'draft', rejection_code = NULL, meta_status = NULL, "
+                "meta_template_id = NULL, decided_at = NULL, category_changed_to = NULL, "
+                "updated_at = now() WHERE id = :id"
+            ),
+            {
+                "id": row.id,
+                "n": name,
+                "b": template.bodies[str(row.language)],
+                "v": graph.dumps(_variables(template, examples)),
+            },
+        )
+        await submit(session, template_id=row.id, waba_id=waba_id, token=token)
+        code = (
+            await session.execute(
+                text("SELECT rejection_code FROM whatsapp_templates WHERE id = :id"),
+                {"id": row.id},
+            )
+        ).scalar_one()
+        return None if code is None else str(code)
+
+    for row in rows:
+        if row.status not in SENT_AGAIN or row.language not in template.bodies:
+            continue
+        if row.status != "submit_failed" or ((await send(row, str(row.name))) or "").startswith(
+            "meta_"
+        ):
+            await send(row, fresh)
+
+
 @dataclass(frozen=True, slots=True)
 class StatusUpdate:
     meta_template_id: str | None
@@ -469,12 +685,16 @@ class StatusUpdate:
     event: str
     reason: str | None
     new_category: str | None = None
+    #: When Meta decided (a webhook's own time); None for an answer read from Meta just now.
+    at: datetime | None = None
 
 
 async def apply_status_update(
     session: AsyncSession, *, account_id: UUID, update: StatusUpdate
 ) -> str | None:
-    """Record Meta's verdict on one template. Returns our new status, or None if unknown."""
+    """Record Meta's verdict on one template. Returns our status, or None for a template we
+    do not hold. A verdict older than the one recorded changes nothing: Meta's webhooks "can be
+    delayed or arrive out of order" (webhooks/overview.md, read 19 Dec 2026)."""
     ours = map_meta_status(update.event)
     params: dict[str, Any] = {
         "aid": account_id,
@@ -485,8 +705,18 @@ async def apply_status_update(
         "status": ours,
         "reason": (update.reason or "")[:128] or None,
         "cat": (update.new_category or "")[:32] or None,
-        "at": datetime.now(UTC),
+        "at": update.at or datetime.now(UTC),
     }
+    # `decided_at` is kept to the microsecond and a webhook's time is whole seconds, so a
+    # verdict of the same second is the newer one.
+    newer = (
+        "(CAST(:status AS text) IS NULL OR decided_at IS NULL "
+        "OR date_trunc('second', decided_at) <= CAST(:at AS timestamptz))"
+    )
+    mine = (
+        "account_id = :aid AND ((CAST(:mid AS text) IS NOT NULL "
+        "AND meta_template_id = CAST(:mid AS text)) OR (name = :name AND language = :lang))"
+    )
     result = await session.execute(
         text(
             "UPDATE whatsapp_templates SET "
@@ -501,14 +731,16 @@ async def apply_status_update(
             "ELSE CAST(:cat AS text) END, "
             "decided_at = CASE WHEN CAST(:status AS text) IS NULL THEN decided_at "
             "ELSE CAST(:at AS timestamptz) END, "
-            "updated_at = now() "
-            "WHERE account_id = :aid AND ((CAST(:mid AS text) IS NOT NULL "
-            "AND meta_template_id = CAST(:mid AS text)) "
-            "OR (name = :name AND language = :lang)) RETURNING status"
+            f"updated_at = now() WHERE {mine} AND {newer} RETURNING status"
         ),
         params,
     )
     row = result.first()
+    if row is None:
+        held = {key: params[key] for key in ("aid", "mid", "name", "lang")}
+        row = (
+            await session.execute(text(f"SELECT status FROM whatsapp_templates WHERE {mine}"), held)
+        ).first()
     return str(row[0]) if row is not None else None
 
 
@@ -520,6 +752,9 @@ __all__ = [
     "MAX_TEMPLATES_PER_ACCOUNT",
     "MAX_VARIABLES",
     "META_STATUS",
+    "MISSED_CALL",
+    "SAVE_NUMBER",
+    "SENT_AGAIN",
     "STANDARD",
     "TEMPLATE_CHECK_JOB",
     "StandardTemplate",
@@ -529,10 +764,12 @@ __all__ = [
     "check_template",
     "client_template_languages",
     "insert_template",
+    "languages_for",
     "map_meta_status",
     "refuse_duplicate",
     "seed_standard",
+    "send_standard_again",
     "standard_for",
-    "standard_languages",
+    "standard_missing",
     "submit",
 ]

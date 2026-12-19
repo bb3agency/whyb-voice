@@ -391,11 +391,11 @@ async def test_an_in_call_send_meta_refuses_for_the_token_marks_the_account(
     refused = httpx.Response(401, json={"error": {"code": 190}})
     other = httpx.Response(400, json={"error": {"code": 131026}})
     async with tenant_session(tenant_id) as session:
-        await execution._note_refused_meta_token(
+        await execution._note_refused_by_meta(
             session, credential_id=account.credential_id, response=other
         )
         assert (await accounts.get_account(session, account.id)).token_state() == "ok"
-        await execution._note_refused_meta_token(
+        await execution._note_refused_by_meta(
             session, credential_id=account.credential_id, response=refused
         )
         assert (await accounts.get_account(session, account.id)).token_state() == "invalid"

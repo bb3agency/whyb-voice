@@ -23,6 +23,7 @@ from apps.api.actions.credentials import CredentialUnusableError, resolve_creden
 from apps.api.actions.execution import REQUEST_TIMEOUT_S, send_prepared
 from apps.api.actions.schema import PreparedRequest, WhatsAppConfig
 from apps.api.integrations.egress_guard import EgressRefusedError, egress_client
+from apps.api.whatsapp import sends
 
 #: The client's own WhatsApp connections a team alert may go through.
 PROVIDER_KINDS: Final = ("aisensy", "meta_cloud", "interakt")
@@ -116,7 +117,11 @@ async def send(
             response = await send_prepared(request, client=client)
     except (EgressRefusedError, TimeoutError, httpx.HTTPError):
         return False
-    return 200 <= response.status_code < 300
+    if 200 <= response.status_code < 300:
+        return True
+    if cred.kind == "meta_cloud":
+        await sends.note_response(session, credential_id=credential_id, response=response)
+    return False
 
 
 __all__ = ["NEEDS_LANGUAGE", "PROVIDER_KINDS", "Account", "accounts", "provider_of", "send"]

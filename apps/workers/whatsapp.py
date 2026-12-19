@@ -117,45 +117,17 @@ trade above is the thing to revisit first rather than the mechanism.
 *What the duplicate costs, bounded.* One extra template message per crash inside that
 window — never a duplicate LEAD, never a second CRM row, never a second billing event:
 `_record_attempt` writes ONE timeline entry per (lead, call, channel) and updates it in
-place, and nothing downstream counts messages. The same window and the same trade apply to
-`escalate_campaign_contact` below, where the recipient is a consumer, and there it is
-tighter for a different reason: `check_dispatch` runs before the send on EVERY attempt, so
-a re-send is re-checked against DNC, the calling window and the big red switch rather than
-replayed past them.
+place, and nothing downstream counts messages.
 
 Hard rule 6: the destination number is never logged, not even masked and not even in a
 fingerprint. `transport.py` logs an email DOMAIN because a domain is shared, low-entropy
 and not a person; a phone number has no such component, so the logs here carry ids and
 template names only.
 
----
-
-**Two messages live here, and they go to opposite ends of the business.**
-
-The hot-lead alert above goes to OUR CLIENT about their own lead. The campaign
-escalation below (`escalate_campaign_contact`, ROADMAP §3 bullet 1, FLOWS §4.5 "after
-exhaustion: WhatsApp/SMS follow-up") goes to a CONSUMER who did not answer a phone
-call — which changes which rules bite, and how hard:
-
-  * **TRAI/DLT is operative now.** This is commercial traffic to a subscriber, so the
-    escalation runs through `compliance.service.check_dispatch` — the same gate every
-    dial passes, giving it the live DNC read (hard rule 5), the calling window and the
-    big red switch. There is no messaging-specific bypass: a person who asked not to be
-    contacted, and then did not answer the phone, is the last person a follow-up may
-    reach.
-  * **Meta's opt-in is the consumer's, not the client's.** Consent to be CALLED — the
-    campaign's list provenance (SEC-COMP §3) — is not opt-in to be MESSAGED by our
-    WABA. `consent_ledger` is where that opt-in lives, under the `messaging` purpose
-    added by migration `c2f7a91b4e63`, and `apps/api/compliance/consent.py` is the one
-    place that reads or writes it. A contact nobody has opted in is still refused —
-    that is the default of the world, and it is RECORDED rather than alerted for
-    exactly that reason. What changed is that the refusal is now fixable by somebody
-    saying yes, through `POST /v1/compliance/messaging-consent`.
-
-SMS, the other half of the FLOWS §4.5 sentence, is NOT built: there is no SMS transport
-anywhere in this repo, no provider in the decision log, and `dlt_templates.kind` is a
-CHECK constrained to `'voice'` — an SMS follow-up needs its own DLT content-template
-registration under the client's PE. Building it would mean inventing all three.
+**A client's CALLERS are never messaged from here.** What a person who called a client, or whom
+a client's campaign rang, gets on WhatsApp goes from the client's own account
+(`workers/caller_messages.py`, D-1152); this transport is WHYB Voice's own number, for the
+client's owner and our team.
 """
 
 from __future__ import annotations
@@ -172,8 +144,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
-from apps.api.compliance.consent import read_messaging_consent
-from apps.api.compliance.service import check_dispatch
 from apps.api.compliance.whatsapp_optin import alert_subject
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
@@ -186,7 +156,6 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session
 from apps.api.reliability.service import enqueue_outbox_once
 from apps.api.team_alerts import service as team_alerts
-from apps.api.whatsapp.caller_locale import caller_locale
 
 log = get_logger(__name__)
 
@@ -766,9 +735,7 @@ async def enqueue_hot_lead_whatsapp(
     should not have to know that a disabled channel is a no-op: the email job asks for
     the second channel unconditionally and this decides whether there is one. Note what
     that means for the timeline — while the channel is off, nothing is queued and so
-    nothing is RECORDED, which is the deliberate difference from the campaign escalation
-    below (`enqueue_campaign_escalation`, which is not gated and records its refusal):
-    that path has no second channel, this one has email as its channel of record.
+    nothing is RECORDED: email is this alert's channel of record.
 
     Queued once per (lead, call), and that is now a UNIQUE index rather than a scan
     followed by an insert (P6.7). The key is its own — `hot-lead-whatsapp:` rather than
@@ -793,435 +760,6 @@ async def enqueue_hot_lead_whatsapp(
     )
 
 
-# --- campaign escalation: the follow-up after the dial ladder is spent --------
-#
-# ROADMAP §3 bullet 1's named gap. FLOWS §4.5 and §5: "No-answer → retry policy
-# (respecting hours) → after exhaustion: WhatsApp/SMS follow-up template". Until this
-# existed, a contact that burned its attempts went `failed` and nothing else happened —
-# no message, no record, no operator signal. A lead the client paid for went cold in
-# silence, which is the same failure the hot-lead ladder above was written to prevent.
-
-
-ESCALATION_JOB_NAME = "escalate_campaign_contact"
-
-# The discriminator INSIDE the whatsapp channel. Both messages write
-# `lead_events.type = 'notification'` with `channel = 'whatsapp'` (the type column is a
-# fixed CHECK enum and this milestone ships no migration), so without `kind` a delivered
-# hot-lead alert and an un-sent follow-up would answer for each other on the same lead.
-ESCALATION_KIND = "campaign_escalation"
-
-# The template a human must submit for approval, kept next to the code that fills it:
-#
-#     "{{1}} tried to reach you by phone and could not get through. Reply here or call
-#      back when it suits you."
-#
-# ONE variable, and it is the CLIENT's business name — Meta requires a business-initiated
-# message to identify who is contacting the recipient, and the recipient has no idea who
-# "WHYB Voice" is. Nothing about the enquiry, the call or the person crosses to a foreign
-# processor: the number is already the minimum a message needs, and everything else stays
-# behind the client's login (the same DPDP reasoning as the hot-lead template above).
-#
-# It is a module constant rather than a setting because a template name is only meaningful
-# alongside the body approved for it, and the two must not drift.
-TEMPLATE_MISSED_CALL = "whyb_missed_call_follow_up_v1"
-# The languages it is submitted in. Only the English body above exists, so every caller
-# whose language is not English gets the platform locale (`whatsapp.caller_locale`); a
-# language is added here together with its body, once Meta has approved that pair.
-TEMPLATE_MISSED_CALL_LOCALES: tuple[str, ...] = ("en",)
-
-
-@dataclass(frozen=True, slots=True)
-class _Escalation:
-    """Everything the follow-up needs, read in one round trip."""
-
-    campaign_id: UUID
-    agent_id: UUID
-    lead_id: UUID | None
-    phone_e164: str
-    status: str
-    business_name: str
-    #: The contact's last call's language (`calls.summary_language`), then the agent's.
-    call_language: str | None
-    agent_language: str | None
-
-
-async def resolve_escalation_destination(
-    session: AsyncSession, *, tenant_id: UUID, phone_e164: str
-) -> Destination:
-    """The contact themself, plus whether we can EVIDENCE their opt-in to be messaged.
-
-    The number is not in doubt — we just dialled it. The opt-in is, and it is a different
-    opt-in from every other consent this system records:
-
-      * `campaigns.consent_source` says the client may CALL this list (SEC-COMP §3). A
-        person who agreed to be phoned about their enquiry has not thereby agreed to
-        receive WhatsApp from a WABA they have never heard of; Meta's business-initiated
-        rules and DPDP's purpose limitation both read that as a separate permission.
-      * the ledger's `recording`/`callback` rows record what a CALLER agreed to DURING a
-        call, keyed to `call_id`. This person never took the call — that is the entire
-        reason we are here.
-
-    So the question is asked of the `messaging` purpose specifically, through
-    `compliance.consent.read_messaging_consent` — the one implementation of "may we
-    message this person", shared with the client-facing capture surface so the worker
-    and the console can never disagree. That function is where the latest-row-wins
-    rule, the validity window and the research behind both are written down.
-    """
-    state = await read_messaging_consent(session, tenant_id=tenant_id, raw_phone=phone_e164)
-    # `messageable`, not `status == "granted"`: an opt-in older than the validity window
-    # is a record of something that WAS true. The two differ on exactly the row a
-    # five-year-old campaign list would produce.
-    return Destination(
-        to_e164=phone_e164, opt_in_at=state.captured_at if state.messageable else None
-    )
-
-
-def _compose_escalation_variables(business_name: str) -> tuple[str, ...]:
-    """The single approved variable: who is contacting them. Our client's own trading
-    name — not the consumer's name, not the enquiry, not the agent's transcript."""
-    return (business_name,)
-
-
-async def escalate_campaign_contact(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    """The follow-up for a contact whose dial ladder is spent (FLOWS §4.5).
-
-    Its own job with its own record and its own ladder, for the same reason the hot-lead
-    WhatsApp alert is not a branch of the email job: two outcomes that can fail
-    independently must be able to retry independently.
-
-    Every non-delivery is RECORDED on the lead timeline before this function returns,
-    whatever the reason — an unconfigured provider, an opt-out, a missing opt-in, a
-    switched-off channel. "We never followed up" is a fact the client is entitled to see;
-    a follow-up that quietly evaporates is indistinguishable from one that landed.
-    """
-    tenant_id = UUID(str(payload["tenant_id"]))
-    contact_id = UUID(str(payload["contact_id"]))
-    attempt = job_try(ctx)
-    settings = get_settings()
-
-    async with tenant_session(tenant_id) as session:
-        escalation = await _load_escalation(session, contact_id=contact_id)
-        if escalation is None:
-            # The contact (or its campaign) is gone. Nothing to follow up and nowhere to
-            # record it; ids only.
-            log.warning(
-                "campaign_escalation_contact_missing", extra={"contact_id": str(contact_id)}
-            )
-            return "contact_missing"
-        if escalation.status != "failed":
-            # The reaper put this contact back on the dial ladder between the enqueue and
-            # now. Phoning beats messaging: let the ladder finish.
-            return "not_exhausted"
-        if escalation.lead_id is None:
-            # No lead means no timeline, which means no visible record — so this refuses
-            # rather than sending something it cannot account for. Reachable only when
-            # every dial was refused by the ENGINE (no call row, so the post-call
-            # pipeline never upserted a lead); a lead exists on every ordinary path.
-            alert(
-                "WORKER_TERMINAL",
-                "campaign_escalation_unrecordable",
-                detail="campaign contact exhausted with no lead to record the follow-up on",
-                tenant_id=str(tenant_id),
-                contact_id=str(contact_id),
-            )
-            return "no_lead"
-
-        if await _escalation_delivered(session, lead_id=escalation.lead_id, contact_id=contact_id):
-            return "duplicate"
-
-        if not settings.whatsapp_enabled:
-            # The channel is off until a human finishes the switch-on checklist (WABA,
-            # business verification, an approved template, a chosen BSP). Recorded, not
-            # alerted: paging someone per exhausted contact for a feature that is
-            # deliberately off trains everyone to ignore the alert.
-            result = SendResult(SendStatus.REJECTED, reason="whatsapp_disabled")
-        else:
-            result = await _send_escalation(session, tenant_id=tenant_id, escalation=escalation)
-
-        await _record_escalation_attempt(
-            session,
-            tenant_id=tenant_id,
-            lead_id=escalation.lead_id,
-            campaign_id=escalation.campaign_id,
-            contact_id=contact_id,
-            result=result,
-            attempts=attempt,
-        )
-
-    if result.delivered:
-        log.info(
-            "campaign_escalation_sent",
-            extra={"contact_id": str(contact_id), "attempts": attempt},
-        )
-        return "sent"
-
-    if result.status is SendStatus.REJECTED:
-        if _is_operational(result.reason):
-            # Config or template: only a person can close it, and every exhausted
-            # contact keeps going un-followed-up until they do.
-            alert(
-                "WORKER_TERMINAL",
-                "campaign_escalation_rejected",
-                detail=f"campaign follow-up refused: {result.reason}",
-                tenant_id=str(tenant_id),
-                contact_id=str(contact_id),
-            )
-        else:
-            # A lawful refusal — DNC, calling hours, the halt, no opt-in, channel off.
-            # The system working as designed, so it is recorded and counted, never paged.
-            log.info(
-                "campaign_escalation_refused",
-                extra={"contact_id": str(contact_id), "reason": result.reason},
-            )
-        return f"rejected {result.reason}"
-
-    if attempt < WORKER_MAX_TRIES:
-        raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
-
-    alert(
-        "WORKER_DELIVERY",
-        "campaign_escalation_exhausted",
-        detail=f"campaign follow-up undelivered after {attempt} attempt(s)",
-        tenant_id=str(tenant_id),
-        contact_id=str(contact_id),
-    )
-    return f"exhausted after {attempt}"
-
-
-# The refusals a HUMAN has to clear. Everything else — `blocked_dnc`, `blocked_dnc`'s
-# siblings from the dispatch gate, `recipient_not_opted_in`, `recipient_unreachable`,
-# `whatsapp_disabled` — is a lawful outcome, or a fact about one person, that would page
-# an operator once per contact for no possible action.
-#
-# `cloud_api_` covers the adapter's own operator errands — a missing or rejected token, a
-# sending number that was never registered. Every REJECTED reason `whatsapp_cloud.py`
-# produces under that prefix is one an operator must clear; its transient ones
-# (`cloud_api_rate_limited`, `cloud_api_unavailable`, `cloud_api_response_malformed`) are
-# TRANSPORT_FAILED and never reach this function, which is only consulted for a verdict.
-_OPERATIONAL_REFUSALS = (
-    "no_provider_configured",
-    "provider_not_implemented",
-    "template_",
-    "dev_sink_",
-    "cloud_api_",
-)
-
-
-def _is_operational(reason: str) -> bool:
-    return reason.startswith(_OPERATIONAL_REFUSALS)
-
-
-async def _send_escalation(
-    session: AsyncSession, *, tenant_id: UUID, escalation: _Escalation
-) -> SendResult:
-    """The gate, then the transport. In that order, and never the other way round.
-
-    `check_dispatch` is the ONE function every outbound path calls (hard rule 5). A
-    WhatsApp follow-up is outbound commercial contact with a subscriber, so it gets the
-    identical treatment a dial does — the live DNC read above all, which is what makes
-    an opt-out captured mid-campaign stop the message as well as the call. There is no
-    messaging-shaped copy of those rules here and no flag that skips them.
-    """
-    decision = await check_dispatch(
-        session,
-        tenant_id=tenant_id,
-        agent_id=escalation.agent_id,
-        phone_e164=escalation.phone_e164,
-        # A message is not a call, so the calling-number declaration (D-941) is not asked;
-        # every other check is the voice dial's, and the WABA opt-in is checked just below.
-        places_call=False,
-    )
-    if not decision.allowed:
-        # The RULE, never the client-facing prose and never the number: the reason lands
-        # in a jsonb payload the client can read.
-        return SendResult(SendStatus.REJECTED, reason=f"blocked_{decision.rule or 'unknown'}")
-
-    destination = await resolve_escalation_destination(
-        session, tenant_id=tenant_id, phone_e164=escalation.phone_e164
-    )
-    if destination.opt_in_at is None:
-        # Permanent by nature: the same person will be just as un-opted-in in two
-        # minutes, and we do not hand a number to a processor to find out whether we
-        # were allowed to.
-        return SendResult(SendStatus.REJECTED, reason="recipient_not_opted_in")
-
-    return await get_whatsapp_transport().send(
-        WhatsAppMessage(
-            to_e164=destination.to_e164,
-            template=TEMPLATE_MISSED_CALL,
-            locale=caller_locale(
-                TEMPLATE_MISSED_CALL_LOCALES,
-                call_language=escalation.call_language,
-                agent_language=escalation.agent_language,
-            ),
-            variables=_compose_escalation_variables(escalation.business_name),
-        )
-    )
-
-
-async def _load_escalation(session: AsyncSession, *, contact_id: UUID) -> _Escalation | None:
-    """One round trip for the contact, its campaign's agent, the client's trading name
-    and the lead to record against.
-
-    The lead is found through the contact's last CALL (`calls.lead_id`, which the
-    pipeline sets when it upserts the lead) and falls back to the lead's natural key —
-    one lead per (tenant, phone, agent) — so a contact whose last call row was retention-
-    swept still lands on the right timeline.
-    """
-    row = (
-        await session.execute(
-            text(
-                "SELECT cc.campaign_id, c.agent_id, cc.phone_e164, cc.status, o.name, "
-                "  COALESCE(cl.lead_id, (SELECT l.id FROM leads l "
-                "    WHERE l.tenant_id = cc.tenant_id AND l.phone_e164 = cc.phone_e164 "
-                "    AND l.agent_id = c.agent_id)), "
-                "  cl.summary_language, a.language_primary "
-                "FROM campaign_contacts cc "
-                "JOIN campaigns c ON c.id = cc.campaign_id "
-                "JOIN organizations o ON o.id = cc.tenant_id "
-                "LEFT JOIN agents a ON a.id = c.agent_id "
-                "LEFT JOIN calls cl ON cl.id = cc.last_call_id "
-                "WHERE cc.id = :id"
-            ),
-            {"id": contact_id},
-        )
-    ).first()
-    if row is None:
-        return None
-    return _Escalation(
-        campaign_id=UUID(str(row[0])),
-        agent_id=UUID(str(row[1])),
-        phone_e164=str(row[2]),
-        status=str(row[3]),
-        business_name=str(row[4]),
-        lead_id=UUID(str(row[5])) if row[5] is not None else None,
-        call_language=row[6],
-        agent_language=row[7],
-    )
-
-
-async def _escalation_delivered(session: AsyncSession, *, lead_id: UUID, contact_id: UUID) -> bool:
-    """Has the follow-up for this CONTACT actually reached them?
-
-    Scoped to `kind = 'campaign_escalation'` in both directions so the hot-lead alert
-    and the follow-up cannot answer for each other on the same lead. A recorded ATTEMPT
-    is not an answer — only `delivered: true` is, or the second attempt would find the
-    `delivered: false` row it wrote itself and report the person messaged.
-    """
-    row = (
-        await session.execute(
-            text(
-                "SELECT 1 FROM lead_events WHERE lead_id = :lid AND type = 'notification' "
-                "AND payload->>'channel' = :channel AND payload->>'kind' = :kind "
-                "AND payload->>'contact_id' = :contact AND payload->>'delivered' = 'true' LIMIT 1"
-            ),
-            {
-                "lid": lead_id,
-                "channel": CHANNEL,
-                "kind": ESCALATION_KIND,
-                "contact": str(contact_id),
-            },
-        )
-    ).first()
-    return row is not None
-
-
-async def _record_escalation_attempt(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    lead_id: UUID,
-    campaign_id: UUID,
-    contact_id: UUID,
-    result: SendResult,
-    attempts: int,
-) -> None:
-    """One timeline row per contact, updated in place as the ladder walks — the same
-    update-then-insert as `_record_attempt`, keyed on `contact_id` instead of `call_id`
-    so the two rows on one lead never overwrite each other.
-
-    `lead_events` is a timeline, not one of hard rule 4's append-only ledgers, so
-    flipping `delivered` to true when a retry finally lands is the honest record; a
-    follow-up that never landed stays visible as one.
-    """
-    body = _json(
-        {
-            "channel": CHANNEL,
-            "kind": ESCALATION_KIND,
-            "campaign_id": str(campaign_id),
-            "contact_id": str(contact_id),
-            "delivered": result.delivered,
-            "status": str(result.status),
-            "reason": result.reason,
-            "template": TEMPLATE_MISSED_CALL,
-            "attempts": attempts,
-        }
-    )
-    updated = await session.execute(
-        text(
-            "UPDATE lead_events SET payload = CAST(:payload AS jsonb), updated_at = now() "
-            "WHERE lead_id = :lid AND type = 'notification' "
-            "AND payload->>'channel' = :channel AND payload->>'kind' = :kind "
-            "AND payload->>'contact_id' = :contact"
-        ),
-        {
-            "payload": body,
-            "lid": lead_id,
-            "channel": CHANNEL,
-            "kind": ESCALATION_KIND,
-            "contact": str(contact_id),
-        },
-    )
-    if rowcount_of(updated) == 0:
-        await session.execute(
-            text(
-                "INSERT INTO lead_events (id, tenant_id, lead_id, type, payload, actor, "
-                "created_at, updated_at) VALUES (:id, :tid, :lid, 'notification', "
-                "CAST(:payload AS jsonb), 'system', now(), now())"
-            ),
-            {"id": uuid7(), "tid": tenant_id, "lid": lead_id, "payload": body},
-        )
-
-
-async def enqueue_campaign_escalation(
-    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID, contact_id: UUID
-) -> bool:
-    """Queue the follow-up through the OUTBOX, in the caller's transaction.
-
-    Called from `campaign_dispatch._record_failure` the moment a contact's ladder is
-    spent, so the escalation and the `failed` status share one fate: a rolled-back
-    exhaustion cannot leave a message queued to somebody we are still trying to phone.
-
-    ONCE PER CONTACT, and the outbox row is what says so. The status transition is not
-    enough on its own: `_reap_stuck_dialing` returns a stranded contact to `pending`
-    with its attempt count intact and no ceiling, so the same person can reach
-    "exhausted" more than once — and messaging them again about one enquiry is exactly
-    the behaviour that gets a WABA reported. `enqueue_outbox_once` makes that a UNIQUE
-    index on `campaign-escalation:{contact_id}`, so "once per contact" holds even without
-    a lock around the read (P6.7) — which matters here, because unlike the hot-lead path
-    this one has no `lock_call_writes` above it.
-
-    NOT gated on `whatsapp_enabled`, unlike the hot-lead alert: that alert has email as
-    its channel of record, so a disabled WhatsApp leg loses nothing. This escalation has
-    no second channel — we do not email a consumer — so the job runs and RECORDS the
-    refusal, which is how "we never followed up" stays visible instead of never
-    happening at all.
-    """
-    return (
-        await enqueue_outbox_once(
-            session,
-            job=ESCALATION_JOB_NAME,
-            payload={
-                "tenant_id": str(tenant_id),
-                "campaign_id": str(campaign_id),
-                "contact_id": str(contact_id),
-            },
-            dedupe_key=f"campaign-escalation:{contact_id}",
-        )
-        is not None
-    )
-
-
 def _json(value: Any) -> str:
     return json.dumps(value, default=str)
 
@@ -1231,14 +769,11 @@ __all__ = [
     "CLOUD_API_PROVIDER",
     "CONSOLE_PROVIDER",
     "DEV_SINK_OUTSIDE_LOCAL_REASON",
-    "ESCALATION_JOB_NAME",
-    "ESCALATION_KIND",
     "JOB_NAME",
     "NO_PHONE_ID_REASON",
     "NO_PROVIDER_REASON",
     "NO_TOKEN_REASON",
     "PROVIDER_NOT_IMPLEMENTED_REASON",
-    "TEMPLATE_MISSED_CALL",
     "ConsoleWhatsAppTransport",
     "DeliveryStatus",
     "Destination",
@@ -1247,12 +782,9 @@ __all__ = [
     "UnconfiguredWhatsAppTransport",
     "WhatsAppMessage",
     "WhatsAppTransport",
-    "enqueue_campaign_escalation",
     "enqueue_hot_lead_whatsapp",
-    "escalate_campaign_contact",
     "get_whatsapp_transport",
     "notify_hot_lead_whatsapp",
     "resolve_destination",
-    "resolve_escalation_destination",
     "whatsapp_delivery_status",
 ]

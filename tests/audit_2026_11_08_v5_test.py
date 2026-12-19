@@ -85,10 +85,10 @@ def _response(status: int, body: Any) -> httpx.Response:
 
 def test_the_message_id_is_read_from_an_accepted_send() -> None:
     body = {"messaging_product": "whatsapp", "messages": [{"id": "wamid.HBgLOTE5ODc2NTQz"}]}
-    assert swipe._message_id(_response(200, body)) == "wamid.HBgLOTE5ODc2NTQz"
-    assert swipe._message_id(_response(200, {"messages": []})) is None
-    assert swipe._message_id(_response(200, {"messages": [{"id": 7}]})) is None
-    assert swipe._message_id(httpx.Response(200, content=b"not json")) is None
+    assert swipe.sent_message_id(_response(200, body)) == "wamid.HBgLOTE5ODc2NTQz"
+    assert swipe.sent_message_id(_response(200, {"messages": []})) is None
+    assert swipe.sent_message_id(_response(200, {"messages": [{"id": 7}]})) is None
+    assert swipe.sent_message_id(httpx.Response(200, content=b"not json")) is None
 
 
 async def test_send_hands_back_the_status_and_the_id(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -98,13 +98,15 @@ async def test_send_hands_back_the_status_and_the_id(monkeypatch: pytest.MonkeyP
         return _response(200, {"messages": [{"id": "wamid.ok"}]})
 
     monkeypatch.setattr(execution, "send_prepared", _accepted)
-    assert await swipe._send(object()) == (200, "wamid.ok")
+    assert await swipe._send(object()) == (200, "wamid.ok", None)
 
     async def _refused(request: Any, *, client: httpx.AsyncClient) -> httpx.Response:
         return _response(400, {"messages": [{"id": "wamid.ignored"}]})
 
     monkeypatch.setattr(execution, "send_prepared", _refused)
-    assert await swipe._send(object()) == (400, None)
+    status, message_id, refusal = await swipe._send(object()) or (0, "", None)
+    assert (status, message_id) == (400, None)
+    assert refusal == {"messages": [{"id": "wamid.ignored"}]}
 
 
 async def _rows(tenant_id: uuid.UUID, lead_id: uuid.UUID) -> list[dict[str, Any]]:

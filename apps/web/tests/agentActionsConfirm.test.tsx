@@ -80,6 +80,7 @@ describe("removing a saved credential", () => {
       <ConnectedAccounts session={SESSION} canWrite />,
       {
         "/v1/integrations/credentials": [CREDENTIAL],
+        "/v1/me": OWNER_ME,
         ...WHATSAPP_OFF_ROUTES,
         "/v1/integrations/connections/status": {
           google_calendar: false,
@@ -118,6 +119,7 @@ describe("removing a saved credential", () => {
       <ConnectedAccounts session={SESSION} canWrite />,
       {
         "/v1/integrations/credentials": [CREDENTIAL],
+        "/v1/me": OWNER_ME,
         ...WHATSAPP_OFF_ROUTES,
         "/v1/integrations/connections/status": {
           google_calendar: false,
@@ -145,6 +147,7 @@ describe("removing a saved credential", () => {
       <ConnectedAccounts session={SESSION} canWrite />,
       {
         "/v1/integrations/credentials": [CREDENTIAL],
+        "/v1/me": OWNER_ME,
         ...WHATSAPP_OFF_ROUTES,
         "/v1/integrations/connections/status": {
           google_calendar: false,

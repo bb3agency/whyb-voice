@@ -720,7 +720,18 @@ class LeadSavedView(PKMixin, TimestampMixin, Base):
 
 class LeadEvent(PKMixin, TimestampMixin, Base):
     __tablename__ = "lead_events"
-    __table_args__ = (CheckConstraint(f"type IN {LEAD_EVENT_TYPES!r}", name="type_enum"),)
+    __table_args__ = (
+        CheckConstraint(f"type IN {LEAD_EVENT_TYPES!r}", name="type_enum"),
+        # The missed-call messages still open (`workers/caller_messages.sweep_caller_messages`).
+        Index(
+            "ix_lead_events_caller_message_open",
+            "tenant_id",
+            postgresql_where=text(
+                "type = 'notification' AND payload->>'kind' = 'campaign_escalation' "
+                "AND payload->>'status' IN ('sending', 'scheduled')"
+            ),
+        ),
+    )
 
     tenant_id: Mapped[UUID] = mapped_column(
         ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True

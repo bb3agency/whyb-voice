@@ -376,7 +376,12 @@ class Organization(PKMixin, TimestampMixin, Base):
     #: Moves on every flip of either switch, so the opening rewrite each flip queues is new
     #: work rather than a duplicate of an earlier flip's to the same state (off, on, off).
     notice_generation: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    #: Send a caller who booked one "save our number" WhatsApp (D-746). Off by default.
+    #: The two WhatsApps to the client's callers, from the client's own number (D-1152,
+    #: `whatsapp/caller_messages`): one to a person a campaign could not reach, and one asking a
+    #: caller who booked to save our number (D-746). Off by default.
+    missed_call_message_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=false()
+    )
     save_number_message_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=false()
     )

@@ -359,7 +359,7 @@ Trigger: Meta Lead Ads / website form / Sheets/Zoho webhook hits our per-client 
    transaction, refused with `carrier_lines_busy` if the outbound pool is full
    (`engine/dial_lines.py`). The agent opens with the lead's context ("you enquired about…").
 4. Speed-to-lead metric recorded (form_ts → dial_ts; target < 60s).
-5. No-answer → retry policy (respecting hours) → after exhaustion: WhatsApp/SMS follow-up
+5. No-answer → retry policy (respecting hours) → after exhaustion: a WhatsApp from the client's own number, when they switched it on (D-1152)
    template + needs_follow_up lead status.
 
 ## 5. Bulk Campaign Lifecycle

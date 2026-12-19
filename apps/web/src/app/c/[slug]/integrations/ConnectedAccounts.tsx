@@ -59,7 +59,9 @@ import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 
 import type { KeyKind } from "../agents/actions/params";
 import { useAccountSignIn } from "./useAccountSignIn";
+import { WhatsAppRow } from "./whatsapp/WhatsAppRow";
 import { WhatsAppSection } from "./whatsapp/WhatsAppSection";
+import { CallerMessagesPanel } from "@/components/whatsapp/CallerMessages";
 import { wordsFor } from "@/lib/plainWords";
 import { useScrollToHash } from "@/lib/scrollToHash";
 
@@ -88,6 +90,7 @@ const SIGN_IN: { kind: OAuthKind; label: string; what: string; why?: string | st
   { kind: "hubspot", label: "HubSpot", what: "Find callers and save them as contacts.", why: CRM_WHY },
 ];
 const SIGN_IN_KINDS: readonly string[] = SIGN_IN.map((s) => s.kind);
+const WHATSAPP_KINDS: readonly string[] = ["aisensy", "interakt", "meta_cloud"];
 
 const KEY_KINDS: { kind: KeyKind; label: string; hint: string }[] = [
   { kind: "aisensy", label: "AiSensy API key", hint: "AiSensy → Manage → API key." },
@@ -121,7 +124,7 @@ export function ConnectedAccounts({
 }) {
   const creds = useCredentials(session);
   const status = useConnectionsStatus(session);
-  // A campaign's "Connect WhatsApp" names the section below this list.
+  // "Connect WhatsApp" on a campaign and in this list names the section below.
   useScrollToHash(!creds.isLoading && !status.isLoading);
   const { signIn, connect, complete, error: signInError, statusFor } = useAccountSignIn(session);
   const remove = useDeleteCredential(session);
@@ -370,6 +373,7 @@ export function ConnectedAccounts({
                   </li>
                 );
               })}
+              <WhatsAppRow session={session} providerKeys={keys.filter((c) => WHATSAPP_KINDS.includes(c.kind))} />
             </ul>
           )}
           {signInError ? <ProblemNotice error={signInError} /> : null}
@@ -399,6 +403,9 @@ export function ConnectedAccounts({
             requestAnimationFrame(() => keysRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
           }}
         />
+      </div>
+      <div id="caller-messages" className="scroll-mt-5">
+        <CallerMessagesPanel session={session} />
       </div>
 
       {probe.isError || (remove.error && pendingDelete === null) ? (

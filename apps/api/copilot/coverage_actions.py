@@ -12,10 +12,11 @@ Each calls the service function its own button's route calls, under the same per
 * `knowledge_refresh` — approve a waiting upload, or read a PDF or page again,
   `POST /v1/kb/uploads/{id}/confirm` and `/read`.
 * `connection_disconnect` — `DELETE /v1/integrations/credentials/{id}`.
-* `account_switch_set` — six owner switches: staff may curate knowledge
+* `account_switch_set` — seven owner switches: staff may curate knowledge
   (`PUT /v1/kb/staff-curation`), opt-in required before dialling
-  (`PUT /v1/compliance/call-consent/policy`), the save-our-number WhatsApp
-  (`PUT /v1/forwarding/save-number`, which demands its emailed code here as on the screen),
+  (`PUT /v1/compliance/call-consent/policy`), the two WhatsApps to callers
+  (`PUT /v1/whatsapp/caller-messages/{message}`, which demands its emailed code here as on the
+  screen),
   the owner's daily summary (`PUT /v1/notifications/daily-summary`, D-944), and the AI
   and recording notices every call opens with (`PATCH /v1/organization/call-notices`,
   D-1021).
@@ -57,6 +58,7 @@ from apps.api.copilot.sanitize import strip_invisible
 from apps.api.copilot.tools import ReadTool, ToolContext
 from apps.api.core.errors import ProblemError
 from apps.api.kb.proposals import CURATE_PERMISSION
+from apps.api.whatsapp.caller_messages import CallerMessage
 from apps.workers.redaction import redact
 
 
@@ -763,6 +765,7 @@ Switch = Literal[
     "staff_knowledge",
     "opt_in_before_calling",
     "save_number_whatsapp",
+    "missed_call_whatsapp",
     "daily_summary",
     "ai_notice",
     "recording_notice",
@@ -785,8 +788,16 @@ _SWITCH_WORDS: Final[dict[str, tuple[str, str, str, str]]] = {
     "save_number_whatsapp": (
         "Ask callers who book to save your number",
         "on the Phone numbers screen",
-        "Callers who book, and opted in to messages, get one WhatsApp naming your number.",
+        "Callers who book, and opted in to messages, get one WhatsApp from your own number. "
+        "Meta charges your card.",
         "Callers who book are not sent the save-our-number WhatsApp.",
+    ),
+    "missed_call_whatsapp": (
+        "Message people a campaign could not reach",
+        "on Integrations, WhatsApp",
+        "Someone who missed every try, and opted in to messages, gets one WhatsApp from your "
+        "own number. Meta charges your card.",
+        "People a campaign could not reach are not messaged.",
     ),
     "daily_summary": (
         "Daily summary for the owner",
@@ -816,11 +827,18 @@ _NOTICE_FIELD: Final[dict[str, str]] = {
 }
 
 
+#: The two WhatsApps to callers (`whatsapp/caller_messages`), by this tool's names for them.
+_CALLER_MESSAGE: Final[dict[str, CallerMessage]] = {
+    "save_number_whatsapp": "save_number",
+    "missed_call_whatsapp": "missed_call",
+}
+
 #: The audit action each switch's own route writes, so the log reads the same either way.
 _SWITCH_AUDIT: Final[dict[str, str]] = {
     "staff_knowledge": "organization.staff_kb_curation_set",
     "opt_in_before_calling": "organization.outbound_consent_policy_set",
-    "save_number_whatsapp": "forwarding.save_number_switched",
+    "save_number_whatsapp": "whatsapp.caller_message_switched",
+    "missed_call_whatsapp": "whatsapp.caller_message_switched",
     "daily_summary": "organization.daily_summary_set",
 }
 
@@ -850,12 +868,12 @@ async def _read_switch(session: AsyncSession, switch: str) -> bool:
         from apps.api.notifications.daily_summary import read_switch as read_summary
 
         return await read_summary(session)
-    from apps.api.forwarding.save_number import read_switch as read_save
+    from apps.api.whatsapp.caller_messages import read_switch as read_message
 
-    return await read_save(session)
+    return await read_message(session, _CALLER_MESSAGE[switch])
 
 
-async def _write_switch(session: AsyncSession, switch: str, on: bool) -> bool:
+async def _write_switch(session: AsyncSession, switch: str, on: bool, *, tenant_id: UUID) -> bool:
     if switch == "staff_knowledge":
         from apps.api.kb.curation import write_switch
 
@@ -868,9 +886,9 @@ async def _write_switch(session: AsyncSession, switch: str, on: bool) -> bool:
         from apps.api.notifications.daily_summary import write_switch as write_summary
 
         return await write_summary(session, enabled=on)
-    from apps.api.forwarding.save_number import write_switch as write_save
+    from apps.api.whatsapp.caller_messages import write_switch as write_message
 
-    return await write_save(session, enabled=on)
+    return await write_message(session, _CALLER_MESSAGE[switch], tenant_id=tenant_id, enabled=on)
 
 
 async def _plan_switch(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
@@ -896,7 +914,7 @@ async def _execute_switch(
     parsed = parse_args(_SwitchArgs, args)
     if parsed.switch in _NOTICE_FIELD:
         return await _execute_notice(actor, parsed)
-    changed = await _write_switch(session, parsed.switch, parsed.on)
+    changed = await _write_switch(session, parsed.switch, parsed.on, tenant_id=actor.tenant_id)
     return Executed(
         applied=changed,
         detail=("Switched " + ("on." if parsed.on else "off."))
@@ -936,21 +954,20 @@ async def _execute_notice(actor: ToolActor, parsed: _SwitchArgs) -> Executed:
     )
 
 
-def _save_number_code(args: Mapping[str, Any]) -> str | None:
-    """`forwarding/routes.put_save_number` demands `save_number_message:<org>` from its
-    button; the other two switches' routes ask for no code."""
-    from apps.api.forwarding.routes import SAVE_NUMBER_ACTION
+def _caller_message_code(args: Mapping[str, Any]) -> str | None:
+    """`whatsapp/caller_message_routes.switch_caller_message` demands its action from its
+    button; the other switches' routes ask for no code."""
+    from apps.api.whatsapp.caller_message_routes import SWITCH_ACTION
 
-    if args.get("switch") != "save_number_whatsapp":
-        return None
-    return f"{SAVE_NUMBER_ACTION}:{{org}}"
+    message = _CALLER_MESSAGE.get(str(args.get("switch")))
+    return None if message is None else f"{SWITCH_ACTION[message]}:{{org}}"
 
 
 ACCOUNT_SWITCH_SET: Final = ActionTool(
     name="account_switch_set",
     tier="confirm",
     undo=None,
-    action_code=_save_number_code,
+    action_code=_caller_message_code,
     permission="org:manage",
     object_type="organization",
     audit_action="organization.switch_set",
@@ -965,6 +982,7 @@ ACCOUNT_SWITCH_SET: Final = ActionTool(
                     "staff_knowledge",
                     "opt_in_before_calling",
                     "save_number_whatsapp",
+                    "missed_call_whatsapp",
                     "daily_summary",
                     "ai_notice",
                     "recording_notice",

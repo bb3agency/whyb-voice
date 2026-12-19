@@ -44,7 +44,7 @@ from apps.api.reliability.service import (
     mark_inbox_enqueued,
     mark_inbox_failed,
 )
-from apps.api.whatsapp.webhooks import MAX_EVENTS_PER_DELIVERY, extract_events
+from apps.api.whatsapp.webhooks import MAX_EVENTS_PER_DELIVERY, WabaEvent, extract_events
 
 log = get_logger(__name__)
 
@@ -60,8 +60,18 @@ ACTIVITY_BUCKET_S: Final = 60
 MAX_HOOK_BODY_BYTES: Final = 3 * 1024 * 1024
 HOOK: Final[Literal["whatsapp"]] = "whatsapp"
 #: The event kinds coalesced that way: a change we do not act on, and a delivered or read
-#: status, which only moves "last delivered".
+#: status, which only moves "last delivered" and "last billed".
 BUCKETED_KINDS: Final = frozenset({"activity", "delivered"})
+
+
+def _bucket_job_id(event: WabaEvent, bucket: int) -> str:
+    """One job a minute for each account, number and kind. A billed message keeps its own
+    second: it is what clears a payment problem, and one swallowed by an earlier one of the
+    same minute would leave the problem on the owner's screen until the next message."""
+    number = event.detail.get("number_id", "")
+    if event.detail.get("counted") and event.at is not None and event.at.isdigit():
+        return f"wa-{event.kind}:{event.waba_id}:{number}:billed:{event.at[:12]}"
+    return f"wa-{event.kind}:{event.waba_id}:{number}:{bucket}"
 
 
 class WhatsAppHookAckOut(BaseModel):
@@ -167,7 +177,7 @@ async def whatsapp_events(request: Request) -> WhatsAppHookAckOut:
                 await enqueue(
                     INGEST_JOB,
                     {"event": event.payload()},
-                    job_id=f"wa-{event.kind}:{event.waba_id}:{bucket}",
+                    job_id=_bucket_job_id(event, bucket),
                 )
                 accepted += 1
                 continue

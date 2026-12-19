@@ -13,10 +13,14 @@ module does the rest server to server:
 4. register the number with a fresh 6-digit two-step verification PIN, shown to the owner
    ONCE and never stored (Meta has no API to turn two-step verification off, so the owner
    needs it to ever move the number; two-step-verification.md, read 15 Oct 2026). A number
-   on the WhatsApp Business app (coexistence) is already registered and skips this;
+   Meta already calls `CONNECTED`, or one on the WhatsApp Business app (coexistence), is
+   registered and skips this; one that has a PIN already (it was connected before) is given the
+   new PIN first;
 5. read the number's display name, quality rating and messaging limit;
 6. queue WHYB Voice's standard templates (`templates.seed_standard`, an outbox job);
-7. read Meta's own word on the token's expiry (`token_health.record_token_info`).
+7. read Meta's own word on the token's expiry (`token_health.record_token_info`);
+8. put the business details the owner typed before Meta's window opened on the number's
+   profile (`profile.apply_pending`). A refusal here leaves the account connected.
 
 RECONNECT is the same signup on a WABA this client already has live: the new token is
 re-sealed into the SAME credential (`credentials.rotate_credential`), so every action that
@@ -63,7 +67,8 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
-from apps.api.whatsapp import graph, token_health
+from apps.api.whatsapp import graph, profile, sends, token_health
+from apps.api.whatsapp.webhooks import ACCOUNT_STOPPING
 
 log = get_logger(__name__)
 
@@ -94,6 +99,9 @@ FINISH_EVENTS: Final[dict[str, str]] = {
     "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING": "business_app",
     "FINISH_GRANT_ONLY_API_ACCESS": "grant_access",
 }
+
+#: The number `status` that can send, so is registered (`graph`).
+NUMBER_CONNECTED: Final = "CONNECTED"
 
 Choice = Literal["new", "business_app", "grant_access"]
 
@@ -214,6 +222,8 @@ class ConnectIn:
     waba_id: str
     phone_number_id: str | None
     business_id: str | None
+    #: What the owner typed on our screen before Meta's window opened.
+    details: profile.ProfileDraft | None = None
 
 
 @dataclass(slots=True)
@@ -267,8 +277,9 @@ async def _record_account(
             await session.execute(
                 text(
                     "INSERT INTO whatsapp_accounts (id, tenant_id, credential_id, waba_id, "
-                    "phone_number_id, business_id, onboarding, status, created_at, updated_at) "
-                    "VALUES (:id, :tid, :cid, :waba, :pnid, :bid, :onb, 'connecting', now(), now())"
+                    "phone_number_id, business_id, onboarding, status, signed_in_at, created_at, "
+                    "updated_at) VALUES (:id, :tid, :cid, :waba, :pnid, :bid, :onb, 'connecting', "
+                    "now(), now(), now())"
                 ),
                 {
                     "id": account_id,
@@ -288,6 +299,39 @@ async def _record_account(
             "This WhatsApp account is already connected to WHYB Voice.",
         ) from exc
     return account_id
+
+
+async def _register(*, phone_number_id: str, token: str) -> str:
+    """Register the number and return its PIN. A number that already has a PIN is refused with
+    any other (133005), and nobody here ever knew the old one, so ours is set first. Tried in
+    this order because a number without a PIN is the usual one and Meta counts registrations
+    (10 in 72 hours)."""
+    pin = new_pin()
+    try:
+        await graph.register_number(phone_number_id=phone_number_id, token=token, pin=pin)
+    except graph.GraphError as exc:
+        if exc.meta_code != graph.PIN_MISMATCH_CODE:
+            raise
+        await graph.set_pin(phone_number_id=phone_number_id, token=token, pin=pin)
+        await graph.register_number(phone_number_id=phone_number_id, token=token, pin=pin)
+    return pin
+
+
+async def set_new_pin(
+    session: AsyncSession, *, account_id: UUID, number_id: str, token: str
+) -> str:
+    """Give a connected number a new two-step PIN and return it, to be shown once: the one from
+    connecting is lost when its answer never reached the owner. Never logged and never kept."""
+    pin = new_pin()
+    await graph.set_pin(phone_number_id=number_id, token=token, pin=pin)
+    await _pin_set(session, account_id=account_id)
+    return pin
+
+
+async def _pin_set(session: AsyncSession, *, account_id: UUID) -> None:
+    await session.execute(
+        text("UPDATE whatsapp_accounts SET pin_set_at = now() WHERE id = :id"), {"id": account_id}
+    )
 
 
 async def run_setup_steps(
@@ -330,23 +374,26 @@ async def run_setup_steps(
                 ),
                 {"id": account_id, "p": phone_number_id},
             )
-        if onboarding == "business_app" or registered:
-            outcome.steps["registered"] = True
-        else:
-            pin = new_pin()
-            await graph.register_number(phone_number_id=phone_number_id, token=token, pin=pin)
+        info = await graph.phone_info(phone_number_id=phone_number_id, token=token)
+        if onboarding != "business_app" and not registered:
+            if info.status != NUMBER_CONNECTED:
+                outcome.pin = await _register(phone_number_id=phone_number_id, token=token)
+                await _pin_set(session, account_id=account_id)
             await session.execute(
                 text("UPDATE whatsapp_accounts SET registered = true WHERE id = :id"),
                 {"id": account_id},
             )
-            outcome.pin = pin
-            outcome.steps["registered"] = True
-        info = await graph.phone_info(phone_number_id=phone_number_id, token=token)
+            if outcome.pin is not None:
+                info = await graph.phone_info(phone_number_id=phone_number_id, token=token)
+        outcome.steps["registered"] = True
         await session.execute(
             text(
                 "UPDATE whatsapp_accounts SET display_phone_number = :dpn, verified_name = :vn, "
                 "quality_rating = :qr, name_status = :ns, messaging_limit = :ml, "
-                "status = 'connected', setup_error = NULL, "
+                # Set up is not the same as allowed: an account Meta has stopped stays so until
+                # Meta says otherwise.
+                "status = CASE WHEN account_alert = ANY(:stopped) THEN 'needs_attention' "
+                "ELSE 'connected' END, setup_error = NULL, "
                 "connected_at = COALESCE(connected_at, now()), updated_at = now() WHERE id = :id"
             ),
             {
@@ -356,8 +403,10 @@ async def run_setup_steps(
                 "qr": info.quality_rating,
                 "ns": info.name_status,
                 "ml": info.messaging_limit,
+                "stopped": sorted(ACCOUNT_STOPPING),
             },
         )
+        await sends.record_health(session, account_id=account_id, info=info)
         outcome.steps["number"] = True
     except graph.GraphError as exc:
         outcome.status = "needs_attention"
@@ -444,6 +493,8 @@ async def connect(
             onboarding=onboarding,
         )
         registered = subscribed = False
+    if payload.details is not None:
+        await profile.keep_pending(session, account_id=account_id, draft=payload.details)
     outcome = await run_setup_steps(
         session,
         account_id=account_id,
@@ -457,6 +508,7 @@ async def connect(
     await _read_token_expiry(session, tenant_id=tenant_id, account_id=account_id, token=token)
     if outcome.status == "connected":
         await queue_templates(session, account_id=account_id, tenant_id=tenant_id)
+        await profile.apply_pending(session, account_id=account_id, token=token)
     if existing is None:
         await _warn_if_near_limit(session)
     outcome.reconnected = existing is not None
@@ -470,7 +522,6 @@ class _LiveAccount:
     phone_number_id: str | None
     onboarding: str
     registered: bool
-    subscribed: bool
 
 
 async def _live_account(session: AsyncSession, *, waba_id: str) -> _LiveAccount | None:
@@ -478,8 +529,8 @@ async def _live_account(session: AsyncSession, *, waba_id: str) -> _LiveAccount 
     row = (
         await session.execute(
             text(
-                "SELECT id, credential_id, phone_number_id, onboarding, registered, "
-                "webhooks_subscribed FROM whatsapp_accounts "
+                "SELECT id, credential_id, phone_number_id, onboarding, registered "
+                "FROM whatsapp_accounts "
                 "WHERE waba_id = :w AND status <> 'disconnected' FOR UPDATE"
             ),
             {"w": waba_id},
@@ -493,7 +544,6 @@ async def _live_account(session: AsyncSession, *, waba_id: str) -> _LiveAccount 
         phone_number_id=row[2],
         onboarding=str(row[3]),
         registered=bool(row[4]),
-        subscribed=bool(row[5]),
     )
 
 
@@ -508,7 +558,9 @@ async def _reseal(
     """A Reconnect: the new token into the account's own credential, the refusal cleared.
 
     Returns what `run_setup_steps` needs. A different number picked in Meta's window is
-    registered afresh; the same one (or none named) keeps its registration.
+    registered afresh; the same one (or none named) keeps its registration. The events are
+    always subscribed again: an owner who removed our app and came back took the subscription
+    away with it, and asking twice is harmless.
     """
     number = phone_number_id or existing.phone_number_id
     same_number = number == existing.phone_number_id
@@ -542,7 +594,8 @@ async def _reseal(
         text(
             "UPDATE whatsapp_accounts SET credential_id = :c, phone_number_id = :p, "
             "token_invalid_at = NULL, status = 'connecting', setup_error = NULL, "
-            "updated_at = now() WHERE id = :id"
+            "webhooks_subscribed = false, signed_in_at = now(), "
+            "account_alert = NULL, account_alert_at = NULL, updated_at = now() WHERE id = :id"
         ),
         {"id": existing.id, "c": credential_id, "p": number},
     )
@@ -558,7 +611,7 @@ async def _reseal(
     return (
         existing.id,
         existing.registered and same_number,
-        existing.subscribed,
+        False,
         existing.onboarding,
         number,
     )
@@ -640,6 +693,7 @@ __all__ = [
     "onboardings_this_week",
     "queue_templates",
     "run_setup_steps",
+    "set_new_pin",
     "signup_setup",
     "signup_unavailable",
     "start",

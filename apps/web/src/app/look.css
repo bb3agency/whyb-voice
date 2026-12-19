@@ -9,7 +9,7 @@
  * Ratios are WCAG 2.x. White / canvas / well are `--surface` / `--app` / `--surface-muted`;
  * `tests/lookTokens.test.ts` recomputes every pair.
  *
- * The sizes and colours stand aside for `.dark`, which nobody sees (D-471) and the browser gate
+ * The type sizes and colours stand aside for `.dark`, which nobody sees (D-471) and the browser gate
  * still checks: it has no WHYB half, and light grounds under its own text failed every page.
  */
 :root:has([data-look="whyb"]):not(.dark) {
@@ -80,17 +80,6 @@
   --agent-7: #856300;
   --agent-8: #7a2e5d;
 
-  /*
-   * SPACING, decided once. A panel keeps `--panel-x` at its sides and `--panel-y` above and below;
-   * panels stand `--panel-gap` apart, in a column or side by side. Everything that can sit in a panel
-   * (a table, a list, a figure row, an empty state) starts on its heading's edge.
-   */
-  --panel-x: 1rem;
-  --panel-y: 1rem;
-  --panel-gap: 1.25rem;
-  --cell-x: 0.75rem;
-  --figure-min: 8rem;
-
   --card-radius: 12px;
   --radius-md: 8px;
   --button-weight: 600;
@@ -111,8 +100,22 @@
   --ledger-margin: transparent;
 }
 
+/* Not under `:not(.dark)`: spacing is not a colour, and without it a dark panel has no padding. */
+:root:has([data-look="whyb"]) {
+  /*
+   * SPACING, decided once. A panel keeps `--panel-x` at its sides and `--panel-y` above and below;
+   * panels stand `--panel-gap` apart, in a column or side by side. Everything that can sit in a panel
+   * (a table, a list, a figure row, an empty state) starts on its heading's edge.
+   */
+  --panel-x: 1rem;
+  --panel-y: 1rem;
+  --panel-gap: 1.25rem;
+  --cell-x: 0.75rem;
+  --figure-min: 8rem;
+}
+
 @media (min-width: 40rem) {
-  :root:has([data-look="whyb"]):not(.dark) {
+  :root:has([data-look="whyb"]) {
     --panel-x: 1.25rem;
     --panel-y: 1.125rem;
     --figure-min: 9.5rem;

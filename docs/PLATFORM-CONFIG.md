@@ -251,16 +251,14 @@ minutes and one voice are in; clients having been told is not asked, so only our
 that agreed belong there (D-1141). `koyal_test_tenant_ids`, `koyal_voices_enabled`,
 `koyal_disclosed`, `koyal_connection_limit` (50) and `koyal_connections_spare` (5) are the same five
 for Plivo's Koyal voices (D-1151).
-D-746 adds three console-managed settings, all applying live. Under Calling limits, Free-trial
+D-746 adds two console-managed settings, both applying live. Under Calling limits, Free-trial
 test calls: `forwarding_test_second_number` (optional, +91 form) is the second number
 a forwarding test rings a client's published number from, so two calls reach it at once; it must
 be held in our own account on the engine in use (D-1098), recorded against no client and differ
 from `trial_caller_number` (OPERATIONS §2 gate F-5; unset, a test places one call and reports
 concurrency untested); `forwarding_test_daily_cap` (default 3, 1..20) is how many forwarding
-tests one client may run per IST day. Under Notifications, WhatsApp: `whatsapp_message_inr`
-(optional, 0..10 rupees) is what one WhatsApp from WHYB Voice's own account costs us, attested
-from Meta's rate card, and prices the absorbed `whatsapp_msg` row of each save-our-number
-message (unset, the row is written unpriced; gate F-8).
+tests one client may run per IST day. Its third, `whatsapp_message_inr`, is gone with D-1152: the
+message it priced goes from the client's own WhatsApp, on the client's card.
 D-703 adds, all live: `self_serve_trial_days` (default 7, D-853) and `self_serve_trial_free_minutes`
 (default 15, D-853), the trial EVERY new account starts with, signed up or invited by an operator
 (D-853; console label "Free trial days / minutes for a new account"; the `self_serve_` names are

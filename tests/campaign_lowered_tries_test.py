@@ -16,7 +16,7 @@ import pytest
 from apps.api.campaigns import controls
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import campaign_dispatch
-from apps.workers.whatsapp import ESCALATION_JOB_NAME
+from apps.workers.caller_messages import ESCALATION_JOB_NAME
 from sqlalchemy import text
 from tests.campaign_escalation_test import _campaign, _tenant
 from tests.campaign_escalation_test import (

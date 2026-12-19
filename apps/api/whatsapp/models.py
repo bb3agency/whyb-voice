@@ -119,6 +119,27 @@ class WhatsAppAccount(PKMixin, TimestampMixin, Base):
     token_checked_at: Mapped[datetime | None] = mapped_column()
     #: When Meta refused the token. Set, only a new signup (Reconnect) brings it back.
     token_invalid_at: Mapped[datetime | None] = mapped_column()
+    #: The details the owner typed before Meta's window opened (`profile.ProfileFields`), kept
+    #: until Meta's business profile takes them. The business's own facts, never a caller's.
+    profile_pending: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    #: Our code for why the last try to save them failed, or NULL.
+    profile_error: Mapped[str | None] = mapped_column(String(64))
+    #: Meta's reason code for a declined display name (`NAME_FORMAT_UNACCEPTABLE`, …).
+    name_rejection: Mapped[str | None] = mapped_column(String(48))
+    #: When Meta approved or declined the display name, from its webhook.
+    name_decided_at: Mapped[datetime | None] = mapped_column()
+    #: When the owner last went through Meta's window for this account (a Reconnect moves it).
+    signed_in_at: Mapped[datetime | None] = mapped_column()
+    #: The last message Meta counted as billable: the only proof that paying works (`sends`).
+    last_charged_at: Mapped[datetime | None] = mapped_column()
+    #: The last time Meta refused a message over payment (error 131042).
+    payment_error_at: Mapped[datetime | None] = mapped_column()
+    #: Meta's error code while its `health_status` says the number cannot send, or NULL.
+    send_block_code: Mapped[str | None] = mapped_column(String(16))
+    #: When Meta said so. A message delivered after it clears the code.
+    send_block_at: Mapped[datetime | None] = mapped_column()
+    #: When we last set the number's two-step PIN. The PIN itself is never kept.
+    pin_set_at: Mapped[datetime | None] = mapped_column()
     connected_at: Mapped[datetime | None] = mapped_column()
     disconnected_at: Mapped[datetime | None] = mapped_column()
 
@@ -165,12 +186,38 @@ class WhatsAppTemplate(PKMixin, TimestampMixin, Base):
     decided_at: Mapped[datetime | None] = mapped_column()
 
 
+class CallerMessageProvider(PKMixin, TimestampMixin, Base):
+    """One of the two messages to callers as its owner set it up at the company whose key they
+    pasted (`caller_messages`, D-1152). Goes with the key."""
+
+    __tablename__ = "caller_message_providers"
+    __table_args__ = (
+        CheckConstraint(_in("message", ("missed_call", "save_number")), name="message_enum"),
+        CheckConstraint(_digits("phone_number_id", nullable=True), name="phone_number_id_digits"),
+        UniqueConstraint("tenant_id", "message"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    message: Mapped[str] = mapped_column(String(16), nullable=False)
+    credential_id: Mapped[UUID] = mapped_column(
+        ForeignKey("integration_credentials.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: AiSensy: the Live API campaign's name. Interakt: the template's code name. Meta: its name.
+    template: Mapped[str] = mapped_column(String(512), nullable=False)
+    language: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: A pasted Meta token names no number of its own.
+    phone_number_id: Mapped[str | None] = mapped_column(String(64))
+
+
 __all__ = [
     "ACCOUNT_STATUSES",
     "ONBOARDINGS",
     "TEMPLATE_CATEGORIES",
     "TEMPLATE_ORIGINS",
     "TEMPLATE_STATUSES",
+    "CallerMessageProvider",
     "WhatsAppAccount",
     "WhatsAppTemplate",
 ]

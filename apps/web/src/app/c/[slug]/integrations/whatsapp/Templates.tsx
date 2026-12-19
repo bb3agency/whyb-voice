@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The connected WhatsApp account's message templates: WHYB Voice's four standard ones in
- * Telugu, Hindi and English, and the owner's own (D-784).
+ * The connected WhatsApp account's message templates: WHYB Voice's standard ones, each in the
+ * languages it is written in, and the owner's own (D-784).
  *
  * Every in-call WhatsApp is a template, and Meta reviews each one before it can be sent, in
  * "up to 24 hours". The list says each template's state in words; the form checks Meta's
@@ -47,6 +47,24 @@ import {
   type WhatsAppTemplate,
 } from "@/lib/api/whatsapp";
 
+/** One message in the languages it was written in. */
+type MessageGroup = { key: string; templates: WhatsAppTemplate[] };
+
+function grouped(templates: readonly WhatsAppTemplate[]): MessageGroup[] {
+  const groups = new Map<string, MessageGroup>();
+  for (const t of templates) {
+    // One of ours sent again after a deletion has a new name in that language only.
+    const key = t.origin === "whyb" && t.purpose ? t.purpose : `${t.origin}:${t.name}`;
+    const group = groups.get(key);
+    if (group) group.templates.push(t);
+    else groups.set(key, { key, templates: [t] });
+  }
+  return [...groups.values()];
+}
+
+/** The states the owner has to act on, so they are never folded away. */
+const NEEDS_OWNER = new Set(["rejected", "paused", "disabled", "submit_failed"]);
+
 function titleOf(t: WhatsAppTemplate): string {
   return lookup(PURPOSE_LABELS, t.purpose) ?? t.name.replaceAll("_", " ");
 }
@@ -80,7 +98,6 @@ export function Templates({
 }) {
   const templates = useWhatsAppTemplates(session);
   const [adding, setAdding] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
   const finish = useFinishWhatsApp(session);
   const finishFeedback = useActionFeedback(finish, { errorDisplay: "inline" });
   // Standard templates that never reached Meta are re-submitted together by the account's
@@ -145,72 +162,149 @@ export function Templates({
         </p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
-          {templates.data
-            .filter((t) => t.account_id === account.id)
-            .map((t) => {
-            const state = templateState(t.status);
-            const expanded = open === t.id;
-            return (
-              <li key={t.id} className="py-3">
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                  <div className="min-w-0">
-                    <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">{titleOf(t)}</p>
-                    <p className="text-meta text-ink-muted">
-                      {templateLanguageLabel(t.language)} ·{" "}
-                      {t.category === "UTILITY" ? "About something they asked for" : "Marketing"}
-                      {t.origin === "whyb" ? " · Written by WHYB Voice" : ""}
-                    </p>
-                  </div>
-                  <span className="flex items-center gap-4">
-                    <StatusPill tone={state.tone}>{state.text}</StatusPill>
-                    <button
-                      type="button"
-                      className={TEXT_ACTION}
-                      aria-expanded={expanded}
-                      onClick={() => setOpen(expanded ? null : t.id)}
-                    >
-                      {expanded ? "Hide" : "Read"}
-                    </button>
-                  </span>
-                </div>
-                {(t.status === "rejected" || t.status === "paused" || t.status === "disabled") && (
-                  <p className={`mt-1 text-meta ${t.status === "paused" ? "text-ink" : "text-danger"}`}>
-                    {rejectionReason(t.rejection_code)}
-                  </p>
-                )}
-                {t.category_changed_to && (
-                  <p className="mt-1 text-meta text-ink-muted">
-                    Meta now counts this as {t.category_changed_to.toLowerCase()}.{" "}
-                    <Why inline>
-                      Meta decides each template&rsquo;s type from its words and charges by type.
-                      You can ask Meta to look again in WhatsApp Manager.
-                    </Why>
-                  </p>
-                )}
-                {t.status === "submit_failed" && !sentBySetup(t) && (
-                  <SendAgain session={session} template={t} canWrite={canWrite && account.status === "connected"} />
-                )}
-                {expanded && (
-                  <div className="mt-2 space-y-1">
-                    <p className="max-w-prose whitespace-pre-wrap rounded-md bg-ink/[0.04] px-3 py-2 text-body text-ink">
-                      {fillTemplate(
-                        t.body,
-                        t.variables.map((v) => v.example),
-                      )}
-                    </p>
-                    {t.variables.length > 0 && (
-                      <p className="text-meta text-ink-muted">
-                        Blanks: {t.variables.map((v, i) => `${i + 1} ${v.label}`).join(" · ")}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
+          {grouped(templates.data.filter((t) => t.account_id === account.id)).map((group) => (
+            <MessageRow
+              key={group.key}
+              session={session}
+              group={group}
+              canWrite={canWrite && account.status === "connected"}
+              sentBySetup={sentBySetup}
+            />
+          ))}
         </ul>
       )}
     </Section>
+  );
+}
+
+/**
+ * One message: its name, its languages and one state for them all. Opened, each language has its
+ * own state and its words. A language Meta refused, paused or never got shows without opening.
+ */
+function MessageRow({
+  session,
+  group,
+  canWrite,
+  sentBySetup,
+}: {
+  session: Session;
+  group: MessageGroup;
+  canWrite: boolean;
+  sentBySetup: (t: WhatsAppTemplate) => boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const [first] = group.templates;
+  const approved = group.templates.filter((t) => t.status === "approved").length;
+  const same = group.templates.every((t) => t.status === first.status);
+  const shown = open ? group.templates : group.templates.filter((t) => NEEDS_OWNER.has(t.status) || t.category_changed_to);
+  const state = templateState(first.status);
+  return (
+    <li className="py-3">
+      <div className="flex items-center justify-between gap-x-4">
+        <div className="min-w-0">
+          <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">{titleOf(first)}</p>
+          <p className="text-meta text-ink-muted">
+            {group.templates.map((t) => templateLanguageLabel(t.language)).join(", ")}
+          </p>
+        </div>
+        <span className="flex shrink-0 items-center gap-4">
+          {same ? (
+            <StatusPill tone={state.tone}>{state.text}</StatusPill>
+          ) : (
+            <StatusPill tone="neutral">{`${approved} of ${group.templates.length} approved`}</StatusPill>
+          )}
+          <button
+            type="button"
+            className={TEXT_ACTION}
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-label={`${open ? "Hide" : "Read"} ${titleOf(first)}`}
+            onClick={() => setOpen((was) => !was)}
+          >
+            {open ? "Hide" : "Read"}
+          </button>
+        </span>
+      </div>
+      <ul id={listId} className="space-y-3">
+        {shown.map((t) => (
+          <LanguageRow
+            key={t.id}
+            session={session}
+            template={t}
+            // With one language the message's own row has already said its state.
+            named={group.templates.length > 1}
+            open={open}
+            canWrite={canWrite}
+            sentBySetup={sentBySetup(t)}
+          />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+function LanguageRow({
+  session,
+  template: t,
+  named,
+  open,
+  canWrite,
+  sentBySetup,
+}: {
+  session: Session;
+  template: WhatsAppTemplate;
+  named: boolean;
+  open: boolean;
+  canWrite: boolean;
+  sentBySetup: boolean;
+}) {
+  const state = templateState(t.status);
+  return (
+    <li className="mt-2">
+      {named && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink">
+          {templateLanguageLabel(t.language)}
+          <StatusPill tone={state.tone}>{state.text}</StatusPill>
+        </p>
+      )}
+      {(t.status === "rejected" || t.status === "paused" || t.status === "disabled") && (
+        <p className={`mt-1 text-meta ${t.status === "paused" ? "text-ink" : "text-danger"}`}>
+          {rejectionReason(t.rejection_code)}
+        </p>
+      )}
+      {t.category_changed_to && (
+        <p className="mt-1 text-meta text-ink-muted">
+          Meta now counts this as {t.category_changed_to.toLowerCase()}.{" "}
+          <Why inline>
+            Meta decides each template&rsquo;s type from its words and charges by type. You can ask
+            Meta to look again in WhatsApp Manager.
+          </Why>
+        </p>
+      )}
+      {t.status === "submit_failed" && !sentBySetup && (
+        <SendAgain session={session} template={t} canWrite={canWrite} />
+      )}
+      {open && (
+        <div className="mt-2 space-y-1">
+          <p className="max-w-prose whitespace-pre-wrap rounded-md bg-ink/[0.04] px-3 py-2 text-body text-ink">
+            {fillTemplate(
+              t.body,
+              t.variables.map((v) => v.example),
+            )}
+          </p>
+          {t.variables.length > 0 && (
+            <p className="text-meta text-ink-muted">
+              Blanks: {t.variables.map((v, i) => `${i + 1} ${v.label}`).join(", ")}
+            </p>
+          )}
+          <p className="text-meta text-ink-muted">
+            {t.category === "UTILITY" ? "About something they asked for." : "Marketing."}
+            {t.origin === "whyb" ? " Written by WHYB Voice." : ""}
+          </p>
+        </div>
+      )}
+    </li>
   );
 }
 

@@ -218,6 +218,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "webhook_deliveries": "integrations",
     "whatsapp_accounts": "integrations",
     "whatsapp_templates": "integrations",
+    "caller_message_providers": "integrations",
     # the assistant
     "copilot_actions": "assistant",
     "copilot_jobs": "assistant",

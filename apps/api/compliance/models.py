@@ -30,7 +30,7 @@ CONSENT_PURPOSES = ("recording", "callback", "marketing", "messaging")
 # The purpose that governs business-initiated MESSAGING (migration c2f7a91b4e63).
 # Named once, here, because three layers switch on the same string — the CHECK
 # constraint, `compliance/consent.py`'s reads and writes, and the WhatsApp campaign
-# escalation in `workers/whatsapp.py`. It was previously a private constant in the
+# escalation in `workers/caller_messages.py`. It was previously a private constant in the
 # worker; a literal that must match a database constraint belongs beside the column.
 MESSAGING_PURPOSE = "messaging"
 # The purpose that governs whether we may TELEPHONE this person. Named here for

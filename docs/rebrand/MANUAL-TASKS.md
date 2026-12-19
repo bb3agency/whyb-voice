@@ -135,7 +135,7 @@ until E3.
       not approved. Approval can take up to a day. Claude gives you the wording of each.
       1. Submit these to Meta under the new names and wait for Approved: `whyb_hot_lead_v1`,
          `whyb_alarm_page_v1`, `whyb_line_notice_v1`, `whyb_line_restored_v1`,
-         `whyb_daily_summary_v1`, `whyb_missed_call_follow_up_v1`, `whyb_save_our_number_v1`,
+         `whyb_daily_summary_v1`
          and, if they were ever approved under the old name, `whyb_account_closed_v1` and
          `whyb_campaign_changed_v1`.
       2. The first five have a setting in the admin console (Ops > Config): "Hot-lead template

@@ -4,8 +4,10 @@
   webhooks.py`) to the client it belongs to: a template's review verdict, an account or
   number event, a failed delivery. The WABA names the client through
   `whatsapp_waba_session`, then everything runs under that client's `tenant_session`.
-* `seed_whatsapp_templates` submits WHYB Voice's standard templates to a newly connected
-  account (enqueued through the outbox by `api/whatsapp/signup.queue_templates`).
+* `seed_whatsapp_templates` submits WHYB Voice's standard templates to a connected account
+  (enqueued through the outbox by `api/whatsapp/signup.queue_templates`);
+  `queue_missing_whatsapp_templates` finds, every hour, the accounts connected before a
+  standard template or one of its languages was added.
 
 Alarms an operator acts on: a rejected or paused template, an account Meta restricted or a
 partner removal, a number whose quality dropped, and repeated delivery failures.
@@ -23,6 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
+from apps.api.campaigns.engine_numbers import live_tenants
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -30,54 +33,44 @@ from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session, whatsapp_waba_session
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
-from apps.api.whatsapp import accounts, graph, templates, token_health
-from apps.api.whatsapp.webhooks import WabaEvent, event_from_payload
+from apps.api.whatsapp import accounts, graph, sends, signup, templates, token_health
+from apps.api.whatsapp.webhooks import (
+    ACCOUNT_RESTORED,
+    ACCOUNT_STOPPING,
+    NAME_DECISIONS,
+    TOKEN_GONE,
+    WabaEvent,
+    event_from_payload,
+)
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
 
-#: Account-level codes (`webhooks._account_code`) that mean sending is stopped or at risk.
-#: `DISABLED_UPDATE` and `ACCOUNT_RESTRICTION` stand for a delivery that named no ban state
-#: or restriction, read the cautious way.
-ACCOUNT_STOPPING: Final = frozenset(
-    {
-        "PARTNER_REMOVED",
-        "PARTNER_APP_UNINSTALLED",
-        "DISABLED_UPDATE",
-        "DISABLE",
-        "SCHEDULE_FOR_DISABLE",
-        "ACCOUNT_VIOLATION",
-        "ACCOUNT_RESTRICTION",
-        "RESTRICTED_BIZ_INITIATED_MESSAGING",
-        "RESTRICTED_CUSTOMER_INITIATED_MESSAGING",
-        "ACCOUNT_DELETED",
-        "ACCOUNT_OFFBOARDED",
-        "BUSINESS_VERIFICATION_REJECTED",
-        "ACCOUNT_REVIEW_REJECTED",
-    }
-)
-#: The client took our app's access away in Meta Business settings: the token is dead.
-TOKEN_GONE: Final = frozenset({"PARTNER_REMOVED", "PARTNER_APP_UNINSTALLED"})
-#: Meta lifted what stopped the account. It returns to `connected` unless a set-up step or
-#: the token still needs the owner.
-ACCOUNT_RESTORED: Final = frozenset({"REINSTATE", "ACCOUNT_RECONNECTED", "ACCOUNT_REVIEW_APPROVED"})
 #: Number quality events that lower what the number may send.
 QUALITY_DROPS: Final = frozenset({"FLAGGED", "DOWNGRADE"})
 #: Seconds before each retry of an event that failed to apply.
 _RETRY_AFTER_S: Final = (30.0, 120.0)
+#: A failure Meta reported before the send that it is about was committed, and the seconds before
+#: each look for it again. One still unmatched at the last is no message we keep: an action's, or
+#: one sent outside WHYB Voice.
+UNMATCHED: Final = "send_failure_unmatched"
+_MATCH_AGAIN_S: Final = (3.0, 15.0)
 
 
-async def _resolve(waba_id: str) -> tuple[UUID, UUID] | None:
+async def _resolve(waba_id: str) -> tuple[UUID, UUID, datetime | None] | None:
+    """The one client that has this account live, the account, and when its owner last signed in
+    with Meta. A second client cannot have it live (`ux_whatsapp_accounts_live_waba`)."""
     async with whatsapp_waba_session(waba_id) as session:
         row = (
             await session.execute(
                 text(
-                    "SELECT id, tenant_id FROM whatsapp_accounts WHERE waba_id = :w "
+                    "SELECT id, tenant_id, signed_in_at FROM whatsapp_accounts WHERE waba_id = :w "
                     "AND status <> 'disconnected' ORDER BY created_at DESC LIMIT 1"
                 ),
                 {"w": waba_id},
             )
         ).first()
-    return (UUID(str(row[0])), UUID(str(row[1]))) if row is not None else None
+    return (UUID(str(row[0])), UUID(str(row[1])), row[2]) if row is not None else None
 
 
 async def _close_inbox(inbox_id: str | None) -> None:
@@ -126,7 +119,8 @@ async def _refresh_number(session: AsyncSession, *, tenant_id: UUID, account_id:
             "UPDATE whatsapp_accounts SET "
             "quality_rating = COALESCE(CAST(:qr AS text), quality_rating), "
             "messaging_limit = COALESCE(CAST(:ml AS text), messaging_limit), "
-            "name_status = COALESCE(CAST(:ns AS text), name_status), updated_at = now() "
+            "name_status = COALESCE(CAST(:ns AS text), name_status), "
+            "verified_name = COALESCE(CAST(:vn AS text), verified_name), updated_at = now() "
             "WHERE id = :id"
         ),
         {
@@ -134,17 +128,60 @@ async def _refresh_number(session: AsyncSession, *, tenant_id: UUID, account_id:
             "qr": info.quality_rating,
             "ml": info.messaging_limit,
             "ns": info.name_status,
+            "vn": info.verified_name,
         },
+    )
+    await sends.record_health(session, account_id=account_id, info=info)
+
+
+def _said_at(event: WabaEvent) -> datetime | None:
+    """When Meta says it happened: seconds since 1970."""
+    if event.at is not None and event.at.isdigit() and len(event.at) <= 10:
+        return datetime.fromtimestamp(int(event.at), UTC)
+    return None
+
+
+def _before_this_connection(event: WabaEvent, signed_in_at: datetime | None) -> bool:
+    """Meta repeats a delivery for up to 7 days, so a report can arrive after the account it
+    was about was disconnected and connected again, by this client or another. The removal that
+    ended the last connection must not end this one. Compared in whole seconds, which is all
+    Meta's times hold."""
+    said = _said_at(event)
+    return (
+        said is not None and signed_in_at is not None and said < signed_in_at.replace(microsecond=0)
     )
 
 
-async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
+def _about_another_number(event: WabaEvent, account: accounts.Account) -> bool:
+    """The client's account may hold numbers we do not send from; Meta reports on them all."""
+    number_id, shown = event.detail.get("number_id"), event.detail.get("number")
+    if number_id and account.phone_number_id:
+        return number_id != account.phone_number_id
+    if shown and account.display_phone_number:
+        return shown != "".join(c for c in account.display_phone_number if c.isdigit())
+    return False
+
+
+def _about_another_app(event: WabaEvent) -> bool:
+    """A client may remove some other provider's app from the account they share with us."""
+    removed, ours = event.detail.get("partner_app_id"), get_settings().meta_app_id
+    return event.code in TOKEN_GONE and bool(removed and ours) and removed != ours
+
+
+async def _apply(
+    account_id: UUID, tenant_id: UUID, event: WabaEvent, *, last_try: bool = True
+) -> str:
     ids = {"tenant_id": str(tenant_id), "account_id": str(account_id), "kind": event.kind}
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE whatsapp_accounts SET last_event_at = now() WHERE id = :id"),
             {"id": account_id},
         )
+        at = _said_at(event) or datetime.now(UTC)
+        if event.kind in ("delivered", "reply", "send_failed", "phone_name") and (
+            _about_another_number(event, await accounts.get_account(session, account_id))
+        ):
+            return "another_number"
         if event.kind in ("template_status", "template_category"):
             update = templates.StatusUpdate(
                 meta_template_id=event.detail.get("template_id"),
@@ -153,6 +190,7 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
                 event=(event.code or "") if event.kind == "template_status" else "",
                 reason=event.detail.get("reason"),
                 new_category=event.code if event.kind == "template_category" else None,
+                at=at,
             )
             status = await templates.apply_status_update(
                 session, account_id=account_id, update=update
@@ -166,6 +204,8 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
             if (event.code or "").upper() == "RED":
                 alert("WORKER_DELIVERY", "whatsapp_template_quality_low", **ids)
             return "quality_recorded"
+        if event.kind == "account" and _about_another_app(event):
+            return "another_app"
         if event.kind == "account":
             code = (event.code or event.change)[:64]
             stopping = code.upper() in ACCOUNT_STOPPING
@@ -178,13 +218,24 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
                     "account_alert = CASE WHEN :stop OR :back OR status <> 'needs_attention' "
                     "THEN CAST(:code AS text) ELSE account_alert END, "
                     "account_alert_at = CASE WHEN :stop OR :back OR status <> 'needs_attention' "
-                    "THEN now() ELSE account_alert_at END, "
+                    "THEN CAST(:at AS timestamptz) ELSE account_alert_at END, "
                     "status = CASE WHEN :stop THEN 'needs_attention' "
                     "WHEN :back AND status = 'needs_attention' AND setup_error IS NULL "
                     "AND token_invalid_at IS NULL THEN 'connected' ELSE status END "
-                    "WHERE id = :id AND status <> 'disconnected'"
+                    "WHERE id = :id AND status <> 'disconnected' "
+                    # An older word arriving late does not replace a newer one, except that a
+                    # removal stands whatever came after it.
+                    "AND (:gone OR account_alert_at IS NULL "
+                    "OR account_alert_at <= CAST(:at AS timestamptz))"
                 ),
-                {"id": account_id, "code": code, "stop": stopping, "back": restored},
+                {
+                    "id": account_id,
+                    "code": code,
+                    "stop": stopping,
+                    "back": restored,
+                    "at": at,
+                    "gone": code.upper() in TOKEN_GONE,
+                },
             )
             if code.upper() in TOKEN_GONE:
                 await token_health.mark_token_invalid(session, account_id=account_id, cause=code)
@@ -194,7 +245,18 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
         if event.kind == "security":
             # A new two-step PIN is how a number is moved to another WhatsApp account. The
             # client may have done it themselves, so it is put in front of an operator, no more.
-            if event.code != "PIN_RESET_REQUEST":
+            # Our own change (`signup.set_new_pin`) is reported to us too.
+            ours = (
+                await session.execute(
+                    text(
+                        "SELECT pin_set_at BETWEEN CAST(:at AS timestamptz) - interval '10 "
+                        "minutes' AND CAST(:at AS timestamptz) + interval '10 minutes' "
+                        "FROM whatsapp_accounts WHERE id = :id"
+                    ),
+                    {"id": account_id, "at": at},
+                )
+            ).scalar_one()
+            if event.code != "PIN_RESET_REQUEST" and not ours:
                 alert(
                     "WORKER_DELIVERY",
                     "whatsapp_number_pin_changed",
@@ -216,8 +278,19 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
             return "quality_recorded"
         if event.kind == "delivered":
             await session.execute(
-                text("UPDATE whatsapp_accounts SET last_delivered_at = now() WHERE id = :id"),
-                {"id": account_id},
+                text(
+                    "UPDATE whatsapp_accounts SET "
+                    "last_delivered_at = GREATEST(last_delivered_at, CAST(:at AS timestamptz)), "
+                    "last_charged_at = CASE WHEN :counted "
+                    "THEN GREATEST(last_charged_at, CAST(:at AS timestamptz)) "
+                    "ELSE last_charged_at END, "
+                    # A message that got through is later news than "this number cannot send".
+                    "send_block_code = CASE WHEN send_block_at >= CAST(:at AS timestamptz) "
+                    "THEN send_block_code END, "
+                    "send_block_at = CASE WHEN send_block_at >= CAST(:at AS timestamptz) "
+                    "THEN send_block_at END WHERE id = :id"
+                ),
+                {"id": account_id, "at": at, "counted": event.detail.get("counted") == "yes"},
             )
             return "delivery_recorded"
         if event.kind == "reply":
@@ -227,26 +300,44 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
             stopped = await stop_for_reply(session, phone_e164=sender) if sender else 0
             return f"reply_stopped_{stopped}"
         if event.kind == "phone_name":
-            await session.execute(
-                text("UPDATE whatsapp_accounts SET name_status = :ns WHERE id = :id"),
-                {"id": account_id, "ns": (event.code or "")[:32] or None},
-            )
+            decision = NAME_DECISIONS.get((event.code or "").upper())
+            if decision is not None:
+                decided = decision in ("APPROVED", "DECLINED")
+                await session.execute(
+                    text(
+                        "UPDATE whatsapp_accounts SET name_status = CAST(:ns AS text), "
+                        "name_rejection = CASE WHEN CAST(:ns AS text) = 'DECLINED' "
+                        "THEN CAST(:why AS text) END, "
+                        "name_decided_at = CASE WHEN :decided THEN CAST(:at AS timestamptz) "
+                        "ELSE name_decided_at END WHERE id = :id AND "
+                        "(name_decided_at IS NULL OR name_decided_at <= CAST(:at AS timestamptz))"
+                    ),
+                    {
+                        "id": account_id,
+                        "ns": decision,
+                        "why": event.detail.get("reason"),
+                        "decided": decided,
+                        "at": at,
+                    },
+                )
+            # The webhook names no shown name, and a decision on a NEW name leaves the one in use
+            # as it was, so the number itself has the last word.
+            await _refresh_number(session, tenant_id=tenant_id, account_id=account_id)
             return "name_recorded"
         if event.kind == "send_failed":
-            await session.execute(
-                text(
-                    "UPDATE whatsapp_accounts SET last_send_error = :code, "
-                    "last_send_error_at = now() WHERE id = :id"
-                ),
-                {"id": account_id, "code": (event.code or "unknown")[:64]},
-            )
+            await sends.record_failure(session, account_id=account_id, code=event.code, at=at)
             ref = event.detail.get("message_ref")
             if ref:
                 # A message sent to a lead said "sent" when Meta took it; the owner reads
                 # the lead's timeline, not our alert, so the failure goes there too.
                 from apps.api.crm.swipe import record_whatsapp_not_delivered
+                from apps.api.whatsapp.caller_messages import record_not_delivered
 
-                await record_whatsapp_not_delivered(session, ref=ref, meta_code=event.code)
+                found = await record_whatsapp_not_delivered(
+                    session, ref=ref, meta_code=event.code
+                ) or await record_not_delivered(session, ref=ref, meta_code=event.code)
+                if not found and not last_try:
+                    return UNMATCHED
             alert(
                 "WORKER_DELIVERY",
                 "whatsapp_message_not_delivered",
@@ -271,8 +362,13 @@ async def ingest_whatsapp_event(ctx: dict[str, Any], payload: dict[str, Any]) ->
             # A WABA no client has live with us (disconnected, or never ours). Nothing to do.
             log.info("whatsapp_event_unclaimed", extra={"kind": event.kind})
             outcome = "unclaimed"
+        elif _before_this_connection(event, resolved[2]):
+            log.info("whatsapp_event_before_connection", extra={"kind": event.kind})
+            outcome = "before_connection"
         else:
-            outcome = await _apply(resolved[0], resolved[1], event)
+            outcome = await _apply(
+                resolved[0], resolved[1], event, last_try=attempt >= WORKER_MAX_TRIES
+            )
     except Exception as exc:
         # The webhook already answered Meta 200, so Meta will not redeliver: this job's
         # retries are the only ones, and arq treats a plain raise as terminal, hence
@@ -292,6 +388,13 @@ async def ingest_whatsapp_event(ctx: dict[str, Any], payload: dict[str, Any]) ->
             kind=event.kind,
         )
         return "abandoned"
+    if outcome == "template_unknown" and attempt < WORKER_MAX_TRIES:
+        # Meta can decide on a template before the transaction that submitted it has
+        # committed, and its verdict comes only once. One still unknown at the last try is a
+        # template the client made in WhatsApp Manager, which we do not list.
+        raise Retry(defer=ladder_delay_s(_RETRY_AFTER_S, attempt))
+    if outcome == UNMATCHED:
+        raise Retry(defer=ladder_delay_s(_MATCH_AGAIN_S, attempt))
     await _close_inbox(inbox_id)
     return outcome
 
@@ -505,11 +608,63 @@ async def seed_whatsapp_templates(ctx: dict[str, Any], payload: dict[str, Any]) 
     return "seeded"
 
 
+#: The hourly walk's minute: one no other fleet-wide walk uses.
+MISSING_TEMPLATES_MINUTE: Final = 59
+
+
+async def _queue_missing(tenant_id: UUID) -> bool:
+    from apps.api.crm.swipe import connected_account
+
+    async with tenant_session(tenant_id) as session:
+        account = await connected_account(session)
+        if account is None or account.templates_seeded_at is None:
+            # Not connected, or its first submission is still owed and shown on its screen.
+            return False
+        if account.send_block_code is not None:
+            # Nothing tells us when Meta lifts it, and nothing is sent that would show it.
+            await _refresh_number(session, tenant_id=tenant_id, account_id=account.id)
+        if not await templates.standard_missing(
+            session, tenant_id=tenant_id, account_id=account.id
+        ):
+            return False
+        await signup.queue_templates(
+            session, account_id=account.id, tenant_id=tenant_id, again=True
+        )
+    return True
+
+
+async def queue_missing_whatsapp_templates(ctx: dict[str, Any]) -> str:
+    """Hourly: queue the ready-made messages a connected account has never had, and read again a
+    number Meta said cannot send. A message is stored before it is sent to Meta, so an account is
+    queued once for each addition; one its owner deleted at Meta counts as had."""
+    queued = failed = probed = 0
+    tenants = await live_tenants()
+    async for tenant_id in resumed_walk("whatsapp_templates", tenants, WalkBudget()):
+        probed += 1
+        try:
+            queued += await _queue_missing(tenant_id)
+        except Exception:
+            failed += 1
+            log.exception("whatsapp_templates_missing_unread", extra={"tenant_id": str(tenant_id)})
+    if failed or probed < len(tenants):
+        alert(
+            "WORKER_TERMINAL",
+            "whatsapp_templates_walk_incomplete",
+            detail=(
+                f"{failed} client(s) could not be checked and {len(tenants) - probed} were not "
+                "reached for a ready-made WhatsApp message they still lack; the walk runs again "
+                "in an hour, after the last one reached"
+            ),
+        )
+    return f"queued:{queued} failed:{failed} unreached:{len(tenants) - probed}"
+
+
 __all__ = [
-    "ACCOUNT_STOPPING",
+    "MISSING_TEMPLATES_MINUTE",
     "TEMPLATE_CHECKS",
     "check_whatsapp_template",
     "check_whatsapp_token",
     "ingest_whatsapp_event",
+    "queue_missing_whatsapp_templates",
     "seed_whatsapp_templates",
 ]

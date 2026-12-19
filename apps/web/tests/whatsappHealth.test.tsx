@@ -9,7 +9,7 @@ import { useFormValidation } from "@/components/formValidation";
 import type { Session } from "@/lib/api/client";
 import { limitLabel, qualityLabel, rejectionReason, sendErrorWords } from "@/lib/api/whatsapp";
 
-import { ACCOUNT, ADMIN_WHATSAPP, TEMPLATES, WHATSAPP_CONNECTED } from "./fixtures/whatsapp";
+import { ACCOUNT, ADMIN_WHATSAPP, TEMPLATES, WHATSAPP_CONNECTED, WHATSAPP_DETAIL_ROUTES } from "./fixtures/whatsapp";
 import { renderAdminPage, renderClientPage, type Routes } from "./harness";
 
 vi.mock("@/lib/facebookSignup", async (original) => ({
@@ -41,6 +41,7 @@ function routes(over: Routes = {}): Routes {
     "/v1/integrations/endpoints": [],
     "/v1/integrations/deliveries": [],
     "/v1/integrations/events": { events: ["lead.created"], sheets_delivery_available: false },
+    ...WHATSAPP_DETAIL_ROUTES,
     "/v1/whatsapp/templates": TEMPLATES,
     ...over,
   };

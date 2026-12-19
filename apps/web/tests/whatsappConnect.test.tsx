@@ -12,6 +12,7 @@ import {
   ADMIN_WHATSAPP,
   TEMPLATES,
   WHATSAPP_CONNECTED,
+  WHATSAPP_DETAIL_ROUTES,
   WHATSAPP_OFF,
   WHATSAPP_READY,
 } from "./fixtures/whatsapp";
@@ -45,6 +46,12 @@ const OWNER = {
 /** Connected, with a standard template still unsent: the server stamps the set only once every one has gone. */
 const UNSEEDED = { ...WHATSAPP_CONNECTED, accounts: [{ ...ACCOUNT, templates_submitted: false }] };
 
+/** "I'm new", then the business details, as they were suggested. */
+async function pastTheDetails(): Promise<void> {
+  fireEvent.click(await screen.findByText("I'm new to WhatsApp Business"));
+  fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+}
+
 const SIGNUP = {
   state: "state-1",
   app_id: "123456",
@@ -66,6 +73,7 @@ function routes(over: Routes = {}): Routes {
     "/v1/integrations/endpoints": [],
     "/v1/integrations/deliveries": [],
     "/v1/integrations/events": { events: ["lead.created"], sheets_delivery_available: false },
+    ...WHATSAPP_DETAIL_ROUTES,
     "/v1/whatsapp": WHATSAPP_OFF,
     ...over,
   };
@@ -134,8 +142,8 @@ describe("Integrations > WhatsApp", () => {
     );
     expect(await screen.findByText("I'm new to WhatsApp Business")).toBeTruthy();
     expect(screen.queryByText("I use the WhatsApp Business app and want to keep it")).toBeNull();
-    fireEvent.click(screen.getByText("I'm new to WhatsApp Business"));
-    expect(screen.getByText(/A card for Meta, which bills per message. We add nothing./)).toBeTruthy();
+    await pastTheDetails();
+    expect(screen.getByText(/A card for Meta, charged per message. We add nothing./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "See Meta’s prices" }).getAttribute("href")).toContain(
       "developers.facebook.com",
     );
@@ -151,7 +159,7 @@ describe("Integrations > WhatsApp", () => {
         "/v1/whatsapp/templates": TEMPLATES,
       }),
     );
-    fireEvent.click(await screen.findByText("I'm new to WhatsApp Business"));
+    await pastTheDetails();
     const connectButton = screen.getByRole("button", { name: "Connect WhatsApp" });
     // Enabled once the state and Meta's SDK are prepared, so the click opens the window at once.
     await waitFor(() => expect(connectButton.hasAttribute("disabled")).toBe(false));
@@ -159,7 +167,12 @@ describe("Integrations > WhatsApp", () => {
     expect(await screen.findByText("482913")).toBeTruthy();
     const connect = calls.find((c) => c.path === "/v1/whatsapp/connect");
     await waitFor(() => expect(connect).toBeTruthy());
-    expect(JSON.parse(connect?.body ?? "{}")).toMatchObject({ state: "state-1", code: "meta-code", waba_id: "1111" });
+    expect(JSON.parse(connect?.body ?? "{}")).toMatchObject({
+      state: "state-1",
+      code: "meta-code",
+      waba_id: "1111",
+      details: { business_name: "Lakshmi Traders", email: "owner@lakshmi.example" },
+    });
   });
 
   it("lets the owner retry when getting ready for Meta failed", async () => {
@@ -174,7 +187,7 @@ describe("Integrations > WhatsApp", () => {
             : SIGNUP,
       }),
     );
-    fireEvent.click(await screen.findByText("I'm new to WhatsApp Business"));
+    await pastTheDetails();
     await screen.findByText("Could not get ready.");
     const connectButton = screen.getByRole("button", { name: "Connect WhatsApp" });
     expect(connectButton.hasAttribute("disabled")).toBe(true);
@@ -188,9 +201,11 @@ describe("Integrations > WhatsApp", () => {
       <IntegrationsPage />,
       routes({ "/v1/whatsapp": WHATSAPP_CONNECTED, "/v1/whatsapp/templates": TEMPLATES }),
     );
-    expect(await screen.findByText("Lakshmi Traders")).toBeTruthy();
-    // The sign-in buttons carry a hidden "Connected" success face; the status pill is the one shown.
-    expect(screen.getAllByText("Connected").filter((el) => !el.closest("[aria-hidden]"))).toHaveLength(1);
+    // The number's name in the header and on the card of how customers see it.
+    expect((await screen.findAllByText("Lakshmi Traders")).length).toBeGreaterThan(0);
+    // The sign-in buttons carry a hidden "Connected" success face; the status pills are
+    // the ones shown: WhatsApp's row in the list and its own section.
+    expect(screen.getAllByText("Connected").filter((el) => !el.closest("[aria-hidden]"))).toHaveLength(2);
     expect(await screen.findByText("Payment link")).toBeTruthy();
     expect(screen.getAllByText("Approved").length).toBeGreaterThan(0);
     expect(screen.getByText("Rejected by Meta")).toBeTruthy();

@@ -701,6 +701,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Meta is sending signed events and no app secret is saved: every client's template
     # verdicts and account warnings are refused. Mailed at most once a day.
     "whatsapp_webhook_not_configured": "page",
+    # The owner reads it on the screen and tries again; their WhatsApp still works.
+    "whatsapp_profile_not_saved": "record",
+    "whatsapp_pin_not_confirmed": "record",
     "whatsapp_template_not_usable": "attention",
     "whatsapp_template_recategorised": "attention",
     "whatsapp_template_quality_low": "attention",
@@ -733,6 +736,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "resend_unreachable": "record",
     "email_event_not_applied": "attention",
     "hot_lead_whatsapp_rejected": "attention",
+    "whatsapp_templates_walk_incomplete": "attention",
+    "caller_messages_sweep_incomplete": "attention",
     "campaign_escalation_exhausted": "attention",
     "campaign_escalation_rejected": "attention",
     "campaign_escalation_unrecordable": "attention",

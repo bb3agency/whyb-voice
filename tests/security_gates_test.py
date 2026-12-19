@@ -289,7 +289,18 @@ def _client_gates(slug: str) -> list[tuple[str, str, dict[str, Any] | None, str]
             f"add_forwarded_number:{slug}",
         ),
         ("POST", f"/v1/forwarding/lines/{uuid.uuid4()}/tests", {}, f"forwarding_test:{slug}"),
-        ("PUT", "/v1/forwarding/save-number", {"enabled": True}, f"save_number_message:{slug}"),
+        (
+            "PUT",
+            "/v1/whatsapp/caller-messages/save_number",
+            {"enabled": True},
+            f"save_number_message:{slug}",
+        ),
+        (
+            "PUT",
+            "/v1/whatsapp/caller-messages/missed_call",
+            {"enabled": True},
+            f"missed_call_message:{slug}",
+        ),
         # An owner invitation and a promotion to owner grant access that outlives the
         # session and survives a password reset; bound to the address or the person.
         (

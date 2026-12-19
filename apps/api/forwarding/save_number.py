@@ -1,28 +1,18 @@
-"""The "save our number" WhatsApp (founder, 11 Oct 2026; D-746).
+"""The "save our number" WhatsApp (founder, 11 Oct 2026, D-746; from the client's own WhatsApp
+since D-1152).
 
-When a caller books an appointment or a call-back, WHYB Voice can send them one WhatsApp:
-"Reminders from <business> come from <the number our agent calls from>. Please save it." so
-they pick up the reminder call instead of ignoring an unknown number. A per-client switch,
-off by default.
+When a caller books an appointment or a call-back, the business can send them one WhatsApp
+naming the number our agent calls from, so they pick up the next call instead of ignoring an
+unknown number. Who sends it, its switch and its words are `whatsapp/caller_messages`.
 
-WHO SENDS IT, AND THEREFORE WHAT IT SAYS. It goes from WHYB Voice's own WhatsApp business
-account (the hot-lead alert's sender, `workers/whatsapp.py`), never from the calling number,
-so the message names the calling number in full. The in-call WhatsApp action is the
-client's own provider and account; that is a client feature they configure, not ours to
-send from.
-
-WHAT MUST HOLD BEFORE IT IS SENT, in the worker (`workers/forwarding.send_save_number`):
+WHAT MUST HOLD BEFORE IT IS SENT, in `workers/caller_messages.send_save_number_message`:
 the switch is on; this caller of this client has never been sent one (`save_number_messages`
 is unique on a keyed hash of the number, so "once ever" is the database's answer); the dial
-gate's do-not-call, halt and account checks (`check_dispatch`, as the WhatsApp
-follow-up asks them); and the caller's own messaging opt-in
-(`compliance.consent.read_messaging_consent`). A caller who booked has not thereby opted in
-to WhatsApp, so in practice it reaches only callers whose opt-in is on file: that is the
-consent rule working, not a gap to code around.
+gate's do-not-call, hours, halt and account checks; and the caller's own messaging opt-in. A
+caller who booked has not thereby opted in to WhatsApp, so it reaches only callers whose
+opt-in is on file: that is the consent rule working, not a gap to code around.
 
-WHO PAYS. We do. It is our account and our template, so it is metered as `whatsapp_msg`,
-absorbed, at the operator-attested per-message price (`Settings.whatsapp_message_inr`), the
-way WHYB Voice's other sends are ours. The client pays nothing for it.
+WHO PAYS. The client, to Meta, on their own card.
 """
 
 from __future__ import annotations
@@ -35,43 +25,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.reliability.service import enqueue_outbox_once
 
 SEND_JOB: Final = "send_save_number_message"
-
-#: Pre-approved utility templates in WHYB Voice's own account, one per language; a template
-#: name only means something beside the body approved for it, so they are constants. Every
-#: language's body says the English one's two variables, the business name and the calling
-#: number: "Reminders from {{1}} come from {{2}}. Please save this number."
-TEMPLATE: Final = "whyb_save_our_number_v1"
-#: The languages approved in our account, a platform fact rather than a business's choice;
-#: `whatsapp.caller_locale` picks one per caller. A language joins once Meta approves it.
-LOCALES: Final = ("en", "hi", "te")
-
-_READ_SQL: Final = "SELECT save_number_message_enabled FROM organizations"
-_LOCK_SQL: Final = "SELECT save_number_message_enabled FROM organizations FOR UPDATE"
-_WRITE_SQL: Final = (
-    "UPDATE organizations SET save_number_message_enabled = :enabled, updated_at = now()"
-)
-
-
-async def read_switch(session: AsyncSession) -> bool:
-    """RLS scopes it to the session's account (`organizations` matches on `id`)."""
-    row = (await session.execute(text(_READ_SQL))).first()
-    if row is None:
-        raise ProblemError.not_found("Business")
-    return bool(row[0])
-
-
-async def write_switch(session: AsyncSession, *, enabled: bool) -> bool:
-    """Set the switch; True when it moved. The row is locked first (BACKEND-PATTERNS §5)."""
-    row = (await session.execute(text(_LOCK_SQL))).first()
-    if row is None:
-        raise ProblemError.not_found("Business")
-    await session.execute(text(_WRITE_SQL), {"enabled": enabled})
-    return bool(row[0]) != enabled
 
 
 def caller_ref(tenant_id: UUID, phone_e164: str) -> str:
@@ -119,12 +76,4 @@ async def queue_if_booked(session: AsyncSession, *, tenant_id: UUID, call_id: UU
     return queued is not None
 
 
-__all__ = [
-    "LOCALES",
-    "SEND_JOB",
-    "TEMPLATE",
-    "caller_ref",
-    "queue_if_booked",
-    "read_switch",
-    "write_switch",
-]
+__all__ = ["SEND_JOB", "caller_ref", "queue_if_booked"]

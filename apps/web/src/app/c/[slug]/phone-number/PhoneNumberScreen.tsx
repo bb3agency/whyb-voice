@@ -20,7 +20,8 @@ import { EXISTING_SECTION, FROM_WHYB_SECTION } from "@/lib/phoneNumbersSection";
 
 import { ConfirmCallingNumber } from "./CallingNumberConfirm";
 import { SpamLabels } from "./SpamLabels";
-import { CallsAtOnce, ExistingNumberSection, SaveNumber } from "./ExistingNumber";
+import { CallerMessagesPanel } from "@/components/whatsapp/CallerMessages";
+import { CallsAtOnce, ExistingNumberSection } from "./ExistingNumber";
 import { AskForANumber, NewNumberTask, NewNumberWords, doneByBuying } from "./NewNumber";
 import { NumberAssignment } from "./NumberAssignment";
 import { OwnNumbersJourney, ReleaseOwnNumber } from "./OwnNumbers";
@@ -147,7 +148,7 @@ function WhybNumbers() {
       side={
         <>
           <CallsAtOnce session={session} />
-          <SaveNumber session={session} />
+          <CallerMessagesPanel session={session} only="save_number" title="Ask callers to save your number" />
           <SpamLabels />
         </>
       }

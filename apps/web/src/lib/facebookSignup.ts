@@ -17,7 +17,7 @@
  */
 
 export const FACEBOOK_SDK_SRC = "https://connect.facebook.net/en_US/sdk.js";
-/** How long to wait for Meta's account ids after the code arrives. The code lives 30 s. */
+/** How long to wait for Meta's account ids after the code arrives. The code lives 5 minutes. */
 const SESSION_INFO_WAIT_MS = 8000;
 
 export type SignupFinish = {

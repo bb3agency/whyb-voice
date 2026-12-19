@@ -5,15 +5,15 @@ answered has not been sent; or the alert `campaign_escalation_rejected` /
 `campaign_escalation_exhausted` fires; or the lead timeline shows a follow-up row with
 `delivered: false`.
 
-`escalate_campaign_contact` (`apps/workers/whatsapp.py`) is queued through the outbox the
-moment a contact's dial ladder is spent, once per contact, and it **records every
-non-delivery on the lead timeline whatever the reason.** So the answer is always visible
-— the job never fails silently. What this runbook does is tell you which refusal you
-have, and whether it is one a human is supposed to close.
+The message goes from the **client's own WhatsApp**, never from ours (D-1152), and only when
+its owner has switched on **Missed your call** (Integrations, Messages to your callers; off by
+default, because Meta charges the client's card). Switched off, nothing is queued and nothing is
+recorded: that is the first thing to check.
 
-The first question is not "why did it fail" but **"is this a refusal that pages, or one
-that deliberately does not?"** The code draws that line itself
-(`_is_operational`, `_OPERATIONAL_REFUSALS`) and this runbook is organised around it.
+Switched on, `escalate_campaign_contact` (`apps/workers/caller_messages.py`) is queued through
+the outbox the moment a contact's dial ladder is spent, once per contact, and it **records every
+non-delivery on the lead timeline whatever the reason.** What this runbook does is tell you
+which refusal you have, and who closes it: the client, nobody, or us.
 
 Ground rules: audited admin path for any production SQL (SECURITY-COMPLIANCE.md
 §"Admin access path"); read-only; ids, statuses and reason codes only. The escalation's
@@ -26,7 +26,7 @@ by design.
 ## 1. Read the refusal off the lead timeline
 
 One row per (lead, contact), updated in place as the retry ladder walks
-(`_record_escalation_attempt`). Everything you need is in the jsonb.
+(`_Row.write`). Everything you need is in the jsonb.
 
 ```sql
 SELECT le.lead_id,
@@ -49,31 +49,28 @@ LIMIT 50;
 alert writes `channel = 'whatsapp'` on the same lead with no `kind`, and without the
 discriminator a delivered hot-lead alert and an un-sent follow-up answer for each other.
 
-`send_status` is one of `delivered`, `transport_failed`, `rejected` (`SendStatus`).
-`reason` is an authored code — never vendor prose, deliberately, because a provider
+`send_status` is one of `scheduled` (waiting for `due`: calling hours, or our own halt or drain),
+`sending`, `delivered`, `not_delivered` (Meta took it and later said it
+could not deliver it), `unanswered` (no answer came back, so it may have gone and is never sent
+again), `transport_failed` and `rejected`. A row left at `sending` is a worker that died mid-send;
+the next try, or the hourly `sweep_caller_messages`, records it `unanswered`. `reason` is an authored code — never vendor prose, deliberately, because a provider
 error string is untrusted text that may quote the payload we just sent it.
 
 The job's own return string says the same thing: `sent`, `duplicate`, `not_exhausted`,
-`contact_missing`, `no_lead`, `rejected <reason>`, `exhausted after N`.
+`contact_missing`, `no_lead`, `switched_off`, `unanswered`, `rejected <reason>`,
+`exhausted after N`.
 
 ## 2. The refusals that DO page a human
 
-`_OPERATIONAL_REFUSALS` — a reason starting with any of `no_provider_configured`,
-`provider_not_implemented`, `template_`, `dev_sink_`. These fire
-`alert("WORKER_TERMINAL", "campaign_escalation_rejected")` with the tenant and contact
-ids, because only a person can close them and **every exhausted contact keeps going
-un-followed-up until they do.**
-
-| reason | What it means | Fix |
-|---|---|---|
-| `no_provider_configured` | `whatsapp_enabled` is on but `WHATSAPP_PROVIDER` is unset, outside `local` | Either finish the BSP decision and set the provider, or turn `WHATSAPP_ENABLED` off — a channel that is on and cannot send is the worst of the three states |
-| `provider_not_implemented:<name>` | `WHATSAPP_PROVIDER` names something with no adapter behind it | The name in the reason is OUR config, not vendor text. There is exactly one implemented value (`console`, and only when `APP_ENV=local`). Setting `WHATSAPP_PROVIDER=gupshup` today fails loudly **on purpose** |
-| `dev_sink_refused_outside_local` | `WHATSAPP_PROVIDER=console` on staging or prod | Config error, and the dangerous kind: the console sink reports DELIVERED forever. Clear the setting |
-| `template_*` | The provider rejected the template | No BSP adapter exists yet, so nothing in the tree can currently produce this. When one lands, this is the branch that means the approved template drifted from `TEMPLATE_MISSED_CALL` (`whyb_missed_call_follow_up_v1`) |
+`rejected whatsapp_http_<status>` fires `alert("WORKER_TERMINAL", "campaign_escalation_rejected")`
+with the tenant and contact ids: the provider refused the request itself, for a reason none of the
+client's buttons clears. The usual one is a template whose blanks no longer match what we send
+(Meta 132000), because it was edited in WhatsApp Manager. Compare the client's template with
+`apps/api/whatsapp/templates.STANDARD`; the `caller_whatsapp_refused` log line has the status.
 
 `exhausted after N` is the other pageable outcome
-(`alert("WORKER_DELIVERY", "campaign_escalation_exhausted")`): the transport was reached,
-kept failing, and the ladder (`WORKER_MAX_TRIES` = 3, deferring 15s then 45s) ran out.
+(`alert("WORKER_DELIVERY", "campaign_escalation_exhausted")`): the provider could not be reached,
+or asked us to try later, on every attempt (`WORKER_MAX_TRIES` = 3, deferring 30s then 120s).
 That is a provider or network problem, not a policy one.
 
 Two more that page and are neither: `campaign_escalation_unrecordable` (return `no_lead`)
@@ -89,23 +86,30 @@ contact for the system working as designed trains everyone to ignore the alert.
 
 | reason | Meaning |
 |---|---|
-| `whatsapp_disabled` | `WHATSAPP_ENABLED=false` — the channel is off until a human finishes the switch-on checklist (WABA, business verification, an approved template, a chosen BSP) |
+| `whatsapp_not_connected` | No WhatsApp is connected, or the message is not set up at the client's AiSensy, Interakt or Meta key. The client's screen has the button |
+| `whatsapp_reconnect_needed`, `whatsapp_key_refused` | Meta or the provider refuses the key. The client presses Reconnect WhatsApp, or replaces the key |
+| `whatsapp_account_not_ready` | The connected number cannot send yet: a set-up step or Meta's own hold. The WhatsApp screen names it |
+| `whatsapp_template_waiting` | Meta has not approved the message yet, up to 24 hours |
+| `whatsapp_template_refused` | Meta refused or paused the message. The client edits it in WhatsApp Manager |
+| `whatsapp_template_unsent`, `whatsapp_template_removed` | Meta never got the message, or it was deleted or turned off there. The client presses Send it again |
+| `whatsapp_payment_problem` | Meta could not charge the client's card (131042) |
 | `recipient_not_opted_in` | No current messaging consent for this person. §4 |
 | `blocked_dnc` | The number is suppressed. Correct, and the whole point: a person who asked not to be contacted and then did not answer the phone is the last person a follow-up may reach |
-| `blocked_calling_hours` | Outside 09:00–21:00 IST |
-| `blocked_big_red_switch` | Platform-wide outbound halt |
+| `blocked_calling_hours` | Outside 09:00–21:00 IST. The row is `scheduled` and goes when the hours open |
+| `blocked_big_red_switch`, `blocked_platform_maintenance` | Platform-wide halt or drain. Tried again each hour |
+| `too_late` | More than 24 hours since the last try, so the message is no longer news |
+| `switched_off` | The client switched it off while it was waiting |
 | `blocked_spend_cap` / `blocked_no_credits` / `blocked_agent_*` | The dispatch gate's other rules |
 
 Every `blocked_*` reason is `check_dispatch`'s own rule name with a prefix
-(`_send_escalation`). A WhatsApp follow-up is outbound commercial contact with a
+(`actions/whatsapp.assert_recipient_may_be_messaged`). A WhatsApp follow-up is outbound commercial contact with a
 subscriber, so it passes the identical gate a dial passes — the live DNC read above all.
 There is no messaging-shaped copy of those rules and no flag that skips them, and none
 may be added.
 
-**`whatsapp_disabled` is the answer to give a client today.** The feature ships off
-(`whatsapp_enabled` defaults to False) and nothing in this repository chooses a WhatsApp
-Business Solution Provider — ROADMAP §6 carries no D-entry for one. Tell the client the
-follow-up channel is not live yet rather than opening an investigation.
+Every `whatsapp_*` reason above is the client's to clear and is on their screen with its button,
+so tell them where to look: **Integrations, Messages to your callers**. WHYB Voice's own number is
+never used instead.
 
 ## 4. `recipient_not_opted_in` — check which state the tree is in before you answer
 

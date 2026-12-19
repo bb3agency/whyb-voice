@@ -2887,13 +2887,13 @@ def _json_cell(data: object, key: str) -> Any:
 #                                             `triggers` are hot-lead RULE names.
 #   type=notification   workers.whatsapp._record_attempt
 #       {call_id, channel, delivered, status, reason, template, attempts, triggers}
-#   type=notification   workers.whatsapp._record_escalation_attempt
+#   type=notification   workers.caller_messages._Row.write
 #       {channel, kind, campaign_id, contact_id, delivered, status, reason, template,
-#        attempts}                            `reason` is an AUTHORED code and says so
-#                                             at `SendResult.reason` ("never vendor
-#                                             prose — a provider error string is
-#                                             untrusted text that may quote the payload
-#                                             we just sent it").
+#        language, attempts, account_id, message_ref}
+#                                             `reason` is an AUTHORED code, never the
+#                                             provider's words, which may quote the
+#                                             payload we just sent it; `message_ref` is a
+#                                             one-way digest and is not emitted.
 #
 # So: no producer stores a phone number, transcript text or an extraction payload
 # TODAY. That is a fact about six functions, not a property of a schemaless column, and
@@ -2927,6 +2927,19 @@ _NOT_SENT_WORDS: Final[dict[bool, dict[str, str]]] = {
     True: {
         "recipient_not_opted_in": "This person has not agreed to WhatsApp messages.",
         "no_recipient": "There is no number to send it to.",
+        "whatsapp_not_connected": "Your WhatsApp is not connected.",
+        "whatsapp_reconnect_needed": "Your WhatsApp has to be connected again.",
+        "whatsapp_account_not_ready": "Your WhatsApp number could not send yet.",
+        "whatsapp_template_waiting": "Meta had not approved the message yet.",
+        "whatsapp_template_refused": "Meta did not approve the message.",
+        "whatsapp_template_unsent": "The message had not reached Meta.",
+        "whatsapp_template_removed": "The message was removed at Meta.",
+        "too_late": "A day had passed since the call.",
+        "switched_off": "You switched this message off.",
+        "whatsapp_payment_problem": "Meta could not charge your card.",
+        "whatsapp_key_refused": "Your WhatsApp provider refused your key.",
+        "whatsapp_unanswered": "WhatsApp did not answer. Check the chat before writing again.",
+        "whatsapp_not_delivered": "WhatsApp could not deliver it to this person.",
     },
 }
 #: A message someone sent to the lead from the lead's menu, Pip or a Follow-up step
@@ -2942,6 +2955,32 @@ _FOLLOW_UP_NOT_SENT_WORDS: Final[dict[str, str]] = {
 }
 _FOLLOW_UP_REFUSED_PREFIX: Final = "whatsapp_http_"
 _FOLLOW_UP_BLOCKED_PREFIX: Final = "whatsapp_blocked_"
+
+
+def _campaign_message_words(payload: dict[str, Any], channel: str) -> tuple[str, str] | None:
+    """A campaign's message to a person, with what its row says happened (`title, detail`), or
+    None for a row that gives no reason we have words for."""
+    status, reason = _code(payload, "status"), _code(payload, "reason") or ""
+    if status == "sending":
+        return (f"Follow-up message being sent by {channel}", "")
+    if status == "scheduled":
+        return (
+            f"Follow-up message waiting to go by {channel}",
+            "It goes when calling hours open, at 9 am."
+            if reason == "blocked_calling_hours"
+            else "It is tried again within the hour.",
+        )
+    words = (
+        "This number may not be contacted right now."
+        if reason.startswith("blocked_")
+        else _NOT_SENT_WORDS[True].get(reason)
+    )
+    if words is None:
+        return None
+    how = {"unanswered": "not confirmed", "not_delivered": "not delivered"}.get(
+        status or "", "not sent"
+    )
+    return (f"Follow-up message {how} by {channel}", words)
 
 
 def _follow_up_not_sent_words(rule: str | None) -> str | None:
@@ -3061,6 +3100,9 @@ def _project_event(
         delivered = payload.get("delivered") is True
         if delivered:
             return (f"{what} sent by {channel}", None, _timeline_uuid(payload, "call_id"))
+        said = _campaign_message_words(payload, channel) if escalation else None
+        if said is not None:
+            return (said[0], said[1] or None, None)
         attempts = payload.get("attempts")
         tries = f" after {attempts} attempt(s)" if isinstance(attempts, int) else ""
         reason = _code(payload, "reason")

@@ -360,11 +360,11 @@ class TestMessagingConsent:
         _edit(
             root,
             "apps/workers/whatsapp.py",
-            "    if destination.opt_in_at is None:",
-            "    if False:",
+            "        elif destination.opt_in_at is None:",
+            "        elif False:",
         )
         offenders = guard.unevidenced_messages(roots=(root,))
-        assert any("_send_escalation" in o for o in offenders), offenders
+        assert any("notify_hot_lead_whatsapp" in o for o in offenders), offenders
 
     def test_catches_a_new_send_site_with_no_opt_in_check_at_all(self, tmp_path: Path) -> None:
         root = tmp_path
