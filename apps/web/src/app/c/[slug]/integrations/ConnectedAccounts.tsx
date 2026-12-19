@@ -345,7 +345,7 @@ export function ConnectedAccounts({
                             <span className="text-body text-ink [overflow-wrap:anywhere]">{c.label}</span>
                             {accountActions(c)}
                           </div>
-                          <UsedBy usage={usage.data} ids={[c.id]} />
+                          <UsedBy usage={usage.data} ids={[c.id]} className="mt-1" />
                           {checkResult(c)}
                         </div>
                       ))}

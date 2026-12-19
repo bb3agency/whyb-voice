@@ -59,7 +59,7 @@ export function WhatsAppRow({
         <a href={`#${WHATSAPP_ANCHOR}`} className={SECONDARY_BUTTON_SM}>
           {names.length > 0 ? "Manage WhatsApp" : "Connect WhatsApp"}
         </a>
-        <UsedBy usage={usage} ids={connections} className="basis-full" />
+        <UsedBy usage={usage} ids={connections} className="basis-full sm:text-right" />
       </div>
     </li>
   );
