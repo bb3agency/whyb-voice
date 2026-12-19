@@ -445,6 +445,16 @@ const PARTS = {
     await pause(settledAfter);
     must((await taken(FIRST, sita)).length === 1, "the second booking asked the caller again");
     await one.shot("8-callers-on", one.panel);
+    // The same switch on the screen about the numbers: one state, shown in two places.
+    const [whatsapp, numbers] = [one.page, await one.context.newPage()];
+    one.page = numbers;
+    await numbers.goto(`${SITE}/c/${one.who.slug}/phone-number`, { timeout: 180_000 });
+    const asks = numbers.locator("section").filter({ has: numbers.getByRole("heading", { name: "Ask callers to save your number" }) }).last();
+    await asks.getByText("Goes in English and Hindi.").waitFor({ timeout: 60_000 });
+    must(await asks.getByRole("switch", { name: /Save our number/ }).isChecked(), "the other screen says off");
+    await one.shot("8-callers-phone-number", asks);
+    await numbers.close();
+    one.page = whatsapp;
     ok("save our number: in the caller's Hindi, once ever");
 
     await control("fail", { send: ["silent"] });
@@ -550,7 +560,7 @@ const PARTS = {
     await one.shot("3-connected");
     await status(FIRST, "failed", 60, UNPAID);
     await one.sees("Payment problem");
-    must((await one.page.getByRole("link", { name: "Fix payment in Meta" }).count()) === 1, "not one way to fix it");
+    must((await one.page.locator("#whatsapp").getByRole("link", { name: "Fix payment in Meta" }).count()) === 1, "not one way to fix it");
     await status(FIRST, "read", 55, BILLED);
     await new Promise((r) => setTimeout(r, 2500));
     await one.sees("Payment problem");
@@ -745,7 +755,8 @@ const PARTS = {
     await two.sees("You removed WHYB Voice in Meta");
     await two.sees("Not known now");
     await two.gone("Quality high");
-    await two.press("Disconnect");
+    // The keys pasted above have a Disconnect each.
+    await two.page.locator("#whatsapp").getByRole("button", { name: "Disconnect" }).click();
     await two.sees("Nothing is being sent from this number now.");
     await two.page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
     await two.sees("I'm new to WhatsApp Business");

@@ -85,10 +85,10 @@ def _response(status: int, body: Any) -> httpx.Response:
 
 def test_the_message_id_is_read_from_an_accepted_send() -> None:
     body = {"messaging_product": "whatsapp", "messages": [{"id": "wamid.HBgLOTE5ODc2NTQz"}]}
-    assert swipe._message_id(_response(200, body)) == "wamid.HBgLOTE5ODc2NTQz"
-    assert swipe._message_id(_response(200, {"messages": []})) is None
-    assert swipe._message_id(_response(200, {"messages": [{"id": 7}]})) is None
-    assert swipe._message_id(httpx.Response(200, content=b"not json")) is None
+    assert swipe.sent_message_id(_response(200, body)) == "wamid.HBgLOTE5ODc2NTQz"
+    assert swipe.sent_message_id(_response(200, {"messages": []})) is None
+    assert swipe.sent_message_id(_response(200, {"messages": [{"id": 7}]})) is None
+    assert swipe.sent_message_id(httpx.Response(200, content=b"not json")) is None
 
 
 async def test_send_hands_back_the_status_and_the_id(monkeypatch: pytest.MonkeyPatch) -> None:

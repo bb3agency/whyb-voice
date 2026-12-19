@@ -1535,6 +1535,13 @@ _PUBLIC_API_SWEPT_BY_KEY = (
     "`/api/v1/` id route the same way."
 )
 _NOT_AN_OBJECT_REFERENCE: dict[str, str] = {
+    "PUT /v1/whatsapp/caller-messages/{message}": (
+        "one of the two names in `caller_messages.CALLER_MESSAGES`, the same for every client"
+    ),
+    "PUT /v1/whatsapp/caller-messages/{message}/provider": (
+        "one of the same two names; the key in the body is refused across clients by "
+        "`caller_messages_test.test_another_clients_key_cannot_be_chosen_and_its_choice_is_not_seen`"
+    ),
     "GET /api/v1/agents/{agent_id}": _PUBLIC_API_SWEPT_BY_KEY,
     "GET /api/v1/calls/{call_id}": _PUBLIC_API_SWEPT_BY_KEY,
     "GET /api/v1/leads/{lead_id}": _PUBLIC_API_SWEPT_BY_KEY,
