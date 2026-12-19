@@ -772,6 +772,9 @@ _TOMORROW_NOON_IST = (
 #: refused as a missing file (422) before the handler reads the id, so the sweep sends this
 #: smallest valid upload instead.
 _MULTIPART_ROUTES: dict[str, dict[str, tuple[str, bytes, str]]] = {
+    "POST /v1/whatsapp/accounts/{account_id}/picture": {
+        "file": ("shop.png", b"\x89PNG\r\n\x1a\n", "image/png")
+    },
     "POST /v1/campaigns/{campaign_id}/sources/upload": {
         "file": ("idor-sweep.txt", b"idor sweep", "text/plain"),
     },
@@ -1342,6 +1345,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("POST", "/v1/whatsapp/accounts/{account_id}/disconnect", {}, {}),
     ("GET", "/v1/whatsapp/accounts/{account_id}/profile", {}, {}),
     ("PATCH", "/v1/whatsapp/accounts/{account_id}/profile", {"about": "Open"}, {}),
+    ("POST", "/v1/whatsapp/accounts/{account_id}/picture", {}, {}),
     ("GET", "/v1/whatsapp/accounts/{account_id}/history", {}, {}),
     ("GET", "/v1/forwarding/lines/{line_id}/tests", {}, {}),
     (
