@@ -11,6 +11,7 @@ import { ClientCopilotDock } from "@/components/copilot/CopilotDock";
 import { LIVE_STATUS, LIVE_PAGE, LiveCallsPill } from "@/components/console/liveCalls";
 import { ViewSwitch } from "@/components/MobilePreview";
 import { BAR_STATUS } from "@/components/console/statusPill";
+import { HeaderBrand } from "@/components/sidebarCollapse";
 import {
   NOTICE_DOT,
   PRIMARY_BUTTON_SM,
@@ -66,52 +67,54 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
   usePersonDesktopAlerts(session, attention.data, href);
 
   return (
-    // The header spans the window (its border and background are the shell's, not the
-    // page's) while its CONTENTS ride the same rail as the content below — see
-    // `SHELL_RAIL_CLASS`. Padding is unchanged and was never the defect.
-    <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface px-3 sm:px-4 lg:px-8`}>
-      <div className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-2 sm:gap-3`}>
-        <div className={`flex items-center gap-1.5 sm:gap-3 ${look ? "min-w-0" : "min-w-0 sm:shrink-0"}`}>
-          <button
-            type="button"
-            onClick={onMenuToggle}
-            aria-label="Open navigation"
-            className={`press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5 ${look ? "" : "max-sm:hidden"}`}
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          {/* A step down on a phone, and allowed a second line there. The bar's buttons had left
-              the title no width at all, so on a phone the menu button gives way (the bar at the
-              bottom has the same menu under "More"). */}
-          {look ? (
-            <ClientFind slug={slug} compact />
-          ) : (
-            <h1 className="line-clamp-2 text-heading text-ink [overflow-wrap:anywhere] sm:line-clamp-1 sm:text-title">{title}</h1>
-          )}
-        </div>
+    // The header spans the window, over the sidebar too: the product's name stands over the
+    // panel and the rest rides the same rail as the content below (`SHELL_RAIL_CLASS`).
+    <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
+      <HeaderBrand title="WHYB Voice" subtitle="AI agents" />
+      <div className="min-w-0 flex-1 px-3 sm:px-4 lg:px-8">
+        <div className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-2 sm:gap-3`}>
+          <div className={`flex items-center gap-1.5 sm:gap-3 ${look ? "min-w-0" : "min-w-0 sm:shrink-0"}`}>
+            <button
+              type="button"
+              onClick={onMenuToggle}
+              aria-label="Open navigation"
+              className={`press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5 ${look ? "" : "max-sm:hidden"}`}
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            {/* A step down on a phone, and allowed a second line there. The bar's buttons had left
+                the title no width at all, so on a phone the menu button gives way (the bar at the
+                bottom has the same menu under "More"). */}
+            {look ? (
+              <ClientFind slug={slug} compact />
+            ) : (
+              <h1 className="line-clamp-2 text-heading text-ink [overflow-wrap:anywhere] sm:line-clamp-1 sm:text-title">{title}</h1>
+            )}
+          </div>
 
-        <div className={`flex items-center gap-0.5 sm:gap-2 ${look ? "shrink-0 lg:gap-3" : "shrink-0 sm:min-w-0 sm:shrink lg:gap-1 xl:gap-3 *:shrink-0"}`}>
-          {/* Find a person, call or screen (W7.4): Ctrl/Cmd+K, an icon on a phone. */}
-          {look ? null : <ClientFind slug={slug} compact />}
-          {/* Calls in progress now, from the existing 20-second call poll. Renders
-              nothing unless at least one call is live. */}
-          <LiveCallsPill slug={slug} compact />
-          {/* While a trial runs (or a test-calls trial has run out unpaid) the trial chip
-              stands in for the credit chip: the trial is what the balance means then. */}
-          <TrialChip slug={slug} />
-          <CreditChip slug={slug} />
-          {/* Wide or Mobile, from 1024px up only (global rule 13). */}
-          <ViewSwitch compact />
-          {/* Help (W12.3): from `sm` up; on a phone the same help is a row in the menu. */}
-          <span className="hidden sm:flex">
-            <HelpMenu slug={slug} />
-          </span>
-          <NotificationBell slug={slug} />
-          {/* The screen assistant, in the bar rather than floating over the page: a floating
-              button sat on top of whatever filled the bottom-right corner. Inside
-              \`ClientRealmProvider\` (it reads the realm session, view-as included); its panel opens
-              under this bar. */}
-          <ClientCopilotDock placement="header" />
+          <div className={`flex items-center gap-0.5 sm:gap-2 ${look ? "shrink-0 lg:gap-3" : "shrink-0 sm:min-w-0 sm:shrink lg:gap-1 xl:gap-3 *:shrink-0"}`}>
+            {/* Find a person, call or screen (W7.4): Ctrl/Cmd+K, an icon on a phone. */}
+            {look ? null : <ClientFind slug={slug} compact />}
+            {/* Calls in progress now, from the existing 20-second call poll. Renders
+                nothing unless at least one call is live. */}
+            <LiveCallsPill slug={slug} compact />
+            {/* While a trial runs (or a test-calls trial has run out unpaid) the trial chip
+                stands in for the credit chip: the trial is what the balance means then. */}
+            <TrialChip slug={slug} />
+            <CreditChip slug={slug} />
+            {/* Wide or Mobile, from 1024px up only (global rule 13). */}
+            <ViewSwitch compact />
+            {/* Help (W12.3): from `sm` up; on a phone the same help is a row in the menu. */}
+            <span className="hidden sm:flex">
+              <HelpMenu slug={slug} />
+            </span>
+            <NotificationBell slug={slug} />
+            {/* The screen assistant, in the bar rather than floating over the page: a floating
+                button sat on top of whatever filled the bottom-right corner. Inside
+                \`ClientRealmProvider\` (it reads the realm session, view-as included); its panel opens
+                under this bar. */}
+            <ClientCopilotDock placement="header" />
+          </div>
         </div>
       </div>
     </header>

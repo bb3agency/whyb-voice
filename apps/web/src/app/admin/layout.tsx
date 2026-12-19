@@ -17,7 +17,9 @@ import {
   SIDEBAR_FOOTER_CLASS,
   SIDEBAR_IDENTITY_ROW_CLASS,
   SIDEBAR_ROW_CLASS,
+  HeaderBrand,
   SidebarBrand,
+  SidebarCollapseRow,
   SidebarCollapsibleBlock,
   SidebarGroupBody,
   SidebarGroupHeading,
@@ -277,18 +279,7 @@ function Sidebar({
       // the client shell. See `components/sidebarCollapse.tsx`.
       className={sidebarPanelClass(isCollapsed)}
     >
-      {/* The realm's name is text, and on the collapsed rail it is faded and clipped
-          rather than deleted: an operator on a screen reader must keep "Operator console"
-          — the one string that says which of the two consoles they are in, on hostnames
-          that 404 each other's tree (D-177/P7.3). The mark is decorative precisely
-          because this text is always there to be read. */}
-      <SidebarBrand
-        isCollapsed={isCollapsed}
-        onClose={onClose}
-        onToggle={toggle}
-        title="WHYB Voice admin"
-        subtitle="Operator console"
-      />
+      <SidebarBrand onClose={onClose} title="WHYB Voice admin" subtitle="Operator console" />
 
       <nav ref={navRef} className={sidebarNavClass}>
         {NAV.map((group, index) => {
@@ -334,7 +325,7 @@ function Sidebar({
         })}
       </nav>
 
-      <IdentityFooter isCollapsed={isCollapsed} />
+      <IdentityFooter isCollapsed={isCollapsed} onToggle={toggle} />
     </NavDrawer>
   );
 }
@@ -379,7 +370,7 @@ function useCurrentRowInView(nav: RefObject<HTMLElement | null>, href: string | 
  * "whose account am I in" must never be a guess. Until the answer lands, the line says the
  * one thing that is true regardless: this session is not inside any single client.
  */
-function IdentityFooter({ isCollapsed }: { isCollapsed: boolean }) {
+function IdentityFooter({ isCollapsed, onToggle }: { isCollapsed: boolean; onToggle: () => void }) {
   // Same query key as the nav's, so this shares that request rather than adding one.
   const me = useAdminMe();
   const role = me.data?.role;
@@ -428,7 +419,9 @@ function IdentityFooter({ isCollapsed }: { isCollapsed: boolean }) {
           </SidebarLabel>
         </div>
       </SidebarSignOut>
-      {!isCollapsed && <BuildStamp className="mt-2 px-2" />}
+      <SidebarCollapseRow isCollapsed={isCollapsed} onToggle={onToggle}>
+        <BuildStamp className="min-w-0 truncate" />
+      </SidebarCollapseRow>
     </div>
   );
 }
@@ -599,37 +592,42 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
   return (
     // Same rail as the client shell's header, for the same reason and in the same place —
     // see `SHELL_RAIL_CLASS`. The strip is the window's; its contents are the page's.
-    <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface px-4 lg:px-8`}>
-      <div
-        className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-3`}
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={onMenuToggle}
-            aria-label="Open navigation"
-            className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          {/* The screens themselves carry no `<h1>`: the title lives here, derived from the
-              nav, so it cannot say one thing in the sidebar and another on the page. A
-              client's pages are the exception — see `TenantCrumb`. */}
-          {tenantId ? (
-            <TenantCrumb tenantId={tenantId} />
-          ) : look ? null : (
-            // Two lines rather than an ellipsis: beside the menu, search and bell a 375px
-            // header cut "Platform configuration" to "Platform configur…"; at 320px one word of it
-            // is wider than the title gets at the title size, hence the smaller size there.
-            <h1 className="line-clamp-2 min-w-0 text-heading leading-tight text-ink sm:text-title">
-              {currentItem(pathname)?.label ?? "Clients"}
-            </h1>
-          )}
-        </div>
+    <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
+      {/* "Operator console" stays in view whatever the sidebar does: it is the words that say which
+          of the two consoles this is, on hostnames that 404 each other's tree (D-177/P7.3). */}
+      <HeaderBrand title="WHYB Voice admin" subtitle="Operator console" />
+      <div className="min-w-0 flex-1 px-4 lg:px-8">
+        <div
+          className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-3`}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={onMenuToggle}
+              aria-label="Open navigation"
+              className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            {/* The screens themselves carry no `<h1>`: the title lives here, derived from the
+                nav, so it cannot say one thing in the sidebar and another on the page. A
+                client's pages are the exception — see `TenantCrumb`. */}
+            {tenantId ? (
+              <TenantCrumb tenantId={tenantId} />
+            ) : look ? null : (
+              // Two lines rather than an ellipsis: beside the menu, search and bell a 375px
+              // header cut "Platform configuration" to "Platform configur…"; at 320px one word of it
+              // is wider than the title gets at the title size, hence the smaller size there.
+              <h1 className="line-clamp-2 min-w-0 text-heading leading-tight text-ink sm:text-title">
+                {currentItem(pathname)?.label ?? "Clients"}
+              </h1>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2 lg:gap-4">
-          <AdminCommandPalette />
-          <AttentionBell />
+          <div className="flex shrink-0 items-center gap-2 lg:gap-4">
+            <AdminCommandPalette />
+            <AttentionBell />
+          </div>
         </div>
       </div>
     </header>
@@ -782,32 +780,23 @@ export default function AdminLayout({
               {/* `data-app-shell` is what `globals.css` scopes its `overflow: hidden` pin
                   to. The document scrolls by default; a shell that clips its own content is
                   the only thing that needs the document to stop. */}
-              {/* A ROW, exactly like the client shell's. It was a COLUMN wrapping a row,
-                  because `AdminRealmRail` — a slate bar across the top of the whole window,
-                  above the sidebar as well as the content — needed a band of its own. The
-                  founder removed the rail (9 Sep 2026, `components/realmChrome.tsx`), and a
-                  column holding one child is not a shell layout, it is the leftovers of one.
-                  The two shells' outermost element is now the same expression. */}
+              {/* A column, like the client shell's: the bar over the window's whole width, then
+                  the sidebar beside the page. */}
               <div
                 data-app-shell
-                className="fixed inset-0 flex overflow-hidden bg-app font-sans"
+                className="fixed inset-0 flex flex-col overflow-hidden bg-app font-sans"
               >
                 {/* FIRST focusable thing in the shell — WCAG 2.4.1, Level A. Same component,
                     same target id and same position as the client shell's, because the two
                     shells are siblings and a reader who learns the control in one must find
                     it in the other. */}
                 <SkipLink />
-                <Sidebar
-                  isMobileOpen={isMobileOpen}
-                  onClose={() => setIsMobileOpen(false)}
-                />
-                <div className="flex flex-1 flex-col overflow-hidden">
-                  {/* One statement about the whole window, above every screen — the same
-                      strip and the same position as the client shell's, because an operator
-                      who learns it in one console must find it in the other. Renders
-                      nothing while online. */}
-                  <OfflineBanner />
-                  <TopHeader onMenuToggle={() => setIsMobileOpen(true)} />
+                {/* One statement about the whole window, above every screen — the same strip and
+                    the same position as the client shell's. Renders nothing while online. */}
+                <OfflineBanner />
+                <TopHeader onMenuToggle={() => setIsMobileOpen(true)} />
+                <div className="flex min-h-0 flex-1">
+                  <Sidebar isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
                   {/* `tabIndex={-1}`: a fragment target that is not focusable scrolls but
                       does not take focus, which is the classic reason a skip link does
                       nothing on the next Tab. */}

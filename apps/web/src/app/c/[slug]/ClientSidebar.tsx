@@ -16,6 +16,7 @@ import {
   SidebarGroupBody,
   SidebarGroupHeading,
   SidebarLabel,
+  SidebarCollapseRow,
   sidebarFadeClass,
   sidebarNavClass,
   sidebarPanelClass,
@@ -302,13 +303,7 @@ export function ClientSidebar({
       // the admin shell. See `components/sidebarCollapse.tsx`.
       className={sidebarPanelClass(isCollapsed)}
     >
-      <SidebarBrand
-        isCollapsed={isCollapsed}
-        onClose={onClose}
-        onToggle={toggle}
-        title="WHYB Voice"
-        subtitle="AI agents"
-      />
+      <SidebarBrand onClose={onClose} title="WHYB Voice" subtitle="AI agents" />
 
       <nav className={sidebarNavClass}>
         {trialView ? (
@@ -378,7 +373,9 @@ export function ClientSidebar({
             </Link>
           )}
         </SidebarSignOut>
-        {!isCollapsed && <BuildStamp className="mt-2 px-2" />}
+        <SidebarCollapseRow isCollapsed={isCollapsed} onToggle={toggle}>
+          <BuildStamp className="min-w-0 truncate" />
+        </SidebarCollapseRow>
       </div>
     </NavDrawer>
   );

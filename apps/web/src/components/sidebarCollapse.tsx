@@ -100,10 +100,9 @@ import { BrandIcon } from "@/components/brand";
  * single pixel during the transition. Only the labels' width changes.
  *
  *   nav padding 12 + row padding 16 + half a 16px icon    = 36   (nav rows)
- *   brand row padding 18 + half a 36px mark               = 36   (brand)
+ *   brand padding 18 + half a 36px mark                   = 36   (brand, in the top bar)
  *   footer padding 12 + identity row padding 6 + half 36  = 36   (avatar / shield)
  *   footer padding 12 + half the 48 left, centred        = 36   (sign out, under the avatar)
- *   rail 72 - toggle row padding 22 - half a 28px button  = 36   (collapse toggle)
  *
  * A consequence worth having: expanded, every label in the panel starts at x=56 and the
  * two 36px glyphs' labels start at x=66, so the sidebar is properly aligned in the state
@@ -218,117 +217,115 @@ export const SIDEBAR_IDENTITY_ROW_CLASS =
  * per problem" rule exists to stop, and the reason the brand and toggle spacing already
  * live in this file.
  *
- * `pt-1`, not `pt-4`: the gap above the first nav item is set by the brand block's own
- * `pb-3` directly above it. Paying for it twice is what made the header block look empty.
+ * `pt-1` in the drawer, where the brand block's own `pb-3` is directly above it; `lg:pt-4` beside
+ * the page, where the first entry sits under the top bar.
  */
-export const sidebarNavClass = "custom-scrollbar relative flex-1 overflow-y-auto overscroll-contain px-3 pt-1 pb-4";
+export const sidebarNavClass = "custom-scrollbar relative flex-1 overflow-y-auto overscroll-contain px-3 pt-1 pb-4 lg:pt-4";
 
 /**
- * The brand block at the top of both panels — the mark, the two lines of text, the
- * collapse toggle, and the mobile drawer's close button. ONE ROW.
+ * The mark and the two lines beside it, in the top bar and at the top of the phone drawer.
  *
- * The two shells rendered this identically apart from the two lines of text, so it is one
- * component taking those two lines. The mark is `BrandIcon` and NOT a lucide glyph in a
- * `bg-brand-strong` chip: the artwork is dark green ink on transparency and would render
- * green-on-green (`components/brand.tsx`).
- *
- * ## THE COLLAPSE TOGGLE SHARES THIS ROW AND MUST NOT GET ONE OF ITS OWN
- *
- * As a separate full-width `<div>` between the brand and the `<nav>`, one 16px icon claimed
- * an entire horizontal band: ~32px of empty space under the wordmark with a glyph floating
- * at its right edge, and every nav item pushed down by a row holding nothing else.
- * Shrinking the padding treats the symptom; the ROW is the defect.
- *
- * Nesting it here is valid markup: this block is a `<div>`, not a link, and it already
- * holds the drawer's close `<button>`. The two never coexist — the close button is
- * `lg:hidden` (drawer only) and the toggle is `hidden lg:flex` (desktop only) — so they
- * share one slot at the end of the row rather than competing for it.
- *
- * ## WHAT HAPPENS ON THE 72px COLLAPSED RAIL, which is where this shape could break
- *
- * The rail's content box is 36px wide and the brand mark alone fills it, so the mark and
- * the toggle cannot share that line. The mark yields: `lg:hidden` when collapsed, and
- * `lg:justify-center lg:gap-0` centres what is left on the rail's 36px centre line — the
- * same line every nav icon and the identity glyph sit on. That costs nothing readable,
- * because `BrandIcon` is decorative (`alt=""`) and the words it accompanies are still in
- * the accessibility tree, faded rather than unmounted, in `SidebarLabel`. What it buys is
- * the property the old two-button version was written to get: ONE control, always present,
- * never unmounted, and — now — a header block whose height does not change when the panel
- * collapses, so no nav item moves vertically during the gesture.
- *
- * Below `lg` none of it applies: the panel is the 255px drawer, the mark is shown, the
- * toggle is in the DOM but `display: none` (so `lib/focusTrap.tabbablesWithin` must skip
- * it) and the close button is shown, exactly as before.
+ * The title shrinks to fit rather than truncating: the block is a fixed 255px, so beside the mark
+ * and the button the words have ~130px, and "WHYB Voice admin" at 17px bold needs ~148px. The size
+ * is the label's width (`cqi`) shared out over the title's characters at the face's average advance
+ * (~0.55em per character in bold, plus a little room for a fallback face), capped at 17px.
  */
-export function SidebarBrand({
+function BrandWords({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <span className="min-w-0 flex-1 text-left">
+      <span className="@container block">
+        <span
+          className="block whitespace-nowrap text-[length:min(17px,calc(100cqi/var(--title-ems)))] font-bold leading-none tracking-tight text-ink"
+          style={{ "--title-ems": (title.length * 0.57).toFixed(2) } as CSSProperties}
+        >
+          {title}
+        </span>
+      </span>
+      <span className="block text-[11px] font-medium text-ink-muted">{subtitle}</span>
+    </span>
+  );
+}
+
+/**
+ * The product's name at the left of both top bars, over the sidebar.
+ *
+ * In the bar rather than in the panel (founder, 19 Dec 2026), so it stays in view and in place
+ * whatever the panel does. Its width is the open panel's, and `px-[18px]` puts the mark's centre on
+ * the rail's 36px line.
+ *
+ * Below `lg` the panel is a drawer with its own copy (`SidebarBrand`): there only the mark shows,
+ * and not on a phone, whose bar has no room for it.
+ */
+export function HeaderBrand({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <>
+      <span className="hidden shrink-0 pl-4 sm:flex lg:hidden">
+        <BrandIcon size={32} />
+      </span>
+      <div data-header-brand className="hidden w-[255px] shrink-0 items-center gap-3 px-[18px] lg:flex">
+        <BrandIcon size={36} />
+        <BrandWords title={title} subtitle={subtitle} />
+      </div>
+    </>
+  );
+}
+
+/**
+ * The last line of the footer: the version, and the button that closes and opens the panel.
+ *
+ * Here rather than above the menu, where it needs a row of its own (the open panel's version line
+ * is already there, half empty) and would push every destination down when the panel closes. One
+ * button in both states; `aria-expanded` says which way it is. `lg` only: below it the panel is a
+ * drawer, which closes.
+ */
+export function SidebarCollapseRow({
   isCollapsed,
-  onClose,
   onToggle,
-  title,
-  subtitle,
+  children,
 }: {
   isCollapsed: boolean;
-  onClose: () => void;
   onToggle: () => void;
-  title: string;
-  subtitle: string;
+  /** The version, dropped on the collapsed rail. */
+  children: ReactNode;
 }) {
-  // `pt-5 pb-3`, not `py-5`. The brand, the collapse toggle and the nav each carried
-  // their own generous vertical padding, and stacked they put ~72px between the wordmark
-  // and the first nav item — a gap that read as a missing element rather than as
-  // breathing room. The space ABOVE the wordmark sets it off from the window edge and is
-  // unchanged; `pb-3` plus the nav's own `pt-1` is the 16px below it.
+  const label = isCollapsed ? "Expand sidebar" : "Collapse sidebar";
   return (
-    <div
-      data-sidebar-brand
-      className={`flex items-center overflow-hidden px-[18px] pt-5 pb-3 ${
-        isCollapsed ? "gap-3 lg:justify-center lg:gap-0" : "gap-3"
-      }`}
-    >
-      <BrandIcon size={36} className={isCollapsed ? "lg:hidden" : ""} />
-      <SidebarLabel isCollapsed={isCollapsed}>
-        {/* The title shrinks to fit rather than truncating: the panel is a fixed 255px, so
-            beside the mark and the toggle the label has ~130px, and "WHYB Voice admin" at
-            17px bold needs ~148px. The size is the label's width (`cqi`) shared out over
-            the title's characters at the face's average advance (~0.55em per character in
-            bold, plus a little room for a fallback face), capped at 17px, so a short title
-            keeps the full size and a longer one loses only what it must. */}
-        <span className="@container block">
-          <span
-            className="block whitespace-nowrap text-[length:min(17px,calc(100cqi/var(--title-ems)))] font-bold leading-none tracking-tight text-ink"
-            style={{ "--title-ems": (title.length * 0.57).toFixed(2) } as CSSProperties}
-          >
-            {title}
-          </span>
-        </span>
-        <span className="block text-[11px] font-medium text-ink-muted">{subtitle}</span>
-      </SidebarLabel>
-      {/* The one control that collapses and expands the panel.
-          It used to be TWO buttons — a "Collapse sidebar" in the brand row that was
-          unmounted when collapsed, and an "Expand sidebar" in a row that only existed when
-          collapsed. That is two pops in one gesture: a control vanishing, and the panel
-          getting a whole row taller. One button that is always there has neither, and it
-          is also the disclosure pattern a reader expects — same control, `aria-expanded`
-          says which way it currently is. */}
+    <div className={`mt-1 flex items-center justify-between gap-2 pl-2 ${isCollapsed ? "lg:justify-center lg:pl-0" : ""}`}>
+      {isCollapsed ? null : children}
       <button
         type="button"
         data-sidebar-collapse-toggle
         onClick={onToggle}
         aria-expanded={!isCollapsed}
-        aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        className="hidden shrink-0 items-center justify-center rounded-md p-1.5 text-ink-faint hover:bg-black/5 lg:flex dark:hover:bg-white/5"
+        aria-label={label}
+        title={label}
+        className={`${SIDEBAR_STRIP_BUTTON_CLASS} max-lg:hidden`}
       >
-        {isCollapsed ? (
-          <PanelLeftOpen className="h-4 w-4" />
-        ) : (
-          <PanelLeftClose className="h-4 w-4" />
-        )}
+        {isCollapsed ? <PanelLeftOpen aria-hidden className="h-4 w-4" /> : <PanelLeftClose aria-hidden className="h-4 w-4" />}
       </button>
+    </div>
+  );
+}
+
+/** The top of the phone drawer: the name, since the drawer covers the bar, and its close button. */
+export function SidebarBrand({
+  onClose,
+  title,
+  subtitle,
+}: {
+  onClose: () => void;
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <div data-sidebar-brand className="flex items-center gap-3 overflow-hidden px-[18px] pt-5 pb-3 lg:hidden">
+      <BrandIcon size={36} />
+      <BrandWords title={title} subtitle={subtitle} />
       <button
         type="button"
         onClick={onClose}
         aria-label="Close navigation"
-        className="flex shrink-0 items-center justify-center rounded-md p-1.5 text-ink-faint hover:bg-black/5 touch:-mr-2.5 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5"
+        className="flex shrink-0 items-center justify-center rounded-md p-1.5 text-ink-faint hover:bg-black/5 touch:-mr-2.5 touch:h-11 touch:w-11 dark:hover:bg-white/5"
       >
         <X className="h-5 w-5" />
       </button>
