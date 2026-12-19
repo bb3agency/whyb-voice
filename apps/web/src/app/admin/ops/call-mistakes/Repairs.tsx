@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import {
@@ -131,6 +131,8 @@ function AskRow({ ask }: { ask: RepairAsk }) {
   const [confirming, setConfirming] = useState(false);
   const decide = useDecideRepair();
   const accept = useActionFeedback(decide, { errorDisplay: "inline", successToast: "The rule is going in" });
+  const dismiss = useDecideRepair();
+  const dismissing = useActionFeedback(dismiss, { errorDisplay: "inline" });
   const calls = ask.cases.reduce((sum, c) => sum + c.calls, 0);
   const newest = ask.cases.flatMap((c) => c.examples).sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
   const { proposal } = ask;
@@ -181,15 +183,16 @@ function AskRow({ ask }: { ask: RepairAsk }) {
             Use this rule
           </button>
         ) : null}
-        <button
-          type="button"
-          className={SECONDARY_BUTTON_SM}
+        <ActionButton
+          variant="secondary-sm"
           aria-label={`Dismiss: ${ask.label}`}
-          disabled={decide.isPending}
-          onClick={() => decide.mutate({ ask, decision: "dismiss" })}
+          status={dismissing.status}
+          pendingLabel="Dismissing…"
+          successLabel="Dismissed"
+          onClick={() => dismissing.run({ ask, decision: "dismiss" })}
         >
           Dismiss
-        </button>
+        </ActionButton>
         {newest ? (
           <a
             href={viewAsHref(newest.client_slug, `/calls/${newest.call_id}`)}
@@ -200,7 +203,7 @@ function AskRow({ ask }: { ask: RepairAsk }) {
           </a>
         ) : null}
       </div>
-      {decide.error && !confirming ? <ProblemNotice error={decide.error} /> : null}
+      {dismiss.error ? <ProblemNotice error={dismiss.error} /> : null}
       <Why label="What was tried">
         <Tries ask={ask} />
         <p>What it should do: {ask.instead}</p>

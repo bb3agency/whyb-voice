@@ -25,7 +25,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { lookup } from "@/lib/lookup";
 
-import { adminSession } from "./admin";
+import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest, type Session } from "./client";
 import { invalidateScript } from "./script";
 import type { components } from "./schema";
@@ -131,10 +131,11 @@ export function useTakeBackRepair() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (kind: string) =>
-      apiRequest<RepairDecision>(adminSession(), repairDecisionPath(kind, "take-back"), {
-        method: "POST",
-        confirmAction: `take_back_mistake_repair:${kind}`,
-      }),
+      confirmedAdminRequest<RepairDecision>(
+        repairDecisionPath(kind, "take-back"),
+        { method: "POST", confirmAction: `take_back_mistake_repair:${kind}` },
+        "Taking this rule out of every client's agents.",
+      ),
     onSettled: () => client.invalidateQueries({ queryKey: platformMistakesKey }),
   });
 }
@@ -144,15 +145,19 @@ export function useDecideRepair() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ ask, decision }: { ask: RepairAsk; decision: "accept" | "dismiss" }) =>
-      apiRequest<RepairDecision>(adminSession(), repairDecisionPath(ask.kind, decision), {
-        method: "POST",
-        ...(decision === "accept"
-          ? {
+      decision === "accept"
+        ? confirmedAdminRequest<RepairDecision>(
+            repairDecisionPath(ask.kind, decision),
+            {
+              method: "POST",
               body: { scope: ask.proposal?.scope, rule_key: ask.proposal?.rule_key },
               confirmAction: repairConfirmation(ask.kind),
-            }
-          : {}),
-      }),
+            },
+            "Putting this rule into agents.",
+          )
+        : apiRequest<RepairDecision>(adminSession(), repairDecisionPath(ask.kind, decision), {
+            method: "POST",
+          }),
     // Every list of the page reads the same tries.
     onSettled: () => client.invalidateQueries({ queryKey: platformMistakesKey }),
   });
