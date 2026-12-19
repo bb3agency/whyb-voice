@@ -105,7 +105,7 @@ LESSONS: Final[dict[str, Lesson]] = {
     "goodbye_while_asking": Lesson(
         "Said goodbye while the caller was still asking",
         "Answer the caller's question before closing.",
-        'HOW TO SPEAK: "Close ... End only then or when asked, never while they talk"',
+        'WHAT YOU CAN DO (WAYS_OUT_RULE): "End only then, when asked or done"',
     ),
     "false_recall": Lesson(
         "Said it had already told the caller something it never said",
@@ -168,7 +168,7 @@ LESSONS: Final[dict[str, Lesson]] = {
     "too_long": Lesson(
         "Said too much in one turn",
         "Say one or two short sentences, then let the caller speak.",
-        'HOW TO SPEAK: "one or two short sentences, then wait"',
+        'Call frame (TURN_START_REMINDER): "Two short sentences at most, then stop"',
     ),
     # The Telugu campaign call of 24 Nov 2026 said a button in the call's letters and again
     # in English in brackets, and used a word the register's list names, and neither was on

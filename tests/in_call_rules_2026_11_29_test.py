@@ -13,6 +13,7 @@ from apps.api.worker.in_call_tools import callback_booked_say
 from whyb_shared import spoken_style
 from whyb_shared.call_script import PROCEDURE_HEADER, PROCEDURE_LEAD, STEP_EXAMPLES_LEAD
 from whyb_shared.engine import (
+    ANYTHING_SAID_RULE,
     CALL_BACK_TIME_RULE,
     DAYS_RULE,
     SCREEN_PLACE_RULE,
@@ -31,7 +32,7 @@ _EXAMPLE_LED = (
 )
 _PROCEDURE = f"[TASK FLOW]\nHelp them.\n{PROCEDURE_HEADER} {PROCEDURE_LEAD}\n1. Open it."
 
-OPEN_QUESTION = "An open question alone, no guess; answer their reason first."
+OPEN_QUESTION = "An open question alone, no guess."
 CHANGED_CHOICE = "A changed earlier choice? Redo it."
 SIGHT = 'Waiting on what they see? Only their description moves on, never "OK", "done" or "next".'
 ANYTHING_ELSE = '"Anything else?" once a call, at the end, if the script allows;'
@@ -75,6 +76,8 @@ def test_every_conversation_rule_reaches_every_how_to_speak(cfg: AgentConfig) ->
     how = dict(engine_prompt_layers(cfg))["how_to_speak"]
     for rule in (OPEN_QUESTION, CHANGED_CHOICE, ANYTHING_ELSE):
         assert rule in how, rule
+    # The reason they give is answered before the next step, with whatever else they raise.
+    assert ANYTHING_SAID_RULE in compose_engine_prompt(cfg)
     assert how in compose_engine_prompt(cfg)
 
 

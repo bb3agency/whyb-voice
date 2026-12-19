@@ -313,5 +313,5 @@ async def test_the_board_names_the_rule() -> None:
     async with _client() as http:
         board = (await http.get(BOARD, headers=admin)).json()
     rows = {row["kind"]: row for row in board["items"]}
-    assert rows["goodbye_while_asking"]["rule"].startswith("HOW TO SPEAK")
+    assert rows["goodbye_while_asking"]["rule"].startswith("WHAT YOU CAN DO")
     assert rows["third_person"]["rule"] == ""

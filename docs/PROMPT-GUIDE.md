@@ -121,6 +121,15 @@ that changes this platform text queues one live apply of every live agent at wor
 **What a real call showed (D-749, 11 Oct 2026).** The specimen call is described in
 `docs/evidence/specimen-call-raghava-2026-10-11.md`. It added these rules, each said once.
 
+**What a caller says that no step lists (D-1153, 19 Dec 2026).** One rule, said once, after the
+script, for every business, language, direction and engine: `engine.ANYTHING_SAID_RULE` (it comes
+first, even as a remark, then back to where the call was), the no-answer line (say so, offer only
+what the account can do, go on) and `engine.WAYS_OUT_RULE` (a step's way out needs words that
+plainly mean it; when a call ends). Do not write such cases into a script or add a topic to the
+rule: a fact goes in the business's facts. It replaced HOW TO SPEAK's "Asked something?", "answer
+their reason first", "Hesitant or not interested?", "off the point" and "End only then", quoted in
+older sections below. `scripts/eval_off_script.py` compares it with the instructions before it.
+
 After the script, in WHAT YOU CAN DO, where a script cannot override them:
 - Nothing is "done" (an order noted, details saved, a message sent) unless a tool confirmed
   it on this call; otherwise the agent says what happens next. An action the client

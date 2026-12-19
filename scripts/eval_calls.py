@@ -26,6 +26,8 @@ It plays what the agents were sent before this version (`--before`, prompts kept
 `--dump-prompts` in `scripts/fixtures/call_sim/off_script/before`) beside what they are sent now,
 under one ceiling, and exits 1 when `off_script.gate` names a failure. The judge is first read
 against calls labelled by hand. With `--holder` it plays one real campaign or line instead.
+`scripts.eval_off_script` (D-1153) is its cheap first look: one answer at a fixed moment, scored
+in code.
 
 The caller personas (`call_sim/personas.py`) meet the agent. The agent side is what we
 publish: the holder's composed engine prompt, its steps and its settings (`call_sim/agent.py`),

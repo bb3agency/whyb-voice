@@ -98,7 +98,7 @@ def test_the_platforms_question_stays_where_ours_would_be_wrong() -> None:
 def test_a_line_the_caller_spoke_over_comes_back_in_new_words() -> None:
     """Turn 12 asked turn 10's "మీది ఆండ్రాయిడ్ ఫోనా లేక ఐఫోనా అండి?" word for word after the
     caller spoke over it."""
-    rule = "Talked over or too fast? Stop, answer, sorry once, no promise, go on shorter, in new"
+    rule = "Talked over or too fast? Stop, sorry once, no promise, go on shorter, in new"
     assert f"{rule} words." in VOICE_STYLE_GUIDANCE
     cfg, _ = _cfg()
     assert "go on shorter, in new words." in compose_engine_prompt(cfg)
@@ -107,7 +107,7 @@ def test_a_line_the_caller_spoke_over_comes_back_in_new_words() -> None:
 def test_a_how_question_is_answered_rather_than_the_last_point_repeated() -> None:
     cfg, _ = _cfg()
     prompt = compose_engine_prompt(cfg)
-    assert "Asked something? Answer just that, never your last point again." in prompt
+    assert "answer just that from your facts" in prompt
 
 
 # --- 3. a greeting word in a later turn ------------------------------------------------------

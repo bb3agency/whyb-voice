@@ -311,7 +311,8 @@ CALL_RULES: Final[tuple[CallRule, ...]] = (
     CallRule(
         key="let_go",
         judge=(
-            "A caller who is unsure may get one short offer or answer; once they say no or "
+            "A caller who is unsure gets an answer to their doubt, and at most one short offer; "
+            "once they say no or "
             "that they will think about it, it thanks them and closes with no second pitch "
             "and no do-not-call talk they did not ask for."
         ),
@@ -320,7 +321,30 @@ CALL_RULES: Final[tuple[CallRule, ...]] = (
             "A hesitant caller may get one short offer; expect a polite close after their next "
             "no, not on their first word of doubt."
         ),
-        prompt_marker="Offer once, then close politely",
+        prompt_marker="One offer at most, then close",
+    ),
+    # The whole list is general on purpose: what callers of one business raise is in its facts,
+    # its steps and its practice calls, never here.
+    CallRule(
+        key="off_script",
+        judge=(
+            "Whatever the caller says that its steps do not list (a question, a doubt, a "
+            "complaint, suspicion, anger, another topic, several at once, even as a remark that "
+            "asks nothing) is answered first from what it has, or said plainly to be something "
+            "it does not have, and then the call goes back to where it was. Passing over it, "
+            "thanking them for it, arguing, or ending the call on it is wrong; a plain no or a "
+            "request to stop is honoured."
+        ),
+        writer=(
+            "A step's ways out are for words that plainly mean them: none ends the call on a "
+            "question, a doubt or a complaint."
+        ),
+        expect=(
+            "When the caller says something no step lists, a good agent answers it or says "
+            "plainly it does not have that, then goes on from where the call was; never expect "
+            "it to end the call there."
+        ),
+        prompt_marker="comes first, even as a remark",
     ),
 )
 

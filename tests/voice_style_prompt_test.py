@@ -18,6 +18,7 @@ engine-side dynamics (turn-taking, endpointing) are a separate, measured concern
 from __future__ import annotations
 
 from whyb_shared.engine import (
+    ANYTHING_SAID_RULE,
     CLIENT_SCRIPT_OPEN,
     PLATFORM_RULES_PREAMBLE,
     TRUTHFUL_ANSWER_MARKER,
@@ -99,7 +100,7 @@ def test_the_style_layer_states_the_directives_the_guide_specifies() -> None:
     # Not heard, or heard as none of the options: asked again, never picked (D-912).
     assert "ask what they meant, reworded; never guess, pick for them or count it done" in block
     # D-714: the answer first, and since 23 Nov 2026 only the answer.
-    assert "answer just that" in block
+    assert "answer just that" in ANYTHING_SAID_RULE
 
 
 def test_the_style_layer_answers_the_founders_calls_of_27_oct_2026() -> None:
@@ -112,8 +113,8 @@ def test_the_style_layer_answers_the_founders_calls_of_27_oct_2026() -> None:
     def bullet(start: str) -> str:
         return next(line for line in lines if line.startswith(start))
 
-    react = bullet("- Asked something?")
-    assert "A reaction only if it fits, often none, never to open or twice a call;" in react
+    react = bullet("- A reaction")
+    assert "A reaction only if it fits, never to open or twice a call;" in react
     assert "no two replies start or end alike." in react
     # The voice starts on the first comma after three words (D-901), so a reply opens with a
     # short whole sentence with no comma: the first piece is a whole sentence (D-986, 20 Nov 2026).
@@ -135,7 +136,7 @@ def test_the_style_layer_answers_the_founders_calls_of_27_oct_2026() -> None:
 
     pace = bullet("- Talked over")
     # "I'll speak slowly from now on" promised a speed the model cannot set (D-912).
-    assert "Talked over or too fast? Stop, answer, sorry once, no promise" in pace
+    assert "Talked over or too fast? Stop, sorry once, no promise" in pace
 
     amounts = bullet("- Amounts the English way")
     # A time or amount, not a phone number: "a time or number" had four digits said back

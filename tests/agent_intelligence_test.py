@@ -178,10 +178,10 @@ def test_a_clarification_stops_after_two_tries_at_what_the_account_allows() -> N
     body = compile_call_script(V2)
     paying = compose_engine_prompt(_cfg(body))
     assert "Ask what they meant, reworded; never guess, pick for them or count it done." in paying
-    assert "or no clear reply twice to one question: say so, then offer a call back" in paying
+    assert "or no clear reply twice to one question? Say so, offer a call back" in paying
     trial = compose_engine_prompt(_cfg(body, callbacks_offered=False))
     assert (
-        "or no clear reply twice to one question: say so, then say the business will get back "
+        "or no clear reply twice to one question? Say so, say the business will get back "
         "to them. Never offer or book a call back"
     ) in trial
     # After the client script, so a script cannot undo it.
