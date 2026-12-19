@@ -567,6 +567,24 @@ export function StatTile({
   );
 }
 
+/** Missing in browsers from before 2024, where a name's first code point has to do. */
+const letters = "Segmenter" in Intl ? new Intl.Segmenter("und", { granularity: "grapheme" }) : null;
+const firstLetter = (word: string) => (letters ? [...letters.segment(word)][0].segment : [...word][0]);
+
+/**
+ * Two initials for a name in Latin letters, one whole letter for any other. An Indian letter is
+ * several code points, and the first of each of two words put side by side can spell a word of
+ * its own: a Telugu business called Sri Venkateswara read "corpse".
+ */
+export function initialsOf(name: string): string {
+  const firsts = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(firstLetter);
+  const latin = firsts.slice(0, 2).every((letter) => /^[\p{Script=Latin}\p{N}\p{P}]/u.test(letter));
+  return firsts.slice(0, latin ? 2 : 1).join("").toUpperCase();
+}
+
 /**
  * A person's initials in a circle.
  *
@@ -583,12 +601,7 @@ export function Avatar({
   name: string | null | undefined;
   className?: string;
 }) {
-  const initials = (name ?? "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
+  const initials = initialsOf(name ?? "");
   return (
     <span
       aria-hidden

@@ -5,6 +5,7 @@ import { changeFrom, draftOf } from "@/app/c/[slug]/integrations/whatsapp/Profil
 import { draftWebsites, withScheme } from "@/app/c/[slug]/integrations/whatsapp/ProfileFields";
 import { connectionSteps, headline } from "@/app/c/[slug]/integrations/whatsapp/steps";
 import IntegrationsPage from "@/app/c/[slug]/integrations/page";
+import { initialsOf } from "@/components/ui";
 import type { WhatsAppAccount, WhatsAppProfile } from "@/lib/api/whatsapp";
 
 import {
@@ -117,6 +118,17 @@ describe("the five steps and the header's word", () => {
     const refused = read({ messages: { total: 12, approved: 10, waiting: 0, last_decided_at: null } });
     expect(refused.word).toBe("Connected");
     expect(refused.steps[4]).toMatchObject({ state: "problem", line: "10 of 12 approved. 2 need you." });
+  });
+});
+
+describe("the initials shown where there is no picture", () => {
+  it("are two letters in English, and one whole letter in any other script", () => {
+    expect(initialsOf("lakshmi traders")).toBe("LT");
+    expect(initialsOf("")).toBe("");
+    // The first code points of these two words side by side are a word nobody wants on a logo.
+    const telugu = initialsOf("శ్రీ వెంకటేశ్వర");
+    expect(telugu.startsWith("శ")).toBe(true);
+    expect(telugu).not.toContain("వ");
   });
 });
 
