@@ -33,6 +33,15 @@ const lastCallWords = (lead: Lead) =>
     business_outcome_label: lead.last_call_business_outcome_label,
   });
 
+/** An answer in at most two lines; the whole of it on hover, and on the person's own page. */
+function TwoLines({ words }: { words: string }) {
+  return (
+    <span title={words === "—" ? undefined : words} className="line-clamp-2 [overflow-wrap:anywhere]">
+      {words}
+    </span>
+  );
+}
+
 /**
  * HOW ONE LEAD IS DRAWN — the cells, the two inline editors, the dispatch control and the
  * per-row failure slot.
@@ -205,7 +214,7 @@ export function useLeadRowKit({
           </span>
         );
       case "next_step":
-        return leadNextStep(lead) ?? "—";
+        return <TwoLines words={leadNextStep(lead) ?? "—"} />;
       case "last_call":
         return lastCallCell(lead);
       case "owner":
@@ -222,7 +231,7 @@ export function useLeadRowKit({
       case "updated_at":
         return formatIST(lead.updated_at);
       default:
-        return cellValue(lead, column.key);
+        return <TwoLines words={cellValue(lead, column.key)} />;
     }
   };
 

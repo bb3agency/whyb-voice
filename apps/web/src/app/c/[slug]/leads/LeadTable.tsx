@@ -15,7 +15,7 @@ import { goalReachedWords } from "@/lib/goalStage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { LeadsPhoneList } from "./LeadsPhoneList";
-import { cellClass, sortFor } from "./leadsTable";
+import { cellClass, cellWidth, sortFor } from "./leadsTable";
 import type { LeadRowKit } from "./leadRowKit";
 
 /** Below `sm` the leads are a swipeable list, not a table (different markup, so a query). */
@@ -46,7 +46,8 @@ export function LeadTable({ kit, partialNote }: { kit: LeadRowKit; partialNote?:
 
   const tableColumns = useMemo(() => {
     const out: DataColumn<Lead>[] = [];
-    columns.forEach((column, index) =>
+    columns.forEach((column, index) => {
+      const width = cellWidth(column);
       out.push({
         id: column.key,
         header: column.label,
@@ -56,13 +57,13 @@ export function LeadTable({ kit, partialNote }: { kit: LeadRowKit; partialNote?:
         sort: sortFor(column),
         cell: (lead) => (
           <>
-            {renderCell(column, lead)}
+            {width ? <div className={width}>{renderCell(column, lead)}</div> : renderCell(column, lead)}
             {/* Once per row, in its first data cell — see `rowFailure`. */}
             {index === 0 && rowFailure(lead)}
           </>
         ),
-      }),
-    );
+      });
+    });
     if (canCall) out.push({ id: "call", header: "Call", cell: (lead) => callCell(lead) });
     // The row's secondary actions, so the row itself stays one target (its name link).
     out.push({

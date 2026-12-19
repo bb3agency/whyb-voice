@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import LeadsPage from "@/app/c/[slug]/leads/page";
 import { StatusSelect } from "@/app/c/[slug]/leads/StatusSelect";
+import { cellWidth } from "@/app/c/[slug]/leads/leadsTable";
 import type { Agent } from "@/lib/api/agents";
 import type { Me } from "@/lib/api/client";
-import type { Lead } from "@/lib/api/leads";
+import type { Lead, LeadColumn } from "@/lib/api/leads";
 
 import {
   csv,
@@ -463,5 +464,16 @@ describe("the stage control", () => {
     const options = Array.from(screen.getByRole("combobox", { name: "Stage" }).querySelectorAll("option"));
     expect(options.map((o) => o.textContent)).toEqual(["New", "Contacted", "Interested", "Goal reached", "Won", "Lost"]);
     expect(options.map((o) => o.value)).toEqual(["new", "contacted", "interested", "hot", "won", "lost"]);
+  });
+});
+
+describe("column widths", () => {
+  it("gives every column of words one width, the client's own fields too", () => {
+    const own = { key: "farm_size", label: "Farm size", kind: "extraction", type: "text", enum_values: [] };
+    const fixed = (key: string) => ({ ...own, key, kind: "fixed" });
+    const words = [own, fixed("name"), fixed("next_step"), fixed("last_call")].map((c) => cellWidth(c as LeadColumn));
+    expect(words[0]).toBeTruthy();
+    expect(new Set(words).size).toBe(1);
+    expect(cellWidth(fixed("status") as LeadColumn)).toBeNull();
   });
 });
