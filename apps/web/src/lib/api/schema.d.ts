@@ -14759,6 +14759,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/call-mistakes/repairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the healer found, fixed and is proving, and what a person decides (D-1156)
+         * @description A read, so no step-up: rules of ours, counts and call ids, never an agent's words.
+         */
+        get: operations["list_repairs_v1_ops_call_mistakes_repairs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/call-mistakes/speech-heals": {
         parameters: {
             query?: never;
@@ -14768,7 +14788,7 @@ export interface paths {
         };
         /**
          * Every agent's speech-habit fixes in its call rules (D-1089)
-         * @description A read, so no step-up: kinds, states and counts, never the block's words.
+         * @description A read, so no step-up: rules of ours, kinds, states and counts, never an agent's words.
          */
         get: operations["list_fleet_speech_heals_v1_ops_call_mistakes_speech_heals_get"];
         put?: never;
@@ -14793,6 +14813,47 @@ export interface paths {
          * @description No step-up: it changes no client's agent, no money and no state. Audited.
          */
         post: operations["mark_mistake_fixed_v1_ops_call_mistakes__kind__fixed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/call-mistakes/{kind}/repair/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the proposed rule against a mistake into the agents it is for (D-1156)
+         * @description A step-up: it changes what agents say on calls, every client's for `everyone`.
+         */
+        post: operations["accept_repair_v1_ops_call_mistakes__kind__repair_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/call-mistakes/{kind}/repair/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave a mistake as it is; the healer begins again if callers hear it again (D-1156)
+         * @description No step-up: no agent changes. The tries so far are closed, so the next call that shows the
+         *     mistake starts them afresh.
+         */
+        post: operations["dismiss_repair_v1_ops_call_mistakes__kind__repair_dismiss_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19020,7 +19081,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "fixing" | "fixed" | "back" | "earlier" | "script_fixing" | "script_proposed" | "no_job" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "with_team" | "agent_pending" | "agent_fixing" | "agent_watching" | "agent_fixed" | "agent_rolled_back";
+            state: "fixed" | "earlier" | "script_fixing" | "script_proposed" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "agent_testing" | "agent_unseen" | "agent_watching" | "agent_fixed" | "owner_question" | "needs_pip" | "with_team";
         };
         /** AgentMistakesOut */
         AgentMistakesOut: {
@@ -21641,7 +21702,7 @@ export interface components {
              * Fix
              * @enum {string}
              */
-            fix: "repaired" | "repairing" | "in_script" | "told" | "agent_repaired";
+            fix: "repaired" | "repairing" | "in_script" | "agent_repaired" | "testing" | "unseen" | "gone" | "earlier" | "owner_question" | "needs_pip" | "with_team";
             /** Instead */
             instead: string;
             /** Kind */
@@ -29209,7 +29270,8 @@ export interface components {
         };
         /**
          * FleetSpeechHealOut
-         * @description One agent's speech-habit block (D-1089): kinds, state and counts, never its words.
+         * @description One try at one mistake of one agent (D-1156): the rule, what its replay showed and what
+         *     came of it.
          */
         FleetSpeechHealOut: {
             /**
@@ -29233,7 +29295,7 @@ export interface components {
             /** Client Slug */
             client_slug: string;
             /** Ended Because */
-            ended_because: ("came_back" | "worse") | null;
+            ended_because: ("came_back" | "worse" | "no_win" | "not_reproduced" | "not_judged" | "no_wording" | "engine_changed" | "made_room" | "by_person") | null;
             /**
              * Id
              * Format: uuid
@@ -29243,13 +29305,19 @@ export interface components {
             kinds: string[];
             /** Labels */
             labels: string[];
+            replay_after: components["schemas"]["ReplayCountsOut"] | null;
+            replay_before: components["schemas"]["ReplayCountsOut"] | null;
+            /** Rule */
+            rule: string | null;
             /** Settled At */
             settled_at: string | null;
+            /** Source */
+            source: ("words" | "ready" | "written" | "team") | null;
             /**
              * State
              * @enum {string}
              */
-            state: "watching" | "fixed" | "rolled_back";
+            state: "watching" | "fixed" | "rolled_back" | "unproven" | "retired";
         };
         /** FleetSpeechHealsOut */
         FleetSpeechHealsOut: {
@@ -30602,7 +30670,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "repaired" | "repairing" | "told";
+            status: "repaired" | "repairing" | "in_script" | "agent_repaired" | "testing" | "unseen" | "gone" | "earlier" | "owner_question" | "needs_pip" | "with_team";
         };
         /** HolderPromptOut */
         HolderPromptOut: {
@@ -36593,8 +36661,14 @@ export interface components {
             agent_rules: number;
             /** Agent Rules Out */
             agent_rules_out: number;
+            /** Agent Rules Refused */
+            agent_rules_refused: number;
             /** Calls */
             calls: number;
+            /** Cases */
+            cases: {
+                [key: string]: number;
+            };
             /** Clean Calls */
             clean_calls: number;
             /** Drafts */
@@ -36609,7 +36683,7 @@ export interface components {
              * Fixed In
              * @enum {string}
              */
-            fixed_in: "script" | "agent" | "platform";
+            fixed_in: "script" | "agent";
             /** Instead */
             instead: string;
             /** Item Opened At */
@@ -39394,6 +39468,143 @@ export interface components {
             name: string;
         };
         /**
+         * RepairAskOut
+         * @description One mistake a person decides about.
+         */
+        RepairAskOut: {
+            /** Cases */
+            cases: components["schemas"]["RepairCaseOut"][];
+            /** Everyone */
+            everyone: boolean;
+            /** Instead */
+            instead: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Platform Rule */
+            platform_rule: string;
+            proposal: components["schemas"]["RepairProposalOut"] | null;
+        };
+        /**
+         * RepairCaseOut
+         * @description One agent that makes the mistake.
+         */
+        RepairCaseOut: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Calls */
+            calls: number;
+            /** Client Slug */
+            client_slug: string;
+            /** Examples */
+            examples: components["schemas"]["MistakeExampleOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "script" | "testing" | "unseen" | "watching" | "fixed" | "pip_off" | "person" | "off";
+            /** Tries */
+            tries: components["schemas"]["RepairTryOut"][];
+        };
+        /**
+         * RepairDecisionIn
+         * @description The proposal as it was read, so nobody accepts one that changed under them.
+         */
+        RepairDecisionIn: {
+            /** Rule Key */
+            rule_key: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "everyone" | "agents";
+        };
+        /** RepairDecisionOut */
+        RepairDecisionOut: {
+            /** Agents */
+            agents: number;
+            /** Kind */
+            kind: string;
+        };
+        /** RepairProposalOut */
+        RepairProposalOut: {
+            /** Proven */
+            proven: boolean;
+            replay_after: components["schemas"]["ReplayCountsOut"] | null;
+            replay_before: components["schemas"]["ReplayCountsOut"] | null;
+            /** Rule */
+            rule: string | null;
+            /** Rule Key */
+            rule_key: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "everyone" | "agents";
+        };
+        /**
+         * RepairSummaryOut
+         * @description Every mistake of every agent in the window, by who has it.
+         */
+        RepairSummaryOut: {
+            /** Fixed */
+            fixed: number;
+            /** Found */
+            found: number;
+            /** Pip Off */
+            pip_off: number;
+            /** Proving */
+            proving: number;
+            /** Waiting */
+            waiting: number;
+        };
+        /**
+         * RepairTryOut
+         * @description One thing the healer tried, and what came of it.
+         */
+        RepairTryOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Calls Watched */
+            calls_watched: number;
+            /** Ended Because */
+            ended_because: ("came_back" | "worse" | "no_win" | "not_reproduced" | "not_judged" | "no_wording" | "engine_changed" | "made_room" | "by_person") | null;
+            replay_after: components["schemas"]["ReplayCountsOut"] | null;
+            replay_before: components["schemas"]["ReplayCountsOut"] | null;
+            /** Rule */
+            rule: string | null;
+            /** Source */
+            source: ("words" | "ready" | "written" | "team") | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "watching" | "fixed" | "rolled_back" | "unproven" | "retired";
+        };
+        /** RepairsOut */
+        RepairsOut: {
+            /** Asks */
+            asks: components["schemas"]["RepairAskOut"][];
+            /** Daily Limit Inr */
+            daily_limit_inr: string;
+            /** On */
+            on: boolean;
+            /** Spent Today Inr */
+            spent_today_inr: string;
+            summary: components["schemas"]["RepairSummaryOut"];
+            /** Window Days */
+            window_days: number;
+        };
+        /**
          * ReplaceIn
          * @description Which campaigns and lines get the standard set (or the kept draft).
          */
@@ -39409,6 +39620,16 @@ export interface components {
             jobs_unchanged: number;
             /** Jobs Waiting */
             jobs_waiting: number;
+        };
+        /**
+         * ReplayCountsOut
+         * @description Of `replies` replayed, how many made the mistake.
+         */
+        ReplayCountsOut: {
+            /** Made */
+            made: number;
+            /** Replies */
+            replies: number;
         };
         /** ReplayOut */
         ReplayOut: {
@@ -74949,6 +75170,35 @@ export interface operations {
             };
         };
     };
+    list_repairs_v1_ops_call_mistakes_repairs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_fleet_speech_heals_v1_ops_call_mistakes_speech_heals_get: {
         parameters: {
             query?: {
@@ -75003,6 +75253,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MistakeFixOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    accept_repair_v1_ops_call_mistakes__kind__repair_accept_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairDecisionOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    dismiss_repair_v1_ops_call_mistakes__kind__repair_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairDecisionOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

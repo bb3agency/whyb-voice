@@ -33,6 +33,7 @@ import {
   useFleetFixes,
   useNoteMistakeChange,
   usePlatformMistakes,
+  useRepairs,
   type FleetFix,
   type PlatformMistakeState,
   type PlatformMistake,
@@ -44,6 +45,7 @@ import { lookup } from "@/lib/lookup";
 import { REACHING, boardSummary, factLine, workLine } from "./boardWords";
 import { FixLogFold } from "./FixLogFold";
 import { MistakeList } from "./MistakeList";
+import { RepairsPanel, repairsLine } from "./Repairs";
 import { SpeechFixes } from "./SpeechFixes";
 
 /** Everything callers do not hear today, folded: good news first, then what nobody can judge. */
@@ -87,16 +89,19 @@ function useLinkedKind(ready: boolean): string | null {
 export function CallMistakesScreen() {
   const access = useAdminAccess("ops:manage", "read and note the call mistakes");
   const board = usePlatformMistakes(!access.refused);
+  const repairs = useRepairs(!access.refused);
   const [noting, setNoting] = useState<PlatformMistake | null>(null);
   const data = board.data;
+  const repairsRead = repairs.data !== undefined || repairs.error !== null;
   const linked = useLinkedKind(data !== undefined);
   const linkedState = data?.items.find((row) => row.kind === linked)?.state;
 
   useEffect(() => {
-    if (!linked || !linkedState) return;
+    if (!linked || !linkedState || !repairsRead) return;
     let frame = 0;
     const land = () => {
-      const row = document.getElementById(linked);
+      // What has to be decided about it, where something has, before how often it is heard.
+      const row = document.getElementById(`decide-${linked}`) ?? document.getElementById(linked);
       // The fold holding it opens a render later, and a hidden row takes neither scroll nor focus.
       if (!row || row.closest("[hidden]")) {
         frame = requestAnimationFrame(land);
@@ -107,7 +112,7 @@ export function CallMistakesScreen() {
     };
     frame = requestAnimationFrame(land);
     return () => cancelAnimationFrame(frame);
-  }, [linked, linkedState]);
+  }, [linked, linkedState, repairsRead]);
 
   const summary = data ? boardSummary(data) : null;
   const reaching = data?.items.filter((row) => REACHING.has(row.state)) ?? [];
@@ -123,6 +128,16 @@ export function CallMistakesScreen() {
         ? [
             { key: "window_days", label: "Window (days)", value: String(data.window_days) },
             { key: "today", label: "Today", value: summary.strong + summary.rest },
+            ...(repairs.data
+              ? [
+                  { key: "repairs", label: "What the healer did", value: repairsLine(repairs.data) },
+                  {
+                    key: "asks",
+                    label: "Waiting for a person",
+                    value: repairs.data.asks.map((ask) => ask.label).join("; ") || "none",
+                  },
+                ]
+              : []),
             {
               key: "open",
               label: "Mistakes callers still hear",
@@ -160,6 +175,21 @@ export function CallMistakesScreen() {
         </Panel>
       ) : (
         <>
+          {repairs.error ? (
+            <Panel>
+              <ProblemNotice
+                error={repairs.error}
+                what="The repairs could not be read."
+                onRetry={() => void repairs.refetch()}
+              />
+            </Panel>
+          ) : !repairs.data ? (
+            <Panel>
+              <Skeleton rows={2} label="Loading the repairs" />
+            </Panel>
+          ) : (
+            <RepairsPanel data={repairs.data} />
+          )}
           {reaching.length > 0 ? (
             <Section
               panel
@@ -283,12 +313,12 @@ const FIX_TONES: Record<FleetFix["state"], NoticeTone> = {
 /** A fix nobody can act on now: only calls from before the engine in use showed the mistake. */
 const isHistory = (row: FleetFix) => row.state === "needs_person" && !row.still_heard;
 
-/** Closed with nothing in a script to change, though calls still show the mistake: our call rules have it. */
+/** Handed on from the script, though calls still show the mistake: the agent's own rules have it. */
 const notInScript = (row: FleetFix) => row.state === "needs_person" && row.still_heard && !row.with_team;
 
 function standing(row: FleetFix): { words: string; tone: NoticeTone } {
   if (isHistory(row)) return { words: "Waiting for calls", tone: "neutral" };
-  if (notInScript(row)) return { words: "No script fix", tone: "neutral" };
+  if (notInScript(row)) return { words: "Handed on", tone: "neutral" };
   return { words: FIX_STATE_WORDS[row.state], tone: FIX_TONES[row.state] };
 }
 
@@ -375,7 +405,8 @@ function ScriptFixes() {
       info={
         <p>
           Pip rewrites the script line that causes a mistake and puts it on calls at once. One with our team is in an
-          opening or a hand-written script, which Pip never changes, or the fix did not pass its check.
+          opening, which Pip never changes. Where the script does not cause it, or the rewrite does not clear it, a rule
+          in the agent&apos;s own call rules is tried instead.
         </p>
       }
     >

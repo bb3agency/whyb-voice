@@ -6,6 +6,7 @@ import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, Skeleton, formatISTDate, type NoticeTone } from "@/components/ui";
 import {
   FLEET_FIXES_LIMIT,
+  replayLine,
   speechHealState,
   speechHealStory,
   useFleetSpeechHeals,
@@ -18,14 +19,15 @@ const TONES: Record<FleetSpeechHeal["state"], NoticeTone> = {
   watching: "neutral",
   fixed: "ok",
   rolled_back: "warn",
+  unproven: "neutral",
+  retired: "neutral",
 };
 
 /**
- * Every agent's speech-habit fixes (D-1089): the healer's `speech_habit_fix` playbook writes a
- * rule against a habit the agent's own calls show into its call rules, watches the next calls
- * and takes the rule out when it does not hold. Each row says what was tried and what happened.
- * Kinds and counts only; the rule's words are the agent's and stay on its account. Being
- * watched first, then newest.
+ * Every rule the healer tried against an agent's mistakes (D-1156, playbook `speech_habit_fix`):
+ * the ones a replay proved and their calls since, and the ones it refused, which no caller heard.
+ * A rule that names the agent's own words is not shown; those stay on its account. Being watched
+ * first, then newest.
  */
 export function SpeechFixes() {
   const heals = useFleetSpeechHeals();
@@ -46,15 +48,14 @@ export function SpeechFixes() {
     },
     {
       id: "kinds",
-      header: "Rule added against",
+      header: "Rule tried",
       card: "block",
       width: "grow",
       cell: (row) => (
-        <ul className="space-y-0.5 [overflow-wrap:anywhere]">
-          {row.labels.map((label) => (
-            <li key={label}>{label}</li>
-          ))}
-        </ul>
+        <span className="[overflow-wrap:anywhere]">
+          {row.labels.join("; ")}
+          {row.rule ? <span className="block text-meta text-ink-muted">{`“${row.rule}”`}</span> : null}
+        </span>
       ),
     },
     {
@@ -64,13 +65,15 @@ export function SpeechFixes() {
       cell: (row) => (
         <span>
           <StatusPill tone={TONES[row.state]}>{speechHealState(row)}</StatusPill>
-          <span className="block text-meta text-ink-muted sm:w-64">{speechHealStory(row)}</span>
+          <span className="block text-meta text-ink-muted sm:w-64">
+            {speechHealStory(row)} {replayLine(row) ? `${replayLine(row)}.` : null}
+          </span>
         </span>
       ),
     },
     {
       id: "applied",
-      header: "Added (IST)",
+      header: "Tried (IST)",
       width: "fit",
       cell: (row) => formatISTDate(row.applied_at),
       sort: { value: (row) => row.applied_at, kind: "time", first: "desc" },
@@ -78,33 +81,33 @@ export function SpeechFixes() {
   ];
   return (
     <FixLogFold
-      title="Speech-habit fixes"
+      title="Rules tried"
       error={heals.error}
       data={heals.data}
       info={
         <p>
-          A habit no script line causes, such as the same opening words, gets a rule in the
-          agent&apos;s own call rules. A rule that does not help is taken out, and the habit is ours to fix.
+          Where no script line causes a mistake, the call it happened on is replayed with one more rule. A rule that
+          clearly helps goes into the agent&apos;s own call rules, and comes out if calls show the mistake again.
         </p>
       }
     >
       {heals.error ? (
         <ProblemNotice error={heals.error} onRetry={() => void heals.refetch()} />
       ) : !heals.data ? (
-        <Skeleton rows={3} label="Loading the speech-habit fixes" />
+        <Skeleton rows={3} label="Loading the rules tried" />
       ) : (
         <>
           <DataTable
             rows={heals.data.items}
             columns={columns}
             getRowId={(row) => row.id}
-            label="Speech-habit fixes by agent"
+            label="Rules tried by agent"
             className={heals.data.more ? "" : "-mb-2"}
-            empty="No speech-habit fixes yet."
+            empty="No rules tried yet."
           />
           {heals.data.more && (
             <p className="mt-2 text-meta text-ink-muted">
-              Showing {FLEET_FIXES_LIMIT} of the fixes from the last {heals.data.window_days} days, the
+              Showing {FLEET_FIXES_LIMIT} of the rules from the last {heals.data.window_days} days, the
               ones being watched first; there are more.
             </p>
           )}

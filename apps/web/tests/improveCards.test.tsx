@@ -126,7 +126,7 @@ describe("Mistakes on these calls", () => {
       diagnosis({
         mistakes: [
           { kind: "said_again", label: "Said the same line again", calls: 3, last_call_id: "call-9", last_seen_at: "2026-11-20T10:00:00Z", status: "repaired" },
-          { kind: "asked_again", label: "Asked the same question again, word for word", calls: 1, last_call_id: "call-4", last_seen_at: "2026-11-19T10:00:00Z", status: "told" },
+          { kind: "asked_again", label: "Asked the same question again, word for word", calls: 1, last_call_id: "call-4", last_seen_at: "2026-11-19T10:00:00Z", status: "testing" },
         ],
       }),
     );
@@ -134,7 +134,7 @@ describe("Mistakes on these calls", () => {
     expect(rows[0]!.textContent).toContain("3 calls");
     expect(rows[0]!.textContent).toContain("Fixed in your script");
     expect(rows[1]!.textContent).not.toContain("Our team has been told");
-    expect(screen.getByText("Our team is fixing how the agent speaks.")).toBeTruthy();
+    expect(rows[1]!.textContent).toContain("Testing a fix");
     expect(within(rows[0]!).getByRole("link").getAttribute("href")).toContain("/c/acme/calls/call-9");
     await expectNoA11yViolations(container, "MistakesCard");
   });
