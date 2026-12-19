@@ -308,7 +308,7 @@ export function callColumns({
       // One line with the mark, the whole name on hover: a long name wrapped to three lines and
       // made every row as tall.
       call.agent_name ? (
-        <span title={call.agent_name} className="block min-w-24 max-w-40">
+        <span title={call.agent_name} className="block min-w-22 max-w-40">
           <AgentName id={call.agent_id} name={call.agent_name} />
         </span>
       ) : (
@@ -322,7 +322,7 @@ export function callColumns({
     cell: (call) => {
       const source = sourceHref ? callSource(call) : null;
       return (
-        <span className="flex min-w-32 max-w-40 flex-col items-start text-meta text-ink-muted">
+        <span className="flex min-w-40 max-w-52 flex-col items-start gap-0.5 text-meta text-ink-muted">
           {wayWord(call)}
           {source && sourceHref && <CallSourceLabel source={source} href={sourceHref(source)} />}
         </span>
@@ -333,7 +333,7 @@ export function callColumns({
     id: "status",
     header: "Outcome",
     // Room for two ordinary words on one line; a longer outcome of the business's own wraps.
-    className: "min-w-44",
+    className: "min-w-40",
     hideBelow: "md",
     flash: (call) => {
       const live = liveOf(call);
