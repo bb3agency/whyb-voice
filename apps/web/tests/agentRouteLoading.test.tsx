@@ -48,7 +48,7 @@ describe("every agents screen has a loading boundary", () => {
   });
 });
 
-describe("an action's Manage button on a phone", () => {
+describe("an action's Change button on a phone", () => {
   it("is 44 px wide when only its chevron shows", () => {
     // jsdom has no layout; this pins the classes that measured 44 px in a phone browser
     // (it was 32 px: the word is screen-reader-only below `sm`).
@@ -66,7 +66,7 @@ describe("an action's Manage button on a phone", () => {
         />
       </ul>,
     );
-    const manage = screen.getByRole("button", { name: "Manage Book a slot" });
+    const manage = screen.getByRole("button", { name: "Change Book a slot" });
     expect((manage.getAttribute("class") ?? "").split(/\s+/)).toEqual(
       expect.arrayContaining(["touch:min-w-11", "justify-center"]),
     );

@@ -1,7 +1,9 @@
 # One set of actions for every agent: research and recommendation (19 Dec 2026)
 
 **Asked by the founder:** clients with several agents must not set up WhatsApp and the other
-integrations again for each one. **Status: recommendation, awaiting his approval. Nothing is built.**
+integrations again for each one. **Status: approved the same day with one change and
+built as D-1155. The change: the Integrations page only connects accounts; choosing and changing actions is on each
+agent's own page.**
 
 ## What is true today (read in the code at ea1511872)
 

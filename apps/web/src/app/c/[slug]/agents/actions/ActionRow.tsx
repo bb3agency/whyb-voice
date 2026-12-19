@@ -3,7 +3,7 @@
 /**
  * ONE ACTION, ONE ROW, and every action the same row (founder, REDESIGN-2): its icon, its
  * name, one line of how it is set up, its own switch, a chip only when something is wrong,
- * and Manage. Booking is not special here; it opens into its own view like the rest.
+ * and Change. Booking is not special here; it opens into its own view like the rest.
  *
  * `ActionHeader` is the top of every action's own view, so a set-up row and the page it
  * opens read as the same thing.
@@ -13,7 +13,7 @@ import type { ComponentType, SVGProps } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { IconTile } from "@/components/console/iconTile";
-import { TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ToggleSwitch } from "@/components/ui";
 
@@ -27,6 +27,10 @@ export function ActionRow({
   problem,
   enabled,
   switchDisabled,
+  share = null,
+  sharedBy,
+  onUseShared,
+  usingShared = false,
   onToggle,
   onOpen,
 }: {
@@ -37,6 +41,13 @@ export function ActionRow({
   problem: string | null;
   enabled: boolean;
   switchDisabled?: boolean;
+  /** "Same for all" or "Only this agent"; null when no other agent uses it. */
+  share?: string | null;
+  /** The other agents that use it, by name. */
+  sharedBy?: string;
+  /** The way back to the shared settings, for an agent that has its own. */
+  onUseShared?: () => void;
+  usingShared?: boolean;
   onToggle: (next: boolean) => void;
   onOpen: () => void;
 }) {
@@ -51,6 +62,19 @@ export function ActionRow({
           ) : null}
         </p>
         {summary ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{summary}</p> : null}
+        {share ? (
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
+            <span>
+              <span className="font-medium text-ink">{share}</span>
+              {sharedBy ? ` · ${sharedBy}` : ""}
+            </span>
+            {onUseShared ? (
+              <button type="button" className={`-mx-2 ${TEXT_ACTION_SM}`} disabled={usingShared} onClick={onUseShared}>
+                Use the shared one
+              </button>
+            ) : null}
+          </p>
+        ) : null}
       </div>
       <ToggleSwitch
         label={<span className="sr-only">{title}</span>}
@@ -63,10 +87,10 @@ export function ActionRow({
         // On a phone the word is hidden and the chevron alone is the target, so it takes
         // the 44 px width a finger needs.
         className={`${TEXT_ACTION} inline-flex items-center justify-center gap-0.5 touch:min-w-11`}
-        aria-label={`Manage ${title}`}
+        aria-label={`Change ${title}`}
         onClick={onOpen}
       >
-        <span className="max-sm:sr-only">Manage</span>
+        <span className="max-sm:sr-only">Change</span>
         <ChevronRight aria-hidden className="h-4 w-4" />
       </button>
     </li>

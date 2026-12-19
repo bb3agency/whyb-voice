@@ -43,6 +43,7 @@ export function AccountRow({
   onChange,
   session,
   optional = false,
+  service: named,
 }: {
   label: string;
   kind: CredKind;
@@ -51,6 +52,8 @@ export function AccountRow({
   session: Session;
   /** A custom API may run with no key at all. */
   optional?: boolean;
+  /** What to call the service here, with its logo, where the account kind's own name is jargon. */
+  service?: { name: string; logo: string };
 }) {
   const creds = useCredentials(session);
   const status = useConnectionsStatus(session);
@@ -88,7 +91,8 @@ export function AccountRow({
     );
   }
 
-  const service = SERVICE[kind] ?? wordsFor(PROVIDER_LABELS, kind);
+  const service = named?.name ?? SERVICE[kind] ?? wordsFor(PROVIDER_LABELS, kind);
+  const logo = named?.logo ?? kind;
   const oauth = isOAuth(kind);
   const available = !oauth || status.data?.[kind] === true;
   const connectButton = oauth ? (
@@ -124,7 +128,7 @@ export function AccountRow({
         label={label}
         control={
           <span className="flex items-center gap-2">
-            <ServiceLogo service={kind} className="h-5 w-5" />
+            <ServiceLogo service={logo} className="h-5 w-5" />
             <select
               aria-label={label}
               className={`${FIELD} mt-0 sm:w-64`}
@@ -150,7 +154,7 @@ export function AccountRow({
         value={
           chosen ? (
             <span className="inline-flex items-center gap-2">
-              <ServiceLogo service={kind} className="h-5 w-5" />
+              <ServiceLogo service={logo} className="h-5 w-5" />
               {`${service} · ${chosen.label}`}
             </span>
           ) : (

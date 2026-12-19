@@ -23,6 +23,7 @@ import { jobStarters } from "@/lib/jobStarters";
 
 import { NO_BUSINESS_COPY, renderClientPage } from "./harness";
 import { OWNER_ME } from "./fixtures/sharedReads";
+import { noneReady } from "./fixtures/actions";
 
 /**
  * The client screens follow the business's capability profile (`GET /v1/business-copy`):
@@ -170,7 +171,7 @@ describe("the home screen's cost figure", () => {
 });
 /* ---------------------------------------------------------------- the actions catalogue */
 
-const NO_ACTIONS: ActionsSettings = { api_actions_enabled: false, calendar_available: true, tools: [] };
+const NO_ACTIONS: ActionsSettings = { ...noneReady, api_actions_enabled: false, calendar_available: true, tools: [] };
 
 function ActionsPanel() {
   const session = useClientSession();

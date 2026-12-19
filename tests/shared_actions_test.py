@@ -22,7 +22,7 @@ from apps.api.crm.attention import broken_actions
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.main import app
-from apps.api.reliability.engine_actions import client_definitions
+from apps.api.reliability.engine_actions import client_definitions, too_many_client_actions
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -411,6 +411,25 @@ async def test_two_that_are_the_same_are_joined_only_when_asked() -> None:
         with pytest.raises(ProblemError) as refused:
             await setups.join(s, agent_id=kiran, tool_id=theirs.id, setup_id=third.setup_id)
         assert refused.value.code == "action_setups_differ"
+
+
+async def test_a_change_that_puts_another_agent_over_its_limit_names_that_agent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant, _, _, (varsha, kiran) = await _business("Varsha", "Kiran")
+
+    async def _sync(session: AsyncSession, *, agent_id: UUID) -> str:
+        if agent_id == kiran:
+            raise too_many_client_actions("pipecat")
+        return "synced"
+
+    monkeypatch.setattr(agent_tools, "sync_client_actions_now", _sync)
+    async with tenant_session(tenant) as s:
+        mine = await _add(s, tenant, varsha, LOOK_UP)
+        with pytest.raises(ProblemError) as refused:
+            await agent_tools.set_every_agent(s, setup_id=mine.setup_id, enabled=True)
+        assert refused.value.code == "client_actions_over_limit"
+        assert (refused.value.detail or "").startswith("Kiran:")
 
 
 # ------------------------------------------------------------- accounts that stop ----

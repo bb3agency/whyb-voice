@@ -550,7 +550,7 @@ async def list_tools(session: AsyncSession, *, agent_id: UUID) -> list[LoadedToo
         await session.execute(
             text(
                 f"SELECT {_TOOL_COLUMNS} FROM action_tools "
-                "WHERE agent_id = :aid ORDER BY created_at"
+                "WHERE agent_id = :aid ORDER BY created_at, id"
             ),
             {"aid": agent_id},
         )

@@ -121,6 +121,10 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | settings | Add / change an in-call action | agents_do:agent_action_set | confirm | COVERED |
 | settings | Switch an action (or all) on/off | agents_do:agent_action_switch | confirm | COVERED |
 | settings | Remove an in-call action | agents_do:agent_action_remove | confirm | COVERED |
+| settings | Let an agent use an action already set up for the business | agents_do:agent_action_switch | confirm | COVERED |
+| settings | Make an action one for every agent | agents_do:agent_action_switch | confirm | COVERED |
+| settings | Drop an agent's own settings for the shared ones | none | none | MISSING |
+| settings | Join two identical set-ups; delete one no agent uses | none | none | MISSING |
 | settings | Run an in-call action once with sample values | (none) | confirm | MISSING |
 | settings | Whether the agent messages the team during a call | agents_do:agent_team_alert_set | confirm | BUILT (D-938, D-967, D-1040) |
 | delivery | Which calls of a campaign or line tell the hot-lead list | campaigns_do:job_team_alert_set | confirm | BUILT (D-1040) |

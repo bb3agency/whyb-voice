@@ -19,6 +19,7 @@ import { scriptVersionsFixture } from "./campaignFixtures";
 import { jobTeamAlert } from "./fixtures/sharedReads";
 import { problem, renderClientPage, type ApiCall, type Routes } from "./harness";
 import { SHORT_LINE, defaultCopyUnder, longLines } from "./shortCopy";
+import { noneReady, notShared } from "./fixtures/actions";
 
 /**
  * Inbound (D-997): the list of lines and one line's page. A line says what the business's
@@ -105,7 +106,7 @@ function line(over: Partial<InboundLine> = {}): InboundLine {
 
 function tool(name: string): ActionTool {
   return {
-    id: `tool-${name}`,
+    ...notShared, id: `tool-${name}`,
     agent_id: AGENT_ID,
     config: {},
     credential_id: null,
@@ -121,7 +122,7 @@ function tool(name: string): ActionTool {
 }
 
 const ACTIONS: ActionsSettings = {
-  api_actions_enabled: true,
+  ...noneReady, api_actions_enabled: true,
   calendar_available: false,
   tools: [tool("book_visit"), tool("send_price_list")],
 };

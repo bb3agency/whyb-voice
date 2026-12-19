@@ -29,6 +29,7 @@ import type { Session } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
 
 import { addMinutesLocal, daysLabel, hoursLabel, keptHours, lengthLabel, readBooking } from "./jobs";
+import { SharingRows } from "./SharingRows";
 import { ToolRow } from "./ToolRow";
 import { useSwitchOnWithheld, useWithheldFromViewAs } from "./viewAsWithheld";
 
@@ -113,6 +114,8 @@ export function BookingJob({
         </p>
       ) : null}
       </div>
+
+      {parts.length === 2 ? <SharingRows tools={parts} agentId={agentId} session={session} /> : null}
 
       {check ? <TryIt agentId={agentId} session={session} check={check} minutes={settings.durationMin} /> : null}
 

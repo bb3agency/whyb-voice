@@ -7,6 +7,7 @@ import { useClientSession } from "@/lib/api/session";
 
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { noReply, renderClientPage } from "./harness";
+import { noneReady, notShared } from "./fixtures/actions";
 
 /**
  * AN ACTION WITH NO ACCOUNT. The server refuses to save one (`action_credential_required`),
@@ -26,7 +27,7 @@ const ZOHO: IntegrationCredential = {
 };
 
 const CRM: ActionTool = {
-  id: "tool-crm",
+  ...notShared, id: "tool-crm",
   agent_id: "agent-1",
   name: "save_to_crm",
   kind: "crm",
@@ -40,7 +41,7 @@ const CRM: ActionTool = {
   pre_call_message: null,
 };
 
-const EMPTY: ActionsSettings = { api_actions_enabled: true, calendar_available: true, tools: [] };
+const EMPTY: ActionsSettings = { ...noneReady, api_actions_enabled: true, calendar_available: true, tools: [] };
 
 function Panel() {
   const session = useClientSession();
@@ -93,7 +94,7 @@ describe("setting up an action that needs an account", () => {
 describe("a stored action that is not connected", () => {
   it("puts the one fix beside the problem, and it opens the action's form", async () => {
     await renderClientPage(<Panel />, routes([], { ...EMPTY, tools: [CRM] }));
-    fireEvent.click(await screen.findByRole("button", { name: /Manage Save callers/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Change Save callers/ }));
 
     expect(await screen.findByText(/Not connected\. It won.t work until fixed\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Choose an account" }));

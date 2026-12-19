@@ -36,6 +36,7 @@ import {
   noVoiceNotes,
 } from "./fixtures/sharedReads";
 import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
+import { noneReady } from "./fixtures/actions";
 
 /*
  * THE AGENT PAGE IS SEVEN TABS (D-825): one tab is mounted at a time, chosen by
@@ -287,7 +288,7 @@ function routes(over: Record<string, unknown> = {}) {
     // The Actions tab's reads, so the panel renders rather than raising its own alert —
     // these tests are about the pending/voice surface, not actions.
     "/v1/agents/agent-1/actions": {
-      api_actions_enabled: false,
+      ...noneReady, api_actions_enabled: false,
       calendar_available: false,
       tools: [],
     },

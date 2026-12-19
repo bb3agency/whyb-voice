@@ -18,6 +18,7 @@ from tests.lead_fields_test import _tenant as _lead_fields_tenant
 from tests.lead_suggestions_test import _bhk_line, _fields, _item, _seed
 
 from apps.api.actions import credentials as creds
+from apps.api.agents import lifecycle
 from apps.api.copilot import write_tools
 from apps.api.copilot.write_tools_test import _audit, _confirm, _principal, _user_of
 from apps.api.core.errors import ProblemError
@@ -137,6 +138,34 @@ async def test_an_action_is_added_changed_switched_and_removed_through_the_tab_w
     assert await _one(tenant_id, "SELECT id FROM action_tools") is None
     audited = {a for a, _o, _i in await _audit(tenant_id)}
     assert {"action_tool.saved", "action_tool.switched", "action_tool.deleted"} <= audited
+
+
+async def test_pip_asks_whom_a_shared_change_is_for_and_adds_what_is_already_set_up() -> None:
+    """D-1155: one set-up, two agents."""
+    tenant_id, token, first, calendar = await _agent_with_calendar()
+    async with tenant_session(tenant_id) as session:
+        second = await lifecycle.create_agent(
+            session,
+            tenant_id=tenant_id,
+            name="Kiran",
+            direction="inbound",
+            language_primary="te-IN",
+        )
+    await _yes(tenant_id, token, "agent_action_set", _new_action(first, calendar))
+    row = await _one(tenant_id, "SELECT id, setup_id FROM action_tools")
+    read = {"agent_id": str(second), "action_id": str(row[1]), "enabled": True}
+    card = await _propose(tenant_id, token, "agent_action_switch", read)
+    assert "already set up" in card.summary
+    await _confirm(tenant_id, _user_of(token), card.token)
+    assert (await _one(tenant_id, "SELECT count(*) FROM action_tools"))[0] == 2
+
+    change = _unchanged(first, str(row[0]), description="Book once the caller picks a time.")
+    with pytest.raises(write_tools.WriteRefusedError) as ask:
+        await _propose(tenant_id, token, "agent_action_set", change)
+    assert "Kiran" in str(ask.value) and "scope" in str(ask.value)
+    await _yes(tenant_id, token, "agent_action_set", {**change, "scope": "all_agents"})
+    said = await _one(tenant_id, "SELECT count(DISTINCT description), min(description) FROM action_tools")
+    assert tuple(said) == (1, "Book once the caller picks a time.")
 
 
 async def test_an_action_the_tab_would_refuse_is_refused_before_a_card() -> None:

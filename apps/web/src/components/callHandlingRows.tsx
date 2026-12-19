@@ -101,20 +101,24 @@ const SCOPE_RADIO =
 export function ScopeChoice({
   id,
   scope,
-  others,
+  others = 0,
+  hints,
   onChange,
 }: {
   id: string;
   scope: CallHandlingScope;
-  others: number;
+  others?: number;
+  /** What each choice does, for a setting whose agents keep their own values (an action, D-1155). */
+  hints?: { agent: string; all: string };
   onChange: (scope: CallHandlingScope) => void;
 }) {
   const allHint =
-    others === 0
+    hints?.all ??
+    (others === 0
       ? "Every agent uses this, and so will new ones."
-      : `Every agent uses this. ${others === 1 ? "1 agent that has its" : `${others} agents that have their`} own setting will change too.`;
+      : `Every agent uses this. ${others === 1 ? "1 agent that has its" : `${others} agents that have their`} own setting will change too.`);
   const choices: { value: CallHandlingScope; label: string; hint: string }[] = [
-    { value: "agent", label: "Just this agent", hint: "Your other agents keep their setting." },
+    { value: "agent", label: "Just this agent", hint: hints?.agent ?? "Your other agents keep their setting." },
     { value: "all", label: "All my agents", hint: allHint },
   ];
   return (

@@ -21,6 +21,7 @@ import { useClientSession } from "@/lib/api/session";
 import { examplesOf } from "./businessTypesFixture";
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { noReply, problem, renderClientPage, stillLoading } from "./harness";
+import { noneReady, notShared } from "./fixtures/actions";
 
 /**
  * THE GUIDED ACTIONS FLOW (REDESIGN-2): the owner picks a job and a few plain settings,
@@ -70,7 +71,7 @@ describe("the values the guided flow derives", () => {
     );
     const asTool = (body: typeof check, id: string): ActionTool => ({
       id,
-      agent_id: "agent-1",
+      ...notShared, agent_id: "agent-1",
       enabled: true,
       kind: body.kind,
       provider: body.provider ?? null,
@@ -127,7 +128,7 @@ describe("the values the guided flow derives", () => {
 
   it("reads a one-window action saved before per-day hours", () => {
     const saved = {
-      id: "t1",
+      ...notShared, id: "t1",
       agent_id: "agent-1",
       enabled: true,
       kind: "calendar",
@@ -145,7 +146,7 @@ describe("the values the guided flow derives", () => {
 
   it("reads hours from an action made before the server kept them", () => {
     const legacy = {
-      id: "t1",
+      ...notShared, id: "t1",
       agent_id: "agent-1",
       enabled: true,
       kind: "calendar",
@@ -188,7 +189,7 @@ const GOOGLE: IntegrationCredential = {
   updated_at: "2026-09-01T04:00:00Z",
 };
 
-const EMPTY: ActionsSettings = { api_actions_enabled: false, calendar_available: true, tools: [] };
+const EMPTY: ActionsSettings = { ...noneReady, api_actions_enabled: false, calendar_available: true, tools: [] };
 
 function Panel() {
   const session = useClientSession();
@@ -246,7 +247,7 @@ describe("turning on booking", () => {
 function calendarTool(id: string, name: string, operation: "check" | "book"): ActionTool {
   return {
     id,
-    agent_id: "agent-1",
+    ...notShared, agent_id: "agent-1",
     kind: "calendar",
     name,
     description: "Only offer and book times between 9 am and 6 pm India time on Mon to Sat.",
@@ -270,7 +271,7 @@ function calendarTool(id: string, name: string, operation: "check" | "book"): Ac
 }
 
 const WHATSAPP: ActionTool = {
-  id: "tool-wa",
+  ...notShared, id: "tool-wa",
   agent_id: "agent-1",
   kind: "whatsapp",
   name: "send_whatsapp",
@@ -285,7 +286,7 @@ const WHATSAPP: ActionTool = {
 };
 
 const SET_UP: ActionsSettings = {
-  api_actions_enabled: true,
+  ...noneReady, api_actions_enabled: true,
   calendar_available: true,
   tools: [calendarTool("tool-check", "find_free_times", "check"), calendarTool("tool-book", "book_the_time", "book"), WHATSAPP],
 };
@@ -309,7 +310,7 @@ describe("every action is a peer (founder, 10 Oct 2026)", () => {
   it("lists booking and every other set-up action as equal rows, with nothing expanded", async () => {
     await renderClientPage(<Panel />, setUpRoutes());
 
-    const onAgent = (await screen.findByRole("heading", { name: "On this agent" })).closest("section")!;
+    const onAgent = (await screen.findByRole("heading", { name: "What this agent uses on calls" })).closest("section")!;
     const rows = Array.from(onAgent.querySelectorAll("li"));
     expect(rows.map((li) => li.querySelector("p")?.textContent)).toEqual([
       "Take bookings",
@@ -376,7 +377,7 @@ describe("every action is a peer (founder, 10 Oct 2026)", () => {
 
   it("opens booking into its own view with its settings and a safe test, and comes back", async () => {
     await renderClientPage(<Panel />, setUpRoutes());
-    fireEvent.click(await screen.findByRole("button", { name: "Manage Take bookings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change Take bookings" }));
 
     expect(await screen.findByRole("heading", { name: "Take bookings" })).toBeTruthy();
     for (const label of ["Calendar", "Length", "Hours", "Days"]) expect(screen.getByText(label)).toBeTruthy();
@@ -385,12 +386,12 @@ describe("every action is a peer (founder, 10 Oct 2026)", () => {
     expect(screen.getByRole("button", { name: "Check this time" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "← All actions" }));
-    expect(await screen.findByRole("heading", { name: "On this agent" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "What this agent uses on calls" })).toBeTruthy();
   });
 
   it("opens WhatsApp into the same kind of view, saying what is wrong", async () => {
     await renderClientPage(<Panel />, { ...setUpRoutes(), "/v1/agents/agent-1/actions/tool-wa/log": [] });
-    fireEvent.click(await screen.findByRole("button", { name: "Manage Send a WhatsApp message" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change Send a WhatsApp message" }));
 
     expect(await screen.findByRole("heading", { name: "Send a WhatsApp message" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "← All actions" })).toBeTruthy();
@@ -420,7 +421,7 @@ describe("after the call has one home each", () => {
       "/v1/agents/agent-1/actions": { ...SET_UP, tools: [...SET_UP.tools.slice(0, 2), legacy] },
       "/v1/agents/agent-1/actions/tool-wa/log": [],
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Manage Send a WhatsApp message" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change Send a WhatsApp message" }));
 
     expect(await screen.findByText("This runs after each call")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Make a Follow-up" }).getAttribute("href")).toContain("/follow-ups");
@@ -442,7 +443,7 @@ describe("after the call has one home each", () => {
       "/v1/agents/agent-1/actions/tool-crm/log": [],
       "/v1/agents/agent-1/actions/tool-crm": { ...crm, trigger: "during_call" },
     });
-    fireEvent.click(await screen.findByRole("button", { name: /Manage Save callers/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Change Save callers/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Run it during the call" }));
 
     await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path.endsWith("/actions/tool-crm"))).toBe(true));

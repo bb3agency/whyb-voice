@@ -6,6 +6,7 @@ import type { ActionTool } from "@/lib/api/actions";
 import type { Me, Session } from "@/lib/api/client";
 
 import { renderClientPage } from "./harness";
+import { notShared } from "./fixtures/actions";
 
 const SESSION: Session = { orgSlug: "acme" };
 
@@ -20,7 +21,7 @@ const OWNER_ME: Me = {
 };
 
 const SHEET_ROW: ActionTool = {
-  id: "tool-1",
+  ...notShared, id: "tool-1",
   agent_id: "agent-1",
   name: "save_call",
   kind: "sheets",

@@ -14,6 +14,7 @@ import { renderClientPage } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
 import { relPosix } from "./repoPaths";
 import { blankComments } from "./sourceScan";
+import { notShared } from "./fixtures/actions";
 
 /** The toggles and Test it ask who is signed in (the view-as withheld acts, D-587). */
 const OWNER_ME: Me = {
@@ -59,7 +60,7 @@ const CREDENTIAL: IntegrationCredential = {
 };
 
 const TOOL: ActionTool = {
-  id: "tool-1",
+  ...notShared, id: "tool-1",
   agent_id: "agent-1",
   name: "send_reminder",
   kind: "whatsapp",

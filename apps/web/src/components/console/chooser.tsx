@@ -1,6 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { SECONDARY_BUTTON_SM } from "@/components/ui";
+
 /**
  * THE GUIDED CHOOSER: "what do you want to do?" as a list of jobs, each one line of what
  * it does, each opening the next step. The first step of every guided flow (an agent's
@@ -26,6 +28,7 @@ export function ChooserItem({
   icon,
   note,
   disabled,
+  action,
   onSelect,
 }: {
   title: string;
@@ -34,6 +37,8 @@ export function ChooserItem({
   /** A short state beside the title: "On", "Not available yet". */
   note?: ReactNode;
   disabled?: boolean;
+  /** What pressing it does, where the rows differ ("Connect", "Set up"), drawn as a button. */
+  action?: string;
   onSelect: () => void;
 }) {
   return (
@@ -56,7 +61,11 @@ export function ChooserItem({
           </span>
           <span className="mt-0.5 block text-meta text-ink-muted">{description}</span>
         </span>
-        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink-faint group-disabled:opacity-0" />
+        {action ? (
+          <span className={`${SECONDARY_BUTTON_SM} pointer-events-none shrink-0`}>{action}</span>
+        ) : (
+          <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink-faint group-disabled:opacity-0" />
+        )}
       </button>
     </li>
   );

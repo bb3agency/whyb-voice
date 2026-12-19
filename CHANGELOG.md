@@ -53,6 +53,14 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Plivo's balance is read in the right money.** Plivo's system counts dollars where its website shows
   rupees, so we warned about a balance that was fine. It now reads "₹1,000 (12.5 credits)" once you say
   what Plivo counts in, and nothing from another company is compared until its currency is known (D-1138).
+- **Set an action up once, use it on every agent** (D-1155). An agent's Actions tab shows what it uses,
+  what the business has already set up and can be switched on in one press, and what can be added. A
+  change asks "Just this agent" or "All my agents"; one agent may keep its own settings. A booking or a
+  look-up can be one for every agent, new ones too; a WhatsApp or a payment link is always switched on
+  agent by agent. If an account stops working, every agent it stops is named and one reconnect mends all.
+- **A WhatsApp on a call needs no template names**: connect WhatsApp, pick the message, see how it will
+  look, and say what goes in each blank. A new WhatsApp action could not be saved before without
+  renaming it; now it can.
 - **It cannot go live by accident**: the database step refuses until the server has been moved to
   the new names, and the website build refuses until the Udyam certificate shows the new name.
 
