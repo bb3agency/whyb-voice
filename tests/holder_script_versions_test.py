@@ -155,7 +155,8 @@ async def test_a_line_save_from_a_stale_editor_is_refused_and_the_newer_script_s
     async with tenant_session(tenant_id) as session:
         await lines.save_script(session, line_id, _script(f"{PLAIN} Now."), author="pip_repair")
     path = f"/v1/inbound-lines/{line_id}/script"
-    mine = _script(OWNERS_LINE).model_dump(mode="json")
+    answers = {"opening_line": "Hello, this is Asha from Sunrise Homes. How can I help you?"}
+    mine = _script(OWNERS_LINE).model_copy(update=answers).model_dump(mode="json")
 
     stale = await _http(tenant_id, "PUT", path, {"script": mine, "expected_version": opened})
 

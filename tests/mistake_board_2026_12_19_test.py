@@ -53,7 +53,7 @@ async def _forget() -> None:
             await session.execute(
                 text(
                     "DELETE FROM transcript_turns WHERE call_id IN "
-                    "(SELECT id FROM calls WHERE engine_call_id LIKE 'pipecat:%board-test%')"
+                    "(SELECT id FROM calls WHERE engine_call_id LIKE 'pipecat:%')"
                 )
             )
             await session.execute(
