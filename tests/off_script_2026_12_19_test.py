@@ -186,6 +186,14 @@ def test_the_probes_cover_every_kind_in_several_kinds_of_business() -> None:
     assert {f.direction for f in ev.agents().values()} == {"inbound", "outbound"}
 
 
+def test_every_tool_is_declared_once_and_as_google_takes_it() -> None:
+    for name, fixture in ev.agents().items():
+        tools = [t["function"] for t in ev._tools(fixture, ev.told_before()[name])]
+        names = [t["name"] for t in tools]
+        assert len(names) == len(set(names)) and END_CALL in names
+        assert all(t["parameters"]["properties"] for t in tools if "parameters" in t)
+
+
 def test_the_old_instructions_are_kept_as_they_were() -> None:
     for name, told in ev.told_before().items():
         assert all(

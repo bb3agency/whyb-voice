@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from apps.api.billing.own_model_prompt import prompt_tokens_of
-from apps.api.engine.voice_sessions import with_call_frame
+from apps.api.engine.own_stack import with_call_frame
 from apps.api.worker.in_call_knowledge import FOUND_SAY, NOT_FOUND_SAY
 from apps.workers.call_sim.agent import (
     KNOWLEDGE_TOOL,
@@ -158,8 +158,14 @@ def told_before() -> dict[str, Told]:
 
 
 def _tools(fixture: Fixture, told: Told) -> list[dict[str, Any]]:
-    hang_up = {"type": "function", "function": {"name": END_CALL, "description": told.end_call}}
-    return [*tools_for(fixture_config(fixture)), hang_up]
+    tools = [dict(t["function"]) for t in tools_for(fixture_config(fixture))]
+    for tool in tools:
+        if not tool.get("parameters", {}).get("properties"):
+            # Google refuses a whole request over one tool declared with an empty object.
+            tool.pop("parameters", None)
+    tools = [t for t in tools if t["name"] != END_CALL]
+    tools.append({"name": END_CALL, "description": told.end_call})
+    return [{"type": "function", "function": tool} for tool in tools]
 
 
 def _tool_answer(name: str, fixture: Fixture) -> dict[str, Any]:
