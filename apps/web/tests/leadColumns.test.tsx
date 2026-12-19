@@ -469,11 +469,11 @@ describe("the stage control", () => {
 
 describe("column widths", () => {
   it("gives every column of words one width, the client's own fields too", () => {
-    const own = { key: "farm_size", label: "Farm size", kind: "extraction", type: "text", enum_values: [] };
-    const fixed = (key: string) => ({ ...own, key, kind: "fixed" });
-    const words = [own, fixed("name"), fixed("next_step"), fixed("last_call")].map((c) => cellWidth(c as LeadColumn));
+    const own: LeadColumn = { key: "farm_size", label: "Farm size", kind: "extraction", type: "text" };
+    const fixed = (key: string): LeadColumn => ({ ...own, key, kind: "fixed" });
+    const words = [own, fixed("name"), fixed("next_step"), fixed("last_call")].map((c) => cellWidth(c));
     expect(words[0]).toBeTruthy();
     expect(new Set(words).size).toBe(1);
-    expect(cellWidth(fixed("status") as LeadColumn)).toBeNull();
+    expect(cellWidth(fixed("status"))).toBeNull();
   });
 });
