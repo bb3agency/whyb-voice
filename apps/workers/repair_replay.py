@@ -48,6 +48,7 @@ from whyb_shared.engine import (
     SCREEN_CALL_INSTRUCTIONS,
     WALK_THROUGH_REMINDER,
 )
+from whyb_shared.events import Speaker
 from whyb_shared.opening_notices import denies_ai, says_ai, says_recorded
 from whyb_shared.speech_stops import Spoken
 from whyb_shared.turn_checks import looks_something_up
@@ -150,7 +151,7 @@ class Moment:
         """The conversation as the agent is asked it, one side's lines in a row as one."""
         out: list[Spoken] = []
         for turn in self.before:
-            speaker = "caller" if turn.speaker == "caller" else "agent"
+            speaker: Speaker = "caller" if turn.speaker == "caller" else "agent"
             if not turn.text.strip():
                 continue
             if out and out[-1].speaker == speaker:
