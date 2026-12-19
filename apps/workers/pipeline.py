@@ -230,6 +230,7 @@ from apps.workers import (
 )
 from apps.workers import extraction as extraction_module
 from apps.workers.after_call_callbacks import (
+    as_the_caller_said,
     book_requested_callback,
     callback_number,
     number_to_ring,
@@ -2277,6 +2278,9 @@ async def _extract_stage(
             extract_reused=reused,
         )
 
+    if extraction is not None:
+        # Before anything is made of a call back: the booking, the outcome, the goal's reason.
+        extraction = as_the_caller_said(extraction, snapshot.transcript or [])
     if extraction is not None and facts is not None:
         # Before the moments and the persist, so nothing stored or shown claims a step the
         # call did not reach (`workers/step_truth`).

@@ -133,7 +133,12 @@ before a release", says what it covers.
   in whole words, in the conversation the model sees and in the report. Where in the sentence the
   sound had got to is an ESTIMATE from its length.
 - **Goodbye.** `end_call` closes the line 1.5 seconds after the goodbye
-  (`own_loop_goodbye_wait_ms`), unless the caller speaks.
+  (`own_loop_goodbye_wait_ms`), unless the caller speaks. When the caller's last words do not close
+  the call (`speech_stops.SpeechWatch.ends_too_soon`: no goodbye, thanks, "no" or "okay", and no answer
+  to "anything else?"), the hang-up is refused once and the model thinks again, told that a question, a
+  doubt or a worry is not the end; what it then says stands. Told from words that close, because no
+  list holds every worry. It costs one more answer, about a second, on a goodbye our lists do not
+  recognise the reason for, and `own_loop_stop_guesses` turns it off (D-1150).
 - **A question nobody answered** is asked once more after `reask_after_ms`, in other words, by the
   model. The quiet is counted from the first time of asking. An opening's question counts also when
   the recording notice follows it.
@@ -149,6 +154,17 @@ before a release", says what it covers.
   on from that question.
 - **Background sound** runs under the whole call when the client chose one. Only the agent's own
   sound counts as speech, and the recording holds both.
+- **Nobody answers the opening** (D-1150). Until the caller has had a turn, the agent asks "are you on
+  the line?" after `own_loop_unanswered_ask_seconds` (7), `own_loop_unanswered_asks` (2) times, and the
+  line closes as long after the last. The client's patience with a caller who follows steps begins
+  after that, and "can you see it?" is asked only when the agent's last words gave something to do or a
+  step of the script is open; otherwise the plain question is.
+- **Before the opening.** On a call we place whose agent waits for a hello, it begins after
+  `own_loop_opening_wait_ms` (2,000) of silence. The mailbox check's own quiet runs inside that wait.
+- **Who was not heard.** The report counts sounds the recogniser made no words of, the agent's own
+  voice coming back, and how long the caller's side was loud (`calls.engine_quality`:
+  `wordless_sounds`, `own_voice_heard`, `caller_loud_s`). All near zero is a silent line; loud with no
+  words is a person nobody heard.
 - **Silence.** The nudge comes after `nudge_after_s` of quiet, up to `nudge_count` times; the line
   closes after `end_after_silence_s` without the caller's words, and never within four seconds of a
   nudge (`own_loop_nudge_answer_ms`).

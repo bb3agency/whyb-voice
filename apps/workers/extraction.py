@@ -227,6 +227,11 @@ def model_answered(output: ExtractionOutput) -> bool:
     return MODEL_FAILURE not in output.errors
 
 
+#: The `_model` value of a reading whose provider refused our key. No call is at fault and no try
+#: is spent on one: it is read once the key works (`workers/extraction_reread`).
+KEY_REFUSED: Final = "KeyRefused"
+
+
 class ExtractionTruncatedError(ValueError):
     """The model hit `EXTRACTION_MAX_TOKENS` before finishing its JSON.
 
@@ -2731,7 +2736,8 @@ async def extract_call(
                 **provider_health.failure_fields(exc),
             },
         )
-        return ExtractionOutput(valid=False, errors={MODEL_FAILURE: type(exc).__name__})
+        why = KEY_REFUSED if provider_health.key_refused(exc) else type(exc).__name__
+        return ExtractionOutput(valid=False, errors={MODEL_FAILURE: why})
 
     outcome = validate_extraction(spec, raw)
     if outcome.errors:
@@ -2825,6 +2831,7 @@ __all__ = [
     "AZURE_PROVIDER",
     "GEMINI_EXTRACTION_DEFAULT",
     "GOOGLE_PROVIDER",
+    "KEY_REFUSED",
     "MODEL_FAILURE",
     "NO_CREDENTIAL_REASON",
     "PROVIDER_UNAVAILABLE_REASON",

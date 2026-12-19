@@ -519,7 +519,7 @@ export function OpeningWaitsRow({
   onSave,
 }: {
   on: boolean;
-  /** The silence it waits through before opening anyway; the platform's four seconds if unset. */
+  /** The silence it waits through before opening anyway; our call loop's two seconds if unset. */
   waitMs?: number;
   canChange: boolean;
   /** This row's save, from the caller's `useActionFeedback`. */

@@ -114,6 +114,11 @@ class CallLedger:
     #: it was the one that spoke (`gemini_turns`).
     second_requests: int = 0
     second_requests_won: int = 0
+    #: What tells a silent line from a person nobody heard (`CallReport.wordless_sounds` and the
+    #: two after it).
+    own_voice_heard: int = 0
+    caller_loud_ms: float = 0.0
+    _wordless: int = 0
 
     def now_ms(self) -> int:
         return int((time.monotonic() - self._began) * 1000)
@@ -121,7 +126,17 @@ class CallLedger:
     # -- the caller --------------------------------------------------
 
     def caller_started(self) -> None:
+        self._wordless += self._speech_began_ms is not None
         self._speech_began_ms = self.now_ms()
+
+    def own_voice(self) -> None:
+        """What the recogniser heard was the agent, coming back down the line."""
+        self.own_voice_heard += 1
+        self._speech_began_ms = None
+
+    def wordless_sounds(self) -> int:
+        """Sounds taken for speech that no words came of."""
+        return self._wordless + (self._speech_began_ms is not None)
 
     def words_in(self) -> None:
         """The recogniser's final words for what the caller said have arrived."""

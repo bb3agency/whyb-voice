@@ -163,6 +163,7 @@ class Call:
             say_over_http=lambda text: last_words(cfg, session, text),
             hang_up=self._hang_up,
             leaving=lambda: api.leaving(session.engine_call_id, session.part),
+            doing_something=lambda: self._watch.gave_something_to_do(self.ledger.conversation()),
         )
         self._could_look_up = any(looks_something_up(tool.name) for tool in session.tools)
         self._watch = SpeechWatch(
@@ -333,6 +334,7 @@ class Call:
             on_speech=conductor.reply_speaks,
             on_end=conductor.reply_ended,
             closing=lambda: conductor.closing,
+            refuse_to_hang_up=conductor.refuse_to_hang_up,
         )
         voices = [voice] if stand_in is None else list(stand_in.services)
         self._gauges = Gauges(
@@ -418,7 +420,9 @@ class Call:
             on_machine=conductor.machine_answered,
             on_greeting_over=conductor.greeting_over,
         )
-        conductor.check_for_machine(machine.nothing_said, every_s=machine.nudge_every_s)
+        conductor.check_for_machine(
+            machine.nothing_said, every_s=machine.nudge_every_s, quiet_s=machine.quiet_s
+        )
         return machine
 
     def _listen(
@@ -548,6 +552,9 @@ class Call:
             speech_stops=self._watch.stops(),
             fillers=self.ledger.fillers(),
             stale_audio_ms=self._late.left_out_ms,
+            wordless_sounds=self.ledger.wordless_sounds(),
+            own_voice_heard=self.ledger.own_voice_heard,
+            caller_loud_ms=int(self.ledger.caller_loud_ms),
             second_requests=self.ledger.second_requests,
             second_requests_won=self.ledger.second_requests_won,
             second_model=self._session.thinking.second_model or "",

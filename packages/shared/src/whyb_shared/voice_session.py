@@ -205,10 +205,27 @@ HAND_OVER: Final = "transfer_call_to_team"
 #: What the model is told of the first, on a call and in the practice chat.
 END_CALL_ASK: Final = (
     "Hang up. Call it in the same reply as your goodbye, once the person has what they need or "
-    "asks to stop. Never call it without a goodbye."
+    "asks to stop. Never call it without a goodbye, and never to answer a question, a doubt or a "
+    "worry, about a price or a fee too: that is not the end of the call."
+)
+#: Our own call-back action's name on every engine (`reliability/engine_actions.ACTION_NAMES`), and
+#: what the model is answered when it would book one for a caller who said they will ring us.
+ARRANGE_CALL: Final = "arrange_return_call"
+CALLER_WILL_CALL: Final = (
+    "Nothing was booked: they said THEY will call. Tell them they can call any time. Book one "
+    "only if they ask you to call them."
 )
 #: What it is answered when it hangs up without one.
 END_CALL_NO_GOODBYE: Final = "Say a short goodbye now. The line closes after it."
+#: What it is answered, once a turn, when the person's last words do not close the call
+#: (`speech_stops.SpeechWatch.ends_too_soon`). The judgement is the model's, which understood them.
+END_CALL_TOO_SOON: Final = (
+    "Not ended: the line is open, and what they heard of your last reply is above. Read their last "
+    "words again. A question, a doubt or a worry, about a price or a fee too, is not the end: "
+    "answer it from your facts, or say the team will explain it and offer that, then go on with "
+    "the call. Only if they asked to stop, said no, or have all they need: say one short goodbye "
+    f"and call {END_CALL} again."
+)
 LINE_TOOLS: Final = frozenset({END_CALL, VOICEMAIL, HAND_OVER})
 
 
@@ -271,6 +288,14 @@ class CallManners(BaseModel):
     nudge_after_s: int | None = None
     nudge_count: int = 0
     nudge_phrase: str = ""
+    #: Asked in place of `nudge_phrase` when the agent has given them nothing to do on their phone.
+    #: Empty where `nudge_phrase` fits any silence, and from an API older than this.
+    plain_nudge_phrase: str = ""
+    #: Until the opening is answered: the quiet before "are you there?", and how often it is asked
+    #: before the line closes, where that is sooner than `nudge_after_s`. None, also from an API
+    #: older than this, keeps the settings above, which may be made for a caller following steps.
+    unanswered_ask_s: int | None = Field(default=None, ge=3, le=60)
+    unanswered_asks: int = Field(default=2, ge=1, le=5)
     end_after_silence_s: int | None = None
     filler_lines: list[str] = Field(default_factory=list, max_length=20)
     filler_after_ms: int = Field(ge=200, le=10_000)
@@ -641,13 +666,23 @@ class CallReport(BaseModel):
     #: connected before anybody heard them, when that was over five seconds. 0 otherwise, and from a
     #: loop older than the count.
     stale_audio_ms: int = Field(default=0, ge=0)
+    #: What tells a silent line from a person who was not heard, with no words in it. Sounds the
+    #: recogniser took for speech and gave no words for; words of the agent's own that came back
+    #: down the line; and how long the caller's side was loud enough to be somebody speaking. None
+    #: from a loop older than the counts.
+    wordless_sounds: int | None = Field(default=None, ge=0)
+    own_voice_heard: int | None = Field(default=None, ge=0)
+    caller_loud_ms: int | None = Field(default=None, ge=0)
 
 
 __all__ = [
+    "ARRANGE_CALL",
+    "CALLER_WILL_CALL",
     "EDITED_WORDS_MAX",
     "END_CALL",
     "END_CALL_ASK",
     "END_CALL_NO_GOODBYE",
+    "END_CALL_TOO_SOON",
     "HAND_OVER",
     "HAND_OVER_REASON",
     "HAND_OVER_REASON_ASK",

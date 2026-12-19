@@ -293,6 +293,9 @@ def checked_next_step(step: str | None, facts: BookedFacts) -> str | None:
     if facts.callback_booked:
         purpose = _call_back_purpose(step) if step else ""
         if purpose is not None:
+            if purpose.split(" ")[0].lower() not in _PURPOSE_OPENS():
+                # Something else the model wrote, which reads on from the time as no sentence.
+                purpose = ""
             booked = callback_words(facts.callback_at)
             return f"{booked}, {purpose}." if purpose else f"{booked}."
     if facts.callback_called_off and step and _call_back_purpose(step) is not None:

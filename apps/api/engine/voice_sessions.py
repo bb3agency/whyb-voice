@@ -68,6 +68,7 @@ from apps.api.engine.own_stack import (
     SpokenVoice,
     in_call_model,
     nudge_line,
+    plain_nudge_line,
     second_model,
     spoken_voice,
     takes_emotion,
@@ -225,6 +226,11 @@ def _manners(
         nudge_after_s=cfg.nudge_after_seconds,
         nudge_count=cfg.nudge_count if cfg.nudge_after_seconds else 0,
         nudge_phrase=nudge_line(cfg),
+        plain_nudge_phrase=plain_nudge_line(cfg),
+        unanswered_ask_s=min(cfg.nudge_after_seconds, settings.own_loop_unanswered_ask_seconds)
+        if cfg.nudge_after_seconds and cfg.nudge_count
+        else None,
+        unanswered_asks=settings.own_loop_unanswered_asks,
         end_after_silence_s=cfg.end_after_silence_seconds,
         filler_lines=list(cfg.filler_lines)[:20],
         filler_after_ms=cfg.thinking_delay_ms,

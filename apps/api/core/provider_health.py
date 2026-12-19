@@ -16,6 +16,9 @@ outages — and it opens when EITHER
   (`STREAK_TTL_S` bounds "however far"; the quiet-leg case, where three failures may take
   an hour to happen and are still three out of three).
 
+OR the provider refuses our key (`key_refused`): nothing but a new key ends that, so it opens at
+the first one, once for the KEY whatever leg met it, and the alarm names the key to replace.
+
 One failure is a blip and alerts nobody. A success ends the streak and, if the condition
 was open, closes the episode through `alerting.resolve_alert`, which sends the one
 "cleared" line. While open, every failure re-fires `alert()`; `alerting`'s own admission
@@ -104,13 +107,61 @@ _SUCCESS_LUA: Final = """
 redis.call('DEL', KEYS[2])
 local was_open = redis.call('DEL', KEYS[3])
 if was_open == 1 then redis.call('DEL', KEYS[1]) end
-return was_open
+return {was_open, redis.call('DEL', KEYS[4])}
 """
 
 
 def _keys(leg: str, provider: str) -> list[str]:
     base = f"{KEY_PREFIX}:{leg}:{provider}"
     return [f"{base}:window", f"{base}:streak", f"{base}:open"]
+
+
+def _key_marker(provider: str) -> str:
+    return f"{KEY_PREFIX}:key:{provider}:open"
+
+
+#: The console's name of the key each provider's legs run on, as the credentials screen lists it.
+#: Two of these companies have more than one key with us, and the wrong one is the easy one to
+#: replace: on 19 Dec 2026 calls worked on Sarvam while every summary was refused.
+KEY_OF_PROVIDER: Final[dict[str, str]] = {
+    "sarvam": "sarvam_api_key",
+    "google": "gemini_api_key",
+    "azure": "azure_openai_api_key",
+}
+
+
+def key_refused(exc: BaseException) -> bool:
+    """The provider answered that it does not take our key."""
+    return isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in (401, 403)
+
+
+async def note_key_refused(provider: str, exc: BaseException) -> None:
+    """One alarm for a refused key, with what to do. Never raises."""
+    key = KEY_OF_PROVIDER.get(provider, f"our {provider} key")
+    status = failure_fields(exc)["status"]
+    also = " It is not sarvam_voice_api_key, which calls run on." if provider == "sarvam" else ""
+    try:
+        marker, ttl = _key_marker(provider), OPEN_TTL_S * 1000
+        await _eval("return redis.call('SET', KEYS[1], '1', 'PX', ARGV[1])", [marker], [ttl])
+    except Exception as failure:
+        log.warning(
+            "provider_health_unavailable",
+            extra={"leg": "key", "provider": provider, "error": type(failure).__name__},
+        )
+    alert(
+        "CORE_LOGIC",
+        ALARM_CODE,
+        detail=(
+            f"{provider.capitalize()} refuses our key {key} (HTTP {status}). Save a working one "
+            f"under that name: admin console, Ops, Credentials, Speech and models.{also} What "
+            "failed meanwhile is done again by itself once the key works."
+        ),
+        episode=f"key:{provider}",
+        leg="key",
+        provider=provider,
+        key=key,
+        status=str(status),
+    )
 
 
 def failure_fields(exc: BaseException) -> dict[str, Any]:
@@ -149,6 +200,9 @@ async def note_failure(
 
     `model` is the model id the failed request named, so a 404 says which id the vendor
     refused. An id, never a key or content (hard rule 6)."""
+    if key_refused(exc):
+        await note_key_refused(provider, exc)
+        return
     fields = failure_fields(exc)
     try:
         reply = await _eval(
@@ -189,7 +243,8 @@ async def note_failure(
 async def note_success(leg: AiLeg, provider: str) -> None:
     """End the streak; if the condition was open, close it and send the one clear line."""
     try:
-        was_open = int(await _eval(_SUCCESS_LUA, _keys(leg, provider), []))
+        keys = [*_keys(leg, provider), _key_marker(provider)]
+        was_open, key_was_refused = (int(n) for n in await _eval(_SUCCESS_LUA, keys, []))
     except Exception as failure:
         log.warning(
             "provider_health_unavailable",
@@ -199,6 +254,9 @@ async def note_success(leg: AiLeg, provider: str) -> None:
     if was_open:
         log.info("ai_provider_recovered", extra={"leg": leg, "provider": provider})
         resolve_alert("CORE_LOGIC", ALARM_CODE, episode=f"{leg}:{provider}")
+    if key_was_refused:
+        log.info("provider_key_works_again", extra={"provider": provider})
+        resolve_alert("CORE_LOGIC", ALARM_CODE, episode=f"key:{provider}")
 
 
 @asynccontextmanager
@@ -222,9 +280,12 @@ __all__ = [
     "ALARM_CODE",
     "FAILURE_THRESHOLD",
     "FAILURE_WINDOW_S",
+    "KEY_OF_PROVIDER",
     "AiLeg",
     "failure_fields",
+    "key_refused",
     "note_failure",
+    "note_key_refused",
     "note_success",
     "watch",
 ]

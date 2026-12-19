@@ -102,6 +102,12 @@ def _any(said: Sequence[bool | None]) -> bool | None:
     return None if None in said else False
 
 
+def _total(counts: Sequence[int | None]) -> int | None:
+    """None when no part counted."""
+    counted = [count for count in counts if count is not None]
+    return sum(counted) if counted else None
+
+
 def one_report(reports: Sequence[CallReport]) -> CallReport:
     """Reports of one call, each on the call's clock, as the one report of it. How the call ended
     is how its last part ended."""
@@ -159,6 +165,9 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
             "second_model": next(
                 (report.second_model for report in reversed(ordered) if report.second_model), ""
             ),
+            "wordless_sounds": _total([report.wordless_sounds for report in ordered]),
+            "own_voice_heard": _total([report.own_voice_heard for report in ordered]),
+            "caller_loud_ms": _total([report.caller_loud_ms for report in ordered]),
             "fillers": list(dict.fromkeys(f for report in ordered for f in report.fillers))[:20],
         }
     )

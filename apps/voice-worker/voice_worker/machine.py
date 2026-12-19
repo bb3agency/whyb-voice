@@ -254,6 +254,11 @@ class MachineCheck:
         return self._gate
 
     @property
+    def quiet_s(self) -> float:
+        """The quiet after which the other side is judged."""
+        return self._quiet_s
+
+    @property
     def nudge_every_s(self) -> float:
         """The least time between two `nothing_said`. Each starts the detector's quiet over, so
         they must be further apart than its decision takes (the quiet, then one classification

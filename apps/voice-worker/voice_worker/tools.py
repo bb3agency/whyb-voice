@@ -17,11 +17,14 @@ from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.frames.frames import FunctionCallResultProperties
 from pipecat.services.llm_service import FunctionCallParams
-from whyb_shared.turn_checks import looks_something_up
+from whyb_shared.turn_checks import looks_something_up, says_they_will_call
 from whyb_shared.voice_session import (
+    ARRANGE_CALL,
+    CALLER_WILL_CALL,
     END_CALL,
     END_CALL_ASK,
     END_CALL_NO_GOODBYE,
+    END_CALL_TOO_SOON,
     HAND_OVER,
     HAND_OVER_REASON,
     HAND_OVER_REASON_ASK,
@@ -126,6 +129,10 @@ class CallTools:
     async def _business_tool(self, params: FunctionCallParams) -> None:
         tool = self._by_name[params.function_name]
         await self._conductor.reply_written()
+        if tool.name == ARRANGE_CALL and says_they_will_call(self._conductor.last_heard()):
+            logger.info("call_back_not_asked_for")
+            await params.result_callback({"status": "not_booked", "say": CALLER_WILL_CALL})
+            return
         self._conductor.tool_started()
         try:
             if tool.say_before and not self._conductor.spoke_this_turn:
@@ -163,6 +170,9 @@ class CallTools:
 
     async def _end_call(self, params: FunctionCallParams) -> None:
         await self._conductor.reply_written()
+        if self._conductor.hang_up_refused():
+            await params.result_callback({"status": "not_ended", "say": END_CALL_TOO_SOON})
+            return
         self._conductor.after_goodbye_hang_up()
         if self._conductor.spoke_this_turn:
             await params.result_callback({"status": "ending"}, properties=_QUIETLY)

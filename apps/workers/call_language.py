@@ -27,6 +27,7 @@ from whyb_shared.extraction import clip_headline
 from whyb_shared.languages import find_language, script_languages
 from whyb_shared.spoken_guard import reads_as_romanised
 
+from apps.api.core import provider_health
 from apps.api.core.logging import get_logger
 from apps.workers import chat
 from apps.workers.chat import TokenUsage
@@ -131,6 +132,8 @@ class LanguagePass:
     summary_local: str = ""
     usage: TokenUsage | None = None
     failed: bool = False
+    #: The provider refused our key, so trying again before it is replaced changes nothing.
+    key_refused: bool = False
     #: Lines and summaries left without English because their English changed or dropped a
     #: number or a placeholder, even after the one repair round (`unfaithful`).
     unfaithful: int = 0
@@ -433,6 +436,9 @@ async def run_language_pass(
                 except _PROVIDER_ERRORS as exc:
                     log.warning("call_language_pass_failed", extra={"error": type(exc).__name__})
                     result.failed = True
+                    if provider_health.key_refused(exc):
+                        result.key_refused = True
+                        await provider_health.note_key_refused("sarvam", exc)
                     return result
                 # Every answered chunk counts; one with no usage block marks the total incomplete
                 # rather than vanishing from it (`chat.sum_usage`).
