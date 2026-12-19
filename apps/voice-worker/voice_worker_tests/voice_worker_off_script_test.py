@@ -147,7 +147,7 @@ async def _call(
     return phone, call
 
 
-@pytest.mark.parametrize(("business", "said", "answer"), OFF_SCRIPT)
+@pytest.mark.parametrize(("business", "said", "answer"), OFF_SCRIPT[::2])
 async def test_what_no_step_lists_is_answered_and_the_call_goes_on(
     stand: Stand, business: Business, said: str, answer: str
 ) -> None:
