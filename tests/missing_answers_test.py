@@ -123,6 +123,13 @@ def test_the_calls_doubt_is_heard_only_through_its_readings() -> None:
     assert len(detection.detect_gaps(split, raised={1}, unanswered=[(0, 2)])) == 1
 
 
+def test_the_agents_own_honest_line_is_heard_as_a_question_left_open() -> None:
+    """What every agent is told to say with no answer (`engine._what_they_may_say`, D-1153)."""
+    turns = _turns(("caller", "Is there a fee?"), ("agent", "The team will share that. Go on?"))
+    (gap,) = detection.detect_gaps(turns)
+    assert gap.signal == "deferred_channel"
+
+
 def test_a_doubt_the_agent_answered_is_no_gap() -> None:
     turns = _turns(("caller", "You have put some fee on it."), ("agent", REAL))
     assert detection.detect_gaps(turns, raised={0}) == []
