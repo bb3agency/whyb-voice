@@ -21,7 +21,14 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["mypy>=1.18", "pytest>=8.4", "pytest-asyncio>=1.2", "ruff>=0.14"]
+dev = [
+    "mypy>=1.18",
+    "pytest>=8.4",
+    "pytest-asyncio>=1.2",
+    "ruff>=0.14",
+    # Windows keeps no time zones of its own, and `whyb_shared` reads India's when it is imported.
+    "tzdata>=2025.2; sys_platform == 'win32'",
+]
 
 [tool.uv]
 package = false

@@ -93,3 +93,6 @@ dump.rdb
 apps/web/.next-build
 apps/web/.next-prev
 apps/voice-worker/voice_worker_tests
+
+# The hearing test's recordings, transcripts and results: what real callers said.
+apps/voice-worker/hearing-test
