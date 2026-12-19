@@ -262,7 +262,8 @@ async def test_words_that_come_after_the_question_was_asked_are_asked_about_inst
 
 async def test_a_caller_who_goes_on_is_answered_once(stand: Stand) -> None:
     key, call = stand.call(
-        Reply(["Booked for Sunday at five."], wait_s=0.5),
+        # Long enough that the first answer is still being made when they go on.
+        Reply(["Booked for Sunday at five."], wait_s=1.2),
         words=("book me for Sunday at five",),
         turn_taking={"ask_after_quiet_ms": 120},
         hearing={"silence_ms": 500},
