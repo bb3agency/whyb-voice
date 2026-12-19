@@ -16,12 +16,12 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast
+from typing import Any, cast, get_args
 
 import pytest
 from apps.api.agents import test_conversations
 from apps.api.agents.lifecycle import create_agent
-from apps.api.copilot import question_actions
+from apps.api.copilot import console_reads, question_actions
 from apps.api.core.errors import ProblemError
 from apps.api.crm import assist as crm_assist
 from apps.api.crm.step_progress import (
@@ -611,6 +611,10 @@ async def test_a_run_that_may_not_or_cannot_ask_changes_nothing(
         assert not await questions.queue_likely(session, "campaign", holder_id, None)
         monkeypatch.setattr(questions, "account_content_may_reach_models", _no)
         assert not await questions.queue_likely(session, "campaign", holder_id, _script())
+
+
+def test_pip_can_say_why_every_kind_of_question_is_asked() -> None:
+    assert set(console_reads._WHY_WORDS) == set(get_args(questions.Why))
 
 
 def test_an_answer_with_no_usable_question_is_asked_again() -> None:

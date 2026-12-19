@@ -525,6 +525,11 @@ export function stubApi(routes: Routes): ApiCall[] {
         if (/^GET \/v1\/calls\/[^/]+\/notes$/.test(scoped)) {
           return jsonResponse({ items: [], total: 0, limit: 50 });
         }
+        // NOTHING LEFT TO ANSWER (D-1154) by default: a campaign's Checks and every line's page
+        // ask. A test about the questions names the route itself.
+        if (scoped === "GET /v1/teach/questions") {
+          return jsonResponse({ items: [], open_count: 0 });
+        }
         // NOBODY'S CALL WAS CUT SHORT (D-1149) by default: every launched campaign's page asks.
         if (/^GET \/v1\/campaigns\/[^/]+\/cut-short$/.test(scoped)) {
           return jsonResponse({ total: 0, people: [] });
