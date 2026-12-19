@@ -631,7 +631,7 @@ class RepairAskOut(Strict):
     proposal: RepairProposalOut | None
 
 
-class RepairSummaryOut(Strict):
+class RepairTotalsOut(Strict):
     """Every mistake of every agent in the window, by who has it."""
 
     found: int
@@ -650,13 +650,14 @@ class SharedRuleOut(Strict):
     label: str
     rule: str
     accepted_at: datetime
+    accepted_by: str | None
 
 
 class RepairsOut(Strict):
     #: The healer may repair agents' rules now (its switches, engine and daily budget).
     on: bool
     window_days: int
-    summary: RepairSummaryOut
+    totals: RepairTotalsOut
     asks: list[RepairAskOut]
     shared_rules: list[SharedRuleOut]
     #: What replays cost us today for every client, and the most they may.
@@ -739,11 +740,11 @@ async def list_repairs(session: AdminSession, _: Operator) -> RepairsOut:
     states = Counter(c.state for c in cases)
     async with untenanted_session() as platform:
         spent, _one = await spent_today(platform)
-        shared = await speech_heal.platform_rules(platform)
+        shared = await repair_cases.shared_rules(platform)
     return RepairsOut(
         on=repair_cases.repairs_on(),
         window_days=call_mistakes.WINDOW_DAYS,
-        summary=RepairSummaryOut(
+        totals=RepairTotalsOut(
             found=len(cases),
             fixed=states["fixed"],
             proving=sum(states[s] for s in repair_cases.AT_WORK),
@@ -753,13 +754,14 @@ async def list_repairs(session: AdminSession, _: Operator) -> RepairsOut:
         asks=[_ask_out(a) for a in asks],
         shared_rules=[
             SharedRuleOut(
-                kind=kind,
-                label=call_mistakes.LESSONS[kind].label,
-                rule=rule.text,
+                kind=rule.kind,
+                label=call_mistakes.LESSONS[rule.kind].label,
+                rule=rule.rule,
                 accepted_at=rule.accepted_at,
+                accepted_by=rule.accepted_by,
             )
-            for kind, rule in shared.items()
-            if kind in call_mistakes.LESSONS
+            for rule in shared
+            if rule.kind in call_mistakes.LESSONS
         ],
         spent_today_inr=spent,
         daily_limit_inr=get_settings().speech_heal_platform_daily_inr,

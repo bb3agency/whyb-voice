@@ -39569,10 +39569,10 @@ export interface components {
             scope: "everyone" | "agents";
         };
         /**
-         * RepairSummaryOut
+         * RepairTotalsOut
          * @description Every mistake of every agent in the window, by who has it.
          */
-        RepairSummaryOut: {
+        RepairTotalsOut: {
             /** Fixed */
             fixed: number;
             /** Found */
@@ -39622,7 +39622,7 @@ export interface components {
             shared_rules: components["schemas"]["SharedRuleOut"][];
             /** Spent Today Inr */
             spent_today_inr: string;
-            summary: components["schemas"]["RepairSummaryOut"];
+            totals: components["schemas"]["RepairTotalsOut"];
             /** Window Days */
             window_days: number;
         };
@@ -41452,6 +41452,8 @@ export interface components {
              * Format: date-time
              */
             accepted_at: string;
+            /** Accepted By */
+            accepted_by: string | null;
             /** Kind */
             kind: string;
             /** Label */

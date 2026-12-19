@@ -29,7 +29,7 @@ import { viewAsHref } from "@/lib/api/session";
 
 /** The healer's results in one line: what it found, and who has each one now. */
 export function repairsLine(data: Repairs): string {
-  const { found, fixed, proving, waiting, pip_off } = data.summary;
+  const { found, fixed, proving, waiting, pip_off } = data.totals;
   if (found === 0) return `No mistake on calls in the last ${data.window_days} days.`;
   const parts = [
     `${formatCount(found)} found in ${data.window_days} days`,
@@ -99,7 +99,7 @@ function SharedRuleRow({ rule }: { rule: SharedRule }) {
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
       <p className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere]">
-        <span className="text-ink">{`“${rule.rule}”`}</span> Against: {rule.label}. Since {formatIST(rule.accepted_at)}
+        <span className="text-ink">{`“${rule.rule}”`}</span> Against: {rule.label}. Since {formatIST(rule.accepted_at)}{rule.accepted_by ? `, accepted by ${rule.accepted_by}` : ""}
       </p>
       <button
         type="button"

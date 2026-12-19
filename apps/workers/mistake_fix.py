@@ -63,7 +63,6 @@ from apps.api.healer import incidents, ledger, relevance
 from apps.api.healer.incidents import ClosedReason, Incident, WaitingFor
 from apps.api.healer.playbooks import in_shadow
 from apps.api.reliability.service import enqueue_outbox_once
-from apps.workers.speech_heal import AGENT_JOB as HEAL_AGENT_JOB
 
 log = get_logger(__name__)
 
@@ -75,6 +74,8 @@ NEEDS_PERSON: Final = "call_mistake_fix_needs_person"
 PROPOSED_NOTICE: Final = "script_fix_proposed"
 #: The owner's notice while the fix waits on the AI allowance.
 WAITING_NOTICE: Final = "script_fix_waiting"
+#: One agent's step of the repairs in its own call rules (`workers/speech_heal`).
+HEAL_AGENT_JOB: Final = "heal_agent_speech"
 #: Why a mistake the script does not cause leaves the script healer.
 NOT_IN_SCRIPT: Final = "no line of the script causes it"
 #: How soon a fix looks again after asking for the repair: the pass waits out its debounce

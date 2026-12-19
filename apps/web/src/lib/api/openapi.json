@@ -61617,7 +61617,7 @@
         "title": "RepairProposalOut",
         "type": "object"
       },
-      "RepairSummaryOut": {
+      "RepairTotalsOut": {
         "additionalProperties": false,
         "description": "Every mistake of every agent in the window, by who has it.",
         "properties": {
@@ -61649,7 +61649,7 @@
           "waiting",
           "pip_off"
         ],
-        "title": "RepairSummaryOut",
+        "title": "RepairTotalsOut",
         "type": "object"
       },
       "RepairTryOut": {
@@ -61791,8 +61791,8 @@
             "title": "Spent Today Inr",
             "type": "string"
           },
-          "summary": {
-            "$ref": "#/components/schemas/RepairSummaryOut"
+          "totals": {
+            "$ref": "#/components/schemas/RepairTotalsOut"
           },
           "window_days": {
             "title": "Window Days",
@@ -61802,7 +61802,7 @@
         "required": [
           "on",
           "window_days",
-          "summary",
+          "totals",
           "asks",
           "shared_rules",
           "spent_today_inr",
@@ -66713,6 +66713,17 @@
             "title": "Accepted At",
             "type": "string"
           },
+          "accepted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted By"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -66730,7 +66741,8 @@
           "kind",
           "label",
           "rule",
-          "accepted_at"
+          "accepted_at",
+          "accepted_by"
         ],
         "title": "SharedRuleOut",
         "type": "object"

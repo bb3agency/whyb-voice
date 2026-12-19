@@ -444,6 +444,26 @@ async def accept_for_every_agent(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class SharedRule:
+    kind: str
+    rule: str
+    accepted_at: datetime
+    accepted_by: str | None
+
+
+async def shared_rules(session: AsyncSession) -> list[SharedRule]:
+    """The rules every client's agents carry, newest first, and who accepted each."""
+    rows = await session.execute(
+        text(
+            "SELECT r.kind, r.rule, r.accepted_at, a.name FROM platform_call_rules r "
+            "LEFT JOIN admin_users a ON a.id = r.accepted_by WHERE r.retired_at IS NULL "
+            "ORDER BY r.accepted_at DESC"
+        )
+    )
+    return [SharedRule(str(k), str(r), at, by) for k, r, at, by in rows]
+
+
 async def take_back_from_every_agent(session: AsyncSession, *, kind: str, admin_id: UUID) -> None:
     """Take a rule every agent carries out again, and republish them all."""
     gone = (
@@ -557,5 +577,6 @@ __all__ = [
     "read_asks",
     "read_cases",
     "repairs_on",
+    "shared_rules",
     "take_back_from_every_agent",
 ]

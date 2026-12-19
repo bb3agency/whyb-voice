@@ -333,7 +333,7 @@ function repairs(over: Partial<Repairs> = {}): Repairs {
   return {
     on: true,
     window_days: 30,
-    summary: { found: 12, fixed: 7, proving: 4, waiting: 1, pip_off: 0 },
+    totals: { found: 12, fixed: 7, proving: 4, waiting: 1, pip_off: 0 },
     asks: [],
     shared_rules: [],
     spent_today_inr: "12.40",
@@ -719,6 +719,7 @@ describe("Ops > Call mistakes", () => {
       label: "Said its last point again in other words",
       rule: "Say a point once; after they reply, go on to the next thing.",
       accepted_at: "2026-12-19T10:00:00Z",
+      accepted_by: "Umesh",
     };
     const { calls } = renderAdminPage(
       <CallMistakesPage />,

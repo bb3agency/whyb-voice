@@ -651,7 +651,7 @@ async def test_the_operators_page_shows_it_and_a_decision_needs_what_was_read(
         after = (await http.get(f"{BOARD}/repairs", headers=admin)).json()
         again = await http.post(f"{url}/dismiss", headers=admin)
     assert body["on"] is True
-    assert body["summary"] == {"found": 1, "fixed": 0, "proving": 0, "waiting": 1, "pip_off": 0}
+    assert body["totals"] == {"found": 1, "fixed": 0, "proving": 0, "waiting": 1, "pip_off": 0}
     assert Decimal(body["spent_today_inr"]) > 0
     (case,) = ask["cases"]
     assert (case["agent_name"], case["calls"]) and case["examples"][0]["turn_idx"] == 2
@@ -659,7 +659,7 @@ async def test_the_operators_page_shows_it_and_a_decision_needs_what_was_read(
     assert tried[0]["rule"] in ready_rules("several_actions")
     assert unconfirmed.status_code in (403, 428) and stale.status_code == 409
     assert accepted.status_code == 200 and accepted.json()["agents"] == 1
-    assert after["asks"] == [] and after["summary"]["proving"] == 1
+    assert after["asks"] == [] and after["totals"]["proving"] == 1
     # Nothing is left to decide, and its item is closed by the person who decided.
     assert again.status_code == 409
     async with untenanted_session() as session:

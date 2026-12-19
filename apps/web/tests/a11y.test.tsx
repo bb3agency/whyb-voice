@@ -5468,10 +5468,10 @@ const ADMIN_SCREENS: Screen[] = [
       "/v1/ops/call-mistakes/repairs": {
         on: true,
         window_days: 30,
-        summary: { found: 9, fixed: 5, proving: 3, waiting: 1, pip_off: 0 },
+        totals: { found: 9, fixed: 5, proving: 3, waiting: 1, pip_off: 0 },
         spent_today_inr: "12.40",
         daily_limit_inr: "300",
-        shared_rules: [{ kind: "restated", label: "Said its last point again in other words", rule: "Say a point once.", accepted_at: "2026-08-13T04:30:00Z" }],
+        shared_rules: [{ kind: "restated", label: "Said its last point again in other words", rule: "Say a point once.", accepted_by: null, accepted_at: "2026-08-13T04:30:00Z" }],
         asks: [
           {
             kind: "said_again",
