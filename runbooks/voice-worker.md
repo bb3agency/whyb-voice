@@ -613,6 +613,61 @@ agent's first sound, and take away that turn's answer time from the call's page.
 | `the session answered: refused` | The secret given to `--remote` is not the one the Pipecat Cloud secret set holds |
 | `the agent never said its opening` | The loop's own log lines (`provider_failed`, the part named) say which provider |
 
+## Compare two recognisers
+
+Plivo's speech to text (Mayna) beside the Sarvam one our calls use, on the same recordings, before
+anybody thinks of moving a call to it. It runs from a checkout, changes nothing, and no call uses it.
+It spends on our Sarvam and Plivo keys: the minutes it prints, at each service.
+
+**1. The recordings.** Make the folder `apps/voice-worker/hearing-test/clips` (git and the images leave
+`hearing-test` out). Put in it 8 kHz, 16-bit WAV files. The recording of a call on our own loop fits as it
+is: two channels, the caller on the left, and only the left is sent. Any other file is taken as the
+caller alone if it has one channel, and its left channel if it has two. Use your own test calls, never a
+client's caller. At least 20 short answers and 300 words, or the result is luck.
+
+**2. What was said.** Beside each `call1.wav` a `call1.txt`, saved as UTF-8: only the caller's words, one
+line for each thing they said, so a line of one or two words counts as a short answer. Where more than
+one way of writing is right, give them all, or a difference in writing counts as a mistake of hearing:
+
+```
+ఆ
+నా పేరు {name: వర్ష|Varsha}
+నంబర్ {98765 43210|తొమ్మిది ఎనిమిది ఏడు ఆరు ఐదు నాలుగు మూడు రెండు ఒకటి సున్నా}
+రేపు {appointment|అపాయింట్మెంట్} కావాలి {|అండి}
+```
+
+`{name: ...}` marks a name; figures and English letters are counted without a mark; `{|అండి}` may be
+left out. Do not write the text from what either service heard.
+
+**3. See what it will send**, then run it (Git Bash; it asks for the keys, so none is left in the shell's
+history). For Plivo, make a sub-account in its console for this alone and give that one's Auth ID and
+token: it works on this API and cannot reach our numbers.
+
+```
+cd apps/voice-worker && uv run python -m voice_worker.measure_hearing hearing-test/clips
+read -rsp 'Sarvam key: ' S; echo; read -rp 'Plivo Auth ID: ' I; read -rsp 'Plivo Auth Token: ' T; echo; SARVAM_VOICE_API_KEY="$S" PLIVO_AUTH_ID="$I" PLIVO_AUTH_TOKEN="$T" uv run python -m voice_worker.measure_hearing hearing-test/clips --yes; unset S T
+```
+
+| Option | What it does |
+|---|---|
+| `--silence-ms 250` | The quiet Sarvam waits for; give your agent's own if it was changed |
+| `--mixed-with en` | The languages mixed into the caller's, for Mayna; `""` tells it the one language |
+| `--language te-IN` | What the caller speaks |
+
+**4. Read it.** The table holds no words; `hearing-test/results-<time>.json` holds what each service wrote,
+and under `lost` every number, name, English word and short answer that did not come out. Delete the
+folder when you are done.
+
+- Word mistakes: missed, wrong and made up, over the words said. Letter mistakes forgive a word split in
+  two, which Telugu invites, so read that row first.
+- End of speech to final words runs from the caller's last sound to the service's final text, so it holds
+  the quiet each waits for: 192 ms for Mayna, its longest, and `--silence-ms` for Sarvam. It is measured
+  from your machine and its network, not from where the loop runs.
+- A clip that one service failed is left out of both totals. `failed: unauthorized` or `HTTP 401` is a
+  wrong key, `HTTP 403, forbidden` an Auth ID that is not the token's, `insufficient_balance` no Plivo credit.
+
+What a move would need: `docs/evidence/plivo-hearing-plan-2026-12-19.md`.
+
 ## Pipecat's own parts in the loop
 
 Pipecat 1.18.0 is pinned exactly (`apps/voice-worker/pyproject.toml`). These parts of it run in
