@@ -218,6 +218,21 @@ class CallLedger:
     def anchor(self) -> int:
         return len(self.context.messages)
 
+    def said_before_agent(self, text: str) -> None:
+        """What the caller said before the agent's first words, in its place in front of them."""
+        messages: list[Any] = self.context.messages
+        first = next(
+            (
+                at
+                for at, m in enumerate(messages)
+                if isinstance(m, dict) and m.get("role") == "assistant"
+            ),
+            None,
+        )
+        messages.insert(
+            len(messages) if first is None else first, {"role": "user", "content": text}
+        )
+
     def sent(
         self,
         key: str,

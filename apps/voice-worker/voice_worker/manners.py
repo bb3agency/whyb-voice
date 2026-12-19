@@ -56,6 +56,13 @@ LAST_SOUND_S: Final = 0.5
 #: A sound the hearing calls speech and has made no word of for this long is not somebody
 #: talking, and does not hold back a line of the agent's.
 WORDLESS_SOUND_S: Final = 3.0
+#: What begins this soon after the opening does was not said to it: its sound has still to reach
+#: them and be noticed. ESTIMATE.
+_REACHES_THEM_S: Final = 0.3
+#: How much of the opening somebody who is talking hears before the agent gives way to them, and how
+#: long they must then have been quiet before it opens again. ESTIMATE.
+_GIVES_WAY_S: Final = 2.0
+_HAS_FINISHED_S: Final = 1.0
 #: A last line that has not been said by now will not be.
 LAST_LINE_S: Final = 15.0
 #: How long before the limit the last line begins.
@@ -182,6 +189,9 @@ class Conductor:
         self._ready: float | None = None
         self._opened = False
         self._opening_heard = False
+        self._opening_began: float | None = None
+        #: The opening gave way to somebody who was already talking, and is said again whole.
+        self._opens_again = False
         #: The opening has been answered, or the caller has come back to a call where it was.
         self._answered_opening = session.came_back is not None
 
@@ -285,6 +295,32 @@ class Conductor:
         notices an opening carries would never be said."""
         return not self._opening_heard
 
+    def began_before_opening(self, ago_s: float) -> bool:
+        """Whether what somebody began to say `ago_s` ago cannot be an answer to the opening."""
+        if self._opening_began is None:
+            return not self._opening_heard
+        return self._now() - ago_s - self._opening_began < _REACHES_THEM_S
+
+    @property
+    def opens_again(self) -> bool:
+        return self._opens_again
+
+    def may_open_again(self) -> bool:
+        """Once a call: a television would otherwise keep the opening from ever being said."""
+        return (
+            not self._opens_again
+            and self._opening_began is not None
+            and self._agent_speaking
+            and self._now() - self._opening_began >= _GIVES_WAY_S
+        )
+
+    def open_again(self) -> None:
+        """The opening was stopped for somebody explaining something. It is owed whole, notices and
+        all, once they have finished."""
+        self._opens_again = True
+        self._opened = self._opening_heard = False
+        self._opening_began = None
+
     @property
     def agent_speaking(self) -> bool:
         return self._agent_speaking
@@ -326,6 +362,8 @@ class Conductor:
 
     def agent_started(self) -> None:
         self._agent_speaking = True
+        if not self._opening_heard:
+            self._opening_began = self._now()
         self._opening_heard = True
         self._speech_lost = 0
 
@@ -676,7 +714,7 @@ class Conductor:
         self.opening_made_ahead = True
         self._speech_sent_at = self._now()
         self._ledger.language = language
-        key = "opening"
+        key = "opening-again" if self._opens_again else "opening"
         self._ledger.sent(
             key,
             text,
@@ -896,7 +934,10 @@ class Conductor:
             # The check's quiet runs inside the wait and not after it, so whoever picked up in
             # silence is not kept waiting for one and then the other.
             await self._tick_machine(now)
-        if wait is None or (now - self._ready >= wait / 1000 and not self._caller_talks(now)):
+        if self._opens_again:
+            if not self._caller_talks(now) and now - self._last_sound >= _HAS_FINISHED_S:
+                await self._open()
+        elif wait is None or (now - self._ready >= wait / 1000 and not self._caller_talks(now)):
             await self._open()
 
     async def _tick_awaiting(self, now: float) -> None:
