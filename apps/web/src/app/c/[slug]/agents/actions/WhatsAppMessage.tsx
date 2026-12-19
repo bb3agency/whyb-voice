@@ -234,7 +234,7 @@ export function WhatsAppMessage({
             const details = (fields ?? []).map((f) => ({ value: `detail:${LEAD_FIELD_PREFIX}${f.key}`, label: f.label }));
             const known = ["ai", "static", "detail:caller_phone", ...details.map((d) => d.value)].includes(choice);
             return (
-              <div key={`${param.name}-${i}`} className="grid gap-2 sm:grid-cols-2">
+              <div key={`${param.name}-${i}`} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <label className="block">
                   <span className={FIELD_LABEL}>{label}</span>
                   <select

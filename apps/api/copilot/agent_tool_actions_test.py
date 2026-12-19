@@ -164,7 +164,9 @@ async def test_pip_asks_whom_a_shared_change_is_for_and_adds_what_is_already_set
         await _propose(tenant_id, token, "agent_action_set", change)
     assert "Kiran" in str(ask.value) and "scope" in str(ask.value)
     await _yes(tenant_id, token, "agent_action_set", {**change, "scope": "all_agents"})
-    said = await _one(tenant_id, "SELECT count(DISTINCT description), min(description) FROM action_tools")
+    said = await _one(
+        tenant_id, "SELECT count(DISTINCT description), min(description) FROM action_tools"
+    )
     assert tuple(said) == (1, "Book once the caller picks a time.")
 
 

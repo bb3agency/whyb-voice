@@ -354,7 +354,7 @@ export function Actions({
       ) : null}
       {onCount > settings.warn_above ? (
         <NoticeBox tone="warn" title={`${agentName} has ${onCount} actions switched on`}>
-          With this many it can pick the wrong one. Switch off what it rarely needs.
+          It can pick the wrong one. Switch off what it rarely needs.
         </NoticeBox>
       ) : null}
 

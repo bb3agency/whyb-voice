@@ -457,6 +457,13 @@ ACKNOWLEDGED_PASSTHROUGH: dict[str, str] = {
         "the tool's own kind-specific configuration (URL, template/campaign name, param "
         "bindings) — operator-authored strings, no caller data (tests/actions_db_test.py)."
     ),
+    "ToolSavedOut.config": (
+        "`ToolOut.config` in the answer to a save, which adds only agent names (D-1155)."
+    ),
+    "SetupOut.config": (
+        "the same configuration as `ToolOut.config`, as the business set it up for any of "
+        "its agents — operator-authored strings, no caller data (tests/shared_actions_test.py)."
+    ),
     "CredentialOut.non_secret": (
         "non-secret metadata bound to a saved credential (e.g. a connected Google "
         "account's granted scopes); the secret is never in any response, only `last_four`."
