@@ -51,8 +51,8 @@ call price states no tax, so GST on calls is assumed. UNKNOWN: whether ThinnestA
 
 ## 3. ESTIMATE: our own call loop
 
-**No real call has run on our loop yet.** These take section 2's prices at section 1's real usage
-(506 characters and ₹0.46 of Gemini a minute). The first test calls replace them.
+**Section 7 holds the first real call, which replaces the Studio figure on Pipecat Cloud.** These take
+section 2's prices at section 1's real usage (506 characters and ₹0.46 of Gemini a minute).
 
 | A minute | ThinnestAI | Own loop, own server | Own loop, Pipecat Cloud |
 |---|---|---|---|
@@ -136,3 +136,32 @@ speaks Clear.
 - **The rate card's cost column** (Platform configuration, Billing and pricing: Clear ₹5.20, Studio
   ₹7.56 on 19 Dec). It is a worst-case guard for setting prices. Until agents are live on our loop it
   assumes a 20,000-token prompt, about ₹2.14 of Gemini a minute against a real ₹0.46.
+
+## 7. REAL: the first full call on our own loop (19 Dec 2026, 19:40 IST)
+
+Read from production `usage_events` by the founder. Studio, outbound, 239 seconds, on Pipecat Cloud, one
+call: a sample of one. Prices are those saved in the console (section 5).
+
+| Part | The call | A minute talked |
+|---|---|---|
+| Voice, Cartesia (1,807 characters) | ₹8.75 | ₹2.20 |
+| Minute: phone, hearing, Pipecat Cloud, with 18% GST on the first two (4.0 billed minutes at ₹1.98) | ₹7.92 | ₹1.99 |
+| Gemini (273,000 tokens in, 69% of them cached) | ₹2.54 | ₹0.64 |
+| Summary and English, Sarvam | ₹0.28 | ₹0.07 |
+| **Total** | **₹19.48** | **₹4.89** |
+
+The other four answered calls that evening were 10, 11, 42 and 131 seconds, the last with a silent
+caller. All five together are ₹4.26 a minute, which is too low to plan with: almost nothing was spoken
+on the longest of them.
+
+**ThinnestAI on the same measure** (per minute talked, summary included): ₹4.66 in November (43 calls,
+89.27 minutes), ₹4.18 in December (25 calls, 31.57 minutes), **₹4.54 together**. Section 1's ₹3.91 is per
+BILLED minute, so it must not be set beside ₹4.89.
+
+**Plivo's own charge**, read in its console the same evening: ₹1.52 for the 4 billed minutes, ₹0.38 a
+minute in rupees against our saved ₹0.376, and ₹0.00 for the audio stream. The console does not say
+whether GST is inside. Unanswered calls cost ₹0.00. No invoice from Cartesia, Google, Sarvam or Pipecat
+has been compared yet.
+
+ESTIMATE: the same call on our own server, at section 3's ₹0.10 a minute in place of Pipecat's ₹0.95,
+is about ₹4.03 a minute talked.
