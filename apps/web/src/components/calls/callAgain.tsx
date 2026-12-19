@@ -1,0 +1,95 @@
+"use client";
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { fixDestination } from "@/app/c/[slug]/campaigns/blockerCopy";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { usePlaceCallAgain } from "@/lib/api/cutShort";
+import { useWriteAccess } from "@/lib/api/hooks";
+import { makeCallHref } from "@/lib/api/oneCall";
+import { useClientRealm } from "@/lib/api/session";
+import { useMarkCallFollowUp } from "@/lib/api/swipe";
+
+/** A row's title as a link, beside buttons of its own. */
+export const ROW_LINK =
+  "rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+
+/**
+ * The two answers to a campaign call we cut short: ring them again, or no need. The buttons
+ * and what the server said go in different places of a row, so this gives both. A refusal
+ * stays in the row with its way out; out of hours, that is picking a time.
+ */
+export function useCallAgain(callId: string, who: string): { buttons: ReactNode; answer: ReactNode } {
+  const { session, href } = useClientRealm();
+  const dial = useWriteAccess(session, "leads:dispatch", "place calls");
+  const mark = useWriteAccess(session, "leads:write", "mark calls");
+  const place = usePlaceCallAgain(session);
+  const placing = useActionFeedback(place, {
+    errorDisplay: "inline",
+    successToast: (out) => (out.status === "queued" ? "Calling them now" : null),
+  });
+  const setMark = useMarkCallFollowUp(session);
+  const marking = useActionFeedback(setMark, {
+    errorTitle: "Could not take them off",
+    successToast: (out) => (out.state === "resolved" ? "Taken off the list" : null),
+    undo: (out) => setMark.mutate({ callId, state: out.previous_state, expectedState: out.state }),
+  });
+
+  const blocked = place.data?.status === "blocked" ? place.data : null;
+  const at = (path: string) => href(`/c/${session.orgSlug}${path}`);
+  const fix =
+    blocked?.blocked_rule === "calling_hours"
+      ? { href: href(makeCallHref(session.orgSlug, { call: callId, later: true })), label: "Pick a time" }
+      : fixDestination(blocked?.blocked_rule ?? "", at);
+
+  return {
+    buttons: (
+      <>
+        <ActionButton
+          variant="secondary-sm"
+          // A refusal is said in the row; a tick on the button would say it rang.
+          status={blocked ? "idle" : placing.status}
+          retryable={placing.retryable}
+          pendingLabel="Calling…"
+          successLabel="Calling"
+          disabled={!dial.allowed}
+          title={dial.reason ?? undefined}
+          aria-label={`Call again: ${who}`}
+          onClick={() => placing.run(callId)}
+        >
+          Call again
+        </ActionButton>
+        <ActionButton
+          variant="text"
+          status={marking.status}
+          retryable={marking.retryable}
+          successLabel="Done"
+          disabled={!mark.allowed || placing.status === "pending"}
+          title={mark.reason ?? undefined}
+          aria-label={`No need to call: ${who}`}
+          onClick={() => marking.run({ callId, state: "resolved" })}
+        >
+          No need
+        </ActionButton>
+      </>
+    ),
+    answer: blocked ? (
+      <span role="status" className="mt-1 block text-ink">
+        {blocked.blocked_reason}
+        {fix ? (
+          <span className="mt-2 flex">
+            <Link href={fix.href} className={SECONDARY_BUTTON_SM}>
+              {fix.label}
+            </Link>
+          </span>
+        ) : null}
+      </span>
+    ) : place.error ? (
+      <span className="mt-2 block">
+        <ProblemNotice error={place.error} />
+      </span>
+    ) : null,
+  };
+}

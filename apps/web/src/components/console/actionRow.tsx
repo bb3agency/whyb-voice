@@ -16,6 +16,7 @@ const NARROW = {
   row: "flex flex-wrap items-center gap-x-3 gap-y-2",
   lead: "shrink-0",
   words: "flex-1 basis-24",
+  wordy: "flex-1 basis-72",
   when: "shrink-0",
   action: "shrink-0",
 };
@@ -50,6 +51,7 @@ export function ActionRow({
   action,
   to,
   wide = false,
+  wordy = false,
   className = "",
   "data-step": step,
 }: {
@@ -65,6 +67,8 @@ export function ActionRow({
   action?: ReactNode;
   to?: string;
   wide?: boolean;
+  /** The words run to a sentence: on a narrow list the buttons go under them, not beside. */
+  wordy?: boolean;
   className?: string;
   "data-step"?: string;
 }) {
@@ -76,7 +80,7 @@ export function ActionRow({
   return (
     <li data-step={step} className={`py-3 first:pt-0 last:pb-0 ${place.row} ${pressable} ${className}`}>
       {lead ? <span className={`flex items-center ${place.lead}`}>{lead}</span> : null}
-      <div className={`min-w-0 ${place.words}`}>
+      <div className={`min-w-0 ${wordy && !wide ? NARROW.wordy : place.words}`}>
         <div className={`text-body font-semibold text-ink [overflow-wrap:anywhere] ${status ? "flex flex-wrap items-center justify-between gap-x-3 gap-y-1" : ""}`}>
           {to ? (
             <Link

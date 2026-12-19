@@ -77,6 +77,7 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
     outcome_tag: "call_back_booked",
     summary_state: "ready",
     test_call: false,
+    cut_short: false,
     caller_id_hidden: false,
     forwarding_test: false,
     forwarded_to_phone: false,

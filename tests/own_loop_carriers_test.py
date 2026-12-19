@@ -824,6 +824,16 @@ async def test_a_phoned_business_that_cannot_be_noted_is_alarmed(
     assert raised == ["voice_phoned_unnoted"]
 
 
+async def test_a_lost_person_who_cannot_be_noted_is_alarmed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raised: list[str] = []
+    monkeypatch.setattr(carrier_routes, "_take_in", _fails(RuntimeError("down")))
+    monkeypatch.setattr(carrier_routes, "alert", lambda _stage, code, **_kw: raised.append(code))
+    await carrier_routes._note_lost("c-1", SimpleNamespace(ref=REF), at=1, nth=1)
+    assert raised == ["voice_lost_unnoted"]
+
+
 async def test_somebody_we_rang_with_no_address_to_stream_to_is_hung_up(
     hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

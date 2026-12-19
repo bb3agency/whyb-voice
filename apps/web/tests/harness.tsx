@@ -525,6 +525,10 @@ export function stubApi(routes: Routes): ApiCall[] {
         if (/^GET \/v1\/calls\/[^/]+\/notes$/.test(scoped)) {
           return jsonResponse({ items: [], total: 0, limit: 50 });
         }
+        // NOBODY'S CALL WAS CUT SHORT (D-1149) by default: every launched campaign's page asks.
+        if (/^GET \/v1\/campaigns\/[^/]+\/cut-short$/.test(scoped)) {
+          return jsonResponse({ total: 0, people: [] });
+        }
         if (scoped === "GET /v1/inbound-lines/today") {
           return jsonResponse({ day: "2026-11-28", lines: [] });
         }

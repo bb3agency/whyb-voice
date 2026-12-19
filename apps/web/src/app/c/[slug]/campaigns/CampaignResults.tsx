@@ -19,6 +19,7 @@ export const OUTCOME_WORDS: Record<ContactOutcome, string> = {
   busy: "Busy",
   voicemail: "Voicemail",
   failed: "Call failed",
+  cut_short: "Cut short by us",
   do_not_call: "Do not call",
   calling: "Being called now",
   not_called: "Not called yet",
@@ -31,6 +32,7 @@ export const OUTCOME_ORDER: ContactOutcome[] = [
   "busy",
   "voicemail",
   "failed",
+  "cut_short",
   "do_not_call",
   "calling",
   "not_called",
@@ -299,7 +301,7 @@ function CountList({
 }
 
 /** The outcomes a call to a person can END in; "calling" and "not called" are progress. */
-const ENDED: ContactOutcome[] = ["connected", "no_answer", "busy", "voicemail", "failed", "do_not_call"];
+const ENDED: ContactOutcome[] = ["connected", "no_answer", "busy", "voicemail", "failed", "cut_short", "do_not_call"];
 
 /** Each ended outcome's mark. Colour is never alone: every mark has its row and count. */
 const OUTCOME_FILL: Record<ContactOutcome, string> = {
@@ -308,6 +310,7 @@ const OUTCOME_FILL: Record<ContactOutcome, string> = {
   busy: "bg-chart-neutral/70",
   voicemail: "bg-chart-neutral/45",
   failed: "bg-chart-warn",
+  cut_short: "bg-chart-warn/60",
   do_not_call: "bg-chart-danger",
   calling: "bg-ink/10",
   not_called: "bg-ink/10",

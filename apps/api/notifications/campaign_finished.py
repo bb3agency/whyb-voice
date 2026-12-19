@@ -80,6 +80,7 @@ def title(
     words: CallerWords,
     *,
     goal: int | None = None,
+    cut_short: int = 0,
 ) -> str:
     """The campaign's own goal is counted when it has one: what it set out to do is the
     figure its owner reads first, whatever the business."""
@@ -90,6 +91,7 @@ def title(
         f"{label} finished: {_count(called, 'person', 'people')} called, "
         f"{_count(leads, words.new_lead, words.new_leads)}, {reached}"
         f"{_count(call_backs, 'call-back', 'call-backs')} asked for."
+        + (f" We cut {_count(cut_short, 'call', 'calls')} short." if cut_short else "")
     )
 
 

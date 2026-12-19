@@ -7418,6 +7418,7 @@
               "action_broken",
               "lead_hot",
               "call_needs_you",
+              "call_cut_short",
               "call_failed",
               "credit_low",
               "forwarded_line_quiet",
@@ -10012,6 +10013,11 @@
               }
             ],
             "title": "Credits Used Inr"
+          },
+          "cut_short": {
+            "default": false,
+            "title": "Cut Short",
+            "type": "boolean"
           },
           "direction": {
             "enum": [
@@ -13254,6 +13260,11 @@
               }
             ],
             "title": "Credits Used Inr"
+          },
+          "cut_short": {
+            "default": false,
+            "title": "Cut Short",
+            "type": "boolean"
           },
           "direction": {
             "enum": [
@@ -20964,6 +20975,7 @@
               "busy",
               "voicemail",
               "failed",
+              "cut_short",
               "do_not_call",
               "calling",
               "not_called"
@@ -25403,6 +25415,107 @@
           "payments"
         ],
         "title": "CreditsOut",
+        "type": "object"
+      },
+      "CutShortOut": {
+        "additionalProperties": false,
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/CutShortPersonOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "people"
+        ],
+        "title": "CutShortOut",
+        "type": "object"
+      },
+      "CutShortPersonOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "call_back_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Back At"
+          },
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "last_said_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "caller",
+                  "agent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Said By"
+          },
+          "last_words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Words"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone_e164": {
+            "title": "Phone E164",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "phone_e164",
+          "at",
+          "last_words",
+          "last_said_by",
+          "call_back_at"
+        ],
+        "title": "CutShortPersonOut",
         "type": "object"
       },
       "DailySummaryIn": {
@@ -105738,6 +105851,7 @@
                     "busy",
                     "voicemail",
                     "failed",
+                    "cut_short",
                     "do_not_call",
                     "calling",
                     "not_called"
@@ -105981,6 +106095,58 @@
           "campaigns"
         ],
         "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/cut-short": {
+      "get": {
+        "operationId": "cut_short_people_v1_campaigns__campaign_id__cut_short_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CutShortOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The people whose call a fault of ours cut short, to call again or let go",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "calls:read"
       }
     },
     "/v1/campaigns/{campaign_id}/diagnosis": {

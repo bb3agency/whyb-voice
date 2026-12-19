@@ -112,16 +112,16 @@ STARTED_STATUSES = ("scheduled", "running", "paused", "cancelled", "completed")
 #: Started and holding its agent: a new agent must take the script now, not at the next Start.
 LIVE_STATUSES = ("scheduled", "running", "paused")
 
-#: Contact statuses that mean "this person was never reached": still waiting, or the tries
-#: ran out. `connected` was reached and `dnc_blocked` asked not to be called; `dialing` is a
-#: call in progress. `no_answer` is in the CHECK and written by nothing, kept here so a row
-#: carrying it is not silently dropped from a re-call.
-UNREACHED_STATUSES = ("pending", "failed", "no_answer")
+#: Contact statuses that mean "this person was never reached": still waiting, the tries ran out,
+#: or we cut the call short (D-1149). `connected` was reached and `dnc_blocked` asked not to be
+#: called; `dialing` is a call in progress. `no_answer` is in the CHECK and written by nothing,
+#: kept here so a row carrying it is not silently dropped from a re-call.
+UNREACHED_STATUSES = ("pending", "failed", "no_answer", "cut_short")
 #: Finished sources, whose every unreached person may be called again.
 REDO_ALL_FROM = ("completed", "cancelled")
-#: What a paused source gives: only people whose tries ran out. Its `pending` people are
-#: still its own, dialled when it is started again.
-REDO_FROM_PAUSED = ("failed",)
+#: What a paused source gives: only people it will not ring again by itself. Its `pending`
+#: people are still its own, dialled when it is started again.
+REDO_FROM_PAUSED = ("failed", "cut_short")
 
 AccountPauseReason = Literal["out_of_credit", "spend_cap"]
 

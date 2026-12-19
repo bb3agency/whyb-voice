@@ -4,9 +4,11 @@ Two state machines, both driven by CAS transitions (BACKEND-PATTERNS §5):
 
 - `campaigns.status`: draft → scheduled → running ⇄ paused → completed | cancelled.
 - `campaign_contacts.status`: pending → dialing → connected | pending (retry) | failed |
-  dnc_blocked. `dnc_blocked` is TERMINAL — a number that opted out is not "retryable", it
-  is done. `no_answer` and `completed` are admitted by the CHECK and written by nothing:
-  whether an unconnected attempt was busy, unanswered or voicemail is a fact about its
+  dnc_blocked | cut_short. `cut_short` (D-1149) is a conversation a fault of ours ended: only the
+  owner's Call again dials it, and a later conversation with the person makes it `connected`
+  (`campaigns/cut_short.py`). `dnc_blocked` is TERMINAL — a number that opted out is not
+  "retryable", it is done. `no_answer` and `completed` are admitted by the CHECK and written by
+  nothing: whether an unconnected attempt was busy, unanswered or voicemail is a fact about its
   CALL (`last_call_id`), and `campaigns.results` reads it from there.
 
 `dlt_templates` ships alongside because the launch gate reads it: an approved template
@@ -69,6 +71,7 @@ CONTACT_STATUSES = (
     "failed",
     "dnc_blocked",
     "completed",
+    "cut_short",
 )
 TEMPLATE_STATUSES = ("draft", "submitted", "approved", "rejected")
 
@@ -419,6 +422,13 @@ class CampaignContact(PKMixin, TimestampMixin, Base):
         CheckConstraint(
             f"left_out IS NULL OR (left_out IN {LEFT_OUT_KINDS!r} AND NOT included)",
             name="left_out_enum",
+        ),
+        #: Who an answered call was with, among the people we cut short (D-1149).
+        Index(
+            "ix_campaign_contacts_cut_short",
+            "tenant_id",
+            "phone_e164",
+            postgresql_where=text("status = 'cut_short'"),
         ),
     )
 

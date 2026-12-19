@@ -52,6 +52,7 @@ import {
   peopleSectionId,
   type CampaignTab,
 } from "./campaignSections";
+import { CutShortPeople } from "./CutShortPeople";
 import { FoldGroup, FoldSection } from "./FoldSection";
 import { JobAlerts } from "./JobAlerts";
 import { jobBack } from "./jobBack";
@@ -412,6 +413,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     ),
     progress: () => (
       <FoldGroup className="space-y-8">
+        <CutShortPeople slug={slug} campaignId={campaignId} />
         <FoldSection title="Where it stands" tone="progress">
           <CampaignRun progress={data} campaignId={campaignId} />
         </FoldSection>

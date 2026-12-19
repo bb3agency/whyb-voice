@@ -24,6 +24,7 @@ from apps.api.agents import script_heal
 from apps.api.agents.call_mistakes import LESSONS
 from apps.api.agents.mistake_fixes import Holder, HolderKind
 from apps.api.campaigns.learning import ANSWERED_SQL
+from apps.api.crm.cut_short import cut_short_sql
 
 #: How far back every reading looks: the call-mistake window, so a kind counted here is one
 #: the agent's own list counts too.
@@ -124,6 +125,8 @@ async def drop_off(
                 "THEN c.step_progress->'steps' ELSE '[]'::jsonb END) s "
                 f"WHERE {_holder_calls(holder.kind)} AND c.step_progress IS NOT NULL "
                 "AND (s->>'step') ~ '^[0-9]{1,3}$' "
+                # Where a call we cut short had got to is no step's fault.
+                f"AND NOT {cut_short_sql('c')} "
                 "GROUP BY 1 ORDER BY 1 LIMIT :n"
             ),
             {"hid": holder.id, "since": _since(now), "n": MAX_STEPS},

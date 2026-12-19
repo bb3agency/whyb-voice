@@ -155,6 +155,8 @@ class CallSummaryOut(Strict):
     #: `GET /v1/calls/live`), `unreported` for a row past the longest a call can run whose end
     #: was never heard, null once it has ended (`crm/live_calls.live_state`, D-886).
     live_state: Literal["live", "unreported"] | None = None
+    #: A fault of ours ended this call before it had come to anything (`crm/cut_short`).
+    cut_short: bool = False
     duration_s: int | None = None
     #: DERIVED from facts after the call (`crm/outcomes.derive_outcome`); NULL until the
     #: pipeline has run or when nothing could be told. Never "resolved" any more.
@@ -1721,6 +1723,8 @@ AttentionKind = Literal[
     "lead_hot",
     # L3-03: a call that ended asking the business to act, not yet marked handled.
     "call_needs_you",
+    # D-1149: a campaign call a fault of ours ended, its person not called again yet.
+    "call_cut_short",
     "call_failed",
     "credit_low",
     "forwarded_line_quiet",

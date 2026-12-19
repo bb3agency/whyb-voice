@@ -193,6 +193,7 @@ def test_an_ending_says_who_spoke_and_what_failed() -> None:
         failure_category="quota",
         agent_spoke=False,
         stood_in="unknown",
+        cut_short=True,
     )
     assert ending.unserved
     assert call_ending("loop_unreachable", None, reported=False) == CallEnding(

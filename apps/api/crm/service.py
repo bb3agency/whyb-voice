@@ -68,6 +68,7 @@ from apps.api.crm.captured import (
     with_known_name,
     with_list_columns,
 )
+from apps.api.crm.cut_short import cut_short_sql, was_cut_short
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL, stage_name
 from apps.api.crm.lens import (
     CALL_AT,
@@ -300,7 +301,8 @@ async def list_calls(
                 f"{_CALLBACK_COLUMNS}, {_LEAD_NAME_COLUMN}, {credits_column}, "
                 "c.business_outcome, c.business_outcome_label, c.follow_up_state, c.created_at, "
                 f"a.business_outcomes, {_LIVE_STATE} AS live_state, {_BUSINESS_NAME_COLUMN}, "
-                f"cb.source_execution_id, cb.next_attempt_at, {_HOLDER_COLUMNS} "
+                f"cb.source_execution_id, cb.next_attempt_at, {_HOLDER_COLUMNS}, "
+                f"{cut_short_sql('c')} "
                 "FROM page JOIN calls c ON c.id = page.id JOIN agents a ON a.id = c.agent_id "
                 f"{_CALLBACK_JOIN} {_HOLDER_JOIN} "
                 f"ORDER BY page.live DESC, {_CALL_AT} DESC, c.id DESC"
@@ -348,6 +350,7 @@ async def list_calls(
             follow_up_state=r[25],
             created_at=r[26],
             live_state=r[28],
+            cut_short=bool(r[36]),
         )
         for r in rows
     ]
@@ -951,6 +954,7 @@ async def get_call(
         quality=quality,
         timeline=_timeline_out(row[41]) if operator else None,
         ending=await read_ending(session, call_id) if operator else None,
+        cut_short=await was_cut_short(session, call_id),
         signals=_signals_out(signals, row[31]),
         transcript=[
             TranscriptTurnOut(
@@ -3614,7 +3618,8 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
             text(
                 "SELECT c.lead_id, c.agent_id, c.status, c.outcome_tag, c.summary, "
                 "  (c.trial_call OR c.paid_test_call), "
-                "  c.created_at, c.callback_of_call_id, l.phone_e164, l.name, a.direction "
+                "  c.created_at, c.callback_of_call_id, l.phone_e164, l.name, a.direction, "
+                f"  {cut_short_sql('c')} "
                 "FROM calls c "
                 "LEFT JOIN leads l ON l.id = c.lead_id "
                 "JOIN agents a ON a.id = c.agent_id "
@@ -3637,6 +3642,7 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         phone,
         lead_name,
         direction,
+        cut,
     ) = row
 
     # The owner ringing their own agent: there is nobody to follow up, and the dial gate's
@@ -3687,15 +3693,29 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
             remediation="Call the lead directly from the Leads table instead.",
         )
 
-    depth = 0
+    if cut and await _spoken_to_since(session, call_id):
+        raise ProblemError.business_rule(
+            "callback_already_spoken",
+            "Somebody has spoken with them since this call, so no call-back is due.",
+        )
+
+    # A follow-up we cut short ourselves is not one the person has had (D-1149).
+    depth = 0 if parent is None or cut else 1
     cursor = parent
-    while cursor is not None and depth < 10:
-        depth += 1
-        cursor = (
+    for _ in range(10):
+        if cursor is None:
+            break
+        above = (
             await session.execute(
-                text("SELECT callback_of_call_id FROM calls WHERE id = :cid"), {"cid": cursor}
+                text(
+                    f"SELECT c.callback_of_call_id, {cut_short_sql('c')} FROM calls c "
+                    "WHERE c.id = :cid"
+                ),
+                {"cid": cursor},
             )
-        ).scalar()
+        ).one()
+        cursor = above[0]
+        depth += cursor is not None and not above[1]
     if depth >= MAX_CALLBACK_DEPTH:
         raise ProblemError.business_rule(
             "callback_chain_exhausted",
@@ -3709,6 +3729,11 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         if safe_summary
         else "This is a follow-up to an earlier call that ended without a resolution."
     )
+    if cut:
+        # First, because the call's reason line is cut at 150 characters.
+        note = "Our fault cut the last call with them short." + (
+            f" What happened on it: {safe_summary}" if safe_summary else ""
+        )
     return CallbackPlan(
         lead_id=UUID(str(lead_id)),
         agent_id=UUID(str(agent_id)),
@@ -3716,6 +3741,22 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         lead_name=lead_name,
         context_note=note,
         depth=depth,
+    )
+
+
+async def _spoken_to_since(session: AsyncSession, call_id: UUID) -> bool:
+    """Is the person of this campaign call, which we cut short, filed as spoken with since
+    (`campaigns/cut_short.settle_spoken`)?"""
+    return bool(
+        (
+            await session.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM campaign_contacts "
+                    "WHERE last_call_id = :cid AND status = 'connected')"
+                ),
+                {"cid": call_id},
+            )
+        ).scalar()
     )
 
 

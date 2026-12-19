@@ -351,6 +351,11 @@ Redis until then (`apps/api/reliability/held_callers.py`). When a stream has clo
 | Yes, put back fewer times than `own_loop_reconnects` allows (2 unless changed, 0 to 3) | Two seconds of quiet, then a new stream to whichever process has room |
 | Yes, and put back that many times already | The business's own phone, else one sentence and the end; `voice_reconnects_used_up` |
 
+Whenever a held caller's stream closes with them on the line, `voice-runtime` notes it
+(`CallFacts.line_lost`), and connecting them again clears the note. A call that ends with it standing was
+cut short by us, though the loop could only report a hang-up; a campaign's is then offered to its owner to
+call again (D-1149).
+
 A caller who hung up is never asked about: the carrier ends that call. The new stream is the same call:
 the next part of it, one row, one lead, one length, one recording, as after a transfer. The agent is told
 the line broke, what was said and what each business tool answered (`CameBack.tool_runs`), and says

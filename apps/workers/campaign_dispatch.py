@@ -109,6 +109,7 @@ from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
 from apps.api.callbacks import service as callbacks_service
 from apps.api.callbacks.service import DIAL_REFUSED_RULE
+from apps.api.campaigns import cut_short
 from apps.api.campaigns.brief import campaign_call_reason
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.call_timing import spread_retry_at
@@ -296,9 +297,9 @@ class TenantWork(NamedTuple):
     # call-back of the day has just been dialled must still be visited, or the row sits at
     # "calling now" for ever with the call long since finished.
     has_due_callback: bool
-    # A paused or cancelled campaign still holding a `dialing` contact (migration
-    # b3d7e1f94a26). Pause and Stop let a ringing call finish, and only a visit settles its
-    # contact; without one it shows "calling now" for ever. Settled, never dialled.
+    # A campaign that is not running but still holds a `dialing` contact (migrations
+    # b3d7e1f94a26, c5a9e3f7b218). Pause and Stop let a ringing call finish, and only a visit
+    # settles its contact; without one it shows "calling now" for ever. Settled, never dialled.
     has_stopped_dialing: bool = False
 
 
@@ -361,12 +362,13 @@ async def _tenants_with_work() -> list[TenantWork]:
     ]
 
 
-#: Paused or cancelled campaigns still holding a `dialing` contact: the call Pause or Stop
-#: let finish. `_settle_out_of_hours` settles them like a running campaign's, and its
-#: completion step is a CAS off `running`, so neither is completed or resumed by it.
+#: Campaigns not running that still hold a `dialing` contact: the call Pause or Stop let finish,
+#: or Call again on one that had ended or waits for its next run (D-1149).
+#: `_settle_out_of_hours` settles them like a running campaign's, and its completion step is a
+#: CAS off `running`, so none is completed or resumed by it.
 _STOPPED_DIALING_SQL = text(
     "SELECT c.id, c.retry_policy FROM campaigns c "
-    "WHERE c.status IN ('paused', 'cancelled') AND EXISTS ("
+    "WHERE c.status IN ('paused', 'cancelled', 'completed', 'scheduled') AND EXISTS ("
     "  SELECT 1 FROM campaign_contacts cc WHERE cc.campaign_id = c.id AND cc.status = 'dialing')"
 )
 
@@ -1673,6 +1675,12 @@ async def emit_campaign_completed(session: Any, *, tenant_id: UUID, campaign_id:
     )
 
 
+_SETTLE_REACHED_SQL: Final = text(
+    "UPDATE campaign_contacts SET status = 'connected', updated_at = now() "
+    f"WHERE id = :id AND {_STILL_CLAIMED}"
+)
+
+
 async def resolve_campaign_contact(
     session: Any,
     *,
@@ -1684,8 +1692,10 @@ async def resolve_campaign_contact(
     """Close the loop: a finished call decides its contact's fate (FLOWS §5).
 
     Called from the post-call pipeline, so `dialing` is a real state with an end, not a
-    label the dispatcher writes optimistically. `completed` → connected; anything else
-    (no_answer, busy, failed) → the retry ladder, which may exhaust into `failed`.
+    label the dispatcher writes optimistically. `completed` → connected, or cut_short when a
+    fault of ours ended the conversation (D-1149); anything else (no_answer, busy, failed) → the
+    retry ladder, which may exhaust into `failed`. A conversation with anybody, campaign or not,
+    also settles the people an earlier call of ours was cut short with.
 
     `not_placed` `lines_full` is a dial the carrier queued and then dropped because every line
     was in use; it waits a minute for a line instead of thirty.
@@ -1719,6 +1729,10 @@ async def resolve_campaign_contact(
         )
     ).first()
     if row is None:
+        if call_status == "completed":
+            # What shows a call was cut short can arrive after its contact was settled.
+            await cut_short.settle_answered(session, call_id)
+            await cut_short.settle_spoken(session, call_id)
         return None
     contact_id, attempts, retry_policy, campaign_id = row
     policy: dict[str, Any] = retry_policy or {}
@@ -1726,14 +1740,12 @@ async def resolve_campaign_contact(
     await queue_improve(session, tenant_id=tenant_id, campaign_id=UUID(str(campaign_id)))
 
     if call_status == "completed":
-        await session.execute(
-            text(
-                "UPDATE campaign_contacts SET status = 'connected', updated_at = now() "
-                "WHERE id = :id AND status = 'dialing'"
-            ),
-            {"id": contact_id},
-        )
-        return "connected"
+        # None: cut short, and somebody has spoken with them on a later call already.
+        settled = await cut_short.settle_answered(session, call_id)
+        if settled is None:
+            await session.execute(_SETTLE_REACHED_SQL, {"id": contact_id})
+        await cut_short.settle_spoken(session, call_id)
+        return settled or "connected"
 
     spent = await _record_failure(
         session,
@@ -1920,6 +1932,9 @@ async def settle_recalled_contact(
     or None.
     """
     params: dict[str, Any] = {"call": call_id}
+    if rule is not None and await cut_short.put_back(session, call_id):
+        # The owner's own Call again: theirs to press once more, never the ladder's to repeat.
+        return "cut_short"
     if rule is None:
         settle = _SETTLE_PERSON_REFUSED
     else:
@@ -2227,7 +2242,8 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
                 )
             ).first()
             if closed is not None:
-                await session.execute(_RETRY_LOST_DIAL_SQL, {"id": contact_id, "call": call})
+                if not await cut_short.put_back(session, call):
+                    await session.execute(_RETRY_LOST_DIAL_SQL, {"id": contact_id, "call": call})
                 settled += 1
                 log.warning(
                     "campaign_dial_lost_retried",
@@ -2411,12 +2427,17 @@ async def _reap_stuck_dialing(
         retry_policy=retry_policy,
     )
     # A call the person answered whose pipeline has not reached its campaign step yet (an
-    # earlier stage is still retrying): settled `connected`, as `resolve_campaign_contact`
-    # would, rather than put back on the ladder below and rung a second time.
-    await session.execute(
-        _SETTLE_ANSWERED_SQL,
-        {"cid": campaign_id, "stuck": STUCK_DIALING_AFTER.total_seconds()},
-    )
+    # earlier stage is still retrying): filed as `resolve_campaign_contact` would, rather than
+    # put back on the ladder below and rung a second time.
+    for (answered,) in (
+        await session.execute(
+            _ANSWERED_UNFILED_SQL,
+            {"cid": campaign_id, "stuck": STUCK_DIALING_AFTER.total_seconds()},
+        )
+    ).all():
+        await resolve_campaign_contact(
+            session, tenant_id=tenant_id, call_id=UUID(str(answered)), call_status="completed"
+        )
     # An engine that can be asked later leaves them `dialing` for `_resolve_unconfirmed_dials`
     # however long it stays silent: exhausting one would end a reachable person on the
     # vendor's outage. Only an engine that can never say has them exhausted here.
@@ -2489,10 +2510,9 @@ async def _reap_stuck_dialing(
 
 #: How long after the hang-up an unanswered dial waits before its contact is settled here:
 #: long enough for a post-call pipeline that IS coming to claim the call first.
-_SETTLE_ANSWERED_SQL = text(
-    "UPDATE campaign_contacts cc SET status = 'connected', updated_at = now() "
-    "FROM calls c WHERE c.id = cc.last_call_id AND cc.campaign_id = :cid "
-    "AND cc.status = 'dialing' AND c.status = 'completed' "
+_ANSWERED_UNFILED_SQL = text(
+    "SELECT c.id FROM campaign_contacts cc JOIN calls c ON c.id = cc.last_call_id "
+    "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' AND c.status = 'completed' "
     "AND cc.last_attempt_at < now() - make_interval(secs => :stuck)"
 )
 
@@ -2589,7 +2609,7 @@ async def _record_failure(
     without them the contact is still failed correctly and the escalation is skipped
     with a log line rather than guessed at.
     """
-    if attempts >= max_attempts:
+    if attempts >= max_attempts or await _campaign_is_over(session, contact_id):
         return await _exhaust_contact(
             session, contact_id, tenant_id=tenant_id, campaign_id=campaign_id
         )
@@ -2616,6 +2636,22 @@ async def _record_failure(
         {"minutes": minutes, "id": contact_id},
     )
     return False
+
+
+async def _campaign_is_over(session: Any, contact_id: UUID) -> bool:
+    """Has this contact's campaign finished? Only Call again dials for one that has, and nothing
+    would ever claim its contact from the ladder."""
+    return bool(
+        (
+            await session.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM campaign_contacts cc JOIN campaigns c "
+                    "ON c.id = cc.campaign_id WHERE cc.id = :id AND c.status = 'completed')"
+                ),
+                {"id": contact_id},
+            )
+        ).scalar()
+    )
 
 
 async def _spread_retry(session: Any, contact_id: UUID, minutes: int) -> None:

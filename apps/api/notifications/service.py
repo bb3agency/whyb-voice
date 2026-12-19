@@ -66,6 +66,7 @@ _ATTENTION_TONE: Final[dict[str, Tone]] = {
     "credit_low": "critical",
     "call_failed": "warning",
     "call_needs_you": "warning",
+    "call_cut_short": "warning",
     "lead_blocked": "warning",
     "delivery_failed": "warning",
     "campaign_stalled": "warning",

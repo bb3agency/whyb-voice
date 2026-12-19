@@ -71,7 +71,7 @@ from whyb_shared.events import (
 )
 from whyb_shared.turn_checks import looks_something_up
 from whyb_shared.voice_lines import stand_in_voice
-from whyb_shared.voice_session import CallReport, CarrierName, FirstWord
+from whyb_shared.voice_session import CallReport, CarrierName, EndReason, FirstWord
 from whyb_shared.voice_session import TurnTiming as ReportedTiming
 
 from apps.api.core.errors import ProblemError
@@ -410,6 +410,7 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "status": row.status,
             "cause": row.cause,
             "reported": row.reported_at is not None,
+            "lineLost": facts.line_lost or facts.phoned_at is not None,
             "person": facts.person,
             "ours": facts.ours,
             "spokenBy": facts.spoken_by,
@@ -503,11 +504,49 @@ def _lookup_turns(report: CallReport) -> int | None:
     return len({sum(at <= run for at in began) for run in looked})
 
 
-def call_ending(cause: str, report: CallReport | None, *, reported: bool) -> CallEnding | None:
+#: The ends a fault of ours makes while the person is on the line: a provider or our own code
+#: failed, or the loop was stopped and nobody could take the call over.
+_OUR_FAULT: Final[frozenset[EndReason]] = frozenset({"provider_failed", "shut_down"})
+
+
+def _cut_short(
+    cause: str, report: CallReport | None, *, line_lost: bool, with_a_person: bool
+) -> bool:
+    """Did a fault of ours end the conversation while the person was there?
+
+    `line_lost`: the phone company still had the person when their stream to our loop closed, and
+    they were not connected again. The loop itself reports that as the person hanging up, because
+    it cannot tell the two apart. A caller a person of the business took over was not cut short.
+
+    A call whose report never came is ours unless the last the loop said of it was already an end
+    of the conversation's own (a goodbye, the time limit, a transfer). What it says while a call
+    goes on is `caller_hung_up`, so that word proves nothing here."""
+    if with_a_person:
+        return False
+    if cause == "report_lost":
+        said = report.end_reason if report is not None else "caller_hung_up"
+        return said in _OUR_FAULT or said == "caller_hung_up"
+    return cause in _OUR_FAULT or (line_lost and cause == "caller_hung_up")
+
+
+def call_ending(
+    cause: str,
+    report: CallReport | None,
+    *,
+    reported: bool,
+    line_lost: bool = False,
+    with_a_person: bool = False,
+) -> CallEnding | None:
     """None when the loop reported and its report has been cleared since: what was kept of it when
     it came says more than nothing."""
+    cut_short = _cut_short(
+        cause or (report.end_reason if report is not None else ""),
+        report,
+        line_lost=line_lost,
+        with_a_person=with_a_person,
+    )
     if report is None:
-        return None if reported else CallEnding(how=cause)
+        return None if reported else CallEnding(how=cause, cut_short=cut_short)
     spoke = report.agent_spoke
     if spoke is None:
         spoke = any(turn.speaker == "agent" for turn in report.turns)
@@ -520,7 +559,16 @@ def call_ending(cause: str, report: CallReport | None, *, reported: bool) -> Cal
         broke=report.broke,
         agent_spoke=spoke,
         stood_in=(report.stand_in_why or "unknown") if stood_in else None,
+        cut_short=cut_short,
     )
+
+
+def _with_a_person(call: Mapping[str, Any]) -> bool:
+    """Did somebody of the business have the caller at the end: put through to them, or on the
+    business's own phone, rung in our loop's place?"""
+    leg = _hand_over_leg(call)
+    phone = call.get("phone") or {}
+    return (leg is not None and leg.outcome != "unreached") or bool(phone.get("seconds"))
 
 
 def _problem(report: CallReport) -> EngineProblemKind | None:
@@ -726,7 +774,11 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         speech_stops=report.speech_stops if report else [],
         fillers=report.fillers if report else [],
         ending=call_ending(
-            str(call.get("cause") or ""), report, reported=bool(call.get("reported"))
+            str(call.get("cause") or ""),
+            report,
+            reported=bool(call.get("reported")),
+            line_lost=bool(call.get("lineLost")),
+            with_a_person=_with_a_person(call),
         )
         if settled is not None
         else None,
