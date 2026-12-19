@@ -141,7 +141,7 @@ async def test_a_waiting_line_and_the_goodbye_are_in_the_same_voice(stand: Stand
     report = await report_of(call)
     said = [asked["text"] for asked in call.koyal_asked]
     assert said == [OPENING, wait, FIRST, "Thank you, goodbye."]
-    assert call.spoken == [] and report["stand_in_why"] == ""
+    assert who_spoke(bytes(phone.received)) == ["koyal"] and not call.spoken
     assert report["end_reason"] == "agent_finished" and report["stand_in_why"] == ""
 
 
