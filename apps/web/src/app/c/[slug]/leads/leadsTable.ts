@@ -117,7 +117,7 @@ export function cellClass(column: LeadColumn): string {
     case "name":
       // Wraps rather than nowrap: it is pinned on a phone, and a long name must not take
       // the whole screen.
-      return "min-w-[8rem] max-w-[12rem] font-semibold text-ink";
+      return "font-semibold text-ink";
     case "phone":
       return "whitespace-nowrap tabular-nums text-ink-muted";
     case "calls":
@@ -125,11 +125,28 @@ export function cellClass(column: LeadColumn): string {
     case "created_at":
     case "updated_at":
       return "whitespace-nowrap text-xs text-ink-faint";
-    case "next_step":
-    case "last_call":
-      return "min-w-[10rem] max-w-xs text-ink-muted";
     default:
       return "text-ink-muted";
+  }
+}
+
+/** Narrow enough on a laptop that the status and the call button stay in view. */
+const WORDS_WIDTH = "w-36 2xl:w-52";
+
+/**
+ * The width of a column that holds words, the same on every row and for every field, so one
+ * long answer never makes its column narrow and its row tall. Null for a column whose size is
+ * its content's own (a number, a date, a control).
+ */
+export function cellWidth(column: LeadColumn): string | null {
+  if (column.kind !== "fixed") return WORDS_WIDTH;
+  switch (column.key) {
+    case "name":
+    case "next_step":
+    case "last_call":
+      return WORDS_WIDTH;
+    default:
+      return null;
   }
 }
 
