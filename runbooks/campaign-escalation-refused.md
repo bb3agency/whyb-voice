@@ -49,10 +49,11 @@ LIMIT 50;
 alert writes `channel = 'whatsapp'` on the same lead with no `kind`, and without the
 discriminator a delivered hot-lead alert and an un-sent follow-up answer for each other.
 
-`send_status` is one of `sending`, `delivered`, `not_delivered` (Meta took it and later said it
+`send_status` is one of `scheduled` (waiting for `due`: calling hours, or our own halt or drain),
+`sending`, `delivered`, `not_delivered` (Meta took it and later said it
 could not deliver it), `unanswered` (no answer came back, so it may have gone and is never sent
 again), `transport_failed` and `rejected`. A row left at `sending` is a worker that died mid-send;
-the next try records it `unanswered`. `reason` is an authored code — never vendor prose, deliberately, because a provider
+the next try, or the hourly `sweep_caller_messages`, records it `unanswered`. `reason` is an authored code — never vendor prose, deliberately, because a provider
 error string is untrusted text that may quote the payload we just sent it.
 
 The job's own return string says the same thing: `sent`, `duplicate`, `not_exhausted`,
@@ -89,12 +90,15 @@ contact for the system working as designed trains everyone to ignore the alert.
 | `whatsapp_reconnect_needed`, `whatsapp_key_refused` | Meta or the provider refuses the key. The client presses Reconnect WhatsApp, or replaces the key |
 | `whatsapp_account_not_ready` | The connected number cannot send yet: a set-up step or Meta's own hold. The WhatsApp screen names it |
 | `whatsapp_template_waiting` | Meta has not approved the message yet, up to 24 hours |
-| `whatsapp_template_refused` | Meta refused, paused or turned off the message. The client edits it in WhatsApp Manager |
+| `whatsapp_template_refused` | Meta refused or paused the message. The client edits it in WhatsApp Manager |
+| `whatsapp_template_unsent`, `whatsapp_template_removed` | Meta never got the message, or it was deleted or turned off there. The client presses Send it again |
 | `whatsapp_payment_problem` | Meta could not charge the client's card (131042) |
 | `recipient_not_opted_in` | No current messaging consent for this person. §4 |
 | `blocked_dnc` | The number is suppressed. Correct, and the whole point: a person who asked not to be contacted and then did not answer the phone is the last person a follow-up may reach |
-| `blocked_calling_hours` | Outside 09:00–21:00 IST |
-| `blocked_big_red_switch` | Platform-wide outbound halt |
+| `blocked_calling_hours` | Outside 09:00–21:00 IST. The row is `scheduled` and goes when the hours open |
+| `blocked_big_red_switch`, `blocked_platform_maintenance` | Platform-wide halt or drain. Tried again each hour |
+| `too_late` | More than 24 hours since the last try, so the message is no longer news |
+| `switched_off` | The client switched it off while it was waiting |
 | `blocked_spend_cap` / `blocked_no_credits` / `blocked_agent_*` | The dispatch gate's other rules |
 
 Every `blocked_*` reason is `check_dispatch`'s own rule name with a prefix
