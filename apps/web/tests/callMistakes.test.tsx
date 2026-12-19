@@ -335,6 +335,7 @@ function repairs(over: Partial<Repairs> = {}): Repairs {
     window_days: 30,
     summary: { found: 12, fixed: 7, proving: 4, waiting: 1, pip_off: 0 },
     asks: [],
+    shared_rules: [],
     spent_today_inr: "12.40",
     daily_limit_inr: "300",
     ...over,
@@ -710,6 +711,30 @@ describe("Ops > Call mistakes", () => {
     const sent = calls.find((c) => c.method === "POST")!;
     expect(sent.path).toBe(repairDecisionPath("said_again", "accept"));
     expect(JSON.parse(sent.body!)).toEqual({ scope: "agents", rule_key: "ready:2" });
+  });
+
+  it("takes a rule every agent has out again once it is confirmed", async () => {
+    const rule = {
+      kind: "restated",
+      label: "Said its last point again in other words",
+      rule: "Say a point once; after they reply, go on to the next thing.",
+      accepted_at: "2026-12-19T10:00:00Z",
+    };
+    const { calls } = renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({
+        [REPAIRS_PATH]: repairs({ shared_rules: [rule] }),
+        [`POST ${repairDecisionPath("restated", "take-back")}`]: { kind: "restated", agents: 0 },
+      }),
+    );
+    fireEvent.click(await screen.findByText("Rules every agent has (1)"));
+    fireEvent.click(await screen.findByRole("button", { name: `Take it out: ${rule.label}` }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("Every client's agents are published again now without it.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Take it out" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.path).toBe(repairDecisionPath("restated", "take-back")),
+    );
   });
 
   it("says a mistake of several agents is ours, and dismisses without a question", async () => {

@@ -14,6 +14,7 @@
  *   GET  /v1/ops/call-mistakes/repairs                    the healer's results and what a person decides (admin)
  *   POST /v1/ops/call-mistakes/{kind}/repair/accept       put the proposed rule in (admin, step-up)
  *   POST /v1/ops/call-mistakes/{kind}/repair/dismiss      leave it until callers hear it again (admin)
+ *   POST /v1/ops/call-mistakes/{kind}/repair/take-back    take a rule every agent carries out again (admin, step-up)
  *
  * The state, whether Undo is offered and the order come from the server; this module only
  * words them.
@@ -45,6 +46,7 @@ export type FleetSpeechHeals = Schemas["FleetSpeechHealsOut"];
 export type MistakeState = AgentMistake["state"];
 export type Repairs = Schemas["RepairsOut"];
 export type RepairAsk = Schemas["RepairAskOut"];
+export type SharedRule = Schemas["SharedRuleOut"];
 export type RepairTry = Schemas["RepairTryOut"];
 export type RepairDecision = Schemas["RepairDecisionOut"];
 export type PlatformMistakeState = PlatformMistake["state"];
@@ -54,7 +56,7 @@ export const FLEET_FIXES_PATH = "/v1/ops/call-mistakes/fixes";
 export const FLEET_SPEECH_HEALS_PATH = "/v1/ops/call-mistakes/speech-heals";
 export const REPAIRS_PATH = "/v1/ops/call-mistakes/repairs";
 
-export function repairDecisionPath(kind: string, decision: "accept" | "dismiss"): string {
+export function repairDecisionPath(kind: string, decision: "accept" | "dismiss" | "take-back"): string {
   return `${PLATFORM_MISTAKES_PATH}/${encodeURIComponent(kind)}/repair/${decision}`;
 }
 
@@ -121,6 +123,19 @@ export function useRepairs(enabled = true): UseQueryResult<Repairs> {
     queryKey: repairsKey,
     queryFn: () => apiRequest<Repairs>(adminSession(), REPAIRS_PATH),
     enabled,
+  });
+}
+
+/** Takes a rule every client's agents carry out again; they are all published again. */
+export function useTakeBackRepair() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (kind: string) =>
+      apiRequest<RepairDecision>(adminSession(), repairDecisionPath(kind, "take-back"), {
+        method: "POST",
+        confirmAction: `take_back_mistake_repair:${kind}`,
+      }),
+    onSettled: () => client.invalidateQueries({ queryKey: platformMistakesKey }),
   });
 }
 

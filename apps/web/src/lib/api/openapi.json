@@ -61779,6 +61779,13 @@
             "title": "On",
             "type": "boolean"
           },
+          "shared_rules": {
+            "items": {
+              "$ref": "#/components/schemas/SharedRuleOut"
+            },
+            "title": "Shared Rules",
+            "type": "array"
+          },
           "spent_today_inr": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Spent Today Inr",
@@ -61797,6 +61804,7 @@
           "window_days",
           "summary",
           "asks",
+          "shared_rules",
           "spent_today_inr",
           "daily_limit_inr"
         ],
@@ -66694,6 +66702,37 @@
           "samples"
         ],
         "title": "SetupVoicesOut",
+        "type": "object"
+      },
+      "SharedRuleOut": {
+        "additionalProperties": false,
+        "description": "A rule every client's agents carry, because a person accepted it.",
+        "properties": {
+          "accepted_at": {
+            "format": "date-time",
+            "title": "Accepted At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "rule",
+          "accepted_at"
+        ],
+        "title": "SharedRuleOut",
         "type": "object"
       },
       "SheetEndpointOut": {
@@ -123857,6 +123896,62 @@
           }
         },
         "summary": "Leave a mistake as it is; the healer begins again if callers hear it again (D-1156)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/call-mistakes/{kind}/repair/take-back": {
+      "post": {
+        "description": "A step-up: every client's agents are published again without it.",
+        "operationId": "take_back_repair_v1_ops_call_mistakes__kind__repair_take_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Take a rule every client's agents carry out again (D-1156)",
         "tags": [
           "ops"
         ],

@@ -41,7 +41,9 @@ from apps.workers import speech_heal as worker
 from apps.workers.chat import ChatOutcome, TokenUsage
 from apps.workers.repair_replay import Arm, CannotReplayError
 from sqlalchemy import text
+from tests.call_mistakes_flow_test import BOARD, _operator
 from tests.conftest import turn_pip_on_for_tests
+from tests.mistake_board_2026_12_19_test import _http
 from tests.own_call_loop_test import (  # noqa: F401
     Place,
     carrier,
@@ -625,6 +627,54 @@ async def test_tries_spent_open_one_item_that_proposes_a_rule_and_accepting_it_p
 
 
 @pytest.mark.rls
+async def test_the_operators_page_shows_it_and_a_decision_needs_what_was_read(
+    loop: Brain, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "speech_heal_max_tries", 1)
+    place = await _agent()
+    await _call(place, "several_actions")
+    await _heal(place)
+    await call_mistake_watch.watch_call_mistakes({})
+    _admin_id, admin = await _operator()
+    async with _http() as http:
+        body = (await http.get(f"{BOARD}/repairs", headers=admin)).json()
+        (ask,) = body["asks"]
+        offered = {"scope": ask["proposal"]["scope"], "rule_key": ask["proposal"]["rule_key"]}
+        url = f"{BOARD}/several_actions/repair"
+        confirm = {**admin, "X-Confirm-Action": "accept_mistake_repair:several_actions"}
+        unconfirmed = await http.post(f"{url}/accept", headers=admin, json=offered)
+        stale = await http.post(
+            f"{url}/accept", headers=confirm, json={**offered, "rule_key": "ready:9"}
+        )
+        tried = (await http.get(f"{BOARD}/speech-heals", headers=admin)).json()["items"]
+        accepted = await http.post(f"{url}/accept", headers=confirm, json=offered)
+        after = (await http.get(f"{BOARD}/repairs", headers=admin)).json()
+        again = await http.post(f"{url}/dismiss", headers=admin)
+    assert body["on"] is True
+    assert body["summary"] == {"found": 1, "fixed": 0, "proving": 0, "waiting": 1, "pip_off": 0}
+    assert Decimal(body["spent_today_inr"]) > 0
+    (case,) = ask["cases"]
+    assert (case["agent_name"], case["calls"]) and case["examples"][0]["turn_idx"] == 2
+    assert case["tries"][0]["replay_before"] == {"made": 4, "replies": 4}
+    assert tried[0]["rule"] in ready_rules("several_actions")
+    assert unconfirmed.status_code in (403, 428) and stale.status_code == 409
+    assert accepted.status_code == 200 and accepted.json()["agents"] == 1
+    assert after["asks"] == [] and after["summary"]["proving"] == 1
+    # Nothing is left to decide, and its item is closed by the person who decided.
+    assert again.status_code == 409
+    async with untenanted_session() as session:
+        closed = (
+            await session.execute(
+                text(
+                    "SELECT closed_reason FROM heal_incidents WHERE playbook = "
+                    "'call_mistake_reaching' ORDER BY opened_at DESC LIMIT 1"
+                )
+            )
+        ).scalar_one()
+    assert closed == "by_person"
+
+
+@pytest.mark.rls
 async def test_a_dismissed_mistake_is_begun_again_only_for_a_new_call(
     loop: Brain, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -686,6 +736,17 @@ async def test_one_cause_in_several_agents_is_one_item_with_the_rule_that_worked
     assert block == speech_heal.compose([ready_rules("several_actions")[0]])
     async with admin_session() as session:
         assert (await repair_cases.read_asks(session))[1] == []
+    # And it comes out again the same way.
+    async with untenanted_session() as session:
+        await repair_cases.take_back_from_every_agent(
+            session, kind="several_actions", admin_id=admin_id
+        )
+        with pytest.raises(ProblemError):
+            await repair_cases.take_back_from_every_agent(
+                session, kind="several_actions", admin_id=admin_id
+            )
+    async with tenant_session(other.tenant) as session:
+        assert await speech_heal.live_block(session, agent_id=other.agent) == ""
 
 
 @pytest.mark.rls

@@ -288,20 +288,25 @@ D-985 (12 Nov 2026) adds these under Auto-healer, Fixing mistakes in scripts, al
 by the `call_mistake_fix` playbook (`apps/workers/mistake_fix.py`):
 `call_mistake_fix_max_attempts` (default 2) rewrites per agent and mistake;
 `call_mistake_fix_wait_minutes` (30) between looks while a fix waits; and
-`call_mistake_fix_max_waits` (48) looks at a hand-written script before a person is asked. D-1089 (2 Dec 2026) adds
-these under Auto-healer, Fixing speech habits in agents, all live, read by the
-`speech_habit_fix` playbook (`apps/workers/speech_heal.py`): `speech_heal_min_calls` (2, 1 to
-50) calls a habit must show on since the agent's block in force before the block is written
-with it; `speech_heal_watch_calls` (8, 2 to 100) calls watched after a block goes in;
-`speech_heal_fixed_max_calls` (1, 0 to 50) of those that may still show a habit for it to
-count as fixed; `speech_heal_worse_per_100_calls` (50, 0 to 1,000) rise in the agent's other
-mistakes that puts the block back; `speech_heal_block_max_chars` (600, 200 to 1,500) the
-longest block; and `speech_heal_calls_read` (20, 2 to 100) the agent's newest calls read for
-its habits' words. The Call mistakes board and its hourly watch (19 Dec 2026,
-`apps/api/agents/mistake_board.py`, `apps/workers/call_mistake_watch.py`) read two more, both
-live: `call_mistake_enough_calls` (20, 1 to 1,000) checked calls in a row without a mistake
-before it counts as gone, and `call_mistake_item_min_calls` (3, 1 to 100) calls that still show
-one before our team gets its one healer item. D-1005 retired
+`call_mistake_fix_max_waits` (48) looks at a hand-written script before the agent's own rules are
+tried. D-1089 and D-1156 add these under Auto-healer, Fixing speech habits in agents, all live, read by
+the `speech_habit_fix` playbook (`apps/workers/speech_heal.py`, `repair_replay.py`):
+`speech_heal_min_calls` (1, 1 to 50) calls a mistake must show on before it is repaired;
+`speech_heal_max_tries` (3, 1 to 10) different repairs before a person is asked;
+`speech_heal_replay_moments` (3, 1 to 10) and `speech_heal_replays` (5, 3 to 20), the calls a repair is
+replayed on and how many times each; `speech_heal_chance_percent` (10, 1 to 30), how often luck may
+explain a win; `speech_heal_client_daily_inr` (50) and `speech_heal_platform_daily_inr` (300), the most
+replays may cost us in one IST day for one client and for all, 0 stopping them;
+`speech_heal_watch_calls` (8, 2 to 100) calls watched after a rule goes in;
+`speech_heal_fixed_max_calls` (1, 0 to 50) of those that may still show the mistake;
+`speech_heal_worse_per_100_calls` (50, 0 to 1,000) rise in the agent's other mistakes that takes its
+newest rule out; `speech_heal_block_max_chars` (900, 200 to 1,500) the agent's rules together;
+`speech_heal_platform_agents` (3, 2 to 100) agents that make a mistake our own rules' fault; and
+`speech_heal_calls_read` (20, 2 to 100) calls read for the words an agent keeps using. The Call
+mistakes board and the repair cases (`apps/api/agents/mistake_board.py`, `repair_cases.py`) read
+`call_mistake_enough_calls` (20, 1 to 1,000), live: checked calls in a row without a mistake before it
+counts as gone. D-1156 retired `call_mistake_item_min_calls`: an item opens when there is something to
+decide, not after a number of calls. D-1005 retired
 `call_mistake_fix_clean_calls`, `_compare_calls` and `_worse_per_100_calls` with the watch of a
 fix the healer put live itself. D-989's `script_check_sweep_*` were retired by D-1005 with the
 sweep, and its `script_mistake_repair_passes`, with `script_edit_repair_rounds`, on 3 Dec 2026:

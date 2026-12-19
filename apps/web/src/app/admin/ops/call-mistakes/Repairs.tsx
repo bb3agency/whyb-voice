@@ -19,9 +19,11 @@ import {
   TRY_ENDED_WORDS,
   replayLine,
   useDecideRepair,
+  useTakeBackRepair,
   type RepairAsk,
   type RepairTry,
   type Repairs,
+  type SharedRule,
 } from "@/lib/api/callMistakes";
 import { viewAsHref } from "@/lib/api/session";
 
@@ -76,7 +78,52 @@ export function RepairsPanel({ data }: { data: Repairs }) {
           ))}
         </ul>
       ) : null}
+      {data.shared_rules.length > 0 ? (
+        <Why label={`Rules every agent has (${formatCount(data.shared_rules.length)})`}>
+          <ul className="space-y-2" aria-label="Rules every agent has">
+            {data.shared_rules.map((rule) => (
+              <SharedRuleRow key={rule.kind} rule={rule} />
+            ))}
+          </ul>
+        </Why>
+      ) : null}
     </Section>
+  );
+}
+
+/** A rule accepted for every client's agents, and the way to take it out again. */
+function SharedRuleRow({ rule }: { rule: SharedRule }) {
+  const [confirming, setConfirming] = useState(false);
+  const takeBack = useTakeBackRepair();
+  const feedback = useActionFeedback(takeBack, { errorDisplay: "inline", successToast: "The rule is coming out" });
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+      <p className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere]">
+        <span className="text-ink">{`“${rule.rule}”`}</span> Against: {rule.label}. Since {formatIST(rule.accepted_at)}
+      </p>
+      <button
+        type="button"
+        className={SECONDARY_BUTTON_SM}
+        aria-label={`Take it out: ${rule.label}`}
+        onClick={() => setConfirming(true)}
+      >
+        Take it out
+      </button>
+      {confirming ? (
+        <ConfirmDialog
+          title={`Take this rule out: ${rule.label}`}
+          confirmLabel="Take it out"
+          pendingLabel="Taking it out…"
+          pending={takeBack.isPending}
+          status={feedback.status}
+          error={takeBack.error}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => feedback.run(rule.kind)}
+        >
+          <p>Every client&apos;s agents are published again now without it.</p>
+        </ConfirmDialog>
+      ) : null}
+    </li>
   );
 }
 

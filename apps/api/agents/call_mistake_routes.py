@@ -10,6 +10,7 @@
     GET  /v1/ops/call-mistakes/repairs           the healer's results, and what a person decides
     POST /v1/ops/call-mistakes/{kind}/repair/accept    put the proposed rule in
     POST /v1/ops/call-mistakes/{kind}/repair/dismiss   leave it; begin again if it is heard again
+    POST /v1/ops/call-mistakes/{kind}/repair/take-back take a rule every agent carries out again
 
 The words a caller said never leave the database here: a mistake is a kind, a count, a time
 and a call id (hard rule 6). The reasoning is in `agents/call_mistakes.py`, and the board's
@@ -642,12 +643,22 @@ class RepairSummaryOut(Strict):
     pip_off: int
 
 
+class SharedRuleOut(Strict):
+    """A rule every client's agents carry, because a person accepted it."""
+
+    kind: str
+    label: str
+    rule: str
+    accepted_at: datetime
+
+
 class RepairsOut(Strict):
     #: The healer may repair agents' rules now (its switches, engine and daily budget).
     on: bool
     window_days: int
     summary: RepairSummaryOut
     asks: list[RepairAskOut]
+    shared_rules: list[SharedRuleOut]
     #: What replays cost us today for every client, and the most they may.
     spent_today_inr: Decimal
     daily_limit_inr: Decimal
@@ -728,6 +739,7 @@ async def list_repairs(session: AdminSession, _: Operator) -> RepairsOut:
     states = Counter(c.state for c in cases)
     async with untenanted_session() as platform:
         spent, _one = await spent_today(platform)
+        shared = await speech_heal.platform_rules(platform)
     return RepairsOut(
         on=repair_cases.repairs_on(),
         window_days=call_mistakes.WINDOW_DAYS,
@@ -739,6 +751,16 @@ async def list_repairs(session: AdminSession, _: Operator) -> RepairsOut:
             pip_off=states["pip_off"],
         ),
         asks=[_ask_out(a) for a in asks],
+        shared_rules=[
+            SharedRuleOut(
+                kind=kind,
+                label=call_mistakes.LESSONS[kind].label,
+                rule=rule.text,
+                accepted_at=rule.accepted_at,
+            )
+            for kind, rule in shared.items()
+            if kind in call_mistakes.LESSONS
+        ],
         spent_today_inr=spent,
         daily_limit_inr=get_settings().speech_heal_platform_daily_inr,
     )
@@ -759,6 +781,10 @@ class RepairDecisionOut(Strict):
 
 def repair_confirmation(kind: str) -> str:
     return f"accept_mistake_repair:{kind}"
+
+
+def take_back_confirmation(kind: str) -> str:
+    return f"take_back_mistake_repair:{kind}"
 
 
 async def _decided(kind: str, *, why: str) -> None:
@@ -818,6 +844,36 @@ async def accept_repair(
         )
     await _decided(kind, why=f"a person accepted the proposed rule ({proposal.scope})")
     return RepairDecisionOut(kind=kind, agents=changed)
+
+
+@ops_router.post(
+    "/{kind}/repair/take-back",
+    response_model=RepairDecisionOut,
+    openapi_extra=permission_meta("ops:manage"),
+    summary="Take a rule every client's agents carry out again (D-1156)",
+)
+async def take_back_repair(
+    kind: str,
+    session: GlobalSession,
+    request: Request,
+    principal: Operator,
+    step_up: StepUpGate,
+    x_confirm_action: Annotated[str | None, Header()] = None,
+) -> RepairDecisionOut:
+    """A step-up: every client's agents are published again without it."""
+    step_up.require(x_confirm_action, take_back_confirmation(kind))
+    assert principal.user_id is not None
+    await repair_cases.take_back_from_every_agent(session, kind=kind, admin_id=principal.user_id)
+    await write_audit(
+        session,
+        action="ops.mistake_repair_taken_back",
+        actor=principal,
+        object_type="call_mistake_kind",
+        object_id=kind,
+        ip=client_request_ip(request),
+        summary={"kind": kind},
+    )
+    return RepairDecisionOut(kind=kind, agents=0)
 
 
 @ops_router.post(

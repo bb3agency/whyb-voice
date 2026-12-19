@@ -14860,6 +14860,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/call-mistakes/{kind}/repair/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a rule every client's agents carry out again (D-1156)
+         * @description A step-up: every client's agents are published again without it.
+         */
+        post: operations["take_back_repair_v1_ops_call_mistakes__kind__repair_take_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/call-service/test": {
         parameters: {
             query?: never;
@@ -39598,6 +39618,8 @@ export interface components {
             daily_limit_inr: string;
             /** On */
             on: boolean;
+            /** Shared Rules */
+            shared_rules: components["schemas"]["SharedRuleOut"][];
             /** Spent Today Inr */
             spent_today_inr: string;
             summary: components["schemas"]["RepairSummaryOut"];
@@ -41419,6 +41441,23 @@ export interface components {
             samples: boolean;
             /** Voices */
             voices: components["schemas"]["SetupVoiceOut"][];
+        };
+        /**
+         * SharedRuleOut
+         * @description A rule every client's agents carry, because a person accepted it.
+         */
+        SharedRuleOut: {
+            /**
+             * Accepted At
+             * Format: date-time
+             */
+            accepted_at: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Rule */
+            rule: string;
         };
         /** SheetEndpointOut */
         SheetEndpointOut: {
@@ -75307,6 +75346,39 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairDecisionOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    take_back_repair_v1_ops_call_mistakes__kind__repair_take_back_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
             path: {
                 kind: string;
             };

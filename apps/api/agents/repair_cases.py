@@ -444,6 +444,24 @@ async def accept_for_every_agent(
     )
 
 
+async def take_back_from_every_agent(session: AsyncSession, *, kind: str, admin_id: UUID) -> None:
+    """Take a rule every agent carries out again, and republish them all."""
+    gone = (
+        await session.execute(
+            text(
+                "UPDATE platform_call_rules SET retired_at = now(), retired_by = :by "
+                "WHERE kind = :k AND retired_at IS NULL RETURNING id"
+            ),
+            {"k": kind, "by": admin_id},
+        )
+    ).scalar_one_or_none()
+    if gone is None:
+        raise ProblemError.not_found("Rule")
+    await queue_live_apply(
+        session, scope="platform", reason=speech_heal.LIVE_APPLY_REASON, requested_by=admin_id
+    )
+
+
 async def accept_for_agent(session: AsyncSession, case: Case) -> bool:
     """Put the best rule of a stuck case into its agent, in the client's own session: the one that
     left the mistake least often, or the first we have where none could be replayed. It is watched
@@ -539,4 +557,5 @@ __all__ = [
     "read_asks",
     "read_cases",
     "repairs_on",
+    "take_back_from_every_agent",
 ]
