@@ -1343,6 +1343,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # D-784: a client's own WhatsApp account, resolved under the caller's RLS.
     ("POST", "/v1/whatsapp/accounts/{account_id}/finish", {}, {}),
     ("POST", "/v1/whatsapp/accounts/{account_id}/disconnect", {}, {}),
+    ("POST", "/v1/whatsapp/accounts/{account_id}/pin", {}, {}),
     ("GET", "/v1/whatsapp/accounts/{account_id}/profile", {}, {}),
     ("PATCH", "/v1/whatsapp/accounts/{account_id}/profile", {"about": "Open"}, {}),
     ("POST", "/v1/whatsapp/accounts/{account_id}/picture", {}, {}),
@@ -1537,6 +1538,9 @@ _PUBLIC_API_SWEPT_BY_KEY = (
 _NOT_AN_OBJECT_REFERENCE: dict[str, str] = {
     "PUT /v1/whatsapp/caller-messages/{message}": (
         "one of the two names in `caller_messages.CALLER_MESSAGES`, the same for every client"
+    ),
+    "POST /v1/whatsapp/caller-messages/{message}/send-again": (
+        "one of the same two names; the template rows it sends are read under the caller's RLS"
     ),
     "PUT /v1/whatsapp/caller-messages/{message}/provider": (
         "one of the same two names; the key in the body is refused across clients by "

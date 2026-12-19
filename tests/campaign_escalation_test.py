@@ -61,6 +61,7 @@ from tests.caller_message_support import Wire, connect_whatsapp, number_id, swit
 from tests.conftest import accept_agreements, create_org_with_receptionist, fund_wallet
 from tests.national_dnd_test import record_test_scrub
 from tests.platform_support import requires_posix_signals
+from whyb_shared.calling_window import IST, within_window
 
 # The contact we dial and then fail to reach. A documented test-range number: it exists
 # so the hard-rule-6 assertions have something to search the log output FOR.
@@ -542,13 +543,84 @@ async def test_nobody_is_messaged_outside_the_calling_hours(
 ) -> None:
     fixture = await _exhausted_contact("night")
     sink = await _enable(monkeypatch, fixture)
-    late = datetime(2026, 8, 11, 22, 30, tzinfo=UTC)
-    monkeypatch.setattr("apps.api.compliance.service.ist_now", lambda: late)
+    night = datetime(2026, 8, 11, 22, 30, tzinfo=UTC)
+    morning = datetime(2026, 8, 11, 11, 0, tzinfo=UTC)
+    monkeypatch.setattr("apps.api.compliance.service.ist_now", lambda: night)
+    queued: list[tuple[Any, datetime]] = []
+
+    async def _enqueue(job: str, payload: Any, *, _defer_until: datetime, **_: Any) -> str:
+        queued.append((payload, _defer_until))
+        return job
+
+    monkeypatch.setattr(caller_messages, "enqueue", _enqueue)
 
     assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == (
-        "rejected blocked_calling_hours"
+        "later blocked_calling_hours"
     )
     assert sink.sent == []
+    (events,) = [await _escalation_events(fixture)]
+    assert (events[0]["status"], events[0]["delivered"]) == ("scheduled", False)
+    assert queued[0][0] == fixture.payload
+    assert datetime.fromisoformat(events[0]["due"]) == queued[0][1]
+    # The gate asks India's clock; whatever the hour here, the wait ends when its hours open.
+    opens = queued[0][1].astimezone(IST)
+    assert within_window(opens)
+
+    # A job lost with the queue is found by the hourly sweep.
+    assert await caller_messages._sweep_client(fixture.tenant_id) == (0, 0)
+    async with tenant_session(fixture.tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE lead_events SET payload = jsonb_set(payload, '{due}', "
+                "to_jsonb(CAST(now() - interval '1 hour' AS text)))"
+            )
+        )
+    assert await caller_messages._sweep_client(fixture.tenant_id) == (0, 1)
+    assert queued[1][0] == fixture.payload
+
+    monkeypatch.setattr("apps.api.compliance.service.ist_now", lambda: morning)
+    assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == "sent"
+    assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == "duplicate"
+    assert len(sink.sent) == 1
+
+
+async def test_a_missed_call_a_day_old_is_not_news(monkeypatch: pytest.MonkeyPatch) -> None:
+    fixture = await _exhausted_contact("old")
+    sink = await _enable(monkeypatch, fixture)
+    async with tenant_session(fixture.tenant_id) as session:
+        await session.execute(
+            text("UPDATE campaign_contacts SET last_attempt_at = now() - interval '25 hours'")
+        )
+    assert await escalate_campaign_contact({"job_try": 1}, fixture.payload) == "rejected too_late"
+    assert sink.sent == []
+
+
+async def test_a_claim_left_half_sent_is_closed_by_the_sweep(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: the answer's transaction failing leaves "being sent" for ever."""
+    fixture = await _exhausted_contact("halfsent")
+    sink = await _enable(monkeypatch, fixture)
+    real = caller_messages._Row.write
+
+    async def _fails_on_the_answer(self: Any, session: Any, *, status: str, **more: Any) -> None:
+        if status == "delivered":
+            raise RuntimeError("database went away")
+        await real(self, session, status=status, **more)
+
+    monkeypatch.setattr(caller_messages._Row, "write", _fails_on_the_answer)
+    with pytest.raises(RuntimeError):
+        await escalate_campaign_contact({"job_try": 1}, fixture.payload)
+    monkeypatch.setattr(caller_messages._Row, "write", real)
+    assert (await _escalation_events(fixture))[0]["status"] == "sending"
+    async with tenant_session(fixture.tenant_id) as session:
+        await session.execute(
+            text("UPDATE lead_events SET updated_at = now() - interval '5 minutes'")
+        )
+    assert await caller_messages._sweep_client(fixture.tenant_id) == (1, 0)
+    assert (await _escalation_events(fixture))[0]["status"] == "unanswered"
+    assert await escalate_campaign_contact({"job_try": 2}, fixture.payload) == "duplicate"
+    assert len(sink.sent) == 1
 
 
 async def test_switched_off_nothing_is_queued_or_sent(monkeypatch: pytest.MonkeyPatch) -> None:

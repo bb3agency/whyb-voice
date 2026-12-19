@@ -77,7 +77,7 @@ UNION ALL
         :missed_call, l.name, right(l.phone_e164, 4), l.id, NULLIF(e.payload->>'reason', '')
    FROM lead_events e JOIN leads l ON l.id = e.lead_id AND l.deleted_at IS NULL
   WHERE e.type = 'notification' AND e.payload->>'kind' = 'campaign_escalation'
-    AND e.payload->>'account_id' = :account AND e.payload->>'status' <> 'sending'
+    AND e.payload->>'account_id' = :account AND e.payload->>'status' NOT IN ('sending', 'scheduled')
   ORDER BY e.updated_at DESC LIMIT :n)
 UNION ALL
 (SELECT s.id, s.updated_at, 'caller',
@@ -89,7 +89,7 @@ UNION ALL
         s.refusal_code
    FROM save_number_messages s LEFT JOIN calls c ON c.id = s.call_id
    LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL
-  WHERE s.account_id = CAST(:account AS uuid) AND s.status <> 'queued'
+  WHERE s.account_id = CAST(:account AS uuid) AND s.status NOT IN ('queued', 'scheduled')
   ORDER BY s.updated_at DESC LIMIT :n)
 UNION ALL
 (SELECT i.id, i.created_at, 'call', 'sent', t.name, l.name,

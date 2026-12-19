@@ -44,7 +44,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.integrations.egress_guard import EgressRefusedError, egress_client
 from apps.api.whatsapp import accounts, graph, sends, signup, templates
-from apps.api.whatsapp.caller_locale import caller_locale
+from apps.api.whatsapp.caller_locale import ENGLISH, caller_locale
 from apps.api.whatsapp.webhooks import message_ref
 
 log = get_logger(__name__)
@@ -63,20 +63,22 @@ State = Literal[
     "payment",  # Meta refused the last message over payment; the next is still tried
     "waiting",  # Meta is reviewing the message, or it is on its way there
     "unsent",  # Meta never got the message
-    "refused",  # Meta refused, paused or turned off the message
+    "refused",  # Meta refused or paused the message
+    "removed",  # deleted, archived or turned off for good at Meta
     "account_problem",  # the connected number cannot send yet
     "reconnect",  # Meta refuses our key
     "provider_setup",  # a key is saved and the message is not set up at that company
     "not_connected",
 ]
 
-#: Why a message did not go, as recorded and shown. Those the owner can clear (`OWNER_CLEARS`)
-#: leave the caller free to get the message another time.
+#: Why a message did not go, as recorded and shown. The owner can clear those in `OWNER_CLEARS`.
 NOT_CONNECTED: Final = "whatsapp_not_connected"
 RECONNECT: Final = "whatsapp_reconnect_needed"
 NOT_READY: Final = "whatsapp_account_not_ready"
 TEMPLATE_WAITING: Final = "whatsapp_template_waiting"
 TEMPLATE_REFUSED: Final = "whatsapp_template_refused"
+TEMPLATE_UNSENT: Final = "whatsapp_template_unsent"
+TEMPLATE_REMOVED: Final = "whatsapp_template_removed"
 PAYMENT: Final = "whatsapp_payment_problem"
 KEY_REFUSED: Final = "whatsapp_key_refused"
 NOT_REACHED: Final = "whatsapp_not_reached"
@@ -88,14 +90,18 @@ OWNER_CLEARS: Final = (
     NOT_READY,
     TEMPLATE_WAITING,
     TEMPLATE_REFUSED,
+    TEMPLATE_UNSENT,
+    TEMPLATE_REMOVED,
     PAYMENT,
     KEY_REFUSED,
 )
 
 _REFUSAL_OF: Final[dict[State, str]] = {
     "waiting": TEMPLATE_WAITING,
-    "unsent": TEMPLATE_REFUSED,
+    "unsent": TEMPLATE_UNSENT,
     "refused": TEMPLATE_REFUSED,
+    "removed": TEMPLATE_REMOVED,
+    "payment": PAYMENT,
     "account_problem": NOT_READY,
     "reconnect": RECONNECT,
     "provider_setup": NOT_CONNECTED,
@@ -190,25 +196,42 @@ class Readiness:
     state: State
     routes: tuple[Route, ...] = ()
     account: accounts.Account | None = None
+    #: Why the English message cannot go while another language can; None when it can. English is
+    #: also what a caller gets whose own language has no message, so they get nothing.
+    english: State | None = None
 
     @property
     def refusal(self) -> str:
-        return _REFUSAL_OF.get(self.state, NOT_CONNECTED)
+        """Why this caller gets nothing: `choose` found no route for them."""
+        return _REFUSAL_OF[self.english if self.routes and self.english else self.state]
 
 
 def _account_state(account: accounts.Account) -> State:
     return "reconnect" if account.token_state() == "invalid" else "account_problem"
 
 
+def _unapproved(statuses: set[str]) -> State:
+    """What Meta has done with a message none of these templates can carry."""
+    if not statuses or statuses & {"draft", "pending"}:
+        return "waiting"
+    if "submit_failed" in statuses:
+        return "unsent"
+    return "removed" if statuses & {"deleted", "disabled"} else "refused"
+
+
 async def _through_meta(
     session: AsyncSession, message: CallerMessage, account: accounts.Account
 ) -> Readiness:
+    if account.send_block_code is not None:
+        # Meta says this number cannot send. The code goes when Meta says otherwise: at the
+        # hourly re-read, at Check now, or with a message delivered since (`sends`).
+        unpaid = account.send_block_code == str(sends.PAYMENT_ERROR_CODE)
+        return Readiness("payment" if unpaid else "account_problem", account=account)
     rows = (
         await session.execute(
             text(
                 "SELECT name, language, status FROM whatsapp_templates "
-                "WHERE account_id = :a AND origin = 'whyb' AND purpose = :p "
-                "AND status <> 'deleted' ORDER BY language"
+                "WHERE account_id = :a AND origin = 'whyb' AND purpose = :p ORDER BY language"
             ),
             {"a": account.id, "p": message},
         )
@@ -226,20 +249,34 @@ async def _through_meta(
         for r in rows
         if r.status == "approved" and credential_id is not None
     )
-    if routes:
-        state: State = (
-            "payment"
-            if account.payment == "problem"
-            else "account_problem"
-            if account.send_block_code
-            else "ready"
+    if not routes:
+        return Readiness(_unapproved({str(r.status) for r in rows}), account=account)
+    english = (
+        None
+        if any(route.language == ENGLISH for route in routes)
+        else _unapproved({str(r.status) for r in rows if r.language == ENGLISH})
+    )
+    state: State = "payment" if account.payment == "problem" else "ready"
+    return Readiness(state, routes, account, english)
+
+
+async def send_again(session: AsyncSession, message: CallerMessage, *, tenant_id: UUID) -> None:
+    """The owner wants a message back that Meta no longer holds, or never got."""
+    ready = await readiness(session, message)
+    if ready.account is None or not {"unsent", "removed"} & {ready.state, ready.english}:
+        raise ProblemError.conflict(
+            "whatsapp_message_not_missing",
+            "Meta already has this message.",
+            remediation="Refresh the page to see where it is.",
         )
-        return Readiness(state, routes, account)
-    if not rows or any(r.status in ("draft", "pending") for r in rows):
-        return Readiness("waiting", account=account)
-    if any(r.status == "submit_failed" for r in rows):
-        return Readiness("unsent", account=account)
-    return Readiness("refused", account=account)
+    await templates.send_standard_again(
+        session,
+        tenant_id=tenant_id,
+        account_id=ready.account.id,
+        waba_id=ready.account.waba_id,
+        token=await accounts.account_token(session, tenant_id=tenant_id, account=ready.account),
+        template=standard(message),
+    )
 
 
 async def readiness(session: AsyncSession, message: CallerMessage) -> Readiness:
@@ -545,12 +582,13 @@ _LAST: Final[dict[CallerMessage, str]] = {
     "missed_call": (
         "SELECT updated_at, payload->>'status' = 'delivered', NULLIF(payload->>'reason', '') "
         "FROM lead_events WHERE type = 'notification' "
-        "AND payload->>'kind' = 'campaign_escalation' AND payload->>'status' <> 'sending' "
+        "AND payload->>'kind' = 'campaign_escalation' "
+        "AND payload->>'status' NOT IN ('sending', 'scheduled') "
         "ORDER BY updated_at DESC LIMIT 1"
     ),
     "save_number": (
         "SELECT updated_at, status = 'sent', refusal_code FROM save_number_messages "
-        "WHERE status <> 'queued' ORDER BY updated_at DESC LIMIT 1"
+        "WHERE status NOT IN ('queued', 'scheduled') ORDER BY updated_at DESC LIMIT 1"
     ),
 }
 
@@ -588,6 +626,7 @@ __all__ = [
     "read_switch",
     "readiness",
     "record_not_delivered",
+    "send_again",
     "set_provider",
     "standard",
     "write_switch",

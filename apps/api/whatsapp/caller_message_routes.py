@@ -66,6 +66,10 @@ class CallerMessageOut(Strict):
     message: cm.CallerMessage
     enabled: bool
     state: cm.State
+    #: Whether anybody gets it now.
+    sends: bool
+    #: Why English callers get nothing while others do, or null.
+    english: cm.State | None
     #: The languages it can go out in now.
     languages: list[str]
     #: The words, with `{{1}}`-style blanks, and what each blank holds.
@@ -114,6 +118,8 @@ async def _one(session: AsyncSession, message: cm.CallerMessage) -> CallerMessag
         message=message,
         enabled=await cm.read_switch(session, message),
         state=ready.state,
+        sends=bool(ready.routes),
+        english=ready.english,
         languages=[route.language for route in ready.routes],
         words=[
             CallerMessageWordsOut(language=language, body=body)
@@ -180,6 +186,32 @@ async def switch_caller_message(
         object_id=str(principal.tenant_id),
         ip=client_request_ip(request),
         summary={"message": message, "enabled": payload.enabled, "changed": changed},
+    )
+    return await _one(session, message)
+
+
+@router.post(
+    "/{message}/send-again",
+    response_model=CallerMessageOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Send one of these messages to Meta again after it was deleted there or never arrived",
+)
+async def send_caller_message_again(
+    message: cm.CallerMessage, session: Session, principal: Writer, request: Request
+) -> CallerMessageOut:
+    assert principal.tenant_id is not None
+    # A template goes out in the business's name, so its owner sends it (D-587).
+    assert_view_as_may(principal, "integrations.connect")
+    await cm.send_again(session, message, tenant_id=principal.tenant_id)
+    await write_audit(
+        session,
+        actor=principal,
+        action="whatsapp.caller_message_sent_again",
+        tenant_id=principal.tenant_id,
+        object_type="organization",
+        object_id=str(principal.tenant_id),
+        ip=client_request_ip(request),
+        summary={"message": message},
     )
     return await _one(session, message)
 

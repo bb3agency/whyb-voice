@@ -84,6 +84,7 @@ async def record_health(session: AsyncSession, *, account_id: UUID, info: graph.
     await session.execute(
         text(
             "UPDATE whatsapp_accounts SET send_block_code = CAST(:code AS text), "
+            "send_block_at = CASE WHEN CAST(:code AS text) IS NULL THEN NULL ELSE now() END, "
             "payment_error_at = CASE WHEN CAST(:code AS text) = :pay THEN now() "
             "ELSE payment_error_at END WHERE id = :id"
         ),

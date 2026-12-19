@@ -50,6 +50,11 @@ log = get_logger(__name__)
 QUALITY_DROPS: Final = frozenset({"FLAGGED", "DOWNGRADE"})
 #: Seconds before each retry of an event that failed to apply.
 _RETRY_AFTER_S: Final = (30.0, 120.0)
+#: A failure Meta reported before the send that it is about was committed, and the seconds before
+#: each look for it again. One still unmatched at the last is no message we keep: an action's, or
+#: one sent outside WHYB Voice.
+UNMATCHED: Final = "send_failure_unmatched"
+_MATCH_AGAIN_S: Final = (3.0, 15.0)
 
 
 async def _resolve(waba_id: str) -> tuple[UUID, UUID, datetime | None] | None:
@@ -163,7 +168,9 @@ def _about_another_app(event: WabaEvent) -> bool:
     return event.code in TOKEN_GONE and bool(removed and ours) and removed != ours
 
 
-async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
+async def _apply(
+    account_id: UUID, tenant_id: UUID, event: WabaEvent, *, last_try: bool = True
+) -> str:
     ids = {"tenant_id": str(tenant_id), "account_id": str(account_id), "kind": event.kind}
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -238,7 +245,18 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
         if event.kind == "security":
             # A new two-step PIN is how a number is moved to another WhatsApp account. The
             # client may have done it themselves, so it is put in front of an operator, no more.
-            if event.code != "PIN_RESET_REQUEST":
+            # Our own change (`signup.set_new_pin`) is reported to us too.
+            ours = (
+                await session.execute(
+                    text(
+                        "SELECT pin_set_at BETWEEN CAST(:at AS timestamptz) - interval '10 "
+                        "minutes' AND CAST(:at AS timestamptz) + interval '10 minutes' "
+                        "FROM whatsapp_accounts WHERE id = :id"
+                    ),
+                    {"id": account_id, "at": at},
+                )
+            ).scalar_one()
+            if event.code != "PIN_RESET_REQUEST" and not ours:
                 alert(
                     "WORKER_DELIVERY",
                     "whatsapp_number_pin_changed",
@@ -265,7 +283,12 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
                     "last_delivered_at = GREATEST(last_delivered_at, CAST(:at AS timestamptz)), "
                     "last_charged_at = CASE WHEN :counted "
                     "THEN GREATEST(last_charged_at, CAST(:at AS timestamptz)) "
-                    "ELSE last_charged_at END WHERE id = :id"
+                    "ELSE last_charged_at END, "
+                    # A message that got through is later news than "this number cannot send".
+                    "send_block_code = CASE WHEN send_block_at >= CAST(:at AS timestamptz) "
+                    "THEN send_block_code END, "
+                    "send_block_at = CASE WHEN send_block_at >= CAST(:at AS timestamptz) "
+                    "THEN send_block_at END WHERE id = :id"
                 ),
                 {"id": account_id, "at": at, "counted": event.detail.get("counted") == "yes"},
             )
@@ -310,8 +333,11 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
                 from apps.api.crm.swipe import record_whatsapp_not_delivered
                 from apps.api.whatsapp.caller_messages import record_not_delivered
 
-                if not await record_whatsapp_not_delivered(session, ref=ref, meta_code=event.code):
-                    await record_not_delivered(session, ref=ref, meta_code=event.code)
+                found = await record_whatsapp_not_delivered(
+                    session, ref=ref, meta_code=event.code
+                ) or await record_not_delivered(session, ref=ref, meta_code=event.code)
+                if not found and not last_try:
+                    return UNMATCHED
             alert(
                 "WORKER_DELIVERY",
                 "whatsapp_message_not_delivered",
@@ -340,7 +366,9 @@ async def ingest_whatsapp_event(ctx: dict[str, Any], payload: dict[str, Any]) ->
             log.info("whatsapp_event_before_connection", extra={"kind": event.kind})
             outcome = "before_connection"
         else:
-            outcome = await _apply(resolved[0], resolved[1], event)
+            outcome = await _apply(
+                resolved[0], resolved[1], event, last_try=attempt >= WORKER_MAX_TRIES
+            )
     except Exception as exc:
         # The webhook already answered Meta 200, so Meta will not redeliver: this job's
         # retries are the only ones, and arq treats a plain raise as terminal, hence
@@ -365,6 +393,8 @@ async def ingest_whatsapp_event(ctx: dict[str, Any], payload: dict[str, Any]) ->
         # committed, and its verdict comes only once. One still unknown at the last try is a
         # template the client made in WhatsApp Manager, which we do not list.
         raise Retry(defer=ladder_delay_s(_RETRY_AFTER_S, attempt))
+    if outcome == UNMATCHED:
+        raise Retry(defer=ladder_delay_s(_MATCH_AGAIN_S, attempt))
     await _close_inbox(inbox_id)
     return outcome
 
@@ -590,6 +620,9 @@ async def _queue_missing(tenant_id: UUID) -> bool:
         if account is None or account.templates_seeded_at is None:
             # Not connected, or its first submission is still owed and shown on its screen.
             return False
+        if account.send_block_code is not None:
+            # Nothing tells us when Meta lifts it, and nothing is sent that would show it.
+            await _refresh_number(session, tenant_id=tenant_id, account_id=account.id)
         if not await templates.standard_missing(
             session, tenant_id=tenant_id, account_id=account.id
         ):
@@ -601,8 +634,9 @@ async def _queue_missing(tenant_id: UUID) -> bool:
 
 
 async def queue_missing_whatsapp_templates(ctx: dict[str, Any]) -> str:
-    """Hourly: queue the ready-made messages a connected account does not have yet. Each is
-    stored before it is sent to Meta, so an account is queued once for each addition."""
+    """Hourly: queue the ready-made messages a connected account has never had, and read again a
+    number Meta said cannot send. A message is stored before it is sent to Meta, so an account is
+    queued once for each addition; one its owner deleted at Meta counts as had."""
     queued = failed = probed = 0
     tenants = await live_tenants()
     async for tenant_id in resumed_walk("whatsapp_templates", tenants, WalkBudget()):

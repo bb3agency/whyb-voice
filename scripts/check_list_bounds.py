@@ -673,6 +673,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "GET /v1/whatsapp/caller-messages",
             "PUT /v1/whatsapp/caller-messages/{message}",
             "PUT /v1/whatsapp/caller-messages/{message}/provider",
+            "POST /v1/whatsapp/caller-messages/{message}/send-again",
         )
     },
     "GET /v1/whatsapp/accounts/{account_id}/history": BoundedByConstruction(

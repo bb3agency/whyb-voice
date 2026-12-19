@@ -136,6 +136,10 @@ class WhatsAppAccount(PKMixin, TimestampMixin, Base):
     payment_error_at: Mapped[datetime | None] = mapped_column()
     #: Meta's error code while its `health_status` says the number cannot send, or NULL.
     send_block_code: Mapped[str | None] = mapped_column(String(16))
+    #: When Meta said so. A message delivered after it clears the code.
+    send_block_at: Mapped[datetime | None] = mapped_column()
+    #: When we last set the number's two-step PIN. The PIN itself is never kept.
+    pin_set_at: Mapped[datetime | None] = mapped_column()
     connected_at: Mapped[datetime | None] = mapped_column()
     disconnected_at: Mapped[datetime | None] = mapped_column()
 

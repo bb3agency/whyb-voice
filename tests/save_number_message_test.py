@@ -5,6 +5,7 @@ opt-in, in the caller's language when the message is approved in it."""
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -29,8 +30,33 @@ pytestmark = [pytest.mark.rls]
 CALLER = "+919811100001"
 
 
+class Gate:
+    """The rule the dispatch gate answers with before it looks at the person, or none."""
+
+    rule: str | None = None
+
+
+@pytest.fixture
+def gate() -> Gate:
+    return Gate()
+
+
+@pytest.fixture
+def later(monkeypatch: pytest.MonkeyPatch) -> list[datetime]:
+    """When each message put off is queued for."""
+    due: list[datetime] = []
+
+    async def _enqueue(job: str, payload: Any, *, _defer_until: datetime, **_: Any) -> str:
+        assert job == save_number.SEND_JOB
+        due.append(_defer_until)
+        return job
+
+    monkeypatch.setattr(worker, "enqueue", _enqueue)
+    return due
+
+
 @pytest.fixture(autouse=True)
-def _gates(monkeypatch: pytest.MonkeyPatch) -> None:
+def _gates(monkeypatch: pytest.MonkeyPatch, gate: Gate) -> None:
     # An engine that calls only from numbers on its own account, so the client's number, which
     # is not one, is no caller id (`agents.service.resolve_caller_id`) and the message names
     # the line called.
@@ -40,6 +66,8 @@ def _gates(monkeypatch: pytest.MonkeyPatch) -> None:
         session: Any, *, tenant_id: UUID, phone_e164: str, **_: Any
     ) -> DispatchDecision:
         # The real do-not-call read, without the dial gate's agent and account checks.
+        if gate.rule is not None:
+            return DispatchDecision(allowed=False, rule=gate.rule)
         from apps.api.compliance.dnc import check_number
 
         suppressed = (await check_number(session, tenant_id=tenant_id, raw=phone_e164)).suppressed
@@ -80,16 +108,25 @@ async def _booked_call(
     await switch(tenant_id, "save_number", on=switched_on)
     call_id = await _call(tenant_id, language=language)
     if opted_in:
-        async with tenant_session(tenant_id) as session:
-            await consent.record_messaging_consent(
-                session,
-                tenant_id=tenant_id,
-                raw_phone=CALLER,
-                status="granted",
-                source="web_form_optin",
-                evidence={"form": "booking-form-v1"},
-            )
+        await _opt_in(tenant_id)
     return tenant_id, call_id
+
+
+async def _opt_in(tenant_id: UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        await consent.record_messaging_consent(
+            session,
+            tenant_id=tenant_id,
+            raw_phone=CALLER,
+            status="granted",
+            source="web_form_optin",
+            evidence={"form": "booking-form-v1"},
+        )
+
+
+async def _due(tenant_id: UUID) -> Any:
+    async with tenant_session(tenant_id) as session:
+        return (await session.execute(text("SELECT due_at FROM save_number_messages"))).scalar_one()
 
 
 async def _send(tenant_id: UUID, call_id: UUID, attempt: int = 1) -> str:
@@ -154,8 +191,121 @@ async def test_a_do_not_call_number_is_refused(wire: Wire) -> None:
 async def test_a_caller_without_a_messaging_opt_in_is_refused(wire: Wire) -> None:
     tenant_id, call_id = await _booked_call(opted_in=False)
     assert await _send(tenant_id, call_id) == "refused recipient_not_opted_in"
-    assert await _send(tenant_id, await _call(tenant_id)) == "already_sent"
+    assert await _send(tenant_id, call_id) == "already_sent", "one call asks once"
     assert wire.sent == []
+    await _opt_in(tenant_id)
+    assert await _send(tenant_id, await _call(tenant_id)) == "sent", "they agreed since"
+
+
+async def test_a_booking_at_night_is_answered_when_the_hours_open(
+    wire: Wire, gate: Gate, later: list[datetime]
+) -> None:
+    tenant_id, call_id = await _booked_call()
+    gate.rule = "calling_hours"
+    assert await _send(tenant_id, call_id) == "later blocked_calling_hours"
+    assert await _rows(tenant_id) == [("scheduled", "blocked_calling_hours")]
+    assert (await _due(tenant_id)) == later[0] > datetime.now(UTC)
+    gate.rule = None
+    assert await _send(tenant_id, call_id) == "sent"
+    assert await _send(tenant_id, call_id) == "already_sent"
+    assert len(wire.sent) == 1
+
+
+async def test_everything_is_asked_again_when_the_hours_open(
+    wire: Wire, gate: Gate, later: list[datetime]
+) -> None:
+    stopped, off, gone = [await _booked_call() for _ in range(3)]
+    gate.rule = "calling_hours"
+    for tenant_id, call_id in (stopped, off, gone):
+        await _send(tenant_id, call_id)
+    gate.rule = None
+    async with tenant_session(stopped[0]) as session:
+        await add_to_dnc(session, tenant_id=stopped[0], phone_e164=CALLER, source="manual")
+    await switch(off[0], "save_number", on=False)
+    async with tenant_session(gone[0]) as session:
+        await session.execute(text("UPDATE whatsapp_templates SET status = 'deleted'"))
+    assert await _send(*stopped) == "refused blocked_dnc"
+    assert await _send(*off) == "switched_off"
+    assert await _send(*gone) == "refused whatsapp_template_removed"
+    assert await _rows(off[0]) == [("refused", "switched_off")]
+    assert wire.sent == []
+    async with tenant_session(stopped[0]) as session:
+        await session.execute(text("DELETE FROM dnc_list"))
+    assert await _send(stopped[0], await _call(stopped[0])) == "already_sent", (
+        "do-not-call is final"
+    )
+
+
+@pytest.mark.parametrize("rule", ["big_red_switch", "platform_maintenance"])
+async def test_our_own_halt_is_waited_out_for_a_day_at_most(
+    wire: Wire, gate: Gate, later: list[datetime], rule: str
+) -> None:
+    tenant_id, call_id = await _booked_call()
+    gate.rule = rule
+    assert await _send(tenant_id, call_id) == f"later blocked_{rule}"
+    assert timedelta(minutes=50) < later[0] - datetime.now(UTC) <= timedelta(hours=1)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE calls SET started_at = now() - interval '23.5 hours'"))
+    assert await _send(tenant_id, call_id) == f"refused blocked_{rule}", "past a day, it ends"
+    gate.rule = None
+    assert await _send(tenant_id, await _call(tenant_id)) == "sent", "a new booking asks again"
+
+
+async def test_a_message_a_day_old_is_not_sent(wire: Wire) -> None:
+    tenant_id, call_id = await _booked_call()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE calls SET started_at = now() - interval '25 hours'"))
+    assert await _send(tenant_id, call_id) == "refused too_late"
+    assert wire.sent == []
+
+
+async def test_an_answer_that_cannot_be_noted_is_still_recorded(
+    wire: Wire, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The note on the account is a second thought; losing it must not lose what was sent."""
+
+    async def _broken(*_: Any, **__: Any) -> None:
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(worker.cm, "note", _broken)
+    tenant_id, call_id = await _booked_call()
+    assert await _send(tenant_id, call_id) == "sent"
+    assert await _rows(tenant_id) == [("sent", None)]
+
+
+async def test_the_sweep_closes_a_dead_claim_and_queues_a_lost_message(
+    wire: Wire, gate: Gate, later: list[datetime]
+) -> None:
+    dead, call_id = await _booked_call()
+    async with tenant_session(dead) as session:
+        ref = save_number.caller_ref(dead, CALLER)
+        await worker._claim_caller(session, tenant_id=dead, ref=ref, call_id=call_id)
+    assert await worker._sweep_client(dead) == (0, 0), "a try under way is left alone"
+    async with tenant_session(dead) as session:
+        await session.execute(
+            text("UPDATE save_number_messages SET updated_at = now() - interval '5 minutes'")
+        )
+    assert await worker._sweep_client(dead) == (1, 0)
+    assert await _rows(dead) == [("failed", "whatsapp_unanswered")]
+    assert await _send(dead, await _call(dead)) == "already_sent", "it may have gone"
+
+    lost, call_id = await _booked_call()
+    gate.rule = "calling_hours"
+    await _send(lost, call_id)
+    assert await worker._sweep_client(lost) == (0, 0)
+    async with tenant_session(lost) as session:
+        await session.execute(
+            text("UPDATE save_number_messages SET due_at = now() - interval '1 hour'")
+        )
+    later.clear()
+    assert await worker._sweep_client(lost) == (0, 1)
+    assert len(later) == 1 and wire.sent == []
+    async with tenant_session(lost) as session:
+        await session.execute(
+            text("UPDATE save_number_messages SET due_at = now() - interval '25 hours'")
+        )
+    assert await worker._sweep_client(lost) == (0, 0), "it is not queued every hour for ever"
+    assert await _rows(lost) == [("refused", "too_late")]
 
 
 @pytest.mark.parametrize(

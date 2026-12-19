@@ -18,6 +18,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.core.errors import ProblemError
+from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.db.session import tenant_session
 from apps.api.main import app as api_app
 from apps.api.whatsapp import accounts, graph, profile, routes, sends, signup, templates
@@ -581,7 +582,8 @@ async def test_the_payment_row_follows_the_later_of_metas_two_signs(
     start = _now() + 1
 
     async def after(value: dict[str, Any]) -> str:
-        await _ingest(_entry("messages", value, waba=waba, at=start))
+        # The last try: a failure that names no message we keep is looked for first.
+        await _ingest(_entry("messages", value, waba=waba, at=start), attempt=WORKER_MAX_TRIES)
         return (await _account(tenant_id, account_id)).payment
 
     unpaid = {"errors": [{"code": 131042, "title": "Business eligibility payment issue"}]}
@@ -790,3 +792,92 @@ def test_a_payment_tie_is_read_as_the_problem() -> None:
     at = datetime.now(UTC)
     assert sends.payment_state(charged_at=at, error_at=at) == "problem"
     assert sends.payment_state(charged_at=at, error_at=at - timedelta(seconds=1)) == "working"
+
+
+# --- the number's PIN -----------------------------------------------------------------------
+
+
+async def test_the_owner_sets_a_new_pin_and_it_is_only_in_the_answer(
+    meta_app: None,
+    fake_graph: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    tenant_id, headers = await _owner()
+    account_id, waba = await _connected(tenant_id)
+    set_at_meta: list[str] = []
+
+    async def _set(*, phone_number_id: str, token: str, pin: str) -> None:
+        set_at_meta.append(pin)
+
+    monkeypatch.setattr(graph, "set_pin", _set)
+    alarms: list[str] = []
+    monkeypatch.setattr(whatsapp_meta, "alert", lambda _s, code, **_k: alarms.append(code))
+    url = f"/v1/whatsapp/accounts/{account_id}/pin"
+    with caplog.at_level("DEBUG"):
+        async with _http() as http:
+            answer = await http.post(url, headers=headers)
+    pin = answer.json()["pin"]
+    assert set_at_meta == [pin] and len(pin) == 6
+    assert pin not in caplog.text
+    async with tenant_session(tenant_id) as session:
+        audit = (
+            await session.execute(
+                text(
+                    "SELECT to_jsonb(a)::text FROM audit_log a "
+                    "WHERE action = 'whatsapp.pin_set' AND object_id = :a"
+                ),
+                {"a": str(account_id)},
+            )
+        ).scalars()
+        kept = (
+            await session.execute(text("SELECT to_jsonb(a)::text FROM whatsapp_accounts a"))
+        ).scalar_one()
+    (entry,) = list(audit)
+    assert f'"{pin}"' not in entry + kept
+
+    # Meta reports the change to us as well: ours is no alarm, the next one is.
+    changed = {"event": "PIN_CHANGED", "display_phone_number": "919876543210"}
+    for shift, expected in ((0, []), (3600, ["whatsapp_number_pin_changed"])):
+        (event,) = extract_events(_entry("security", changed, waba, _now() + shift))
+        await whatsapp_meta._apply(account_id, tenant_id, event)
+        assert alarms == expected
+
+
+async def test_a_pin_meta_did_not_confirm_and_a_number_whose_pin_is_the_owners(
+    meta_app: None, fake_graph: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id, headers = await _owner()
+    account_id, _ = await _connected(tenant_id)
+
+    async def _silent(**_: Any) -> None:
+        raise graph.GraphError("set_pin", status=0, meta_code=None)
+
+    monkeypatch.setattr(graph, "set_pin", _silent)
+    url = f"/v1/whatsapp/accounts/{account_id}/pin"
+    async with _http() as http:
+        unsure = await http.post(url, headers=headers)
+        async with tenant_session(tenant_id) as session:
+            await session.execute(text("UPDATE whatsapp_accounts SET onboarding = 'business_app'"))
+        theirs = await http.post(url, headers=headers)
+    assert unsure.json()["type"].endswith("/whatsapp_pin_not_confirmed")
+    assert theirs.json()["type"].endswith("/whatsapp_pin_not_ours")
+
+
+async def test_an_operator_viewing_the_account_sets_no_pin_and_sends_no_message() -> None:
+    from apps.api.core.context import Principal
+    from apps.api.whatsapp.caller_message_routes import send_caller_message_again
+
+    viewer = Principal(
+        realm="admin",
+        user_id=uuid.uuid4(),
+        tenant_id=uuid.uuid4(),
+        role="superadmin",
+        impersonating=True,
+    )
+    nothing: Any = None
+    with pytest.raises(ProblemError) as pin:
+        await routes.new_pin(uuid.uuid4(), nothing, nothing, viewer)
+    with pytest.raises(ProblemError) as message:
+        await send_caller_message_again("missed_call", nothing, viewer, nothing)
+    assert pin.value.kind == message.value.kind == "permission"

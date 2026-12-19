@@ -157,7 +157,12 @@ from apps.workers.call_translation import backfill_call_translations, translate_
 from apps.workers.caller_embeddings import CALLER_EMBED_MINUTES, embed_caller_chunks
 from apps.workers.caller_help import judge_caller_help
 from apps.workers.caller_memory_refile import refile_caller_memories
-from apps.workers.caller_messages import escalate_campaign_contact, send_save_number_message
+from apps.workers.caller_messages import (
+    CALLER_MESSAGE_SWEEP_MINUTE,
+    escalate_campaign_contact,
+    send_save_number_message,
+    sweep_caller_messages,
+)
 from apps.workers.campaign_archive_notice import notify_campaign_archived
 from apps.workers.campaign_dispatch import TICK_SECONDS, dispatch_campaign_tick
 from apps.workers.campaign_engine_agents import sweep_campaign_engine_agents
@@ -1344,6 +1349,13 @@ CRON_JOBS = [
         traced_job(sweep_forwarded_lines),
         walk=fleet_wide("one directory read, then one tenant session per account"),
         minute={FORWARDING_SWEEP_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # A WhatsApp to a caller left half sent by a worker that died, or put off and lost (D-1152).
+    _cron(
+        traced_job(sweep_caller_messages),
+        walk=fleet_wide("one directory read, then one tenant session per account"),
+        minute={CALLER_MESSAGE_SWEEP_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     # Ready-made WhatsApp messages added after a client connected reach Meta (D-1152).

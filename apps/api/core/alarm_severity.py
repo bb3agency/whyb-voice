@@ -702,6 +702,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "whatsapp_webhook_not_configured": "page",
     # The owner reads it on the screen and tries again; their WhatsApp still works.
     "whatsapp_profile_not_saved": "record",
+    "whatsapp_pin_not_confirmed": "record",
     "whatsapp_template_not_usable": "attention",
     "whatsapp_template_recategorised": "attention",
     "whatsapp_template_quality_low": "attention",
@@ -735,6 +736,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "email_event_not_applied": "attention",
     "hot_lead_whatsapp_rejected": "attention",
     "whatsapp_templates_walk_incomplete": "attention",
+    "caller_messages_sweep_incomplete": "attention",
     "campaign_escalation_exhausted": "attention",
     "campaign_escalation_rejected": "attention",
     "campaign_escalation_unrecordable": "attention",

@@ -2951,6 +2951,10 @@ _NOT_SENT_WORDS: Final[dict[bool, dict[str, str]]] = {
         "whatsapp_account_not_ready": "Your WhatsApp number could not send yet.",
         "whatsapp_template_waiting": "Meta had not approved the message yet.",
         "whatsapp_template_refused": "Meta did not approve the message.",
+        "whatsapp_template_unsent": "The message had not reached Meta.",
+        "whatsapp_template_removed": "The message was removed at Meta.",
+        "too_late": "A day had passed since the call.",
+        "switched_off": "You switched this message off.",
         "whatsapp_payment_problem": "Meta could not charge your card.",
         "whatsapp_key_refused": "Your WhatsApp provider refused your key.",
         "whatsapp_unanswered": "WhatsApp did not answer. Check the chat before writing again.",
@@ -2978,6 +2982,13 @@ def _campaign_message_words(payload: dict[str, Any], channel: str) -> tuple[str,
     status, reason = _code(payload, "status"), _code(payload, "reason") or ""
     if status == "sending":
         return (f"Follow-up message being sent by {channel}", "")
+    if status == "scheduled":
+        return (
+            f"Follow-up message waiting to go by {channel}",
+            "It goes when calling hours open, at 9 am."
+            if reason == "blocked_calling_hours"
+            else "It is tried again within the hour.",
+        )
     words = (
         "This number may not be contacted right now."
         if reason.startswith("blocked_")

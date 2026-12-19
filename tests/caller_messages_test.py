@@ -4,6 +4,7 @@ later word, the history, and the ready-made messages reaching accounts connected
 
 from __future__ import annotations
 
+import time
 import uuid
 from typing import Any
 from uuid import UUID
@@ -12,11 +13,13 @@ import httpx
 import pytest
 from apps.api.actions import credentials
 from apps.api.core.errors import ProblemError
+from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.db.session import tenant_session
 from apps.api.whatsapp import caller_messages as cm
-from apps.api.whatsapp import history, templates
-from apps.api.whatsapp.webhooks import message_ref
+from apps.api.whatsapp import graph, history, templates
+from apps.api.whatsapp.webhooks import WabaEvent, message_ref
 from apps.workers import whatsapp_meta
+from arq import Retry
 from sqlalchemy import text
 from tests.api_security_test import _client as _http
 from tests.api_security_test import _make_tenant
@@ -60,6 +63,8 @@ async def _key(tenant_id: UUID, kind: str) -> UUID:
         ({"en": "pending", "hi": "rejected"}, "waiting"),
         ({"en": "submit_failed", "hi": "rejected"}, "unsent"),
         ({"en": "rejected", "hi": "paused"}, "refused"),
+        ({"en": "deleted", "hi": "deleted"}, "removed"),
+        ({"en": "disabled", "hi": "rejected"}, "removed"),
     ],
 )
 async def test_the_state_follows_metas_word_on_the_message(
@@ -387,3 +392,222 @@ async def test_the_switch_column_of_one_message_is_not_the_others() -> None:
     async with tenant_session(tenant_id) as session:
         assert await cm.read_switch(session, "save_number") is True
         assert await cm.read_switch(session, "missed_call") is False
+
+
+# --- the review of 20 Dec 2026 ---------------------------------------------------------------
+
+
+async def _account(tenant_id: UUID) -> Any:
+    async with tenant_session(tenant_id) as session:
+        return (await cm.accounts.list_accounts(session))[0]
+
+
+async def _change(tenant_id: UUID, change: str, **values: Any) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text(f"UPDATE whatsapp_accounts SET {change}"), values)
+
+
+async def test_a_number_meta_says_cannot_send_is_not_sent_from() -> None:
+    tenant_id = await _tenant()
+    await connect_whatsapp(tenant_id)
+    for code, state, refusal in (
+        ("131031", "account_problem", "whatsapp_account_not_ready"),
+        ("131042", "payment", "whatsapp_payment_problem"),
+    ):
+        await _change(tenant_id, "send_block_code = :c, send_block_at = now()", c=code)
+        async with tenant_session(tenant_id) as session:
+            ready = await cm.readiness(session, "missed_call")
+        assert (ready.state, ready.routes, ready.refusal) == (state, (), refusal)
+
+
+@pytest.mark.parametrize(("after", "cleared"), [(60, True), (-60, False)])
+async def test_a_message_delivered_later_clears_the_block(after: int, cleared: bool) -> None:
+    tenant_id = await _tenant()
+    account_id = await connect_whatsapp(tenant_id)
+    await _change(tenant_id, "send_block_code = '131031', send_block_at = now()")
+    account = await _account(tenant_id)
+    event = WabaEvent(
+        account.waba_id, "delivered", "messages", "delivered", {}, str(int(time.time()) + after)
+    )
+    await whatsapp_meta._apply(account_id, tenant_id, event)
+    assert (await _account(tenant_id)).send_block_code == (None if cleared else "131031")
+
+
+async def test_the_hourly_walk_reads_a_blocked_number_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = await _tenant()
+    await connect_whatsapp(tenant_id)
+    await _change(tenant_id, "send_block_code = '131031', send_block_at = now()")
+
+    async def fine(**_: Any) -> graph.PhoneInfo:
+        return graph.PhoneInfo(None, None, None, None, None, health_read=True, block_code=None)
+
+    monkeypatch.setattr(graph, "phone_info", fine)
+    await whatsapp_meta._queue_missing(tenant_id)
+    assert await _state(tenant_id) == "ready"
+
+
+@pytest.mark.parametrize(
+    ("english", "reason"),
+    [
+        ("pending", "whatsapp_template_waiting"),
+        ("rejected", "whatsapp_template_refused"),
+        ("submit_failed", "whatsapp_template_unsent"),
+        ("deleted", "whatsapp_template_removed"),
+    ],
+)
+async def test_a_caller_left_out_because_of_english_is_told_about_english(
+    english: str, reason: str
+) -> None:
+    tenant_id = await _tenant()
+    await connect_whatsapp(tenant_id, templates={"en": english, "hi": "approved"})
+    async with tenant_session(tenant_id) as session:
+        ready = await cm.readiness(session, "save_number")
+    assert ready.state == "ready" and ready.english is not None
+    assert cm.choose(ready, call_language="hi-IN", agent_language=None) is not None
+    assert cm.choose(ready, call_language="en-IN", agent_language=None) is None
+    assert ready.refusal == reason
+
+
+class _Meta:
+    """Meta's template endpoint: `refuse` names are answered with that code."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, refuse: dict[str, int] | None = None):
+        self.asked: list[tuple[str, str]] = []
+        self.refuse = refuse or {}
+        monkeypatch.setattr(graph, "create_template", self)
+
+    async def __call__(self, **kw: Any) -> tuple[str, str]:
+        self.asked.append((kw["name"], kw["language"]))
+        if kw["name"] in self.refuse:
+            raise graph.GraphError("create_template", status=400, meta_code=self.refuse[kw["name"]])
+        return str(uuid.uuid4().int % 10**12), "PENDING"
+
+
+async def _rows(tenant_id: UUID, message: str) -> set[tuple[str, str, str]]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text("SELECT name, language, status FROM whatsapp_templates WHERE purpose = :p"),
+            {"p": message},
+        )
+        return {(str(r[0]), str(r[1]), str(r[2])) for r in rows}
+
+
+async def test_a_message_deleted_at_meta_comes_back_only_when_the_owner_asks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Meta keeps a deleted template's name for 30 days, so it goes back under another."""
+    tenant_id = await _tenant()
+    account_id = await connect_whatsapp(tenant_id, templates={"en": "deleted", "hi": "approved"})
+    meta = _Meta(monkeypatch)
+    async with tenant_session(tenant_id) as session:
+        await templates.seed_standard(
+            session, tenant_id=tenant_id, account_id=account_id, waba_id="1", token="t"
+        )
+        assert not await templates.standard_missing(
+            session, tenant_id=tenant_id, account_id=account_id
+        )
+    assert not [a for a in meta.asked if a[0].startswith(("whyb_missed_call", "whyb_save_our"))]
+
+    async with tenant_session(tenant_id) as session:
+        await cm.send_again(session, "missed_call", tenant_id=tenant_id)
+        assert not await templates.standard_missing(
+            session, tenant_id=tenant_id, account_id=account_id
+        ), "the new name is the same message, not a missing one"
+    assert meta.asked[-1] == ("whyb_missed_call_2", "en")
+    assert await _rows(tenant_id, "missed_call") == {
+        ("whyb_missed_call_2", "en", "pending"),
+        ("whyb_missed_call", "hi", "approved"),
+    }
+    async with tenant_session(tenant_id) as session:
+        with pytest.raises(ProblemError) as refused:
+            await cm.send_again(session, "missed_call", tenant_id=tenant_id)
+    assert refused.value.code == "whatsapp_message_not_missing"
+
+
+async def test_a_name_meta_still_refuses_is_tried_once_under_another(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = await _tenant()
+    await connect_whatsapp(tenant_id, templates={"en": "submit_failed"})
+    meta = _Meta(monkeypatch, {"whyb_missed_call": 100})
+    async with tenant_session(tenant_id) as session:
+        await cm.send_again(session, "missed_call", tenant_id=tenant_id)
+    assert meta.asked == [("whyb_missed_call", "en"), ("whyb_missed_call_2", "en")]
+    assert await _state(tenant_id) == "waiting"
+
+
+async def test_a_client_may_write_a_deleted_message_again() -> None:
+    tenant_id = await _tenant()
+    account_id = await connect_whatsapp(tenant_id, templates={"en": "deleted"})
+
+    async def insert(**more: Any) -> UUID | None:
+        async with tenant_session(tenant_id) as session:
+            return await templates.insert_template(
+                session,
+                tenant_id=tenant_id,
+                account_id=account_id,
+                name="whyb_missed_call",
+                language="en",
+                category="UTILITY",
+                body="New words.",
+                variables=[],
+                origin="client",
+                purpose=None,
+                **more,
+            )
+
+    assert await insert(revive_deleted=False) is None
+    assert await insert() is not None
+
+
+async def test_a_failure_reported_before_the_send_was_recorded_is_looked_for_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    alarms: list[str] = []
+    monkeypatch.setattr(whatsapp_meta, "alert", lambda _s, code, **_k: alarms.append(code))
+    tenant_id = await _tenant()
+    account_id = await connect_whatsapp(tenant_id)
+    ref = message_ref("wamid.early")
+    payload = {
+        "event": {
+            "waba_id": (await _account(tenant_id)).waba_id,
+            "kind": "send_failed",
+            "change": "messages",
+            "code": "131026",
+            "detail": {"message_ref": ref},
+            "at": str(int(time.time())),
+        }
+    }
+    with pytest.raises(Retry) as again:
+        await whatsapp_meta.ingest_whatsapp_event({"job_try": 1}, payload)
+    assert again.value.defer_score is not None and again.value.defer_score < 10_000
+    assert alarms == [], "nothing is alarmed until it is settled"
+    await _save_row(tenant_id, account_id, "sent", None, ref)
+    assert (
+        await whatsapp_meta.ingest_whatsapp_event({"job_try": 2}, payload)
+        == "send_failure_recorded"
+    )
+    async with tenant_session(tenant_id) as session:
+        status = (
+            await session.execute(text("SELECT status FROM save_number_messages"))
+        ).scalar_one()
+    assert status == "not_delivered"
+    payload["event"]["detail"] = {"message_ref": message_ref("wamid.nobody")}
+    assert (
+        await whatsapp_meta.ingest_whatsapp_event({"job_try": WORKER_MAX_TRIES}, payload)
+        == "send_failure_recorded"
+    ), "an unmatched report is closed, not retried for ever"
+
+
+async def test_the_console_row_of_the_removed_price_is_skipped_without_an_alarm(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.core import platform_config
+
+    alarms: list[Any] = []
+    monkeypatch.setattr(platform_config, "alert", lambda *a, **_k: alarms.append(a))
+    rows = {"whatsapp_message_inr": "0.12", "whatsapp_enabled": True}
+    assert platform_config._resolve(rows, {}) == {"whatsapp_enabled": True}
+    assert alarms == []
