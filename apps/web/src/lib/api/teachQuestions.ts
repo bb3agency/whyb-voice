@@ -82,17 +82,16 @@ export function refreshAfterSettle(client: QueryClient, slug: string): void {
   for (const family of AFTER_SETTLE) void client.invalidateQueries({ queryKey: [family, slug] });
 }
 
-/** Take `key` out of every cached list at once; the snapshot puts it back on failure. */
+/** Take a settled `key` out of every cached list, ahead of the refetch. */
 function dropQuestion(client: QueryClient, slug: string, key: string) {
-  const snapshot = client.getQueriesData<TeachQuestions>({ queryKey: ["teach-questions", slug] });
-  for (const [queryKey, list] of snapshot) {
+  const cached = client.getQueriesData<TeachQuestions>({ queryKey: ["teach-questions", slug] });
+  for (const [queryKey, list] of cached) {
     if (!list) continue;
     const items = list.items.filter((item) => item.key !== key);
     if (items.length !== list.items.length) {
       client.setQueryData<TeachQuestions>(queryKey, { items, open_count: items.length });
     }
   }
-  return snapshot;
 }
 
 function useSettle<V extends { key: string }>(
@@ -103,12 +102,11 @@ function useSettle<V extends { key: string }>(
   return useMutation({
     mutationKey: ["teach-question-settle", session.orgSlug],
     mutationFn: send,
-    onMutate: async (vars: V) => {
+    // Only once saved: the row holds what was typed and the reason it was refused, and taking
+    // it out while the answer was still on its way threw both away.
+    onSuccess: async (_settled, vars: V) => {
       await client.cancelQueries({ queryKey: ["teach-questions", session.orgSlug] });
-      return { snapshot: dropQuestion(client, session.orgSlug, vars.key) };
-    },
-    onError: (_error, _vars, context) => {
-      context?.snapshot.forEach(([queryKey, list]) => client.setQueryData(queryKey, list));
+      dropQuestion(client, session.orgSlug, vars.key);
     },
     onSettled: () => refreshAfterSettle(client, session.orgSlug),
   });

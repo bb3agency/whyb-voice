@@ -56,7 +56,7 @@ export function AnswersBeforeStart({ slug }: { slug: string }) {
       </ul>
       {total > shown.length ? (
         <p className="pt-3">
-          <Link href={href(knowledgeQuestionsHref(slug))} className={TEXT_ACTION_SM}>
+          <Link href={href(knowledgeQuestionsHref(slug))} className={`${TEXT_ACTION_SM} -ml-2`}>
             See all {total} questions
           </Link>
         </p>

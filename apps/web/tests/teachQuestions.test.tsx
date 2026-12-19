@@ -8,7 +8,7 @@ import type { Me } from "@/lib/api/client";
 import type { TeachQuestion } from "@/lib/api/teachQuestions";
 
 import { expectNoA11yViolations } from "./a11y";
-import { problem, renderClientPage, type Routes } from "./harness";
+import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
 
 /**
  * Questions to answer (D-893). Each test names the failure it guards against: a draft
@@ -281,13 +281,22 @@ describe("what callers will ask, before a script is live", () => {
     expect(screen.getByText(/You can start without them/)).toBeTruthy();
     const rest = screen.getByRole("link", { name: "See all 6 questions" });
     expect(rest.getAttribute("href")).toContain("tab=questions");
-    await expectNoA11yViolations(container);
+    await expectNoA11yViolations(container, "What callers will ask");
   });
 
   it("shows no card when only set-up is open", async () => {
     const { calls } = await renderBefore([setup]);
     await waitFor(() => expect(calls.some((c) => c.path.startsWith("/v1/teach/questions"))).toBe(true));
     expect(screen.queryByText("What callers will ask")).toBeNull();
+  });
+
+  it("keeps the row and what was typed until the answer is saved", async () => {
+    await renderBefore([likely], { "POST /v1/teach/questions/t_app_fee/answer": stillLoading() });
+    fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "It is free." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save answer" }));
+    await waitFor(() => expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true));
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("It is free.");
   });
 
   it("says why an answer that only promises one is not kept, and keeps the words", async () => {
