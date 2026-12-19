@@ -44,16 +44,20 @@ function SourceIcon({ kind }: { kind: CallSource["kind"] }) {
  */
 export function CallSourceLabel({ source, href }: { source: CallSource; href?: string }) {
   const said = `${SOURCE_WORD[source.kind]}: ${source.name}`;
+  // The icon sits on the name's first line: centred, it floats halfway down a wrapped name.
+  // Two lines at most, so a long name never sets the row's height; the tooltip says it whole.
   const body = (
-    <>
-      <SourceIcon kind={source.kind} />
+    <span className="inline-flex min-w-0 max-w-full items-start gap-1">
+      <span className="flex h-[1lh] shrink-0 items-center">
+        <SourceIcon kind={source.kind} />
+      </span>
       <span className="sr-only">{SOURCE_WORD[source.kind]}:</span>{" "}
-      <span className="min-w-0 break-words text-left">{source.name}</span>
-    </>
+      <span className="line-clamp-2 min-w-0 text-left [overflow-wrap:anywhere]">{source.name}</span>
+    </span>
   );
   if (!href) {
     return (
-      <span title={said} className="inline-flex min-w-0 max-w-full items-center gap-1 text-meta text-ink-muted">
+      <span title={said} className="inline-flex min-w-0 max-w-full items-center text-meta text-ink-muted">
         {body}
       </span>
     );
@@ -63,7 +67,7 @@ export function CallSourceLabel({ source, href }: { source: CallSource; href?: s
     <Link
       href={href}
       title={said}
-      className="relative z-raised inline-flex min-w-0 max-w-full items-center gap-1 rounded-sm text-meta text-ink-muted hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+      className="relative z-raised inline-flex min-w-0 max-w-full items-center rounded-sm text-meta text-ink-muted hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
     >
       {body}
     </Link>

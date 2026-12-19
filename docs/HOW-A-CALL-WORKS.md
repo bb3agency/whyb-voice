@@ -1,0 +1,84 @@
+# How a call works, in plain words
+
+The founder's walk-through (Umesh asked for it on 19 Dec 2026). Give it in these words when he asks
+again. The technical account is `docs/VOICE-WORKER.md` and `docs/FLOWS.md`; where they disagree with this page, they win and this page
+is corrected. Numbers marked "setting" can be changed in the admin console.
+
+## Who does what
+
+| In the story | In reality |
+|---|---|
+| The office with all the files | Our server: scripts, knowledge, contacts, recordings |
+| The phone exchange | Plivo, which owns the phone line |
+| A worker who comes in only when there is a call | A Pipecat copy |
+| The worker's ears, brain and voice | Sarvam hears, Gemini thinks, Cartesia (Studio) or Sarvam (Clear) speaks |
+
+One copy handles one call. It keeps nothing: everything is stored on our server.
+
+## When you click Go live
+
+Nothing starts and nothing is charged by the minute. The agent is made ready:
+
+1. The script is checked.
+2. Her full instructions are written: script, business details, known facts and rules.
+3. The phone number is connected to her.
+4. Her first line is recorded ahead, so she starts quickly. Skipped when it holds a caller's name.
+
+## When someone calls your number
+
+1. Plivo gets the call and asks our server who should answer.
+2. Our server names the agent and tells Plivo to connect the call to Pipecat.
+3. Pipecat wakes a copy. From rest this took 8.6 seconds in the one test made on production
+   (19 Dec 2026); if one is awake there is almost no wait. The caller hears silence meanwhile.
+4. The copy asks our server for the agent's instructions, her voice and what we know of the caller.
+5. She says her first line.
+
+## Each time the caller speaks
+
+Sarvam turns speech into text, Gemini decides the reply, the voice says it. About 1.5 seconds is
+expected (estimate; no real call had been made when this was written). What is not in her instructions she searches for in our knowledge base, and
+says a waiting line if that takes long.
+
+## When the call ends
+
+The copy sends the recording and what was said, then stays awake about 5 minutes for another call.
+Our server writes the summary, saves the lead's details and charges the minutes.
+
+## When a campaign starts
+
+Start does not ring everybody. It marks the campaign running; a dialler looks at it every 30 seconds.
+
+1. **At Start**, the whole campaign is checked once (script, agent, credit, number, people who may be
+   called) and everything to fix is shown in one list.
+2. **Every 30 seconds** it works out how many calls it can make. Calls at once are limited (setting, 10
+   on Plivo) and about a third are kept free for people calling in, so about 7 at a time
+   across all clients. It marks the next people, so nobody is rung twice.
+3. **Before each call** that person is checked again: do-not-call list, 9 am to 9 pm and the business's own hours, credit.
+4. **The call:** a copy is woken first if none is free, Plivo rings, a mailbox is told from a person (a
+   mailbox is hung up on), then her first line with the name filled in.
+5. **Afterwards:** busy or no answer is tried again after 30 minutes, then 2 hours, at another time of day, 3
+   tries in all unless changed. "Don't call me again" puts them on the do-not-call list at once.
+
+Started at 10 pm, nothing rings until morning. Paused, no new call starts and talks already on finish.
+
+## When something fails during a call
+
+| What breaks | What the caller hears |
+|---|---|
+| Gemini is slow | Usually nothing: it is asked again after 1.2 seconds (setting) |
+| Gemini gives no answer | "Could you say that again?" Twice in a row: an apology and the end |
+| Cartesia's voice fails | The agent goes on in a Sarvam voice, and an alarm is raised |
+| Sarvam's hearing drops for a moment | Nothing: it reconnects and catches up |
+| Sarvam cannot hear at all | An apology and the end |
+| A booking or a search fails | The agent says it did not work; she is told never to claim it did |
+| The line or the copy dies | About 5 seconds of quiet (longer while a copy starts), then the same call goes on with a "sorry". Up to 2 times (setting), then the business's backup phone, else one sentence and the end |
+| Our server is down | The call goes on without searches and bookings; its report is tried for about 5 minutes |
+| The caller hangs up | A normal end |
+
+Afterwards: if our side failed before the agent spoke, the client is not charged; once she has spoken,
+the minutes are charged. The operator's call page says why under "How it ended". A copy that died without
+reporting has its call closed after about 15 minutes with what we had.
+
+**Campaign calls we cut short.** When this was written such a person counted as reached and was not rung again.
+The founder approved a "Call again" button on 19 Dec 2026 (never an automatic redial): branch
+`feat/call-again`. Change this paragraph when it is live.
