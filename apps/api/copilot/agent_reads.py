@@ -42,6 +42,7 @@ from whyb_shared.call_script import (
 
 from apps.api.actions import credentials as action_credentials
 from apps.api.actions import service as actions_service
+from apps.api.actions import setups as action_setups
 from apps.api.actions.calendar import calendar_configured
 from apps.api.agents import (
     call_handling,
@@ -584,13 +585,32 @@ async def _actions_part(session: AsyncSession, agent_id: UUID) -> list[str]:
     tools = await actions_service.list_tools(session, agent_id=agent_id)
     connections = await action_credentials.list_credentials(session)
     lines = [f"In-call actions are switched {_on(enabled)} for this agent."]
-    lines.extend(
-        f"- {t.name} ({t.kind}, {t.trigger}, {_on(t.enabled)}): {t.description[:200]} "
-        f"[action_id {t.id}]"
-        for t in tools
-    )
+    uses = await action_setups.live_uses(session)
+    for t in tools:
+        others = [
+            u.agent_name
+            for u in (uses.get(t.setup_id, []) if t.setup_id is not None else [])
+            if u.agent_id != agent_id
+        ]
+        shared = (
+            f", {'set differently from' if t.own_settings else 'same as'} {', '.join(others)}"
+            if others
+            else ""
+        )
+        lines.append(
+            f"- {t.name} ({t.kind}, {t.trigger}, {_on(t.enabled)}{shared}): "
+            f"{t.description[:200]} [action_id {t.id}]"
+        )
     if not tools:
         lines.append("It has no actions yet.")
+    held = {t.setup_id for t in tools}
+    lines.extend(
+        f"- ready to switch on: {s.name} ({s.kind}), used by "
+        f"{', '.join(u.agent_name for u in uses.get(s.id, [])) or 'no agent'}: "
+        f"{s.description[:200]} [action_id {s.id}]"
+        for s in await action_setups.list_setups(session)
+        if s.id not in held and action_setups.offerable(s.kind, s.trigger, s.config)
+    )
     lines.append(
         "Connections made (`connection_id`): "
         + ("; ".join(f"{c.label} ({c.kind}) [{c.id}]" for c in connections) or "none")

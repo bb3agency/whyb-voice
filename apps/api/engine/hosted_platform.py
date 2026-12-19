@@ -46,8 +46,10 @@ class HostedAgentLimits:
     recalls_our_calls: bool = False
     #: How many of a client's own during-call actions one agent may carry. Bolna and our own
     #: loop publish no limit; this is ours, because every tool is read on every turn and a
-    #: model picks worse from a long list.
-    client_actions_max: int = 12
+    #: model picks worse from a long list. The stop, not the advice: the owner is warned from
+    #: `Settings.agent_actions_warn_above` (D-1155), which must be reachable below it. 30 is
+    #: where Anthropic's tool guidance (read 19 Dec 2026) says accuracy starts to fall.
+    client_actions_max: int = 30
     #: Is the business's knowledge answered from OUR store, through a tool of ours
     #: (`reliability/engine_actions.KNOWLEDGE`), because the engine keeps none?
     knowledge_is_ours: bool = False

@@ -696,6 +696,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/action-setups/{setup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a set-up no agent uses */
+        delete: operations["delete_setup_v1_action_setups__setup_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/action-setups/{setup_id}/every-agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Make a set-up one for every agent, new ones too, or stop */
+        put: operations["set_every_agent_v1_action_setups__setup_id__every_agent_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/announcements": {
         parameters: {
             query?: never;
@@ -4406,6 +4440,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents/{agent_id}/actions/use/{setup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let an agent use an action already set up for the business (off in view-as) */
+        post: operations["use_setup_v1_agents__agent_id__actions_use__setup_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agents/{agent_id}/actions/{tool_id}": {
         parameters: {
             query?: never;
@@ -4414,7 +4465,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Edit an in-call action */
+        /** Edit an in-call action, for this agent or for every agent that uses it */
         put: operations["update_action_v1_agents__agent_id__actions__tool_id__put"];
         post?: never;
         /** Remove an in-call action */
@@ -4435,6 +4486,23 @@ export interface paths {
         /** Switch one action on or off — live calls follow at once */
         put: operations["set_action_enabled_v1_agents__agent_id__actions__tool_id__enabled_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{agent_id}/actions/{tool_id}/join/{setup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep one set-up where two are exactly the same */
+        post: operations["join_setups_v1_agents__agent_id__actions__tool_id__join__setup_id__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4478,6 +4546,23 @@ export interface paths {
          *     send the business's key to an address nobody at the business approved.
          */
         post: operations["test_action_v1_agents__agent_id__actions__tool_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{agent_id}/actions/{tool_id}/use-shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Drop the settings this agent keeps for itself and use the shared ones */
+        post: operations["use_shared_settings_v1_agents__agent_id__actions__tool_id__use_shared_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12463,6 +12548,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integrations/credentials/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which agents use each connected account */
+        get: operations["credentials_usage_v1_integrations_credentials_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/integrations/credentials/{credential_id}": {
         parameters: {
             query?: never;
@@ -18005,8 +18107,12 @@ export interface components {
             api_actions_enabled: boolean;
             /** Calendar Available */
             calendar_available: boolean;
+            /** Ready */
+            ready: components["schemas"]["SetupOut"][];
             /** Tools */
             tools: components["schemas"]["ToolOut"][];
+            /** Warn Above */
+            warn_above: number;
         };
         /**
          * ActivityEntryOut
@@ -19237,6 +19343,16 @@ export interface components {
             max_score: number;
             /** Score */
             score: number;
+        };
+        /** AgentRef */
+        AgentRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** AgentReplyTimes */
         AgentReplyTimes: {
@@ -26381,6 +26497,23 @@ export interface components {
             reconnect: boolean;
         };
         /**
+         * CredentialUsageOut
+         * @description What stops if one connected account stops.
+         */
+        CredentialUsageOut: {
+            /** Actions */
+            actions: string[];
+            /** Agents */
+            agents: components["schemas"]["AgentRef"][];
+            /**
+             * Credential Id
+             * Format: uuid
+             */
+            credential_id: string;
+            /** Sheets */
+            sheets: number;
+        };
+        /**
          * CreditLotOut
          * @description ONE LOT, as the admin wallet screen reads it (D-547).
          *
@@ -28305,6 +28438,20 @@ export interface components {
             recordings_within_trai_floor: number | null;
             /** Transcript Turns Erased */
             transcript_turns_erased: number;
+        };
+        /**
+         * EveryAgentOut
+         * @description What making a set-up one for every agent did, by agent name.
+         */
+        EveryAgentOut: {
+            /** Every Agent */
+            every_agent: boolean;
+            /** Has Own */
+            has_own: string[];
+            /** Left */
+            left: string[];
+            /** Switched On */
+            switched_on: number;
         };
         /**
          * ExampleLimitsOut
@@ -41159,6 +41306,39 @@ export interface components {
             /** Tag */
             tag: string;
         };
+        /**
+         * SetupOut
+         * @description A set-up of the business this agent does not use.
+         */
+        SetupOut: {
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Credential Id */
+            credential_id: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            }[];
+            /** Provider */
+            provider: string | null;
+            /** Trigger */
+            trigger: string;
+            /** Used By */
+            used_by: components["schemas"]["AgentRef"][];
+        };
         /** SetupProbeOut */
         SetupProbeOut: {
             /** Label */
@@ -44436,7 +44616,42 @@ export interface components {
             /** Told */
             told: string | null;
         };
-        /** ToolIn */
+        /** ToolEditIn */
+        ToolEditIn: {
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Credential Id */
+            credential_id?: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "custom_api" | "whatsapp" | "calendar" | "sheets" | "payment_link" | "crm" | "caller_lookup";
+            /** Name */
+            name: string;
+            /** Params */
+            params?: components["schemas"]["ParamIn"][];
+            /** Pre Call Message */
+            pre_call_message?: string | null;
+            /** Provider */
+            provider?: string | null;
+            /** Scope */
+            scope?: ("this_agent" | "all_agents") | null;
+            /**
+             * Trigger
+             * @default during_call
+             * @enum {string}
+             */
+            trigger: "during_call" | "after_call";
+        };
+        /**
+         * ToolIn
+         * @description A new action.
+         */
         ToolIn: {
             /** Config */
             config: {
@@ -44483,6 +44698,8 @@ export interface components {
             description: string;
             /** Enabled */
             enabled: boolean;
+            /** Every Agent */
+            every_agent: boolean;
             /**
              * Id
              * Format: uuid
@@ -44490,8 +44707,12 @@ export interface components {
             id: string;
             /** Kind */
             kind: string;
+            /** May Be Every Agent */
+            may_be_every_agent: boolean;
             /** Name */
             name: string;
+            /** Own Settings */
+            own_settings: string[];
             /** Params */
             params: {
                 [key: string]: unknown;
@@ -44500,8 +44721,16 @@ export interface components {
             pre_call_message: string | null;
             /** Provider */
             provider: string | null;
+            /** Setup Id */
+            setup_id: string | null;
+            /** Shared With */
+            shared_with: components["schemas"]["AgentRef"][];
+            /** Stopped */
+            stopped: string | null;
             /** Trigger */
             trigger: string;
+            /** Twins */
+            twins: components["schemas"]["TwinOut"][];
         };
         /** ToolQuality */
         ToolQuality: {
@@ -44512,6 +44741,66 @@ export interface components {
             is_action: boolean;
             /** Tool */
             tool: string;
+        };
+        /**
+         * ToolSavedOut
+         * @description The action after a save, and what the save did to the other agents that use it.
+         */
+        ToolSavedOut: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Changed Agents */
+            changed_agents: number;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Credential Id */
+            credential_id: string | null;
+            /** Description */
+            description: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Every Agent */
+            every_agent: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kept */
+            kept: string[];
+            /** Kind */
+            kind: string;
+            /** May Be Every Agent */
+            may_be_every_agent: boolean;
+            /** Name */
+            name: string;
+            /** Own Settings */
+            own_settings: string[];
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            }[];
+            /** Pre Call Message */
+            pre_call_message: string | null;
+            /** Provider */
+            provider: string | null;
+            /** Setup Id */
+            setup_id: string | null;
+            /** Shared With */
+            shared_with: components["schemas"]["AgentRef"][];
+            /** Stopped */
+            stopped: string | null;
+            /** Switched Off */
+            switched_off: string[];
+            /** Trigger */
+            trigger: string;
+            /** Twins */
+            twins: components["schemas"]["TwinOut"][];
         };
         /**
          * TopUpAttemptOut
@@ -45343,6 +45632,19 @@ export interface components {
             voice_ms: number | null;
             /** Wait Before Decision Ms */
             wait_before_decision_ms: number | null;
+        };
+        /**
+         * TwinOut
+         * @description Another set-up of the business that is exactly the same as this agent's.
+         */
+        TwinOut: {
+            /** Agents */
+            agents: components["schemas"]["AgentRef"][];
+            /**
+             * Setup Id
+             * Format: uuid
+             */
+            setup_id: string;
         };
         /**
          * UnattributedSpendOut
@@ -48775,6 +49077,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResendHookAckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    delete_setup_v1_action_setups__setup_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_every_agent_v1_action_setups__setup_id__every_agent_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EveryAgentOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -55729,6 +56095,38 @@ export interface operations {
             };
         };
     };
+    use_setup_v1_agents__agent_id__actions_use__setup_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+                setup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     update_action_v1_agents__agent_id__actions__tool_id__put: {
         parameters: {
             query?: never;
@@ -55741,7 +56139,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ToolIn"];
+                "application/json": components["schemas"]["ToolEditIn"];
             };
         };
         responses: {
@@ -55751,7 +56149,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ToolOut"];
+                    "application/json": components["schemas"]["ToolSavedOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -55831,6 +56229,39 @@ export interface operations {
             };
         };
     };
+    join_setups_v1_agents__agent_id__actions__tool_id__join__setup_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+                tool_id: string;
+                setup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     action_log_v1_agents__agent_id__actions__tool_id__log_get: {
         parameters: {
             query?: {
@@ -55888,6 +56319,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestActionOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    use_shared_settings_v1_agents__agent_id__actions__tool_id__use_shared_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+                tool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -70674,6 +71137,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CredentialOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    credentials_usage_v1_integrations_credentials_usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialUsageOut"][];
                 };
             };
             /** @description RFC-9457 problem+json */

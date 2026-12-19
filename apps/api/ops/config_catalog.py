@@ -2362,6 +2362,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "WhatsApp number for alarm pages, with +91.",
         details="Empty sends pages by email only.",
     ),
+    "agent_actions_warn_above": _m(
+        "voice-engine",
+        "call-settings",
+        "Actions on one agent before a warning",
+        "Above this many, the agent's page says it has many actions.",
+        details="An agent with a long list picks the wrong action more often. Nothing is "
+        "switched off.",
+    ),
     "call_mistake_fix_max_attempts": _m(
         "healer",
         "script-fixes",
@@ -2993,6 +3001,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "api_daily_calls_paid": ControlHint(unit="calls a day"),
     "trial_studio_minutes": ControlHint(unit="minutes"),
     "callback_offer_round_minutes": ControlHint(unit="minutes", help="1 to 60."),
+    "agent_actions_warn_above": ControlHint(unit="actions", help="3 to 30."),
     "call_mistake_fix_max_attempts": ControlHint(unit="fixes"),
     "call_mistake_fix_wait_minutes": ControlHint(unit="minutes"),
     "call_mistake_fix_max_waits": ControlHint(unit="looks"),

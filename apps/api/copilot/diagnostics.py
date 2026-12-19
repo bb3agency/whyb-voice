@@ -1000,7 +1000,7 @@ async def diagnose_delivery(
             "actions",
             label,
             _clean(broken.items[0].title),
-            *[f"action_id {item.id}" for item in broken.items],
+            *[f"{_clean(item.title)}: {_clean(item.detail)}" for item in broken.items],
             fix=screen_fix("Reconnect", "Integrations"),
         )
 

@@ -444,6 +444,10 @@ async def create_agent(
             await make_new_lead_caller(
                 session, tenant_id=tenant_id, agent_id=agent_id, user_id=created_by
             )
+    # Deferred: the actions service reaches the agents package through what an agent notes.
+    from apps.api.actions.setups import give_to_new_agent
+
+    await give_to_new_agent(session, agent_id=agent_id)
     # The client's first agent is when Pip writes the company training, in the background
     # (D-1034); here, so every way an agent is made (first run, the console, Pip, admin)
     # queues it.

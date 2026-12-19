@@ -101,6 +101,8 @@ TENANT_TABLES = [
     # tool definitions. Both carry tenant_id and get the FORCEd tenant_isolation policy.
     "integration_credentials",
     "action_tools",
+    # D-1155: an action as the business set it up, which its agents use (migration d1b7e4a9c263).
+    "action_setups",
     # D-700: the per-action run log (migration f8b3d6a2c917).
     "action_invocations",
     "campaigns",

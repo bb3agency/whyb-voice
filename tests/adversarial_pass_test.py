@@ -259,6 +259,15 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
                 {},
             ),
             (
+                # An action as the business set it up (D-1155), for `{setup_id}`.
+                "setup_id",
+                "action_setups",
+                "(id, tenant_id, kind, name, description, config, params) "
+                "VALUES (:i, :t, 'custom_api', 'adversarial_setup', 'Adversarial', "
+                "CAST('{}' AS jsonb), CAST('[]' AS jsonb))",
+                {},
+            ),
+            (
                 # A saved, envelope-encrypted integration credential. `{credential_id}`
                 # names one; the sealed columns are empty bytea here because this test
                 # never decrypts it — it only proves the neighbour's id is 404 (hard rule 1).
@@ -1188,6 +1197,13 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ),
     ("PUT", "/v1/agents/{agent_id}/actions/{tool_id}/enabled", {"enabled": False}, {}),
     ("DELETE", "/v1/agents/{agent_id}/actions/{tool_id}", {}, {}),
+    # D-1155: one set-up for many agents. `{setup_id}` is read FOR UPDATE under RLS, so a
+    # neighbour's is absent (404).
+    ("POST", "/v1/agents/{agent_id}/actions/use/{setup_id}", {}, {}),
+    ("POST", "/v1/agents/{agent_id}/actions/{tool_id}/use-shared", {}, {}),
+    ("POST", "/v1/agents/{agent_id}/actions/{tool_id}/join/{setup_id}", {}, {}),
+    ("PUT", "/v1/action-setups/{setup_id}/every-agent", {"enabled": False}, {}),
+    ("DELETE", "/v1/action-setups/{setup_id}", {}, {}),
     ("POST", "/v1/agents/{agent_id}/actions/{tool_id}/test", {}, {}),
     # Saved integration credentials. RLS makes a neighbour's row invisible to the UPDATE /
     # DELETE, so both answer 404 (`credentials.rotate_credential` / `delete_credential`).

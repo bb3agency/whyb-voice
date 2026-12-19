@@ -1428,7 +1428,25 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     # are declared too.
     "GET /v1/agents/{agent_id}/actions": BoundedByConstruction(
         by="`tools` is bounded by `actions.service.MAX_TOOLS_PER_AGENT` (100, enforced at "
-        "create) and each `ToolOut.params` by `MAX_TOOL_PARAMS` (50, request-model max_length)."
+        "create), `ready` and each tool's `twins` by `MAX_SETUPS_PER_TENANT` (200, enforced at "
+        "create), `params` by `MAX_TOOL_PARAMS` (50, request-model max_length), and the agents "
+        "named by the account's own agents."
+    ),
+    "POST /v1/agents/{agent_id}/actions/use/{setup_id}": BoundedByConstruction(
+        by="one tool's `ToolOut`, the same bounds as `GET /v1/agents/{agent_id}/actions`."
+    ),
+    "POST /v1/agents/{agent_id}/actions/{tool_id}/use-shared": BoundedByConstruction(
+        by="one tool's `ToolOut`, the same bounds as `GET /v1/agents/{agent_id}/actions`."
+    ),
+    "POST /v1/agents/{agent_id}/actions/{tool_id}/join/{setup_id}": BoundedByConstruction(
+        by="one tool's `ToolOut`, the same bounds as `GET /v1/agents/{agent_id}/actions`."
+    ),
+    "PUT /v1/action-setups/{setup_id}/every-agent": BoundedByConstruction(
+        by="agent names, at most one per agent of the account."
+    ),
+    "GET /v1/integrations/credentials/usage": BoundedByConstruction(
+        by="one row per saved credential (`MAX_CREDENTIALS_PER_TENANT`, 100), naming the "
+        "account's agents and their actions (`MAX_TOOLS_PER_AGENT` each)."
     ),
     "PUT /v1/agents/{agent_id}/actions/enabled": BoundedByConstruction(
         by="the same `ActionsSettingsOut`, read back after the write — `MAX_TOOLS_PER_AGENT` "

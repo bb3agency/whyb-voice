@@ -677,22 +677,30 @@ async def _connection(session: AsyncSession, connection_id: UUID) -> Any:
 async def _plan_disconnect(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
-    from apps.api.actions import service as actions_service
+    from apps.api.actions import setups
 
     del actor
     parsed = parse_args(_ConnectionArgs, args)
     found = await _connection(session, parsed.connection_id)
-    agents = await actions_service.agents_using_credential(
-        session, credential_id=parsed.connection_id
+    used = next(
+        (
+            u
+            for u in await setups.credential_usage(session)
+            if u.credential_id == parsed.connection_id
+        ),
+        None,
+    )
+    stops = (
+        "No agent uses it."
+        if used is None or not used.agents
+        else f"It stops on {', '.join(name for _, name in used.agents)}; callers are told it "
+        "cannot help right now."
     )
     label = strip_invisible(str(found.label))
     return Plan(
         object_id=str(parsed.connection_id),
         title="Disconnect an account",
-        summary=(
-            f"“{label}” is disconnected. In-call actions that use it stop on "
-            f"{len(agents)} agent(s); callers are told it cannot help right now."
-        ),
+        summary=f"“{label}” is disconnected. {stops}",
         current=f"{label} ({found.kind}), connected",
         proposed="disconnected",
         cost=None,

@@ -87,6 +87,8 @@ _RESERVED_SQUASHED: frozenset[str] = frozenset(n.replace("_", "") for n in RESER
 # materialise. `MAX_TOOL_PARAMS` also bounds the request model in `actions/routes.py`.
 MAX_TOOLS_PER_AGENT = 100
 MAX_TOOL_PARAMS = 50
+#: Set-ups one business may keep (`action_setups`), which its agents' pages list.
+MAX_SETUPS_PER_TENANT = 200
 #: The voice platform takes up to 20 parameters on an action (create-action.md,
 #: `parameters.maxItems`); the agent-filled ones are what it declares.
 MAX_AGENT_FILLED_PARAMS = 20
@@ -167,6 +169,27 @@ class LoadedTool:
     credential_id: UUID | None
     config: dict[str, Any]
     params: list[dict[str, Any]]
+    #: The business's set-up it comes from, and the settings it keeps for itself
+    #: (`actions/setups.py`).
+    setup_id: UUID | None = None
+    own_settings: tuple[str, ...] = ()
+
+
+def normal_config(kind: str, config: Mapping[str, Any]) -> dict[str, Any]:
+    """A stored config with every setting of its kind present, for comparing two. One its
+    model no longer reads is compared as it stands."""
+    try:
+        return _CONFIG_MODELS[kind].model_validate(config).model_dump(mode="json")
+    except ValueError:
+        return dict(config)
+
+
+def normal_params(params: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The same for the parameter list."""
+    try:
+        return [ParamSpec.model_validate(p).model_dump() for p in params]
+    except ValueError:
+        return list(params)
 
 
 def _parse_config(kind: str, config: dict[str, Any]) -> ActionConfig:
@@ -580,7 +603,7 @@ async def get_agent_tool(
 
 _TOOL_COLUMNS = (
     "id, tenant_id, agent_id, kind, provider, name, description, pre_call_message, "
-    "trigger, enabled, credential_id, config, params"
+    "trigger, enabled, credential_id, config, params, setup_id, own_settings"
 )
 
 
@@ -599,6 +622,8 @@ def _loaded(r: Any) -> LoadedTool:
         credential_id=r[10],
         config=r[11] or {},
         params=list(r[12] or []),
+        setup_id=r[13],
+        own_settings=tuple(r[14] or ()),
     )
 
 
@@ -617,7 +642,10 @@ async def create_tool(
     params: list[dict[str, Any]],
     config: dict[str, Any],
     enabled: bool = True,
+    setup_id: UUID | None = None,
 ) -> LoadedTool:
+    """One action on one agent. `setup_id` is the business's set-up it uses; without one, a
+    new set-up with these values is made for it (D-1155)."""
     # Proved this tenant's before anything else (`_assert_credential_fits` says why).
     await assert_visible(session, "credential", credential_id)
     parsed_params, parsed_config = _validate(
@@ -659,8 +687,8 @@ async def create_tool(
         text(
             "INSERT INTO action_tools (id, tenant_id, agent_id, kind, provider, name, "
             "description, enabled, trigger, pre_call_message, credential_id, config, params, "
-            "created_at, updated_at) VALUES (:id, :tid, :aid, :kind, :prov, :name, :desc, "
-            ":en, :trig, :pcm, :cid, CAST(:config AS jsonb), CAST(:params AS jsonb), "
+            "created_at, updated_at) VALUES (:id, :tid, :aid, :kind, :prov, :name, "
+            ":desc, :en, :trig, :pcm, :cid, CAST(:config AS jsonb), CAST(:params AS jsonb), "
             "now(), now())"
         ),
         _write_params(
@@ -679,9 +707,42 @@ async def create_tool(
         )
         | {"en": enabled},
     )
+    if setup_id is None:
+        setup_id = await insert_setup(session, tool_id=tool_id, tenant_id=tenant_id)
+    await session.execute(
+        text("UPDATE action_tools SET setup_id = :setup WHERE id = :id"),
+        {"setup": setup_id, "id": tool_id},
+    )
     loaded = await get_tool(session, tool_id=tool_id)
     assert loaded is not None
     return loaded
+
+
+async def insert_setup(session: AsyncSession, *, tool_id: UUID, tenant_id: UUID) -> UUID:
+    """A set-up of the business's with the values this agent's action has."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:lock, 0))"),
+        {"lock": f"action-setups:{tenant_id}"},
+    )
+    held = (await session.execute(text("SELECT count(*) FROM action_setups"))).scalar_one()
+    if held >= MAX_SETUPS_PER_TENANT:
+        raise ProblemError.business_rule(
+            "action_setup_limit",
+            f"Your business may keep at most {MAX_SETUPS_PER_TENANT} set-ups.",
+            remediation="Delete one no agent uses, on any agent's Actions tab.",
+        )
+    setup_id = uuid7()
+    await session.execute(
+        text(
+            "INSERT INTO action_setups (id, tenant_id, kind, provider, name, description, "
+            "trigger, pre_call_message, credential_id, config, params, created_at, updated_at) "
+            "SELECT :setup, tenant_id, kind, provider, name, description, trigger, "
+            "pre_call_message, credential_id, config, params, now(), now() "
+            "FROM action_tools WHERE id = :tool"
+        ),
+        {"setup": setup_id, "tool": tool_id},
+    )
+    return setup_id
 
 
 async def update_tool(
@@ -697,7 +758,11 @@ async def update_tool(
     credential_id: UUID | None,
     params: list[dict[str, Any]],
     config: dict[str, Any],
+    vet_urls: bool = True,
 ) -> LoadedTool:
+    """Write one agent's row. `setups.edit` is the door: it also settles what the change
+    means for the set-up the row comes from. `vet_urls` is False only when it copies an
+    address it has just vetted on another row."""
     existing = await get_tool(session, tool_id=tool_id)
     if existing is None:
         raise ProblemError.not_found("Action")
@@ -717,7 +782,8 @@ async def update_tool(
     await _assert_credential_fits(
         session, kind=kind, provider=provider, credential_id=credential_id, config=parsed_config
     )
-    await _vet_urls(parsed_config)
+    if vet_urls:
+        await _vet_urls(parsed_config)
     await session.execute(
         text(
             "UPDATE action_tools SET kind = :kind, provider = :prov, name = :name, "
@@ -907,19 +973,21 @@ async def agents_using_credential(session: AsyncSession, *, credential_id: UUID)
     return [UUID(str(r[0])) for r in rows]
 
 
+# An agent's actions and the business's set-ups take a connection up alike, so the two never
+# differ by it.
 _RECONNECT_TOOLS: Final = (
-    "UPDATE action_tools t SET credential_id = :cid, updated_at = now() "
+    "UPDATE {table} t SET credential_id = :cid, updated_at = now() "
     "FROM unnest(CAST(:kinds AS text[]), CAST(:providers AS text[])) AS k(kind, provider) "
     "WHERE t.credential_id IS NULL AND t.kind = k.kind AND COALESCE(t.provider, '') = k.provider "
-    "RETURNING t.agent_id"
+    "RETURNING t.{returning}"
 )
 #: A payment link names its WhatsApp account inside its config, which no foreign key clears.
 _RECONNECT_PAYMENT_LINKS: Final = (
-    "UPDATE action_tools t SET config = jsonb_set(t.config, '{message,credential_id}', "
+    "UPDATE {table} t SET config = jsonb_set(t.config, '{{message,credential_id}}', "
     "to_jsonb(CAST(:cid_text AS text))), updated_at = now() "
     "WHERE t.kind = 'payment_link' AND t.config -> 'message' ->> 'provider' = :kind "
     "AND NOT EXISTS (SELECT 1 FROM integration_credentials c "
-    "WHERE c.id::text = t.config -> 'message' ->> 'credential_id') RETURNING t.agent_id"
+    "WHERE c.id::text = t.config -> 'message' ->> 'credential_id') RETURNING t.{returning}"
 )
 _RECONNECT_SHEETS: Final = (
     "UPDATE outbound_webhooks w SET secret_ref = :cid_text, updated_at = now() "
@@ -945,19 +1013,20 @@ async def reconnect_lost(session: AsyncSession, *, kind: str, credential_id: UUI
     advice. One that still has a connection, its own or another account's, is left alone."""
     needs = [key for key in _CREDENTIAL_REQUIRED if _CREDENTIAL_KIND[key] == kind]
     params = {"cid": credential_id, "cid_text": str(credential_id), "kind": kind}
+    needed = {
+        **params,
+        "kinds": [tool_kind for tool_kind, _ in needs],
+        "providers": [provider or "" for _, provider in needs],
+    }
     agents: set[UUID] = set()
-    if needs:
-        rows = await session.execute(
-            text(_RECONNECT_TOOLS),
-            {
-                **params,
-                "kinds": [tool_kind for tool_kind, _ in needs],
-                "providers": [provider or "" for _, provider in needs],
-            },
-        )
-        agents |= {UUID(str(r[0])) for r in rows}
-    rows = await session.execute(text(_RECONNECT_PAYMENT_LINKS), params)
-    agents |= {UUID(str(r[0])) for r in rows}
+    for table, returning in (("action_setups", "id"), ("action_tools", "agent_id")):
+        where = {"table": table, "returning": returning}
+        rows = await session.execute(text(_RECONNECT_TOOLS.format(**where)), needed)
+        touched = {UUID(str(r[0])) for r in rows}
+        rows = await session.execute(text(_RECONNECT_PAYMENT_LINKS.format(**where)), params)
+        touched |= {UUID(str(r[0])) for r in rows}
+        if table == "action_tools":
+            agents = touched
     sheets = (
         rowcount_of(await session.execute(text(_RECONNECT_SHEETS), params))
         if kind == "google_sheets"
@@ -967,6 +1036,7 @@ async def reconnect_lost(session: AsyncSession, *, kind: str, credential_id: UUI
 
 
 __all__ = [
+    "MAX_SETUPS_PER_TENANT",
     "RESERVED_ACTION_NAMES",
     "ActionConfig",
     "LoadedTool",
@@ -980,7 +1050,10 @@ __all__ = [
     "get_tool",
     "in_call_tool",
     "in_call_tools",
+    "insert_setup",
     "list_tools",
+    "normal_config",
+    "normal_params",
     "reconnect_lost",
     "set_actions_enabled",
     "set_enabled",

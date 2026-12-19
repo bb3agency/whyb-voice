@@ -168,6 +168,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "voice_calls": "calls",
     "extraction_schemas": "agents",
     "action_tools": "agents",
+    "action_setups": "agents",
     "action_invocations": "agents",
     "live_apply_runs": "agents",
     "agent_voice_moves": "agents",
