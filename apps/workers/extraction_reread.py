@@ -20,6 +20,11 @@ Each call gets at most `REREAD_MAX_ATTEMPTS`, at least `REREAD_SPACING` apart, u
 `call_extractions.reread_attempts` before the model is asked, so two runs cannot both spend
 one. A re-read that changes the call's outcome sends the client's CRM `call.updated`.
 
+A READING OUR OWN KEY WAS REFUSED FOR SPENDS NO ATTEMPT (`extraction.KEY_REFUSED`): nothing is
+wrong with the call, and the three tries were over an hour and a half after it while a key waits
+for a person. It is tried every `REREAD_SPACING` for `KEY_REFUSED_WINDOW`, at no cost while it is
+refused, and the alarm for it is the key's own (`core/provider_health.note_key_refused`).
+
 Ids and counts only in logs and alarms (hard rule 6).
 """
 
@@ -47,7 +52,12 @@ from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.db.session import tenant_session
 from apps.api.integrations import service as integrations
 from apps.workers.after_call_callbacks import number_to_ring
-from apps.workers.extraction import MODEL_FAILURE, ExtractionTruncatedError, model_answered
+from apps.workers.extraction import (
+    KEY_REFUSED,
+    MODEL_FAILURE,
+    ExtractionTruncatedError,
+    model_answered,
+)
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.pipeline import (
     PIPELINE_STALL_AFTER,
@@ -86,6 +96,10 @@ REREAD_SPACING: Final = timedelta(minutes=30)
 #: How long after a call ended it is still re-read (founder, 20 Oct 2026).
 REREAD_WINDOW: Final = timedelta(hours=24)
 
+#: The same for a call whose reading our key was refused for: a key that broke on a Friday evening
+#: may be seen to on Monday. Later than this a hot lead or a call back is no longer news.
+KEY_REFUSED_WINDOW: Final = timedelta(days=3)
+
 #: Re-reads one sweep queues, oldest call first: each is a paid model round trip, and a
 #: provider that has just failed hundreds of calls should not get them all at once.
 REREAD_PER_SWEEP: Final = 50
@@ -93,6 +107,12 @@ REREAD_PER_SWEEP: Final = 50
 #: Minutes past the hour the sweep runs: every 30 minutes, matching `REREAD_SPACING`, on
 #: minutes no other cron uses.
 REREAD_SWEEP_MINUTES: Final = frozenset({6, 36})
+
+#: How far back a call is still read again, by why its reading failed.
+_WINDOW_START: Final = (
+    "(CASE WHEN ce.errors ->> :model_failure = :key_refused "
+    "THEN CAST(:refused_window_start AS timestamptz) ELSE CAST(:window_start AS timestamptz) END)"
+)
 
 #: A completed call whose stored extraction is a provider failure. `ce.scrubbed_at` and the
 #: erasure columns leave out a call whose data was destroyed: there is nothing to re-read,
@@ -106,8 +126,12 @@ _FAILED_READ_SQL: Final = (
     "  AND c.erased_subject_ref IS NULL "
     "  AND NOT EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id) "
     "  AND COALESCE(c.ended_at, c.created_at) < :settled_before "
-    "  AND COALESCE(c.ended_at, c.created_at) > :window_start "
+    f"  AND COALESCE(c.ended_at, c.created_at) > {_WINDOW_START} "
 )
+
+#: A `call_extractions` row (alias `e`) that waits for our own key: the key's alarm is the one to
+#: act on, and "leads are late" beside it names the same thing again.
+WAITS_FOR_A_KEY_SQL: Final = f"(e.errors ->> '{MODEL_FAILURE}' = '{KEY_REFUSED}')"
 
 #: A `call_extractions` row (alias `e`) this sweep will not read again: its tries are spent
 #: or its contents were destroyed. `dispatcher._count_stalled` leaves such a provider
@@ -119,7 +143,7 @@ REREAD_FINISHED_SQL: Final = (
 )
 
 _DUE_SQL: Final = (
-    "SELECT ce.call_id, ce.reread_attempts "
+    "SELECT ce.call_id, ce.reread_attempts, ce.reread_at "
     + _FAILED_READ_SQL
     + "AND ce.reread_attempts < :max_attempts "
     "AND (ce.reread_at IS NULL OR ce.reread_at < :spaced_before) "
@@ -143,7 +167,7 @@ _CLAIM_SQL: Final = (
     "AND ce.scrubbed_at IS NULL "
     "AND c.erased_subject_ref IS NULL "
     "AND NOT EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id) "
-    "AND COALESCE(c.ended_at, c.created_at) > :window_start "
+    f"AND COALESCE(c.ended_at, c.created_at) > {_WINDOW_START} "
     "AND ce.reread_attempts < :max_attempts "
     "AND (ce.reread_at IS NULL OR ce.reread_at < :spaced_before) "
     "RETURNING ce.reread_attempts"
@@ -176,10 +200,18 @@ _GIVE_UP_SQL: Final = (
 )
 
 
+#: Gives back the attempt a refused key spent. `reread_at` stays, so the next is spaced from it.
+_UNSPEND_SQL: Final = (
+    "UPDATE call_extractions SET reread_attempts = GREATEST(reread_attempts - 1, 0), "
+    "updated_at = now() WHERE call_id = :cid AND tenant_id = :tid"
+)
+
+
 @dataclass(frozen=True, slots=True)
 class FailedRead:
     call_id: UUID
     attempts: int
+    tried_at: datetime | None = None
 
 
 def _binds(now: datetime) -> dict[str, Any]:
@@ -187,6 +219,8 @@ def _binds(now: datetime) -> dict[str, Any]:
         "model_failure": MODEL_FAILURE,
         "settled_before": now - PIPELINE_STALL_AFTER,
         "window_start": now - REREAD_WINDOW,
+        "refused_window_start": now - KEY_REFUSED_WINDOW,
+        "key_refused": KEY_REFUSED,
         "spaced_before": now - REREAD_SPACING,
         "max_attempts": REREAD_MAX_ATTEMPTS,
     }
@@ -195,7 +229,7 @@ def _binds(now: datetime) -> dict[str, Any]:
 async def due_rereads(session: AsyncSession, *, now: datetime) -> list[FailedRead]:
     """This tenant's failed readings due another try, oldest call first."""
     rows = (await session.execute(text(_DUE_SQL), _binds(now))).all()
-    return [FailedRead(call_id=row[0], attempts=int(row[1])) for row in rows]
+    return [FailedRead(call_id=row[0], attempts=int(row[1]), tried_at=row[2]) for row in rows]
 
 
 async def exhausted_rereads(session: AsyncSession, *, now: datetime) -> list[UUID]:
@@ -204,10 +238,14 @@ async def exhausted_rereads(session: AsyncSession, *, now: datetime) -> list[UUI
     return [row[0] for row in rows]
 
 
-def reread_job_id(tenant_id: UUID, call_id: UUID, attempt: int) -> str:
-    """One id per (call, attempt), so a queued try is not queued twice and the next one is
-    not refused by the last one's kept result."""
-    return job_id_for(REREAD_JOB, str(tenant_id), str(call_id), str(attempt))
+def reread_job_id(
+    tenant_id: UUID, call_id: UUID, attempt: int, tried_at: datetime | None = None
+) -> str:
+    """One id per (call, attempt, when it was last tried), so a queued try is not queued twice and
+    the next one is not refused by the last one's kept result. The time tells two tries of one
+    attempt apart, which a refused key gives back."""
+    last = str(int(tried_at.timestamp())) if tried_at is not None else "0"
+    return job_id_for(REREAD_JOB, str(tenant_id), str(call_id), str(attempt), last)
 
 
 async def _stored_snapshot(tenant_id: UUID, call_id: UUID) -> ExecutionSnapshot | None:
@@ -279,6 +317,11 @@ async def _stored_failure(tenant_id: UUID, call_id: UUID) -> str | None:
         )
 
 
+async def _unspend(tenant_id: UUID, call_id: UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text(_UNSPEND_SQL), {"cid": call_id, "tid": tenant_id})
+
+
 async def _give_up(tenant_id: UUID, call_id: UUID) -> None:
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -313,8 +356,8 @@ async def _honour_erasure(
 
 async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = True) -> str:
     """Read one call again and file what the reading changes. Returns `still_failed`,
-    `still_truncated`, `reread` or `call_not_found`. `reuse=False` asks the model even when
-    the stored reading carries no provider failure (`_extract_stage`).
+    `key_refused`, `still_truncated`, `reread` or `call_not_found`. `reuse=False` asks the model
+    even when the stored reading carries no provider failure (`_extract_stage`).
 
     The attempt has already been claimed; this does the reading. Each stage is the
     pipeline's own and is safe to run again: the extraction is one row per call, the lead
@@ -354,6 +397,8 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
         if extraction is not None and extraction.errors.get(MODEL_FAILURE) == _TRUNCATED:
             await _give_up(tenant_id, call_id)
             return "still_truncated"
+        if extraction is not None and extraction.errors.get(MODEL_FAILURE) == KEY_REFUSED:
+            return "key_refused"
         return "still_failed"
 
     reading = await _record_reading(tenant_id, call_id, snapshot, extraction, facts=facts)
@@ -432,7 +477,9 @@ async def reread_call_extraction(ctx: dict[str, Any], payload: dict[str, Any]) -
         return "not_due"
     try:
         outcome = await reread_extraction(tenant_id, call_id)
-        if outcome in ("reread", "still_truncated") or int(claimed[0]) >= REREAD_MAX_ATTEMPTS:
+        if outcome == "key_refused":
+            await _unspend(tenant_id, call_id)
+        elif outcome in ("reread", "still_truncated") or int(claimed[0]) >= REREAD_MAX_ATTEMPTS:
             async with tenant_session(tenant_id) as session:
                 await queue_what_waited(session, tenant_id=tenant_id, call_id=call_id)
     except Exception as exc:
@@ -462,7 +509,7 @@ async def _queue(found: list[tuple[UUID, FailedRead]]) -> tuple[int, int, int]:
             job = await enqueue(
                 REREAD_JOB,
                 {"tenant_id": str(tenant_id), "call_id": str(read.call_id)},
-                job_id=reread_job_id(tenant_id, read.call_id, read.attempts + 1),
+                job_id=reread_job_id(tenant_id, read.call_id, read.attempts + 1, read.tried_at),
             )
         except Exception:
             log.exception(
@@ -540,6 +587,7 @@ async def sweep_failed_extractions(ctx: dict[str, Any]) -> str:
 
 
 __all__ = [
+    "KEY_REFUSED_WINDOW",
     "REREAD_FINISHED_SQL",
     "REREAD_JOB",
     "REREAD_MAX_ATTEMPTS",
@@ -547,6 +595,7 @@ __all__ = [
     "REREAD_SPACING",
     "REREAD_SWEEP_MINUTES",
     "REREAD_WINDOW",
+    "WAITS_FOR_A_KEY_SQL",
     "due_rereads",
     "exhausted_rereads",
     "reread_call_extraction",

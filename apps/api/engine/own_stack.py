@@ -306,6 +306,16 @@ def nudge_line(cfg: AgentConfig) -> str:
     return written or spoken_lines.lines("still_on_call")["en-IN"]
 
 
+def plain_nudge_line(cfg: AgentConfig) -> str:
+    """Asked instead of "Can you see it?" while the caller has been given nothing to look for.
+    Empty where `nudge_line` is another question, which fits any silence."""
+    tag = cfg.language_primary
+    if nudge_line(cfg) != spoken_lines.lines("still_there").get(tag):
+        return ""
+    english = spoken_lines.lines("still_on_call")["en-IN"]
+    return spoken_lines.lines("on_the_line").get(tag) or english
+
+
 def with_call_frame(composed: str, cfg: AgentConfig) -> str:
     """`composed` (`compose_engine_prompt` of `cfg`) with our call rules in it, as both engines
     on our keys run it: neither has call rules of its own, or a field for ours.

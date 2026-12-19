@@ -50,6 +50,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import SELECTABLE_ENGINES, EngineName
+from whyb_shared.voice_session import ARRANGE_CALL
 
 from apps.api.actions.schema import CALLER_AGREED_ARG, CALLER_WORDS_ARG, ParamSpec
 from apps.api.actions.service import LoadedTool, in_call_tools
@@ -85,7 +86,7 @@ HANDOFF: Final = "handoff"
 KNOWLEDGE: Final = "knowledge"
 ACTION_NAMES: Final[dict[str, str]] = {
     OPT_OUT: "add_number_to_do_not_call",
-    CALLBACK: "arrange_return_call",
+    CALLBACK: ARRANGE_CALL,
     CALLBACK_CANCEL: "cancel_return_call",
     HANDOFF: "connect_to_staff_member",
 }

@@ -598,7 +598,8 @@ def _first_word(first: FirstWord | None, connect_s: int | None) -> dict[str, Any
 
 def report_quality(report: CallReport, *, connect_s: int | None = None) -> CallQuality | None:
     measured = report.timings or report.service_timings or report.first_word
-    if not measured and not report.interruptions and not report.keypad_entries:
+    sounds = report.wordless_sounds or report.own_voice_heard or report.caller_loud_ms
+    if not (measured or report.interruptions or report.keypad_entries or sounds):
         return None
     thinking = _provider(report, "thinking", "ttfb")
     speaking = _provider(report, "speaking", "ttfb")
@@ -633,6 +634,9 @@ def report_quality(report: CallReport, *, connect_s: int | None = None) -> CallQ
         hearing_processing_ms_median=hearing[0],
         hearing_processing_ms_p90=hearing[1],
         keypad_entries=report.keypad_entries,
+        wordless_sounds=report.wordless_sounds,
+        own_voice_heard=report.own_voice_heard,
+        caller_loud_s=None if report.caller_loud_ms is None else report.caller_loud_ms / 1000,
         **_first_word(report.first_word, connect_s),
     )
 

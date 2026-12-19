@@ -173,6 +173,9 @@ _QUOTE_CHARS: Final = 160
 _STEP_TURNS: Final = 2
 #: A question of so few words, said back to the agent, is "what?" and not a new question.
 _WHAT_WORDS: Final = 2
+#: Of so few words a line with "no", "okay" or "thanks" in it is the caller closing; in a longer one
+#: the word may open a worry ("no, you charge for it").
+_CLOSING_WORDS: Final = 4
 
 #: What a second request says was wrong with the first answer, and what to do instead.
 _AGAIN: Final[Mapping[str, str]] = {
@@ -184,7 +187,9 @@ _AGAIN: Final[Mapping[str, str]] = {
     "asked_answered": "asks again what they just answered. Take their answer and go on.",
     "offered_more_too_soon": "asks again if they need anything else. If they are done, say one "
     "short goodbye; if not, give the next step.",
-    "goodbye_while_asking": "says goodbye while they are asking. Answer them.",
+    "goodbye_while_asking": "says goodbye and they have not finished. Answer what they said, from "
+    "your facts or by offering that the team explains it, and go on. Say goodbye only if they want "
+    "to stop.",
     "moved_on_unconfirmed": "goes on before the step they are on is done. Ask what they see now.",
 }
 
@@ -268,6 +273,26 @@ def wants_it_again(said: str) -> bool:
         or checks.broke_off(said)
         or (checks.asks_question(said) and len(_key(said)) <= _WHAT_WORDS)
         or (opens_with_greeting(said) and not without_greeting(said))
+    )
+
+
+def _unfinished(talk: _Talk) -> bool:
+    """The caller's last words do not close the call. Told from the words that do, and not from a
+    list of worries: one that nobody wrote down ("you have put some fee on it, haven't you")
+    was answered with a goodbye on the first real call."""
+    said = talk.said
+    if not said.strip() or checks.says_goodbye(said):
+        return False
+    if checks.caller_asks(said):
+        return True
+    closes = checks.caller_signs_off(said) or (
+        len(_key(said)) <= _CLOSING_WORDS and checks._closes_call(said)
+    )
+    return not (
+        closes
+        or checks.bare_line(said)
+        or checks.offers_more(talk.previous)
+        or checks.says_goodbye(talk.previous)
     )
 
 
@@ -485,6 +510,18 @@ class SpeechWatch:
         ):
             return [("same_closing", "End this reply in other words than your last two.")]
         return []
+
+    # -- when the model hangs up, and when nobody speaks -------------------------------------------
+
+    def ends_too_soon(self, spoken: Sequence[Spoken]) -> bool:
+        """The model is hanging up on a caller whose last words do not close the call."""
+        return self.on("goodbye_while_asking") and _unfinished(_talk(spoken))
+
+    def gave_something_to_do(self, spoken: Sequence[Spoken]) -> bool:
+        """The caller is quiet because they are doing what the agent asked on their phone."""
+        talk = _talk(spoken)
+        last = talk.so_far or ("" if talk.said else talk.opening)
+        return self._step is not None or checks.gives_action(last)
 
     def note_used(self, note: Note) -> None:
         """The reply asked for with `note` has begun."""
@@ -711,6 +748,10 @@ class ReplyGate:
         self._held.clear()
         return self._release(*texts)
 
+    def hang_up_refused(self) -> None:
+        """The call goes on, so the goodbye held for its end is not said."""
+        self._held.clear()
+
     def tool_called(self) -> list[str]:
         """The reply goes on to a tool. What was held is said: "let me check" is right the second
         time something is checked, and a goodbye has to be said before the line closes."""
@@ -784,13 +825,14 @@ class ReplyGate:
                 return _Judged("wait", text, "caller_line")
             if checks.suggested_answer(parts) == text:
                 return _Judged("skip", text, "suggested_answer")
-        said = self._talk.said
         if (
             checks.says_goodbye(text)
-            and checks.caller_asks(said)
-            and not checks.says_goodbye(said)
+            # Beside something of use a goodbye is wrong only to a question: nobody is cut short.
+            and (not self.substance or checks.caller_asks(self._talk.said))
+            and _unfinished(self._talk)
             and not has_figure(text)
-            and self._only_a_courtesy(text)
+            # Thanks for something and goodbye, in one sentence, is a close whatever it names.
+            and (self._only_a_courtesy(text) or checks._THANKS.search(text))
         ):
             return _Judged("skip", text, "goodbye_while_asking")
         return None

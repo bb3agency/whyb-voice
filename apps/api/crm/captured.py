@@ -21,7 +21,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.extraction import ExtractionField
+from whyb_shared.extraction import CALLER_LANGUAGE_KEY, ExtractionField
 from whyb_shared.lead_fields import CORE_KEYS, business_only, with_core
 
 from apps.api.campaigns.notes import CALL_JOB_FIELDS_SQL, CALL_JOB_JOINS, CALL_JOB_SQL
@@ -265,6 +265,11 @@ def with_list_columns(
         return fields
     out: list[CapturedFieldOut] = []
     for field in fields:
+        if field.key == CALLER_LANGUAGE_KEY:
+            # What they spoke on the call. A list's "language" column is something else, such as
+            # the language somebody set an app to ("en" beside every Telugu caller of a list).
+            out.append(field)
+            continue
         known = by_key.get(_header_key(field.key)) or by_key.get(_header_key(field.label))
         if known and field.value is None and field.unlisted is None:
             value = _list_value(field, known)

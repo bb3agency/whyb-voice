@@ -18,8 +18,11 @@ the provider answers again. The full history is on `/admin/ops/alerts`.
 
 - `429` — our quota or rate limit on that provider. Check the provider console for the
   account's limits and billing.
-- `401` / `403` — the key was revoked, rotated or lost a permission. Reinstall it in the ops
-  console.
+- `401` / `403` — the key was revoked, rotated or lost a permission. The alarm comes at the first
+  refusal with `leg: key` and names the key. Save a working one under that name in the admin
+  console, Ops, Credentials. Sarvam has two with us: `sarvam_api_key` reads finished calls and
+  `sarvam_voice_api_key` hears and speaks on them. Calls left unread are read again within half
+  an hour of the key working, for three days after each call.
 - `5xx`, or `none` (a timeout or transport failure) — the vendor is failing. Check their
   status page.
 - `400` / `404` — usually our configuration: a model id or Azure deployment that does not

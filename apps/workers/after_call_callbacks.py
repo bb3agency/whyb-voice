@@ -27,7 +27,8 @@ at an hour this person has already shown they pick up.
 What it does NOT do:
 
 - book when the same reading says only the caller has something to do (`next_step_by`
-  is `caller`): the caller said they would call, not that they want to be called;
+  is `caller`), or when the caller's own words say they will ring us (`caller_will_call`):
+  they said they would call, not that they want to be called;
 - book on a trial account (no call back can ring until the account pays, founder
   decision 1), on a call whose caller opted out, or where a call back of this call already
   exists in any state (a cancelled one is the caller's own "don't ring me back");
@@ -38,6 +39,7 @@ What it does NOT do:
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final, Literal
@@ -52,7 +54,10 @@ from whyb_shared.calling_window import (
     SlotRefusal,
     resolve_slot,
 )
+from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionOutput
+from whyb_shared.spoken_moves import offers_call_back
+from whyb_shared.turn_checks import asks_our_call, says_they_will_call
 
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.business_window import effective_hours_sql
@@ -100,6 +105,9 @@ def default_bounds(plan: LeadCallPlan, policy: CallbackPolicy) -> tuple[time, ti
 #: What the agent is told the call back is about when it rings. No caller words: the reading
 #: holds no note of its own, and a note goes into the agent's instructions.
 AFTER_CALL_NOTE: Final = "They asked to continue the conversation on another call."
+
+#: The next step of a call whose caller said they will ring us.
+CALLER_WILL_CALL_STEP: Final = "They will call when they need to."
 
 TimeFrom = Literal["caller", "default"]
 
@@ -181,6 +189,38 @@ def caller_slot(
     if answer.alternative is not None:
         return answer.alternative.at_utc
     return None
+
+
+def caller_will_call(turns: Sequence[TranscriptTurn]) -> bool:
+    """The last the caller said of another call is that THEY will make it. The reading is told so
+    and still read "I will phone you again when I need to" as a call back asked for (19 Dec 2026),
+    so their words decide. One they then took when the agent offered it is theirs all the same."""
+    theirs, offered = False, False
+    for turn in turns:
+        if turn.speaker == "agent":
+            offered = theirs and (offered or offers_call_back(turn.text))
+        elif turn.speaker == "caller" and turn.text.strip():
+            if offered or asks_our_call(turn.text):
+                theirs = offered = False
+            theirs = theirs or says_they_will_call(turn.text)
+    return theirs
+
+
+def as_the_caller_said(
+    extraction: ExtractionOutput, turns: Sequence[TranscriptTurn]
+) -> ExtractionOutput:
+    """The reading without a call back nobody asked for: what is left is the caller's to do."""
+    if not extraction.callback_requested or not caller_will_call(turns):
+        return extraction
+    return extraction.model_copy(
+        update={
+            "callback_requested": False,
+            "requested_callback_date": None,
+            "requested_callback_time": None,
+            "next_step": CALLER_WILL_CALL_STEP,
+            "next_step_by": "caller",
+        }
+    )
 
 
 async def _already_has_one(
@@ -335,10 +375,13 @@ async def book_requested_callback(
 
 __all__ = [
     "AFTER_CALL_NOTE",
+    "CALLER_WILL_CALL_STEP",
     "Booked",
+    "as_the_caller_said",
     "book_requested_callback",
     "callback_number",
     "caller_slot",
+    "caller_will_call",
     "default_bounds",
     "default_slot",
     "number_to_ring",

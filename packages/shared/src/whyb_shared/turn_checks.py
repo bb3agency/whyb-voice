@@ -1494,6 +1494,21 @@ def caller_signs_off(said: str) -> bool:
     return bool(_CALLER_SIGNS_OFF.search(said)) and "?" not in said
 
 
+#: The caller says they will ring us, and the caller asks us to ring them.
+_CALLS_US: Final = _LivePattern(lambda: _say("turn_checks._CALLS_US"), re.IGNORECASE)
+_ASKS_OUR_CALL: Final = _LivePattern(lambda: _say("turn_checks._ASKS_OUR_CALL"), re.IGNORECASE)
+
+
+def says_they_will_call(said: str) -> bool:
+    """The caller will ring us, and does not also ask us to ring them."""
+    return bool(_CALLS_US.search(said)) and not _ASKS_OUR_CALL.search(said)
+
+
+def asks_our_call(said: str) -> bool:
+    """The caller asks us to ring them."""
+    return bool(_ASKS_OUR_CALL.search(said))
+
+
 def caller_asks(said: str) -> bool:
     """Whether a caller line asks or complains, as opposed to signing off."""
     return asks_question(said) and not caller_signs_off(said)

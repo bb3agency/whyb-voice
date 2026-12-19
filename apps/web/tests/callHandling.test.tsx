@@ -325,7 +325,7 @@ describe("one agent's call handling", () => {
       [AGENT_PATH]: agent({ opening_waits_for_caller: true }),
     });
     await screen.findByText("Wait for them to say hello");
-    expect(screen.getByText(/after their hello, or after 4 s\./)).toBeTruthy();
+    expect(screen.getByText(/after their hello, or after 2 s\./)).toBeTruthy();
     expect(screen.queryByText("How long to wait for hello")).toBeNull();
   });
 

@@ -652,13 +652,20 @@ class Settings(BaseSettings):
         default=None, max_length=500, pattern=r"^https://\S+$"
     )
     #: An opening held for the other person's hello starts after this much silence, where the
-    #: client set no wait of their own.
-    own_loop_opening_wait_ms: int = Field(default=4000, ge=500, le=10_000, multiple_of=100)
+    #: client set no wait of their own. Two seconds: at four, two of the first four people to
+    #: answer a real call heard nothing for that long and hung up as the opening began.
+    own_loop_opening_wait_ms: int = Field(default=2000, ge=500, le=10_000, multiple_of=100)
     #: How our own loop ends a call (`voice_session.CallManners`): the quiet after a goodbye, the
     #: least time a person gets to answer "are you still there?", and how long before the limit
     #: the agent is told to finish.
     own_loop_goodbye_wait_ms: int = Field(default=1500, ge=500, le=10_000, multiple_of=100)
     own_loop_nudge_answer_ms: int = Field(default=4000, ge=1000, le=20_000, multiple_of=100)
+    #: An opening nobody answers: the quiet before the agent asks whether they are there, and how
+    #: often it asks before the line closes. Never later than the client's own question, and
+    #: whatever patience they gave callers who are following steps. An agent told never to ask
+    #: does not.
+    own_loop_unanswered_ask_seconds: int = Field(default=7, ge=3, le=30)
+    own_loop_unanswered_asks: int = Field(default=2, ge=1, le=5)
     own_loop_wrap_up_seconds: int = Field(default=30, ge=10, le=120)
     #: An agent stopped for credit says one sentence and goodbye. These bound a caller who stays:
     #: the whole call, and the silence after which it closes.

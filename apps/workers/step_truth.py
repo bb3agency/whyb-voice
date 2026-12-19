@@ -79,6 +79,17 @@ _DONE: Final = LivePattern(lambda: say("step_truth._DONE"), re.I)
 _NOT_DONE: Final = LivePattern(lambda: say("step_truth._NOT_DONE"), re.I)
 _SENTENCE: Final = re.compile(r"(?<=[.!?])\s+")
 _CLAUSE: Final = LivePattern(lambda: say("step_truth._CLAUSE"))
+#: A verb that can carry a sentence, and who or what a sentence can be about. Words only: how they
+#: are put together is `_rejoined`'s.
+_FINITE: Final = LivePattern(lambda: say("step_truth._FINITE"), re.I)
+_NAMES_SOMEBODY: Final = LivePattern(lambda: rf"\s*{say('step_truth._NAMES_SOMEBODY')}", re.I)
+#: A clause that opens on one of these only says when, why or how of another.
+_HANGS: Final = LivePattern(lambda: rf"\s*{say('step_truth._HANGS')}", re.I)
+_DETERMINER: Final = LivePattern(lambda: rf"{say('step_truth._DETERMINER')}\s*$", re.I)
+#: More words than this before a verb are not only who did it.
+_SUBJECT_WORDS: Final = 4
+#: The mark `extraction.clip_headline` leaves where it cut a line.
+_CUT: Final = "\u2026"
 _GOAL_DETAIL: Final = re.compile(r"\bgoals?\b", re.I)
 _YES: Final = Live(lambda: frozenset(words("step_truth._YES")))
 _NO: Final = ("no", "false", "not met", "not reached")
@@ -207,7 +218,7 @@ def facts_of(
     else:
         reached, missed = set(possible), set()
     branches = set(side_steps(script)) | {
-        n for n, stages in steps_of(script).items() if any(_ABSENCE.search(s.name) for s in stages)
+        n for n, stages in steps_of(script).items() if all(_ABSENCE.search(s.name) for s in stages)
     }
     return StepFacts(
         names=names,
@@ -270,9 +281,95 @@ def clauses(text: str) -> list[str]:
     return out
 
 
+def _finite_at(clause: str) -> re.Match[str] | None:
+    """The first verb of `clause` that can carry a sentence, past a word of the subject that only
+    looks like one ("the registered farmer said")."""
+    return next(
+        (m for m in _FINITE.finditer(clause) if not _DETERMINER.search(clause[: m.start()])), None
+    )
+
+
+def _stands(stretch: str) -> bool:
+    """`stretch` is a sentence: it has its verb, and does not only say when or why of another."""
+    return _HANGS.match(stretch) is None and _finite_at(stretch) is not None
+
+
+def _who(clause: str) -> str:
+    """Who `clause` is about, to be given back to words that lost it; empty when it does not say."""
+    verb = _finite_at(clause)
+    before = (clause if verb is None else clause[: verb.start()]).strip()
+    short = 0 < len(before.split()) <= _SUBJECT_WORDS
+    return before if short and _NAMES_SOMEBODY.match(before) else ""
+
+
+def _leads_on(parts: Sequence[str], gone: Sequence[bool], at: int) -> bool:
+    """Only a subject, whose verb is in the part after it: "The caller, then" went on."""
+    followed = at + 1 < len(parts) and not gone[at + 1]
+    return followed and _finite_at(parts[at]) is None and bool(_who(parts[at]))
+
+
+def _opens_on_verb(stretch: str) -> bool:
+    verb = _finite_at(stretch)
+    return verb is not None and not stretch[: verb.start()].strip()
+
+
+def _rejoined(body: str, taken: Callable[[str], bool]) -> str:
+    """`body`, one sentence, without the clauses `taken` picks and still a sentence: each stretch
+    left standing keeps its own words, and one whose subject went with a clause before it is given
+    it back. A stretch that cannot stand goes too, so the answer may be empty."""
+    spans: list[tuple[int, int]] = []
+    start = 0
+    for mark in _CLAUSE.finditer(body):
+        spans.append((start, mark.start()))
+        start = mark.end()
+    spans = [(a, b) for a, b in (*spans, (start, len(body))) if body[a:b].strip()]
+    parts = [body[a:b] for a, b in spans]
+    gone = [taken(part) for part in parts]
+    if not any(gone):
+        return body
+    if body.endswith(_CUT):
+        # Cut off in the middle of a thought: no sentence without what was before it.
+        gone[-1] = True
+    if _finite_at(parts[0]) is None and not _NAMES_SOMEBODY.match(parts[0]):
+        # Listed and not told ("Android phone, first expense recorded"): no sentence to break.
+        kept = [part for part, out in zip(parts, gone, strict=True) if not out]
+        return " and ".join(filter(None, (", ".join(kept[:-1]), *kept[-1:])))
+    out: list[str] = []
+    #: Whoever the words kept so far were last about, and whoever the sentence was.
+    told_of = about = ""
+    at = 0
+    while at < len(parts):
+        if gone[at]:
+            about = _who(parts[at]) or about
+            at += 1
+            continue
+        if not (_stands(parts[at]) or _leads_on(parts, gone, at)):
+            # What it hung from is gone.
+            about = _who(parts[at]) or about
+            at += 1
+            continue
+        end = at
+        while end + 1 < len(parts) and not gone[end + 1]:
+            end += 1
+        stretch = body[spans[at][0] : spans[end][1]].strip()
+        if at < end < len(parts) - 1 and _HANGS.match(parts[end]) is None:
+            # The last of what was a longer list.
+            stretch = f"{body[spans[at][0] : spans[end - 1][1]].strip()} and {parts[end].strip()}"
+        if _opens_on_verb(stretch) and about != told_of:
+            stretch = f"{about[:1].lower()}{about[1:]} {stretch}"
+        out.append(stretch)
+        for part in parts[at : end + 1]:
+            about = _who(part) or about
+        told_of = about
+        at = end + 1
+    return " and ".join(out)
+
+
 def without_clauses(text: str, claims: Callable[[str], bool]) -> str:
-    """`text` with each clause `claims` picks taken out; a sentence left with nothing is
-    dropped. Unchanged, byte for byte, when no clause is picked."""
+    """`text` with each clause `claims` picks taken out. What is left of a sentence is still a
+    sentence, or the sentence goes: on the call of 19 Dec 2026 the owner read "Use the app and as
+    the caller had forgotten it after registering." and "The caller, stopped the process midway".
+    Unchanged, byte for byte, when no clause is picked."""
     if not text.strip():
         return text
     kept_sentences: list[str] = []
@@ -280,15 +377,13 @@ def without_clauses(text: str, claims: Callable[[str], bool]) -> str:
     for sentence in _SENTENCE.split(text.strip()):
         end = sentence[-1] if sentence[-1:] in (".", "!", "?") else ""
         body = sentence[:-1] if end else sentence
-        clauses = [c for c in _CLAUSE.split(body) if c]
-        kept = [c for c in clauses if not claims(c)]
-        if len(kept) == len(clauses):
+        left = _rejoined(body, claims)
+        if left == body:
             kept_sentences.append(sentence)
             continue
         changed = True
-        if kept:
-            joined = kept[0] if len(kept) == 1 else ", ".join(kept[:-1]) + " and " + kept[-1]
-            kept_sentences.append(joined[:1].upper() + joined[1:] + (end or "."))
+        if left:
+            kept_sentences.append(left[:1].upper() + left[1:] + (end or "."))
     return " ".join(kept_sentences) if changed else text
 
 
@@ -297,9 +392,10 @@ def _step_name(facts: StepFacts, step: int) -> str:
 
 
 def _main(facts: StepFacts) -> list[int]:
-    """The script's main steps: side steps and steps named for an absence are not the path a
-    call walks."""
-    return sorted(n for n in facts.names if n not in facts.branches)
+    """The steps this call walks: not a side step or one named for an absence, unless the call is
+    shown to have reached it. Five steps done and all of them off the main path read as "stopped
+    before its first step" on the call of 19 Dec 2026."""
+    return sorted(n for n in facts.names if n not in facts.branches or n in facts.reached)
 
 
 def _step_phrase(facts: StepFacts, step: int) -> str:

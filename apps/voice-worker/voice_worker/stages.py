@@ -60,6 +60,9 @@ _ECHO_LATE_MS: Final = 1200
 #: The line is quiet when its sound is this many times softer than the loudest of what is being
 #: said. Where the noise is louder than that the model is asked at the recogniser's pause, as ever.
 _QUIETER: Final = 6
+#: The loudest sample of a piece of sound that could be somebody speaking, of 32,767: about 30 dB
+#: under the loudest a line carries. ESTIMATE, to be set against the first recordings.
+_LOUD: Final = 1000
 #: Milliseconds a turn's words may take to be written into the conversation once it is over.
 _WRITTEN_STEPS: Final = 200
 
@@ -135,9 +138,13 @@ class Ear(FrameProcessor):
             self._conductor.streamed()
             if self._recorder is not None:
                 self._recorder.add("caller", frame.audio)
+            samples = np.frombuffer(frame.audio[: len(frame.audio) // 2 * 2], dtype=np.int16)
+            peak = int(np.abs(samples.astype(np.int32)).max()) if samples.size else 0
+            if peak >= _LOUD:
+                self._ledger.caller_loud_ms += samples.size * 1000 / frame.sample_rate
             await self._mind_the_noise()
             if self._ask_after_ms:
-                await self._mind_the_quiet(frame.audio)
+                await self._mind_the_quiet(peak)
             return
         if isinstance(frame, ProposedUserStartedSpeakingFrame):
             self._speaking, self._over_agent = True, self._conductor.agent_speaking
@@ -231,11 +238,9 @@ class Ear(FrameProcessor):
             EagerTranscriptionFrame(text, "", self._ledger.answered_at.isoformat())
         )
 
-    async def _mind_the_quiet(self, audio: bytes) -> None:
+    async def _mind_the_quiet(self, peak: int) -> None:
         """Ask as soon as the line itself has gone quiet. The recogniser says so only after its
         whole pause, and its message back."""
-        samples = np.frombuffer(audio[: len(audio) // 2 * 2], dtype=np.int16)
-        peak = int(np.abs(samples.astype(np.int32)).max()) if samples.size else 0
         now = self._ledger.now_ms()
         self._loudest = max(self._loudest, peak)
         if peak * _QUIETER > self._loudest:
@@ -277,6 +282,7 @@ class Ear(FrameProcessor):
             return
         if self._is_echo(text):
             # Not the caller's, so in no record of what they said.
+            self._ledger.own_voice()
             logger.info("own_voice_heard")
             return
         await self._heard(text, kept=not frame.interruptible)

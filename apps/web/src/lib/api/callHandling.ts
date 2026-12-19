@@ -158,10 +158,10 @@ export function reaskLabel(ms: number): string {
   return ms === REASK_NEVER ? "Never" : `After ${formatPause(ms)}`;
 }
 
-/** The voice platform waits four seconds when no wait is sent (D-871, D-901). */
-export const STANDARD_OPENING_WAIT_MS = 4000;
+/** How long our own call loop waits when no wait is set (`own_loop_opening_wait_ms`, D-1150). */
+export const STANDARD_OPENING_WAIT_MS = 2000;
 
-/** WHYB Voice's wait for hello: the console's, else the voice platform's own four seconds. */
+/** WHYB Voice's wait for hello: the console's, else our call loop's own two seconds. */
 export function platformOpeningWaitMs(bounds: CallHandlingBounds): number {
   return bounds.platform_opening_wait_ms ?? STANDARD_OPENING_WAIT_MS;
 }

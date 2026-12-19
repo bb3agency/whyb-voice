@@ -218,9 +218,11 @@ async def test_one_filler_on_file_is_not_said_twice_running(stand: Stand) -> Non
 
 
 async def test_a_goodbye_held_back_is_said_before_the_line_closes(stand: Stand) -> None:
-    """The model may hang up on a caller who was still asking, and never without a word."""
+    """The model may hang up on a caller who was still asking once it has thought again, and never
+    without a word."""
     key, call = stand.call(
         Reply(["We open at nine. ", "Goodbye."], calls=[("end_call", {})]),
+        Reply(["Goodbye."], calls=[("end_call", {})]),
         words=("when do you open",),
         speaking=ENGLISH,
         speech=ON,
@@ -229,7 +231,8 @@ async def test_a_goodbye_held_back_is_said_before_the_line_closes(stand: Stand) 
     await _talk(phone, 1)
     await asyncio.wait_for(phone.closed.wait(), 10)
     report = await report_of(call)
-    assert said_by(report, "agent")[-1] == "We open at nine. Goodbye."
+    said = " ".join(said_by(report, "agent"))
+    assert said.endswith("We open at nine. Goodbye.") and said.count("Goodbye") == 1
 
 
 async def test_the_next_step_waits_and_the_model_is_told_which_one_is_open(stand: Stand) -> None:

@@ -157,6 +157,12 @@ class CallQuality(BaseModel):
     cold_start: int | None = None
     #: 1 when the opening was played from sound made before the call, else 0.
     opening_made_ahead: int | None = None
+    #: What tells a silent line from a person nobody heard, on a call with few words: sounds taken
+    #: for speech with no words made of them, the agent's own voice coming back down the line, and
+    #: how long the caller's side was loud enough to be somebody speaking.
+    wordless_sounds: int | None = None
+    own_voice_heard: int | None = None
+    caller_loud_s: float | None = None
 
 
 #: An answer that took longer than this to start is a slow reply, on every engine.

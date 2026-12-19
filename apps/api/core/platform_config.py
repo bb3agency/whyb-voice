@@ -355,6 +355,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_opening_wait_ms": AppliesRule(LIVE),
     "own_loop_goodbye_wait_ms": AppliesRule(LIVE),
     "own_loop_nudge_answer_ms": AppliesRule(LIVE),
+    "own_loop_unanswered_ask_seconds": AppliesRule(LIVE),
+    "own_loop_unanswered_asks": AppliesRule(LIVE),
     "own_loop_wrap_up_seconds": AppliesRule(LIVE),
     "stopped_agent_call_seconds": AppliesRule(LIVE),
     # Read by each filing as it runs (`campaigns/papers_by_itself`).

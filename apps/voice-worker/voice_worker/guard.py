@@ -39,6 +39,7 @@ from whyb_shared.engine import (
 )
 from whyb_shared.said_aloud import Wording
 from whyb_shared.speech_stops import NOTE_LINES, Note, ReplyGate, SpeechWatch
+from whyb_shared.voice_session import END_CALL
 
 from voice_worker.ledger import CallLedger
 from voice_worker.providers import NEXT_WORDS_S, Sentence
@@ -138,8 +139,14 @@ class SpokenGuard(FrameProcessor):
         on_speech: Callable[[int], None],
         on_end: Callable[[int, bool, bool], Awaitable[None]],
         closing: Callable[[], bool],
+        refuse_to_hang_up: Callable[[], bool],
     ) -> None:
         super().__init__(name="spoken-guard")
+        self._refuse_to_hang_up = refuse_to_hang_up
+        #: The hang-up this reply ends on was refused: what is left of it is not said.
+        self._refused = False
+        #: The last reply's was, so this one is the model's second thought.
+        self._thinks_again = False
         self._ledger = ledger
         self._leak = leak
         self._language = language
@@ -175,17 +182,29 @@ class SpokenGuard(FrameProcessor):
             self._drop_second()
             await self._sentences.forget()
             self._reply = self._gate = None
+            self._thinks_again = False
         elif isinstance(frame, LLMFullResponseStartFrame):
             await self._begin()
         elif isinstance(frame, FunctionCallsStartedFrame):
             self._called = True
             self._drop_second()
+            hangs_up = any(call.function_name == END_CALL for call in frame.function_calls)
+            if hangs_up and self._ends_too_soon() and self._refuse_to_hang_up():
+                logger.info("hang_up_refused")
+                self._refused = True
+                if self._gate is not None:
+                    self._gate.hang_up_refused()
+                await self.push_frame(frame, direction)
+                return
+            if hangs_up:
+                self._thinks_again = False
             if self._gate is not None:
                 await self._say_all(self._gate.tool_called())
         elif isinstance(frame, LLMFullResponseEndFrame) and self._reply is not None:
             for sentence in await self._sentences.rest():
                 await self._release(sentence)
             gate = await self._settle()
+            self._settle_hang_up()
             reply, self._reply, self._gate = self._reply, None, None
             await self.push_frame(frame, direction)
             if reply is not None:
@@ -205,7 +224,7 @@ class SpokenGuard(FrameProcessor):
         await self._sentences.forget()
         self._reply = self._on_start()
         self._anchor = self._ledger.anchor()
-        self._spoke = self._called = self._silenced = False
+        self._spoke = self._called = self._silenced = self._refused = False
         note = self._note_sent()
         if note is not None:
             self._watch.note_used(note)
@@ -236,7 +255,7 @@ class SpokenGuard(FrameProcessor):
 
     async def _fit_to_say(self, written: str) -> str:
         """`written` as the voice should have it; empty when it must not or need not be said."""
-        if self._reply is None or self._silenced or self._closing():
+        if self._reply is None or self._silenced or self._refused or self._closing():
             return ""
         if self._leak.recites(written):
             logger.bind(words=len(written.split())).warning("reply_recited_rules")
@@ -250,6 +269,18 @@ class SpokenGuard(FrameProcessor):
         return self._wording.reply(
             written, on_swap=lambda: self._watch.count("formal_words", "dropped")
         )
+
+    def _ends_too_soon(self) -> bool:
+        too_soon = False
+        with never_costs_a_reply("hang_up"):
+            too_soon = self._watch.ends_too_soon(self._ledger.conversation())
+        return too_soon
+
+    def _settle_hang_up(self) -> None:
+        """Counted once the model has thought again and did not hang up: the goodbye was wrong."""
+        if self._thinks_again:
+            self._watch.count("goodbye_while_asking", "retried")
+        self._thinks_again = self._refused
 
     # -- when nothing sayable is left --------------------------------------------------
 
