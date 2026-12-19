@@ -198,9 +198,10 @@ async def test_mistakes_count_this_holders_calls_with_the_latest_and_its_fix() -
 
     got = (await _read(tenant_id, Holder("campaign", campaign_id))).mistakes
 
+    # The fake engine runs none of our call rules, so only our team can settle the second one.
     assert [(m.kind, m.calls, m.last_call_id, m.status) for m in got] == [
         ("said_again", 3, calls[2], "repaired"),
-        ("asked_again", 1, calls[0], "told"),
+        ("asked_again", 1, calls[0], "with_team"),
     ]
     assert got[0].label == "Said the same line again"
 
