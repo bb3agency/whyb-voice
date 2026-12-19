@@ -11,7 +11,9 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 import { lookup } from "@/lib/lookup";
 
 import { accountAction, withAccountCode } from "./accountCode";
+import { attentionKey } from "./attention";
 import { apiRequest, type Session } from "./client";
+import { notificationKeys } from "./notifications";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -97,6 +99,19 @@ export function useSwitchCallerMessage(session: Session, message: CallerMessageN
       );
     },
     onSuccess: store,
+  });
+}
+
+/** The owner has read that Meta charges them for "Save our number": it leaves Needs attention and
+ *  the bell. */
+export function useReadSaveNumberCharge(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiRequest<void>(session, `${CALLER_MESSAGES_PATH}/save_number/charge-read`, { method: "POST" }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: attentionKey(session.orgSlug) });
+      void client.invalidateQueries({ queryKey: notificationKeys.feed(session.orgSlug) });
+    },
   });
 }
 

@@ -84,10 +84,6 @@ export function EmailRow({
   );
 }
 
-/** The button is as wide as its longest label ("Signing out…"), so the short one is set to the
- *  row's edge, under the other rows' actions, rather than centred. */
-const LABEL_AT_END = "[&>span>*]:justify-end";
-
 /**
  * "This browser: Sign out" and "Every device: Sign out everywhere", the second behind a
  * confirmation. Ending every session is the one irreversible act on the page, so its filled
@@ -140,7 +136,7 @@ export function SessionsSection({
               pendingLabel="Signing out…"
               disabled={signOutAllFeedback.status === "pending"}
               onClick={() => signOutFeedback.run()}
-              className={LABEL_AT_END}
+              labelAt="end"
             >
               Sign out
             </ActionButton>
@@ -156,7 +152,8 @@ export function SessionsSection({
               variant="text"
               disabled={busy}
               onClick={() => setConfirming(true)}
-              className={`${LABEL_AT_END} text-danger! dark:text-rose-400! [&:not(:disabled)]:hover:bg-danger/10! [&:not(:disabled)]:active:bg-danger/15! focus-visible:ring-danger!`}
+              labelAt="end"
+              className={`text-danger! dark:text-rose-400! [&:not(:disabled)]:hover:bg-danger/10! [&:not(:disabled)]:active:bg-danger/15! focus-visible:ring-danger!`}
             >
               Sign out everywhere
             </ActionButton>

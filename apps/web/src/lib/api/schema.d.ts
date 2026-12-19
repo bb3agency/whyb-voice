@@ -18054,6 +18054,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/whatsapp/caller-messages/save_number/charge-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The owner has read that Meta charges them for the save-our-number message */
+        post: operations["read_save_number_charge_v1_whatsapp_caller_messages_save_number_charge_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/whatsapp/caller-messages/{message}": {
         parameters: {
             query?: never;
@@ -20627,7 +20644,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_cut_short" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due";
+            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_cut_short" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due" | "save_number_stopped" | "save_number_charged";
             /**
              * Occurred At
              * Format: date-time
@@ -82067,6 +82084,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CallerMessagesOut"];
                 };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_save_number_charge_v1_whatsapp_caller_messages_save_number_charge_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {

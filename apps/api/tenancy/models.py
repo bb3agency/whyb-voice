@@ -385,6 +385,9 @@ class Organization(PKMixin, TimestampMixin, Base):
     save_number_message_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=false()
     )
+    #: When that message moved to the client's own WhatsApp and card, for an account that had it
+    #: on then and has not said it read so (`whatsapp/save_number_notice`, D-1159).
+    save_number_moved_at: Mapped[datetime | None]
     #: E.164 numbers the account rings for test calls; cleared when the account closes.
     test_numbers: Mapped[list[str]] = mapped_column(
         ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")

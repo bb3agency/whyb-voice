@@ -1226,6 +1226,52 @@ async def rights_requests_due(
     )
 
 
+async def save_number_message(session: AsyncSession) -> AttentionSource:
+    """The "save our number" message of an account that has it on: that it is not going out, or
+    that Meta charges the owner for it now (D-1159, `whatsapp/save_number_notice`)."""
+    # Imported here: `whatsapp` reads this package.
+    from apps.api.whatsapp import save_number_notice
+
+    notice = await save_number_notice.read(session)
+    if notice is None:
+        return AttentionSource(kind="save_number_stopped", items=[], total=0)
+    kind: AttentionKind
+    if notice.state == "charged":
+        kind = "save_number_charged"
+        title = "Meta charges you for “Save our number”"
+        detail = (
+            "This WhatsApp to callers now goes from your own number, so Meta charges your card "
+            "for each one. You can switch it off."
+        )
+        href = "/integrations#caller-messages"
+    elif notice.because == "provider_setup":
+        kind = "save_number_stopped"
+        title = "“Save our number” is not going out"
+        detail = (
+            "This WhatsApp to callers now goes from your own number. Add the message at your "
+            "WhatsApp company to send it again."
+        )
+        href = "/integrations#caller-messages"
+    else:
+        kind = "save_number_stopped"
+        title = "“Save our number” is not going out"
+        detail = (
+            "This WhatsApp to callers now goes from your own number. Connect your WhatsApp to "
+            "send it again."
+        )
+        href = "/integrations#whatsapp"
+    item = AttentionItem(
+        kind=kind,
+        id="save-number",
+        title=title,
+        detail=detail,
+        rule=notice.because,
+        occurred_at=notice.since,
+        href=href,
+    )
+    return AttentionSource(kind=kind, items=[item], total=1)
+
+
 async def attention_queue(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
     """Every source, newest first, with per-kind counts for the nav badge.
 
@@ -1292,6 +1338,7 @@ async def attention_queue(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) 
         await low_credit(session),
         await caller_memory_paused(session),
         await rights_requests_due(session, limit=limit),
+        await save_number_message(session),
     ]
     items = sorted(
         (item for source in sources for item in source.items),
@@ -1343,5 +1390,6 @@ __all__ = [
     "knowledge_waiting",
     "low_credit",
     "rights_requests_due",
+    "save_number_message",
     "stalled_campaigns",
 ]

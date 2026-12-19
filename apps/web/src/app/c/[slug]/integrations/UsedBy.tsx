@@ -19,18 +19,16 @@ function together(usage: readonly CredentialUsage[], ids: readonly string[]) {
 export function UsedBy({
   usage,
   ids,
-  className = "",
 }: {
   usage: readonly CredentialUsage[] | undefined;
   /** The row's accounts: WhatsApp shows several as one. */
   ids: readonly string[];
-  className?: string;
 }) {
   if (!usage || ids.length === 0) return null;
   const { agents, sheets } = together(usage, ids);
   const users = [...(agents.length ? [namesOf(agents)] : []), ...(sheets ? [sheetsOf(sheets)] : [])];
   return (
-    <p className={`text-meta text-ink-muted [overflow-wrap:anywhere] ${className}`}>
+    <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
       {users.length ? `Used by ${users.join(", and ")}` : "No agent uses it yet"}
     </p>
   );

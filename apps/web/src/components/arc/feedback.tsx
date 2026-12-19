@@ -402,9 +402,21 @@ export type ActionButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "c
    */
   retryable?: boolean;
   variant?: ActionButtonVariant;
+  /**
+   * Where a `text` button's label stands. The button is as wide as its longest face
+   * ("Signing out…"), and a shorter label centred in that space lines up with nothing. `end` sets
+   * it to the button's right edge, under the actions of other rows; `row-end` to the left on a
+   * phone, where the row's words are stacked, and to the right from `sm`.
+   */
+  labelAt?: keyof typeof LABEL_AT;
   /** Why it cannot be pressed yet, in one short line; null or omitted when it can. */
   waitingFor?: ReactNode;
 };
+
+const LABEL_AT = {
+  end: "[&>span>*]:justify-end",
+  "row-end": "[&>span>*]:justify-start sm:[&>span>*]:justify-end",
+} as const;
 
 /** Only the idle face is ever in the accessibility tree; the others are pictures of state. */
 function Face({ shown, children, keepName = false }: { shown: boolean; children: ReactNode; keepName?: boolean }) {
@@ -472,6 +484,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
     errorLabel,
     retryable = true,
     variant = "primary",
+    labelAt,
     className,
     type = "button",
     disabled,
@@ -517,6 +530,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
         busy && "cursor-progress",
         waiting && WAITING_LOOK[variant],
         status === "error" && variant !== "danger" && "ring-1 ring-danger/50",
+        labelAt && LABEL_AT[labelAt],
         className,
       )}
       {...props}

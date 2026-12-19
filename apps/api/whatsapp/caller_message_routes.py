@@ -20,6 +20,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.whatsapp import caller_messages as cm
+from apps.api.whatsapp import save_number_notice
 
 router = APIRouter(prefix="/v1/whatsapp/caller-messages", tags=["whatsapp"])
 Session = Annotated[AsyncSession, Depends(db)]
@@ -214,6 +215,29 @@ async def send_caller_message_again(
         summary={"message": message},
     )
     return await _one(session, message)
+
+
+@router.post(
+    "/save_number/charge-read",
+    status_code=204,
+    openapi_extra=permission_meta("org:manage"),
+    summary="The owner has read that Meta charges them for the save-our-number message",
+)
+async def read_save_number_charge(session: Session, principal: Writer, request: Request) -> None:
+    assert principal.tenant_id is not None
+    # It is the owner's card, so the owner says so (D-587).
+    assert_view_as_may(principal, "integrations.connect")
+    if await save_number_notice.settle(session):
+        await write_audit(
+            session,
+            actor=principal,
+            action="whatsapp.save_number_charge_read",
+            tenant_id=principal.tenant_id,
+            object_type="organization",
+            object_id=str(principal.tenant_id),
+            ip=client_request_ip(request),
+            summary={},
+        )
 
 
 @router.put(

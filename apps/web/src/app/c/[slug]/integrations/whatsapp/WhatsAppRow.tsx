@@ -50,16 +50,20 @@ export function WhatsAppRow({
           <p className="text-meta text-ink-muted">Send confirmations and payment links during calls.</p>
         </div>
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 sm:justify-end">
-        {names.map((name, i) => (
-          <span key={`${i}-${name}`} className="text-body text-ink tabular-nums [overflow-wrap:anywhere]">
-            {name}
-          </span>
-        ))}
+      <div className="min-w-0 space-y-1.5 sm:text-right">
+        {names.length > 0 ? (
+          <div>
+            {names.map((name, i) => (
+              <p key={`${i}-${name}`} className="text-body text-ink tabular-nums [overflow-wrap:anywhere]">
+                {name}
+              </p>
+            ))}
+            <UsedBy usage={usage} ids={connections} />
+          </div>
+        ) : null}
         <a href={`#${WHATSAPP_ANCHOR}`} className={SECONDARY_BUTTON_SM}>
           {names.length > 0 ? "Manage WhatsApp" : "Connect WhatsApp"}
         </a>
-        <UsedBy usage={usage} ids={connections} className="basis-full sm:text-right" />
       </div>
     </li>
   );

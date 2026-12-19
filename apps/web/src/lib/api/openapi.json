@@ -7454,7 +7454,9 @@
               "credit_low",
               "forwarded_line_quiet",
               "caller_memory_paused",
-              "rights_request_due"
+              "rights_request_due",
+              "save_number_stopped",
+              "save_number_charged"
             ],
             "title": "Kind",
             "type": "string"
@@ -133956,6 +133958,27 @@
           "whatsapp"
         ],
         "x-whyb-permission": "org:read"
+      }
+    },
+    "/v1/whatsapp/caller-messages/save_number/charge-read": {
+      "post": {
+        "operationId": "read_save_number_charge_v1_whatsapp_caller_messages_save_number_charge_read_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The owner has read that Meta charges them for the save-our-number message",
+        "tags": [
+          "whatsapp"
+        ],
+        "x-whyb-permission": "org:manage"
       }
     },
     "/v1/whatsapp/caller-messages/{message}": {

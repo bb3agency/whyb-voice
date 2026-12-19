@@ -6,9 +6,13 @@ import { ChevronRight } from "lucide-react";
 import { ROW_LINK, useCallAgain } from "@/components/calls/callAgain";
 import { ActionRow, RowActionFace } from "@/components/console/actionRow";
 import { StatusPill } from "@/components/console/statusPill";
-import { formatIST, type NoticeTone } from "@/components/ui";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { SECONDARY_BUTTON_SM, formatIST, type NoticeTone } from "@/components/ui";
 import type { AttentionItem, AttentionKind } from "@/lib/api/attention";
+import { useReadSaveNumberCharge } from "@/lib/api/callerMessages";
+import { useActAccess } from "@/lib/api/hooks";
 import { useStageLabel } from "@/lib/api/leadStages";
+import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
 
@@ -42,6 +46,9 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   // D-900: agents set to remember callers wait on the owner accepting the updated statement.
   caller_memory_paused: { label: "Caller memory paused", tone: "warn", action: "Accept the statement", rank: 2 },
   // D-943: a customer's data request near or past its 90-day deadline.
+  // D-1159: "save our number" is on and has no WhatsApp to go from, or goes on the owner's card.
+  save_number_stopped: { label: "Message not sent", tone: "warn", action: "Connect WhatsApp", rank: 2 },
+  save_number_charged: { label: "Good to know", tone: "neutral", action: "See it", rank: 8 },
   rights_request_due: { label: "Customer data request due", tone: "warn", action: "Answer it", rank: 2 },
 };
 
@@ -51,6 +58,7 @@ const RULE_ACTION: Record<string, string> = {
   number_missing: "Get a number",
   a2p_declaration_missing: "Confirm the number",
   a2p_number_undeclared: "Confirm the number",
+  provider_setup: "Set it up",
 };
 
 /** Most urgent first, newest first within one kind. An unknown kind sorts after the known ones. */
@@ -98,6 +106,48 @@ function CutShortRow({ item, to }: { item: AttentionItem; to: string | null }) {
   );
 }
 
+/** What Meta now charges the owner for (D-1159): read once, then off the list. */
+function ChargeRow({ item, to }: { item: AttentionItem; to: string | null }) {
+  const { session } = useClientRealm();
+  const access = useActAccess(session, "org:manage", "integrations.connect", "take this off the list");
+  const read = useReadSaveNumberCharge(session);
+  const reading = useActionFeedback(read, { errorTitle: "Could not take it off" });
+  const copy = KIND_COPY.save_number_charged;
+  return (
+    <ActionRow
+      wide
+      lead={
+        <StatusPill wrap tone={copy.tone}>
+          {copy.label}
+        </StatusPill>
+      }
+      title={item.title}
+      detail={item.detail}
+      when={formatIST(item.occurred_at)}
+      action={
+        <>
+          {to ? (
+            <Link href={to} className={SECONDARY_BUTTON_SM} aria-label="See the “Save our number” switch">
+              {copy.action}
+            </Link>
+          ) : null}
+          <ActionButton
+            variant="text"
+            status={reading.status}
+            retryable={reading.retryable}
+            successLabel="Done"
+            disabled={!access.allowed}
+            title={access.reason ?? undefined}
+            onClick={() => reading.run()}
+          >
+            Got it
+          </ActionButton>
+        </>
+      }
+    />
+  );
+}
+
 /**
  * One item. The whole row is the link to the fix (UX-DOCTRINE §4, one target per row), and the
  * action it leads to is named in words on the right; a row with no `href` is not a link and
@@ -108,6 +158,7 @@ export function Row({ item, to }: { item: AttentionItem; to: string | null }) {
   const stageLabel = useStageLabel();
   const copy = lookup(KIND_COPY, item.kind);
   if (item.kind === "call_cut_short") return <CutShortRow item={item} to={to} />;
+  if (item.kind === "save_number_charged") return <ChargeRow item={item} to={to} />;
   return (
     <ActionRow
       wide

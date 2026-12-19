@@ -75,6 +75,8 @@ _ATTENTION_TONE: Final[dict[str, Tone]] = {
     "forwarded_line_quiet": "warning",
     "caller_memory_paused": "warning",
     "rights_request_due": "warning",
+    "save_number_stopped": "warning",
+    "save_number_charged": "info",
 }
 
 #: A "needs you" call, told apart (W4.3): what it becomes on the bell and the end of its title.

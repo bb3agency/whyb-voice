@@ -340,12 +340,12 @@ export function ConnectedAccounts({
                     </div>
                     <div className="min-w-0 space-y-1.5 empty:hidden sm:text-right">
                       {mine.map((c) => (
-                        <div key={c.id}>
-                          <div className="flex flex-wrap items-center gap-x-4 sm:justify-end">
-                            <span className="text-body text-ink [overflow-wrap:anywhere]">{c.label}</span>
-                            {accountActions(c)}
+                        <div key={c.id} className="space-y-1.5">
+                          <div>
+                            <p className="text-body text-ink [overflow-wrap:anywhere]">{c.label}</p>
+                            <UsedBy usage={usage.data} ids={[c.id]} />
                           </div>
-                          <UsedBy usage={usage.data} ids={[c.id]} className="mt-1" />
+                          <div className="flex sm:justify-end">{accountActions(c)}</div>
                           {checkResult(c)}
                         </div>
                       ))}
@@ -365,6 +365,7 @@ export function ConnectedAccounts({
                         // button stays the one for the account it has.
                         <ActionButton
                           variant="text"
+                          labelAt="row-end"
                           status={statusFor(s.kind)}
                           disabled={!canConnect || !available || (connect.isPending && connect.variables !== s.kind)}
                           onClick={() => signIn(s.kind)}

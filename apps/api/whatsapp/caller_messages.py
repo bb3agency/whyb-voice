@@ -134,7 +134,9 @@ _WRITE: Final[dict[CallerMessage, str]] = {
         "UPDATE organizations SET missed_call_message_enabled = :enabled, updated_at = now()"
     ),
     "save_number": (
-        "UPDATE organizations SET save_number_message_enabled = :enabled, updated_at = now()"
+        "UPDATE organizations SET save_number_message_enabled = :enabled, "
+        # Whoever uses the switch has its panel in front of them, which says who pays.
+        "save_number_moved_at = NULL, updated_at = now()"
     ),
 }
 

@@ -1735,6 +1735,10 @@ AttentionKind = Literal[
     "caller_memory_paused",
     # D-943: a customer data request near or past its 90-day deadline (a LIVE state).
     "rights_request_due",
+    # D-1159: the "save our number" message, switched on, that cannot go (a LIVE state), and the
+    # one that now goes on the owner's card until they say they have read it.
+    "save_number_stopped",
+    "save_number_charged",
 ]
 
 
