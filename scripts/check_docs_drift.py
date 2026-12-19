@@ -346,6 +346,8 @@ class Claim:
     doc: str
     line: int
     command: str
+    #: The directory the same line changed into first; empty for the repository's root.
+    run_in: str = ""
 
     @property
     def where(self) -> str:
@@ -432,13 +434,18 @@ def command_claims(paths: Iterable[Path] | None = None) -> list[Claim]:
         text = path.read_text(encoding="utf-8")
         for start_line, span in _code_spans(text):
             for offset, line in enumerate(span.splitlines()):
+                run_in = ""
                 for segment in _SEGMENT.split(line):
                     command = segment.strip().lstrip("$ ").strip()
                     if command:
-                        claims.append(Claim(_rel(path), start_line + offset, command))
+                        claims.append(Claim(_rel(path), start_line + offset, command, run_in))
+                    if moved := _CHANGE_DIRECTORY.match(command):
+                        run_in = moved.group(1)
     return claims
 
 
+#: A `cd` into a directory of this repository, for the commands after it on the same line.
+_CHANGE_DIRECTORY = re.compile(r"^cd\s+([\w][\w./-]*)$")
 _MODULE_COMMAND = re.compile(r"^(?:uv\s+run\s+)?python[\d.]*\s+-m\s+([\w.]+)")
 
 
@@ -612,7 +619,8 @@ def _resolve_module(claim: Claim) -> str | None:
     # command that works.
     if module.split(".")[0] in sys.stdlib_module_names:
         return None
-    base = REPO_ROOT.joinpath(*module.split("."))
+    # `apps/voice-worker` is a project of its own, whose modules are found only from inside it.
+    base = (REPO_ROOT / claim.run_in).joinpath(*module.split("."))
     if base.with_suffix(".py").exists() or (base / "__init__.py").exists():
         return None
     # An installed dependency resolves as well: `python -m uvicorn` is how the dev

@@ -183,6 +183,18 @@ class TestCommands:
         failures = guard.unresolved_commands(_claims(root / "docs" / "X.md"))
         assert any("python -m eval.run" in f for f in failures), failures
 
+    def test_a_module_is_looked_for_where_its_line_went_first(self, tmp_path: Path) -> None:
+        """The call loop is a project of its own: its commands work only from inside it."""
+        doc = tmp_path / "X.md"
+        doc.write_text(
+            "`cd apps/voice-worker && uv run python -m voice_worker.measure`\n"
+            "`cd apps/voice-worker && uv run python -m voice_worker.no_such_command`\n"
+            "`uv run python -m voice_worker.measure`\n",
+            encoding="utf-8",
+        )
+        failures = guard.unresolved_commands(_claims(doc))
+        assert [failure.split(" ")[0].rsplit(":", 1)[1] for failure in failures] == ["2", "3"]
+
     def test_an_installed_dependency_resolves_and_an_absent_one_does_not(
         self, tmp_path: Path
     ) -> None:
