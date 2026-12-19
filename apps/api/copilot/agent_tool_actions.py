@@ -250,7 +250,8 @@ async def _plan_action_set(
     if others and parsed.scope is None:
         raise WriteRefusedError(
             f"{', '.join(others)} use this action too; ask whether the change is for just this "
-            "agent or for all of them, and call again with `scope`"
+            "agent or for all of them, and call again with `scope`",
+            plain="Other agents use this too. Say if the change is for one agent or for all.",
         )
     reach = ""
     if others:
@@ -413,7 +414,10 @@ async def _ready_setup(
 
 async def _plan_every_agent(session: AsyncSession, parsed: _SwitchArgs) -> Plan:
     if parsed.action_id is None:
-        raise WriteRefusedError("`every_agent` needs the `action_id` it is about")
+        raise WriteRefusedError(
+            "`every_agent` needs the `action_id` it is about",
+            plain="Say which action every agent should use.",
+        )
     name = await agent_name(session, parsed.agent_id)
     tool = await _one_tool(session, parsed.agent_id, parsed.action_id)
     if parsed.enabled and not setups.may_be_for_every_agent(tool.kind, tool.config):
