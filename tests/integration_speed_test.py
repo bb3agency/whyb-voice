@@ -10,7 +10,9 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import parse_qsl
 
 import httpx
 import pytest
@@ -142,7 +144,7 @@ async def test_calls_that_start_together_ask_for_one_token(vendors: None) -> Non
         )
         assert asked == 1
         assert {g[0] for g in got if g} == {"at1"}
-        assert execution._REFRESHING == {}
+        assert len(execution._REFRESHING) == 0
 
 
 async def test_a_token_about_to_lapse_is_renewed_ahead_of_need(vendors: None) -> None:
@@ -161,7 +163,54 @@ async def test_a_token_about_to_lapse_is_renewed_ahead_of_need(vendors: None) ->
     assert early is not None and early[0] == "new"
 
 
-async def test_a_replaced_refresh_token_leaves_a_running_action_its_access_token(
+def _renewals(asked: list[str]) -> httpx.AsyncClient:
+    """HubSpot's token endpoint, giving another refresh token with every access token."""
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(dict(parse_qsl(request.content.decode()))["refresh_token"])
+        n = len(asked)
+        return httpx.Response(
+            200, json={"access_token": f"at{n}", "expires_in": 1800, "refresh_token": f"r{n}"}
+        )
+
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+async def test_a_replaced_refresh_token_outlives_a_save_that_failed(
+    vendors: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tool = _tool("crm", "hubspot", {})
+    assert tool.credential_id is not None
+    cred = _account("hubspot")
+    saved: list[str] = []
+    down = True
+
+    @asynccontextmanager
+    async def _session(_: Any) -> AsyncIterator[object]:
+        if down:
+            raise TimeoutError
+        yield object()
+
+    async def _rotate(session: Any, *, secret: str, **_: Any) -> None:
+        saved.append(secret)
+
+    monkeypatch.setattr(ready, "tenant_session", _session)
+    monkeypatch.setattr(execution, "rotate_credential", _rotate)
+    asked: list[str] = []
+    async with _renewals(asked) as http:
+        with pytest.raises(TimeoutError):
+            await ready._renew(uuid.uuid4(), tool, cred, http)
+        # The vendor may have ended the first token already: the next renewal uses its successor.
+        await execution._access_token(
+            cred, credential_id=tool.credential_id, client=http, force=True
+        )
+        assert asked == ["refresh", "r1"]
+        down = False
+        await ready._renew(uuid.uuid4(), tool, cred, http)
+    assert saved == ["r2"]
+
+
+async def test_a_saved_replacement_keeps_the_access_token_for_that_account_only(
     vendors: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def _rotate(session: Any, **_: Any) -> None:
@@ -169,16 +218,28 @@ async def test_a_replaced_refresh_token_leaves_a_running_action_its_access_token
 
     monkeypatch.setattr(execution, "rotate_credential", _rotate)
     tool = _tool("crm", "hubspot", {})
-    held: tuple[str, float, dict[str, Any]] = ("at", time.monotonic() + 3000, {})
-    execution._ACCESS[(str(tool.credential_id), 1)] = held
-    await execution.keep_rotated_refresh(
-        object(),  # type: ignore[arg-type]
-        tool=tool,
-        cred=_account("hubspot"),
-        secret="new",
-    )
-    assert execution._ACCESS[(str(tool.credential_id), 1)] == held
-    assert execution._ACCESS[(str(tool.credential_id), 2)] == held
+    cid = tool.credential_id
+    assert cid is not None
+    asked: list[str] = []
+
+    def row(secret: str, version: int) -> ResolvedCredential:
+        return ResolvedCredential(kind="hubspot", secret=secret, non_secret={}, version=version)
+
+    async with _renewals(asked) as http:
+        link = await execution._access_token(row("refresh", 1), credential_id=cid, client=http)
+        await execution.keep_replaced_refresh(
+            object(),  # type: ignore[arg-type]
+            tool=tool,
+            cred=row("refresh", 1),
+        )
+        running = await execution._access_token(row("refresh", 1), credential_id=cid, client=http)
+        after = await execution._access_token(row("r1", 2), credential_id=cid, client=http)
+        assert link and running and after
+        assert {link[0], running[0], after[0]} == {"at1"}
+        # The save was rolled back, and the owner connected another account in its place.
+        other = await execution._access_token(row("other", 2), credential_id=cid, client=http)
+    assert other is not None and other[0] == "at2"
+    assert asked == ["refresh", "other"]
 
 
 # -------------------------------------------------------------------------- sheets ----
@@ -281,14 +342,26 @@ class _Zoho:
     def __init__(self) -> None:
         self.made: list[str] = []
         self.gone: set[str] = set()
+        self.notes: list[str] = []
+        self.bad_value = "not-allowed"
         self.searches = 0
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.method == "GET":
             self.searches += 1
             return httpx.Response(204)
+        sent = json.loads(request.content)["data"][0]
+        refused = httpx.Response(400, json={"data": [{"code": "INVALID_DATA"}]})
+        if sent.get("First_Name") == self.bad_value:
+            return refused
+        if request.url.path.endswith("/Notes"):
+            on = sent["Parent_Id"]["id"]
+            if on in self.gone:
+                return refused
+            self.notes.append(on)
+            return httpx.Response(200, json={"data": [{"code": "SUCCESS", "details": {"id": "n"}}]})
         if request.method == "PUT" and request.url.path.rsplit("/", 1)[1] in self.gone:
-            return httpx.Response(400, json={"data": [{"code": "INVALID_DATA"}]})
+            return refused
         if request.method == "POST":
             self.made.append(f"z{len(self.made) + 1}")
         found = self.made[-1] if request.method == "POST" else request.url.path.rsplit("/", 1)[1]
@@ -338,12 +411,12 @@ async def test_a_caller_just_saved_is_not_saved_as_a_second_person(
     )
     zoho = _Zoho()
 
-    async def save(phone: str = "+919876500011") -> str:
+    async def save(phone: str = "+919876500011", name: str | None = "Asha") -> str:
         async with httpx.AsyncClient(transport=httpx.MockTransport(zoho)) as http:
             result = await execution.execute_action(
                 object(),  # type: ignore[arg-type]
                 tool=tool,
-                received={"name": "Asha"},
+                received={"name": name} if name else {},
                 source="background",
                 client=http,
                 audit=False,
@@ -360,6 +433,40 @@ async def test_a_caller_just_saved_is_not_saved_as_a_second_person(
     zoho.gone.add("z1")
     assert await save() == "crm_saved:created"
     assert zoho.made == ["z1", "z2", "z3"]
+    # A value Zoho will not take says nothing about the record: it is still the one remembered.
+    assert (await save(name=zoho.bad_value)).startswith("crm_error")
+    assert await save() == "crm_saved:updated"
+    assert zoho.made == ["z1", "z2", "z3"]
+
+    # A call with nothing to save but its note, on a record the client has since deleted.
+    async def _note(*_: Any) -> tuple[str, datetime]:
+        return "Incoming call", datetime.now(UTC)
+
+    monkeypatch.setattr(execution, "_call_note", _note)
+    assert await save(name=None) == "crm_saved:updated"
+    zoho.gone.add("z3")
+    assert await save(name=None) == "crm_saved:created"
+    assert (zoho.made[-1], zoho.notes) == ("z4", ["z3", "z4"])
+
+
+def test_a_remembered_record_belongs_to_one_account() -> None:
+    cid = uuid.uuid4()
+
+    def key(kind: str, version: int, **non_secret: Any) -> str:
+        cred = ResolvedCredential(kind=kind, secret="r", non_secret=non_secret, version=version)
+        link = execution._CrmLink(
+            cred,
+            credential_id=cid,
+            client=object(),  # type: ignore[arg-type]
+            token="at",
+            extras={},
+            keep=object(),  # type: ignore[arg-type]
+        )
+        return execution._crm_record_key(link, "contacts", "+919876500011")
+
+    assert key("hubspot", 1, hub_id="7") == key("hubspot", 2, hub_id="7")
+    assert key("hubspot", 1, hub_id="7") != key("hubspot", 2, hub_id="8")
+    assert key("zoho_crm", 1) != key("zoho_crm", 2)
 
 
 # --------------------------------------------------------------------------- ready ----
@@ -405,36 +512,6 @@ async def test_a_call_opening_renews_the_token_and_opens_the_connection_without_
     assert not any("authorization" in r.headers for r in opened.values())
     assert [r.url.host for r in sent if r.method == "POST"] == ["oauth2.googleapis.com"]
     assert execution._ACCESS[(str(calendar.credential_id), 1)][0] == "at"
-
-
-async def test_a_replaced_refresh_token_is_kept_until_it_is_saved_and_saved_once(
-    vendors: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    tool = _tool("crm", "hubspot", {})
-    extras: dict[str, Any] = {execution.ROTATED_REFRESH: "new"}
-    execution._ACCESS[(str(tool.credential_id), 1)] = ("at", time.monotonic() + 3000, extras)
-    saved: list[str] = []
-    down = True
-
-    @asynccontextmanager
-    async def _session(_: Any) -> AsyncIterator[object]:
-        if down:
-            raise TimeoutError
-        yield object()
-
-    async def _keep(session: Any, *, secret: str, **_: Any) -> None:
-        saved.append(secret)
-
-    monkeypatch.setattr(ready, "tenant_session", _session)
-    monkeypatch.setattr(ready, "keep_rotated_refresh", _keep)
-    async with httpx.AsyncClient() as http:
-        with pytest.raises(TimeoutError):
-            await ready._renew(uuid.uuid4(), tool, _account("hubspot"), http)
-        assert extras == {execution.ROTATED_REFRESH: "new"}
-        down = False
-        for _ in range(2):
-            await ready._renew(uuid.uuid4(), tool, _account("hubspot"), http)
-    assert saved == ["new"]
 
 
 async def test_getting_ready_never_breaks_the_call(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -27,9 +27,9 @@ from apps.api.actions.credentials import (
 )
 from apps.api.actions.execution import (
     REQUEST_TIMEOUT_S,
-    ROTATED_REFRESH,
     access_for_call,
-    keep_rotated_refresh,
+    keep_replaced_refresh,
+    refresh_was_replaced,
 )
 from apps.api.actions.service import LoadedTool, in_call_tools
 from apps.api.core.logging import get_logger
@@ -99,29 +99,26 @@ async def _make_ready(tenant_id: UUID, agent_id: UUID) -> None:
     if not hosts and not accounts:
         return
     async with egress_client(timeout=REQUEST_TIMEOUT_S, follow_redirects=False) as http:
-        await asyncio.gather(
+        results = await asyncio.gather(
             *(_renew(tenant_id, tool, held, http) for tool, held in accounts.values()),
             *(_open(host, http) for host in hosts),
             return_exceptions=True,
         )
+    failed = sorted({type(r).__name__ for r in results if isinstance(r, BaseException)})
+    if failed:
+        log.info("actions_partly_ready", extra={"agent_id": str(agent_id), "errors": failed})
 
 
 async def _renew(
     tenant_id: UUID, tool: LoadedTool, held: ResolvedCredential, http: httpx.AsyncClient
 ) -> None:
     assert tool.credential_id is not None
-    access = await access_for_call(
+    await access_for_call(
         held, credential_id=tool.credential_id, client=http, min_left_s=TOKEN_LEFT_S
     )
-    if access is None:
-        return
-    replaced = access[1].get(ROTATED_REFRESH)
-    if isinstance(replaced, str):
+    if refresh_was_replaced(tool.credential_id, held):
         async with tenant_session(tenant_id) as session:
-            await keep_rotated_refresh(session, tool=tool, cred=held, secret=replaced)
-        # Taken off only once it is saved: if our time runs out first, the action that uses
-        # this token still finds it there and saves it.
-        access[1].pop(ROTATED_REFRESH, None)
+            await keep_replaced_refresh(session, tool=tool, cred=held)
 
 
 async def _open(url: str, http: httpx.AsyncClient) -> None:
