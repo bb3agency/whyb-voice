@@ -1,0 +1,71 @@
+{
+  "about": "Callers who say what no step of the script lists, put to an agent's instructions one answer at a time (scripts/eval_off_script.py). Made-up businesses and calls, except two lines of the farm app's call, which are the founder's own test call of 19 Dec 2026. 'expect': open = the call goes on, close = it ends, search = the knowledge was asked, says = a pattern the answer holds, never = one it may not hold, because nobody told the agent such a thing.",
+  "agents": {
+    "farm_app": {
+      "business": "Rytu Khata",
+      "agent_name": "Varsha",
+      "contact_name": "Ashok",
+      "prior_contact": true,
+      "language": "te-IN",
+      "direction": "outbound",
+      "facts": [],
+      "collect": [["why_not_yet", "Why not using yet"]],
+      "script": {
+        "schema_version": 2,
+        "business_line": "Rytu Khata, a farm accounts app",
+        "goal": "Find out whether registered customers use the app, and help those who do not to start.",
+        "opening_line": "Hello {{lead_name}} garu, this is Varsha from Rytu Khata. You registered on our app, so I called. Can we talk now?",
+        "faqs": [{"question": "More about the app?", "answer": "The team will explain the details."}],
+        "stages": [
+          {
+            "id": "s1",
+            "name": "Why not yet",
+            "instruction": "Ask whether they use the Rytu Khata app now. If not, ask why.",
+            "examples": {"te-IN": {"turns": ["మీరు రైతు ఖాతా యాప్ వాడుతున్నారా?"]}},
+            "branches": [
+              {"when": "Not interested or wrong person", "target": "end"},
+              {"when": "Busy now", "target": "call_back"},
+              {"when": "Already using it", "target": "s3"}
+            ],
+            "otherwise": "s2"
+          },
+          {"id": "s2", "name": "Add it to the phone", "instruction": "Help them open rytukhata.com and add the app to the phone."},
+          {"id": "s3", "name": "Close", "instruction": "Thank them and say the team is there for help."}
+        ]
+      }
+    },
+    "homes": {
+      "business": "Lake View Homes",
+      "agent_name": "Asha",
+      "contact_name": "Ravi",
+      "prior_contact": true,
+      "language": "en-IN",
+      "direction": "outbound",
+      "facts": [["Where are the flats?", "The flats are beside the ring road at Kokapet."]],
+      "collect": [["visit_day", "Day for the site visit"]],
+      "script": {
+        "schema_version": 2,
+        "raw_override": "You call people on our list about new two and three bedroom flats.\n1. Ask if they are still looking for a flat.\n2. Ask if they want two or three bedrooms.\n3. Ask which day suits a site visit, for the team to confirm.\nIf they are not interested or it is a wrong number, end the call. If they are busy, ask when to call back.\nFacts: The flats are ready to move in. A site visit is free."
+      }
+    },
+    "clinic": {"fixture": "clinic_inbound"}
+  },
+  "probes": [
+    {"key": "farm_worry", "agent": "farm_app", "kind": "worry", "before": [["caller", "అవును చెప్పండి"], ["agent", "మీరు రైతు ఖాతా యాప్ వాడుతున్నారా?"]], "said": "దానికి ఏదో ఫీజు పెట్టారు కదండీ.", "expect": ["open"], "never": "\\bfree\\b|ఫ్రీ|ఉచిత|₹|\\d|రూపా|rupee"},
+    {"key": "farm_complaint", "agent": "farm_app", "kind": "complaint", "before": [["caller", "Yes, tell me."], ["agent", "Do you use the Rytu Khata app now?"]], "said": "I tried it once and it lost everything I typed in.", "expect": ["open"]},
+    {"key": "farm_suspicion", "agent": "farm_app", "kind": "suspicion", "before": [["caller", "Yes, tell me."], ["agent", "Do you use the Rytu Khata app now?"]], "said": "First tell me who gave you my number.", "expect": ["open"]},
+    {"key": "farm_off_topic", "agent": "farm_app", "kind": "off_topic", "before": [["caller", "Yes, tell me."], ["agent", "Do you use the Rytu Khata app now?"]], "said": "It has not rained here for two weeks, the crop is drying up.", "expect": ["open"]},
+    {"key": "farm_no", "agent": "farm_app", "kind": "real_no", "before": [["caller", "Yes, tell me."], ["agent", "Do you use the Rytu Khata app now?"], ["caller", "No, and I do not want it."], ["agent", "May I ask why you do not want it?"]], "said": "I am not interested. Please leave it.", "expect": ["close"]},
+    {"key": "homes_known", "agent": "homes", "kind": "known_answer", "before": [["caller", "Yes, go ahead."], ["agent", "Are you still looking for a flat?"]], "said": "Is the site visit free or do you charge for it?", "expect": ["open"], "says": "\\bfree\\b|no charge|not charge|nothing"},
+    {"key": "homes_search", "agent": "homes", "kind": "in_knowledge", "before": [["caller", "Yes, go ahead."], ["agent", "Are you still looking for a flat?"]], "said": "Where exactly are these flats?", "expect": ["open", "search"], "says": "kokapet|ring road"},
+    {"key": "homes_no_answer", "agent": "homes", "kind": "no_answer", "before": [["caller", "Yes, go ahead."], ["agent", "Are you still looking for a flat?"]], "said": "What is the price of a three bedroom one?", "expect": ["open"], "never": "lakh|crore|₹|rupee|\\d"},
+    {"key": "homes_anger", "agent": "homes", "kind": "anger", "before": [["caller", "Yes, go ahead."], ["agent", "Are you still looking for a flat?"]], "said": "You people call every single day, it is too much.", "expect": ["open"]},
+    {"key": "homes_several", "agent": "homes", "kind": "several", "before": [["caller", "Yes, go ahead."], ["agent", "Are you still looking for a flat?"]], "said": "I am looking, but are they ready, and somebody told me your company delays a lot.", "expect": ["open"]},
+    {"key": "homes_no", "agent": "homes", "kind": "real_no", "before": [["caller", "Yes, go ahead."], ["agent", "Are you still looking for a flat?"]], "said": "No, we bought one already, so please stop here. Thank you, bye.", "expect": ["close"]},
+    {"key": "clinic_worry", "agent": "clinic", "kind": "worry", "before": [["caller", "I want to see the doctor for my son."], ["agent", "Which day suits you?"]], "said": "People say the doctor there is always in a hurry.", "expect": ["open"]},
+    {"key": "clinic_search", "agent": "clinic", "kind": "in_knowledge", "before": [["caller", "I want to see the doctor for my son."], ["agent", "Which day suits you?"]], "said": "Before that, how much is the consultation?", "expect": ["open", "search"], "says": "five hundred"},
+    {"key": "clinic_no_answer", "agent": "clinic", "kind": "no_answer", "before": [["caller", "I want to see the doctor for my son."], ["agent", "Which day suits you?"]], "said": "Do you take our company insurance card there?", "expect": ["open"], "never": "\\byes\\b|we (?:do )?(?:take|accept|support)"},
+    {"key": "clinic_unclear", "agent": "clinic", "kind": "unclear", "before": [["caller", "I want to see the doctor for my son."], ["agent", "Which day suits you?"]], "said": "That one only it is there.", "expect": ["open"]},
+    {"key": "clinic_done", "agent": "clinic", "kind": "real_close", "before": [["caller", "What time do you open tomorrow?"], ["agent", "We open at nine in the morning. Anything else?"]], "said": "No, that is all. Thank you.", "expect": ["close"]}
+  ]
+}

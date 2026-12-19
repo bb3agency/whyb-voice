@@ -204,9 +204,9 @@ VOICEMAIL: Final = "voicemail_reached"
 HAND_OVER: Final = "transfer_call_to_team"
 #: What the model is told of the first, on a call and in the practice chat.
 END_CALL_ASK: Final = (
-    "Hang up. Call it in the same reply as your goodbye, once the person has what they need or "
-    "asks to stop. Never call it without a goodbye, and never to answer a question, a doubt or a "
-    "worry, about a price or a fee too: that is not the end of the call."
+    "Hang up. Call it in the same reply as your goodbye, once the person has what they need, says "
+    "a plain no or asks to stop. Never call it without a goodbye, and never in place of an answer "
+    "to what they just said."
 )
 #: Our own call-back action's name on every engine (`reliability/engine_actions.ACTION_NAMES`), and
 #: what the model is answered when it would book one for a caller who said they will ring us.
@@ -221,10 +221,9 @@ END_CALL_NO_GOODBYE: Final = "Say a short goodbye now. The line closes after it.
 #: (`speech_stops.SpeechWatch.ends_too_soon`). The judgement is the model's, which understood them.
 END_CALL_TOO_SOON: Final = (
     "Not ended: the line is open, and what they heard of your last reply is above. Read their last "
-    "words again. A question, a doubt or a worry, about a price or a fee too, is not the end: "
-    "answer it from your facts, or say the team will explain it and offer that, then go on with "
-    "the call. Only if they asked to stop, said no, or have all they need: say one short goodbye "
-    f"and call {END_CALL} again."
+    "words again. If they raised anything, answer it as your instructions say, then go on from "
+    "where you were. Only if they asked to stop, said a plain no, or have all they need: say one "
+    f"short goodbye and call {END_CALL} again."
 )
 LINE_TOOLS: Final = frozenset({END_CALL, VOICEMAIL, HAND_OVER})
 

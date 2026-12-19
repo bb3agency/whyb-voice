@@ -35,7 +35,12 @@ from whyb_shared.call_script import (
     ConversationStage,
     native_steps,
 )
-from whyb_shared.engine import VOICE_STYLE_GUIDANCE
+from whyb_shared.engine import (
+    ANYTHING_SAID_RULE,
+    CALL_INSTRUCTIONS,
+    VOICE_STYLE_GUIDANCE,
+    WAYS_OUT_RULE,
+)
 from whyb_shared.spoken_style import languages, register_guidance, style_for
 
 RAGHAVA_TURN = (
@@ -223,13 +228,14 @@ def test_the_prompt_says_the_turn_and_voice_rules() -> None:
     block = VOICE_STYLE_GUIDANCE.lower()
     # Turn length, one question a turn and no brackets are ours again since D-856, so the
     # practice chat reads the rules a call follows.
-    assert "in one short sentence with no comma; one or two short sentences, then wait" in block
-    assert "answer just that" in block and "a reaction only if it fits" in block
+    assert "in one short sentence with no comma; one point a turn." in block
+    assert "Two short sentences at most, then stop." in CALL_INSTRUCTIONS
+    assert "answer just that" in ANYTHING_SAID_RULE and "a reaction only if it fits" in block
     assert "one question a turn" in block and "brackets" in block
     assert "never the caller's" in block
     assert "actions or notes" in block and "say the time" in block
     assert "never re-ask" in block
-    assert "offer once, then close politely" in block
+    assert "One offer at most, then close." in WAYS_OUT_RULE
     assert '"?" on every question' in block
     assert "dashes, slashes, ellipses" in block
     assert '"one twenty rupees"' in block and "never ₹ or digits" in block

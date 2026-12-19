@@ -187,9 +187,8 @@ _AGAIN: Final[Mapping[str, str]] = {
     "asked_answered": "asks again what they just answered. Take their answer and go on.",
     "offered_more_too_soon": "asks again if they need anything else. If they are done, say one "
     "short goodbye; if not, give the next step.",
-    "goodbye_while_asking": "says goodbye and they have not finished. Answer what they said, from "
-    "your facts or by offering that the team explains it, and go on. Say goodbye only if they want "
-    "to stop.",
+    "goodbye_while_asking": "says goodbye and they have not finished. Answer what they said as "
+    "your instructions say, and go on. Say goodbye only if they want to stop.",
     "moved_on_unconfirmed": "goes on before the step they are on is done. Ask what they see now.",
 }
 
@@ -285,6 +284,9 @@ def _unfinished(talk: _Talk) -> bool:
         return False
     if checks.caller_asks(said):
         return True
+    if checks.offers_more(talk.previous) and len(_key(said)) > _CLOSING_WORDS:
+        # "Anything else?" is answered with a worry as often as with a no.
+        return not (checks._closes_call(said) or _negative(said) or checks.bare_line(said))
     closes = checks.caller_signs_off(said) or (
         len(_key(said)) <= _CLOSING_WORDS and checks._closes_call(said)
     )
@@ -462,7 +464,8 @@ class SpeechWatch:
                 how = "They have not shown it: ask what they see, and do not give the next step."
                 found.append(("moved_on_unconfirmed", f"{on} {how}"))
             elif self._step_turns < _STEP_TURNS:
-                how = "If they show it, give the next step, one only; if not, help with this one."
+                how = "If they show it, give the next step, one only; if not, answer what they "
+                how += "said and come back to this one."
                 found.append(("moved_on_unconfirmed", f"{on} {how}"))
         if self._can_search and checks.says_stuck(said) and not checks.asks_to_repeat(said):
             found.append(("missed_lookup", "They are stuck: search your information first."))
@@ -483,7 +486,8 @@ class SpeechWatch:
             and not checks._number_values(said)
             and not checks.asks_question(said)
         ):
-            how = "Their answer named none of the choices you gave: ask again, pick none."
+            how = "They named none of the choices you gave: answer what they said, then ask "
+            how += "again, pick none."
             found.append(("picked_for_them", how))
         if checks.asks_where(said):
             found.append(("guessed_place", _AFTER["guessed_place"]))

@@ -134,9 +134,10 @@ before a release", says what it covers.
   sound had got to is an ESTIMATE from its length.
 - **Goodbye.** `end_call` closes the line 1.5 seconds after the goodbye
   (`own_loop_goodbye_wait_ms`), unless the caller speaks. When the caller's last words do not close
-  the call (`speech_stops.SpeechWatch.ends_too_soon`: no goodbye, thanks, "no" or "okay", and no answer
-  to "anything else?"), the hang-up is refused once and the model thinks again, told that a question, a
-  doubt or a worry is not the end; what it then says stands. Told from words that close, because no
+  the call (`speech_stops.SpeechWatch.ends_too_soon`: no goodbye, thanks, "no" or "okay", and no short or
+  negative answer to "anything else?"), the hang-up is refused once and the model thinks again, told to
+  answer what they raised as its instructions say; what it then says stands. The practice chat does the
+  same. Told from words that close, because no
   list holds every worry. It costs one more answer, about a second, on a goodbye our lists do not
   recognise the reason for, and `own_loop_stop_guesses` turns it off (D-1150).
 - **A question nobody answered** is asked once more after `reask_after_ms`, in other words, by the

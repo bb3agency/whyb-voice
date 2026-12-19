@@ -114,9 +114,7 @@ def test_how_to_speak_says_one_action_then_stop_and_the_same_step_on_what() -> N
 
 
 def test_how_to_speak_says_turns_begin_and_end_differently() -> None:
-    assert "A reaction only if it fits, often none, never to open or twice a call;" in (
-        VOICE_STYLE_GUIDANCE
-    )
+    assert "A reaction only if it fits, never to open or twice a call;" in VOICE_STYLE_GUIDANCE
     assert "no two replies start or end alike." in VOICE_STYLE_GUIDANCE
 
 

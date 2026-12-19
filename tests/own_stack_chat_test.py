@@ -269,6 +269,24 @@ async def test_it_hangs_up_after_its_goodbye(
     assert "Say a short goodbye now" in silent.asked[1]["messages"][-1]["content"]
 
 
+async def test_it_thinks_again_before_hanging_up_on_a_worry_as_on_a_call(
+    place: Place,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-1153: a practice run that hung up where a call goes on was judged for what no caller
+    hears."""
+    ends = ToolCall(id="1", name=END_CALL, arguments="{}")
+    bye = ChatOutcome(content="Thanks, bye.", tool_calls=(ends,))
+    said = "People say your company delays every project"
+    model = Model(bye, ChatOutcome(content="The team will share that. Which day suits you?"))
+    turn = await _try(place.ref, model, monkeypatch, said)
+    assert (turn.reply, turn.tools) == ("The team will share that. Which day suits you?", ())
+    assert "not_ended" in model.asked[1]["messages"][-1]["content"]
+    sure = Model(bye, bye)
+    turn = await _try(place.ref, sure, monkeypatch, said)
+    assert (turn.reply, turn.tools) == ("Thanks, bye.", (END_CALL,)), "once, then it is believed"
+
+
 async def test_an_agent_that_does_not_hang_up_is_not_offered_it(
     carrier: FakeCarrier,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,

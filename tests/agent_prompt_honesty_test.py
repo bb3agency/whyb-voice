@@ -113,7 +113,7 @@ def test_the_chat_hears_the_honesty_rules_the_call_rules_would_have_given() -> N
     assert "booked, fixed, confirmed or done unless a tool" in ACTION_CLAIM_RULE
     assert "say it is noted for the team to confirm" in ACTION_CLAIM_RULE
     assert "what happens next" not in ACTION_CLAIM_RULE
-    rest = '("the team will share that"), or no clear reply twice to one question: say so, then'
+    rest = '("the team will share that"), or no clear reply twice to one question? Say so, '
     searches = _cfg().model_copy(update={"knowledge_tool": "search_knowledge"})
     assert f"No answer after searching {rest}" in compose_engine_prompt(searches)
     # With nothing to search it is not told to have searched (D-1142).

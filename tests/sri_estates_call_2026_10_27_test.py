@@ -63,7 +63,7 @@ def test_anjalis_prompt_carries_every_fix_and_keeps_the_locked_text() -> None:
     for clause in (
         "A reaction only if it fits",
         "One question a turn, on one thing, last;",
-        "Talked over or too fast? Stop, answer, sorry once",
+        "Talked over or too fast? Stop, sorry once",
         '("six" stays "six")',
     ):
         assert clause in prompt, clause

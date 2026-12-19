@@ -184,7 +184,7 @@
     "turn_checks._CALLER_CLOSES": "\\bbye\\b|thank|that'?s all|nothing|\\bno\\b|not interested|\\bok(?:ay)?\\b|బై|థాంక్స్|థ్యాంక్స్|ధన్యవాద|లేదు|వద్దు|అంతే|సరే|नहीं|बस|धन्यवाद|शुक्रिया|ठीक है|बाय",
     "turn_checks._SLOWER": "slow(?:ly|er)?|నెమ్మదిగా|మెల్లగా|నిదానంగా|స్లోగా|धीरे",
     "turn_checks._ASKS_REPEAT": "మళ్ళా|మళ్ళీ|మళ్లీ|మరలా|ఇంకోసారి|फिर से|दोबारा|एक बार और",
-    "turn_checks._CALLER_SIGNS_OFF": "\\bnothing (?:else|more)\\b|\\bthat'?s (?:all|it)\\b|\\bbye\\b|\\b(?:i'?ll|i will|we'?ll|will) (?:call|ring|phone|contact) (?:you )?(?:back )?(?:later|again|tomorrow|another time|when)|\\b(?:call|talk|speak) (?:to you |you )?later\\b|బై|అంతే|అంతేనండి|ఇంకేమీ\\s+లేదు|ఇంకేం\\s+లేదు|ఇంకేమీ\\s+లేదండి|ఇంకేం\\s+లేదండి|తర్వాత\\s+(?:కాల్\\s+చేస్తాను|మాట్లాడతాను)|మళ్ళీ\\s+కాల్\\s+చేస్తాను|(?:ఇక|ఇంక)\\s+చాలు(?:అండి)?|^\\W*(?:చాలు|చాలండి|చాలు\\s+అండి)\\W*$|ఇంకేం\\s+వద్దు|ఇంకేమీ\\s+వద్దు|ఇంకేం\\s+వద్దండి|ఇంకేమీ\\s+వద్దండి|बस इतना|बाय",
+    "turn_checks._CALLER_SIGNS_OFF": "\\bnothing (?:else|more)\\b|\\bthat(?:'?s| is) (?:all|it)\\b|\\bbye\\b|\\b(?:i'?ll|i will|we'?ll|will) (?:call|ring|phone|contact) (?:you )?(?:back )?(?:later|again|tomorrow|another time|when)|\\b(?:call|talk|speak) (?:to you |you )?later\\b|బై|అంతే|అంతేనండి|ఇంకేమీ\\s+లేదు|ఇంకేం\\s+లేదు|ఇంకేమీ\\s+లేదండి|ఇంకేం\\s+లేదండి|తర్వాత\\s+(?:కాల్\\s+చేస్తాను|మాట్లాడతాను)|మళ్ళీ\\s+కాల్\\s+చేస్తాను|(?:ఇక|ఇంక)\\s+చాలు(?:అండి)?|^\\W*(?:చాలు|చాలండి|చాలు\\s+అండి)\\W*$|ఇంకేం\\s+వద్దు|ఇంకేమీ\\s+వద్దు|ఇంకేం\\s+వద్దండి|ఇంకేమీ\\s+వద్దండి|बस इतना|बाय",
     "turn_checks._STUCK": "",
     "turn_checks._THIRD_PERSON": "",
     "turn_checks.stall_words": {

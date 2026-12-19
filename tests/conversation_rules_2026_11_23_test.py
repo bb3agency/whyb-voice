@@ -31,14 +31,13 @@ from whyb_shared.spoken_guard import has_indic_letters
 #: One clause per fault, as every agent's prompt says it.
 SPEAKING_RULES = (
     # A turn carries one point: the cut-off reply answered two things and began a third.
-    "one or two short sentences, then wait: one point a turn.",
-    # Only what was asked is answered.
-    "Asked something? Answer just that, never your last point again.",
-    # No acknowledgement or closing words used reply after reply, and often none at all.
-    "A reaction only if it fits, often none, never to open or twice a call; no two replies start "
-    "or end alike.",
-    # A reply off the point (a misheard "Friday") is asked about, never guessed at.
-    '- Unclear, off the point, or a bare "OK" to a question? Ask what they meant, reworded; '
+    "one short sentence with no comma; one point a turn.",
+    # Only what was raised is answered.
+    "answer just that from your facts,",
+    # No acknowledgement or closing words used reply after reply.
+    "A reaction only if it fits, never to open or twice a call; no two replies start or end alike.",
+    # An unclear reply (a misheard "Friday") is asked about, never guessed at.
+    '- Unclear, or a bare "OK" to a question? Ask what they meant, reworded; '
     "never guess, pick for them or count it done.",
 )
 #: Said by an agent that walks callers through steps (`engine.walks_callers_through`).
@@ -105,8 +104,8 @@ def test_a_job_scripts_steps_outcomes_and_answers_say_when_to_move_on() -> None:
     # An outcome is reached by what the person says, and a look-and-see one is asked for.
     assert "It is reached only when what they say shows it, never assumed or said" in OUTCOMES_LEAD
     assert "if it needs them to look or do something, say that and stop;" in OUTCOMES_LEAD
-    # A scenario's answer is given only to its own question.
-    assert "give an answer only when they ask its question." in SCENARIO_LEAD
+    # A scenario's answer is given only to what it answers, asked or not (D-1153).
+    assert "give an answer only to what they raised." in SCENARIO_LEAD
     for lead in (PROCEDURE_LEAD, OUTCOMES_LEAD, SCENARIO_LEAD):
         assert lead in prompt, lead
 

@@ -3084,10 +3084,12 @@ _REGISTER_BULLET: Final = (
 #:   build-with-cartesia/sonic-3/prompting-tips, read 19 Nov 2026).
 #: From the founder's Rytu Khata campaign call of 23 Nov 2026 (rules for every agent):
 #: - The recogniser turned a reply into a question the caller never asked, and the agent
-#:   answered it with a reassurance no fact held. "Unclear" now covers a reply off the point,
-#:   and the agent asks what they meant: "Do not guess what the user meant from unclear audio"
-#:   (developers.openai.com/api/docs/guides/realtime-models-prompting, read 23 Nov 2026). A
-#:   reassurance joins what BUSINESS FACTS forbids guessing.
+#:   answered it with a reassurance no fact held. The agent asks what unclear words meant:
+#:   "Do not guess what the user meant from unclear audio"
+#:   (developers.openai.com/api/docs/guides/realtime-models-prompting, read 23 Nov 2026). Not
+#:   "unclear or off the point": a worry is off the point of the question it answers, and is
+#:   to be answered (`ANYTHING_SAID_RULE`). A reassurance joins what BUSINESS FACTS forbids
+#:   guessing.
 #: - That reply ran to three sentences on three points and was cut off. "One point a turn"
 #:   bounds what the one or two sentences carry ("Keep responses to one or two sentences
 #:   maximum", docs.vapi.ai/prompting-guide, read 23 Nov 2026), and "Answer just that"
@@ -3150,10 +3152,10 @@ _REGISTER_BULLET: Final = (
 #: - "Anything else?" four times, though the script said to offer nothing else: "once" was
 #:   read per topic, and a platform permission beside a script's prohibition read as leave to
 #:   ask. Now once a call, and never against the script.
-_ADAPT_BULLET: Final = (
-    "- An open question alone, no guess; answer their reason first. A changed earlier choice? "
-    "Redo it.\n"
-)
+#: What a caller says that no step lists, and when a call ends, are not here: one rule after the
+#: script says both (`ANYTHING_SAID_RULE`, `WAYS_OUT_RULE`, D-1153). How many sentences a reply
+#: has is the call frame's (`TURN_START_REMINDER`), which every call and practice chat reads.
+_ADAPT_BULLET: Final = "- An open question alone, no guess. A changed earlier choice? Redo it.\n"
 _WRITTEN_FORM_BULLET: Final = f"- {WRITTEN_FORM_RULE}\n"
 #: The language `VOICE_STYLE_GUIDANCE`'s amounts bullet is written for, and the default of
 #: an `AgentConfig` built without one (every app path passes the agent's own). Not what a
@@ -3187,7 +3189,7 @@ _NUMBER_BULLETS: Final = (
     "to repeat.\n"
 )
 _UNCLEAR_BULLET: Final = (
-    '- Unclear, off the point, or a bare "OK" to a question? Ask what they meant, reworded; '
+    '- Unclear, or a bare "OK" to a question? Ask what they meant, reworded; '
     "never guess, pick for them or count it done. Asked to repeat, or "
     '"what?" to a step? Say it shorter. '
     "Never narrate a search or a wait.\n"
@@ -3215,34 +3217,30 @@ _PLAIN_REPEAT: Final = "Asked to repeat? Say it shorter."
 #: The script section that says how the call ends (`call_script._compile_v2`).
 _ENDING_SECTION: Final = "[ENDING]"
 _CLOSE_BULLET: Final = (
-    "- Close: what happens next in one line, no recap, then one goodbye, nothing more. End "
-    "only then or when asked, never while they talk."
+    "- Close: what happens next in one line, no recap, then one goodbye, nothing more."
 )
 #: `_CLOSE_BULLET` for a script with an [ENDING]: the script says what the close holds, and
 #: a second description here competed with it (the starters' "thank them by name ... say
 #: goodbye" beside "what happens next in one line"). The platform keeps only the guards a
-#: script does not state: one line, no recap, one goodbye, never while they talk.
+#: script does not state: one line, no recap, one goodbye. When a call ends is said once,
+#: after the script (`_what_they_may_say`).
 _SCRIPT_CLOSE_BULLET: Final = (
-    f"- Close as {_ENDING_SECTION} says, in one line, no recap, then one goodbye, nothing "
-    "more. End only then or when asked, never while they talk."
+    f"- Close as {_ENDING_SECTION} says, in one line, no recap, then one goodbye, nothing more."
 )
 
 VOICE_STYLE_GUIDANCE: Final = (
     "--- HOW TO SPEAK ---\n"
-    "- Open with the point in one short sentence with no comma; one or two short sentences, "
-    "then wait: one point a turn.\n"
-    "- Asked something? Answer just that, never your last point again. Told something? A "
-    "reaction only if it fits, often none, never to open or twice a call; no two replies start "
-    "or end alike.\n"
+    "- Open with the point in one short sentence with no comma; one point a turn.\n"
+    "- A reaction only if it fits, never to open or twice a call; no two replies "
+    "start or end alike.\n"
     '- One question a turn, on one thing, last; choices for times ("morning or evening?"), '
     "never for counts or amounts, not even as examples. Never re-ask what they said or repeat a "
-    "sentence. Adapt to the answer.\n"
+    "sentence.\n"
     f"{_ADAPT_BULLET}"
     "- Say only your own part, never the caller's. Half an answer? Offer your reading as a "
     "question with a way out; never finish it for them.\n"
-    "- Hesitant or not interested? Offer once, then close politely. Unsure of an "
-    "answer? Explain or offer choices.\n"
-    "- Talked over or too fast? Stop, answer, sorry once, no promise, go on shorter, in new "
+    "- Unsure of an answer? Explain or offer choices.\n"
+    "- Talked over or too fast? Stop, sorry once, no promise, go on shorter, in new "
     "words.\n"
     f"{_PUNCTUATION_BULLET}"
     f"{_NUMBER_BULLETS}"
@@ -3266,15 +3264,14 @@ VOICE_STYLE_GUIDANCE: Final = (
 #: reach it.
 EXAMPLE_LED_GUIDANCE: Final = (
     "--- HOW TO SPEAK ---\n"
-    "- One action or one question a turn, last. Asked something? Answer just that, then go "
-    "back to the step. No reaction to open; no two replies start or end alike.\n"
+    "- One action or one question a turn, last. No reaction to open; no two replies start or "
+    "end alike.\n"
     f"{_ADAPT_BULLET}"
     f"{_PUNCTUATION_BULLET}"
     f"{_NUMBER_BULLETS}"
     f"{_REGISTER_BULLET}"
     f"{_UNCLEAR_BULLET}"
     f"{_STEPS_BULLET}"
-    "- End only after one goodbye or when asked, never while they talk."
 )
 #: With a language pack (D-830) the pack says how the language is spoken and LANGUAGES which
 #: language to answer in, so this bullet keeps only what neither says.
@@ -3432,7 +3429,7 @@ def _how_to_speak(pack: PackChoice | None, cfg: AgentConfig | None = None) -> st
             guidance = guidance.replace(bullet, f"{bullet[:-1]} {SCREEN_PLACE_RULE}{address}\n")
     if any(line.strip() == _ENDING_SECTION for line in script.splitlines()):
         guidance = guidance.replace(_CLOSE_BULLET, _SCRIPT_CLOSE_BULLET)
-    return guidance
+    return guidance.rstrip("\n")
 
 
 #: When a search is due besides a business question. A step-by-step call asks none, so an
@@ -4029,6 +4026,53 @@ def _this_call_section(cfg: AgentConfig) -> str:
     return "\n".join([THIS_CALL_HEADER, *lines])
 
 
+#: WHAT A CALLER MAY SAY THAT NO STEP LISTS (D-1153, founder, 19 Dec 2026). On the first real
+#: campaign call the caller answered "do you use the app?" with "you have put some fee on it,
+#: haven't you?", and the agent thanked them and hung up: the script's only ways on from that
+#: step were four answers to its question, one of them "not interested: end the call", and the
+#: rules spoke of something asked, of a hesitant caller to close on, and of a reply "off the
+#: point" to be asked about again. No rule spoke of a worry said as a remark.
+#:
+#: One rule for every business, direction and engine, and the only place any of it is said: what
+#: comes first, where to go back to, what to do with no answer, what a way out is for and when a
+#: call ends. It replaced five sentences of HOW TO SPEAK that each said a part of it ("Asked
+#: something?", "answer their reason first", "Hesitant or not interested?", "off the point",
+#: "End only then"), because rules that pull apart are followed worse than none
+#: (developers.openai.com/api/docs/guides/realtime-models-prompting). The shape, a situation
+#: handled from any step and then back to where the call was, is a global node's
+#: (docs.retellai.com/build/conversation-flow/global-node; both pages read 19 Dec 2026, and
+#: neither gives a measured result).
+#:
+#: Kinds of remark are named and never topics: a topic list is one business's. Platform text after
+#: the client's script, so a step's own "end the call" is read under it.
+ANYTHING_SAID_RULE: Final = (
+    "- No step lists all they may say. A question, doubt, complaint, suspicion, anger or other "
+    "topic comes first, even as a remark: answer just that from your facts, most pressing "
+    "first, then back to where you were."
+)
+WAYS_OUT_RULE: Final = (
+    "- A step's way out needs words that plainly mean it; a doubt is not a no. A plain no? One "
+    "offer at most, then close. End only then, when asked or done, never while they talk."
+)
+
+
+def _what_they_may_say(cfg: AgentConfig, follow_up: str) -> str:
+    """The three lines for whatever a caller says, true to what this account can offer."""
+    searched = " after searching" if cfg.knowledge_tool else ""
+    return (
+        f"{ANYTHING_SAID_RULE}\n"
+        # Ends on what this account allows; without a limit an agent that cannot make out a
+        # caller asks again until the caller hangs up. The quoted words are the one way to say
+        # a fact is missing (D-888): left to itself, an agent filled the gap instead. "No clear
+        # reply" rather than "still unclear" (D-947): a caller who only said the business name
+        # back four times was never "unclear" to the model. "To one question" (D-965): two
+        # unclear replies to different questions are not a stuck question.
+        f'- No answer{searched} ("the team will share that"), or no clear reply twice to one '
+        f"question? Say so, {follow_up}. Go on.\n"
+        f"{WAYS_OUT_RULE}\n"
+    )
+
+
 def _when_you_cannot_help_section(cfg: AgentConfig) -> str:
     """What the agent may offer when it cannot answer, and when it hands over: true to what
     this account can do right now (founder decisions 1 and 9, 10 Oct 2026).
@@ -4050,24 +4094,7 @@ def _when_you_cannot_help_section(cfg: AgentConfig) -> str:
     person = f"- Asked for a person with no hand-over tool: say nobody is free and {nobody}."
     return (
         f"{CANNOT_HELP_HEADER}\n"
-        # The two-tries limit lives here rather than in HOW TO SPEAK so a script cannot undo
-        # it, and ends on what this account allows; without it an agent that cannot make out
-        # a caller asks again until the caller hangs up.
-        # The quoted words are the one way to say it (D-888): left to
-        # itself, an agent with nothing on a location or a project filled the gap instead.
-        # "No clear reply" rather than "still unclear" (D-947): a caller who only said the
-        # business name back four times was never "unclear" to the model, which answered it
-        # as "who is calling?" and asked its script's question again each time. After the
-        # script, so a script step cannot send the agent back to the same question.
-        # "Answer from your knowledge first" (D-961): on the founder's call of 2 Nov 2026 the
-        # agent said the team would call to explain and asked for a name, on a question its
-        # knowledge answered, and being an AI was given as the reason. "To one question"
-        # (D-965): two unclear replies to different questions are not a stuck question.
-        "- Answer what your knowledge holds; being an AI is no reason not to. "
-        f"No answer{' after searching' if cfg.knowledge_tool else ''} "
-        '("the team will share that"), or no clear reply twice to '
-        "one question: "
-        f"say so, then {follow_up}.\n"
+        f"{_what_they_may_say(cfg, follow_up)}"
         f"{person}\n"
         # `add_number_to_do_not_call` (`reliability/engine_actions`), which every agent holds. A
         # caller's "cut the call now, thank you" was filed as an opt-out and made the

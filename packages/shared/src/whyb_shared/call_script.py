@@ -1321,11 +1321,12 @@ def _stage_detail(stage: ConversationStage) -> str:
 
 #: Each scenario's script lines by language and its own questions and answers. An answer is
 #: given only to its own question, so none is volunteered: on the founder's call of 23 Nov
-#: 2026 the agent answered a question the caller had not asked.
+#: 2026 the agent answered a question the caller had not asked. "Raised", not "asked": a worry
+#: is often a remark ("you have put a fee on it"), and its answer is the one to give (D-1153).
 SCENARIO_HEADER: Final = "[SCENARIO SCRIPTS]"
 SCENARIO_LEAD: Final = (
     "What to say in each scenario. Use the line in the caller's language, in your own natural "
-    "words; give an answer only when they ask its question."
+    "words; give an answer only to what they raised."
 )
 SCENARIO_POINTER: Final = "Its script and answers are under {name} in {header}."
 
