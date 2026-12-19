@@ -14459,6 +14459,29 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "english": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ready",
+                  "payment",
+                  "waiting",
+                  "unsent",
+                  "refused",
+                  "removed",
+                  "account_problem",
+                  "reconnect",
+                  "provider_setup",
+                  "not_connected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "English"
+          },
           "keys": {
             "items": {
               "$ref": "#/components/schemas/CallerMessageKeyOut"
@@ -14501,6 +14524,10 @@
               }
             ]
           },
+          "sends": {
+            "title": "Sends",
+            "type": "boolean"
+          },
           "state": {
             "enum": [
               "ready",
@@ -14508,6 +14535,7 @@
               "waiting",
               "unsent",
               "refused",
+              "removed",
               "account_problem",
               "reconnect",
               "provider_setup",
@@ -14532,6 +14560,8 @@
           "message",
           "enabled",
           "state",
+          "sends",
+          "english",
           "languages",
           "words",
           "blanks",
@@ -82577,6 +82607,20 @@
         "title": "WhatsAppOverviewOut",
         "type": "object"
       },
+      "WhatsAppPinOut": {
+        "additionalProperties": false,
+        "properties": {
+          "pin": {
+            "title": "Pin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pin"
+        ],
+        "title": "WhatsAppPinOut",
+        "type": "object"
+      },
       "WhatsAppProfileFormOut": {
         "additionalProperties": false,
         "description": "What the profile form needs: what we already know, Meta's categories and its limits.",
@@ -131944,6 +131988,46 @@
         "x-whyb-permission": "org:manage"
       }
     },
+    "/v1/whatsapp/accounts/{account_id}/pin": {
+      "post": {
+        "operationId": "new_pin_v1_whatsapp_accounts__account_id__pin_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppPinOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Set a new two-step PIN on the WhatsApp number, shown once",
+        "tags": [
+          "whatsapp"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
     "/v1/whatsapp/accounts/{account_id}/profile": {
       "get": {
         "operationId": "read_profile_v1_whatsapp_accounts__account_id__profile_get",
@@ -132176,6 +132260,49 @@
           }
         },
         "summary": "Say under which name you added this message at your WhatsApp provider",
+        "tags": [
+          "whatsapp"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/whatsapp/caller-messages/{message}/send-again": {
+      "post": {
+        "operationId": "send_caller_message_again_v1_whatsapp_caller_messages__message__send_again_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message",
+            "required": true,
+            "schema": {
+              "enum": [
+                "missed_call",
+                "save_number"
+              ],
+              "title": "Message",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallerMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send one of these messages to Meta again after it was deleted there or never arrived",
         "tags": [
           "whatsapp"
         ],

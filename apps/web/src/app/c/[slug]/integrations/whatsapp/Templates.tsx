@@ -53,7 +53,8 @@ type MessageGroup = { key: string; templates: WhatsAppTemplate[] };
 function grouped(templates: readonly WhatsAppTemplate[]): MessageGroup[] {
   const groups = new Map<string, MessageGroup>();
   for (const t of templates) {
-    const key = `${t.origin}:${t.name}`;
+    // One of ours sent again after a deletion has a new name in that language only.
+    const key = t.origin === "whyb" && t.purpose ? t.purpose : `${t.origin}:${t.name}`;
     const group = groups.get(key);
     if (group) group.templates.push(t);
     else groups.set(key, { key, templates: [t] });

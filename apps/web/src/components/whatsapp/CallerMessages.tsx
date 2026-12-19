@@ -12,7 +12,7 @@
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer, DrawerSubmit } from "@/components/console/drawer";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { CopyButton } from "@/components/interior/copy-button";
@@ -35,6 +35,7 @@ import {
   PROVIDER_NAME,
   notSentWords,
   useCallerMessages,
+  useSendCallerMessageAgain,
   useSetCallerMessageProvider,
   useSwitchCallerMessage,
   type CallerMessage,
@@ -53,9 +54,10 @@ import {
 } from "@/lib/api/whatsapp";
 import { capabilitiesOf, offerNoun } from "@/lib/businessCapabilities";
 
-type Trouble = { tone: NoticeTone; words: string; action: "connect" | "reconnect" | "section" | "meta" | null; button: string };
+type Trouble = { tone: NoticeTone; words: string; action: "connect" | "reconnect" | "section" | "meta" | "again" | null; button: string };
 
-/** What stops the whole account. Meta is asked again at the next message, so "payment" still tries. */
+/** What stops the whole account. After a refused payment the next message is still tried, unless
+ *  Meta has said the number cannot send (`sends`). */
 const ACCOUNT_TROUBLE: Partial<Record<CallerMessageState, Trouble>> = {
   not_connected: { tone: "neutral", words: "Connect your WhatsApp to switch these on.", action: "connect", button: "Connect WhatsApp" },
   reconnect: { tone: "stop", words: "Your WhatsApp has to be connected again.", action: "reconnect", button: "Reconnect WhatsApp" },
@@ -70,13 +72,25 @@ const MESSAGE_TROUBLE: Partial<Record<CallerMessageState, Trouble>> = {
     action: null,
     button: "",
   },
-  unsent: { tone: "warn", words: "This message did not reach Meta.", action: "section", button: "Send it again" },
+  unsent: { tone: "warn", words: "This message did not reach Meta.", action: "again", button: "Send it again" },
   refused: { tone: "stop", words: "Meta did not approve this message.", action: "meta", button: "Fix it in Meta" },
+  removed: { tone: "warn", words: "This message was removed at Meta.", action: "again", button: "Send it again" },
 };
+/** English is also what a caller gets whose own language has no message yet. */
+const ENGLISH_WORDS: Partial<Record<CallerMessageState, string>> = {
+  waiting: "English callers get nothing yet. Meta is checking the English message.",
+  unsent: "English callers get nothing. The English message did not reach Meta.",
+  refused: "English callers get nothing. Meta did not approve the English message.",
+  removed: "English callers get nothing. The English message was removed at Meta.",
+};
+
+function englishTrouble(state: CallerMessageState | null): Trouble | undefined {
+  const [same, words] = state ? [MESSAGE_TROUBLE[state], ENGLISH_WORDS[state]] : [];
+  return same && words ? { ...same, words } : undefined;
+}
 
 /** Nothing could carry the message, so it cannot be switched on (`write_switch` refuses it too). */
 const NOTHING_CARRIES = new Set<CallerMessageState>(["not_connected", "provider_setup"]);
-const SENDS = new Set<CallerMessageState>(["ready", "payment"]);
 
 function useWords(session: Session): Record<CallerMessageName, { title: string; hint: string }> {
   // Named for what this business is judged to take; a call back until then (G1-1).
@@ -149,7 +163,7 @@ function AccountTrouble({ session, trouble }: { session: Session; trouble: Troub
 /** The one button of a problem: our own WhatsApp screen, or the owner's account at Meta. */
 function Fix({ session, trouble }: { session: Session; trouble: Trouble }) {
   const { href } = useClientRealm();
-  if (trouble.action === null) return null;
+  if (trouble.action === null || trouble.action === "again") return null;
   if (trouble.action === "meta") return <FixInMeta session={session} button={trouble.button} />;
   return (
     <Link href={href(whatsappConnectPath(session.orgSlug))} className={SECONDARY_BUTTON_SM}>
@@ -165,6 +179,42 @@ function FixInMeta({ session, button }: { session: Session; button: string }) {
       {button}
     </a>
   ) : null;
+}
+
+function SendAgain({ session, message, title, label, allowed }: {
+  session: Session;
+  message: CallerMessage;
+  title: string;
+  label: string;
+  allowed: boolean;
+}) {
+  const again = useSendCallerMessageAgain(session, message.message);
+  const feedback = useActionFeedback(again, { errorDisplay: "inline" });
+  // Answered, and the message is still not with Meta.
+  const refused = again.data !== undefined && [again.data.state, again.data.english].includes("unsent");
+  return (
+    <>
+      <ActionButton
+        variant="secondary-sm"
+        status={refused && feedback.status !== "pending" ? "idle" : feedback.status}
+        disabled={!allowed}
+        aria-label={`${label}: ${title}`}
+        onClick={() => again.mutate()}
+        pendingLabel="Sending…"
+        successLabel="Sent"
+      >
+        {label}
+      </ActionButton>
+      {refused && !again.isPending && (
+        <p className="w-full text-meta text-warn">Meta did not take it. Try again in a few minutes.</p>
+      )}
+      {again.error != null && (
+        <div className="w-full">
+          <ProblemNotice error={again.error} />
+        </div>
+      )}
+    </>
+  );
 }
 
 const INK: Partial<Record<NoticeTone, string>> = { stop: "text-danger", warn: "text-warn" };
@@ -187,8 +237,8 @@ function MessageSwitch({
   const [reading, setReading] = useState(false);
   const [settingUp, setSettingUp] = useState(false);
   const wordsId = useId();
-  const trouble = MESSAGE_TROUBLE[message.state];
-  const stuck = message.enabled && !SENDS.has(message.state);
+  const trouble = MESSAGE_TROUBLE[message.state] ?? englishTrouble(message.english);
+  const stuck = message.enabled && !message.sends;
   const provider = message.provider;
   return (
     <div className="space-y-2">
@@ -207,7 +257,11 @@ function MessageSwitch({
               {trouble.words}
               {message.state === "waiting" && message.enabled ? " It starts by itself." : ""}
             </p>
-            <Fix session={session} trouble={trouble} />
+            {trouble.action === "again" ? (
+              <SendAgain session={session} message={message} title={title} label={trouble.button} allowed={write.allowed} />
+            ) : (
+              <Fix session={session} trouble={trouble} />
+            )}
           </div>
         )}
         {message.state === "provider_setup" && (
@@ -226,7 +280,7 @@ function MessageSwitch({
         {stuck && message.state !== "waiting" && (
           <p className="text-meta font-medium text-ink">On, but nothing is sent until this is fixed.</p>
         )}
-        {SENDS.has(message.state) && (
+        {message.sends && (
           <p className="text-meta text-ink-muted">
             {provider
               ? `Through ${PROVIDER_NAME[provider.kind]}, in ${templateLanguageLabel(provider.language)}.`

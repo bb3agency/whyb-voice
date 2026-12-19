@@ -23,7 +23,7 @@
  */
 
 import { MessageCircle, Smartphone, Store } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -97,6 +97,11 @@ export function WhatsAppSection({
   const pictureFeedback = useActionFeedback(savePicture, { errorDisplay: "inline" });
   // Connecting registers the number, and so does the set-up step after it when Meta refused
   // the first try: whichever did it carries the PIN once. An answer without one keeps the last.
+  // Asked for from a button far below, the PIN shows up here.
+  const pinNotice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (pin) pinNotice.current?.scrollIntoView?.({ block: "center" });
+  }, [pin]);
   const settled = (result: WhatsAppConnected, picture: Blob | null) => {
     if (result.pin) setPin(result.pin);
     if (picture && result.account.status === "connected") {
@@ -134,6 +139,7 @@ export function WhatsAppSection({
     >
       <div className="space-y-8">
         {pin && (
+          <div ref={pinNotice}>
           <NoticeBox
             tone="ok"
             title="Save your WhatsApp PIN now"
@@ -150,6 +156,7 @@ export function WhatsAppSection({
               safe. We can&rsquo;t show it again.
             </span>
           </NoticeBox>
+          </div>
         )}
 
         {live.map((account) => (
@@ -161,6 +168,7 @@ export function WhatsAppSection({
             paymentUrl={setup.payment_method_url}
             picture={{ mutation: savePicture, feedback: pictureFeedback }}
             onFinished={(result) => settled(result, firstPicture)}
+            onPin={setPin}
           />
         ))}
 
@@ -580,6 +588,7 @@ function ConnectedAccount({
   paymentUrl,
   picture,
   onFinished,
+  onPin,
 }: {
   session: Session;
   account: WhatsAppAccount;
@@ -588,6 +597,7 @@ function ConnectedAccount({
   picture: PictureSave;
   /** The set-up step answered: it may carry the number's PIN, which is shown once. */
   onFinished: (result: WhatsAppConnected) => void;
+  onPin: (pin: string) => void;
 }) {
   const finish = useFinishWhatsApp(session);
   const disconnect = useDisconnectWhatsApp(session);
@@ -717,7 +727,7 @@ function ConnectedAccount({
 
       <WhatWeCanDo />
 
-      <YourAccount session={session} account={account} managerUrl={paymentUrl} />
+      <YourAccount session={session} account={account} canWrite={canWrite} managerUrl={paymentUrl} onPin={onPin} />
 
       {account.status === "connected" && (
         <div id={templatesId} className="scroll-mt-20">

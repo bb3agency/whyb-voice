@@ -14,6 +14,8 @@ import { Check, X } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
+import { useActionFeedback } from "@/components/arc/feedback";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { Drawer } from "@/components/console/drawer";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
@@ -21,7 +23,7 @@ import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, type NoticeTon
 import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
 import { notSentWords } from "@/lib/api/callerMessages";
-import { PURPOSE_LABELS, useWhatsAppHistory, type WhatsAppAccount, type WhatsAppSent } from "@/lib/api/whatsapp";
+import { PURPOSE_LABELS, useNewWhatsAppPin, useWhatsAppHistory, type WhatsAppAccount, type WhatsAppSent } from "@/lib/api/whatsapp";
 import { lookup } from "@/lib/lookup";
 
 const CAN = [
@@ -160,16 +162,75 @@ function PaymentRow({ account, url }: { account: WhatsAppAccount; url: string })
   );
 }
 
+/** The PIN from connecting is shown once, and lost for good if that answer never arrived. */
+function PinRow({ session, account, canWrite, onPin }: {
+  session: Session;
+  account: WhatsAppAccount;
+  canWrite: boolean;
+  onPin: (pin: string) => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const set = useNewWhatsAppPin(session);
+  const feedback = useActionFeedback(set, { errorDisplay: "inline" });
+  return (
+    <ControlRow
+      label="Number's PIN"
+      action={
+        <button
+          type="button"
+          className={SECONDARY_BUTTON_SM}
+          disabled={!canWrite}
+          onClick={() => {
+            set.reset();
+            setAsking(true);
+          }}
+        >
+          Set a new PIN
+        </button>
+      }
+    >
+      Meta asks for it if you move the number.
+      {asking && (
+        <ConfirmDialog
+          title="Set a new PIN?"
+          confirmLabel="Set a new PIN"
+          pendingLabel="Setting…"
+          status={feedback.status}
+          error={set.error}
+          onCancel={() => setAsking(false)}
+          onConfirm={() =>
+            set.mutate(account.id, {
+              onSuccess: ({ pin }) => {
+                setAsking(false);
+                onPin(pin);
+              },
+            })
+          }
+        >
+          <p>The old PIN stops working. We show the new one once.</p>
+        </ConfirmDialog>
+      )}
+    </ControlRow>
+  );
+}
+
 export function YourAccount({
   session,
   account,
+  canWrite,
   managerUrl,
+  onPin,
 }: {
   session: Session;
   account: WhatsAppAccount;
+  canWrite: boolean;
   managerUrl: string;
+  /** A new PIN, to be shown once where the first one was. */
+  onPin: (pin: string) => void;
 }) {
   const [history, setHistory] = useState(false);
+  // A number kept on the WhatsApp Business app has the PIN its owner set on the phone.
+  const pinIsOurs = account.registered && account.onboarding !== "business_app" && account.token_state !== "invalid";
   return (
     <Section headingLevel={3} title="Your account, your control">
       <ul className="divide-y divide-line">
@@ -195,6 +256,7 @@ export function YourAccount({
         >
           What we sent from this number.
         </ControlRow>
+        {pinIsOurs && <PinRow session={session} account={account} canWrite={canWrite} onPin={onPin} />}
       </ul>
       <Drawer
         open={history}

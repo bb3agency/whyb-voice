@@ -17785,6 +17785,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/whatsapp/accounts/{account_id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a new two-step PIN on the WhatsApp number, shown once */
+        post: operations["new_pin_v1_whatsapp_accounts__account_id__pin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/whatsapp/accounts/{account_id}/profile": {
         parameters: {
             query?: never;
@@ -17848,6 +17865,23 @@ export interface paths {
         /** Say under which name you added this message at your WhatsApp provider */
         put: operations["set_caller_message_provider_v1_whatsapp_caller_messages__message__provider_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/whatsapp/caller-messages/{message}/send-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send one of these messages to Meta again after it was deleted there or never arrived */
+        post: operations["send_caller_message_again_v1_whatsapp_caller_messages__message__send_again_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22608,6 +22642,8 @@ export interface components {
             blanks: string[];
             /** Enabled */
             enabled: boolean;
+            /** English */
+            english: ("ready" | "payment" | "waiting" | "unsent" | "refused" | "removed" | "account_problem" | "reconnect" | "provider_setup" | "not_connected") | null;
             /** Keys */
             keys: components["schemas"]["CallerMessageKeyOut"][];
             /** Languages */
@@ -22619,11 +22655,13 @@ export interface components {
              */
             message: "missed_call" | "save_number";
             provider: components["schemas"]["CallerMessageProviderOut"] | null;
+            /** Sends */
+            sends: boolean;
             /**
              * State
              * @enum {string}
              */
-            state: "ready" | "payment" | "waiting" | "unsent" | "refused" | "account_problem" | "reconnect" | "provider_setup" | "not_connected";
+            state: "ready" | "payment" | "waiting" | "unsent" | "refused" | "removed" | "account_problem" | "reconnect" | "provider_setup" | "not_connected";
             /** Suggested Name */
             suggested_name: string;
             /** Words */
@@ -47271,6 +47309,11 @@ export interface components {
             /** Accounts */
             accounts: components["schemas"]["WhatsAppAccountOut"][];
             setup: components["schemas"]["WhatsAppSetupOut"];
+        };
+        /** WhatsAppPinOut */
+        WhatsAppPinOut: {
+            /** Pin */
+            pin: string;
         };
         /**
          * WhatsAppProfileFormOut
@@ -80887,6 +80930,37 @@ export interface operations {
             };
         };
     };
+    new_pin_v1_whatsapp_accounts__account_id__pin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppPinOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_profile_v1_whatsapp_accounts__account_id__profile_get: {
         parameters: {
             query?: never;
@@ -81033,6 +81107,37 @@ export interface operations {
                 "application/json": components["schemas"]["CallerMessageProviderIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallerMessageOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    send_caller_message_again_v1_whatsapp_caller_messages__message__send_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message: "missed_call" | "save_number";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

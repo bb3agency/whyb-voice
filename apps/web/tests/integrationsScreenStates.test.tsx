@@ -64,11 +64,12 @@ describe("the accounts list", () => {
     const rows = within(list as HTMLElement).getAllByRole("listitem");
     const questions = rows.map((row) =>
       within(row)
-        .getAllByRole("button")
+        .queryAllByRole("button")
         .map((b) => b.textContent?.trim())
         .filter((t) => t === "Why?" || t === "Why not yet?"),
     );
-    expect(questions).toEqual([["Why not yet?"], ["Why?"], ["Why?"], ["Why not yet?"]]);
+    // WhatsApp, last, asks none: its button opens its own section.
+    expect(questions).toEqual([["Why not yet?"], ["Why?"], ["Why?"], ["Why not yet?"], []]);
   });
 });
 

@@ -503,6 +503,12 @@ const PARTS = {
     for (const language of ["en", "hi"]) {
       await control("set", { waba: FIRST.waba, templates: { [`${MISSED}:${language}`]: "REJECTED" } });
       await verdict(FIRST, MISSED, language, "REJECTED", { at: 60, reason: "PROMOTIONAL" });
+      if (language === "en") {
+        await one.says("English callers get nothing. Meta did not approve the English message.");
+        await one.says("Goes in Hindi.");
+        await one.shot("8-callers-english", one.panel);
+        ok("only the English refused: the row says who gets nothing, and why");
+      }
     }
     await one.says(/Meta did not approve this message\./);
     await one.says("On, but nothing is sent until this is fixed.");
@@ -519,10 +525,31 @@ const PARTS = {
     await one.gone("On, but nothing is sent until this is fixed.");
   },
 
+  /** Deleted at Meta on purpose: it stays deleted until the owner asks for it back. */
+  async gone({ one }) {
+    const ours = async () => Object.keys((await held(FIRST)).templates).filter((k) => k.startsWith(MISSED)).sort();
+    await control("set", { waba: FIRST.waba, delete: [MISSED] });
+    for (const language of ["en", "hi"]) await verdict(FIRST, MISSED, language, "DELETED", { at: 80 });
+    await one.says("This message was removed at Meta.");
+    await one.shot("8-callers-removed", one.panel);
+    const { walk } = await happen("before", { tenant: world[0].tenant, names: [] });
+    must(walk.startsWith("queued:0 "), `the hourly walk sent it back: ${walk}`);
+    await pause(settledAfter);
+    must((await ours()).length === 0, "a message the owner deleted came back by itself");
+    await one.panel.getByRole("button", { name: "Send it again: Missed your call" }).click();
+    await one.says(/Meta is checking this message/);
+    must((await ours()).join() === `${MISSED}_2:en,${MISSED}_2:hi`, "not sent under a name Meta takes");
+    await control("set", { waba: FIRST.waba, templates: Object.fromEntries((await ours()).map((k) => [k, "APPROVED"])) });
+    for (const language of ["en", "hi"]) await verdict(FIRST, `${MISSED}_2`, language, "APPROVED", { at: 90 });
+    await one.gone("Meta is checking this message");
+    ok("deleted at Meta: never sent back by itself, and one press sends it under a new name");
+  },
+
   /** An account connected before these messages existed, and Meta's word that never came. */
   async older({ one }) {
-    await control("set", { waba: FIRST.waba, forget: [MISSED, SAVE] });
-    const { walk } = await happen("before", { tenant: world[0].tenant, names: [MISSED, SAVE] });
+    const names = [MISSED, `${MISSED}_2`, SAVE];
+    await control("set", { waba: FIRST.waba, forget: names });
+    const { walk } = await happen("before", { tenant: world[0].tenant, names });
     must(walk.startsWith("queued:1 "), `the hourly walk found ${walk}`);
     const made = await until(async () => {
       const keys = Object.keys((await held(FIRST)).templates).filter((k) => k.startsWith(MISSED) || k.startsWith(SAVE));
@@ -557,6 +584,18 @@ const PARTS = {
     await one.press("Check now");
     await one.gone("Meta says this number can't send yet");
     ok("Meta's health check says the number cannot send, and then that it can");
+    await control("set", { waba: FIRST.waba, block: { WABA: 131031 } });
+    await one.press("Check now");
+    await one.says("Your WhatsApp number can't send yet.");
+    await one.shot("8-callers-blocked", one.panel);
+    const before = (await taken(FIRST)).length;
+    await missed(world[0], "+919848010041");
+    await pause(settledAfter);
+    must((await taken(FIRST)).length === before, "a number Meta blocks sent a message");
+    await control("set", { waba: FIRST.waba, block: {} });
+    await status(FIRST, "delivered", 35);
+    await one.gone("Meta says this number can't send yet");
+    ok("blocked: nothing is sent or charged; a message delivered since clears it by itself");
   },
 
   async payment({ one }) {
@@ -590,6 +629,19 @@ const PARTS = {
     must((await held(FIRST)).profile.description === "Rice only", "Meta does not hold the change");
     await one.sees("Rice only");
     ok("a save Meta refuses keeps the words and shows its reason; the next one is kept");
+    const old = (await held(FIRST)).pin;
+    await one.press("Set a new PIN");
+    const asks = one.page.getByRole("dialog", { name: "Set a new PIN?" });
+    await one.shot("10-new-pin-asked", asks);
+    await asks.getByRole("button", { name: "Set a new PIN" }).click();
+    await one.sees("Save your WhatsApp PIN now");
+    const fresh = (await held(FIRST)).pin;
+    must(fresh !== old, "Meta still holds the old PIN");
+    await one.sees(fresh);
+    await one.shot("10-new-pin");
+    await one.press("I saved it");
+    await one.gone(fresh);
+    ok("a lost PIN: the owner sets a new one, sees the one Meta holds, once");
     await one.page.getByLabel("Change picture").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("no") });
     await one.sees("We could not open that picture.");
     ok("a file that is no picture is refused before it is sent");

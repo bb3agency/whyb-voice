@@ -31,6 +31,8 @@ export const WHATSAPP_OFF: WhatsAppOverview = {
 const CALLER_MESSAGE = {
   enabled: false,
   state: "not_connected",
+  sends: false,
+  english: null,
   languages: [],
   keys: [],
   provider: null,
@@ -56,7 +58,9 @@ export const SAVE_NUMBER: CallerMessage = {
   suggested_name: "whyb_save_our_number",
 };
 export function callerMessages(over: Partial<CallerMessage> = {}): CallerMessages {
-  return { messages: [{ ...MISSED_CALL, ...over }, { ...SAVE_NUMBER, ...over }] };
+  // As the server has it: these two states have a message that can go.
+  const said = { sends: over.state === "ready" || over.state === "payment", ...over };
+  return { messages: [{ ...MISSED_CALL, ...said }, { ...SAVE_NUMBER, ...said }] };
 }
 export const CALLER_MESSAGES_PATH = "/v1/whatsapp/caller-messages";
 

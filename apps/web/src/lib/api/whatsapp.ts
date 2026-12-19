@@ -376,6 +376,19 @@ export function useFinishWhatsApp(session: Session) {
   });
 }
 
+/** A new two-step PIN for the number. The answer holds it once; nothing here keeps it. */
+export function useNewWhatsAppPin(session: Session) {
+  return useMutation({
+    mutationFn: (accountId: string) =>
+      apiRequest<Schemas["WhatsAppPinOut"]>(
+        session,
+        `${WHATSAPP_PATH}/accounts/${encodeURIComponent(accountId)}/pin`,
+        { method: "POST" },
+      ),
+    gcTime: 0,
+  });
+}
+
 export function useDisconnectWhatsApp(session: Session) {
   const client = useQueryClient();
   return useMutation({

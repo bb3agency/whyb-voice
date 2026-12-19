@@ -51,6 +51,10 @@ const NOT_SENT: Record<string, string> = {
   whatsapp_account_not_ready: "Your WhatsApp number could not send.",
   whatsapp_template_waiting: "Meta had not approved the message yet.",
   whatsapp_template_refused: "Meta did not approve the message.",
+  whatsapp_template_unsent: "The message had not reached Meta.",
+  whatsapp_template_removed: "The message was removed at Meta.",
+  too_late: "A day had passed since the call.",
+  switched_off: "You switched it off.",
   whatsapp_payment_problem: "Meta could not charge your card.",
   whatsapp_key_refused: "Your provider refused your key. Replace it.",
   whatsapp_not_reached: "WhatsApp could not be reached.",
@@ -92,6 +96,16 @@ export function useSwitchCallerMessage(session: Session, message: CallerMessageN
         }),
       );
     },
+    onSuccess: store,
+  });
+}
+
+/** Give Meta a message again that was deleted there or never arrived. */
+export function useSendCallerMessageAgain(session: Session, message: CallerMessageName) {
+  const store = useStoreMessage(session);
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<CallerMessage>(session, `${CALLER_MESSAGES_PATH}/${message}/send-again`, { method: "POST" }),
     onSuccess: store,
   });
 }

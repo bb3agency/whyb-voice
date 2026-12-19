@@ -59,6 +59,35 @@ describe("Messages to your callers", () => {
     );
   });
 
+  it("says nothing is sent when Meta has stopped the number over payment", async () => {
+    await shown({ state: "payment", enabled: true, sends: false });
+    expect(await screen.findAllByText("On, but nothing is sent until this is fixed.")).toHaveLength(2);
+  });
+
+  it.each([
+    ["waiting", "English callers get nothing yet. Meta is checking the English message.", null],
+    ["refused", "English callers get nothing. Meta did not approve the English message.", "Fix it in Meta"],
+    ["removed", "English callers get nothing. The English message was removed at Meta.", "Send it again: Save our number"],
+  ] as const)("says who gets nothing when only the English is missing: %s", async (english, words, button) => {
+    await shown({ state: "ready", enabled: true, languages: ["hi"], english });
+    expect((await screen.findAllByText((_, el) => el?.tagName === "P" && el.textContent?.trim() === words)).length).toBe(2);
+    expect(screen.getAllByText("Goes in Hindi.")).toHaveLength(2);
+    if (button) expect((await screen.findAllByRole(english === "refused" ? "link" : "button", { name: button })).length).toBeGreaterThan(0);
+  });
+
+  it("sends a removed message again from its own button, and says when Meta did not take it", async () => {
+    const path = `POST ${CALLER_MESSAGES_PATH}/missed_call/send-again`;
+    let state: CallerMessage["state"] = "unsent";
+    await shown({ state: "removed", enabled: true }, { [path]: () => ({ ...MISSED_CALL, enabled: true, state }) });
+    const again = (await screen.findByRole("button", { name: "Send it again: Missed your call" })) as HTMLButtonElement;
+    await waitFor(() => expect(again.disabled).toBe(false));
+    fireEvent.click(again);
+    expect(await screen.findByText("Meta did not take it. Try again in a few minutes.")).toBeTruthy();
+    state = "waiting";
+    fireEvent.click(screen.getByRole("button", { name: "Send it again: Missed your call" }));
+    expect(await screen.findByText(/Meta is checking this message/)).toBeTruthy();
+  });
+
   it("may be switched on while Meta checks the message, and says it waits", async () => {
     await shown({ state: "waiting", enabled: true });
     const missed = await toggle(/Missed your call/);
@@ -100,6 +129,7 @@ describe("Messages to your callers", () => {
     const saved: CallerMessage = {
       ...MISSED_CALL,
       state: "ready",
+      sends: true,
       languages: ["en"],
       keys: KEYS,
       provider: { kind: "interakt", credential_id: KEYS[1].id, template: "missed_x", language: "en", phone_number_id: null },

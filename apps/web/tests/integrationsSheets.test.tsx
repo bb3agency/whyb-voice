@@ -177,7 +177,7 @@ describe("the event catalogue", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("The list of events did not load.");
-    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(
+    expect(container.querySelectorAll('input[type="checkbox"]:not([role="switch"])')).toHaveLength(
       0,
     );
     expect(screen.queryByRole("button", { name: "Send to this address" })).toBeNull();
@@ -205,7 +205,7 @@ describe("the event catalogue", () => {
     expect(alert.textContent).toContain(
       "did not arrive in a shape we understand",
     );
-    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(
+    expect(container.querySelectorAll('input[type="checkbox"]:not([role="switch"])')).toHaveLength(
       0,
     );
   });

@@ -198,7 +198,8 @@ describe("before connecting", () => {
 describe("a connected number", () => {
   it("shows the steps with what each waits for", async () => {
     await screenWith(NEW);
-    expect(await screen.findByText("Setting up, 3 of 5 done")).toBeTruthy();
+    // In the list of accounts and in the section itself.
+    expect(await screen.findAllByText("Setting up, 3 of 5 done")).toHaveLength(2);
     expect(screen.getByText("In review at Meta.")).toBeTruthy();
     expect(screen.getByText("3 of 12 approved. Meta takes up to 24 hours.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
@@ -206,7 +207,7 @@ describe("a connected number", () => {
 
   it("says why the name was declined and where to change it", async () => {
     await screenWith({ name_status: "DECLINED", name_rejection: "NAME_FORMAT_UNACCEPTABLE" });
-    expect(await screen.findByText("Name declined")).toBeTruthy();
+    expect(await screen.findAllByText("Name declined")).toHaveLength(2);
     expect(screen.getByText(/Declined. Meta does not allow the way it is written./)).toBeTruthy();
     expect(screen.queryByText(/NAME_FORMAT/)).toBeNull();
     expect(screen.getAllByRole("link", { name: "Change the name in Meta" })).toHaveLength(1);
@@ -266,7 +267,7 @@ describe("a connected number", () => {
       last_send_error: "131042",
       last_send_error_at: "2026-12-18T06:00:00Z",
     });
-    expect(await screen.findByText("Payment problem")).toBeTruthy();
+    expect(await screen.findAllByText("Payment problem")).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Fix payment in Meta" })).toBeTruthy();
     // Said once: the failed message is the same fact.
     expect(screen.queryByText("Last message not delivered")).toBeNull();
@@ -320,6 +321,25 @@ describe("a connected number", () => {
     expect(within(drawer).getByText("Not delivered")).toBeTruthy();
   });
 
+  it("sets a new PIN after asking, and shows it once", async () => {
+    await screenWith({}, { [`POST /v1/whatsapp/accounts/${ACCOUNT.id}/pin`]: { pin: "402817" } });
+    const set = (await screen.findByRole("button", { name: "Set a new PIN" })) as HTMLButtonElement;
+    await waitFor(() => expect(set.disabled).toBe(false));
+    fireEvent.click(set);
+    const asks = await screen.findByRole("dialog", { name: "Set a new PIN?" });
+    expect(within(asks).getByText("The old PIN stops working. We show the new one once.")).toBeTruthy();
+    fireEvent.click(within(asks).getByRole("button", { name: "Set a new PIN" }));
+    expect(await screen.findByText("402817")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "I saved it" }));
+    expect(screen.queryByText("402817")).toBeNull();
+  });
+
+  it("offers no new PIN for a number kept on the phone's app", async () => {
+    await screenWith({ onboarding: "business_app" });
+    await screen.findByText("Messages sent");
+    expect(screen.queryByRole("button", { name: "Set a new PIN" })).toBeNull();
+  });
+
   it("changes nothing for somebody who may only look", async () => {
     await screenWith({}, { "/v1/me": { ...OWNER, role: "staff", permissions: ["org:read"] } });
     const edit = await screen.findByRole("button", { name: "Edit details" });
@@ -364,7 +384,7 @@ describe("WhatsApp in the list of accounts", () => {
   });
 
   it("says nothing about the state when it could not be read", async () => {
-    const whatsapp = await row({ "/v1/whatsapp": problem(500, "down") });
+    const whatsapp = await row({ "/v1/whatsapp": problem(500, { title: "Down", detail: "It is down." }) });
     expect(whatsapp.queryByText(/onnected$/)).toBeNull();
   });
 });
