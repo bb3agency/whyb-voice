@@ -920,6 +920,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("GET", "/v1/campaigns/{campaign_id}/contacts", {}, {}),
     ("GET", "/v1/campaigns/{campaign_id}/results", {}, {}),
     ("GET", "/v1/campaigns/{campaign_id}/opt-outs", {}, {}),
+    ("GET", "/v1/campaigns/{campaign_id}/cut-short", {}, {}),
     ("POST", "/v1/campaigns/{campaign_id}/complaint-review", {"reviewed": True}, {}),
     # The D-992 workspace: the main task, script, sources and Pip's draft, what the calls
     # taught, the opening test, the test call, the campaign's own settings and what it notes.
