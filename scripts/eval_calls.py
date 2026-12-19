@@ -394,7 +394,8 @@ async def off_script_run(args: argparse.Namespace) -> int:
     if not args.holder and str(before) != "none" and before.is_dir():
         versions = {"before": [off.as_dumped(b, before) for b in businesses], **versions}
     callers = [k.strip() for k in (args.personas or "").split(",") if k.strip()]
-    planned = off.plans(versions, runs=args.runs if args.runs > 1 else off.RUNS, callers=callers)
+    runs = args.runs if args.runs > 1 else off.RUNS
+    planned = off.plans(versions, runs=runs, callers=callers)
     turns = args.turns if args.turns != DEFAULT_TURNS else off.TURNS
     total, dearest = off.estimate(planned, _rates(model), turns=turns)
     print(
