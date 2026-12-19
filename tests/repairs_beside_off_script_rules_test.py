@@ -10,7 +10,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.agents import speech_heal
+from apps.api.agents import repair_cases, speech_heal
 from apps.api.agents.repair_map import REPAIRS, ready_rules
 from apps.api.crm.step_progress import StepProgress, StepReading, Unanswered, store_progress
 from apps.api.db.base import uuid7
@@ -180,6 +180,10 @@ async def test_the_question_is_found_in_a_turn_the_transcript_split(
     assert await _guessed(place, call_id, 4)
     assert await _asked(place, call_id) == ["Do you deliver on Sundays?"]
     assert not await _guessed(place, call_id, 4)
+    async with tenant_session(place.tenant) as session:
+        asked = await repair_cases.asked_questions(session, {"unbacked_claim": [(call_id, 4)]})
+        other = await repair_cases.asked_questions(session, {"unbacked_claim": [(uuid7(), 4)]})
+    assert asked == {"unbacked_claim"} and other == set()
 
 
 @pytest.mark.rls

@@ -533,7 +533,8 @@ async def asked_questions(
     session: AsyncSession, calls: Mapping[str, Sequence[tuple[UUID, int]]]
 ) -> set[str]:
     """Of these mistakes, each with the calls and lines that showed it, the ones whose caller asked
-    something that is still an open question of the owner's."""
+    something that is still an open question of the owner's: any line of the caller's turn, because
+    the transcript splits one at a breath (`insights.service.ask_what_was_guessed`)."""
     found: set[str] = set()
     for kind, seen in calls.items():
         if not seen:
@@ -545,9 +546,14 @@ async def asked_questions(
                     "AS m(call_id, turn_idx) JOIN knowledge_gap_occurrences o "
                     "ON o.call_id = m.call_id JOIN knowledge_gaps g ON g.agent_id = o.agent_id "
                     "AND g.topic_key = o.topic_key AND g.status = 'open' "
-                    "WHERE o.question_redacted = (SELECT btrim(t.text_redacted) "
+                    "JOIN LATERAL (SELECT max(t.idx) AS idx FROM transcript_turns t "
+                    "WHERE t.call_id = m.call_id AND t.speaker = 'caller' AND t.idx < m.turn_idx) "
+                    "said ON true "
+                    "WHERE o.question_redacted IN (SELECT btrim(t.text_redacted) "
                     "FROM transcript_turns t WHERE t.call_id = m.call_id AND t.speaker = 'caller' "
-                    "AND t.idx < m.turn_idx ORDER BY t.idx DESC LIMIT 1) LIMIT 1"
+                    "AND t.idx <= said.idx AND t.idx > COALESCE((SELECT max(a.idx) "
+                    "FROM transcript_turns a WHERE a.call_id = m.call_id AND a.speaker = 'agent' "
+                    "AND a.idx < said.idx), -1)) LIMIT 1"
                 ),
                 {"calls": [str(c) for c, _ in seen], "turns": [i for _, i in seen]},
             )
