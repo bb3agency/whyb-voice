@@ -14,6 +14,8 @@ file.
    cost model with phase-2/3 triggers.
    - **VOICE-WORKER.md** (read with it) — our own call loop, the production engine, with Bolna
      as the backup (D-1097, D-1125; TRD §5.0 is how the two differ).
+   - **HOW-A-CALL-WORKS.md** — the same in plain words: going live, a call, a campaign, and what
+     happens when one fails. The page to answer the founder from.
    - **ENGINE-PARITY.md** (read with it) — which product features work on each engine, and
      what is deliberately absent on which (D-1098).
 3. **DATA-MODEL.md** — full Postgres schema with RLS pattern, extraction-schema JSON
