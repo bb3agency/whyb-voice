@@ -17037,6 +17037,23 @@ export interface paths {
         patch: operations["set_hosted_voice_tags_v1_ops_voices_hosted_tags_patch"];
         trace?: never;
     };
+    "/v1/ops/voices/koyal-voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is left to do before Plivo's Koyal voices can be offered */
+        get: operations["koyal_voices_v1_ops_voices_koyal_voices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/voices/own-model/cache-shares": {
         parameters: {
             query?: never;
@@ -23787,6 +23804,52 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ClearCompanyAccountOut */
+        ClearCompanyAccountOut: {
+            /** Name */
+            name: string;
+            /** Tenant Id */
+            tenant_id: string;
+        };
+        /**
+         * ClearCompanyOut
+         * @description The voices of Gnani, or of Koyal, on the Clear level: the switch and what stands before
+         *     it.
+         */
+        ClearCompanyOut: {
+            /** Agents To Change */
+            agents_to_change: components["schemas"]["HostedVoiceAgentOut"][];
+            /** Can Test */
+            can_test: boolean;
+            /** Disclosed */
+            disclosed: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Key Saved */
+            key_saved: boolean;
+            /** Live Calls */
+            live_calls: number | null;
+            /** Minutes Attested */
+            minutes_attested: boolean;
+            /** Missing */
+            missing: string[];
+            /** Places */
+            places: number;
+            /** Price Inr Per Kchar */
+            price_inr_per_kchar: string | null;
+            /** Published Inr Per Kchar */
+            published_inr_per_kchar: string;
+            /** Published Read On */
+            published_read_on: string;
+            /** Published Source */
+            published_source: string;
+            /** Ready */
+            ready: boolean;
+            /** Test Accounts */
+            test_accounts: components["schemas"]["ClearCompanyAccountOut"][];
+            /** Voices On */
+            voices_on: number;
+        };
         /** ClientAccountOut */
         ClientAccountOut: {
             /** Name */
@@ -29803,51 +29866,6 @@ export interface components {
             already_suppressed: number;
             /** Malformed */
             malformed: number;
-        };
-        /** GnaniAccountOut */
-        GnaniAccountOut: {
-            /** Name */
-            name: string;
-            /** Tenant Id */
-            tenant_id: string;
-        };
-        /**
-         * GnaniVoicesOut
-         * @description Gnani's voices on the Clear level: the switch and what stands before it.
-         */
-        GnaniVoicesOut: {
-            /** Agents To Change */
-            agents_to_change: components["schemas"]["HostedVoiceAgentOut"][];
-            /** Can Test */
-            can_test: boolean;
-            /** Disclosed */
-            disclosed: boolean;
-            /** Enabled */
-            enabled: boolean;
-            /** Key Saved */
-            key_saved: boolean;
-            /** Live Calls */
-            live_calls: number | null;
-            /** Minutes Attested */
-            minutes_attested: boolean;
-            /** Missing */
-            missing: string[];
-            /** Places */
-            places: number;
-            /** Price Inr Per Kchar */
-            price_inr_per_kchar: string | null;
-            /** Published Inr Per Kchar */
-            published_inr_per_kchar: string;
-            /** Published Read On */
-            published_read_on: string;
-            /** Published Source */
-            published_source: string;
-            /** Ready */
-            ready: boolean;
-            /** Test Accounts */
-            test_accounts: components["schemas"]["GnaniAccountOut"][];
-            /** Voices On */
-            voices_on: number;
         };
         /** GoLiveOut */
         GoLiveOut: {
@@ -78786,7 +78804,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GnaniVoicesOut"];
+                    "application/json": components["schemas"]["ClearCompanyOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -79183,6 +79201,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HostedVoiceWriteOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    koyal_voices_v1_ops_voices_koyal_voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearCompanyOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

@@ -1,8 +1,8 @@
 """The speech our own keys buy, shared by the engines that run on them (D-1097).
 
 On Bolna and on our own call loop every agent hears through Sarvam, thinks with our Gemini
-and speaks on one of two rungs: Clear is Sarvam's Bulbul, and on our own loop Gnani's Timbre too
-while an operator has it switched on; Studio is Cartesia. This module
+and speaks on one of two rungs: Clear is Sarvam's Bulbul, and on our own loop Gnani's Timbre and
+Plivo's Koyal too while an operator has them switched on; Studio is Cartesia. This module
 holds what does not depend on which of the two engines carries the call: how a voice is
 named in our catalogue, the values a dial fills into the prompt, and which of the two voice
 keys is installed.
@@ -11,7 +11,8 @@ A Clear voice's catalogue id carries its Bulbul generation (`sarvam-v4-kavitha_t
 because a v3 voice fails on v4 Flash and the reverse (`bolna-findings/snapshots/2026-12-02/
 pages/docs/sarvam-voice.md`), so the model is a fact about the voice and not a second choice
 that could disagree with it. A Gnani voice's names its model for the same reason
-(`gnani-v3-lakshmi`).
+(`gnani-v3-lakshmi`). A Koyal voice's carries its one language and its gender
+(`koyal-te-m-<Plivo's id>`), which a call has to know without asking for Plivo's list.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared import gnani_speech, spoken_lines
+from whyb_shared import gnani_speech, koyal_speech, spoken_lines
 from whyb_shared.engine import (
     DETAILS_VARIABLE,
     EARLIER_CALLS_VARIABLE,
@@ -122,12 +123,15 @@ async def read_bolna_account(
 #: The company behind each rung's voice, as `platform_voice_catalog.provider` spells it.
 CLEAR_PROVIDER: Final = "sarvam"
 STUDIO_PROVIDER: Final = "cartesia"
-#: The other company whose voices are Clear, on our own call loop only.
+#: The other companies whose voices are Clear, on our own call loop only (`clear_companies`).
 GNANI_PROVIDER: Final = gnani_speech.PROVIDER
+KOYAL_PROVIDER: Final = koyal_speech.PROVIDER
 
 _CLEAR_MODELS: Final[dict[str, str]] = {"v4": "bulbul:v4-flash", "v3": "bulbul:v3"}
 _CLEAR_ID: Final = re.compile(r"^sarvam-(v3|v4)-([a-z0-9_-]{1,80})$")
 _GNANI_ID: Final = re.compile(r"^gnani-(v3|v25)-([a-z]{1,40})$")
+_KOYAL_ID: Final = re.compile(r"^koyal-([a-z]{2,3})-([fm])-([A-Za-z0-9_-]{1,80})$")
+_KOYAL_GENDERS: Final[dict[str, str]] = {"f": "female", "m": "male"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +182,37 @@ def gnani_voice_of(voice_id: str | None) -> SpokenVoice | None:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class KoyalParts:
+    """What one of our ids says of a Koyal voice."""
+
+    language: str
+    gender: str
+    vendor_id: str
+
+
+def koyal_voice_id(vendor_id: str, *, language: str, gender: str) -> str | None:
+    """Our id for a Koyal voice; None where Plivo's id, the language or the gender is unusable."""
+    letter = next((k for k, name in _KOYAL_GENDERS.items() if name == gender), "")
+    ours = f"koyal-{language}-{letter}-{vendor_id}"
+    return ours if _KOYAL_ID.match(ours) else None
+
+
+def koyal_parts(voice_id: str | None) -> KoyalParts | None:
+    matched = _KOYAL_ID.match(voice_id or "")
+    if matched is None:
+        return None
+    return KoyalParts(matched.group(1), _KOYAL_GENDERS[matched.group(2)], matched.group(3))
+
+
+def koyal_voice_of(voice_id: str | None) -> SpokenVoice | None:
+    """The Koyal voice one of our ids names; None for an id that is not one."""
+    parts = koyal_parts(voice_id)
+    if parts is None:
+        return None
+    return SpokenVoice(KOYAL_PROVIDER, koyal_speech.MODEL, parts.vendor_id)
+
+
 def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
     """The voice `cfg` names. Refused by name when it names none, or one of another engine's:
     sent on, either would speak a voice nobody chose and nobody priced."""
@@ -185,7 +220,11 @@ def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
         return SpokenVoice(
             STUDIO_PROVIDER, get_settings().own_stack_studio_tts_model, cfg.engine_byok_voice_id
         )
-    voice = clear_voice_of(cfg.engine_voice_id) or gnani_voice_of(cfg.engine_voice_id)
+    voice = (
+        clear_voice_of(cfg.engine_voice_id)
+        or gnani_voice_of(cfg.engine_voice_id)
+        or koyal_voice_of(cfg.engine_voice_id)
+    )
     if voice is None:
         raise ProblemError(
             kind="business_rule",
@@ -204,8 +243,8 @@ def ran_on(provider: str | None) -> CallBilling | None:
         return CallBilling(keys="llm_voice")
     if provider == CLEAR_PROVIDER:
         return CallBilling(keys="llm", voice_plan="studio")
-    if provider == GNANI_PROVIDER:
-        # Clear to the client. To us Gnani is paid by the character, as Cartesia is, while the
+    if provider in (GNANI_PROVIDER, KOYAL_PROVIDER):
+        # Clear to the client. To us it is paid by the character, as Cartesia is, while the
         # attested Clear minute holds Sarvam's voice.
         return CallBilling(keys="llm", voice_plan="studio", voice_apart=True)
     return None
@@ -282,8 +321,9 @@ def own_key_state() -> OwnVoiceKeyState:
 
 
 def missing_own_keys() -> tuple[str, ...]:
-    """The settings a call on our own keys cannot run without, by field name. Never Gnani's key:
-    without it a Gnani voice's calls speak in its Sarvam stand-in (`gnani_voices`)."""
+    """The settings a call on our own keys cannot run without, by field name. Never
+    Gnani's or Koyal's: without them such a voice's calls speak in its Sarvam stand-in
+    (`clear_companies`)."""
     cfg = get_settings()
     wanted = ("sarvam_voice_api_key", "gemini_api_key")
     return tuple(name for name in wanted if not (getattr(cfg, name) or "").strip())
@@ -364,10 +404,12 @@ __all__ = [
     "CLEAR_EVERY_LANGUAGE_MODEL",
     "CLEAR_PROVIDER",
     "GNANI_PROVIDER",
+    "KOYAL_PROVIDER",
     "PREVIEW_TEXT_MAX",
     "STUDIO_PROVIDER",
     "KeyHeld",
     "KeysInstalled",
+    "KoyalParts",
     "SpokenVoice",
     "call_variables",
     "clear_voice_id",
@@ -376,6 +418,9 @@ __all__ = [
     "gnani_voice_of",
     "in_call_model",
     "install_bolna_keys",
+    "koyal_parts",
+    "koyal_voice_id",
+    "koyal_voice_of",
     "missing_own_keys",
     "nudge_line",
     "own_key_state",

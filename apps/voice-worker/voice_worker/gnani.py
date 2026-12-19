@@ -1,4 +1,4 @@
-"""The Gnani voice, with a Sarvam voice ready behind it.
+"""A Gnani or a Koyal voice, with a Sarvam voice ready behind it.
 
 ONE SERVICE AND TWO SOCKETS, rather than Pipecat's `ServiceSwitcher` as a Cartesia voice has
 (`providers.stand_in_behind`). The switcher moves the call between two services and leaves what
@@ -13,7 +13,7 @@ only if the stand-in fails too: an agent that changes its voice twice sounds lik
 `run_tts` yields the sound itself, where Pipecat's WebSocket voices send the text and return.
 Gnani takes one request at a time, so there is nothing to gain from sending ahead, and it makes
 the interruption simple: Pipecat cancels the frame in hand, which ends `VoiceLink.say`, which
-drops the socket and opens the next behind it.
+leaves the request behind (`VoiceLink._leave`).
 """
 
 from __future__ import annotations
@@ -42,7 +42,14 @@ from pipecat.utils.errors import ErrorCategory
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger
 from voice_worker.providers import _Accounted, _without_lead_in
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE
-from voice_worker.voice_links import GnaniLink, SarvamLink, VoiceLink, VoiceLostError, Why
+from voice_worker.voice_links import (
+    GnaniLink,
+    KoyalLink,
+    SarvamLink,
+    VoiceLink,
+    VoiceLostError,
+    Why,
+)
 
 #: The stand-in is what is left, so it is given longer than the agent's own voice. The two waits
 #: together stay under the conductor's `SPEECH_LOST_S`.
@@ -61,6 +68,8 @@ _CATEGORIES: Final[dict[Why, ErrorCategory]] = {
     "slow": ErrorCategory.CONNECTIVITY,
     "lost": ErrorCategory.CONNECTIVITY,
     "error": ErrorCategory.SERVER,
+    "credit": ErrorCategory.QUOTA,
+    "language": ErrorCategory.INVALID_REQUEST,
 }
 
 
@@ -77,12 +86,12 @@ def left_to_say(text: str, heard_s: float, chars_per_s: float) -> str:
     return text[words[at].start() :] if words else ""
 
 
-class GnaniVoice(_Accounted, TTSService):
+class LinkedVoice(_Accounted, TTSService):
     def __init__(
         self,
         ledger: CallLedger,
         *,
-        own: GnaniLink,
+        own: GnaniLink | KoyalLink,
         stand_in: SarvamLink | None,
         languages: tuple[str, list[str]],
         first_sound_s: float,
@@ -149,6 +158,9 @@ class GnaniVoice(_Accounted, TTSService):
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None, None]:
         language = self._language_for(text, context_id)
         self._account(text, context_id, charged=False)
+        if self._link is self._own and self._behind is not None and not self._own.speaks(language):
+            # For good, as after a failure: going back and forth would be two people talking.
+            self._move_on(self._own, VoiceLostError("language"))
         left, category = text, ErrorCategory.UNKNOWN
         for _ in range(2):
             link, got = self._link, 0
@@ -237,4 +249,4 @@ class GnaniVoice(_Accounted, TTSService):
             await self.push_frame(MetricsFrame(data=[used]))
 
 
-__all__ = ["GnaniVoice", "left_to_say"]
+__all__ = ["LinkedVoice", "left_to_say"]

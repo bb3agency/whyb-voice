@@ -50,8 +50,9 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
-from apps.api.engine import engine_named, gnani_voices
+from apps.api.engine import engine_named
 from apps.api.engine.acting import on_engine
+from apps.api.engine.clear_companies import company_of
 from apps.api.engine.hosted_platform import engine_platform_label
 from apps.api.engine.in_call_actions import ActionDefinition
 from apps.api.engine.pipecat_actions import held
@@ -96,16 +97,13 @@ def business() -> MadeUpBusiness:
 async def _voice(request: MeasureRequest, language: str) -> str:
     """Our catalogue id of the voice to measure: the one asked for, else the one a new agent
     gets (the admin's default agent voice, else a Studio voice, else a Clear one), always among
-    the voices clients are offered today. A Gnani voice asked for by name is measured as soon as
-    our key is saved, because its delay is what an operator wants to know before switching it on."""
+    the voices clients are offered today. A Gnani or Koyal voice asked for by name is measured as
+    soon as our account there is saved, because its delay is what an operator wants to know before
+    switching it on."""
     engine = engine_named(ENGINE)
     ref = parse_hosted_voice_id(request.voice_id)
-    if (
-        request.voice_id is not None
-        and ref is not None
-        and ref.vendor_id in gnani_voices.catalogue()
-        and (get_settings().gnani_api_key or "").strip()
-    ):
+    company = company_of(ref.vendor_id) if ref is not None else None
+    if request.voice_id is not None and company is not None and company.key_saved():
         return request.voice_id
     async with untenanted_session() as session:
         attested = await attested_rate_keys(session, engine=engine.name, at=datetime.now(UTC))

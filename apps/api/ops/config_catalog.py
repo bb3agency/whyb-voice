@@ -889,16 +889,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     "own_loop_voice_failover": _m(
         "voice-engine",
         "own-loop",
-        "Stand in for a failed Studio or Gnani voice",
-        "Swap a failed Studio or Gnani voice for a Sarvam one.",
+        "Stand in for a failed Studio, Gnani or Koyal voice",
+        "Swap a failed Studio, Gnani or Koyal voice for a Sarvam one.",
         _OWN_LOOP,
-        details="On, a Studio or Gnani voice that stops working is replaced by a Sarvam voice for "
+        details="On, such a voice that stops working is replaced by a Sarvam voice for "
         "the rest of the call. Off, the call ends with a short apology when that voice fails.",
     ),
     "own_loop_first_sound_ms": _m(
         "voice-engine",
         "own-loop",
-        "Wait for a Gnani voice to start",
+        "Wait for a Gnani or Koyal voice to start",
         "With no sound by then, the Sarvam stand-in says the sentence.",
         _OWN_LOOP,
         details="Shorter hides a slow moment sooner and changes the voice more often. Once a call "
@@ -949,6 +949,63 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Kept out of use for callers who cut in and for the delay measure.",
         _OWN_LOOP,
         details="A caller who talks over the agent needs a second connection for a moment.",
+    ),
+    "plivo_speech_auth_id": _m(
+        "voice-engine",
+        "own-loop",
+        "Plivo speech account",
+        "The Auth ID of a Plivo sub-account used only for speech. It begins with SA.",
+        _OWN_LOOP,
+        details="Make it in Plivo's console with no number in it, and save its own Auth Token "
+        "under Keys. The main account is refused here: its token can place calls and spend our "
+        "balance, and this one is sent to the call service.",
+    ),
+    "koyal_voices_enabled": _m(
+        "voice-engine",
+        "own-loop",
+        "Koyal voices for Clear",
+        "Offer Plivo's Koyal voices on the Clear level and speak calls with them.",
+        _OWN_LOOP,
+        details="Needs the Plivo speech account, its price, at least one voice switched on, and "
+        "the privacy pages updated. The Koyal card on the Voices page lists what is missing. Off, "
+        "agents on a Koyal voice speak in a Sarvam voice of the same gender.",
+    ),
+    "koyal_disclosed": _m(
+        "voice-engine",
+        "own-loop",
+        "Clients have been told about Koyal",
+        "Set it once the privacy pages name the change and clients have had their notice.",
+        _OWN_LOOP,
+        details="Plivo carries the calls already. Speaking the agent's words is a new use of it, "
+        "and our data agreement promises notice before one.",
+    ),
+    "koyal_test_tenant_ids": _m(
+        "voice-engine",
+        "own-loop",
+        "Test Koyal on chosen accounts",
+        "Only accounts you own or that agreed: their agents' words go to Plivo as text.",
+        _OWN_LOOP,
+        details="These accounts can choose and hear Koyal's voices and speak calls with them "
+        "before they are on for every client. Needs the speech account, its price, both minutes "
+        "and one voice. Taken off, an account's agents speak in the Sarvam stand-in from their "
+        "next call.",
+    ),
+    "koyal_connection_limit": _m(
+        "voice-engine",
+        "own-loop",
+        "Koyal connections at once",
+        "Plivo's limit on open speech connections. Each call holds one.",
+        _OWN_LOOP,
+        details="50 on our plan, shared by the main account and every sub-account. Calls past it "
+        "speak in the Sarvam stand-in from the first word.",
+    ),
+    "koyal_connections_spare": _m(
+        "voice-engine",
+        "own-loop",
+        "Koyal connections kept free",
+        "Kept out of use for voice samples, openings made ahead and the delay measure.",
+        _OWN_LOOP,
+        details="Each of them holds one connection while it speaks.",
     ),
     "own_loop_stop_repeats": _m(
         "voice-engine",
@@ -2816,6 +2873,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     ),
     "warm_hand_over_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
     "gnani_test_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
+    "koyal_test_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
+    "plivo_speech_auth_id": ControlHint(placeholder="SA..."),
     "default_agent_voice_id": ControlHint(kind="entity_picker", source="client_voices"),
     "default_agent_name": ControlHint(placeholder="Anjali"),
     # Options filled from `healer/playbooks.PLAYBOOKS` by `config_controls`.
@@ -3227,6 +3286,10 @@ HIGH_RISK: Final[dict[str, str]] = {
     "from its next call. A wrong name leaves them deaf.",
     "gnani_voices_enabled": "On, clients are offered Gnani's voices. Off, agents on one speak in a "
     "Sarvam voice of the same gender from their next call.",
+    "koyal_voices_enabled": "On, clients are offered Koyal's voices. Off, agents on one speak in a "
+    "Sarvam voice of the same gender from their next call.",
+    "koyal_test_tenant_ids": "Only accounts you own or that agreed: their agents' words go to "
+    "Plivo as text, and clients at large have not been told about it yet.",
     "gnani_test_tenant_ids": "Only accounts you own or that agreed: their agents' words go to "
     "Gnani, and clients at large have not been told about it yet.",
     "own_stack_studio_tts_model": "Every Studio agent on our own keys speaks with the model you "

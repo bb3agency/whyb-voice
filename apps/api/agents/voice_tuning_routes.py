@@ -188,8 +188,10 @@ class ClientVoiceTuningIn(BaseModel):
     emotion: str | None = Field(default=None, max_length=40)
 
 
-def _options(studio: bool, engine: str, language: str) -> VoiceTuningOptionsOut:
-    speed_min, speed_max, speed_step = voice_tuning.speed_range(studio=studio)
+def _options(state: VoiceTuningState) -> VoiceTuningOptionsOut:
+    speed_min, speed_max, speed_step = voice_tuning.speed_range(
+        studio=state.studio, voice_id=state.voice_id
+    )
     return VoiceTuningOptionsOut(
         speed_min=speed_min,
         speed_max=speed_max,
@@ -201,7 +203,7 @@ def _options(studio: bool, engine: str, language: str) -> VoiceTuningOptionsOut:
         old_model=voice_tuning.OLD_VOICE_MODEL,
         dictionary_id_pattern=voice_tuning.DICTIONARY_ID_PATTERN,
         preview_text_max_chars=_PREVIEW_TEXT_MAX_CHARS,
-        not_followed=sorted(settings_not_followed(engine, language)),
+        not_followed=sorted(settings_not_followed(state.engine, state.language)),
     )
 
 
@@ -215,13 +217,15 @@ def _out(state: VoiceTuningState) -> VoiceTuningOut:
         emotion=tuning.emotion,
         model=tuning.model,
         dictionary_id=tuning.dictionary_id,
-        options=_options(state.studio, state.engine, state.language),
+        options=_options(state),
     )
 
 
 async def _client_out(state: VoiceTuningState, tenant_id: UUID) -> ClientVoiceTuningOut:
     tuning = state.tuning
-    speed_min, speed_max, speed_step = voice_tuning.speed_range(studio=state.studio)
+    speed_min, speed_max, speed_step = voice_tuning.speed_range(
+        studio=state.studio, voice_id=state.voice_id
+    )
     return ClientVoiceTuningOut(
         agent_id=state.agent_id,
         studio=state.studio,

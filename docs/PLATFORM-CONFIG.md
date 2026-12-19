@@ -184,7 +184,9 @@ requests from; with the secret in our address they are what prove a delivery),
 `bolna_low_wallet_usd` and `bolna_trial_line_answers` (docs/ENGINE-PARITY.md). Our own loop's:
 `carrier`, `pipecat_max_concurrent_calls` and the `own_loop_*` settings below. Both run on our
 keys: `sarvam_voice_api_key` (hearing and the Clear voice), `cartesia_api_key` (Studio),
-`gnani_api_key` (more Clear voices on our own loop, D-1141) and our
+`gnani_api_key` (more Clear voices on our own loop, D-1141), `plivo_speech_auth_id` with
+`plivo_speech_auth_token` (Koyal's Clear voices there, on a Plivo sub-account that only speaks;
+a main account's id is refused, D-1151) and our
 Google key, with the models `own_stack_stt_model`, `own_stack_clear_tts_model` and
 `own_stack_studio_tts_model`. The line SWITCHES `inbound_reserved_lines` and
 `inbound_reserve_ratio` are console-managed and combine with the engine's ceiling in
@@ -246,7 +248,9 @@ OPERATIONS §2 L-1 to L-4 require. Never a paying client's account.
 default empty) names the accounts that may choose and speak with Gnani's voices before
 `gnani_voices_enabled` is on for every client. Naming one is refused until the key, the price, both
 minutes and one voice are in; clients having been told is not asked, so only our own accounts or ones
-that agreed belong there (D-1141).
+that agreed belong there (D-1141). `koyal_test_tenant_ids`, `koyal_voices_enabled`,
+`koyal_disclosed`, `koyal_connection_limit` (50) and `koyal_connections_spare` (5) are the same five
+for Plivo's Koyal voices (D-1151).
 D-746 adds three console-managed settings, all applying live. Under Calling limits, Free-trial
 test calls: `forwarding_test_second_number` (optional, +91 form) is the second number
 a forwarding test rings a client's published number from, so two calls reach it at once; it must

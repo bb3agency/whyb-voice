@@ -733,6 +733,7 @@ async def update_agent(
             "fitted_speed": fit_speed(
                 Decimal(str(row[6])) if row[6] is not None else None,
                 studio=is_studio_voice(engine_voice_id),
+                voice_id=engine_voice_id,
             ),
             "aid": agent_id,
         },

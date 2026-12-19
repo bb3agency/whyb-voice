@@ -29,7 +29,10 @@ the cost was incurred, never as a code constant:
   (`ops/model_pricing.TTS_PROVIDERS`): Sarvam's voice is no rung a client picks (D-629).
 * `gnani_voice_inr_kchar` — what a Gnani voice costs us per thousand characters, in RUPEES: a
   Clear voice our own loop pays for by the character, apart from the minute (`own_stack.ran_on`).
-  The figure Gnani publishes is listed beside it (`own_stack_costs.GNANI_SPEECH_INR_PER_KCHAR`).
+  The figure Gnani publishes is listed beside it (`own_stack_costs.PUBLISHED_SPEECH`).
+* `koyal_voice_inr_kchar` — the same for a voice of Plivo's Koyal. GST is part of it: Plivo adds
+  18% to everything an Indian account spends (Plivo support, 19 Dec 2026, relayed by the founder),
+  and we cannot claim it back.
 
 No engine has a wallet top-up fee subject: only Bolna's part of a minute passes through a
 wallet, so what loading it costs belongs in the attested rate. Rows of the subjects a
@@ -50,6 +53,7 @@ from typing import Final, Literal, get_args
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import gnani_speech, koyal_speech
 from whyb_shared.carrier import engine_holding
 from whyb_shared.config import SELECTABLE_ENGINES
 
@@ -65,6 +69,7 @@ CostSubject = Literal[
     "sarvam_voice_inr_kchar",
     "own_server_month",
     "gnani_voice_inr_kchar",
+    "koyal_voice_inr_kchar",
 ]
 COST_SUBJECTS: Final[tuple[str, ...]] = get_args(CostSubject)
 
@@ -75,11 +80,19 @@ USD_PER_MINUTE_SUBJECTS: Final = frozenset(
     {"pipecat_cloud_session_usd_min", "pipecat_cloud_warm_usd_min"}
 )
 #: Subjects in rupees per thousand characters. Every other subject is rupees a month.
-INR_PER_KCHAR_SUBJECTS: Final = frozenset({"sarvam_voice_inr_kchar", "gnani_voice_inr_kchar"})
+INR_PER_KCHAR_SUBJECTS: Final = frozenset(
+    {"sarvam_voice_inr_kchar", "gnani_voice_inr_kchar", "koyal_voice_inr_kchar"}
+)
 #: Sarvam's voice, per thousand characters: the stand-in's price (`workers/pipeline`).
 SARVAM_VOICE_SUBJECT: Final[CostSubject] = "sarvam_voice_inr_kchar"
-#: A Gnani voice's, which a call on one is costed at and no such voice is offered without.
+#: A Gnani voice's and a Koyal one's, which a call on one is costed at and no such voice is offered
+#: without (`engine/clear_companies`).
 GNANI_VOICE_SUBJECT: Final[CostSubject] = "gnani_voice_inr_kchar"
+KOYAL_VOICE_SUBJECT: Final[CostSubject] = "koyal_voice_inr_kchar"
+#: By the company, as a call's record spells it.
+COMPANY_VOICE_SUBJECTS: Final[Mapping[str, CostSubject]] = MappingProxyType(
+    {gnani_speech.PROVIDER: GNANI_VOICE_SUBJECT, koyal_speech.PROVIDER: KOYAL_VOICE_SUBJECT}
+)
 #: Pipecat Cloud's minute with a call on it, and its minute held warm with none.
 LOOP_SESSION_SUBJECT: Final[CostSubject] = "pipecat_cloud_session_usd_min"
 LOOP_WARM_SUBJECT: Final[CostSubject] = "pipecat_cloud_warm_usd_min"
@@ -120,6 +133,7 @@ SUBJECT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
         "sarvam_voice_inr_kchar": "Sarvam voice (the stand-in), per 1,000 characters",
         "own_server_month": "Our call loop's own server, per month",
         "gnani_voice_inr_kchar": "Gnani voice, per 1,000 characters",
+        "koyal_voice_inr_kchar": "Koyal voice (Plivo), per 1,000 characters, GST included",
     }
 )
 
@@ -281,12 +295,14 @@ async def attest_cost(
 
 
 __all__ = [
+    "COMPANY_VOICE_SUBJECTS",
     "COST_SUBJECTS",
     "ENGINE_NUMBER_RENT_SUBJECTS",
     "FRACTION_SUBJECTS",
     "GATEWAY_FEE_SUBJECT",
     "GNANI_VOICE_SUBJECT",
     "INR_PER_KCHAR_SUBJECTS",
+    "KOYAL_VOICE_SUBJECT",
     "LOOP_SERVER_SUBJECT",
     "LOOP_SESSION_SUBJECT",
     "LOOP_WARM_SUBJECT",

@@ -674,6 +674,22 @@ _PLATFORM_LINE_KEYS: tuple[str, str] = ("trial_caller_number", "forwarding_test_
 _PLATFORM_LINE_LOCK = "platform_config:platform_lines"
 
 
+async def _refuse_clear_company(session: AsyncSession, key: str, stored: Any) -> None:
+    """Gnani's and Koyal's voices go on only once everything before them is done, and Koyal's
+    account is never the one that holds our numbers."""
+    from apps.api.agents.company_offer import assert_may_be_tested, assert_may_switch_on
+    from apps.api.engine.clear_companies import COMPANIES
+    from apps.api.engine.koyal_voices import assert_speech_account
+
+    for company in COMPANIES.values():
+        if key == company.enabled:
+            await assert_may_switch_on(session, company, stored)
+        elif key == company.test_accounts:
+            await assert_may_be_tested(session, company, stored)
+    if key == "plivo_speech_auth_id":
+        assert_speech_account(stored)
+
+
 async def _refuse_same_platform_line(session: AsyncSession, key: str, stored: Any) -> None:
     """Refuse a platform line equal to the other one as committed now. Holds the pair's lock
     until the caller's transaction, which writes the row, ends."""
@@ -753,14 +769,7 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
 
         assert_default_name_usable(stored)
         stored = stored.strip()
-    if key == "gnani_voices_enabled":
-        from apps.api.agents.gnani_offer import assert_gnani_may_switch_on
-
-        await assert_gnani_may_switch_on(session, stored)
-    if key == "gnani_test_tenant_ids":
-        from apps.api.agents.gnani_offer import assert_gnani_may_be_tested
-
-        await assert_gnani_may_be_tested(session, stored)
+    await _refuse_clear_company(session, key, stored)
     if names_a_model_shut_down(stored):
         raise ProblemError(
             kind="validation",

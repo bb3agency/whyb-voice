@@ -59,14 +59,16 @@ from whyb_shared.voice_session import (
 
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
-from apps.api.engine.gnani_voices import stand_in_for
+from apps.api.engine.clear_companies import stand_in_for
 from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.own_stack import (
     CLEAR_PROVIDER,
     GNANI_PROVIDER,
+    KOYAL_PROVIDER,
     STUDIO_PROVIDER,
     SpokenVoice,
     in_call_model,
+    koyal_parts,
     nudge_line,
     second_model,
     spoken_voice,
@@ -114,19 +116,22 @@ _PROVIDERS: Final[dict[str, SpeechProvider]] = {
     CLEAR_PROVIDER: "sarvam",
     STUDIO_PROVIDER: "cartesia",
     GNANI_PROVIDER: "gnani",
+    KOYAL_PROVIDER: "plivo",
 }
 
 
 def _speaking(cfg: AgentConfig, *, own_voice: bool) -> SpeakingConfig:
-    """`own_voice` False: a Gnani voice that cannot be used now is spoken by its stand-in from
-    the first word."""
+    """`own_voice` False: a Gnani or Koyal voice that cannot be used now is spoken by its stand-in
+    from the first word."""
     voice = spoken_voice(cfg)
-    stand_in = stand_in_for(cfg.engine_voice_id) if voice.provider == GNANI_PROVIDER else None
+    ours = cfg.engine_voice_id
+    stand_in = stand_in_for(ours) if voice.provider in (GNANI_PROVIDER, KOYAL_PROVIDER) else None
     if stand_in is not None and not own_voice:
         voice, stand_in = SpokenVoice(CLEAR_PROVIDER, stand_in.model, stand_in.speaker), None
     tuning = cfg.engine_byok_voice_tuning
     speed = tuning.speed if tuning is not None else cfg.engine_speaking_speed
     provider = _PROVIDERS[voice.provider]
+    koyal = koyal_parts(ours) if provider == "plivo" else None
     return SpeakingConfig(
         provider=provider,
         model=(tuning.model if tuning is not None else None) or voice.model,
@@ -143,6 +148,7 @@ def _speaking(cfg: AgentConfig, *, own_voice: bool) -> SpeakingConfig:
         read_numbers_as=_ENGLISH_FIGURES
         if provider == STUDIO_PROVIDER and _figures_in_english(cfg.language_primary)
         else None,
+        voice_language=koyal.language if koyal is not None else None,
         stand_in=StandInVoice(model=stand_in.model, voice=stand_in.speaker)
         if stand_in is not None
         else None,
@@ -381,8 +387,8 @@ class SessionCall:
     #: They came back before the agent had said a word, so the opening is still owed.
     unopened: bool = False
     comes_back: bool = False
-    #: The agent's own voice may be used. Only a Gnani voice is ever asked about
-    #: (`worker/gnani_places`).
+    #: The agent's own voice may be used. Only a Gnani or Koyal voice is ever asked about
+    #: (`worker/voice_places`).
     own_voice: bool = True
 
 
@@ -427,6 +433,12 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             else None,
             gnani=SecretStr(settings.gnani_api_key or "")
             if speaking.provider == GNANI_PROVIDER
+            else None,
+            plivo_id=SecretStr(settings.plivo_speech_auth_id or "")
+            if speaking.provider == KOYAL_PROVIDER
+            else None,
+            plivo_token=SecretStr(settings.plivo_speech_auth_token or "")
+            if speaking.provider == KOYAL_PROVIDER
             else None,
         ),
         turn_taking=_turn_taking(cfg),

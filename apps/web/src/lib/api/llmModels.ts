@@ -255,6 +255,7 @@ export const PROVIDER_LABELS: Readonly<Record<string, string>> = {
   sarvam: "Sarvam",
   cartesia: "Cartesia",
   gnani: "Gnani",
+  plivo: "Koyal (Plivo)",
   bolna: "Bolna",
   pipecat: "Our own call loop",
 };

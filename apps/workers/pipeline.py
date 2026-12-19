@@ -43,7 +43,6 @@ from arq import Retry
 from sqlalchemy import Numeric, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared import gnani_speech
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.business_outcomes import BusinessOutcome, LeadMove, match_outcome
 from whyb_shared.call_script import CallScript, compile_call_script
@@ -102,7 +101,7 @@ from apps.api.billing.caps import (
     read_spend_counters,
 )
 from apps.api.billing.cost_attestations import (
-    GNANI_VOICE_SUBJECT,
+    COMPANY_VOICE_SUBJECTS,
     SARVAM_VOICE_SUBJECT,
     CostSubject,
     attested_cost,
@@ -5073,7 +5072,7 @@ def _own_model_rows(
 #: The voices priced per thousand characters as a cost of their own, not as a plan's voice.
 _VOICE_SUBJECTS: Final[dict[str, CostSubject]] = {
     SARVAM_VOICE_PROVIDER: SARVAM_VOICE_SUBJECT,
-    gnani_speech.PROVIDER: GNANI_VOICE_SUBJECT,
+    **COMPANY_VOICE_SUBJECTS,
 }
 
 #: `usage_events.meta.kind` of what a provider served outside the minute
@@ -5110,8 +5109,8 @@ async def _backup_voice_price(
     session: AsyncSession, used: CallBackupUsage, *, at: datetime
 ) -> Decimal | None:
     """Rupees per thousand characters for a voice outside the minute, or None while nobody has
-    attested one. Cartesia's is its voice price; Sarvam's and Gnani's are cost subjects of their
-    own, because neither is the rung a client picks and so has no voice price row (D-629)."""
+    attested one. Cartesia's is its voice price; Sarvam's, Gnani's and Koyal's are cost subjects of
+    their own, because none is the rung a client picks and so has no voice price row (D-629)."""
     if (subject := _VOICE_SUBJECTS.get(used.provider)) is not None:
         attested = await attested_cost(session, subject=subject, at=at)
         return None if attested is None else attested.value

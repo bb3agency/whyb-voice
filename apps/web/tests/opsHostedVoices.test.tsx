@@ -18,12 +18,12 @@ import {
   OPS_DISPLAY_NAME_PATH,
   OPS_VOICE_TAGS_PATH,
   OPS_HOSTED_AGENTS_PATH,
-  OPS_GNANI_VOICES_PATH,
+  OPS_CLEAR_COMPANY_PATHS,
   OPS_HOSTED_PATH,
   OPS_PERSON_CLONE_PATH,
   OPS_PREVIEW_FETCH_PATH,
   OPS_STUDIO_VOICES_PATH,
-  type GnaniVoices,
+  type ClearCompany,
   type HostedVoice,
   type HostedVoices,
   type StudioVoices,
@@ -208,7 +208,9 @@ const STUDIO_OFF: StudioVoices = {
   },
 };
 
-const GNANI_OFF: GnaniVoices = {
+const OPS_GNANI_VOICES_PATH = OPS_CLEAR_COMPANY_PATHS.gnani;
+
+const GNANI_OFF: ClearCompany = {
   enabled: false,
   ready: false,
   key_saved: true,
@@ -225,6 +227,15 @@ const GNANI_OFF: GnaniVoices = {
   can_test: false,
   test_accounts: [],
   agents_to_change: [],
+};
+
+const KOYAL_OFF: ClearCompany = {
+  ...GNANI_OFF,
+  key_saved: false,
+  published_inr_per_kchar: "0.65",
+  published_source: "https://cx.plivo.com/billing/plans-and-pricing",
+  missing: ["Save our Koyal account."],
+  places: 45,
 };
 
 const TEST_ACCOUNTS_FIELD: ConfigField = {
@@ -266,6 +277,7 @@ function routes(over: Routes = {}): Routes {
     [HOSTED_VOICES_PROBE_PATH]: hosted(),
     [OPS_STUDIO_VOICES_PATH]: STUDIO_ON,
     [OPS_GNANI_VOICES_PATH]: GNANI_OFF,
+    [OPS_CLEAR_COMPANY_PATHS.koyal]: KOYAL_OFF,
     ...over,
   };
 }
@@ -938,7 +950,18 @@ describe("Gnani voices", () => {
     expect(gnani.getByRole("link", { name: "Meera" }).getAttribute("href")).toBe("/admin/tenants/t1/agents");
   });
 
+  it("has a card of its own for Koyal, which asks for the speech account and says what GST adds", async () => {
+    renderAdminPage(<VoicesPage />, routes());
+    const koyal = within((await screen.findByRole("heading", { name: "Koyal voices" })).closest("section")!);
+    expect(koyal.getByText("1 of 5 done")).toBeTruthy();
+    expect(koyal.getByRole("link", { name: "Open the id" }).getAttribute("href")).toContain("plivo_speech_auth_id");
+    expect(koyal.getByText(/₹0\.65 per 1,000 characters\. Add the 18% GST/)).toBeTruthy();
+    expect(koyal.getByText(/their agents' words go to Plivo, as text/)).toBeTruthy();
+    expect(koyal.queryByText(/Gnani/)).toBeNull();
+  });
+
   it("names the company behind each voice for an operator", () => {
+    expect(tierText(voice({ company: "Koyal" })).detail).toBe("Our Koyal key");
     expect(tierText(voice({ company: "Gnani" })).detail).toBe("Our Gnani key");
     expect(tierText(STUDIO).detail).toBe("Our Cartesia key");
   });

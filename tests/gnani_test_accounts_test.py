@@ -9,20 +9,20 @@ from uuid import UUID
 
 import httpx
 import pytest
-from apps.api.agents import engine_voices, gnani_offer, hosted_voices
+from apps.api.agents import company_offer, engine_voices, hosted_voices
 from apps.api.agents.engine_catalogue_routes import engine_catalogue, engine_voice_preview
 from apps.api.agents.engine_choice import require_engine_choice
-from apps.api.agents.hosted_voices import agents_without_their_gnani_voice, record_preview
+from apps.api.agents.hosted_voices import agents_without_their_voice, record_preview
 from apps.api.core import platform_config
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import engine_named, on_engine
-from apps.api.engine.gnani_voices import gnani_ready, heard_voice_id
+from apps.api.engine.clear_companies import GNANI, heard_voice_id
 from apps.api.healer import voice as healer_voice
 from apps.api.main import app
-from apps.api.worker import gnani_places
+from apps.api.worker import voice_places
 from apps.workers import storage
 from sqlalchemy import text
 from tests.gnani_calls_test import _no_places_taken, _open
@@ -40,7 +40,7 @@ KEY = "gnani_test_tenant_ids"
 VOICE = f"engine:{WOMAN}"
 
 
-def _readiness(**over: Any) -> gnani_offer.GnaniReadiness:
+def _readiness(**over: Any) -> company_offer.CompanyReadiness:
     """Everything done but telling clients."""
     done: dict[str, Any] = {
         "enabled": False,
@@ -50,14 +50,14 @@ def _readiness(**over: Any) -> gnani_offer.GnaniReadiness:
         "voices_on": 1,
         "disclosed": False,
     }
-    return gnani_offer.GnaniReadiness(**{**done, **over})
+    return company_offer.CompanyReadiness(company=GNANI, **{**done, **over})
 
 
-def _is(monkeypatch: pytest.MonkeyPatch, found: gnani_offer.GnaniReadiness) -> None:
-    async def read(_session: Any) -> gnani_offer.GnaniReadiness:
+def _is(monkeypatch: pytest.MonkeyPatch, found: company_offer.CompanyReadiness) -> None:
+    async def read(*_asked: Any) -> company_offer.CompanyReadiness:
         return found
 
-    monkeypatch.setattr(gnani_offer, "gnani_readiness", read)
+    monkeypatch.setattr(company_offer, "company_readiness", read)
 
 
 @pytest.fixture
@@ -149,9 +149,9 @@ async def test_another_client_never_sees_hears_or_chooses_them(
 def test_the_one_question_is_asked_of_the_key_first(named: Any) -> None:
     ours, theirs = uuid.uuid4(), uuid.uuid4()
     named(ours)
-    assert gnani_ready(ours) and not gnani_ready(theirs) and not gnani_ready(None)
+    assert GNANI.ready(ours) and not GNANI.ready(theirs) and not GNANI.ready(None)
     get_settings().gnani_api_key = ""
-    assert not gnani_ready(ours)
+    assert not GNANI.ready(ours)
 
 
 # --- naming them ----------------------------------------------------------------------------------
@@ -164,7 +164,7 @@ async def test_an_account_is_named_once_its_calls_can_be_spoken_and_costed(
 
     async def save(value: str | None) -> None:
         async with untenanted_session() as session:
-            await gnani_offer.assert_gnani_may_be_tested(session, value)
+            await company_offer.assert_may_be_tested(session, GNANI, value)
 
     # Clients not having been told does not stand in the way, and everything else does.
     _is(monkeypatch, _readiness())
@@ -178,7 +178,7 @@ async def test_an_account_is_named_once_its_calls_can_be_spoken_and_costed(
         _is(monkeypatch, _readiness(**missing))
         with pytest.raises(ProblemError) as refused:
             await save(str(ours))
-        assert refused.value.code == "gnani_voices_not_ready"
+        assert refused.value.code == "clear_company_not_ready"
         assert "Tell clients" not in (refused.value.remediation or "")
     # Keeping one or taking one off is never refused, whatever has gone missing since.
     named(ours, second)
@@ -189,7 +189,7 @@ async def test_an_account_is_named_once_its_calls_can_be_spoken_and_costed(
     for unknown in (str(uuid.uuid4()), "Ravi Stores"):
         with pytest.raises(ProblemError) as stranger:
             await save(unknown)
-        assert stranger.value.code == "gnani_test_account_unknown"
+        assert stranger.value.code == "clear_company_test_account_unknown"
 
 
 async def test_the_list_is_saved_with_a_confirmation_and_a_record(
@@ -238,7 +238,7 @@ async def test_the_list_is_saved_with_a_confirmation_and_a_record(
 
 async def _speaking(loop: httpx.AsyncClient, place: Place) -> str:
     session = await _open(loop, place)
-    await gnani_places.give_back(session["engine_call_id"])
+    await voice_places.give_back(GNANI, session["engine_call_id"])
     return str(session["speaking"]["provider"])
 
 
@@ -259,7 +259,7 @@ async def test_a_named_accounts_calls_speak_with_gnani_until_it_is_taken_off(
     assert (await _speaking(loop, ours), await _speaking(loop, theirs)) == ("gnani", "sarvam")
 
     async def to_change() -> set[UUID]:
-        found = await agents_without_their_gnani_voice(limit=100_000)
+        found = await agents_without_their_voice(GNANI, limit=100_000)
         return {agent.agent_id for agent in found} & {ours.agent, theirs.agent}
 
     assert await to_change() == {theirs.agent}

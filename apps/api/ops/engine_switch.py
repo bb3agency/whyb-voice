@@ -138,6 +138,7 @@ _FIELD_WORDS: Final[dict[str, str]] = {
     "gemini_api_key": "the Gemini key",
     "cartesia_api_key": "the Cartesia key",
     "gnani_api_key": "the Gnani key",
+    "plivo_speech_auth_token": "the Plivo speech token",
     "plivo_auth_id": "the Plivo account id",
     "plivo_auth_token": "the Plivo token",
     "exotel_account_sid": "the Exotel account id",
@@ -360,8 +361,8 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
                     "sarvam_voice_api_key",
                     "gemini_api_key",
                     "cartesia_api_key",
-                    # Optional, so never named as missing: only our own loop speaks with Gnani.
-                    *(("gnani_api_key",) if engine == "pipecat" else ()),
+                    # Optional, so never named as missing: only our own loop speaks with these.
+                    *(("gnani_api_key", "plivo_speech_auth_token") if engine == "pipecat" else ()),
                 ),
             )
         )

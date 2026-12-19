@@ -52,11 +52,12 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import koyal_speech
 from whyb_shared.config import EngineName
 from whyb_shared.engine import ByokVoiceTuning
 from whyb_shared.spoken_style import opening_in
 
-from apps.api.agents.hosted_voices import parse_hosted_voice_id
+from apps.api.agents.hosted_voices import clear_company, parse_hosted_voice_id
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.agents.models import (
     CLEAR_VOICE_SPEED_MAX,
@@ -78,6 +79,7 @@ from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
+from apps.api.engine.clear_companies import KOYAL
 
 log = get_logger(__name__)
 
@@ -185,20 +187,25 @@ def _within(value: Decimal | None, low: Decimal, high: Decimal, step: Decimal = 
     return value is None or (low <= value <= high and value % step == 0)
 
 
-def speed_range(*, studio: bool) -> tuple[Decimal, Decimal, Decimal]:
-    """`(min, max, step)` of the speed on a Studio or a Clear voice."""
+def speed_range(*, studio: bool, voice_id: str | None = None) -> tuple[Decimal, Decimal, Decimal]:
+    """`(min, max, step)` of the speed on a Studio or a Clear voice; narrower on a Koyal one."""
     if studio:
         return SPEED_MIN, SPEED_MAX, _HUNDREDTH
+    if clear_company(voice_id) is KOYAL:
+        low, high = (Decimal(str(bound)) for bound in koyal_speech.PACE)
+        return max(CLEAR_SPEED_MIN, low), min(CLEAR_SPEED_MAX, high), CLEAR_SPEED_STEP
     return CLEAR_SPEED_MIN, CLEAR_SPEED_MAX, CLEAR_SPEED_STEP
 
 
-def fit_speed(speed: Decimal | None, *, studio: bool) -> Decimal | None:
+def fit_speed(
+    speed: Decimal | None, *, studio: bool, voice_id: str | None = None
+) -> Decimal | None:
     """`speed` moved to the nearest value the rung takes: clamped to its range and rounded
     to its step. A voice change uses it, so a Studio agent at 1.45 becomes a Clear one at
     1.3 rather than a publish the platform refuses."""
     if speed is None:
         return None
-    low, high, step = speed_range(studio=studio)
+    low, high, step = speed_range(studio=studio, voice_id=voice_id)
     snapped = (min(max(speed, low), high) / step).quantize(
         Decimal(1), rounding=ROUND_HALF_UP
     ) * step
@@ -206,11 +213,15 @@ def fit_speed(speed: Decimal | None, *, studio: bool) -> Decimal | None:
 
 
 def refuse_invalid_tuning(
-    tuning: ByokVoiceTuning, *, audience: Audience = "operator", studio: bool = True
+    tuning: ByokVoiceTuning,
+    *,
+    audience: Audience = "operator",
+    studio: bool = True,
+    voice_id: str | None = None,
 ) -> None:
     """Refuse what the platform would refuse, in words the reader can act on. `studio` is
-    the rung of the agent's voice, which decides the speed's range."""
-    low, high, step = speed_range(studio=studio)
+    the rung of the agent's voice, which with `voice_id` decides the speed's range."""
+    low, high, step = speed_range(studio=studio, voice_id=voice_id)
     if not _within(tuning.speed, low, high, step):
         unit = "in hundredths" if studio else f"in steps of {step}"
         raise _refuse(
@@ -387,6 +398,7 @@ async def set_voice_tuning(
         wanted if state.studio else ByokVoiceTuning(speed=wanted.speed, model=wanted.model),
         audience=audience,
         studio=state.studio,
+        voice_id=state.voice_id,
     )
     refuse_on_a_voice_not_studio(
         state,

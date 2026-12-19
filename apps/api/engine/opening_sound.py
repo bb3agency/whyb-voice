@@ -12,7 +12,7 @@ opening is spoken live as it always was. The loop checks the words again
 (`voice_worker.opening.made_ahead`).
 
 An opening with a value of the call in it (a name) is never made ahead. Nor is a stopped agent's,
-which is said to nobody for long, nor a Gnani voice's, whose connections are counted.
+which is said to nobody for long, nor a Gnani voice's, whose connections are few.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from typing import Final
+from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,7 +33,8 @@ from whyb_shared.voice_session import OpeningSound, SpeakingConfig
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.session import joined_tenant_session
-from apps.api.engine import cartesia_voices, sarvam_voices
+from apps.api.engine import cartesia_voices, koyal_voices, sarvam_voices
+from apps.api.engine.clear_companies import KOYAL, company_of, speaks_language
 from apps.api.engine.vendor_http import unreadable_answer
 from apps.api.engine.voice_records import HeldAgent, read_agent
 from apps.api.engine.voice_sessions import SessionCall, build_session, first_words
@@ -48,6 +50,14 @@ _MADE_AS: Final = 1
 MAX_BYTES: Final = SAMPLE_RATE * 60
 #: Nobody speaks faster than this: less sound than the words need was cut short.
 _FASTEST_CHARS_PER_S: Final = 40
+
+
+#: Who says one line in a call's own settings, by provider.
+_SPEAK: Final = {
+    "cartesia": cartesia_voices.phone_line,
+    "sarvam": sarvam_voices.phone_line,
+    KOYAL.provider: koyal_voices.phone_line,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,11 +81,23 @@ def wanted(agent: HeldAgent) -> Wanted | None:
         return None
     # The words and the voice are read off a session and not worked out again: whatever a call
     # does to the opening before a voice has it is then done to this one too.
+    voice, language = agent.config.engine_voice_id, agent.config.language_primary
+    company = company_of(voice)
     call = build_session(
-        agent, SessionCall(ref="", direction="inbound", time_limit_s=60, values={})
+        agent,
+        SessionCall(
+            ref="",
+            direction="inbound",
+            time_limit_s=60,
+            values={},
+            # As a call on this agent would be spoken, so a company its account may not use is sent
+            # nothing.
+            own_voice=company is None
+            or (company.ready(UUID(agent.config.tenant_id)) and speaks_language(voice, language)),
+        ),
     )
     said, speaking = call.first_words.strip(), call.speaking
-    if not said or speaking.provider not in ("cartesia", "sarvam"):
+    if not said or speaking.provider not in _SPEAK:
         return None
     return Wanted(key_of(said, speaking), said, speaking)
 
@@ -148,8 +170,8 @@ async def _keep(ref: EngineAgentRef, key: str | None, sound: bytes | None) -> No
 
 
 async def _spoken(want: Wanted) -> bytes:
-    speak = cartesia_voices if want.speaking.provider == "cartesia" else sarvam_voices
-    sound = without_header(await speak.phone_line(want.text, want.speaking))
+    speak = _SPEAK[want.speaking.provider]
+    sound = without_header(await speak(want.text, want.speaking))
     seconds = len(sound) / SAMPLE_RATE
     if len(sound) > MAX_BYTES or seconds < len(want.text) / _FASTEST_CHARS_PER_S:
         raise unreadable_answer("the opening came back too long or cut short")
@@ -165,8 +187,8 @@ def without_header(sound: bytes) -> bytes:
     while at + 8 <= len(sound):
         size = int.from_bytes(sound[at + 4 : at + 8], "little")
         if sound[at : at + 4] == b"data":
-            # A streamed file does not know its length and says the most there is.
-            return sound[at + 8 : at + 8 + size]
+            # A streamed file does not know its length, and says the most there is or nothing.
+            return sound[at + 8 : at + 8 + size] if size else sound[at + 8 :]
         at += 8 + size + size % 2
     return b""
 

@@ -137,6 +137,12 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         "hear every word.",
         next_step="Save a working Gnani key, or switch Gnani voices for Clear off.",
     ),
+    "koyal_voice_stood_in": IncidentKind(
+        title="Plivo refuses our speech account",
+        meaning="Koyal voices are spoken by a Sarvam voice of the same gender instead. Callers "
+        "hear every word.",
+        next_step="Save a working Plivo speech token, or switch Koyal voices for Clear off.",
+    ),
     "carrier_balance_unread": IncidentKind(
         title="Plivo's balance cannot be read",
         meaning="Plivo did not give our balance twice in a row, so money running out would not "

@@ -13,7 +13,7 @@ from uuid import UUID
 
 import httpx
 import pytest
-from apps.api.agents import gnani_offer
+from apps.api.agents import company_offer
 from apps.api.billing import own_stack_costs
 from apps.api.billing.attribution import period_attribution
 from apps.api.billing.cost_attestations import GNANI_VOICE_SUBJECT, attest_cost
@@ -24,11 +24,12 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import on_engine
 from apps.api.engine import voice_records as records
+from apps.api.engine.clear_companies import GNANI
 from apps.api.engine.own_stack import ran_on
 from apps.api.engine.pipecat import PipecatEngine, _voices_apart
 from apps.api.ops.engine_minute_routes import _cost_row
 from apps.api.reliability.call_claims import inbound_claim
-from apps.api.worker import gnani_places
+from apps.api.worker import voice_places
 from apps.workers import pipeline
 from redis.exceptions import RedisError
 from sqlalchemy import text
@@ -127,8 +128,8 @@ async def test_a_call_gets_the_voice_its_key_and_a_stand_in_of_the_same_gender(
         assert session["loop"]["first_sound_ms"] == 1200
         # Asked again, as a slow network does, it is the same call in the same voice.
         again = await _open(loop, place, call=session["_call"])
-        assert again["speaking"] == speaking and await gnani_places.live() == 1
-        await gnani_places.give_back(session["engine_call_id"])
+        assert again["speaking"] == speaking and await voice_places.live(GNANI) == 1
+        await voice_places.give_back(GNANI, session["engine_call_id"])
     assert voice_lines.stand_in_voice("male") != voice_lines.stand_in_voice("female")
 
 
@@ -149,7 +150,7 @@ async def test_a_call_that_cannot_have_gnani_speaks_in_the_stand_in_from_its_fir
     model, speaker = voice_lines.stand_in_voice("male")
     assert session["speaking"]["provider"] == "sarvam"
     assert (session["speaking"]["model"], session["speaking"]["voice"]) == (model, speaker)
-    assert session["keys"]["gnani"] is None and await gnani_places.live() == 0
+    assert session["keys"]["gnani"] is None and await voice_places.live(GNANI) == 0
     await _told(loop, session["engine_call_id"])
     call = await PipecatEngine().get_execution(session["engine_call_id"])
     assert call.billing is not None and not call.billing.voice_apart, "a Sarvam call, costed so"
@@ -190,7 +191,7 @@ async def test_the_call_past_the_accounts_limit_is_given_the_stand_in(
     assert raised == ["gnani_places_short", "gnani_places_short"]
     # A call that opened on the stand-in stays on it, whatever has come free since.
     await _told(loop, first["engine_call_id"])
-    assert await gnani_places.live() == 0
+    assert await voice_places.live(GNANI) == 0
     again = await _open(loop, place, call=second["_call"])
     assert again["speaking"]["provider"] == "sarvam"
     assert (await _open(loop, place))["speaking"]["provider"] == "gnani"
@@ -202,9 +203,9 @@ async def test_a_call_gives_its_place_back_when_it_ends_or_moves_to_the_stand_in
     place = await make_place(engine_voice_id=WOMAN)
     ref = (await _open(loop, place))["engine_call_id"]
     await _told(loop, ref, "so-far")
-    assert await gnani_places.live() == 1, "it goes on"
+    assert await voice_places.live(GNANI) == 1, "it goes on"
     await _told(loop, ref, "so-far", stand_in_why="slow")
-    assert await gnani_places.live() == 0, "its socket is closed"
+    assert await voice_places.live(GNANI) == 0, "its socket is closed"
     with alert_scope() as raised:
         await _told(loop, ref, stand_in_why="slow")
     assert raised == ["gnani_voice_stood_in"]
@@ -219,14 +220,14 @@ async def test_a_call_that_dies_without_a_word_loses_its_place_by_itself(
 ) -> None:
     monkeypatch.setattr(get_settings(), "gnani_connection_limit", 1)
     monkeypatch.setattr(get_settings(), "gnani_connections_spare", 0)
-    monkeypatch.setattr(gnani_places, "_lapses", lambda _s: datetime.now(UTC).timestamp() + 1)
-    assert await gnani_places.take("pipecat:a:1", time_limit_s=600)
-    assert not await gnani_places.take("pipecat:a:2", time_limit_s=600)
+    monkeypatch.setattr(voice_places, "_lapses", lambda _s: datetime.now(UTC).timestamp() + 1)
+    assert await voice_places.take(GNANI, "pipecat:a:1", time_limit_s=600)
+    assert not await voice_places.take(GNANI, "pipecat:a:2", time_limit_s=600)
     await asyncio.sleep(1.1)
-    assert await gnani_places.take("pipecat:a:2", time_limit_s=600)
+    assert await voice_places.take(GNANI, "pipecat:a:2", time_limit_s=600)
     # A late word from the dead one gives it no place.
-    await gnani_places.still_on("pipecat:a:1", time_limit_s=600)
-    assert await gnani_places.live() == 1
+    await voice_places.still_on(GNANI, "pipecat:a:1", time_limit_s=600)
+    assert await voice_places.live(GNANI) == 1
 
 
 async def test_calls_opening_at_once_never_take_more_places_than_there_are(
@@ -235,7 +236,7 @@ async def test_calls_opening_at_once_never_take_more_places_than_there_are(
     monkeypatch.setattr(get_settings(), "gnani_connection_limit", 5)
     monkeypatch.setattr(get_settings(), "gnani_connections_spare", 0)
     given = await asyncio.gather(
-        *(gnani_places.take(f"pipecat:a:{n}", time_limit_s=600) for n in range(20))
+        *(voice_places.take(GNANI, f"pipecat:a:{n}", time_limit_s=600) for n in range(20))
     )
     assert sum(given) == 5
 
@@ -244,7 +245,7 @@ def test_a_place_outlasts_the_longest_quiet_and_no_longer_than_the_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def left(time_limit_s: int) -> int:
-        return round(gnani_places._lapses(time_limit_s) - datetime.now(UTC).timestamp())
+        return round(voice_places._lapses(time_limit_s) - datetime.now(UTC).timestamp())
 
     monkeypatch.setattr(get_settings(), "own_loop_idle_seconds", 300)
     assert (left(600), left(120)) == (360, 180)
@@ -262,13 +263,13 @@ async def test_with_redis_not_answering_every_call_may_try_and_nothing_breaks(
 
             return refuse
 
-    monkeypatch.setattr(gnani_places, "get_redis", Down)
-    assert await gnani_places.take("pipecat:a:1", time_limit_s=600)
-    await gnani_places.still_on("pipecat:a:1", time_limit_s=600)
-    await gnani_places.give_back("pipecat:a:1")
-    assert await gnani_places.live() is None
+    monkeypatch.setattr(voice_places, "get_redis", Down)
+    assert await voice_places.take(GNANI, "pipecat:a:1", time_limit_s=600)
+    await voice_places.still_on(GNANI, "pipecat:a:1", time_limit_s=600)
+    await voice_places.give_back(GNANI, "pipecat:a:1")
+    assert await voice_places.live(GNANI) is None
     with alert_scope() as raised:
-        await gnani_places.note_stand_in(_a_report(stand_in_why="key"))
+        await voice_places.note_stand_in(GNANI, _a_report(stand_in_why="key"))
     assert raised == ["gnani_voice_stood_in"], "told twice rather than never"
 
 
@@ -424,7 +425,7 @@ async def test_what_is_still_missing_is_read_from_what_is_really_there(
     await gnani_row(rows, MAN, state="disabled")
     with on_engine("pipecat"):
         async with untenanted_session() as session:
-            found = await gnani_offer.gnani_readiness(session)
+            found = await company_offer.company_readiness(session, GNANI)
     assert found.price_inr_per_kchar == gnani_price and found.minutes_attested
     assert found.voices_on == 1 and found.enabled
     assert found.missing == ["Tell clients about Gnani, then record it in Platform configuration."]

@@ -17,6 +17,7 @@ publishes no figure in its docs, so its minutes are console inputs an operator a
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -51,11 +52,39 @@ SARVAM_SPEECH_INR_PER_KCHAR: Final = MappingProxyType(
     {"bulbul:v4-flash": Decimal("2.00"), "bulbul:v3": Decimal("3.00")}
 )
 #: Gnani's, for every voice and model: "₹18 per 10,000 characters of `text`", prices excluding GST
-#: (docs.gnani.ai `resources/limits-and-billing`, read `GNANI_READ_ON`). Under Sarvam's cheapest, so
+#: (docs.gnani.ai `resources/limits-and-billing`). Under Sarvam's cheapest, so
 #: the Clear floor, struck on Sarvam's voice, holds for a call on a Gnani one.
 GNANI_SPEECH_INR_PER_KCHAR: Final = Decimal("1.80")
-GNANI_READ_ON: Final = date(2026, 12, 19)
-GNANI_PAGE: Final = "https://docs.gnani.ai/resources/limits-and-billing"
+#: Koyal's, for every voice: ₹0.65 per 1,000 characters of all text sent, spoken or cancelled, on an
+#: Indian account, before GST (Plivo support, 19 Dec 2026, relayed by the founder; the same figure
+#: in our console). Under Sarvam's cheapest too.
+KOYAL_SPEECH_INR_PER_KCHAR: Final = Decimal("0.65")
+
+
+@dataclass(frozen=True, slots=True)
+class PublishedSpeech:
+    """What a company of `engine/clear_companies` publishes, shown beside what an operator attests
+    and never metered (hard rule 7)."""
+
+    inr_per_kchar: Decimal
+    read_on: date
+    page: str
+
+
+PUBLISHED_SPEECH: Final[Mapping[str, PublishedSpeech]] = MappingProxyType(
+    {
+        "gnani": PublishedSpeech(
+            GNANI_SPEECH_INR_PER_KCHAR,
+            date(2026, 12, 19),
+            "https://docs.gnani.ai/resources/limits-and-billing",
+        ),
+        "plivo": PublishedSpeech(
+            KOYAL_SPEECH_INR_PER_KCHAR,
+            date(2026, 12, 19),
+            "https://cx.plivo.com/billing/plans-and-pricing",
+        ),
+    }
+)
 
 _SARVAM_PAGE: Final = "https://www.sarvam.ai/api-pricing"
 _PLIVO_PAGE: Final = "https://www.plivo.com/voice/pricing/in/"
@@ -210,15 +239,16 @@ def parts_total(parts: tuple[MinutePart, ...]) -> Decimal:
 
 __all__ = [
     "BOLNA_PLATFORM_USD_PER_MIN",
-    "GNANI_PAGE",
-    "GNANI_READ_ON",
     "GNANI_SPEECH_INR_PER_KCHAR",
+    "KOYAL_SPEECH_INR_PER_KCHAR",
     "PLIVO_LINE_INR_PER_MIN",
+    "PUBLISHED_SPEECH",
     "READ_ON",
     "RESERVED_MINUTES_PER_INSTANCE_DAY",
     "SARVAM_HEARING_INR_PER_MIN",
     "SARVAM_SPEECH_INR_PER_KCHAR",
     "MinutePart",
+    "PublishedSpeech",
     "carrier_parts",
     "minute_parts",
     "parts_total",

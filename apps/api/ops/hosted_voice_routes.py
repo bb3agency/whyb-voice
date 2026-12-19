@@ -17,6 +17,7 @@
     POST   /v1/ops/voices/hosted/preview/fetch  speak and store a preview (audited)
     GET    /v1/ops/voices/studio-voices       whether Studio can be sold
     GET    /v1/ops/voices/gnani-voices        what is left to do before Gnani's voices are offered
+    GET    /v1/ops/voices/koyal-voices        the same for Plivo's Koyal
     GET    /v1/ops/voices/own-model/cache-shares  the cached share of listed calls' input
 
 The operator plays a preview from `GET /v1/ops/voices/hosted/preview`, for any hosted voice
@@ -56,8 +57,8 @@ from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.company_offer import company_readiness, named_test_accounts
 from apps.api.agents.engine_catalogue_routes import PREVIEW_RESPONSES, stored_preview_response
-from apps.api.agents.gnani_offer import gnani_readiness, named_test_accounts
 from apps.api.agents.hosted_voices import (
     MAX_AGENTS_ON_VOICE,
     AgentOnVoice,
@@ -67,7 +68,7 @@ from apps.api.agents.hosted_voices import (
     accent_name,
     add_hosted_voice,
     agents_on_hosted_voice,
-    agents_without_their_gnani_voice,
+    agents_without_their_voice,
     clone_offer_refusal,
     consent_document_key,
     count_hosted_voices,
@@ -98,9 +99,7 @@ from apps.api.agents.voice_curation import (
 )
 from apps.api.agents.voices import TONE_TAGS, CurationState, GenderTag, VoiceTone
 from apps.api.billing.own_stack_costs import (
-    GNANI_PAGE,
-    GNANI_READ_ON,
-    GNANI_SPEECH_INR_PER_KCHAR,
+    PUBLISHED_SPEECH,
 )
 from apps.api.billing.plans import IST
 from apps.api.compliance.audit import write_audit
@@ -116,10 +115,11 @@ from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import joined_tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostedVoiceBand, HostsVoices, OwnVoiceKeyState
+from apps.api.engine.clear_companies import COMPANIES, GNANI, KOYAL, ClearCompany
 from apps.api.engine.hosted_platform import engine_platform_label
-from apps.api.engine.own_stack import CLEAR_PROVIDER, GNANI_PROVIDER, STUDIO_PROVIDER
+from apps.api.engine.own_stack import CLEAR_PROVIDER, STUDIO_PROVIDER
 from apps.api.ops.own_model_cache import call_cache_shares
-from apps.api.worker import gnani_places
+from apps.api.worker import voice_places
 
 log = get_logger(__name__)
 
@@ -236,7 +236,7 @@ class SetPersonCloneIn(Strict):
 
 _COMPANIES: Final[dict[str, str]] = {
     CLEAR_PROVIDER: "Sarvam",
-    GNANI_PROVIDER: "Gnani",
+    **{company.provider: company.name for company in COMPANIES.values()},
     STUDIO_PROVIDER: "Cartesia",
 }
 
@@ -421,13 +421,14 @@ class StudioVoicesOut(Strict):
     note: str
 
 
-class GnaniAccountOut(Strict):
+class ClearCompanyAccountOut(Strict):
     tenant_id: str
     name: str
 
 
-class GnaniVoicesOut(Strict):
-    """Gnani's voices on the Clear level: the switch and what stands before it."""
+class ClearCompanyOut(Strict):
+    """The voices of Gnani, or of Koyal, on the Clear level: the switch and what stands before
+    it."""
 
     enabled: bool
     #: Everything is done, so the switch can be turned on.
@@ -435,24 +436,24 @@ class GnaniVoicesOut(Strict):
     key_saved: bool
     #: What an operator attested, in rupees per 1,000 characters; null while nobody has.
     price_inr_per_kchar: str | None
-    #: What Gnani publishes, before GST, and the day it was read. Never metered (hard rule 7).
+    #: What the company publishes, before GST, and the day it was read. Never metered (hard rule 7).
     published_inr_per_kchar: str
     published_read_on: str
     published_source: str
     minutes_attested: bool
-    #: Gnani voices added and switched on.
+    #: Its voices added and switched on.
     voices_on: int
     disclosed: bool
     missing: list[str]
-    #: Calls speaking with Gnani now, and the most that may at once; null while nobody can say.
+    #: Calls speaking with it now, and the most that may at once; null while nobody can say.
     live_calls: int | None
     places: int
     #: Everything but telling clients is done, so accounts may be named for testing.
     can_test: bool
     #: The accounts that may use these voices before they are on for every client.
-    test_accounts: list[GnaniAccountOut]
-    #: Agents set to a Gnani voice their account may not use: their calls speak in a Sarvam voice
-    #: until somebody changes it. At most `MAX_AGENTS_ON_VOICE`.
+    test_accounts: list[ClearCompanyAccountOut]
+    #: Agents set to one of its voices their account may not use: their calls speak in a Sarvam
+    #: voice until somebody changes it. At most `MAX_AGENTS_ON_VOICE`.
     agents_to_change: list[HostedVoiceAgentOut]
 
 
@@ -1181,34 +1182,48 @@ async def studio_voices(session: GlobalSession, _: VoiceCurator) -> StudioVoices
 
 @router.get(
     "/gnani-voices",
-    response_model=GnaniVoicesOut,
+    response_model=ClearCompanyOut,
     openapi_extra=permission_meta("ops:manage"),
     summary="What is left to do before Gnani's voices can be offered",
 )
-async def gnani_voices(session: GlobalSession, _: VoiceCurator) -> GnaniVoicesOut:
-    found = await gnani_readiness(session)
-    price = found.price_inr_per_kchar
-    return GnaniVoicesOut(
+async def gnani_voices(session: GlobalSession, _: VoiceCurator) -> ClearCompanyOut:
+    return await _company_out(session, GNANI)
+
+
+@router.get(
+    "/koyal-voices",
+    response_model=ClearCompanyOut,
+    openapi_extra=permission_meta("ops:manage"),
+    summary="What is left to do before Plivo's Koyal voices can be offered",
+)
+async def koyal_voices(session: GlobalSession, _: VoiceCurator) -> ClearCompanyOut:
+    return await _company_out(session, KOYAL)
+
+
+async def _company_out(session: AsyncSession, company: ClearCompany) -> ClearCompanyOut:
+    found = await company_readiness(session, company)
+    price, published = found.price_inr_per_kchar, PUBLISHED_SPEECH[company.provider]
+    return ClearCompanyOut(
         enabled=found.enabled,
         ready=found.ready,
         key_saved=found.key_saved,
         price_inr_per_kchar=None if price is None else f"{price.normalize():f}",
-        published_inr_per_kchar=str(GNANI_SPEECH_INR_PER_KCHAR),
-        published_read_on=GNANI_READ_ON.isoformat(),
-        published_source=GNANI_PAGE,
+        published_inr_per_kchar=str(published.inr_per_kchar),
+        published_read_on=published.read_on.isoformat(),
+        published_source=published.page,
         minutes_attested=found.minutes_attested,
         voices_on=found.voices_on,
         disclosed=found.disclosed,
         missing=found.missing,
-        live_calls=await gnani_places.live(),
-        places=gnani_places.places(),
+        live_calls=await voice_places.live(company),
+        places=voice_places.places(company),
         can_test=not found.missing_to_test,
         test_accounts=[
-            GnaniAccountOut(tenant_id=str(tenant_id), name=name)
-            for tenant_id, name in await named_test_accounts()
+            ClearCompanyAccountOut(tenant_id=str(tenant_id), name=name)
+            for tenant_id, name in await named_test_accounts(company)
         ],
         agents_to_change=[
-            HostedVoiceAgentOut.of(agent) for agent in await agents_without_their_gnani_voice()
+            HostedVoiceAgentOut.of(agent) for agent in await agents_without_their_voice(company)
         ],
     )
 

@@ -18,6 +18,7 @@
  *   POST   /v1/ops/voices/hosted/preview/fetch     store the platform's own preview
  *   GET    /v1/ops/voices/studio-voices           whether Studio can be sold yet
  *   GET    /v1/ops/voices/gnani-voices            what is left before Gnani's voices are offered
+ *   GET    /v1/ops/voices/koyal-voices            the same for Plivo's Koyal
  *   GET    /v1/ops/voices/own-model/cache-shares  each listed call's input served from cache
  *
  * The Voices page reads the hosted list and branches on `available`: the fake engine in tests
@@ -53,7 +54,9 @@ export type HostedScope = HostedVoices["scope"];
 export type HostedState = HostedVoice["state"];
 export type HostedVoiceWrite = Schemas["HostedVoiceWriteOut"];
 export type StudioVoices = Schemas["StudioVoicesOut"];
-export type GnaniVoices = Schemas["GnaniVoicesOut"];
+export type ClearCompany = Schemas["ClearCompanyOut"];
+/** A company whose voices are Clear beside Sarvam's, on our own call loop. */
+export type ClearCompanyKey = "gnani" | "koyal";
 export type FetchPreviewIn = Schemas["FetchPreviewIn"];
 export type HostedVoiceAgents = Schemas["HostedVoiceAgentsOut"];
 export type CloneConsentRecord = Schemas["CloneConsentOut"];
@@ -71,7 +74,10 @@ export const OPS_PERSON_CLONE_PATH = "/v1/ops/voices/hosted/person-clone";
 export const OPS_CLONE_CONSENT_PATH = "/v1/ops/voices/hosted/clone-consent";
 export const OPS_CLONE_CONSENT_DOCUMENT_PATH = "/v1/ops/voices/hosted/clone-consent/document";
 export const OPS_STUDIO_VOICES_PATH = "/v1/ops/voices/studio-voices";
-export const OPS_GNANI_VOICES_PATH = "/v1/ops/voices/gnani-voices";
+export const OPS_CLEAR_COMPANY_PATHS: Record<ClearCompanyKey, string> = {
+  gnani: "/v1/ops/voices/gnani-voices",
+  koyal: "/v1/ops/voices/koyal-voices",
+};
 export const OPS_CACHE_SHARES_PATH = "/v1/ops/voices/own-model/cache-shares";
 
 /** The confirmations the API names for its step-up writes. */
@@ -89,7 +95,7 @@ export const hostedVoiceKeys = {
   all: ["admin", "ops", "voices", "hosted"] as const,
   scoped: (scope: HostedScope) => ["admin", "ops", "voices", "hosted", scope] as const,
   studio: ["admin", "ops", "voices", "studio-voices"] as const,
-  gnani: ["admin", "ops", "voices", "gnani-voices"] as const,
+  clearCompany: (company: ClearCompanyKey) => ["admin", "ops", "voices", "clear-company", company] as const,
   cacheShares: ["admin", "ops", "voices", "cache-shares"] as const,
   agents: (voiceId: string) => ["admin", "ops", "voices", "hosted", "agents", voiceId] as const,
 };
@@ -219,10 +225,13 @@ export function useStudioVoices(enabled: boolean): UseQueryResult<StudioVoices> 
 }
 
 /** `settling` just after a save: the answer comes before the server has the new value in force. */
-export function useGnaniVoices({ settling = false } = {}): UseQueryResult<GnaniVoices> {
+export function useClearCompany(
+  company: ClearCompanyKey,
+  { settling = false } = {},
+): UseQueryResult<ClearCompany> {
   return useQuery({
-    queryKey: hostedVoiceKeys.gnani,
-    queryFn: () => apiRequest<GnaniVoices>(adminSession(), OPS_GNANI_VOICES_PATH),
+    queryKey: hostedVoiceKeys.clearCompany(company),
+    queryFn: () => apiRequest<ClearCompany>(adminSession(), OPS_CLEAR_COMPANY_PATHS[company]),
     refetchInterval: untilRefused(settling ? 2_000 : livePoll(60_000)),
   });
 }
