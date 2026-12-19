@@ -83311,6 +83311,18 @@
             ],
             "title": "Connected At"
           },
+          "credential_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          },
           "display_phone_number": {
             "anyOf": [
               {
@@ -83568,6 +83580,7 @@
         "required": [
           "id",
           "status",
+          "credential_id",
           "signed_in_at",
           "payment",
           "payment_error_at",

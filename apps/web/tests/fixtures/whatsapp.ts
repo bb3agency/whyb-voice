@@ -76,6 +76,7 @@ export const WHATSAPP_READY: WhatsAppOverview = {
 
 export const ACCOUNT: WhatsAppAccount = {
   id: "0192f0aa-5555-7000-8000-000000000001",
+  credential_id: "cred-meta",
   status: "connected",
   onboarding: "new",
   display_phone_number: "+91 98765 43210",

@@ -255,7 +255,12 @@ describe("a WhatsApp message", () => {
       routes({
         [ACTIONS]: settings({}),
         "/v1/whatsapp": { available: true, accounts: [{ id: "wa-1", status: "connected" }] },
-        "/v1/whatsapp/templates": [TEMPLATE, { ...TEMPLATE, id: "t2", name: "waiting", status: "pending" }],
+        "/v1/whatsapp/templates": [
+          TEMPLATE,
+          { ...TEMPLATE, id: "t2", name: "waiting", status: "pending" },
+          // Sent to callers by itself once the owner switches it on (D-1152), never by an agent.
+          { ...TEMPLATE, id: "t3", name: "whyb_missed_call", purpose: "missed_call" },
+        ],
         [`POST ${ACTIONS}`]: LOOK_UP,
       }),
     );

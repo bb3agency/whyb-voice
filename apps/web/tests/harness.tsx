@@ -407,6 +407,8 @@ export function stubApi(routes: Routes): ApiCall[] {
             withdrawn_at: null,
           });
         }
+        // WHO USES EACH CONNECTED ACCOUNT (D-1155): nobody, for a test about something else.
+        if (scoped === "GET /v1/integrations/credentials/usage") return jsonResponse([]);
         if (scoped === "GET /v1/agents/languages") return jsonResponse(DEFAULT_AGENT_LANGUAGES);
         // THE WORKING ROSTER, answered "no agents" by default: the client shell reads it for
         // whether every agent helps customers (`useLeadNouns`), and none keeps the lead words

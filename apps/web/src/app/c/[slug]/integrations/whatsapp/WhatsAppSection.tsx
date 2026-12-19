@@ -35,6 +35,7 @@ import { ServiceLogo } from "@/components/console/serviceLogo";
 import { StatusPill } from "@/components/console/statusPill";
 import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, formatISTDay } from "@/components/ui";
 import { Why } from "@/components/why";
+import { useCredentialUsage } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import {
   TEMPLATE_REVIEW_HOURS,
@@ -56,6 +57,7 @@ import {
 } from "@/lib/api/whatsapp";
 import { prepareEmbeddedSignup, runEmbeddedSignup } from "@/lib/facebookSignup";
 
+import { WhatStops } from "../UsedBy";
 import { WhatWeCanDo, YourAccount } from "./AccountControl";
 import { BusinessDetails, detailsOf, type BusinessOnWhatsApp } from "./BusinessDetails";
 import { ProfilePicture } from "./ChatProfile";
@@ -601,6 +603,7 @@ function ConnectedAccount({
 }) {
   const finish = useFinishWhatsApp(session);
   const disconnect = useDisconnectWhatsApp(session);
+  const usage = useCredentialUsage(session);
   const finishFeedback = useActionFeedback(finish, { errorDisplay: "inline" });
   const disconnectFeedback = useActionFeedback(disconnect, { errorDisplay: "inline" });
   const [confirming, setConfirming] = useState(false);
@@ -746,7 +749,8 @@ function ConnectedAccount({
           onCancel={() => setConfirming(false)}
           onConfirm={() => disconnect.mutate(account.id, { onSuccess: () => setConfirming(false) })}
         >
-          <p>{reachable ? "Your agents stop sending from this number now." : "Nothing is being sent from this number now."}</p>
+          <p>{reachable ? "Nothing more is sent from this number." : "Nothing is being sent from this number now."}</p>
+          <WhatStops usage={usage.data} id={account.credential_id} />
           <p>We delete our key to it.</p>
           <p>Your number, account and messages stay yours in Meta.</p>
         </ConfirmDialog>

@@ -62,6 +62,8 @@ class WhatsAppMessagesOut(Strict):
 class WhatsAppAccountOut(Strict):
     id: UUID
     status: str
+    #: The connection agents' actions name (`/v1/integrations/credentials/usage`).
+    credential_id: UUID | None
     #: When the owner last signed in with Meta for this account.
     signed_in_at: datetime
     #: Meta charges the owner's own card. `working` only once Meta has counted a message as
@@ -236,6 +238,7 @@ def _account_out(a: accounts.Account, messages: accounts.StandardMessages) -> Wh
     return WhatsAppAccountOut(
         id=a.id,
         status=a.status,
+        credential_id=a.credential_id,
         signed_in_at=a.signed_in_at or a.created_at,
         payment=a.payment,
         payment_error_at=a.payment_error_at,

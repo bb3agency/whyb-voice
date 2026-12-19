@@ -19,7 +19,7 @@ import { OUTBOUND_CONSENT_POLICY_PATH } from "@/lib/api/outboundConsent";
 import { useClientSession } from "@/lib/api/session";
 
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
-import { problem, renderAdminPage, renderClientPage, type Routes } from "./harness";
+import { noReply, problem, renderAdminPage, renderClientPage, type Routes } from "./harness";
 import { noneReady, notShared } from "./fixtures/actions";
 
 /** Deep audit 10 Nov 2026, D1 (the web app). Each block fails on the source before its fix. */
@@ -261,6 +261,7 @@ describe("D1-09 a view-as operator is not offered switching an action on", () =>
       "/v1/me": VIEW_AS,
       "/v1/agents/agent-1/actions": { ...noneReady, api_actions_enabled: false, calendar_available: false, tools: [OFF] },
       "/v1/integrations/credentials": [],
+      "/v1/integrations/connections/status": noReply(),
     });
     const master = await screen.findByRole("switch", { name: /use actions on calls/i });
     await waitFor(() => expect(master.matches(":disabled")).toBe(true));
@@ -277,6 +278,7 @@ describe("D1-09 a view-as operator is not offered switching an action on", () =>
         tools: [{ ...OFF, enabled: true }],
       },
       "/v1/integrations/credentials": [],
+      "/v1/integrations/connections/status": noReply(),
     });
     const row = await screen.findByRole("switch", { name: "Look up an order" });
     await waitFor(() => expect(row.matches(":disabled")).toBe(false));

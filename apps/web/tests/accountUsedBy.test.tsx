@@ -1,0 +1,77 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { UsedBy, WhatStops } from "@/app/c/[slug]/integrations/UsedBy";
+import { WhatsAppSection } from "@/app/c/[slug]/integrations/whatsapp/WhatsAppSection";
+import { WhatsAppRow } from "@/app/c/[slug]/integrations/whatsapp/WhatsAppRow";
+import type { CredentialUsage } from "@/lib/api/actions";
+import { useClientSession } from "@/lib/api/session";
+
+import { OWNER_ME } from "./fixtures/sharedReads";
+import { ACCOUNT, WHATSAPP_CONNECTED } from "./fixtures/whatsapp";
+import { noReply, renderClientPage } from "./harness";
+
+/** WHO USES AN ACCOUNT: on its row, and by name in the question before it is disconnected. */
+
+const agents = (...names: string[]) => names.map((name, i) => ({ id: `a${i}`, name }));
+const use = (over: Partial<CredentialUsage> = {}): CredentialUsage => ({
+  credential_id: "cred-meta",
+  agents: agents("Varsha", "Kiran"),
+  actions: ["send_whatsapp_message"],
+  sheets: 0,
+  ...over,
+});
+
+describe("who uses an account", () => {
+  it("names the agents, counts the sheets, and claims nothing it does not know", async () => {
+    const { rerender } = await renderClientPage(<UsedBy usage={[use()]} ids={["cred-meta"]} />, {});
+    expect(screen.getByText("Used by Varsha and Kiran")).toBeTruthy();
+    rerender(<UsedBy usage={[use({ sheets: 2 })]} ids={["cred-meta"]} />);
+    expect(screen.getByText("Used by Varsha and Kiran, and 2 sheets of call results")).toBeTruthy();
+    rerender(<UsedBy usage={[use()]} ids={["cred-other"]} />);
+    expect(screen.getByText("No agent uses it yet")).toBeTruthy();
+    rerender(<UsedBy usage={undefined} ids={["cred-meta"]} />);
+    expect(screen.queryByText(/Used by|No agent/)).toBeNull();
+  });
+
+  it("leaves no agent unnamed in what a disconnect stops", async () => {
+    const all = agents("Varsha", "Kiran", "Anjali", "Ravi", "Asha");
+    const { rerender } = await renderClientPage(<WhatStops usage={[use({ agents: all, sheets: 1 })]} id="cred-meta" />, {});
+    expect(screen.getByText("Varsha, Kiran, Anjali, Ravi and Asha stop using it on calls now.")).toBeTruthy();
+    expect(screen.getByText("Call results stop going to a sheet.")).toBeTruthy();
+    rerender(<WhatStops usage={[]} id="cred-meta" />);
+    expect(screen.getByText("No agent uses it.")).toBeTruthy();
+    rerender(<WhatStops usage={undefined} id="cred-meta" />);
+    expect(screen.getByText("Actions that use it stop on your agents now.")).toBeTruthy();
+  });
+});
+
+describe("the WhatsApp number", () => {
+  const routes = {
+    "/v1/me": OWNER_ME,
+    "/v1/whatsapp": WHATSAPP_CONNECTED,
+    "/v1/whatsapp/templates": [],
+    "/v1/integrations/credentials/usage": [use()],
+    "/v1/whatsapp/profile-form": noReply(),
+    [`/v1/whatsapp/accounts/${ACCOUNT.id}/profile`]: noReply(),
+    [`/v1/whatsapp/accounts/${ACCOUNT.id}/history`]: noReply(),
+  };
+
+  it("says on its row who uses it, through the key the connection holds", async () => {
+    const Row = () => (
+      <ul>
+        <WhatsAppRow session={useClientSession()} usage={[use()]} providerKeys={[]} />
+      </ul>
+    );
+    await renderClientPage(<Row />, routes);
+    expect(await screen.findByText("Used by Varsha and Kiran")).toBeTruthy();
+  });
+
+  it("names them before it is disconnected", async () => {
+    const Section = () => <WhatsAppSection session={useClientSession()} canWrite onPasteKey={() => undefined} />;
+    await renderClientPage(<Section />, routes);
+    fireEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Varsha and Kiran stop using it on calls now.")).toBeTruthy();
+  });
+});

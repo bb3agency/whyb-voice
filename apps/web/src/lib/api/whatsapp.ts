@@ -85,6 +85,10 @@ export const PURPOSE_LABELS: Record<string, string> = {
   save_number: "Save our number",
 };
 
+/** Messages WHYB Voice sends to callers by itself once the owner switches them on (`callerMessages`),
+ *  so no agent is offered them to send during a call. */
+export const SENT_BY_ITSELF: readonly string[] = ["missed_call", "save_number"];
+
 /**
  * Meta's rejection reason codes, as the change the owner should make. The three named are
  * the ones the template-review guide in our vendor-docs mirror documents (pages/meta/
@@ -399,7 +403,11 @@ export function useDisconnectWhatsApp(session: Session) {
         `${WHATSAPP_PATH}/accounts/${encodeURIComponent(accountId)}/disconnect`,
         { method: "POST" },
       ),
-    onSuccess: () => client.invalidateQueries({ queryKey: whatsappKeys.overview(session.orgSlug) }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: whatsappKeys.overview(session.orgSlug) });
+      // Its key is gone with it: the account list, and the agents whose actions used it.
+      void client.invalidateQueries({ queryKey: ["actions"] });
+    },
   });
 }
 

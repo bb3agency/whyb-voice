@@ -24,6 +24,7 @@ import type { Session } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
 import {
   PURPOSE_LABELS,
+  SENT_BY_ITSELF,
   fillTemplate,
   templateLanguageLabel,
   templateNameFrom,
@@ -134,7 +135,8 @@ export function WhatsAppMessage({
       />
     );
   }
-  const approved = templates.data.filter((t) => t.status === "approved");
+  const offered = templates.data.filter((t) => !SENT_BY_ITSELF.includes(t.purpose ?? ""));
+  const approved = offered.filter((t) => t.status === "approved");
   const key = (t: Pick<WhatsAppTemplate, "name" | "language">) => `${t.name}|${t.language}`;
   const chosen = approved.find((t) => t.name === draft.template && t.language === draft.language);
   const gone = Boolean(draft.template) && !chosen;
@@ -148,7 +150,7 @@ export function WhatsAppMessage({
     return (
       <div className="space-y-3">
         <p className="text-body text-ink">
-          {templates.data.length > 0
+          {offered.length > 0
             ? "Your messages are waiting for WhatsApp to approve them. It usually takes a day."
             : "You have no approved message to send yet."}
         </p>

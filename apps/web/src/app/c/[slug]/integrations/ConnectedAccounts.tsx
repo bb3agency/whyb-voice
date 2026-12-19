@@ -46,6 +46,7 @@ import {
   PROVIDER_LABELS,
   useConnectionsStatus,
   useCreateCredential,
+  useCredentialUsage,
   useCredentials,
   useDeleteCredential,
   useReplaceCredential,
@@ -58,6 +59,7 @@ import type { Session } from "@/lib/api/client";
 import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 
 import type { KeyKind } from "../agents/actions/params";
+import { UsedBy, WhatStops } from "./UsedBy";
 import { useAccountSignIn } from "./useAccountSignIn";
 import { WhatsAppRow } from "./whatsapp/WhatsAppRow";
 import { WhatsAppSection } from "./whatsapp/WhatsAppSection";
@@ -127,6 +129,7 @@ export function ConnectedAccounts({
   // "Connect WhatsApp" on a campaign and in this list names the section below.
   useScrollToHash(!creds.isLoading && !status.isLoading);
   const { signIn, connect, complete, error: signInError, statusFor } = useAccountSignIn(session);
+  const usage = useCredentialUsage(session);
   const remove = useDeleteCredential(session);
   // The dialog shows the refusal while it is open, and the notice below the list after.
   const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline" });
@@ -245,6 +248,7 @@ export function ConnectedAccounts({
                       <p className="text-meta text-ink-muted">
                         {wordsFor(PROVIDER_LABELS, c.kind)} · ····{c.last_four}
                       </p>
+                      <UsedBy usage={usage.data} ids={[c.id]} />
                     </div>
                   </div>
                   <span className="flex flex-wrap items-center gap-x-4">
@@ -341,6 +345,7 @@ export function ConnectedAccounts({
                             <span className="text-body text-ink [overflow-wrap:anywhere]">{c.label}</span>
                             {accountActions(c)}
                           </div>
+                          <UsedBy usage={usage.data} ids={[c.id]} />
                           {checkResult(c)}
                         </div>
                       ))}
@@ -373,7 +378,7 @@ export function ConnectedAccounts({
                   </li>
                 );
               })}
-              <WhatsAppRow session={session} providerKeys={keys.filter((c) => WHATSAPP_KINDS.includes(c.kind))} />
+              <WhatsAppRow session={session} usage={usage.data} providerKeys={keys.filter((c) => WHATSAPP_KINDS.includes(c.kind))} />
             </ul>
           )}
           {signInError ? <ProblemNotice error={signInError} /> : null}
@@ -425,7 +430,7 @@ export function ConnectedAccounts({
           onCancel={() => setPendingDelete(null)}
           onConfirm={() => remove.mutate(pendingDelete.id, { onSuccess: () => setPendingDelete(null) })}
         >
-          <p>Actions that use it stop on your agents now.</p>
+          <WhatStops usage={usage.data} id={pendingDelete.id} />
           {pendingDelete.kind === "zoho_crm" || pendingDelete.kind === "hubspot" ? (
             <p>We also end our access in {wordsFor(PROVIDER_LABELS, pendingDelete.kind)}.</p>
           ) : null}

@@ -1,20 +1,23 @@
 import { IconTile } from "@/components/console/iconTile";
 import { StatusPill } from "@/components/console/statusPill";
 import { SECONDARY_BUTTON_SM, type NoticeTone } from "@/components/ui";
-import { PROVIDER_LABELS, type IntegrationCredential } from "@/lib/api/actions";
+import { PROVIDER_LABELS, type CredentialUsage, type IntegrationCredential } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { WHATSAPP_ANCHOR, useWhatsApp } from "@/lib/api/whatsapp";
 import { wordsFor } from "@/lib/plainWords";
 
+import { UsedBy } from "../UsedBy";
 import { connectionSteps, headline } from "./steps";
 
 /** WhatsApp in the list of accounts agents use. Its state is the section's own word, and its
  *  button goes to that section: connecting takes several steps and does not fit a row. */
 export function WhatsAppRow({
   session,
+  usage,
   providerKeys,
 }: {
   session: Session;
+  usage: readonly CredentialUsage[] | undefined;
   /** Keys pasted for WhatsApp, which are tested and removed beside the list. */
   providerKeys: IntegrationCredential[];
 }) {
@@ -32,6 +35,8 @@ export function WhatsAppRow({
     live.length > 0
       ? live.map((a) => a.display_phone_number ?? "Number being set up")
       : providerKeys.map((c) => `${c.label}, ${wordsFor(PROVIDER_LABELS, c.kind)}`);
+  const connections =
+    live.length > 0 ? live.flatMap((a) => a.credential_id ?? []) : providerKeys.map((c) => c.id);
 
   return (
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
@@ -54,6 +59,7 @@ export function WhatsAppRow({
         <a href={`#${WHATSAPP_ANCHOR}`} className={SECONDARY_BUTTON_SM}>
           {names.length > 0 ? "Manage WhatsApp" : "Connect WhatsApp"}
         </a>
+        <UsedBy usage={usage} ids={connections} className="basis-full" />
       </div>
     </li>
   );

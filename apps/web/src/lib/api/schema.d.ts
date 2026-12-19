@@ -47808,6 +47808,8 @@ export interface components {
             account_alert_at: string | null;
             /** Connected At */
             connected_at: string | null;
+            /** Credential Id */
+            credential_id: string | null;
             /** Display Phone Number */
             display_phone_number: string | null;
             /**
