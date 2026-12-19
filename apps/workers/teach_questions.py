@@ -37,6 +37,7 @@ from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.kb.figures import figures
 from apps.api.teach import questions
+from apps.api.teach.holding import HOLDING_RULE, holding_answer
 from apps.api.teach.models import MAX_FACT_CHARS
 from apps.api.teach.teaching import ASSIST_FEATURE_KB_TEACH
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
@@ -53,6 +54,7 @@ SYSTEM_PROMPT: Final = (
     "language of "
     "the sources. Never add a price, time, place or promise that is not in a source, and "
     "never change a number. If no source answers the question, answer null. "
+    f"{HOLDING_RULE} Then answer null too. "
     'Return ONLY JSON: {"answer": str or null, "source": the number of the source used, '
     "or null}."
 )
@@ -99,6 +101,9 @@ def parse_draft(raw: dict[str, Any], sources: list[questions.Source]) -> Drafted
     if len(cleaned) > MAX_FACT_CHARS:
         raise UnusableAnswerError(f"`answer` must be at most {MAX_FACT_CHARS} characters")
     source = sources[number - 1]
+    if holding_answer(cleaned):
+        # Grounded in a line that answers nothing: kept, it took the question off the list.
+        return Drafted(None, None)
     if not figures(cleaned) <= figures(source.text):
         raise UnusableAnswerError(
             "`answer` has a number, time or amount that the cited source does not have: "

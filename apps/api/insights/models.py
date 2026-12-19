@@ -96,9 +96,9 @@ class KnowledgeGap(PKMixin, TimestampMixin, Base):
 
     Every count on this row is DERIVED from `knowledge_gap_occurrences` and recomputed
     under a row lock on every write (`service._recompute_aggregate`), so two calls of the
-    same topic finishing at once cannot lose an update. `status` is the ONE field the
-    recompute never touches — it belongs to the client (dismiss/teach) and a recurrence
-    must not silently re-open a gap they deliberately closed.
+    same topic finishing at once cannot lose an update. `status` belongs to the client
+    (dismiss/teach): the recompute never re-opens a gap they dismissed, and re-opens a taught
+    one only when a later call shows the answer did not cover it (`service._ASKED_SINCE`).
     """
 
     __tablename__ = "knowledge_gaps"

@@ -51,6 +51,7 @@ from apps.api.kb.curation import CURATE_PERMISSION, goes_live_without_review
 from apps.api.teach import facts as fact_store
 from apps.api.teach import pinned as pinned_store
 from apps.api.teach import questions, test_cases
+from apps.api.teach.holding import holding_answer
 from apps.api.teach.models import (
     MAX_CASE_EXPECTED_CHARS,
     MAX_CASE_LINE_CHARS,
@@ -123,6 +124,11 @@ async def _plan_settle(session: AsyncSession, actor: ToolActor, args: Mapping[st
             args={"question_key": question.key, "answer": None},
         )
     answer = _owner_words(parsed.answer, limit=MAX_FACT_CHARS, what="answer")
+    if holding_answer(answer):
+        raise WriteRefusedError(
+            "that only says somebody will explain, which the agents already say when they do "
+            "not know; ask the person for the real answer"
+        )
     return Plan(
         object_id=question.key,
         title="Answer this question",

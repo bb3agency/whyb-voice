@@ -78,6 +78,7 @@ TASKS: Final[Mapping[str, TaskSettings]] = MappingProxyType(
         "kb_teach_sort": _draft("sorts what the owner typed into knowledge parts", 0.1),
         "gap_topics": _draft("names the topics callers asked that knowledge lacks", 0.1),
         "caller_help": _draft("answers a caller's question from the business's facts", 0.1),
+        "likely_questions": _draft("finds what a script's callers will ask that nobody answered"),
         "teach_questions": _draft("drafts a question the owner can answer", 0.1),
         "answered_lines": _classify("which lines fit only a call the agent places"),
         "script_edit_map": _draft("places the owner's change on the script's steps", 0.1),

@@ -24,7 +24,7 @@ can only ever see one tenant's rows, proven by `insights/rls_test.py`.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import replace
 from typing import Any, Final
 from uuid import UUID
@@ -61,13 +61,16 @@ async def record_call_gaps(
     agent_id: UUID,
     call_id: UUID,
     turns: Sequence[detection.Turn],
+    raised: Collection[int] = (),
+    unanswered: Sequence[tuple[int, int | None]] = (),
 ) -> int:
     """Detect the gaps on one completed call and fold them into the aggregates.
 
     Idempotent per call (see module docstring). Returns the number of distinct gap topics
     this call contributed, for the pipeline's stage span. `turns` MUST carry redacted text
     — the pipeline passes `transcript_turns.text_redacted` — so every stored quote is
-    redacted by construction (hard rule 6).
+    redacted by construction (hard rule 6). `raised` and `unanswered` are what the call's
+    readings found, as positions in `turns` (`detection.detect_gaps`).
 
     The topics written here are the keyword ones. A call with gaps also queues
     `NAME_TOPICS_JOB` in the same transaction, which re-files them under topics named from
@@ -77,7 +80,7 @@ async def record_call_gaps(
     """
     async with tenant_session(tenant_id) as session:
         withheld = detection.withheld_topics(await capabilities_for(session, tenant_id))
-    gaps = detection.detect_gaps(turns, withheld=withheld)
+    gaps = detection.detect_gaps(turns, withheld=withheld, raised=raised, unanswered=unanswered)
     async with tenant_session(tenant_id) as session:
         await _replace_call_gaps(
             session, tenant_id=tenant_id, agent_id=agent_id, call_id=call_id, gaps=gaps
@@ -219,6 +222,15 @@ async def rename_call_topics(
     return True
 
 
+#: A call may start while a new answer is still being published to the agents, so only one
+#: started this long after it shows the answer was not enough.
+ANSWER_REACHES_CALLS_MINUTES: Final = 10
+_ASKED_SINCE: Final = (
+    "g.status = 'taught' AND agg.last_seen > g.resolved_at + "
+    f"interval '{ANSWER_REACHES_CALLS_MINUTES} minutes'"
+)
+
+
 async def _recompute_aggregate(
     session: AsyncSession,
     *,
@@ -231,8 +243,13 @@ async def _recompute_aggregate(
 
     STEP 1 locks (or creates) the aggregate row. STEP 2, holding that lock, reads the
     occurrences and writes the roll-up; the example quotes and `top_signal` are taken from
-    the MOST RECENT contributing call (`array_agg … ORDER BY call time DESC`). `status` is
-    never written here — a recurrence must not re-open a gap the client closed.
+    the MOST RECENT contributing call (`array_agg … ORDER BY call time DESC`).
+
+    `status` goes back to `open` in one case: the gap was TAUGHT and a call placed after that
+    answer reached the agents left the same topic unanswered, so the answer did not cover it
+    ("₹200 for the basic plan", then a caller asking for the yearly one). Topics are broad, and
+    a taught gap that never came back hid every later question on its subject (D-1154). A
+    DISMISSED gap stays closed: the client said it is not something they answer.
 
     `deprioritise` IS THE ERASURE'S DOING AND IS A NO-OP ON THE NORMAL PATH. When an
     erasure or a retention sweep marks a quote, that occurrence is usually still the most
@@ -277,6 +294,10 @@ async def _recompute_aggregate(
             "  top_signal = agg.top_signal, "
             "  first_seen_at = agg.first_seen, "
             "  last_seen_at = agg.last_seen, "
+            f"  status = CASE WHEN {_ASKED_SINCE} THEN 'open' ELSE g.status END, "
+            f"  resolution = CASE WHEN {_ASKED_SINCE} THEN NULL ELSE g.resolution END, "
+            f"  resolved_by = CASE WHEN {_ASKED_SINCE} THEN NULL ELSE g.resolved_by END, "
+            f"  resolved_at = CASE WHEN {_ASKED_SINCE} THEN NULL ELSE g.resolved_at END, "
             "  updated_at = now() "
             "FROM ( "
             "  SELECT sum(o.hit_count) AS occ, count(*) AS calls, "

@@ -22,7 +22,8 @@ THE QUOTES ARE REDACTED, STRUCTURALLY. The one input is a list of `(speaker, tex
 caller-facing quotes a gap carries are redacted by construction (hard rule 6). A phone
 number a caller reads out is already masked before it can reach a `question_redacted`.
 
-A GAP NEEDS A QUESTION (D-970). Every signal counts only after a caller line that asks for
+A GAP NEEDS A QUESTION (D-970), or a call's reading that says one was raised (D-1154, below).
+Every signal counts only after a caller line that asks for
 something (`caller_asked`, which is `turn_checks.asks_question`: a "?", an English question
 by its shape, or a whole question word from `call_words.json`), and never a request to hear
 the last words again. On the Rytu Khata call of 4
@@ -31,11 +32,19 @@ WhatsApp number as its next line, and the WhatsApp match alone made the agreemen
 unanswered question on the owner's list. Unanswered-question reports elsewhere work the same
 way: a user's question the assistant had no answer for (fin.ai/help article 13975776).
 
+A DOUBT SAID AS A STATEMENT (D-1154). "There is some fee on it, isn't there" has no question
+word, and the goodbye that answered it on the Rytu Khata call of 19 Dec 2026 is no deflection,
+so nothing below hears either. Two readings the pipeline already holds do, and `detect_gaps`
+takes both as positions in the transcript: `unanswered`, the step reading's list of what was
+raised and not answered (`crm/step_progress.Unanswered`, its quote checked against the caller's
+line), which stands as it is; and `raised`, the caller lines the first reading marked as a
+complaint or doubt, which count as asking, so a deflection or a goodbye after one is a gap.
+
 WHAT IT DELIBERATELY CANNOT SEE, stated because an honest limit beats a false claim of
 comprehension (the same disclosure `moments.py` and `extraction.OfflineExtractor` make):
 
-- a question with no question word and no "?", which a Telugu yes/no question often is when
-  the transcript drops the mark;
+- on a call neither reading covers, a question with no question word and no "?", which a Telugu
+  yes/no question often is when the transcript drops the mark;
 - a deflection with no preceding caller turn (the agent volunteering "I don't know" out of
   nowhere) — no question to anchor it, so it is not emitted;
 - sarcasm, or an agent that says "I don't know" and then answers anyway in the same turn;
@@ -45,9 +54,10 @@ comprehension (the same disclosure `moments.py` and `extraction.OfflineExtractor
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, Literal, Protocol
 
 from whyb_shared.call_words import Live as _Live
@@ -55,7 +65,7 @@ from whyb_shared.call_words import LivePattern as _LivePattern
 from whyb_shared.call_words import say as _say
 from whyb_shared.call_words import words as _words
 
-from apps.api.agents.turn_checks import asks_question, asks_to_repeat
+from apps.api.agents.turn_checks import asks_question, asks_to_repeat, says_goodbye
 from apps.api.tenancy.business_copy import Capabilities
 
 Signal = Literal["dont_know", "deferred_channel", "unanswered_question"]
@@ -221,11 +231,14 @@ def caller_asked(caller_text: str) -> bool:
     return asks_question(caller_text)
 
 
-def is_gap(caller_text: str, agent_text: str) -> Signal | None:
-    """The gap signal of one caller line and the agent's reply to it, or None."""
-    if not caller_asked(caller_text):
+def is_gap(caller_text: str, agent_text: str, *, raised: bool = False) -> Signal | None:
+    """The gap signal of one caller line and the agent's reply to it, or None. `raised`: the
+    call's reading says the line raised a doubt or complaint, whatever its words."""
+    if not raised and not caller_asked(caller_text):
         return None
     signal = _classify(agent_text)
+    if signal is None and raised and says_goodbye(agent_text):
+        return "unanswered_question"
     if signal == "deferred_channel" and _ASKED_FOR_A_PERSON_RE.search(caller_text):
         return None
     return signal
@@ -267,6 +280,12 @@ def _topic(caller_text: str, agent_text: str, withheld: Collection[str] = ()) ->
     stopwords = _STOPWORDS()
     words = [w for w in _WORD_RE.findall(caller_text.lower()) if w not in stopwords and len(w) > 2]
     if not words:
+        # A question in an Indian script has no word for a slug, and one shared bucket would
+        # file two different questions as one. Keyed by its own words until the naming job.
+        said = " ".join(caller_text.casefold().split())
+        if any(ch.isalpha() and not ch.isascii() for ch in said):
+            digest = hashlib.sha256(said.encode()).hexdigest()[:12]
+            return f"{WORDED_TOPIC_PREFIX}{digest}", GENERAL_TOPIC[1]
         return GENERAL_TOPIC
     picked = words[:3]
     return WORDED_TOPIC_PREFIX + "_".join(picked), " ".join(picked).capitalize()
@@ -295,28 +314,45 @@ def _contains_word(haystack: str, phrase: str) -> bool:
     return re.search(pattern, haystack) is not None
 
 
-def detect_gaps(turns: Sequence[Turn], *, withheld: Collection[str] = ()) -> list[DetectedGap]:
+def detect_gaps(
+    turns: Sequence[Turn],
+    *,
+    withheld: Collection[str] = (),
+    raised: Collection[int] = (),
+    unanswered: Sequence[tuple[int, int | None]] = (),
+) -> list[DetectedGap]:
     """The gaps in one call, one row per topic, in first-seen order.
 
     For each agent turn that carries a signal, the nearest preceding caller turn (within
     `_LOOKBACK_TURNS`) supplies the question and anchors the topic. A deflection with no
-    caller turn behind it is skipped — see the module docstring's limits. `withheld` is
+    caller turn behind it is skipped; see the module docstring's limits. `withheld` is
     `withheld_topics` of the business.
+
+    `raised` and `unanswered` are the two readings' findings as positions in `turns`: caller
+    lines that raised a doubt, and (caller line, agent line) pairs read as not answered.
     """
-    merged: dict[str, DetectedGap] = {}
+    found: dict[int, tuple[int | None, Signal]] = {}
     for i, turn in enumerate(turns):
-        if turn.speaker != "agent":
+        if turn.speaker != "agent" or not turn.text.strip():
             continue
-        agent_text = turn.text.strip()
-        if not agent_text:
+        asked = _nearest_caller(turns, i)
+        if asked is None or asked in found:
+            # One question deflected over two agent lines is one hit, not two.
             continue
-        prev_caller = _nearest_caller(turns, i)
-        if prev_caller is None:
+        signal = is_gap(turns[asked].text.strip(), turn.text.strip(), raised=asked in raised)
+        if signal is not None:
+            found[asked] = (i, signal)
+    for asked, reply in unanswered:
+        if any(_one_turn(turns, asked, seen) for seen in found):
             continue
-        caller_text = prev_caller.strip()
-        signal = is_gap(caller_text, agent_text)
-        if signal is None:
-            continue
+        answer = turns[reply].text if reply is not None else ""
+        found[asked] = (reply, _classify(answer) or "unanswered_question")
+
+    merged: dict[str, DetectedGap] = {}
+    for asked in sorted(found):
+        reply, signal = found[asked]
+        caller_text = turns[asked].text.strip()
+        agent_text = turns[reply].text.strip() if reply is not None else ""
         key, label = _topic(caller_text, agent_text, withheld)
         existing = merged.get(key)
         if existing is None:
@@ -329,24 +365,23 @@ def detect_gaps(turns: Sequence[Turn], *, withheld: Collection[str] = ()) -> lis
             )
         else:
             # Same topic again this call: bump the count, keep the first example.
-            merged[key] = DetectedGap(
-                topic_key=existing.topic_key,
-                topic_label=existing.topic_label,
-                question_redacted=existing.question_redacted,
-                answer_redacted=existing.answer_redacted,
-                signal=existing.signal,
-                hit_count=existing.hit_count + 1,
-            )
+            merged[key] = replace(existing, hit_count=existing.hit_count + 1)
     return list(merged.values())
 
 
-def _nearest_caller(turns: Sequence[Turn], agent_idx: int) -> str | None:
-    """The text of the closest caller turn in the `_LOOKBACK_TURNS` before `agent_idx`."""
+def _one_turn(turns: Sequence[Turn], a: int, b: int) -> bool:
+    """Whether two caller lines are one turn: the transcript splits a sentence at a breath, and
+    the two readings may each name a different piece of it."""
+    return all(turns[i].speaker == "caller" for i in range(min(a, b), max(a, b) + 1))
+
+
+def _nearest_caller(turns: Sequence[Turn], agent_idx: int) -> int | None:
+    """The position of the closest caller turn in the `_LOOKBACK_TURNS` before `agent_idx`."""
     start = max(0, agent_idx - _LOOKBACK_TURNS)
     for j in range(agent_idx - 1, start - 1, -1):
         words = turns[j].text.split()
         if turns[j].speaker == "caller" and words:
-            return turns[j].text
+            return j
         if turns[j].speaker == "agent" and len(words) > _HOLDING_LINE_MAX_WORDS:
             # An agent line between them that said something answered the question; a
             # later line ("you can call us anytime") is not the reply to it.

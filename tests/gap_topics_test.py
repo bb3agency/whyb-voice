@@ -212,7 +212,7 @@ async def test_a_calls_gaps_are_refiled_under_the_topic_the_model_names(
         },
     )
     assert "t_soil_testing: Soil testing" in gap_topics.prompt_for(
-        "", await gap_topics._known_topics(tenant_id), []
+        "", await gap_topics.known_topics(tenant_id), []
     )
     await gap_topics.name_gap_topics(
         {}, {"tenant_id": str(tenant_id), "agent_id": str(agent_id), "call_id": str(second)}

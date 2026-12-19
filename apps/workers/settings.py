@@ -311,6 +311,7 @@ from apps.workers.kyc_notices import (
 )
 from apps.workers.kyc_owner_id_purge import PURGE_HOUR, PURGE_MINUTE, sweep_abandoned_owner_ids
 from apps.workers.lead_fields_draft import draft_lead_fields
+from apps.workers.likely_questions import find_likely_questions
 from apps.workers.live_apply import (
     apply_live_agent,
     apply_live_settings,
@@ -594,6 +595,9 @@ FUNCTIONS: list[Any] = [
         # (`teach/questions.list_questions`).
         draft_teach_question,
         name_gap_topics,
+        # What a saved script's callers will ask that nothing answers (D-1154), from the outbox
+        # (`teach/questions.queue_likely`).
+        find_likely_questions,
         # "Meet your agent" (D-855), from the outbox (`first_run/service.py`): a spoken piece
         # of the brief heard, its follow-up questions chosen, and the first agent's AI notice.
         hear_first_run_recording,

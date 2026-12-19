@@ -21,7 +21,9 @@ The reading is the structural source for three things:
 * a status or outcome detail about one step's outcome ("Installation Status"), which stands
   when that step was reached whatever the call's later steps did (`details`, applied by
   `workers/step_truth`);
-* the review kinds `moved_on_unconfirmed` and `claimed_complete` (`call_mistakes.step_mistakes`).
+* the review kinds `moved_on_unconfirmed` and `claimed_complete` (`call_mistakes.step_mistakes`);
+* what the person raised and the agent did not answer (`unanswered`), question or not, which the
+  knowledge-gap detector files beside what its own word matching finds (`insights/detection`).
 """
 
 from __future__ import annotations
@@ -55,6 +57,15 @@ class StepReading:
 
 
 @dataclass(frozen=True, slots=True)
+class Unanswered:
+    """One thing the person raised that the agent left without an answer: turn indexes only."""
+
+    turn_idx: int
+    #: The agent turn that should have answered it; None when the call had no later one.
+    reply_idx: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class StepProgress:
     steps: tuple[StepReading, ...]
     #: Each progress-type detail of the call's notes: {field key: {choice: step}}. A
@@ -69,6 +80,7 @@ class StepProgress:
     claimed_done_turn: int | None = None
     #: Each status or outcome detail that is about one step's outcome: {field key: step}.
     details: dict[str, int] = field(default_factory=dict)
+    unanswered: tuple[Unanswered, ...] = ()
 
     @property
     def furthest(self) -> int | None:
@@ -105,6 +117,9 @@ def progress_json(progress: StepProgress) -> str:
             "outcomes": progress.outcomes,
             "claimed_done_turn": progress.claimed_done_turn,
             "details": progress.details,
+            "unanswered": [
+                {"turn_idx": u.turn_idx, "reply_idx": u.reply_idx} for u in progress.unanswered
+            ],
         }
     )
 
@@ -141,6 +156,7 @@ def read_progress(raw: Any) -> StepProgress | None:
             fields[str(key)] = {c: s for c, s in steps_of.items() if s is not None}
     outcomes = raw.get("outcomes")
     details = raw.get("details")
+    left = raw.get("unanswered")
     return StepProgress(
         steps=tuple(sorted(steps, key=lambda s: s.step)),
         fields=fields,
@@ -155,6 +171,11 @@ def read_progress(raw: Any) -> StepProgress | None:
             {str(k): v for k, v in details.items() if _int(v) is not None}
             if isinstance(details, dict)
             else {}
+        ),
+        unanswered=tuple(
+            Unanswered(turn_idx=turn, reply_idx=_int(row.get("reply_idx")))
+            for row in (left if isinstance(left, list) else [])
+            if isinstance(row, dict) and (turn := _int(row.get("turn_idx"))) is not None
         ),
     )
 
@@ -298,6 +319,7 @@ __all__ = [
     "StepProgress",
     "StepReading",
     "StepState",
+    "Unanswered",
     "holder_script",
     "progress_json",
     "progress_values",

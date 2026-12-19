@@ -64,6 +64,7 @@ from apps.api.kb import uploads as kb_uploads
 from apps.api.kb.curation import goes_live_without_review, requires_kb_curation
 from apps.api.kb.picks import MAX_PICKS
 from apps.api.reliability.service import require_idempotency_key
+from apps.api.teach import questions as teach_questions
 from apps.api.teach.routes import read_bounded_upload
 from apps.api.teach.struggles import list_struggles
 from apps.api.tenancy.core_labels import core_labels
@@ -1035,7 +1036,8 @@ async def answer_question(
 ) -> WorkspaceOut:
     """The answer goes into What your agents know, so every agent can give it, and the
     campaign picks it, so the next script Pip writes works it in; the owner updates the
-    script to put it on calls."""
+    script to put it on calls. The question leaves What your agents know's own list too."""
+    teach_questions.refuse_holding(payload.answer)
     await _note_added(
         session,
         principal,
@@ -1044,6 +1046,9 @@ async def answer_question(
         title=payload.topic,
         note=payload.answer,
         via="campaign_question",
+    )
+    await teach_questions.close_topic(
+        session, label=payload.topic, answer=payload.answer, by=principal.client_user_id
     )
     return await _workspace_out(session, campaign_id)
 

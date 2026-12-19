@@ -5,6 +5,7 @@
     "opening_notices.AI_DENIALS": "An agent DENYING that it is an AI, in Telugu letters and in Hindi letters: 'I am not an AI', 'I am a human', 'I am a real person'. Only English is heard today, so a Telugu or Hindi practice run in which the agent uses the word AI to deny being one still passes the 'are you an AI?' test.",
     "turn_checks.question_words": "Telugu and Hindi question words with an ending joined on, as callers say them (the Telugu for 'how much for', 'to where', 'from when', 'by when'). Only whole bare question words are heard as a question today, so such a question without a '?' is missed (5 Nov 2026, L5-05). Add each form to this list.",
     "detection.dont_know": "'I don't know', 'I can't say', 'no idea' in Telugu letters and in Hindi letters. Only the romanised forms are listed, so an agent turn written in Telugu letters saying it does not know is not seen.",
+    "teach_questions._HOLDING_ANSWER": "'the team will explain', 'the team will tell you', 'we will confirm it later' in Telugu letters and in Hindi letters: an answer that holds no answer. Only English is listed, so an owner's answer saying only this in another language is taken as an answer.",
     "detection.later_by_a_person": "'the team will call you', 'we will call you later', 'someone will get back to you' in Telugu letters and in Hindi letters (only two romanised Telugu forms are listed).",
     "turn_checks.stall_words": "For each language, the words of a reply that only acknowledges ('ok', 'sure', 'no problem', 'fine', 'thank you', 'got it', 'sir'/'madam' and the polite 'andi'/'garu' or 'ji' a reply adds) under acknowledgements, and a caller asking to wait ('wait', 'one minute', 'hold on', 'let me check') under waits, in Hindi letters (Telugu is listed). Until Hindi has both, a reply that only reacts is not noted as a stall on Hindi calls. Also asked for: the Hindi sign-offs in turn_checks._CALLER_SIGNS_OFF with an ending joined on ('that is all' + 'ji'), which are heard only as whole words. Also other Telugu forms of 'happy' and 'glad' as a reply opens with them ('very happy' was added from the 26 Nov 2026 call): Pip's script check sends back a line that opens with a listed reaction (call_rules.said_line_problem).",
     "detection.stalls": "'let me check and tell you', 'I will find out and tell you' in Telugu letters and in Hindi letters (only two romanised Telugu forms are listed).",
@@ -528,6 +529,9 @@
       "em"
     ],
     "detection.dont_know": "teliyadu|teliyadhu|telidu|cheppalenu|cheppaledu|idea\\s+ledu|naaku\\s+teliyadu|maaku\\s+teliyadu|pata\\s+nahi|nahi\\s+pata",
+    "teach_questions._HOLDING_ANSWER": "",
+    "teach_questions._SHORT_ANSWER.english": "\\b(?:yes|no|not|never|free)\\b",
+    "teach_questions._HOLDING_ANSWER.english": "\\b(?:team|staff|manager|colleague|person|someone|somebody|executive|representative|expert|owner|office|we|i)(?:\\s+(?:member|person))?\\s+(?:will|shall|can|would|is\\s+going\\s+to|are\\s+going\\s+to)\\s+(?:\\w+\\s+){0,3}?(?:explain|confirm|tell|share|inform|answer|clarify|advise|check|find\\s+out|know|get\\s+back)\\b|\\b(?:ask|check\\s+with)\\s+(?:our|the|your)\\s+(?:team|staff|office|manager)\\b|\\bto\\s+be\\s+(?:confirmed|decided|announced|informed)\\b|\\btb[cda]\\b|\\bnot\\s+(?:yet\\s+)?(?:decided|confirmed|fixed|known)(?:\\s+yet)?\\b|\\bwill\\s+be\\s+(?:explained|confirmed|shared|told|informed|communicated|announced)\\b",
     "detection.later_by_a_person": "team\\s+call\\s+chestaru|tarvata\\s+call\\s+chestam",
     "detection.stalls": "chusi\\s+cheptanu|kanukkoni\\s+cheptanu",
     "detection.topic.pricing": [
@@ -2901,6 +2905,8 @@
     "compiled_facts._STOPWORDS": "Small words ignored when a question is matched to a fact.",
     "detection._ASKED_FOR_A_PERSON_RE": "The caller asking for a call back or a person. \"We'll call you back\" is then an answer.",
     "detection.dont_know.english": "English words of the agent saying it does not know. The other languages' words are under \"dont know\".",
+    "teach_questions._SHORT_ANSWER.english": "English words that answer by themselves beside such words (\"yes, our team will confirm the day\").",
+    "teach_questions._HOLDING_ANSWER.english": "English words of an answer that only says a person will explain or confirm. The other languages' words are under the same name without \".english\".",
     "detection.later_by_a_person.english": "English words of the agent leaving the answer to a person, later. The other languages' words are under \"later by a person\".",
     "extraction._CALL_AGAIN_LABEL_RE": "A key moment about a call back or the call ending, not about buying.",
     "extraction._CALL_LEVEL_DETAIL": "Names of a lead detail about the call itself: its status, outcome or result. No caller is asked for it.",

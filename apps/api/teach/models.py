@@ -7,7 +7,15 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    SmallInteger,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -233,6 +241,8 @@ DRAFT_SOURCE_KINDS = ("profile", "fact", "answer", "file")
 QUESTION_SETTLED = ("answered", "dismissed")
 MAX_QUESTION_KEY_CHARS = 120
 MAX_DISMISS_REASON_CHARS = 300
+#: A topic name on the owner's list (`workers/gap_topics.MAX_TOPIC_CHARS` writes shorter ones).
+MAX_TOPIC_CHARS = 60
 
 
 class TeachQuestion(PKMixin, TimestampMixin, Base):
@@ -243,7 +253,9 @@ class TeachQuestion(PKMixin, TimestampMixin, Base):
     every read (`teach/questions.py`); this row holds only what cannot be recomputed: that
     the owner answered or dismissed a question the gaps do not carry, and the drafted answer
     with the fingerprint of the inputs it was written from, so it is written again only when
-    those change."""
+    those change. Since D-1154 also the plain question a topic is asked with, which a model wrote
+    once (`question`, `topic`), and the place of one a saved script's callers are likely to ask
+    (`likely_rank`, 1 worst) with the campaign or inbound line it was found for (`likely_for`)."""
 
     __tablename__ = "teach_questions"
     __table_args__ = (
@@ -274,6 +286,15 @@ class TeachQuestion(PKMixin, TimestampMixin, Base):
             f"settled_reason IS NULL OR char_length(settled_reason) <= {MAX_DISMISS_REASON_CHARS}",
             name="settled_reason_length",
         ),
+        CheckConstraint(
+            "question IS NULL OR char_length(question) BETWEEN 1 AND 160", name="question_length"
+        ),
+        CheckConstraint(
+            f"topic IS NULL OR char_length(topic) BETWEEN 1 AND {MAX_TOPIC_CHARS}",
+            name="topic_length",
+        ),
+        CheckConstraint("likely_rank IS NULL OR likely_rank > 0", name="likely_rank_positive"),
+        CheckConstraint("(likely_rank IS NULL) = (likely_for IS NULL)", name="likely_pair"),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -289,6 +310,11 @@ class TeachQuestion(PKMixin, TimestampMixin, Base):
     settled_reason: Mapped[str | None] = mapped_column(Text)
     settled_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
     settled_at: Mapped[datetime | None]
+    question: Mapped[str | None] = mapped_column(Text)
+    topic: Mapped[str | None] = mapped_column(Text)
+    likely_rank: Mapped[int | None] = mapped_column(SmallInteger)
+    #: A campaign's or an inbound line's id. No foreign key: it may be either.
+    likely_for: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
 
 
 __all__ = [

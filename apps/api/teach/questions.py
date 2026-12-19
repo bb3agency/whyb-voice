@@ -1,13 +1,17 @@
 """The questions an account's agents need answered, in one list (D-893, PIP-AGENT-PLAN §5).
 
-Three kinds of question, merged by topic key so one subject is asked once:
+Four kinds of question, merged by topic key so one subject is asked once:
 
 1. **Callers asked it** (`callers`): open knowledge gaps, every agent's gaps on one topic
    together, ranked by the calls they cost. The quote is the caller's redacted words.
-2. **Practice callers need it** (`practice`): a fact callers commonly ask for that nothing
+2. **Callers are likely to ask it** (`likely`, D-1154): read once a campaign's or an inbound
+   line's script is saved, from what the business is and does, what it calls about and what it
+   has told us (`workers/likely_questions`): the few answers its callers will most need and
+   nothing holds, worst first. Asked beside Start and Put it live, and never in their way.
+3. **Practice callers need it** (`practice`): a fact callers commonly ask for that nothing
    the business gave has (`test_conversations.missing_facts`, today prices), the same
    reading that writes "Add your prices first" above a practice run.
-3. **Setup leaves it open** (`setup`): opening hours and the address, which the after-hours
+4. **Setup leaves it open** (`setup`): opening hours and the address, which the after-hours
    branch and every "where are you?" depend on (`business_profile.BLOCKER_STEPS`), while
    neither the profile nor a fact gives them; and each fact the business type asks for
    (`verticals.json` `facts`) that the profile does not hold yet, so a shop is asked where it
@@ -16,11 +20,15 @@ Three kinds of question, merged by topic key so one subject is asked once:
 A question is answered through the teach path: the answer becomes a fact every agent searches
 (`facts.add_facts`, D-821's store), the topic's open gaps close as taught, and the facts
 source is republished so the next call carries it. "Not something we answer" closes the
-gaps as dismissed. A practice or setup question has no gap to close, so its settlement is
-kept in `teach_questions`; a later gap on the same topic asks it again, because a caller did.
+gaps as dismissed. Words that only say somebody will explain are refused as an answer
+(`teach/holding`): the agent says that already when it has nothing, and the question would
+close with nobody asked again. When the real answer comes, facts on the same topic that only
+said so are taken off the agents. A practice, likely or setup question has no gap to close, so
+its settlement is kept in `teach_questions`; a later gap on the same topic asks it again,
+because a caller did.
 
-A practice or setup question is left out once a grounded draft for its current inputs exists:
-the business already said it, and the model reads any language where `_HOURS_PATTERN` and
+A practice, likely or setup question is left out once a grounded draft for its current inputs
+exists: the business already said it, and the model reads any language where `_HOURS_PATTERN` and
 `_ADDRESS_PATTERN` read only English and the founder's word lists. They stay as the free
 first pass, so a covered question is not drafted at all.
 
@@ -42,18 +50,26 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import CallScript
 from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import extend as _extend
 
 from apps.api.agents.test_conversations import PRICE_PATTERN, missing_facts
+from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
-from apps.api.insights.detection import withheld_topics
+from apps.api.insights.detection import topics_in, withheld_topics
+from apps.api.kb.figures import figures
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.retrieval.query_terms import expanded
 from apps.api.retrieval.query_terms import words as query_words
 from apps.api.teach import facts as fact_store
-from apps.api.teach.models import MAX_DISMISS_REASON_CHARS, MAX_QUESTION_KEY_CHARS
+from apps.api.teach.holding import holding_answer, said_in_knowledge
+from apps.api.teach.models import (
+    MAX_DISMISS_REASON_CHARS,
+    MAX_QUESTION_KEY_CHARS,
+    MAX_TOPIC_CHARS,
+)
 from apps.api.tenancy.business_copy import Capabilities, capabilities_for
 from apps.api.tenancy.business_profile import (
     Profile,
@@ -62,9 +78,14 @@ from apps.api.tenancy.business_profile import (
     load_profile,
     profile_fact_lines,
 )
+from apps.workers.redaction import redact
 
 #: The worker job that drafts one question's answer (`workers/teach_questions.py`).
 DRAFT_JOB: Final = "draft_teach_question"
+#: The worker job that finds what a saved script's callers will ask (`workers/likely_questions`).
+LIKELY_JOB: Final = "find_likely_questions"
+#: The most likely questions one script puts on the list: a short list gets answered.
+MAX_LIKELY: Final = 3
 MAX_QUESTIONS: Final = 50
 #: Drafts one read may queue: the top of the list is what the owner answers first.
 MAX_DRAFTS_PER_READ: Final = 10
@@ -74,7 +95,8 @@ MAX_DRAFTS_PER_READ: Final = 10
 #: draft is one model call, well inside the worker's 5-minute job limit.
 DRAFT_STALE_MINUTES: Final = 15
 
-Why = Literal["callers", "practice", "setup"]
+Why = Literal["callers", "likely", "practice", "setup"]
+HolderKind = Literal["campaign", "line"]
 SourceKind = Literal["profile", "fact", "answer", "file"]
 
 #: The plain question for each canonical gap topic (`insights/detection._TOPICS`). A topic
@@ -112,7 +134,7 @@ _ADDRESS_PATTERN: Final = _Live(
     postgres=True,
 )
 
-_WHY_ORDER: Final[dict[Why, int]] = {"callers": 0, "practice": 1, "setup": 2}
+_WHY_ORDER: Final[dict[Why, int]] = {"callers": 0, "likely": 1, "practice": 2, "setup": 3}
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +155,8 @@ class Question:
     draft_source_kind: SourceKind | None = None
     draft_source_label: str | None = None
     drafting: bool = False
+    #: A likely question's place, worst first; 0 for every other kind.
+    rank: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,21 +172,23 @@ _GAPS_SQL: Final = (
     "  (array_agg(g.example_question_redacted ORDER BY g.last_seen_at DESC))[1] AS example, "
     "  (SELECT o.call_id FROM knowledge_gap_occurrences o WHERE o.topic_key = g.topic_key "
     "   AND (CAST(:aid AS uuid) IS NULL OR o.agent_id = CAST(:aid AS uuid)) "
-    "   ORDER BY o.created_at DESC LIMIT 1) AS last_call "
+    "   ORDER BY o.created_at DESC LIMIT 1) AS last_call, "
+    "  (SELECT q.question FROM teach_questions q WHERE q.question_key = g.topic_key) AS wording "
     "FROM knowledge_gaps g WHERE g.status = 'open' "
     "  AND (CAST(:aid AS uuid) IS NULL OR g.agent_id = CAST(:aid AS uuid)) "
     "GROUP BY g.topic_key ORDER BY calls DESC, last_seen DESC LIMIT :limit"
 )
 
-#: A topic is covered when the facts, the live documents, or an agent's own script says it
-#: (A-20): an owner whose script states the hours was being asked for the hours again.
-_COVERED_SQL: Final = (
-    "SELECT EXISTS (SELECT 1 FROM kb_facts WHERE removed_at IS NULL AND text ~* :pattern) "
-    "OR EXISTS (SELECT 1 FROM kb_documents d JOIN kb_sources s ON s.id = d.source_id "
-    "WHERE s.is_active AND s.published_at IS NOT NULL AND d.content ~* :pattern) "
-    "OR EXISTS (SELECT 1 FROM agents a JOIN prompt_versions pv "
-    "ON pv.id = COALESCE(a.system_prompt_id, a.live_prompt_id) "
-    "WHERE a.deleted_at IS NULL AND pv.body ~* :pattern)"
+#: The likely questions still open, while the campaign or line they were found for can still
+#: place or take a call.
+_LIKELY_SQL: Final = (
+    "SELECT q.question_key, q.question, q.topic, q.likely_rank FROM teach_questions q "
+    "WHERE q.likely_rank IS NOT NULL AND q.settled IS NULL AND q.question IS NOT NULL AND ("
+    "EXISTS (SELECT 1 FROM campaigns c WHERE c.id = q.likely_for "
+    "        AND c.status NOT IN ('completed', 'cancelled')) "
+    "OR EXISTS (SELECT 1 FROM inbound_lines l WHERE l.id = q.likely_for "
+    "           AND l.archived_at IS NULL)) "
+    "ORDER BY q.likely_rank, q.question_key LIMIT :limit"
 )
 
 #: What a draft is written from, as change markers: any edit to the facts, the profile, the
@@ -180,20 +206,55 @@ _INPUTS_SQL: Final = (
 
 
 def _gap_question(
-    key: str, label: str, example: str | None, withheld: frozenset[str] = frozenset()
+    key: str,
+    label: str,
+    example: str | None,
+    withheld: frozenset[str] = frozenset(),
+    wording: str | None = None,
 ) -> str:
     """The question for a gap. A canonical topic this business cannot have (an old gap filed
-    before its capability profile, `detection.withheld_topics`) is asked in the caller's own
-    words: "What do your products cost?" to a business that sells nothing is a wrong
-    question, while what the caller asked is still worth an answer."""
+    before its capability profile, `detection.withheld_topics`) is asked as it was worded for
+    this business (`wording`, `workers/gap_topics`), else in the caller's own words: "What do
+    your products cost?" to a business that sells nothing is a wrong question, while what the
+    caller asked is still worth an answer."""
     asked = None if key in withheld else TOPIC_QUESTIONS.get(key)
-    if asked is not None:
-        return asked
-    return (example or "").strip() or label
+    return asked or wording or (example or "").strip() or label
 
 
-async def _covered(session: AsyncSession, pattern: str) -> bool:
-    return bool((await session.execute(text(_COVERED_SQL), {"pattern": pattern})).scalar())
+MAX_WORDING_CHARS: Final = 160
+MIN_WORDING_CHARS: Final = 8
+
+
+def plain_question(value: object) -> str | None:
+    """A question a model worded for the owner, as it may be shown; None for one that is no
+    question, is too long, or holds a number or anything else that could name who asked."""
+    asked = " ".join(str(value or "").split())
+    if not MIN_WORDING_CHARS <= len(asked) <= MAX_WORDING_CHARS or not asked.endswith("?"):
+        return None
+    return None if figures(asked) or redact(asked).changed else asked
+
+
+async def store_wording(
+    session: AsyncSession, *, tenant_id: UUID, key: str, topic: str, question: str | None
+) -> None:
+    """Keep the plain question a gap's topic is asked with."""
+    if question is None or len(key) > MAX_QUESTION_KEY_CHARS:
+        return
+    await session.execute(
+        text(
+            "INSERT INTO teach_questions (id, tenant_id, question_key, question, topic, "
+            "created_at, updated_at) VALUES (:id, :tid, :key, :question, :topic, now(), now()) "
+            "ON CONFLICT (tenant_id, question_key) DO UPDATE SET question = EXCLUDED.question, "
+            "topic = EXCLUDED.topic, updated_at = now()"
+        ),
+        {
+            "id": uuid7(),
+            "tid": tenant_id,
+            "key": key,
+            "question": question,
+            "topic": topic[:MAX_TOPIC_CHARS],
+        },
+    )
 
 
 async def _open_questions(
@@ -207,7 +268,7 @@ async def _open_questions(
         key = str(r.topic_key)
         found[key] = Question(
             key=key,
-            question=_gap_question(key, str(r.label), r.example, withheld),
+            question=_gap_question(key, str(r.label), r.example, withheld, r.wording),
             topic=str(r.label),
             why="callers",
             callers=int(r.calls),
@@ -220,19 +281,23 @@ async def _open_questions(
 
     # The setup questions ask only for what this business has: no price list from one that
     # quotes none, no address from one callers never visit (`Capabilities`, False only).
-    extra: list[Question] = []
+    extra: list[Question] = await _likely_questions(session)
     quotes_prices = (await fact_words(session, tenant_id=tenant_id)).quotes_prices
     if (
         quotes_prices
         and "prices" in await missing_facts(session)
-        and not await _covered(session, PRICE_PATTERN())
+        and not await said_in_knowledge(session, PRICE_PATTERN(), scripts=True)
     ):
         extra.append(_asked("pricing", "Pricing", "practice"))
     profile = await load_profile(session, tenant_id=tenant_id)
-    if not profile.hours and not await _covered(session, _HOURS_PATTERN()):
+    if not profile.hours and not await said_in_knowledge(session, _HOURS_PATTERN(), scripts=True):
         extra.append(_asked("timings", "Opening hours", "setup"))
     has_premises = caps.has_premises.applies is not False
-    if has_premises and not profile.branches and not await _covered(session, _ADDRESS_PATTERN()):
+    if (
+        has_premises
+        and not profile.branches
+        and not await said_in_knowledge(session, _ADDRESS_PATTERN(), scripts=True)
+    ):
         extra.append(_asked("location", "Location & directions", "setup"))
     extra.extend(
         await _slot_questions(
@@ -249,10 +314,23 @@ async def _open_questions(
         key=lambda q: (
             -q.callers,
             _WHY_ORDER[q.why],
+            q.rank,
             -(q.latest_at.timestamp() if q.latest_at else 0.0),
             q.key,
         ),
     )
+
+
+async def _likely_questions(session: AsyncSession) -> list[Question]:
+    rows = await session.execute(text(_LIKELY_SQL), {"limit": MAX_QUESTIONS})
+    return [
+        replace(
+            _asked_as(str(r.question_key), str(r.topic or r.question), "likely"),
+            question=str(r.question),
+            rank=int(r.likely_rank),
+        )
+        for r in rows
+    ]
 
 
 #: The key of a business-type fact question that answers no caller topic: `fact.<slot>`.
@@ -271,7 +349,11 @@ async def _slot_questions(
     hold. A slot that answers a caller topic is asked under that topic's key, so a caller's
     question and the slot are one question; a topic this business cannot have is skipped,
     and so is a slot every capability it needs is judged False for (`FactSlot.needs`)."""
-    held = {fact.slot for fact in answered.facts if fact.slot is not None}
+    held = {
+        fact.slot
+        for fact in answered.facts
+        if fact.slot is not None and not holding_answer(fact.value)
+    }
     out: list[Question] = []
     for slot in await fact_slots(session, tenant_id=tenant_id):
         if slot.key in held or (slot.topic is not None and slot.topic in withheld):
@@ -304,6 +386,88 @@ def _asked_as(key: str, topic: str, why: Why) -> Question:
         latest_at=None,
         example=None,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class Likely:
+    """One question a saved script's callers are likely to ask that nothing answers."""
+
+    key: str
+    topic: str
+    question: str
+
+
+async def queue_likely(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID, script: CallScript | None
+) -> bool:
+    """In the transaction that saved a script: ask for the answers its callers will need and
+    nothing holds. Nobody pressed a button for it, so an account whose owner has not turned Pip
+    on is left with the questions no model is needed for."""
+    if script is None or script.raw_override or not script.stages:
+        return False
+    table = "campaigns" if kind == "campaign" else "inbound_lines"
+    tenant_id = (
+        await session.execute(
+            text(f"SELECT tenant_id FROM {table} WHERE id = :h"), {"h": holder_id}
+        )
+    ).scalar()
+    if tenant_id is None or not await account_content_may_reach_models(
+        session, tenant_id=tenant_id
+    ):
+        return False
+    await enqueue_outbox(
+        session,
+        job=LIKELY_JOB,
+        payload={"tenant_id": str(tenant_id), "kind": kind, "holder_id": str(holder_id)},
+    )
+    return True
+
+
+async def store_likely(
+    session: AsyncSession, *, tenant_id: UUID, holder_id: UUID, found: list[Likely]
+) -> None:
+    """Replace what an earlier save of this campaign or line put on the list. A question the
+    owner already settled stays settled, and one another script also found keeps its place."""
+    await session.execute(
+        text(
+            "UPDATE teach_questions SET likely_rank = NULL, likely_for = NULL, "
+            "updated_at = now() WHERE likely_for = :h AND question_key <> ALL(:keys)"
+        ),
+        {"h": holder_id, "keys": [q.key for q in found]},
+    )
+    for rank, question in enumerate(found[:MAX_LIKELY], start=1):
+        await session.execute(
+            text(
+                "INSERT INTO teach_questions (id, tenant_id, question_key, question, topic, "
+                "likely_rank, likely_for, created_at, updated_at) VALUES (:id, :tid, :key, "
+                ":question, :topic, :rank, :h, now(), now()) "
+                "ON CONFLICT (tenant_id, question_key) DO UPDATE SET "
+                "question = EXCLUDED.question, topic = EXCLUDED.topic, "
+                "likely_rank = EXCLUDED.likely_rank, likely_for = EXCLUDED.likely_for, "
+                "updated_at = now() WHERE teach_questions.settled IS NULL"
+            ),
+            {
+                "id": uuid7(),
+                "tid": tenant_id,
+                "key": question.key,
+                "question": question.question,
+                "topic": question.topic[:MAX_TOPIC_CHARS],
+                "rank": rank,
+                "h": holder_id,
+            },
+        )
+
+
+async def settled_questions(session: AsyncSession) -> list[str]:
+    """The questions the owner has answered or said they do not answer, newest first."""
+    rows = await session.execute(
+        text(
+            "SELECT COALESCE(question, question_key) FROM teach_questions "
+            "WHERE settled IS NOT NULL ORDER BY settled_at DESC LIMIT :limit"
+        ),
+        {"limit": MAX_QUESTIONS},
+    )
+    return [TOPIC_QUESTIONS.get(str(r[0]), str(r[0])) for r in rows]
 
 
 async def _settled_keys(session: AsyncSession, keys: list[str]) -> set[str]:
@@ -502,9 +666,18 @@ async def answer_question(
 ) -> Settled:
     """Save the owner's answer as a fact every agent searches, and close the question. The
     facts lock is taken before the question is read, so of two people answering at once the
-    second is told it was answered instead of adding a second answer."""
+    second is told it was answered instead of adding a second answer. An answer that only says
+    somebody will explain is refused, and the question stays."""
     await fact_store.lock_facts(session, tenant_id)
     question = await find_question(session, tenant_id=tenant_id, key=key)
+    refuse_holding(answer)
+    await _retire_holding_facts(
+        session,
+        tenant_id=tenant_id,
+        topics=topics_in(f"{question.question} {question.topic}") | {key},
+        by=saved_by,
+        auto_approve=auto_approve,
+    )
     added = await fact_store.add_facts(
         session,
         tenant_id=tenant_id,
@@ -525,6 +698,53 @@ async def answer_question(
         session, tenant_id=tenant_id, key=key, settled="answered", reason=None, by=client_user_id
     )
     return Settled(key=key, fact_id=added[0] if added else None, gaps_closed=closed)
+
+
+def refuse_holding(answer: str) -> None:
+    if holding_answer(answer):
+        raise ProblemError.business_rule(
+            "answer_says_nothing_yet",
+            "This only says your team will explain. Your agents already say that when they do "
+            "not know.",
+            remediation="Write the real answer, or choose Not something we answer.",
+        )
+
+
+async def _retire_holding_facts(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    topics: frozenset[str],
+    by: UUID | None,
+    auto_approve: bool,
+) -> None:
+    """Take facts on these topics that only say somebody will explain off the agents: left in
+    place, a search finds both and the caller may still be told to wait for the team."""
+    for fact in await fact_store.list_facts(session):
+        if holding_answer(fact.text) and topics & topics_in(f"{fact.question or ''} {fact.text}"):
+            await fact_store.remove_fact(
+                session,
+                tenant_id=tenant_id,
+                fact_id=fact.id,
+                removed_by=by,
+                auto_approve=auto_approve,
+            )
+
+
+async def close_topic(session: AsyncSession, *, label: str, answer: str, by: UUID | None) -> int:
+    """Close the open gaps shown under `label`, answered somewhere else than the list (a
+    campaign's own questions), so one answer is asked for once."""
+    keys = await session.execute(
+        text(
+            "SELECT DISTINCT topic_key FROM knowledge_gaps "
+            "WHERE topic_label = :l AND status = 'open'"
+        ),
+        {"l": label},
+    )
+    closed = 0
+    for key in sorted(str(k) for k in keys.scalars()):
+        closed += await _close_gaps(session, key=key, status="taught", resolution=answer, by=by)
+    return closed
 
 
 async def dismiss_question(
@@ -661,19 +881,29 @@ async def draft_sources(
 
 __all__ = [
     "DRAFT_JOB",
+    "LIKELY_JOB",
     "MAX_DRAFTS_PER_READ",
+    "MAX_LIKELY",
     "MAX_QUESTIONS",
     "SLOT_KEY_PREFIX",
     "TOPIC_QUESTIONS",
+    "Likely",
     "Question",
     "QuestionList",
     "Settled",
     "Source",
     "answer_question",
+    "close_topic",
     "dismiss_question",
     "draft_sources",
     "find_question",
     "inputs_hash",
     "inputs_marker",
     "list_questions",
+    "plain_question",
+    "queue_likely",
+    "refuse_holding",
+    "settled_questions",
+    "store_likely",
+    "store_wording",
 ]
