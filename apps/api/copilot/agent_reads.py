@@ -91,35 +91,31 @@ _TEST_FIXED_BY: Final[dict[str, str]] = {
 #: The What it knows tab's words for a practice test verdict.
 _VERDICTS: Final[dict[str, str]] = {"needs_fix": "needs a fix", "failed": "failed"}
 #: The What it knows tab's words for a call-mistake state (`lib/api/callMistakes.ts`
-#: `clientStateLine`). Each kind is a rule WHYB Voice fixes, never the owner. Keyed by every
-#: `call_mistakes.AgentState`; `script_live`, `script_rolled_back` and `script_undone` are
-#: fixes made in the agent's own script before D-1005.
+#: `clientStateLine`). Keyed by every `call_mistakes.AgentState`; `script_live`,
+#: `script_rolled_back` and `script_undone` are fixes made in the agent's own script before D-1005.
 _MISTAKE_STATES: Final[dict[str, str]] = {
-    "back": "gone for a while, then seen again; our team has been told",
-    "fixing": "still happening on calls; our team has been told",
-    "fixed": "not seen on the calls since",
+    "fixed": "not seen on enough calls since",
     "earlier": "seen only on calls from before WHYB Voice changed how calls run; no call since "
     "has shown it",
     "script_fixing": "Pip is rewriting the line that causes it in the script of the Inbound line "
     "or campaign the call was on; it goes on calls by itself",
     "script_proposed": "a fix is waiting for the owner as a draft on the Inbound line or "
     "campaign the call was on; they keep or discard it there",
-    "no_job": "the call was on no Inbound line or campaign, so there is no script to fix",
     "script_live": "fixed in this agent's script; the next calls are being watched",
     "script_fixed": "fixed in the script that caused it",
-    "script_rolled_back": "the script fix did not hold, so the old script is back; our team "
-    "has been told",
+    "script_rolled_back": "the script fix did not hold, so the old script is back",
     "script_undone": "the owner undid our script fix",
-    "with_team": "our team is fixing this",
-    "agent_pending": "a habit of how the agent speaks; if it shows on more calls, WHYB Voice "
-    "writes a rule against it into this agent's call rules",
-    "agent_fixing": "a habit of how the agent speaks; WHYB Voice is writing a rule against it "
-    "into this agent's call rules within the hour",
-    "agent_watching": "WHYB Voice wrote a rule against it into this agent's call rules on the "
-    "date given; the next calls are being watched",
+    "agent_testing": "a fix is being tested on replays of the call it happened on; it goes into "
+    "this agent's call rules by itself once it is proved",
+    "agent_unseen": "replayed as it happened, the agent did not do it again; the next calls will "
+    "say",
+    "agent_watching": "a proved rule against it went into this agent's call rules on the date "
+    "given; the next calls are being watched",
     "agent_fixed": "fixed by a rule in this agent's call rules, and it held on the calls since",
-    "agent_rolled_back": "the rule WHYB Voice wrote did not help, so it was taken out again; "
-    "our team has been told",
+    "owner_question": "a caller asked something this agent's information does not say; the owner "
+    "answers it under Questions to answer",
+    "needs_pip": "a fix is tested with Pip, and the owner has Pip off; it starts once Pip is on",
+    "with_team": "the automatic fixes did not settle it, so our team is looking at it",
 }
 #: Versions listed in the `script` part.
 _VERSIONS_SHOWN: Final = 10

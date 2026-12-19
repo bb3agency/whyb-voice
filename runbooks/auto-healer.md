@@ -106,22 +106,24 @@ opened a fix for that agent and kind (`call_mistake_seen`, `record`). The playbo
 
 1. finds the Inbound line or campaign the newest such call was on; for a call on neither, the
    agent's current line or campaign whose script shows the same cause. With none, or one
-   archived or with no script, there is no script to fix: it closes, nobody is paged, and
-   the owner's Training tab says so;
+   archived or with no script, there is no script to fix: it is handed on (§2d);
 2. waits while that line or campaign already has a Pip draft open, or the client's AI
    allowance is used up (the owner is told, with the AI help page), until that changes. A
-   hand-written script is looked at every `call_mistake_fix_wait_minutes` and handed to you
+   hand-written script is looked at every `call_mistake_fix_wait_minutes` and handed on
    after `call_mistake_fix_max_waits` looks;
-3. runs the kind's script check on that script. No line causes it: closed (`not_in_script`),
-   because the habit is the model's and the speech rules stop it on the call. Only the opening
+3. runs the kind's script check on that script. No line causes it: handed on. Only the opening
    or its notices do (never edited by the healer): handed to you
    (`call_mistake_fix_needs_person`, `attention`);
 4. asks the repair pass (`agents/script_heal`) to rewrite exactly those lines, billed to the
    client's AI allowance. The pass saves the script and puts it on that line's or campaign's
    calls, as the owner's Save does;
 5. reads the check again: no line faulted, the fix is `fixed`; still faulted, it asks again up
-   to `call_mistake_fix_max_attempts` times, then hands it to you. A draft from before the pass
+   to `call_mistake_fix_max_attempts` times, then hands it on. A draft from before the pass
    saved by itself stays `proposed` until the owner keeps or discards it.
+
+Handed on (`handed_on`, D-1156) closes the problem here and queues the agent's own step at once:
+the mistake goes to a rule in the agent's own call rules (§2d). With that playbook switched off
+there is no next place, so a spent repair comes to you instead.
 
 One handed to you is read again when the agent or its script changes, and at least every
 `call_mistake_fix_wait_minutes`: it closes once nothing is left to fix, and is repaired when the
@@ -131,7 +133,7 @@ What you do when it is handed to you: fix the line's or campaign's script with t
 (view-as). Then "Mark as handled". Fixes the healer put live
 on an agent's own script before D-1005 still show, and the owner can still Undo them. Every
 fix is on `/admin/ops/call-mistakes` under "Script fixes": "With our team" only while its problem
-here is open, "No script fix" once it closed with nothing in the script to change. Pause it with the kill switch
+here is open, "Handed on" once the script turned out not to be the place. Pause it with the kill switch
 `healer_paused_playbooks=call_mistake_fix`.
 
 ### 2b. Callers cannot hear an agent (`voice_fallback`, D-987)
@@ -190,52 +192,64 @@ handled". Pause it with `healer_paused_playbooks=voice_fallback`; put it in dry 
   (`call_objective_fast_burn`). A single `voice_failed` with a healthy probe stays
   `attention` plus the owner's line.
 
-### 2d. A speech habit, fixed in the agent's own call rules (`speech_habit_fix`, D-1089)
+### 2d. A mistake, fixed in the agent's own call rules (`speech_habit_fix`, D-1089, D-1156)
 
-Some mistakes are how the agent talks, not a script line: the same opening or ending words,
-a line said twice, a textbook word, words in brackets read out, a greeting mid-call, long
-turns. Every hour (`heal_speech_habits`, :27) the playbook queues one step per agent with a
-block being watched or such a habit on `speech_heal_min_calls` calls. The step:
+Every mistake the script does not cause, from the first call that shows it. Every hour
+(`heal_speech_habits`, :27) the playbook queues one step per agent with a rule in force or a mistake
+on its calls; a script fix that hands on queues one at once. The step, one at a time per agent:
 
-1. reads the agent's newest `speech_heal_calls_read` calls (redacted text) for the words of
-   each habit, keeping only words said on two or more calls, never a lead's name, a
-   redaction mark or anything about AI or recording;
-2. joins them to the block already in force, cuts the block to `speech_heal_block_max_chars`
-   and writes it as a new row of `agent_speech_heals`; live apply republishes the agent's
-   lines and campaigns, and the block is read last in their call rules
-   (`voice.callInstructions`). The owner reads "Fixed on <date> · watching calls";
-3. after `speech_heal_watch_calls` calls, keeps it when each habit shows on at most
-   `speech_heal_fixed_max_calls` of them and the agent's other mistakes did not rise more than
-   `speech_heal_worse_per_100_calls` per 100 calls; otherwise takes it out (the block before is
-   in force again, republished) and raises `speech_habit_fix_rolled_back`.
+1. takes out blocks from before D-1156 (written against several mistakes, judged on an engine that is
+   gone), and starts the count again for a rule made on another engine than the one in use;
+2. judges each rule in force by itself: its mistake on more than `speech_heal_fixed_max_calls` calls
+   takes it out at once; after `speech_heal_watch_calls` calls without that it held. Where the
+   agent's other mistakes rose, its newest rule comes out;
+3. puts a caller's question the agent answered from nowhere on the owner's Questions to answer;
+4. replays each other mistake: the moment it happened, redacted, answered by the agent's own model
+   `speech_heal_replays` times on `speech_heal_replay_moments` calls with its present rules, then with
+   one more. A rule goes in only on a clear win. Else the next one is tried, up to
+   `speech_heal_max_tries`, and then you are asked (§2e).
 
-A step that changes nothing is in the ledger when its outcome changes (`nothing_due`,
-`nothing_found`, `watching`, `retired_calls_only`, `agent_gone`). Habits heard only on calls of a
-retired engine are never written into the agent.
+It never edits a script, the opening, the notices, the truthful answers, the do-not-call handling, a
+price or a fact, and it does nothing on an engine that does not run our call rules.
 
-It never edits a script, the opening, the notices or the truthful answers. It does nothing on
-an engine that does not run our call rules (`engine/hosted_platform.runs_our_call_rules`; Bolna
-and our own loop both do). What
-you do when a block is taken out: read the agent's calls, change the platform rule for the
-kind and note the change on `/admin/ops/call-mistakes` ("Speech-habit fixes" lists every
-block). Pause it with `healer_paused_playbooks=speech_habit_fix`; a paused playbook leaves
-blocks already in force as they are.
+**What it costs.** Our cost, never the client's: `platform_ai_usage`, `system_actor` `repair_replay`,
+`viewing_tenant_id` the client. The day's ceilings are `speech_heal_client_daily_inr` and
+`speech_heal_platform_daily_inr`; at either, repairs go on the next day. Today's spend is on
+`/admin/ops/call-mistakes`, behind the (i) of its first panel.
 
-### 2e. A mistake callers still hear, whatever was tried (`call_mistake_reaching`)
+**When nothing changes**, the ledger says why once: `pip_off`, `client_ceiling`, `platform_ceiling`,
+`ai_paused`, `model_unavailable`, `model_not_priced` (attest the agent's model), `not_published_yet`,
+`no_room`, `watching`, `nothing_due`, `agent_gone`.
 
-`/admin/ops/call-mistakes` works every state out from the checked calls on the voice engine in
-use; nothing pressed there moves one. Every hour (`watch_call_mistakes`, :47) a kind still heard
-on `call_mistake_item_min_calls` calls gets ONE item for our team, however many clients, agents
-and calls show it. Its ledger row names the kind, how many calls, what was tried (stopped on
-calls, agent rules, script fixes) and the newest calls. The item's link is
-`/admin/ops/call-mistakes#<kind>`.
+**To see one agent's replays without changing anything**, with a rupee limit; it prints kinds and
+numbers, never a word of a call:
 
-What you do: open the calls from the kind's row, change the rule named under "Why?", and note
-what you changed. Do not close the item to say it is fixed: it closes by itself once
-`call_mistake_enough_calls` calls in a row, for each client that had the mistake, do not show
-it. One you do close opens again only for calls after that. After an engine switch it closes as
-`no_longer_judged`, because the calls it was opened for say nothing about the new engine. Pause
-it with `healer_paused_playbooks=call_mistake_reaching`.
+```
+sudo -u whyb bash -lc 'cd /var/www/whyb && docker compose -p whyb -f compose.prod.yml exec -T \
+  workers python -m scripts.replay_repairs --client <slug> --agent "<name or id>" --max-inr 25'
+```
+
+Every try is on `/admin/ops/call-mistakes` under "Rules tried". Pause it with
+`healer_paused_playbooks=speech_habit_fix`, or watch it without changes with
+`healer_shadow_playbooks=speech_habit_fix` (a dry run still pays for its replays, once per new call);
+rules already in stay in.
+
+### 2e. A mistake that needs your decision (`call_mistake_reaching`)
+
+Every hour (`watch_call_mistakes`, :47) a mistake gets ONE item when the tries on an agent are spent, or
+when one rule was proved against it on `speech_heal_platform_agents` agents, which makes it our own
+rules' fault. It raises `call_mistake_needs_you` once. The item's link is
+`/admin/ops/call-mistakes#<kind>`, where "Waiting for you" says what callers heard, what was tried, what
+each replay showed, and one proposed rule:
+
+- **Use this rule** (step-up) puts it into the agents named, or for one found on several agents into
+  every client's agents, which are published again at once. Its calls are watched like any other's.
+- **Dismiss** changes no agent. If callers hear it again after that, the repairs start over.
+
+It closes by itself once nothing is left to decide. After an engine switch it closes as
+`no_longer_judged`, because the calls it was opened for say nothing about the new engine. Pause it with
+`healer_paused_playbooks=call_mistake_reaching`. A rule given to every agent is listed under "Rules
+every agent has" on the same page, with **Take it out** (step-up), which publishes them all again.
 
 ## 3. Every line on one engine (`engine_platform_outage`)
 

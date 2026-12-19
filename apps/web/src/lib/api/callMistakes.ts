@@ -10,7 +10,11 @@
  *   GET  /v1/ops/call-mistakes                            the fleet's, by kind (admin)
  *   POST /v1/ops/call-mistakes/{kind}/fixed               a note of what was changed; moves no state (admin)
  *   GET  /v1/ops/call-mistakes/fixes                      every agent's script fixes (admin, D-985)
- *   GET  /v1/ops/call-mistakes/speech-heals               every agent's speech-habit fixes (admin, D-1089)
+ *   GET  /v1/ops/call-mistakes/speech-heals               every rule tried against a mistake (admin, D-1156)
+ *   GET  /v1/ops/call-mistakes/repairs                    the healer's results and what a person decides (admin)
+ *   POST /v1/ops/call-mistakes/{kind}/repair/accept       put the proposed rule in (admin, step-up)
+ *   POST /v1/ops/call-mistakes/{kind}/repair/dismiss      leave it until callers hear it again (admin)
+ *   POST /v1/ops/call-mistakes/{kind}/repair/take-back    take a rule every agent carries out again (admin, step-up)
  *
  * The state, whether Undo is offered and the order come from the server; this module only
  * words them.
@@ -18,7 +22,10 @@
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
-import { adminSession } from "./admin";
+import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
+import { lookup } from "@/lib/lookup";
+
+import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest, type Session } from "./client";
 import { invalidateScript } from "./script";
 import type { components } from "./schema";
@@ -37,11 +44,26 @@ export type FleetFixes = Schemas["FleetFixesOut"];
 export type FleetSpeechHeal = Schemas["FleetSpeechHealOut"];
 export type FleetSpeechHeals = Schemas["FleetSpeechHealsOut"];
 export type MistakeState = AgentMistake["state"];
+export type Repairs = Schemas["RepairsOut"];
+export type RepairAsk = Schemas["RepairAskOut"];
+export type SharedRule = Schemas["SharedRuleOut"];
+export type RepairTry = Schemas["RepairTryOut"];
+export type RepairDecision = Schemas["RepairDecisionOut"];
 export type PlatformMistakeState = PlatformMistake["state"];
 
 export const PLATFORM_MISTAKES_PATH = "/v1/ops/call-mistakes";
 export const FLEET_FIXES_PATH = "/v1/ops/call-mistakes/fixes";
 export const FLEET_SPEECH_HEALS_PATH = "/v1/ops/call-mistakes/speech-heals";
+export const REPAIRS_PATH = "/v1/ops/call-mistakes/repairs";
+
+export function repairDecisionPath(kind: string, decision: "accept" | "dismiss" | "take-back"): string {
+  return `${PLATFORM_MISTAKES_PATH}/${encodeURIComponent(kind)}/repair/${decision}`;
+}
+
+/** The confirmation the server asks for before a rule goes into agents (`repair_confirmation`). */
+export function repairConfirmation(kind: string): string {
+  return `accept_mistake_repair:${kind}`;
+}
 
 /** The owner's Undo of our fix of one mistake in their agent's script (D-985). */
 export function mistakeUndoPath(agentId: string, kind: string): string {
@@ -91,6 +113,53 @@ export function useNoteMistakeChange() {
         body: { note },
       }),
     onSuccess: () => void client.invalidateQueries({ queryKey: platformMistakesKey }),
+  });
+}
+
+export const repairsKey = ["admin", "ops", "call-mistakes", "repairs"] as const;
+
+export function useRepairs(enabled = true): UseQueryResult<Repairs> {
+  return useQuery({
+    queryKey: repairsKey,
+    queryFn: () => apiRequest<Repairs>(adminSession(), REPAIRS_PATH),
+    enabled,
+  });
+}
+
+/** Takes a rule every client's agents carry out again; they are all published again. */
+export function useTakeBackRepair() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (kind: string) =>
+      confirmedAdminRequest<RepairDecision>(
+        repairDecisionPath(kind, "take-back"),
+        { method: "POST", confirmAction: `take_back_mistake_repair:${kind}` },
+        "Taking this rule out of every client's agents.",
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: platformMistakesKey }),
+  });
+}
+
+/** Sends the proposal as it was read, so nobody accepts one that changed under them. */
+export function useDecideRepair() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ask, decision }: { ask: RepairAsk; decision: "accept" | "dismiss" }) =>
+      decision === "accept"
+        ? confirmedAdminRequest<RepairDecision>(
+            repairDecisionPath(ask.kind, decision),
+            {
+              method: "POST",
+              body: { scope: ask.proposal?.scope, rule_key: ask.proposal?.rule_key },
+              confirmAction: repairConfirmation(ask.kind),
+            },
+            "Putting this rule into agents.",
+          )
+        : apiRequest<RepairDecision>(adminSession(), repairDecisionPath(ask.kind, decision), {
+            method: "POST",
+          }),
+    // Every list of the page reads the same tries.
+    onSettled: () => client.invalidateQueries({ queryKey: platformMistakesKey }),
   });
 }
 
@@ -159,16 +228,10 @@ export function useUndoMistakeFix(session: Session, agentId: string) {
 }
 
 /**
- * The client's words for each state: we fix these, the client never does. Each says only
- * what is true (D-970). Four are read off the agent's calls: "told" because the account's
- * first call showing a kind alerts our team (`call_mistake_new`) and a kind that comes back
- * alerts it again (`call_mistake_back`); "fixed" once enough calls in a row did not show it;
- * "earlier" where only calls from before the engine in use did, with no provider named. The
- * `script_*` ones are the healer's fix: made by Pip in the script of the line or campaign the
- * call was on (D-1038), a draft from before that for the owner to review (`waiting` while it is
- * still there), or, older still, live, put back or undone in the agent's own script (D-985). The `agent_*` ones
- * are a speech habit fixed in the agent's own call rules (D-1089): waiting for more calls,
- * about to be written, in and watched, held, or taken out because it did not hold.
+ * The client's words for each state: who has the mistake now, in a few words. Every row says one,
+ * and none says nobody. The `script_*` ones are Pip's repair of the script line that causes it
+ * (D-1038, D-985), the `agent_*` ones a rule in the agent's own call rules, proved on a replay of
+ * the call before it goes in (D-1156). `waiting` is whether a draft is still there to review.
  */
 export function clientStateLine(
   state: MistakeState,
@@ -176,42 +239,37 @@ export function clientStateLine(
   cleanCalls = 0,
   waiting = true,
 ): string {
-  if (state === "script_proposed" && !waiting) return "You looked at our fix";
   switch (state) {
-    case "back":
-      return "Gone for a while, then seen again · our team has been told";
     case "fixed":
-      return `Not seen in the last ${callsWord(cleanCalls)}`;
+      return `Gone · not seen in the last ${callsWord(cleanCalls)}`;
     case "earlier":
-      return "Seen before we changed how calls run · not seen since";
+      return "Not seen since we changed how calls run";
     case "script_fixing":
       return "Fixing it in your script";
     case "script_proposed":
-      return "A fix is ready for you to review";
-    case "no_job":
-      return "Not on an Inbound line or campaign · no script to fix";
+      return waiting ? "A fix is ready for you to review" : "You looked at our fix";
     case "script_live":
-      return fixedOn ? `Fixed in your script on ${fixedOn} · watching the next calls` : "Fixed in your script · watching the next calls";
+      return fixedOn ? `Fixed in your script on ${fixedOn} · watching calls` : "Fixed in your script · watching calls";
     case "script_fixed":
       return cleanCalls === 0 ? "Fixed in your script" : `Fixed in your script · not seen in ${callsWord(cleanCalls)}`;
     case "script_rolled_back":
       return "Came back · we put your script back";
     case "script_undone":
       return "You put your old script back";
-    case "with_team":
-      return "Our team is fixing this";
-    case "agent_pending":
-      return "Fixed in your agent if it happens again";
-    case "agent_fixing":
-      return "Fixing it in your agent";
+    case "agent_testing":
+      return "Testing a fix";
+    case "agent_unseen":
+      return "Not seen when retested · watching calls";
     case "agent_watching":
       return fixedOn ? `Fixed on ${fixedOn} · watching calls` : "Fixed · watching calls";
     case "agent_fixed":
-      return `Fixed in your agent · not seen in ${callsWord(cleanCalls)}`;
-    case "agent_rolled_back":
-      return "Came back · we undid our change";
-    default:
-      return "Not fixed yet · our team has been told";
+      return cleanCalls === 0 ? "Fixed itself" : `Fixed itself · not seen in ${callsWord(cleanCalls)}`;
+    case "owner_question":
+      return "Needs an answer from you";
+    case "needs_pip":
+      return `Needs ${ASSISTANT_NAME} turned on to test a fix`;
+    case "with_team":
+      return "Our team is looking at it";
   }
 }
 
@@ -233,33 +291,53 @@ export const FIX_ENDED_WORDS: Record<string, string> = {
   came_back: "the mistake came back",
   worse: "other mistakes rose",
   owner: "the owner pressed Undo",
-  no_script_cause: "no line of the script causes it",
+  no_script_cause: "no line of the script causes it, so the agent's own rules are tried",
   waited_too_long: "waited too long for a chance",
-  attempts_spent: "the fixes did not pass their check",
+  attempts_spent: "the rewrites did not clear it, so the agent's own rules are tried",
   script_changed: "the script changed after the fix",
   agent_gone: "the agent is gone",
-  no_job: "the call was on no line or campaign",
+  no_job: "the call was on no line or campaign, so the agent's own rules are tried",
 };
 
-/** The operator's words for where a rule against a speech habit stands (`FleetSpeechHealOut`). */
+/** The operator's words for where one try at a mistake stands (`FleetSpeechHealOut`). */
 export function speechHealState(heal: FleetSpeechHeal): string {
   if (heal.state === "fixed") return "Held";
   if (heal.state === "rolled_back") return "Taken out";
+  if (heal.state === "unproven") return "Not used";
+  if (heal.state === "retired") return "Retired";
   return heal.calls_watched === 0 ? "Waiting for calls" : "Watching calls";
 }
 
-/** What happened after it was added, in one sentence. */
+/** Why a try is not in force, in one sentence (`SpeechHealEnding`). */
+export const TRY_ENDED_WORDS: Record<NonNullable<RepairTry["ended_because"]>, string> = {
+  came_back: "Calls showed the mistake again, so it was taken out.",
+  worse: "Other mistakes rose with it.",
+  no_win: "The replay was not clearly better with it.",
+  not_reproduced: "Replayed as it happened, the agent did not make the mistake often enough to prove a fix.",
+  not_judged: "Nothing on the call could judge a replay.",
+  no_wording: "No new rule could be written.",
+  engine_changed: "It was judged on a voice engine no longer in use.",
+  made_room: "It had held, and made room for a newer rule.",
+  by_person: "A person decided.",
+};
+
+/** "4 of 5 replies before, 0 of 5 with it", or null where no replay was made. */
+export function replayLine(tried: Pick<RepairTry, "replay_before" | "replay_after">): string | null {
+  const { replay_before: before, replay_after: after } = tried;
+  if (!before) return null;
+  const was = `Mistake in ${before.made} of ${before.replies} replays before`;
+  return after ? `${was}, ${after.made} of ${after.replies} with the rule` : was;
+}
+
+/** What happened after it was tried, in one sentence. */
 export function speechHealStory(heal: FleetSpeechHeal): string {
   if (heal.state === "watching") {
     return heal.calls_watched === 0
-      ? "No calls since it was added, so there is nothing to judge yet."
+      ? "No calls since it went in, so there is nothing to judge yet."
       : `${heal.calls_watched} of the ${callsWord(heal.calls_needed)} that decide it.`;
   }
-  const after = callsWord(heal.calls_watched);
-  if (heal.state === "fixed") return `The habit stopped. Judged on ${after}.`;
-  return heal.ended_because === "worse"
-    ? `Other mistakes rose, so it was taken out after ${after}.`
-    : `The habit did not stop, so it was taken out after ${after}.`;
+  if (heal.state === "fixed") return `The mistake stopped. Judged on ${callsWord(heal.calls_watched)}.`;
+  return heal.ended_because ? TRY_ENDED_WORDS[heal.ended_because] : "";
 }
 
 /** Where a mistake no call showed came from: the check of the live script (D-989). */
@@ -273,78 +351,25 @@ export const FIX_FOUND_BY_WORDS: Record<FleetFix["found_by"], string> = {
 
 type CallMistakeFix = CallMistake["fix"];
 
-const CALL_MISTAKE_FIX_WORDS: Record<Exclude<CallMistakeFix, "told">, string> = {
-  repaired: "Fixed in your script",
-  repairing: "Fixing it in your script",
-  in_script: "In your script",
-  agent_repaired: "Fixed in your agent",
+const CALL_MISTAKE_FIX_WORDS: Record<CallMistakeFix, { words: string; tone: "ok" | "neutral" | "warn" }> = {
+  repaired: { words: "Fixed in your script", tone: "ok" },
+  repairing: { words: "Fixing it in your script", tone: "neutral" },
+  in_script: { words: "In your script", tone: "warn" },
+  agent_repaired: { words: "Fixed in your agent", tone: "ok" },
+  testing: { words: "Testing a fix", tone: "neutral" },
+  unseen: { words: "Watching calls", tone: "neutral" },
+  gone: { words: "Not seen since", tone: "ok" },
+  earlier: { words: "An older call", tone: "neutral" },
+  owner_question: { words: "Needs an answer from you", tone: "warn" },
+  needs_pip: { words: `Needs ${ASSISTANT_NAME} turned on`, tone: "warn" },
+  with_team: { words: "Our team is looking at it", tone: "neutral" },
 };
 
-/**
- * What a list says beside a mistake on a call (`CallMistakeOut.fix`): the script it was spoken
- * from repaired of it since, being repaired now, or still causing it. Null for one no line of
- * a script causes (`told`, and an API older than this screen that sends no `fix`): that is how
- * the agent speaks, which the list says once for all of them (`AGENT_SPEECH_LINE`) rather than
- * beside each, because nine rows each ending "our team has been told" read as a broken product.
- */
-export function callMistakeFix(fix: CallMistakeFix | undefined): {
-  words: string;
-  tone: "ok" | "neutral" | "warn";
-} | null {
-  if (fix === undefined || fix === "told") return null;
-  return {
-    words: CALL_MISTAKE_FIX_WORDS[fix],
-    tone: fix === "repaired" || fix === "agent_repaired" ? "ok" : fix === "in_script" ? "warn" : "neutral",
-  };
+/** What a list says beside a mistake on a call (`CallMistakeOut.fix`): who has it now. */
+export function callMistakeFix(fix: CallMistakeFix) {
+  // An API from before this screen sends `told` for a mistake the healer had.
+  return lookup(CALL_MISTAKE_FIX_WORDS, fix) ?? CALL_MISTAKE_FIX_WORDS.testing;
 }
-
-/** Said once under a list of mistakes when any of them is how the agent speaks (D-1091). */
-export const AGENT_SPEECH_LINE = "Our team is fixing how the agent speaks.";
-
-/** The same line once every one of them has a fix in (`FIXED_SPEECH_STATES`). */
-export const AGENT_SPEECH_FIXED_LINE = "We fixed how the agent speaks.";
-
-/** The line where only calls from before the engine in use showed how it spoke wrongly. */
-export const AGENT_SPEECH_EARLIER_LINE = "Seen before we changed how calls run, and not since.";
-
-/** Whether a call's mistake is how the agent speaks: no line of a script causes it. */
-export function isAgentSpeech(fix: CallMistakeFix | undefined): boolean {
-  return fix === undefined || fix === "told";
-}
-
-/**
- * The agent list's states that are ours, not the owner's (D-1091): a platform rule we fix,
- * fixed, or seen again after our fix, and a mistake on a call with no script to fix. The
- * owner's list says them in one line, with the full rows behind "Show all".
- */
-export const AGENT_SPEECH_STATES: ReadonlySet<MistakeState> = new Set<MistakeState>([
-  "fixing",
-  "fixed",
-  "back",
-  "earlier",
-  "with_team",
-  "no_job",
-  "agent_pending",
-  "agent_fixing",
-  "agent_watching",
-  "agent_fixed",
-  "agent_rolled_back",
-]);
-
-/** Of those, the ones with a fix in: a platform rule changed, or the agent's own call rules. */
-export const FIXED_SPEECH_STATES: ReadonlySet<MistakeState> = new Set<MistakeState>([
-  "fixed",
-  "agent_watching",
-  "agent_fixed",
-]);
-
-/** Of those, the ones with nothing to tell the owner beyond `AGENT_SPEECH_LINE`. */
-export const WITH_OUR_TEAM_STATES: ReadonlySet<MistakeState> = new Set<MistakeState>([
-  "fixing",
-  "back",
-  "with_team",
-  "no_job",
-]);
 
 /**
  * What "Fix in script" writes in Pip's ask box for a mistake a line of the call's script still

@@ -8,15 +8,15 @@ ledger shows, and the escalation:
 ACT      The newest call showing the kind names the line or campaign it was spoken from
          (`mistake_fixes.holder_of_latest_call`); for a call on neither, the agent's current
          line or campaign whose script shows the same cause. None, or one with no script or
-         archived since, has no script to fix: the fix settles `no_job` and closes. The fix
+         archived since, has no script to fix: the fix settles `no_job` and is handed on. The fix
          waits (`incidents.wait_for`, looked at again when the script, the agent or the
          allowance changes) while that line or campaign has a Pip draft being written or
          waiting for review, or the client's AI allowance is used up; a hand-written script
          is looked at `call_mistake_fix_max_waits` times and then handed to our team. It never
          writes over any of them. The mistake's script check (`script_heal.kind_findings`,
-         read as the heal pass reads it) names the lines. None closes it `not_in_script`: the
-         habit is the model's, which the speech rules stop on the call. Only the protected
-         opening and notice parts hands it to our team. Otherwise
+         read as the heal pass reads it) names the lines. With none, the mistake is handed on to
+         the agent's own call rules (`_hand_on`, D-1156). Only the protected opening and notice
+         parts hands it to our team. Otherwise
          the repair pass is asked for on the holder (`agents/script_heal.queue_now`), which
          has Pip rewrite exactly the faulted lines, saves the script itself and meters it to
          the client's AI allowance (founder, 24 Nov 2026: what Pip can fix is fixed
@@ -24,7 +24,7 @@ ACT      The newest call showing the kind names the line or campaign it was spok
 VERIFY   Once the pass has run, the mistake's check is read again on the saved script: no
          faulted line settles the fix `fixed` from now, which the owner reads as fixed in
          their script; a line still faulted asks again up to
-         `call_mistake_fix_max_attempts`, then hands the kind to our team.
+         `call_mistake_fix_max_attempts`, then hands the kind on to the agent's own call rules.
 
 A fix none of whose calls ran on an engine we can still reach, whose agent or client is gone,
 or whose script no longer shows the cause is closed with that reason (`incidents.close`,
@@ -48,7 +48,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
-from apps.api.agents import mistake_fixes, script_heal
+from apps.api.agents import mistake_fixes, repair_cases, script_heal
 from apps.api.agents.call_mistakes import WINDOW_DAYS
 from apps.api.agents.mistake_fixes import Holder, HolderScript, MistakeFix, holder_table
 from apps.api.agents.script_checks import mistake_findings
@@ -62,6 +62,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.healer import incidents, ledger, relevance
 from apps.api.healer.incidents import ClosedReason, Incident, WaitingFor
 from apps.api.healer.playbooks import in_shadow
+from apps.api.reliability.service import enqueue_outbox_once
 
 log = get_logger(__name__)
 
@@ -73,10 +74,10 @@ NEEDS_PERSON: Final = "call_mistake_fix_needs_person"
 PROPOSED_NOTICE: Final = "script_fix_proposed"
 #: The owner's notice while the fix waits on the AI allowance.
 WAITING_NOTICE: Final = "script_fix_waiting"
-#: Why a mistake no line causes is closed rather than handed over.
-NOT_IN_SCRIPT: Final = (
-    "no line of the script causes it; it is how the agent talks, which the speech rules handle"
-)
+#: One agent's step of the repairs in its own call rules (`workers/speech_heal`).
+HEAL_AGENT_JOB: Final = "heal_agent_speech"
+#: Why a mistake the script does not cause leaves the script healer.
+NOT_IN_SCRIPT: Final = "no line of the script causes it"
 #: How soon a fix looks again after asking for the repair: the pass waits out its debounce
 #: (`script_heal.DEBOUNCE_S`) and then asks one model, well inside this.
 REPAIR_LOOK_S: Final = 2 * 60
@@ -205,7 +206,6 @@ async def _needs_person(incident: Incident, fix: MistakeFix, *, ended: str, why:
 _ENDING: Final[dict[ClosedReason, str]] = {
     "agent_gone": "agent_gone",
     "client_closed": "agent_gone",
-    "not_in_script": "no_script_cause",
 }
 
 
@@ -234,6 +234,44 @@ async def _close(
     log.info(
         "call_mistake_fix_closed",
         extra={"agent_id": str(fix.agent_id), "kind": fix.kind, "reason": reason},
+    )
+
+
+async def _hand_on(incident: Incident, fix: MistakeFix, *, ended: str, why: str) -> None:
+    """The script is not where this mistake can be repaired, or the repair there did not clear it:
+    the next place in its map is (`repair_map.REPAIRS`), a rule in the agent's own call rules. The
+    fix settles, its incident closes saying so, and the agent's step is queued at once. With those
+    repairs switched off there is no next place, so a person has it unless no line causes it."""
+    if not repair_cases.repairs_on() and ended in ("attempts_spent", "waited_too_long"):
+        await _needs_person(incident, fix, ended=ended, why=why)
+        return
+    async with tenant_session(fix.tenant_id) as session:
+        if fix.state in ("fixing", "live", "proposed"):
+            await _set_fix(
+                session,
+                fix,
+                "state = 'needs_person', settled_at = now(), ended_because = :ended, "
+                "proposal_id = NULL",
+                ended=ended,
+            )
+        await _close_client_notice(session, incident)
+        await enqueue_outbox_once(
+            session,
+            job=HEAL_AGENT_JOB,
+            payload={"tenant_id": str(fix.tenant_id), "agent_id": str(fix.agent_id)},
+            dedupe_key=f"speech-heal:{fix.agent_id}:after:{incident.id}",
+        )
+    async with untenanted_session() as session:
+        await incidents.close(
+            session,
+            incident.id,
+            reason="handed_on",
+            why=f"handed on to the agent's own call rules: {why}",
+            outcome="handed_on",
+        )
+    log.info(
+        "call_mistake_fix_handed_on",
+        extra={"agent_id": str(fix.agent_id), "kind": fix.kind, "reason": ended},
     )
 
 
@@ -266,9 +304,9 @@ async def _wait_for(
 
 async def _wait_for_hand_written(incident: Incident, fix: MistakeFix) -> None:
     """A hand-written script has no steps to check and is never edited by the healer, so
-    after `call_mistake_fix_max_waits` looks a person reads it with the owner."""
+    after `call_mistake_fix_max_waits` looks the agent's own rules are tried instead."""
     if fix.waits + 1 >= get_settings().call_mistake_fix_max_waits:
-        await _needs_person(
+        await _hand_on(
             incident,
             fix,
             ended="waited_too_long",
@@ -337,7 +375,8 @@ async def _act(incident: Incident, fix: MistakeFix) -> None:
         return
     target, why = await _target(fix)
     if target is None:
-        await _close(incident, fix, "cause_gone", why=why, outcome="no_job")
+        # Calls show it, or the fix would have closed above, so it goes on to the next place.
+        await _hand_on(incident, fix, ended="no_job", why=why)
         return
     await _request_repair(incident, fix, target)
 
@@ -402,7 +441,7 @@ async def _request_repair(incident: Incident, fix: MistakeFix, target: HolderScr
         pip_on = await account_content_may_reach_models(session, tenant_id=tenant_id)
     paths = mistake_fixes.fix_paths(repairable)
     if not findings:
-        await _close(incident, fix, "not_in_script", why=NOT_IN_SCRIPT)
+        await _hand_on(incident, fix, ended="no_script_cause", why=NOT_IN_SCRIPT)
         return
     if not paths:
         await _needs_person(
@@ -496,7 +535,7 @@ async def _check_repair(incident: Incident, fix: MistakeFix) -> None:
         await _repaired(incident, fix)
         return
     if fix.attempts >= get_settings().call_mistake_fix_max_attempts:
-        await _needs_person(
+        await _hand_on(
             incident,
             fix,
             ended="attempts_spent",
@@ -544,7 +583,7 @@ async def _retry_or_give_up(incident: Incident, fix: MistakeFix, *, why: str) ->
     await _record(incident, fix, step="verify", outcome="failed", detail=why)
     if fix.attempts >= get_settings().call_mistake_fix_max_attempts:
         refreshed = await _reload(fix)
-        await _needs_person(
+        await _hand_on(
             incident,
             refreshed or fix,
             ended="attempts_spent",
@@ -685,19 +724,14 @@ async def _recheck_escalated(incident: Incident, fix: MistakeFix) -> None:
         return
     target, why = await _target(fix)
     if target is None:
-        await _close(incident, fix, "cause_gone", why=why)
+        await _hand_on(incident, fix, ended="no_job", why=why)
         return
     assert target.script is not None
     if not target.script.raw_override:
         async with tenant_session(fix.tenant_id) as session:
             findings, repairable = await _faulted(session, fix, target)
         if not findings:
-            if fix.ended_because == "no_script_cause":
-                await _close(incident, fix, "not_in_script", why=NOT_IN_SCRIPT)
-            else:
-                await _close(
-                    incident, fix, "cause_gone", why="the script no longer causes the mistake"
-                )
+            await _hand_on(incident, fix, ended="no_script_cause", why=NOT_IN_SCRIPT)
             return
         if (
             mistake_fixes.fix_paths(repairable)
@@ -710,6 +744,9 @@ async def _recheck_escalated(incident: Incident, fix: MistakeFix) -> None:
             if again is not None and again.state == "fixing":
                 await _request_repair(incident, again, target)
                 return
+    if fix.ended_because in ("attempts_spent", "waited_too_long") and repair_cases.repairs_on():
+        await _hand_on(incident, fix, ended=fix.ended_because, why="the script repair was spent")
+        return
     await _advance(incident, state="escalated", next_in_s=_wait_s(), outcome="escalated")
 
 

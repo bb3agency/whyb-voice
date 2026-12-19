@@ -51,6 +51,7 @@ CLOSED_REASONS: Final = (
     "client_closed",
     "cause_gone",
     "not_in_script",
+    "handed_on",
     "duplicate",
     "by_person",
 )

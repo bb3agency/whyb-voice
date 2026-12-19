@@ -5,14 +5,10 @@ import { useId, useState } from "react";
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
-import {
-  AGENT_SPEECH_LINE,
-  callMistakeFix,
-  fixInScriptPrompt,
-  isAgentSpeech,
-  type CallMistake,
-} from "@/lib/api/callMistakes";
+import { MistakeAction } from "@/components/improvement/MistakeAction";
+import { callMistakeFix, fixInScriptPrompt, type CallMistake } from "@/lib/api/callMistakes";
 import type { components } from "@/lib/api/schema";
+import { useClientRealm } from "@/lib/api/session";
 import { useLook } from "@/lib/look";
 
 type FixScript = components["schemas"]["CallFixScriptOut"];
@@ -21,9 +17,8 @@ type FixScript = components["schemas"]["CallFixScriptOut"];
  * "What went wrong on this call" (D-949, D-1091): the few mistakes most worth the owner's
  * attention (the server's order and count: one a line of the call's script still causes
  * first, with "Fix in script", then the most serious and most frequent), the rest behind
- * "Show all". A mistake no script line causes is how the agent speaks, which our team fixes:
- * the card says so once, not beside each row. A row whose transcript line is on screen jumps
- * to it. Hidden when empty (the screen decides).
+ * "Show all". Every row says who has it now (D-1156). A row whose transcript line is on screen
+ * jumps to it. Hidden when empty (the screen decides).
  */
 export function CallMistakesCard({
   mistakes,
@@ -42,9 +37,9 @@ export function CallMistakesCard({
   const [all, setAll] = useState(false);
   const listId = useId();
   const look = useLook();
+  const { session } = useClientRealm();
   const visible = all ? mistakes : mistakes.slice(0, Math.max(1, shown));
   const more = mistakes.length > visible.length || all;
-  const ours = mistakes.some((m) => isAgentSpeech(m.fix));
 
   return (
     <Section title="What went wrong on this call" panel={Boolean(look)}>
@@ -75,16 +70,18 @@ export function CallMistakesCard({
                     label="Fix in script"
                     prompt={fixInScriptPrompt(script, mistake.label)}
                   />
-                ) : fix ? (
-                  <StatusPill tone={fix.tone}>{fix.words}</StatusPill>
-                ) : null}
+                ) : (
+                  <>
+                    <StatusPill tone={fix.tone}>{fix.words}</StatusPill>
+                    <MistakeAction need={mistake.fix} label={mistake.label} slug={session.orgSlug} />
+                  </>
+                )}
               </div>
             </li>
           );
         })}
       </ul>
-      <div className={`mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${look && !ours && !more ? "hidden" : ""}`}>
-        {ours ? <p className="text-meta text-ink-muted">{AGENT_SPEECH_LINE}</p> : <span />}
+      <div className={`mt-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 ${look && !more ? "hidden" : ""}`}>
         {more ? (
           <button
             type="button"

@@ -193,15 +193,17 @@ async def recent_steps(
 
 
 async def last_detail(
-    session: AsyncSession, *, playbook: str, agent_id: UUID
+    session: AsyncSession, *, playbook: str, agent_id: UUID | None
 ) -> tuple[str, str, str | None] | None:
-    """(step, outcome, detail) of the newest row of one playbook about one agent: what a
-    repeating look compares itself with, so the ledger holds a change and not every look."""
+    """(step, outcome, detail) of the newest row of one playbook about one agent, or with none
+    about the playbook's own runs: what a repeating look compares itself with, so the ledger
+    holds a change and not every look."""
     row = (
         await session.execute(
             text(
                 "SELECT step, outcome, detail FROM heal_actions WHERE playbook = :p "
-                "AND agent_id = :a ORDER BY at DESC, id DESC LIMIT 1"
+                "AND agent_id IS NOT DISTINCT FROM CAST(:a AS uuid) ORDER BY at DESC, id DESC "
+                "LIMIT 1"
             ),
             {"p": playbook, "a": agent_id},
         )

@@ -187,18 +187,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # ── attention: SOMETHING IS MISCONFIGURED OR A VENDOR IS MISBEHAVING. Nobody is
     # woken, and the operator sees it on the board next time they look, which is the
     # right latency for "a capability is off" — it was already off yesterday.
-    # A mistake marked fixed came back on a real call (D-949). Our platform rule did not
-    # hold; the call itself already happened, so this is work, not an outage.
-    "call_mistake_back": "attention",
-    # A mistake no fix was ever recorded for showed on an account for the first time
-    # (D-970). The client is told our team has been told; this is how that stays true.
-    "call_mistake_new": "attention",
+    # A call mistake the automatic repairs did not settle, or one several agents make (D-1156):
+    # one per mistake, raised when its healer item opens. A decision to take, never an outage.
+    "call_mistake_needs_you": "attention",
     # D-985: the healer could not fix a mistake in a script. One agent's quality, not an
     # outage: work, never a page.
     "call_mistake_fix_needs_person": "attention",
-    # D-1089: a speech-habit block in one agent's call rules did not hold and was put back.
-    # One agent's quality, already reverted: work, never a page.
-    "speech_habit_fix_rolled_back": "attention",
     # D-1089: the hourly speech-habit sweep failed every try. No agent's calls changed;
     # habits wait for the next hour: work, not an outage.
     "speech_habit_sweep_abandoned": "attention",
@@ -208,6 +202,10 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-985: a real call showed a mistake and the healer opened its fix. Expected and
     # handled without anyone; the incident is the record.
     "call_mistake_seen": "record",
+    # A mistake an account had not shown, or one it had been rid of (D-949, D-970). The healer is
+    # repairing it, and a person hears of it only when that is spent (`call_mistake_needs_you`).
+    "call_mistake_new": "record",
+    "call_mistake_back": "record",
     # A client's knowledge upload has failed to publish for hours and is still being retried.
     "kb_ingest_stuck": "attention",
     "engine_capability_absent": "attention",

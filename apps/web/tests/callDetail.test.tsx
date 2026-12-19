@@ -649,17 +649,17 @@ describe("what went wrong on this call (D-949)", () => {
       routes(
         detail({
           mistakes: [
-            { kind: "said_again", label: "Said the same line again", instead: "Ask once in other words.", turn_idx: 0, fix: "told" },
-            { kind: "wrong_language", label: "Answered in a different language from the caller", instead: "Reply in the caller's language.", turn_idx: 7, fix: "told" },
+            { kind: "said_again", label: "Said the same line again", instead: "Ask once in other words.", turn_idx: 0, fix: "testing" },
+            { kind: "wrong_language", label: "Answered in a different language from the caller", instead: "Reply in the caller's language.", turn_idx: 7, fix: "testing" },
           ],
         }),
       ),
     );
     const list = await screen.findByRole("list", { name: "What went wrong on this call" });
     expect(list.textContent).toContain("Said the same line again");
-    // How the agent speaks is said once for the card, never beside each row (D-1091).
+    // Every row says who has it now.
     expect(list.textContent).not.toContain("Our team has been told");
-    expect(screen.getAllByText("Our team is fixing how the agent speaks.")).toHaveLength(1);
+    expect(within(list).getAllByText("Testing a fix").length).toBeGreaterThan(0);
     // The advice is for us, not the owner: the call card never shows it.
     expect(list.textContent).not.toContain("Ask once in other words.");
     // Turn 7 is not in this transcript, so only the first row can jump.
@@ -696,7 +696,7 @@ describe("what went wrong on this call (D-949)", () => {
       label,
       instead: "",
       turn_idx: turn,
-      fix: "told" as const,
+      fix: "testing" as const,
     });
     await renderClientPage(
       page,
@@ -723,7 +723,7 @@ describe("what went wrong on this call (D-949)", () => {
         "Change the line that causes it.",
     );
     expect(within(list).getAllByRole("button", { name: /^Fix in script/ })).toHaveLength(1);
-    expect(screen.getAllByText("Our team is fixing how the agent speaks.")).toHaveLength(1);
+    expect(within(list).getAllByText("Testing a fix")).toHaveLength(2);
     const all = screen.getByRole("button", { name: "Show all 5" });
     fireEvent.click(all);
     expect(within(list).getAllByRole("listitem")).toHaveLength(5);

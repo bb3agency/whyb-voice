@@ -3749,23 +3749,21 @@
           },
           "state": {
             "enum": [
-              "fixing",
               "fixed",
-              "back",
               "earlier",
               "script_fixing",
               "script_proposed",
-              "no_job",
               "script_live",
               "script_fixed",
               "script_rolled_back",
               "script_undone",
-              "with_team",
-              "agent_pending",
-              "agent_fixing",
+              "agent_testing",
+              "agent_unseen",
               "agent_watching",
               "agent_fixed",
-              "agent_rolled_back"
+              "owner_question",
+              "needs_pip",
+              "with_team"
             ],
             "title": "State",
             "type": "string"
@@ -11913,8 +11911,14 @@
               "repaired",
               "repairing",
               "in_script",
-              "told",
-              "agent_repaired"
+              "agent_repaired",
+              "testing",
+              "unseen",
+              "gone",
+              "earlier",
+              "owner_question",
+              "needs_pip",
+              "with_team"
             ],
             "title": "Fix",
             "type": "string"
@@ -32669,7 +32673,7 @@
       },
       "FleetSpeechHealOut": {
         "additionalProperties": false,
-        "description": "One agent's speech-habit block (D-1089): kinds, state and counts, never its words.",
+        "description": "One try at one mistake of one agent (D-1156): the rule, what its replay showed and what\ncame of it.",
         "properties": {
           "agent_id": {
             "format": "uuid",
@@ -32706,7 +32710,14 @@
               {
                 "enum": [
                   "came_back",
-                  "worse"
+                  "worse",
+                  "no_win",
+                  "not_reproduced",
+                  "not_judged",
+                  "no_wording",
+                  "engine_changed",
+                  "made_room",
+                  "by_person"
                 ],
                 "type": "string"
               },
@@ -32735,6 +32746,37 @@
             "title": "Labels",
             "type": "array"
           },
+          "replay_after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayCountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replay_before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayCountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          },
           "settled_at": {
             "anyOf": [
               {
@@ -32747,11 +32789,30 @@
             ],
             "title": "Settled At"
           },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "words",
+                  "ready",
+                  "written",
+                  "team"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
           "state": {
             "enum": [
               "watching",
               "fixed",
-              "rolled_back"
+              "rolled_back",
+              "unproven",
+              "retired"
             ],
             "title": "State",
             "type": "string"
@@ -32766,6 +32827,10 @@
           "labels",
           "state",
           "ended_because",
+          "rule",
+          "source",
+          "replay_before",
+          "replay_after",
           "block_chars",
           "calls_watched",
           "calls_needed",
@@ -36571,7 +36636,15 @@
             "enum": [
               "repaired",
               "repairing",
-              "told"
+              "in_script",
+              "agent_repaired",
+              "testing",
+              "unseen",
+              "gone",
+              "earlier",
+              "owner_question",
+              "needs_pip",
+              "with_team"
             ],
             "title": "Status",
             "type": "string"
@@ -53758,9 +53831,32 @@
             "title": "Agent Rules Out",
             "type": "integer"
           },
+          "agent_rules_refused": {
+            "title": "Agent Rules Refused",
+            "type": "integer"
+          },
           "calls": {
             "title": "Calls",
             "type": "integer"
+          },
+          "cases": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "script",
+                "testing",
+                "unseen",
+                "watching",
+                "fixed",
+                "pip_off",
+                "person",
+                "off"
+              ]
+            },
+            "title": "Cases",
+            "type": "object"
           },
           "clean_calls": {
             "title": "Clean Calls",
@@ -53801,8 +53897,7 @@
           "fixed_in": {
             "enum": [
               "script",
-              "agent",
-              "platform"
+              "agent"
             ],
             "title": "Fixed In",
             "type": "string"
@@ -53924,10 +54019,12 @@
           "earlier_calls",
           "earlier_example",
           "fixed_in",
+          "cases",
           "drafts",
           "drafts_waiting",
           "agent_rules",
           "agent_rules_out",
+          "agent_rules_refused",
           "item_opened_at",
           "rule",
           "note",
@@ -61403,6 +61500,423 @@
         "title": "RenameIn",
         "type": "object"
       },
+      "RepairAskOut": {
+        "additionalProperties": false,
+        "description": "One mistake a person decides about.",
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/RepairCaseOut"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "everyone": {
+            "title": "Everyone",
+            "type": "boolean"
+          },
+          "instead": {
+            "title": "Instead",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "platform_rule": {
+            "title": "Platform Rule",
+            "type": "string"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepairProposalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "instead",
+          "platform_rule",
+          "everyone",
+          "cases",
+          "proposal"
+        ],
+        "title": "RepairAskOut",
+        "type": "object"
+      },
+      "RepairCaseOut": {
+        "additionalProperties": false,
+        "description": "One agent that makes the mistake.",
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "client_slug": {
+            "title": "Client Slug",
+            "type": "string"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/MistakeExampleOut"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "script",
+              "testing",
+              "unseen",
+              "watching",
+              "fixed",
+              "pip_off",
+              "person",
+              "off"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tries": {
+            "items": {
+              "$ref": "#/components/schemas/RepairTryOut"
+            },
+            "title": "Tries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_slug",
+          "agent_id",
+          "agent_name",
+          "state",
+          "calls",
+          "examples",
+          "tries"
+        ],
+        "title": "RepairCaseOut",
+        "type": "object"
+      },
+      "RepairDecisionIn": {
+        "additionalProperties": false,
+        "description": "The proposal as it was read, so nobody accepts one that changed under them.",
+        "properties": {
+          "rule_key": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Rule Key",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "everyone",
+              "agents"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "rule_key"
+        ],
+        "title": "RepairDecisionIn",
+        "type": "object"
+      },
+      "RepairDecisionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "title": "Agents",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "agents"
+        ],
+        "title": "RepairDecisionOut",
+        "type": "object"
+      },
+      "RepairProposalOut": {
+        "additionalProperties": false,
+        "properties": {
+          "proven": {
+            "title": "Proven",
+            "type": "boolean"
+          },
+          "replay_after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayCountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replay_before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayCountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          },
+          "rule_key": {
+            "title": "Rule Key",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "everyone",
+              "agents"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "rule",
+          "rule_key",
+          "proven",
+          "replay_before",
+          "replay_after"
+        ],
+        "title": "RepairProposalOut",
+        "type": "object"
+      },
+      "RepairTotalsOut": {
+        "additionalProperties": false,
+        "description": "Every mistake of every agent in the window, by who has it.",
+        "properties": {
+          "fixed": {
+            "title": "Fixed",
+            "type": "integer"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "pip_off": {
+            "title": "Pip Off",
+            "type": "integer"
+          },
+          "proving": {
+            "title": "Proving",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "found",
+          "fixed",
+          "proving",
+          "waiting",
+          "pip_off"
+        ],
+        "title": "RepairTotalsOut",
+        "type": "object"
+      },
+      "RepairTryOut": {
+        "additionalProperties": false,
+        "description": "One thing the healer tried, and what came of it.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "calls_watched": {
+            "title": "Calls Watched",
+            "type": "integer"
+          },
+          "ended_because": {
+            "anyOf": [
+              {
+                "enum": [
+                  "came_back",
+                  "worse",
+                  "no_win",
+                  "not_reproduced",
+                  "not_judged",
+                  "no_wording",
+                  "engine_changed",
+                  "made_room",
+                  "by_person"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended Because"
+          },
+          "replay_after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayCountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replay_before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayCountsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "words",
+                  "ready",
+                  "written",
+                  "team"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "state": {
+            "enum": [
+              "watching",
+              "fixed",
+              "rolled_back",
+              "unproven",
+              "retired"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "ended_because",
+          "rule",
+          "source",
+          "replay_before",
+          "replay_after",
+          "calls_watched",
+          "at"
+        ],
+        "title": "RepairTryOut",
+        "type": "object"
+      },
+      "RepairsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "asks": {
+            "items": {
+              "$ref": "#/components/schemas/RepairAskOut"
+            },
+            "title": "Asks",
+            "type": "array"
+          },
+          "daily_limit_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Daily Limit Inr",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "shared_rules": {
+            "items": {
+              "$ref": "#/components/schemas/SharedRuleOut"
+            },
+            "title": "Shared Rules",
+            "type": "array"
+          },
+          "spent_today_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent Today Inr",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/RepairTotalsOut"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "on",
+          "window_days",
+          "totals",
+          "asks",
+          "shared_rules",
+          "spent_today_inr",
+          "daily_limit_inr"
+        ],
+        "title": "RepairsOut",
+        "type": "object"
+      },
       "ReplaceIn": {
         "additionalProperties": false,
         "description": "Which campaigns and lines get the standard set (or the kept draft).",
@@ -61445,6 +61959,26 @@
           "jobs_waiting"
         ],
         "title": "ReplaceOut",
+        "type": "object"
+      },
+      "ReplayCountsOut": {
+        "additionalProperties": false,
+        "description": "Of `replies` replayed, how many made the mistake.",
+        "properties": {
+          "made": {
+            "title": "Made",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "made",
+          "replies"
+        ],
+        "title": "ReplayCountsOut",
         "type": "object"
       },
       "ReplayOut": {
@@ -66358,6 +66892,49 @@
           "samples"
         ],
         "title": "SetupVoicesOut",
+        "type": "object"
+      },
+      "SharedRuleOut": {
+        "additionalProperties": false,
+        "description": "A rule every client's agents carry, because a person accepted it.",
+        "properties": {
+          "accepted_at": {
+            "format": "date-time",
+            "title": "Accepted At",
+            "type": "string"
+          },
+          "accepted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted By"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "rule",
+          "accepted_at",
+          "accepted_by"
+        ],
+        "title": "SharedRuleOut",
         "type": "object"
       },
       "SheetEndpointOut": {
@@ -123946,9 +124523,38 @@
         "x-whyb-permission": "ops:manage"
       }
     },
+    "/v1/ops/call-mistakes/repairs": {
+      "get": {
+        "description": "A read, so no step-up: rules of ours, counts and call ids, never an agent's words.",
+        "operationId": "list_repairs_v1_ops_call_mistakes_repairs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What the healer found, fixed and is proving, and what a person decides (D-1156)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
     "/v1/ops/call-mistakes/speech-heals": {
       "get": {
-        "description": "A read, so no step-up: kinds, states and counts, never the block's words.",
+        "description": "A read, so no step-up: rules of ours, kinds, states and counts, never an agent's words.",
         "operationId": "list_fleet_speech_heals_v1_ops_call_mistakes_speech_heals_get",
         "parameters": [
           {
@@ -124035,6 +124641,168 @@
           }
         },
         "summary": "Note what was changed for a mistake; calls alone decide its state",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/call-mistakes/{kind}/repair/accept": {
+      "post": {
+        "description": "A step-up: it changes what agents say on calls, every client's for `everyone`.",
+        "operationId": "accept_repair_v1_ops_call_mistakes__kind__repair_accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Put the proposed rule against a mistake into the agents it is for (D-1156)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/call-mistakes/{kind}/repair/dismiss": {
+      "post": {
+        "description": "No step-up: no agent changes. The tries so far are closed, so the next call that shows the\nmistake starts them afresh.",
+        "operationId": "dismiss_repair_v1_ops_call_mistakes__kind__repair_dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Leave a mistake as it is; the healer begins again if callers hear it again (D-1156)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/call-mistakes/{kind}/repair/take-back": {
+      "post": {
+        "description": "A step-up: every client's agents are published again without it.",
+        "operationId": "take_back_repair_v1_ops_call_mistakes__kind__repair_take_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Take a rule every client's agents carry out again (D-1156)",
         "tags": [
           "ops"
         ],

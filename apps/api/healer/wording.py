@@ -80,10 +80,10 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         next_step="If it is handed to you, fix the script with the owner.",
     ),
     CALL_MISTAKE_REACHING: IncidentKind(
-        title="A speaking mistake still reaches callers",
-        meaning="Agents still make this mistake on real calls although the step that stops it "
-        "during the call is on. It is our own call rule, not one client's script.",
-        next_step="Open Call mistakes at this kind, read the calls and change the rule.",
+        title="A call mistake needs your decision",
+        meaning="The automatic repairs of this mistake are used up on an agent, or several agents "
+        "make it and one rule was proved against it. Nothing changes until you decide.",
+        next_step="Open Call mistakes at this kind. Accept the proposed rule, or dismiss it.",
     ),
     AGENT_VOICE_FAILED: IncidentKind(
         title="Callers could not hear an agent's voice",
@@ -303,6 +303,10 @@ def progress(
             if attempts == 0:
                 return "Fixed automatically"
             return f"Fixed automatically after {_tries(attempts)}"
+        if outcome == "handed_on":
+            return "Handed on to the agent's own call rules"
+        if outcome == "repairing":
+            return "Closed: a repair of it is in or under way"
         if outcome == "no_longer_judged":
             return "Closed: too few calls on the voice engine in use to say it still happens"
         if outcome == "no_job":
@@ -392,7 +396,9 @@ CLOSED: Final[Mapping[str, str]] = {
     "agent_gone": "No longer relevant: the agent was archived or deleted.",
     "client_closed": "No longer relevant: the client's account is closed.",
     "cause_gone": "No longer relevant: what caused it is gone.",
-    "not_in_script": "Not caused by the script; handled by the speech rules.",
+    "not_in_script": "The script does not cause it; a rule in the agent's own call rules does it.",
+    "handed_on": "The script is not where it can be fixed, so a rule in the agent's own call "
+    "rules is tried next.",
     "duplicate": "Joined to the same problem, which was already listed.",
     "by_person": "Marked as handled by a person.",
 }
@@ -458,7 +464,8 @@ def stopped_words(ended_because: str, *, attempts: int, note: str | None) -> str
 
 _REPAIRED: Final[Mapping[str, str]] = {
     "call_mistake_fix": "Rewrote the line in the script, and the check is clean.",
-    "speech_habit_fix": "Wrote a rule for it into the agent's call rules.",
+    "speech_habit_fix": "Proved a rule against it on a replay and put it in the agent's call "
+    "rules.",
     "voice_fallback": "Moved the agent to a working voice, then back to its own.",
     "line_protection": "Protected the line, then gave it back working.",
     "agent_repair": "Put the agent's settings back.",
@@ -496,14 +503,15 @@ def check_looked(detail: str | None) -> bool:
     return bool(_LOOKED.search(said)) or not _LOOKED_AT_NOTHING.search(said)
 
 
-def check_line(*, runs: int, failed: int, changed: int, looked: bool) -> str:
-    """A check's window in one line: "48 runs, nothing to fix"."""
-    parts = ["1 run" if runs == 1 else f"{runs} runs"]
+def check_line(*, runs: int | None, failed: int, changed: int, looked: bool) -> str:
+    """A check's window in one line: "48 runs, nothing to fix". `runs` is None for one that keeps
+    a row only when something changed, or once a day."""
+    parts = ["runs every hour" if runs is None else "1 run" if runs == 1 else f"{runs} runs"]
     if failed:
         parts.append(f"{failed} failed")
     if changed:
         parts.append(f"found something to fix {changed} time{'' if changed == 1 else 's'}")
-    elif not looked and failed < runs:
+    elif not looked and (runs is None or failed < runs):
         parts.append("nothing to check yet")
     elif not failed:
         parts.append("nothing to fix")

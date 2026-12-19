@@ -38,6 +38,7 @@ ClosedReason = Literal[
     "client_closed",
     "cause_gone",
     "not_in_script",
+    "handed_on",
     "duplicate",
     "by_person",
 ]
@@ -369,7 +370,7 @@ async def close(
         agent_id=row[2],
         alarm_code=str(row[3]),
         attempt=int(row[4]),
-        detail=f"closed, nothing repaired: {why}",
+        detail=why if reason == "handed_on" else f"closed, nothing repaired: {why}",
     )
     return True
 

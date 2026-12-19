@@ -25,6 +25,7 @@ from whyb_shared.extraction import ExtractionField, RefusalReason
 from whyb_shared.lead_fields import core_fields
 
 from apps.api.agents import give_callers_time, script_gate, script_proposals
+from apps.api.agents.call_mistakes import MistakeStatus
 from apps.api.agents.extraction_routes import MAX_EXTRACTION_FIELDS
 from apps.api.agents.languages import LANGUAGE_LABELS, client_language_tags
 from apps.api.agents.mistake_fixes import Holder
@@ -1131,7 +1132,7 @@ class HolderMistakeOut(_Out):
     last_seen_at: datetime
     #: `repaired` (the script was repaired of it since), `repairing` (a repair is under
     #: way), `told` (no repair reached it, so our team has it): the call page's words.
-    status: diagnose.FixStatus
+    status: MistakeStatus
 
 
 class EarlyHangUpsOut(_Out):

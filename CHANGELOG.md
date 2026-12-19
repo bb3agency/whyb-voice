@@ -27,6 +27,10 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   and the script line, has one button, and closes by itself when it can no longer happen. Our own
   call service has its own problems there: a missing or refused key, the service down, full or not
   taking calls, Plivo's balance (D-1135).
+- **Mistakes on calls fix themselves.** From the first call that shows one, the fix is tested on that
+  call before it goes live, then watched on the next calls, and swapped for a different one if it does
+  not help. Every mistake says where it stands. You are asked only for what only you can give, and our
+  team only when the tries run out (D-1156).
 - **Agents know your facts by heart.** What you teach and upload sits in every agent's memory as far
   as it fits, so most answers need no look-up. Each agent's page shows what it knows by heart.
 - **A question in another language finds your answer**, as soon as you publish it. With Pip on, agents

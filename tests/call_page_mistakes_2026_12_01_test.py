@@ -60,7 +60,7 @@ def test_how_many_are_shown_is_a_console_setting() -> None:
 
 async def test_a_mistake_the_script_still_causes_is_the_owners_and_comes_first() -> None:
     """FAILS IF: a mistake a line of the call's script still causes reads as our team's
-    ("told"), or a behaviour during the call no line causes is offered as a script fix."""
+    ("with_team"), or a behaviour during the call no line causes is offered as a script fix."""
     tenant_id, agent_id = await _account("page-own", pip_on=False)
     line_id = await _line(tenant_id, agent_id, _script())
     started = datetime.now(UTC) - timedelta(minutes=5)
@@ -94,7 +94,7 @@ async def test_a_mistake_the_script_still_causes_is_the_owners_and_comes_first()
         body = (await http.get(f"/v1/calls/{call_id}", headers=headers)).json()
     assert [(m["kind"], m["fix"]) for m in body["mistakes"]] == [
         ("brackets", "in_script"),
-        (in_call, "told"),
+        (in_call, "with_team"),
     ]
     assert body["mistakes_script"] == {
         "kind": "inbound_line",

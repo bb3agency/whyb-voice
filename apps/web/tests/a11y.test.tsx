@@ -961,15 +961,15 @@ const AGENT_MISTAKE = {
   calls_since_fix: 1,
   last_seen_at: "2026-08-13T04:30:00Z",
   last_call_id: "0192f0aa-5555-7000-8000-0000000ca111",
-  fixed_at: "2026-08-10T04:30:00Z",
-  state: "back",
+  fixed_at: null,
+  state: "owner_question",
 } as const;
 const AGENT_MISTAKES = {
   shown: 3,
   window_days: 30,
   items: [
     AGENT_MISTAKE,
-    { ...AGENT_MISTAKE, kind: "asked_again", label: "Asked the same question again, word for word", calls_since_fix: 0, fixed_at: null, state: "fixing" },
+    { ...AGENT_MISTAKE, kind: "asked_again", label: "Asked the same question again, word for word", calls_since_fix: 0, fixed_at: null, state: "needs_pip" },
     { ...AGENT_MISTAKE, kind: "opened_again", label: "Greeted the caller again in the middle of the call", calls: 1, calls_since_fix: 0, state: "fixed" },
   ],
 };
@@ -2594,8 +2594,8 @@ const CLIENT_SCREENS: Screen[] = [
         // On a turn that is on screen, so the card and its jump button are swept.
         mistakes: [
           { kind: "brackets", label: "Read out something in brackets", instead: "Say each name once.", turn_idx: 0, fix: "in_script" },
-          { kind: "said_again", label: "Said the same line again", instead: "Ask once in other words.", turn_idx: 0, fix: "told" },
-          { kind: "too_long", label: "Said too much in one turn", instead: "Say one or two short sentences.", turn_idx: 0, fix: "told" },
+          { kind: "said_again", label: "Said the same line again", instead: "Ask once in other words.", turn_idx: 0, fix: "testing" },
+          { kind: "too_long", label: "Said too much in one turn", instead: "Say one or two short sentences.", turn_idx: 0, fix: "testing" },
         ],
         mistakes_shown: 2,
         mistakes_script: { kind: "campaign", id: "camp-1", name: "App set-up" },
@@ -3422,7 +3422,7 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
       "/v1/calls/call-2": {
         steps: [{ step: 1, name: "Greets", state: "reached", turn_idx: 1 }],
-        mistakes: [{ kind: "said_again", label: "Said the same line again", instead: "", turn_idx: 3, fix: "told" }],
+        mistakes: [{ kind: "said_again", label: "Said the same line again", instead: "", turn_idx: 3, fix: "testing" }],
         mistakes_shown: 3,
       },
       [`/v1/inbound-lines/${INBOUND_LINE.id}/test-calls`]: [
@@ -5466,12 +5466,43 @@ const ADMIN_SCREENS: Screen[] = [
         last_call_at: "2026-08-13T04:30:00Z",
         enough_calls: 20,
         items: [
-          { kind: "said_again", label: "Said the same line again", state: "back", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 6, per_100_calls: 15, stopped: 3, last_seen_at: "2026-08-13T04:30:00Z", example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, earlier_calls: 2, earlier_example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, fixed_in: "agent", item_opened_at: "2026-08-13T04:47:00Z", note: "Rephrase rule added.", noted_at: "2026-08-10T04:30:00Z", noted_by: null },
-          { kind: "wrong_language", label: "Answered in a different language from the caller", state: "reaching", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 1, per_100_calls: 2.5, stopped: 0, last_seen_at: "2026-08-12T04:30:00Z", example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
-          { kind: "brackets", label: "Read out something in brackets", state: "stopped", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 12, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
-          { kind: "opened_again", label: "Greeted the caller again in the middle of the call", state: "quiet", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
-          { kind: "too_long", label: "Said too much in one turn", state: "no_calls", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 16, earlier_example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
-          { kind: "stalled", label: "Stopped after a few words and left the caller to lead", state: "never_seen", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "said_again", label: "Said the same line again", state: "back", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, agent_rules_refused: 0, cases: { testing: 1 }, rule: "HOW TO SPEAK", calls: 6, per_100_calls: 15, stopped: 3, last_seen_at: "2026-08-13T04:30:00Z", example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, earlier_calls: 2, earlier_example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, fixed_in: "agent", item_opened_at: "2026-08-13T04:47:00Z", note: "Rephrase rule added.", noted_at: "2026-08-10T04:30:00Z", noted_by: null },
+          { kind: "wrong_language", label: "Answered in a different language from the caller", state: "reaching", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, agent_rules_refused: 0, cases: { testing: 1 }, rule: "HOW TO SPEAK", calls: 1, per_100_calls: 2.5, stopped: 0, last_seen_at: "2026-08-12T04:30:00Z", example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "brackets", label: "Read out something in brackets", state: "stopped", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, agent_rules_refused: 0, cases: { testing: 1 }, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 12, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "opened_again", label: "Greeted the caller again in the middle of the call", state: "quiet", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, agent_rules_refused: 0, cases: { testing: 1 }, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "too_long", label: "Said too much in one turn", state: "no_calls", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, agent_rules_refused: 0, cases: { testing: 1 }, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 16, earlier_example: { call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+          { kind: "stalled", label: "Stopped after a few words and left the caller to lead", state: "never_seen", instead: "Say each thing once.", accounts: 1, clean_calls: 2, drafts: 1, drafts_waiting: 1, agent_rules: 0, agent_rules_out: 0, agent_rules_refused: 0, cases: { testing: 1 }, rule: "HOW TO SPEAK", calls: 0, per_100_calls: 0, stopped: 0, last_seen_at: null, example: null, earlier_calls: 0, earlier_example: null, fixed_in: "script", item_opened_at: null, note: null, noted_at: null, noted_by: null },
+        ],
+      },
+      "/v1/ops/call-mistakes/repairs": {
+        on: true,
+        window_days: 30,
+        totals: { found: 9, fixed: 5, proving: 3, waiting: 1, pip_off: 0 },
+        spent_today_inr: "12.40",
+        daily_limit_inr: "300",
+        shared_rules: [{ kind: "restated", label: "Said its last point again in other words", rule: "Say a point once.", accepted_by: null, accepted_at: "2026-08-13T04:30:00Z" }],
+        asks: [
+          {
+            kind: "said_again",
+            label: "Said the same line again",
+            instead: "Say each thing once.",
+            platform_rule: "HOW TO SPEAK",
+            everyone: false,
+            cases: [
+              {
+                client_slug: "acme",
+                agent_id: "01a1a188-0000-7000-8000-000000000002",
+                agent_name: "Asha",
+                state: "person",
+                calls: 6,
+                examples: [{ call_id: "call-9", client_slug: "acme", started_at: "2026-08-13T04:30:00Z", turn_idx: 8 }],
+                tries: [
+                  { state: "unproven", ended_because: "no_win", rule: "Say the next thing.", source: "ready", replay_before: { made: 14, replies: 15 }, replay_after: { made: 9, replies: 15 }, calls_watched: 0, at: "2026-08-13T04:30:00Z" },
+                ],
+              },
+            ],
+            proposal: { scope: "agents", rule: "Say the next thing.", rule_key: "ready:1", proven: false, replay_before: { made: 14, replies: 15 }, replay_after: { made: 9, replies: 15 } },
+          },
         ],
       },
       "/v1/ops/call-mistakes/speech-heals?limit=101": { window_days: 30, items: [] },

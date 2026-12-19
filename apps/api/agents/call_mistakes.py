@@ -5,17 +5,15 @@ wrong, and checks the next calls for it. This module is that loop for an agent. 
 never rewrites its own instructions from its own reading of its calls, which repeats its
 own wrong lessons ("Memory Reward Inflation in Self-Improving LLM Agents", arXiv 2608.00017;
 "Governing Evolving Memory in LLM Agents", arXiv 2603.11768). What these checks find is
-fixed in two places: the platform prompt decides every kind (`turn_checks.SOUND_KINDS`,
-`JOB_KINDS`), and where a line of a script causes it, the healer has Pip rewrite that line in
-the script of the Inbound line or campaign the call was on (D-985, D-1005,
-`agents/mistake_fixes`). So:
+repaired where its cause is, by the one map every kind is in (`agents/repair_map`, D-1156): the
+script line that causes it (D-985, D-1005, `agents/mistake_fixes`), a rule in the agent's own call
+rules that a replay proved (`agents/speech_heal`), or a question for the owner. So:
 
 1. `mistakes_in` runs `turn_checks` over a real call's turns: the same code that judges a
    practice conversation, so a practice test and a real call can never disagree.
 2. `record_call_mistakes` stores one row per (call, kind), a kind and a turn index only,
    and in the same transaction starts the healer's fix of each kind.
-3. The owner sees each kind with its count and where its fix stands (`agent_mistakes`): the
-   healer's fix first, else what its calls show.
+3. The owner sees each kind with its count and who has it now (`agent_mistakes`).
 4. Whether a kind is gone is read from the calls after it (`agents/mistake_states`), never
    from somebody saying so: enough calls without it, and it is gone; seen after that, it came
    back, which raises `call_mistake_back`. `note_change` keeps an operator's line about what
@@ -47,8 +45,18 @@ from whyb_shared.call_script import script_text
 from whyb_shared.cut_off import likely_cut_off_rows
 from whyb_shared.engine_scope import is_retired_handle
 
-from apps.api.agents import call_rules, hot_facts, mistake_fixes, speech_heal, turn_checks
-from apps.api.agents.mistake_states import KindRun, agent_calls, returned_kinds
+from apps.api.agents import (
+    call_rules,
+    hot_facts,
+    mistake_fixes,
+    repair_cases,
+    speech_heal,
+    turn_checks,
+)
+from apps.api.agents.mistake_states import agent_calls, returned_kinds
+from apps.api.agents.repair_cases import CaseState
+from apps.api.agents.repair_map import REPAIRS
+from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -56,7 +64,6 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.step_progress import StepProgress, holder_script
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine.hosted_platform import runs_our_call_rules
 from apps.api.insights import detection
 
 log = get_logger(__name__)
@@ -499,7 +506,7 @@ async def call_context(session: AsyncSession, *, call_id: UUID, agent_id: UUID) 
 
 
 assert set(LESSONS) <= set(turn_checks.SOUND_KINDS | turn_checks.JOB_KINDS)
-assert set(LESSONS) >= speech_heal.HABIT_KINDS
+assert set(LESSONS) == set(REPAIRS), "every kind of mistake has a repairer (D-1156)"
 
 #: How far back the owner's list and the admin roll-up look.
 WINDOW_DAYS: Final = 30
@@ -821,133 +828,127 @@ async def recheck_call_mistakes(tenant_id: UUID) -> int:
     return dropped
 
 
-#: Where one agent's mistake stands. Read from its calls where the healer has no fix of it: still
-#: showing (`fixing`), gone for enough calls (`fixed`), showing again after that (`back`), or seen
-#: only on calls of another engine or before the window's checked ones (`earlier`), which says
-#: nothing about its calls today. Else the fix's (D-985, D-1005): being written, in the script
-#: (`script_fixed`), a draft from before Pip saved its repairs itself that still waits for the
-#: owner (`script_proposed`), the call was on no line or campaign so there is no script to fix
-#: (`no_job`), or with our team (`with_team`) while its healer item is open: once that closed
-#: without a fix, its calls say where the mistake stands. A fix the healer put live in the agent's
-#: own script before D-1005 reads live, held, put back or undone by the owner. A speech habit no
-#: script fix holds is the agent's own fix (D-1089, `agents/speech_heal`): waiting for it to show
-#: on enough calls (`agent_pending`), about to be written (`agent_fixing`), in the agent's call
-#: rules and watched (`agent_watching`), held (`agent_fixed`), or put back because it did not hold
-#: (`agent_rolled_back`).
+#: Where one agent's mistake stands, in the words the owner reads (`lib/api/callMistakes.ts`).
+#: Every state but the first two says who has it now, and none is "nobody":
+#: - `fixed`: enough calls on the engine in use went by without it. `earlier`: only calls of
+#:   another engine, or before the window's checked ones, showed it.
+#: - `script_*`: Pip's repair of the script line that causes it (D-985, D-1005): being written,
+#:   in the script with no call since showing it, a draft from before Pip saved its repairs itself
+#:   that waits for the owner, or a fix of the agent's own script from before D-1005 that is live,
+#:   put back, or undone by the owner.
+#: - `agent_*`: a rule in the agent's own call rules (D-1156): the next one being proved on a
+#:   replay, the replay that could not make it happen again, the rule in and its calls counted,
+#:   or held.
+#: - `owner_question`: a caller asked what the agent's facts do not say; only the owner can answer.
+#: - `needs_pip`: a repair is proved on a model, which the owner has not allowed.
+#: - `with_team`: the tries are used up, so a person has it.
 AgentState = Literal[
-    "fixing",
     "fixed",
-    "back",
     "earlier",
     "script_fixing",
     "script_proposed",
-    "no_job",
     "script_live",
     "script_fixed",
     "script_rolled_back",
     "script_undone",
-    "with_team",
-    "agent_pending",
-    "agent_fixing",
+    "agent_testing",
+    "agent_unseen",
     "agent_watching",
     "agent_fixed",
-    "agent_rolled_back",
+    "owner_question",
+    "needs_pip",
+    "with_team",
 ]
 
-_SCRIPT_STATES: Final[dict[str, AgentState]] = {
-    "fixing": "script_fixing",
-    "proposed": "script_proposed",
-    "live": "script_live",
-    "fixed": "script_fixed",
-    "needs_person": "with_team",
-}
-
-#: Most urgent first: still happening, then waiting on the owner, being fixed, then settled.
+#: Most urgent first: what the owner can do, then what is being worked on, then settled.
 _AGENT_ORDER: Final[dict[AgentState, int]] = {
-    "back": 0,
-    "script_rolled_back": 1,
-    "agent_rolled_back": 2,
-    "script_proposed": 3,
-    "with_team": 4,
-    "fixing": 5,
-    "script_fixing": 6,
-    "agent_fixing": 7,
-    "agent_pending": 8,
-    "no_job": 9,
-    "script_live": 10,
-    "agent_watching": 11,
-    "script_undone": 12,
-    "script_fixed": 13,
-    "agent_fixed": 14,
-    "fixed": 15,
-    "earlier": 16,
+    "owner_question": 0,
+    "needs_pip": 1,
+    "script_proposed": 2,
+    "with_team": 3,
+    "script_rolled_back": 4,
+    "script_fixing": 5,
+    "agent_testing": 6,
+    "agent_unseen": 7,
+    "agent_watching": 8,
+    "script_live": 9,
+    "script_undone": 10,
+    "script_fixed": 11,
+    "agent_fixed": 12,
+    "fixed": 13,
+    "earlier": 14,
 }
 
-#: How long a habit on enough calls reads as about to be fixed in the agent: two runs of the
-#: hourly sweep (`workers/speech_heal`). Past it with no block, the sweep found no words to
-#: write, and the kind reads as our team's again.
-SPEECH_FIXING_GRACE: Final = timedelta(hours=2)
-#: The states a speech-habit fix may stand in for: no script fix holds the kind.
-_HANDED_OVER: Final = frozenset({"with_team", "no_job", "fixing", "back", "earlier"})
-#: The states that say somebody is at work on the kind or should be. Calls overrule them: none
-#: is true of a kind the agent's calls on the engine in use do not show.
-_NEEDS_A_CALL: Final[frozenset[AgentState]] = frozenset(
-    {"with_team", "no_job", "agent_pending", "agent_fixing", "agent_rolled_back"}
-)
-_HEAL_STATES: Final[dict[str, AgentState]] = {
+_HEALER_STATES: Final[dict[CaseState, AgentState]] = {
+    "testing": "agent_testing",
+    "unseen": "agent_unseen",
     "watching": "agent_watching",
     "fixed": "agent_fixed",
-    "rolled_back": "agent_rolled_back",
+    "pip_off": "needs_pip",
+    "person": "with_team",
+    # Repairs are switched off in the console, so nothing but a person can change it.
+    "off": "with_team",
 }
 
 
-def speech_state(
-    kind: str,
-    state: AgentState,
-    heals: Sequence[speech_heal.Heal],
-    calls: Sequence[datetime],
-    *,
-    now: datetime,
-) -> tuple[AgentState, speech_heal.Heal | None] | None:
-    """Where the agent's own speech-habit fix of `kind` stands, when it decides the kind:
-    a habit kind no script fix holds. `calls` are when the calls showing it started."""
-    if kind not in speech_heal.HABIT_KINDS or state not in _HANDED_OVER:
-        return None
-    heal = speech_heal.heal_for_kind(heals, kind)
-    if heal is not None:
-        return _HEAL_STATES[heal.state], heal
-    settings = get_settings()
-    if not runs_our_call_rules(settings.engine):
-        return None
-    current = speech_heal.in_force(heals)
-    since = [at for at in calls if current is None or at > current.applied_at]
-    if len(since) < settings.speech_heal_min_calls:
-        return "agent_pending", None
-    if since and now - max(since) <= SPEECH_FIXING_GRACE:
-        return "agent_fixing", None
-    return None
+#: What a list says beside one mistake: what was done about it since the call that showed it, or
+#: who has it now.
+MistakeStatus = Literal[
+    "repaired",
+    "repairing",
+    "in_script",
+    "agent_repaired",
+    "testing",
+    "unseen",
+    "gone",
+    "earlier",
+    "owner_question",
+    "needs_pip",
+    "with_team",
+]
+_STATUS: Final[dict[AgentState, MistakeStatus]] = {
+    "fixed": "gone",
+    "earlier": "earlier",
+    "script_fixing": "repairing",
+    "script_proposed": "repairing",
+    "script_live": "repaired",
+    "script_fixed": "repaired",
+    "script_rolled_back": "testing",
+    "script_undone": "with_team",
+    "agent_testing": "testing",
+    "agent_unseen": "unseen",
+    "agent_watching": "agent_repaired",
+    "agent_fixed": "agent_repaired",
+    "owner_question": "owner_question",
+    "needs_pip": "needs_pip",
+    "with_team": "with_team",
+}
 
 
-def _from_calls(run: KindRun | None, enough: int) -> AgentState:
-    if run is None:
-        return "earlier"
-    if run.clean >= enough:
-        return "fixed"
-    return "back" if run.back else "fixing"
+async def mistake_statuses(session: AsyncSession, agent_id: UUID) -> dict[str, MistakeStatus]:
+    """Each of the agent's mistakes in the window, and who has it now (`agent_mistakes`)."""
+    return {m.kind: _STATUS[m.state] for m in await agent_mistakes(session, agent_id)}
 
 
-def _agent_state(
-    fix: mistake_fixes.MistakeFix | None, run: KindRun | None, enough: int, *, handed_over: bool
-) -> AgentState:
+def script_state(
+    fix: mistake_fixes.MistakeFix | None, *, last_seen: datetime | None, handed_over: bool
+) -> AgentState | None:
+    """Where a script repair of the mistake has it, or None when none does: no repair, one that
+    ended without a fix, or one a later call showed the mistake after."""
     if fix is None:
-        return _from_calls(run, enough)
+        return None
     if fix.state == "rolled_back":
         return "script_undone" if fix.ended_because == "owner" else "script_rolled_back"
-    if fix.ended_because == "no_job":
-        return "no_job"
-    if fix.state == "needs_person" and not handed_over:
-        return _from_calls(run, enough)
-    return _SCRIPT_STATES[fix.state]
+    if fix.state == "fixing":
+        return "script_fixing"
+    if fix.state == "proposed":
+        return "script_proposed"
+    if fix.state in ("live", "fixed"):
+        went_in = fix.live_at
+        if went_in is None or (last_seen is not None and last_seen > went_in):
+            return None
+        return "script_live" if fix.state == "live" else "script_fixed"
+    return "with_team" if handed_over else None
 
 
 async def _clean_calls(session: AsyncSession, agent_id: UUID, kind: str, since: datetime) -> int:
@@ -981,9 +982,7 @@ class AgentMistake:
     last_call_id: UUID | None
     fixed_at: datetime | None
     state: AgentState
-    #: The script fix's own times and counts, where the agent has one (D-985).
-    fix_live_at: datetime | None = None
-    #: Checked calls since the script fix went live that did not show it.
+    #: Checked calls since the fix went in, or since it was last seen, that did not show it.
     clean_calls: int = 0
     #: The owner may undo the script fix: it is live or held, and the script is still it.
     can_undo: bool = False
@@ -1013,8 +1012,8 @@ async def agent_mistakes(
     session: AsyncSession, agent_id: UUID, *, now: datetime | None = None
 ) -> list[AgentMistake]:
     """This agent's mistakes on real calls in the window, the ones still happening first.
-    The healer's fix decides each kind's state where there is one (D-985, D-1005), so the
-    owner reads what is true of their agent (D-970), else the agent's calls do."""
+    Each says who has it now (`AgentState`): a rule in force first, then a script repair, then
+    what the agent's calls and the healer's tries say (`agents/repair_cases`)."""
     since = (now or datetime.now(UTC)) - timedelta(days=WINDOW_DAYS)
     enough = get_settings().call_mistake_enough_calls
     rows = (
@@ -1060,10 +1059,18 @@ async def agent_mistakes(
     own = {kind: fix for kind, fix in own.items() if kind in seen or kind in early}
     current = await mistake_fixes.live_version(session, agent_id) if own else (None, None)
     handed_over = await mistake_fixes.handed_over(session, own.values())
-    heals = (
-        await speech_heal.heals_of(session, agent_id, since=since)
-        if speech_heal.HABIT_KINDS & seen.keys()
-        else []
+    heals = await speech_heal.heals_of(session, agent_id, since=since) if live.seen else []
+    shared = await speech_heal.platform_rules(session) if live.seen else {}
+    asked = await repair_cases.asked_questions(
+        session,
+        {
+            kind: [(s.call_id, s.turn_idx) for s in sightings]
+            for kind, sightings in live.seen.items()
+            if kind in REPAIRS and "owner" in REPAIRS[kind].places
+        },
+    )
+    pip_on = not live.seen or await account_content_may_reach_models(
+        session, tenant_id=await _tenant_of(session, agent_id)
     )
     listed: dict[str, list[tuple[UUID, datetime]]] = {**seen, **{k: [] for k in sorted(early)}}
     out = []
@@ -1071,30 +1078,37 @@ async def agent_mistakes(
         calls = [c for c in every_call if c[0] in live_calls] or every_call
         run = live.run(kind, seen_before=kind in older, enough=enough)
         fix = own.get(kind)
-        script_fixed_at = fix.live_at if fix is not None else None
-        fixed_at = script_fixed_at
         last_call, last_seen = calls[0] if calls else (None, None)
         holder, holder_name, waiting = await _fix_holder(session, fix)
-        state = _agent_state(
-            fix, run, enough, handed_over=fix is not None and fix.id in handed_over
+        rule = speech_heal.in_force(heals, kind)
+        fixed_at: datetime | None = None
+        script = script_state(
+            fix, last_seen=last_seen, handed_over=fix is not None and fix.id in handed_over
         )
-        clean = (
-            await _clean_calls(session, agent_id, kind, script_fixed_at)
-            if script_fixed_at is not None
-            else 0
-        )
-        speech = speech_state(
-            kind, state, heals, [at for _c, at in calls], now=now or datetime.now(UTC)
-        )
-        if speech is not None:
-            state, heal = speech
-            if heal is not None:
-                fixed_at = heal.applied_at
-                clean = await _clean_calls(session, agent_id, kind, heal.applied_at)
-        if state in _NEEDS_A_CALL and (run is None or run.clean >= enough):
-            state, fixed_at = _from_calls(run, enough), None
-        if state == "fixed" and run is not None:
-            clean = run.clean
+        state: AgentState
+        if rule is not None:
+            state = "agent_fixed" if rule.state == "fixed" else "agent_watching"
+            fixed_at = rule.applied_at
+        elif script is not None and script != "with_team":
+            state, fixed_at = script, fix.live_at if fix is not None else None
+        elif run is None or run.clean >= enough:
+            state = "earlier" if run is None else "fixed"
+        elif script is not None:
+            state = script
+        elif kind in asked:
+            state = "owner_question"
+        else:
+            stands = speech_heal.standing(
+                kind,
+                heals,
+                last_seen=live.seen[kind][-1].started_at,
+                max_tries=get_settings().speech_heal_max_tries,
+                since=speech_heal.decided_at(heals, kind, shared),
+            )
+            state = _HEALER_STATES[repair_cases.healer_state(stands, pip_on=pip_on)]
+        clean = run.clean if run is not None else 0
+        if fixed_at is not None:
+            clean = await _clean_calls(session, agent_id, kind, fixed_at)
         out.append(
             AgentMistake(
                 kind=kind,
@@ -1106,7 +1120,6 @@ async def agent_mistakes(
                 last_call_id=last_call,
                 fixed_at=fixed_at,
                 state=state,
-                fix_live_at=script_fixed_at,
                 clean_calls=clean,
                 can_undo=(
                     fix is not None
@@ -1122,6 +1135,18 @@ async def agent_mistakes(
             )
         )
     return sorted(out, key=lambda m: (_AGENT_ORDER[m.state], -m.calls, m.kind))
+
+
+async def _tenant_of(session: AsyncSession, agent_id: UUID) -> UUID:
+    return UUID(
+        str(
+            (
+                await session.execute(
+                    text("SELECT tenant_id FROM agents WHERE id = :a"), {"a": agent_id}
+                )
+            ).scalar_one()
+        )
+    )
 
 
 @dataclass(frozen=True, slots=True)

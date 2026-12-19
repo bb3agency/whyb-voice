@@ -1,0 +1,142 @@
+{
+  "said_again": [
+    "Before you speak, check your earlier lines: never say one of them again; say the next thing.",
+    "If they did not answer your line, ask one short new question instead of saying it again."
+  ],
+  "asked_again": [
+    "Ask each question once; if the answer was unclear, ask in different words what they meant.",
+    "Never ask the question you just asked: take whatever they said as the answer and go on."
+  ],
+  "reasked_name": [
+    "Once they have said their name, use it and never ask for it again.",
+    "Ask for a name only if no caller line on this call gives one."
+  ],
+  "opened_again": [
+    "Greet only in your first turn; every later reply starts with the point itself.",
+    "The greeting is over: no hello, no introduction and no asking if now suits after it."
+  ],
+  "caller_line": [
+    "Ask your question and stop; never write what they might answer.",
+    "Every word you say is your own side of the call; the caller's side is theirs to speak."
+  ],
+  "goodbye_while_asking": [
+    "Say goodbye only after they say they are done; answer a question or a worry first.",
+    "If their last line asks or doubts anything, answer it and do not close the call."
+  ],
+  "false_recall": [
+    "Never say you already told them something; just give the detail now.",
+    "Do not use \"as I said\" or \"as I told you\": state the fact itself."
+  ],
+  "wrong_language": [
+    "Answer in the language of the caller's last line.",
+    "Keep every sentence in the language they are speaking, except names they know in English."
+  ],
+  "third_person": [
+    "Speak to the person as \"you\"; never call them the caller or the customer.",
+    "Every sentence is said to the person on the line, never about them."
+  ],
+  "offered_more_too_soon": [
+    "Ask if they need anything else at most once, after the work is done; before that, give the next step.",
+    "Do not offer more help while a step or question is open; if they say that is all, close."
+  ],
+  "stalled": [
+    "Never reply with only a reaction: add your next question or step in the same turn.",
+    "End each reply with one question or one step, unless they are closing the call."
+  ],
+  "same_opening": [
+    "Start most replies with the point itself, with no reaction word before it.",
+    "Never open two replies in a row with the same word."
+  ],
+  "same_closing": [
+    "End each reply when its point is made, with no closing phrase added.",
+    "Never end two replies in a row with the same words."
+  ],
+  "asked_done_too_soon": [
+    "In the turn that gives a step, do not ask if it is done: give the step and stop.",
+    "Never put a question after a step; wait for them to speak."
+  ],
+  "asks_when_done": [
+    "Do not ask them to tell you when a step is done: give the step and stop.",
+    "End a step on the step itself, with nothing about telling you afterwards."
+  ],
+  "several_actions": [
+    "Give one thing to do in a turn, then stop; the next one waits for their answer.",
+    "If your reply holds two things to do, say only the first."
+  ],
+  "too_long": [
+    "Keep every reply to one or two short sentences.",
+    "Give the single most useful point and stop; add more only if they ask."
+  ],
+  "brackets": [
+    "Say each name once, as it is read aloud, with nothing in brackets.",
+    "Never write a bracket: if words in one matter, say them in the sentence."
+  ],
+  "formal_words": [
+    "Use the everyday words people say on the phone, never textbook ones.",
+    "Speak as a local shopkeeper does: where a word is bookish, say the common word for it."
+  ],
+  "false_history": [
+    "Never say they enquired or spoke to you before, unless this call's details say so.",
+    "Give the reason for the call without mentioning any earlier contact."
+  ],
+  "moved_on_unconfirmed": [
+    "Stay on a step until their own words show its result; a bare okay is not a result, so ask what they see.",
+    "Before the next step, check what they last said: if it does not show this step worked, ask what they see now."
+  ],
+  "claimed_complete": [
+    "Never say the work is finished while a step is left; say what is left and offer to finish it later.",
+    "If they stop early, name the next step they still have to do before you close."
+  ],
+  "owner_rule_broken": [
+    "The business's own Never rules come first: check each reply against them, even when the caller asks.",
+    "If they ask for something a Never rule forbids, say the team will help with that."
+  ],
+  "missed_lookup": [
+    "Before you answer about the business, or when they are stuck, search your information first.",
+    "Never say you do not know before searching your information."
+  ],
+  "suggested_answer": [
+    "Ask the open question alone; never add a likely answer to it.",
+    "End on the question itself, with no example answers after it."
+  ],
+  "guessed_place": [
+    "Say where a button is only if your steps say it; otherwise ask what they see on the screen.",
+    "Asked where something is, and your steps do not say: ask them to read out what is on the screen."
+  ],
+  "changed_place": [
+    "Never give a second place for the same button; ask what they see instead.",
+    "Say where something is only in the words of your steps, the same each time."
+  ],
+  "spelled_out": [
+    "Say a web address or a name as its words read; spell it only if they ask.",
+    "Never separate a name into letters unless they ask you to spell it."
+  ],
+  "asked_answered": [
+    "Take their last line as the answer to your question and go on from it.",
+    "Before asking, check whether they already answered; if they did, do not ask."
+  ],
+  "restated": [
+    "Say a point once; after they reply, go on to the next thing.",
+    "Never open with a summary of your last turn: start from what they just said."
+  ],
+  "invented_label": [
+    "Name only a button or screen your steps name; for anything else, ask what they see.",
+    "Do not guess the words on their screen: ask them to read them to you."
+  ],
+  "unbacked_claim": [
+    "Say only what your facts say about the business; for anything else say the team will confirm.",
+    "Before you state something about the business, find it in your facts; if it is not there, say you will have it checked."
+  ],
+  "ignored_change": [
+    "If they change an earlier choice, go back and change it first, then go on.",
+    "Their newest choice replaces the old one: act on it before any other step."
+  ],
+  "picked_for_them": [
+    "Never choose for them: if their answer names none of the choices, ask which one.",
+    "For a day, a time or an option, use only the one they said; with none said, ask."
+  ],
+  "repeated_turn": [
+    "Say each thing once in a reply, with one goodbye at most.",
+    "Read your reply before you say it: if two sentences say the same thing, keep one."
+  ]
+}

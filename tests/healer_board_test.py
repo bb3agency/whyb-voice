@@ -324,10 +324,10 @@ def test_a_mistake_that_still_reaches_callers_reads_well_with_no_client() -> Non
         agent_id=None,
     )
     assert board.problem(reaching, Facts()) == (
-        "A speaking mistake still reaches callers: Said the same line again"
+        "A call mistake needs your decision: Said the same line again"
     )
     assert board.why(reaching, Facts(), waits=None) == (
-        "Our own call rule has to change, not a client's script."
+        "The automatic repairs did not settle it. A rule is proposed for you to accept."
     )
     action = board.main_action(reaching, Facts(), waits=None)
     assert action is not None
@@ -469,7 +469,9 @@ async def test_a_repair_a_close_and_a_return_are_told_apart() -> None:
     assert by_id[repaired].outcome == "Put the agent's settings back."
     assert by_id[cleared].kind == "closed"
     assert by_id[not_script].kind == "closed"
-    assert by_id[not_script].outcome == "Not caused by the script; handled by the speech rules."
+    assert by_id[not_script].outcome == (
+        "The script does not cause it; a rule in the agent's own call rules does it."
+    )
     assert by_id[back].kind == "came_back" and "open again" in by_id[back].outcome
     assert sorted(r.kind for r in found) == [
         "came_back",

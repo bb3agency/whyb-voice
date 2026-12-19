@@ -1,0 +1,582 @@
+"""Every call mistake of every agent, and who is repairing it (D-1156).
+
+A CASE is one mistake of one agent that its calls on the engine in use showed. It has one state,
+worked out here from the same rows and the same rules the repair loop works by
+(`speech_heal.standing`), so the operator's page, the one healer item a mistake may have, and what
+the loop does next never disagree. `agent_state` is the same answer for the owner's page.
+
+A person is asked about a mistake, never about a call or an agent: one item per kind, when
+- an agent's tries are used up, or
+- several agents make it, which is a fault of the platform's own rules. No client is changed for
+  that by itself: the item proposes the rule that worked, with what the replays measured.
+
+Both end the same way: the person accepts the proposed rule, or dismisses the item, and then the
+healer begins again if callers hear the mistake after that.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
+from typing import Any, Final, Literal
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.agents import mistake_fixes, speech_heal
+from apps.api.agents.live_apply import queue_live_apply
+from apps.api.agents.mistake_states import live_handles
+from apps.api.agents.repair_map import ready_rules
+from apps.api.agents.speech_heal import PLAYBOOK, FleetHeal, PlatformRule, Rule, Tally
+from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
+from apps.api.db.base import uuid7
+from apps.api.engine.hosted_platform import runs_our_call_rules
+from apps.api.healer.playbooks import in_shadow, may_run
+
+#: Where the repair of a case stands:
+#: - `script`: Pip is rewriting the script line that causes it, or just has.
+#: - `testing`: the next rule is being proved on a replay.
+#: - `unseen`: the replay could not make it happen again; the next calls decide.
+#: - `watching`: a proved rule is in, and its calls are being counted.
+#: - `fixed`: a rule of the healer's held, or enough calls went by without it.
+#: - `pip_off`: the owner has Pip off, and a repair is proved on a model.
+#: - `person`: the tries are used up, or only the opening causes it.
+#: - `off`: repairs are switched off in the console.
+CaseState = Literal["script", "testing", "unseen", "watching", "fixed", "pip_off", "person", "off"]
+#: What a person is shown together: the healer is at work on these.
+AT_WORK: Final[frozenset[CaseState]] = frozenset({"script", "testing", "unseen", "watching"})
+
+#: Tries and script fixes read for the cases; each scan returns one row per try in the window.
+ROWS_READ: Final = 2000
+
+
+def repairs_on() -> bool:
+    """Whether the healer may repair an agent's rules now: its switches, its dry run, an engine
+    that runs our rules, and money to prove one with."""
+    settings = get_settings()
+    return (
+        runs_our_call_rules(settings.engine)
+        and may_run(PLAYBOOK)
+        and not in_shadow(PLAYBOOK)
+        and settings.speech_heal_client_daily_inr > 0
+        and settings.speech_heal_platform_daily_inr > 0
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class CaseCall:
+    call_id: UUID
+    at: datetime
+    turn_idx: int
+
+
+@dataclass(frozen=True, slots=True)
+class Case:
+    kind: str
+    tenant_id: UUID
+    client_slug: str
+    agent_id: UUID
+    agent_name: str
+    state: CaseState
+    #: Newest first.
+    calls: tuple[CaseCall, ...]
+    #: What was tried since a person last decided about it, newest first.
+    tries: tuple[FleetHeal, ...]
+    #: Only the opening or a notice causes it, which no repair changes.
+    only_opening: bool = False
+
+    @property
+    def last_at(self) -> datetime:
+        return self.calls[0].at
+
+
+def healer_state(standing: speech_heal.Standing, *, pip_on: bool) -> CaseState:
+    """The state of a mistake no script repair holds, from where its tries stand."""
+    if standing == "held":
+        return "fixed"
+    if standing == "spent":
+        return "person"
+    if standing in ("watching", "unseen"):
+        return "watching" if standing == "watching" else "unseen"
+    if not repairs_on():
+        return "off"
+    return "testing" if pip_on else "pip_off"
+
+
+async def _consents(session: AsyncSession, tenant_ids: Iterable[UUID]) -> dict[UUID, bool]:
+    """Whether each client's owner has Pip on. One short tenant session each, because the consent
+    is the client's row and no scan of it exists."""
+    from apps.api.copilot.consent import account_content_may_reach_models
+    from apps.api.db.session import tenant_session
+
+    found: dict[UUID, bool] = {}
+    for tenant_id in sorted(set(tenant_ids), key=str):
+        async with tenant_session(tenant_id) as own:
+            found[tenant_id] = await account_content_may_reach_models(own, tenant_id=tenant_id)
+    return found
+
+
+async def read_cases(session: AsyncSession, *, now: datetime | None = None) -> list[Case]:
+    """Every case of the window, the ones a person has first, then the most heard. Called from an
+    `admin_session()`: the scans enter each client under its own tenant id."""
+    from apps.api.agents.call_mistakes import LESSONS, WINDOW_DAYS
+
+    now = now or datetime.now(UTC)
+    since = now - timedelta(days=WINDOW_DAYS)
+    settings = get_settings()
+    rows = (
+        await session.execute(
+            text(
+                "SELECT s.scanned_tenant_id, o.slug, s.agent_id, s.call_id, s.call_started_at, "
+                "s.seq, s.kinds, s.turn_idxs FROM checked_call_scan(:since, :handles) s "
+                "JOIN organizations o ON o.id = s.scanned_tenant_id ORDER BY s.call_started_at DESC"
+            ),
+            {"since": since, "handles": live_handles()},
+        )
+    ).all()
+    total: dict[UUID, int] = defaultdict(int)
+    newest_seq: dict[tuple[UUID, str], int] = {}
+    calls: dict[tuple[UUID, str, UUID, str], list[CaseCall]] = defaultdict(list)
+    for tenant_id, slug, agent_id, call_id, at, seq, kinds, turns in rows:
+        total[tenant_id] = max(total[tenant_id], int(seq))
+        for kind, turn in zip(kinds, turns, strict=True):
+            if kind not in LESSONS:
+                continue
+            newest_seq.setdefault((agent_id, kind), int(seq))
+            calls[tenant_id, str(slug), agent_id, kind].append(CaseCall(call_id, at, int(turn)))
+    if not calls:
+        return []
+    heals: dict[UUID, list[FleetHeal]] = defaultdict(list)
+    every = await speech_heal.fleet_heals(session, since=since, limit=ROWS_READ, decisions=True)
+    for heal in sorted(every, key=lambda h: (h.applied_at, str(h.id)), reverse=True):
+        heals[heal.agent_id].append(heal)
+    fixes: dict[tuple[UUID, str], mistake_fixes.FleetFix] = {}
+    for fix in await mistake_fixes.fleet_fixes(session, since=since, limit=ROWS_READ):
+        kept = fixes.get((fix.agent_id, fix.kind))
+        if kept is None or fix.created_at > kept.created_at:
+            fixes[fix.agent_id, fix.kind] = fix
+    names = await _agent_names(session, [(t, a) for t, _s, a, _k in calls])
+    shared = await speech_heal.platform_rules(session)
+    pip_on = await _consents(session, [t for t, _s, _a, _k in calls])
+    found: list[Case] = []
+    for (tenant_id, slug, agent_id, kind), seen in calls.items():
+        name = names.get(agent_id)
+        if name is None:
+            continue
+        own = heals.get(agent_id, [])
+        decided = speech_heal.decided_at(own, kind, shared)
+        case = Case(
+            kind=kind,
+            tenant_id=tenant_id,
+            client_slug=slug,
+            agent_id=agent_id,
+            agent_name=name,
+            state="testing",
+            calls=tuple(seen),
+            tries=tuple(speech_heal.counted(own, kind, since=decided)),
+        )
+        standing = speech_heal.standing(
+            kind,
+            own,
+            last_seen=case.last_at,
+            max_tries=settings.speech_heal_max_tries,
+            since=decided,
+        )
+        case = replace(case, state=healer_state(standing, pip_on=pip_on[tenant_id]))
+        found.append(
+            _with_script(
+                case,
+                fixes.get((agent_id, kind)),
+                gone=total[tenant_id] - newest_seq[agent_id, kind]
+                >= settings.call_mistake_enough_calls,
+            )
+        )
+    return sorted(
+        found,
+        key=lambda c: (
+            c.state != "person",
+            c.state == "fixed",
+            -len(c.calls),
+            c.kind,
+            str(c.agent_id),
+        ),
+    )
+
+
+def _with_script(case: Case, fix: mistake_fixes.FleetFix | None, *, gone: bool) -> Case:
+    if gone:
+        return replace(case, state="fixed")
+    if fix is None or case.state in ("watching", "fixed"):
+        return case
+    if fix.with_team:
+        return replace(case, state="person", only_opening=fix.ended_because == "no_script_cause")
+    if fix.state in ("fixing", "proposed"):
+        return replace(case, state="script")
+    if fix.state in ("live", "fixed") and fix.live_at is not None and case.last_at <= fix.live_at:
+        return replace(case, state="script")
+    return case
+
+
+async def _agent_names(
+    session: AsyncSession, agents: Iterable[tuple[UUID, UUID]]
+) -> dict[UUID, str]:
+    """The live agents' names; one archived or deleted is left out, because it takes no calls."""
+    from apps.api.db.session import tenant_session
+
+    by_tenant: dict[UUID, set[UUID]] = defaultdict(set)
+    for tenant_id, agent_id in agents:
+        by_tenant[tenant_id].add(agent_id)
+    names: dict[UUID, str] = {}
+    for tenant_id, ids in by_tenant.items():
+        async with tenant_session(tenant_id) as own:
+            rows = await own.execute(
+                text(
+                    "SELECT id, name FROM agents WHERE id = ANY(CAST(:ids AS uuid[])) "
+                    "AND deleted_at IS NULL AND status <> 'archived'"
+                ),
+                {"ids": [str(i) for i in ids]},
+            )
+            names.update({i: str(n or "") for i, n in rows})
+    return names
+
+
+# --- what a person is asked ------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Counts:
+    """Replies that made the mistake, of those replayed."""
+
+    made: int = 0
+    replies: int = 0
+
+    def plus(self, raw: Mapping[str, Any]) -> Counts:
+        return Counts(
+            self.made + int(raw.get("made") or 0), self.replies + int(raw.get("replies") or 0)
+        )
+
+    @property
+    def share(self) -> float:
+        return self.made / self.replies if self.replies else 1.0
+
+
+def measured(heals: Iterable[FleetHeal]) -> tuple[Counts, Counts]:
+    """What replays of these tries showed, before and after, added up."""
+    before, after = Counts(), Counts()
+    for heal in heals:
+        proof = heal.proof or {}
+        before, after = before.plus(proof.get("before") or {}), after.plus(proof.get("after") or {})
+    return before, after
+
+
+@dataclass(frozen=True, slots=True)
+class Proposal:
+    """The rule a person is asked to accept."""
+
+    #: `everyone`: into every client's agents. `agents`: into the agents that need a person.
+    scope: Literal["everyone", "agents"]
+    #: None where each agent's best try names its own words, which stay on its account.
+    rule: str | None
+    rule_key: str
+    #: It won its replays. False: the best of what was tried, or the first rule we have where no
+    #: replay could be made.
+    proven: bool
+    before: Counts
+    after: Counts
+
+
+@dataclass(frozen=True, slots=True)
+class Ask:
+    """One mistake a person has to decide about."""
+
+    kind: str
+    #: The agents whose tries are used up; for `everyone`, every agent that makes the mistake.
+    cases: tuple[Case, ...]
+    everyone: bool
+    proposal: Proposal | None
+
+
+def _won_by_rule(cases: Sequence[Case], heals: Sequence[FleetHeal]) -> Proposal | None:
+    """The ready rule that won its replays on the most agents, where several agents make the
+    mistake. Only a rule shipped with the product may go to every client: one built from an agent's
+    own words, or written by the model from its call, could carry a client's details."""
+    agents = {c.agent_id for c in cases}
+    if len(agents) < get_settings().speech_heal_platform_agents:
+        return None
+    kind = cases[0].kind
+    won: dict[str, list[FleetHeal]] = defaultdict(list)
+    for heal in heals:
+        if (
+            kind in heal.kinds
+            and heal.source == "ready"
+            and heal.rule
+            and heal.state in speech_heal.IN_FORCE
+            and heal.agent_id in agents
+        ):
+            won[heal.rule].append(heal)
+    if not won:
+        return None
+    rule, tries = max(won.items(), key=lambda item: (len(item[1]), item[0]))
+    before, after = measured(tries)
+    return Proposal("everyone", rule, tries[0].rule_key or "", True, before, after)
+
+
+def best_try(case: Case) -> FleetHeal | None:
+    """The try of a case that left the mistake least often on its replay."""
+    tried = [h for h in case.tries if (h.proof or {}).get("after", {}).get("replies")]
+    if not tried:
+        return None
+    return min(tried, key=lambda h: measured([h])[1].share)
+
+
+def _for_agents(cases: Sequence[Case]) -> Proposal | None:
+    kind = cases[0].kind
+    best = [h for h in map(best_try, cases) if h is not None]
+    if best:
+        before, after = measured(best)
+        rules = {h.rule for h in best}
+        return Proposal(
+            "agents",
+            best[0].rule if len(rules) == 1 else None,
+            best[0].rule_key or "",
+            False,
+            before,
+            after,
+        )
+    ready = ready_rules(kind)
+    return Proposal("agents", ready[0], "ready:1", False, Counts(), Counts()) if ready else None
+
+
+def asks(
+    cases: Sequence[Case], heals: Sequence[FleetHeal], shared: Mapping[str, PlatformRule]
+) -> list[Ask]:
+    """What a person is asked now, one per mistake: the ones several agents make first."""
+    by_kind: dict[str, list[Case]] = defaultdict(list)
+    for case in cases:
+        by_kind[case.kind].append(case)
+    found: list[Ask] = []
+    for kind, all_cases in by_kind.items():
+        open_cases = [c for c in all_cases if c.state != "off"]
+        # One only the opening causes is on the healer's page already, with its script to open.
+        stuck = [c for c in open_cases if c.state == "person" and not c.only_opening]
+        everyone = _won_by_rule(all_cases, heals) if kind not in shared and open_cases else None
+        if everyone is not None:
+            found.append(Ask(kind, tuple(all_cases), True, everyone))
+        elif stuck:
+            found.append(Ask(kind, tuple(stuck), False, _for_agents(stuck)))
+    return sorted(
+        found, key=lambda a: (not a.everyone, -sum(len(c.calls) for c in a.cases), a.kind)
+    )
+
+
+async def read_asks(
+    session: AsyncSession, *, now: datetime | None = None
+) -> tuple[list[Case], list[Ask]]:
+    from apps.api.agents.call_mistakes import WINDOW_DAYS
+
+    cases = await read_cases(session, now=now)
+    since = (now or datetime.now(UTC)) - timedelta(days=WINDOW_DAYS)
+    heals = await speech_heal.fleet_heals(session, since=since, limit=ROWS_READ)
+    return cases, asks(cases, heals, await speech_heal.platform_rules(session))
+
+
+# --- what a person decides -------------------------------------------------------------------
+
+
+def _nothing_to_decide() -> ProblemError:
+    return ProblemError.conflict(
+        "mistake_repair_changed",
+        "What was proposed for this mistake has changed since you opened the page.",
+        remediation="Read it again, then decide.",
+    )
+
+
+def ask_for(found: Sequence[Ask], kind: str) -> Ask:
+    ask = next((a for a in found if a.kind == kind), None)
+    if ask is None:
+        raise _nothing_to_decide()
+    return ask
+
+
+def check_unchanged(ask: Ask, *, scope: str, rule_key: str) -> Proposal:
+    """The proposal of `ask`, refused when it is not the one the person read."""
+    proposal = ask.proposal
+    if proposal is None or (proposal.scope, proposal.rule_key) != (scope, rule_key):
+        raise _nothing_to_decide()
+    return proposal
+
+
+async def accept_for_every_agent(
+    session: AsyncSession, *, kind: str, proposal: Proposal, admin_id: UUID
+) -> None:
+    """Put a rule into every client's agents, and republish them all. The rule is one shipped with
+    the product (`_won_by_rule`)."""
+    assert proposal.rule is not None
+    proof = {
+        "before": {"made": proposal.before.made, "replies": proposal.before.replies},
+        "after": {"made": proposal.after.made, "replies": proposal.after.replies},
+    }
+    added = (
+        await session.execute(
+            text(
+                "INSERT INTO platform_call_rules (id, kind, rule, proof, accepted_by) "
+                "VALUES (:id, :k, :r, CAST(:p AS jsonb), :by) "
+                "ON CONFLICT (kind) WHERE retired_at IS NULL DO NOTHING RETURNING id"
+            ),
+            {
+                "id": uuid7(),
+                "k": kind,
+                "r": proposal.rule,
+                "p": json.dumps(proof),
+                "by": admin_id,
+            },
+        )
+    ).scalar_one_or_none()
+    if added is None:
+        raise _nothing_to_decide()
+    await queue_live_apply(
+        session, scope="platform", reason=speech_heal.LIVE_APPLY_REASON, requested_by=admin_id
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class SharedRule:
+    kind: str
+    rule: str
+    accepted_at: datetime
+    accepted_by: str | None
+
+
+async def shared_rules(session: AsyncSession) -> list[SharedRule]:
+    """The rules every client's agents carry, newest first, and who accepted each."""
+    rows = await session.execute(
+        text(
+            "SELECT r.kind, r.rule, r.accepted_at, a.name FROM platform_call_rules r "
+            "LEFT JOIN admin_users a ON a.id = r.accepted_by WHERE r.retired_at IS NULL "
+            "ORDER BY r.accepted_at DESC"
+        )
+    )
+    return [SharedRule(str(k), str(r), at, by) for k, r, at, by in rows]
+
+
+async def take_back_from_every_agent(session: AsyncSession, *, kind: str, admin_id: UUID) -> None:
+    """Take a rule every agent carries out again, and republish them all."""
+    gone = (
+        await session.execute(
+            text(
+                "UPDATE platform_call_rules SET retired_at = now(), retired_by = :by "
+                "WHERE kind = :k AND retired_at IS NULL RETURNING id"
+            ),
+            {"k": kind, "by": admin_id},
+        )
+    ).scalar_one_or_none()
+    if gone is None:
+        raise ProblemError.not_found("Rule")
+    await queue_live_apply(
+        session, scope="platform", reason=speech_heal.LIVE_APPLY_REASON, requested_by=admin_id
+    )
+
+
+async def accept_for_agent(session: AsyncSession, case: Case) -> bool:
+    """Put the best rule of a stuck case into its agent, in the client's own session: the one that
+    left the mistake least often, or the first we have where none could be replayed. It is watched
+    as any other, and its proof says what it did on the replay."""
+    best = best_try(case)
+    if best is not None:
+        stored = (
+            await session.execute(
+                text("SELECT block, proof FROM agent_speech_heals WHERE id = :id"), {"id": best.id}
+            )
+        ).one()
+        rule, proof = Rule(str(stored[0]), "team", f"team:{best.rule_key}"), stored[1]
+    else:
+        ready = ready_rules(case.kind)
+        if not ready:
+            return False
+        rule, proof = Rule(ready[0], "team", "team:ready:1"), None
+    now = datetime.now(UTC)
+    heals = await speech_heal.heals_of(session, case.agent_id, since=now - timedelta(days=1))
+    shared = [r.text for r in (await speech_heal.platform_rules(session)).values()]
+    try:
+        making_room = speech_heal.room_for(
+            rule.text, heals, shared, get_settings().speech_heal_block_max_chars
+        )
+    except ValueError:
+        raise ProblemError.conflict(
+            "mistake_repair_no_room",
+            f"{case.agent_name}'s rules are full, and all of them are still being watched.",
+            remediation="Try again in a few days, or raise the longest an agent's rules may be.",
+        ) from None
+    heal_id = await speech_heal.put_in(
+        session,
+        tenant_id=case.tenant_id,
+        agent_id=case.agent_id,
+        kind=case.kind,
+        rule=rule,
+        engine=get_settings().engine,
+        baseline=Tally(calls=len(case.calls), kinds={case.kind: len(case.calls)}),
+        proof=proof,
+        making_room=making_room,
+    )
+    return heal_id is not None
+
+
+# --- the owner's page --------------------------------------------------------------------------
+
+
+async def asked_questions(
+    session: AsyncSession, calls: Mapping[str, Sequence[tuple[UUID, int]]]
+) -> set[str]:
+    """Of these mistakes, each with the calls and lines that showed it, the ones whose caller asked
+    something that is still an open question of the owner's."""
+    found: set[str] = set()
+    for kind, seen in calls.items():
+        if not seen:
+            continue
+        row = (
+            await session.execute(
+                text(
+                    "SELECT 1 FROM unnest(CAST(:calls AS uuid[]), CAST(:turns AS integer[])) "
+                    "AS m(call_id, turn_idx) JOIN knowledge_gap_occurrences o "
+                    "ON o.call_id = m.call_id JOIN knowledge_gaps g ON g.agent_id = o.agent_id "
+                    "AND g.topic_key = o.topic_key AND g.status = 'open' "
+                    "WHERE o.question_redacted = (SELECT btrim(t.text_redacted) "
+                    "FROM transcript_turns t WHERE t.call_id = m.call_id AND t.speaker = 'caller' "
+                    "AND t.idx < m.turn_idx ORDER BY t.idx DESC LIMIT 1) LIMIT 1"
+                ),
+                {"calls": [str(c) for c, _ in seen], "turns": [i for _, i in seen]},
+            )
+        ).first()
+        if row is not None:
+            found.add(kind)
+    return found
+
+
+__all__ = [
+    "AT_WORK",
+    "Ask",
+    "Case",
+    "CaseCall",
+    "CaseState",
+    "Counts",
+    "Proposal",
+    "accept_for_agent",
+    "accept_for_every_agent",
+    "ask_for",
+    "asked_questions",
+    "asks",
+    "best_try",
+    "check_unchanged",
+    "healer_state",
+    "measured",
+    "read_asks",
+    "read_cases",
+    "repairs_on",
+    "shared_rules",
+    "take_back_from_every_agent",
+]

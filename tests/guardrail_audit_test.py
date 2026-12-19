@@ -539,6 +539,8 @@ class TestRlsCoverage:
             # D-949: an operator's statement that a mistake kind of the platform's own
             # speaking rules is fixed. The kinds are the same for every client.
             "platform_mistake_fixes",
+            # D-1156: a rule of ours accepted for every client's agents; names no tenant.
+            "platform_call_rules",
             # D-459: the founder's attested per-model prices, set once per model in
             # the ops console and read by billing for `unit_cost_paid`. Platform-
             # global for the same reason `platform_secrets` is — a price is the

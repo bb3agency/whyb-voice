@@ -554,16 +554,23 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "call_mistake_fix_max_attempts": AppliesRule(LIVE),
     "call_mistake_fix_wait_minutes": AppliesRule(LIVE),
     "call_mistake_fix_max_waits": AppliesRule(LIVE),
-    # D-1089: `workers/speech_heal` reads all six through `get_settings()` on every run.
+    # D-1089, D-1156: `workers/speech_heal` and `workers/repair_replay` read these through
+    # `get_settings()` on every run.
     "speech_heal_min_calls": AppliesRule(LIVE),
     "speech_heal_watch_calls": AppliesRule(LIVE),
     "speech_heal_fixed_max_calls": AppliesRule(LIVE),
     "speech_heal_worse_per_100_calls": AppliesRule(LIVE),
     "speech_heal_block_max_chars": AppliesRule(LIVE),
     "speech_heal_calls_read": AppliesRule(LIVE),
+    "speech_heal_max_tries": AppliesRule(LIVE),
+    "speech_heal_replay_moments": AppliesRule(LIVE),
+    "speech_heal_replays": AppliesRule(LIVE),
+    "speech_heal_chance_percent": AppliesRule(LIVE),
+    "speech_heal_platform_agents": AppliesRule(LIVE),
+    "speech_heal_client_daily_inr": AppliesRule(LIVE),
+    "speech_heal_platform_daily_inr": AppliesRule(LIVE),
     # Read through `get_settings()` by the Call mistakes board and its hourly watch.
     "call_mistake_enough_calls": AppliesRule(LIVE),
-    "call_mistake_item_min_calls": AppliesRule(LIVE),
     # Read through `get_settings()` on every call page and mistakes list.
     "call_mistakes_shown": AppliesRule(LIVE),
     "campaign_script_repair_rounds": AppliesRule(LIVE),

@@ -6,7 +6,11 @@
     GET  /v1/ops/call-mistakes                   every kind across every client
     POST /v1/ops/call-mistakes/{kind}/fixed      a note of what was changed; moves no state
     GET  /v1/ops/call-mistakes/fixes             script fixes, one row per agent and kind (D-985)
-    GET  /v1/ops/call-mistakes/speech-heals      agents' speech-habit rules (D-1089)
+    GET  /v1/ops/call-mistakes/speech-heals      every rule tried against a mistake (D-1156)
+    GET  /v1/ops/call-mistakes/repairs           the healer's results, and what a person decides
+    POST /v1/ops/call-mistakes/{kind}/repair/accept    put the proposed rule in
+    POST /v1/ops/call-mistakes/{kind}/repair/dismiss   leave it; begin again if it is heard again
+    POST /v1/ops/call-mistakes/{kind}/repair/take-back take a rule every agent carries out again
 
 The words a caller said never leave the database here: a mistake is a kind, a count, a time
 and a call id (hard rule 6). The reasoning is in `agents/call_mistakes.py`, and the board's
@@ -15,18 +19,32 @@ states are worked out in `agents/mistake_board.py`.
 
 from __future__ import annotations
 
+from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import EngineName
 
-from apps.api.agents import call_mistakes, mistake_board, mistake_fixes, mistake_states, speech_heal
-from apps.api.agents.models import MistakeFixFoundBy
+from apps.api.agents import (
+    call_mistakes,
+    mistake_board,
+    mistake_fixes,
+    mistake_states,
+    repair_cases,
+    speech_heal,
+)
+from apps.api.agents.models import (
+    MistakeFixFoundBy,
+    SpeechHealEnding,
+    SpeechHealSource,
+    SpeechHealState,
+)
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -35,8 +53,9 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
-from apps.api.db.session import tenant_session
-from apps.api.healer import ledger
+from apps.api.core.stepup import StepUpGate
+from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.healer import incidents, ledger
 
 router = APIRouter(tags=["agents"])
 ops_router = APIRouter(prefix="/v1/ops/call-mistakes", tags=["ops"])
@@ -74,22 +93,10 @@ class AgentMistakeOut(Strict):
     #: The last call that showed it; null when none did (`found_in_script`).
     last_seen_at: datetime | None
     last_call_id: UUID | None
-    #: When the fix the state is about was made: the agent's script fix going live (D-985) or
-    #: the rule written into its call rules (D-1089); null where its calls alone decide.
+    #: When the repair the state is about went in: the script fix (D-985) or the rule in the
+    #: agent's call rules (D-1156); null where none did.
     fixed_at: datetime | None
-    #: Read from its calls where the healer has no fix of it: `fixing` (its calls still show
-    #: it), `fixed` (enough calls since did not; `clean_calls`), `back` (seen after that),
-    #: `earlier` (only calls from before the engine in use showed it). Else its fix's (D-985,
-    #: D-1005): `script_fixing` (being written or waiting), `script_fixed` (in the script and on
-    #: its calls), `script_proposed` (a draft from before that still waits on `fix_holder`),
-    #: `no_job` (the call was on no Inbound line or campaign, so there is no script to fix),
-    #: `with_team` (handed to our team, whose item is open). A fix the healer put live in the
-    #: agent's own script before D-1005: `script_live`, `script_rolled_back`, `script_undone`.
-    #: A speech habit no script fix holds is fixed in the agent's own call rules (D-1089):
-    #: `agent_pending` (not on enough calls yet), `agent_fixing` (the next hourly run writes
-    #: it), `agent_watching` (in since `fixed_at`, the next calls watched), `agent_fixed`
-    #: (held; `clean_calls` since), `agent_rolled_back` (did not hold, so it was taken out
-    #: and our team has it).
+    #: Who has it now, in the words of `call_mistakes.AgentState`. Never "nobody".
     state: call_mistakes.AgentState
     #: Checked calls since the fix went in, or since it was last seen, that did not show it.
     clean_calls: int
@@ -107,8 +114,7 @@ class AgentMistakeOut(Strict):
 class AgentMistakesOut(Strict):
     items: list[AgentMistakeOut]
     window_days: int
-    #: How many of the owner's own (a fix in their script) the list shows before "Show all"
-    #: (`call_mistakes_shown`); how the agent speaks is one line for the rest.
+    #: How many the list shows before "Show all" (`call_mistakes_shown`).
     shown: int
 
 
@@ -145,13 +151,16 @@ class PlatformMistakeOut(Strict):
     #: Calls of another engine, or older than the window, that showed it: history.
     earlier_calls: int
     earlier_example: MistakeExampleOut | None
-    #: Who fixes it: `script` (Pip rewrites the line that causes it), `agent` (the healer writes a
-    #: rule into the agent's call rules) or `platform` (our own rules).
+    #: Where its repair begins: `script` (Pip rewrites the line that causes it) or `agent` (the
+    #: healer proves a rule on a replay and puts it into the agent's call rules).
     fixed_in: mistake_board.FixedIn
+    #: How many agents' cases of it stand in each state (`repair_cases.CaseState`).
+    cases: dict[repair_cases.CaseState, int]
     drafts: int
     drafts_waiting: int
     agent_rules: int
     agent_rules_out: int
+    agent_rules_refused: int
     #: When its open healer item was opened; null with none open.
     item_opened_at: datetime | None
     #: Where in the platform prompt its rule is; empty where no rule is known yet.
@@ -376,8 +385,20 @@ async def list_fleet_fixes(
     )
 
 
+class ReplayCountsOut(Strict):
+    """Of `replies` replayed, how many made the mistake."""
+
+    made: int
+    replies: int
+
+
+def _replayed(counts: repair_cases.Counts) -> ReplayCountsOut | None:
+    return ReplayCountsOut(made=counts.made, replies=counts.replies) if counts.replies else None
+
+
 class FleetSpeechHealOut(Strict):
-    """One agent's speech-habit block (D-1089): kinds, state and counts, never its words."""
+    """One try at one mistake of one agent (D-1156): the rule, what its replay showed and what
+    came of it."""
 
     id: UUID
     client_slug: str
@@ -386,10 +407,17 @@ class FleetSpeechHealOut(Strict):
     kinds: list[str]
     #: The owner's words for each kind, in `kinds` order.
     labels: list[str]
-    #: `watching`, `fixed` or `rolled_back`.
-    state: speech_heal.HealState
-    #: Why it was put back: `came_back` (a habit did not fall) or `worse` (other mistakes rose).
-    ended_because: speech_heal.HealEnding | None
+    #: `watching`, `fixed`, `rolled_back` (calls showed it did not help), `unproven` (its replay
+    #: did, so no caller heard it) or `retired` (taken out for a reason that says nothing of it).
+    state: SpeechHealState
+    ended_because: SpeechHealEnding | None
+    #: The rule; null where it names the agent's own words, which stay on its account, and on a
+    #: try that never came to a rule.
+    rule: str | None
+    source: SpeechHealSource | None
+    #: The replay with the rules as they were, and with this one.
+    replay_before: ReplayCountsOut | None
+    replay_after: ReplayCountsOut | None
     block_chars: int
     #: Calls the verdict was read on; while it is still watched, the calls so far.
     calls_watched: int
@@ -437,7 +465,7 @@ async def list_fleet_speech_heals(
     _: Operator,
     limit: int = Query(100, ge=1, le=FLEET_FIXES_MAX, description="How many to return."),
 ) -> FleetSpeechHealsOut:
-    """A read, so no step-up: kinds, states and counts, never the block's words."""
+    """A read, so no step-up: rules of ours, kinds, states and counts, never an agent's words."""
     found = await speech_heal.fleet_heals(
         session, since=datetime.now(UTC) - timedelta(days=FLEET_FIXES_DAYS), limit=limit
     )
@@ -456,6 +484,10 @@ async def list_fleet_speech_heals(
                 ],
                 state=h.state,
                 ended_because=h.ended_because,
+                rule=None if h.rule_key == "none" else h.rule,
+                source=h.source,
+                replay_before=_replayed(repair_cases.measured([h])[0]),
+                replay_after=_replayed(repair_cases.measured([h])[1]),
                 block_chars=h.block_chars,
                 calls_watched=so_far.get(h.id, h.calls_watched),
                 calls_needed=get_settings().speech_heal_watch_calls,
@@ -468,7 +500,9 @@ async def list_fleet_speech_heals(
     )
 
 
-def _board_row_out(row: mistake_board.BoardRow, checked_calls: int) -> PlatformMistakeOut:
+def _board_row_out(
+    row: mistake_board.BoardRow, checked_calls: int, cases: dict[repair_cases.CaseState, int]
+) -> PlatformMistakeOut:
     lesson = call_mistakes.LESSONS[row.kind]
     newest = row.examples[0] if row.examples else None
     return PlatformMistakeOut(
@@ -504,6 +538,8 @@ def _board_row_out(row: mistake_board.BoardRow, checked_calls: int) -> PlatformM
         drafts_waiting=row.tried.drafts_waiting,
         agent_rules=row.tried.agent_rules,
         agent_rules_out=row.tried.agent_rules_out,
+        agent_rules_refused=row.tried.agent_rules_refused,
+        cases=cases,
         item_opened_at=row.item_opened_at,
         rule=lesson.rule,
         note=row.note,
@@ -525,8 +561,13 @@ async def list_platform_mistakes(session: AdminSession, _: Operator) -> Platform
 
     board = await mistake_board.read_board(session)
     settings = get_settings()
+    standing: dict[str, Counter[repair_cases.CaseState]] = defaultdict(Counter)
+    for case in await repair_cases.read_cases(session):
+        standing[case.kind][case.state] += 1
     return PlatformMistakesOut(
-        items=[_board_row_out(row, board.checked_calls) for row in board.rows],
+        items=[
+            _board_row_out(row, board.checked_calls, dict(standing[row.kind])) for row in board.rows
+        ],
         window_days=call_mistakes.WINDOW_DAYS,
         engine=settings.engine,
         engine_label=ENGINE_LABELS.get(settings.engine, settings.engine),
@@ -535,6 +576,339 @@ async def list_platform_mistakes(session: AdminSession, _: Operator) -> Platform
         last_call_at=board.last_call_at,
         enough_calls=settings.call_mistake_enough_calls,
     )
+
+
+class RepairTryOut(Strict):
+    """One thing the healer tried, and what came of it."""
+
+    state: SpeechHealState
+    ended_because: SpeechHealEnding | None
+    rule: str | None
+    source: SpeechHealSource | None
+    replay_before: ReplayCountsOut | None
+    replay_after: ReplayCountsOut | None
+    #: Calls it was watched on.
+    calls_watched: int
+    at: datetime
+
+
+class RepairCaseOut(Strict):
+    """One agent that makes the mistake."""
+
+    client_slug: str
+    agent_id: UUID
+    agent_name: str
+    state: repair_cases.CaseState
+    calls: int
+    #: Its newest calls that showed it.
+    examples: list[MistakeExampleOut]
+    tries: list[RepairTryOut]
+
+
+class RepairProposalOut(Strict):
+    #: `everyone`: every client's agents get the rule. `agents`: the agents listed do.
+    scope: Literal["everyone", "agents"]
+    #: Null where each agent's best try names its own words.
+    rule: str | None
+    rule_key: str
+    #: It clearly won its replays. False: the best of what was tried.
+    proven: bool
+    replay_before: ReplayCountsOut | None
+    replay_after: ReplayCountsOut | None
+
+
+class RepairAskOut(Strict):
+    """One mistake a person decides about."""
+
+    kind: str
+    label: str
+    instead: str
+    #: Where in the platform prompt its rule is.
+    platform_rule: str
+    #: Several agents make it, so its cause is our own rules.
+    everyone: bool
+    cases: list[RepairCaseOut]
+    proposal: RepairProposalOut | None
+
+
+class RepairTotalsOut(Strict):
+    """Every mistake of every agent in the window, by who has it."""
+
+    found: int
+    #: Gone by the healer's work or on its own.
+    fixed: int
+    proving: int
+    waiting: int
+    #: Waits for the client's owner to turn Pip on.
+    pip_off: int
+
+
+class SharedRuleOut(Strict):
+    """A rule every client's agents carry, because a person accepted it."""
+
+    kind: str
+    label: str
+    rule: str
+    accepted_at: datetime
+    accepted_by: str | None
+
+
+class RepairsOut(Strict):
+    #: The healer may repair agents' rules now (its switches, engine and daily budget).
+    on: bool
+    window_days: int
+    totals: RepairTotalsOut
+    asks: list[RepairAskOut]
+    shared_rules: list[SharedRuleOut]
+    #: What replays cost us today for every client, and the most they may.
+    spent_today_inr: Decimal
+    daily_limit_inr: Decimal
+
+
+#: Calls and tries of one agent an item lists, newest first.
+CASE_EXAMPLES: Final = 3
+CASE_TRIES: Final = 10
+
+
+def _case_out(case: repair_cases.Case) -> RepairCaseOut:
+    return RepairCaseOut(
+        client_slug=case.client_slug,
+        agent_id=case.agent_id,
+        agent_name=case.agent_name,
+        state=case.state,
+        calls=len(case.calls),
+        examples=[
+            MistakeExampleOut(
+                call_id=c.call_id,
+                client_slug=case.client_slug,
+                started_at=c.at,
+                turn_idx=c.turn_idx,
+            )
+            for c in case.calls[:CASE_EXAMPLES]
+        ],
+        tries=[
+            RepairTryOut(
+                state=h.state,
+                ended_because=h.ended_because,
+                rule=None if h.rule_key == "none" else h.rule,
+                source=h.source,
+                replay_before=_replayed(repair_cases.measured([h])[0]),
+                replay_after=_replayed(repair_cases.measured([h])[1]),
+                calls_watched=h.calls_watched,
+                at=h.last_at,
+            )
+            for h in case.tries[:CASE_TRIES]
+        ],
+    )
+
+
+def _ask_out(ask: repair_cases.Ask) -> RepairAskOut:
+    lesson = call_mistakes.LESSONS[ask.kind]
+    proposal = ask.proposal
+    return RepairAskOut(
+        kind=ask.kind,
+        label=lesson.label,
+        instead=lesson.instead,
+        platform_rule=lesson.rule,
+        everyone=ask.everyone,
+        cases=[_case_out(c) for c in ask.cases],
+        proposal=None
+        if proposal is None
+        else RepairProposalOut(
+            scope=proposal.scope,
+            rule=proposal.rule,
+            rule_key=proposal.rule_key,
+            proven=proposal.proven,
+            replay_before=_replayed(proposal.before),
+            replay_after=_replayed(proposal.after),
+        ),
+    )
+
+
+@ops_router.get(
+    "/repairs",
+    response_model=RepairsOut,
+    openapi_extra=permission_meta("ops:manage"),
+    summary="What the healer found, fixed and is proving, and what a person decides (D-1156)",
+)
+async def list_repairs(session: AdminSession, _: Operator) -> RepairsOut:
+    """A read, so no step-up: rules of ours, counts and call ids, never an agent's words."""
+    # Local: the workers' replay reads this package.
+    from apps.workers.repair_replay import spent_today
+
+    cases, asks = await repair_cases.read_asks(session)
+    states = Counter(c.state for c in cases)
+    async with untenanted_session() as platform:
+        spent, _one = await spent_today(platform)
+        shared = await repair_cases.shared_rules(platform)
+    return RepairsOut(
+        on=repair_cases.repairs_on(),
+        window_days=call_mistakes.WINDOW_DAYS,
+        totals=RepairTotalsOut(
+            found=len(cases),
+            fixed=states["fixed"],
+            proving=sum(states[s] for s in repair_cases.AT_WORK),
+            waiting=states["person"] + states["off"],
+            pip_off=states["pip_off"],
+        ),
+        asks=[_ask_out(a) for a in asks],
+        shared_rules=[
+            SharedRuleOut(
+                kind=rule.kind,
+                label=call_mistakes.LESSONS[rule.kind].label,
+                rule=rule.rule,
+                accepted_at=rule.accepted_at,
+                accepted_by=rule.accepted_by,
+            )
+            for rule in shared
+            if rule.kind in call_mistakes.LESSONS
+        ],
+        spent_today_inr=spent,
+        daily_limit_inr=get_settings().speech_heal_platform_daily_inr,
+    )
+
+
+class RepairDecisionIn(Strict):
+    """The proposal as it was read, so nobody accepts one that changed under them."""
+
+    scope: Literal["everyone", "agents"]
+    rule_key: str = Field(min_length=1, max_length=80)
+
+
+class RepairDecisionOut(Strict):
+    kind: str
+    #: Agents the rule went into; every live agent for `everyone`, which is republished at once.
+    agents: int
+
+
+def repair_confirmation(kind: str) -> str:
+    return f"accept_mistake_repair:{kind}"
+
+
+def take_back_confirmation(kind: str) -> str:
+    return f"take_back_mistake_repair:{kind}"
+
+
+async def _decided(kind: str, *, why: str) -> None:
+    """Close the mistake's healer item: a person decided."""
+    async with untenanted_session() as session:
+        incident = await incidents.open_for(session, mistake_board.item_key(kind))
+        if incident is not None:
+            await incidents.close(session, incident.id, reason="by_person", why=why)
+
+
+@ops_router.post(
+    "/{kind}/repair/accept",
+    response_model=RepairDecisionOut,
+    openapi_extra=permission_meta("ops:manage"),
+    summary="Put the proposed rule against a mistake into the agents it is for (D-1156)",
+)
+async def accept_repair(
+    kind: str,
+    payload: RepairDecisionIn,
+    session: AdminSession,
+    request: Request,
+    principal: Operator,
+    step_up: StepUpGate,
+    x_confirm_action: Annotated[str | None, Header()] = None,
+) -> RepairDecisionOut:
+    """A step-up: it changes what agents say on calls, every client's for `everyone`."""
+    step_up.require(x_confirm_action, repair_confirmation(kind))
+    assert principal.user_id is not None
+    _cases, asks = await repair_cases.read_asks(session)
+    ask = repair_cases.ask_for(asks, kind)
+    proposal = repair_cases.check_unchanged(ask, scope=payload.scope, rule_key=payload.rule_key)
+    changed = 0
+    if proposal.scope == "everyone":
+        async with untenanted_session() as platform:
+            await repair_cases.accept_for_every_agent(
+                platform, kind=kind, proposal=proposal, admin_id=principal.user_id
+            )
+        changed = len(ask.cases)
+    else:
+        for case in ask.cases:
+            async with tenant_session(case.tenant_id) as own:
+                changed += await repair_cases.accept_for_agent(own, case)
+    async with untenanted_session() as platform:
+        await write_audit(
+            platform,
+            action="ops.mistake_repair_accepted",
+            actor=principal,
+            object_type="call_mistake_kind",
+            object_id=kind,
+            ip=client_request_ip(request),
+            summary={
+                "kind": kind,
+                "scope": proposal.scope,
+                "rule": proposal.rule_key,
+                "agents": changed,
+            },
+        )
+    await _decided(kind, why=f"a person accepted the proposed rule ({proposal.scope})")
+    return RepairDecisionOut(kind=kind, agents=changed)
+
+
+@ops_router.post(
+    "/{kind}/repair/take-back",
+    response_model=RepairDecisionOut,
+    openapi_extra=permission_meta("ops:manage"),
+    summary="Take a rule every client's agents carry out again (D-1156)",
+)
+async def take_back_repair(
+    kind: str,
+    session: GlobalSession,
+    request: Request,
+    principal: Operator,
+    step_up: StepUpGate,
+    x_confirm_action: Annotated[str | None, Header()] = None,
+) -> RepairDecisionOut:
+    """A step-up: every client's agents are published again without it."""
+    step_up.require(x_confirm_action, take_back_confirmation(kind))
+    assert principal.user_id is not None
+    await repair_cases.take_back_from_every_agent(session, kind=kind, admin_id=principal.user_id)
+    await write_audit(
+        session,
+        action="ops.mistake_repair_taken_back",
+        actor=principal,
+        object_type="call_mistake_kind",
+        object_id=kind,
+        ip=client_request_ip(request),
+        summary={"kind": kind},
+    )
+    return RepairDecisionOut(kind=kind, agents=0)
+
+
+@ops_router.post(
+    "/{kind}/repair/dismiss",
+    response_model=RepairDecisionOut,
+    openapi_extra=permission_meta("ops:manage"),
+    summary="Leave a mistake as it is; the healer begins again if callers hear it again (D-1156)",
+)
+async def dismiss_repair(
+    kind: str, session: AdminSession, request: Request, principal: Operator
+) -> RepairDecisionOut:
+    """No step-up: no agent changes. The tries so far are closed, so the next call that shows the
+    mistake starts them afresh."""
+    _cases, asks = await repair_cases.read_asks(session)
+    ask = repair_cases.ask_for(asks, kind)
+    engine = get_settings().engine
+    for case in ask.cases:
+        async with tenant_session(case.tenant_id) as own:
+            await speech_heal.close_tries(
+                own, tenant_id=case.tenant_id, agent_id=case.agent_id, kind=kind, engine=engine
+            )
+    async with untenanted_session() as platform:
+        await write_audit(
+            platform,
+            action="ops.mistake_repair_dismissed",
+            actor=principal,
+            object_type="call_mistake_kind",
+            object_id=kind,
+            ip=client_request_ip(request),
+            summary={"kind": kind, "agents": len(ask.cases)},
+        )
+    await _decided(kind, why="a person dismissed it; calls after this begin it again")
+    return RepairDecisionOut(kind=kind, agents=len(ask.cases))
 
 
 @ops_router.post(

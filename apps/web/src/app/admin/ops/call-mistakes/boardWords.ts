@@ -32,29 +32,37 @@ export function factLine(row: PlatformMistake, checkedCalls: number): string {
   }
 }
 
-/** Who fixes a mistake callers hear, and what is being done about it. */
+/** What is being done about a mistake callers hear, agent by agent. */
 export function workLine(row: PlatformMistake): string {
   const stopped =
     row.stopped > 0 ? `Stopped ${formatCountOf(row.stopped, "more time", "more times")} before callers heard it. ` : "";
-  const ours = row.item_opened_at ? `With our team since ${formatISTDate(row.item_opened_at)}. ` : "";
-  return `${stopped}${ours}${doing(row)}`;
+  const ours = row.item_opened_at ? `Waiting for you since ${formatISTDate(row.item_opened_at)}. ` : "";
+  return `${stopped}${ours}${doing(row)}`.trim();
 }
 
+type CaseState = keyof typeof CASE_WORDS;
+
+/** Each state of an agent's case (`repair_cases.CaseState`), after the number of agents in it. */
+const CASE_WORDS = {
+  person: "out of automatic tries",
+  script: "being fixed in the script",
+  testing: "testing a fix",
+  watching: "fixed, watching calls",
+  unseen: "not seen again on a replay, watching calls",
+  pip_off: "waiting for the owner to turn Pip on",
+  off: "with repairs switched off",
+  fixed: "fixed",
+} as const;
+
 function doing(row: PlatformMistake): string {
-  if (row.fixed_in === "platform") return "We fix it in our call rules.";
-  if (row.fixed_in === "agent") {
-    const kept = row.agent_rules - row.agent_rules_out;
-    if (row.agent_rules === 0) return "The healer adds a rule to the agent if it shows on more of its calls.";
-    return kept === 0
-      ? "The healer's rule did not help and was taken out, so we fix it in our call rules."
-      : `The healer added ${formatCountOf(kept, "rule")} to agents' call rules, and callers still hear it.`;
-  }
-  if (row.drafts_waiting > 0) {
-    return `${formatCountOf(row.drafts_waiting, "script fix waits", "script fixes wait")} for the owner to keep or discard.`;
-  }
-  return row.drafts > 0
-    ? `Pip fixed it in ${formatCountOf(row.drafts, "script")}, and callers still hear it.`
-    : "The healer looks for the script line that causes it, and Pip rewrites it.";
+  // An API from before this screen sends no cases.
+  const cases: Partial<Record<string, number>> = row.cases ?? {};
+  const parts = (Object.keys(CASE_WORDS) as CaseState[])
+    .filter((state) => (cases[state] ?? 0) > 0)
+    .map((state) => `${formatCountOf(cases[state]!, "agent")} ${CASE_WORDS[state]}`);
+  if (parts.length === 0) return "";
+  const said = parts.join(", ");
+  return `${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
 }
 
 /** The page's one sentence: what is true today, and why nothing is claimed where nothing can be. */

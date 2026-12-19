@@ -244,6 +244,15 @@ def is_gap(caller_text: str, agent_text: str, *, raised: bool = False) -> Signal
     return signal
 
 
+def unbacked_answer(
+    caller_text: str, agent_text: str, *, withheld: Collection[str] = ()
+) -> DetectedGap:
+    """The gap of a question the agent answered from nowhere (`turn_checks` found that its facts
+    do not hold what it said), filed as any other unanswered question."""
+    key, label = _topic(caller_text, agent_text, withheld)
+    return DetectedGap(key, label, caller_text, agent_text, "unanswered_question")
+
+
 def _classify(agent_text: str) -> Signal | None:
     """Which gap signal (if any) this agent turn carries, the caller having asked."""
     if _DONT_KNOW_RE.search(agent_text):

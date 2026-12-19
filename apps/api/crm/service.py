@@ -38,13 +38,14 @@ from whyb_shared.extraction import (
 )
 from whyb_shared.lead_fields import core_fields, with_core
 
-from apps.api.agents import script_heal, speech_heal
+from apps.api.agents import script_heal
 from apps.api.agents.business_hours import count_after_hours_calls
 from apps.api.agents.call_mistakes import (
     StoredTurn,
     agent_kind_calls,
     call_lookup_figures,
     call_rank,
+    mistake_statuses,
 )
 from apps.api.agents.call_mistakes import call_mistakes as read_call_mistakes
 from apps.api.agents.call_outcomes import outcome_lead_move
@@ -490,31 +491,6 @@ def _holder_ref(holder_id: Any, name: Any) -> CallHolderRefOut | None:
     return None if holder_id is None else CallHolderRefOut(id=holder_id, name=str(name))
 
 
-CallFixState = Literal["repaired", "repairing", "agent_repaired"]
-
-
-async def _agent_fixes(
-    session: AsyncSession, call_id: UUID, started_at: datetime | None, kinds: list[str]
-) -> dict[str, CallFixState]:
-    """`agent_repaired` for each speech habit of `kinds` the agent's block in force has
-    covered since this call started (D-1089, `agents/speech_heal`)."""
-    wanted = [k for k in kinds if k in speech_heal.HABIT_KINDS]
-    if not wanted or started_at is None:
-        return {}
-    agent_id = (
-        await session.execute(text("SELECT agent_id FROM calls WHERE id = :c"), {"c": call_id})
-    ).scalar_one_or_none()
-    if agent_id is None:
-        return {}
-    heals = await speech_heal.heals_of(session, agent_id, since=started_at)
-    out: dict[str, CallFixState] = {}
-    for kind in wanted:
-        heal = speech_heal.heal_for_kind(heals, kind)
-        if heal is not None and heal.state != "rolled_back" and heal.applied_at >= started_at:
-            out[kind] = "agent_repaired"
-    return out
-
-
 async def _call_mistakes_out(
     session: AsyncSession,
     call_id: UUID,
@@ -526,8 +502,9 @@ async def _call_mistakes_out(
 ) -> tuple[list[CallMistakeOut], CallFixScriptOut | None]:
     """The call's mistakes, most worth the owner's attention first (`call_mistakes.call_rank`),
     each with what was done since: the script it was spoken from repaired of it, being
-    repaired, still causing it (the owner can have it fixed there), or else with our team
-    (`script_heal.call_fix_states`, `script_heal.still_in_script`); and that script.
+    repaired, still causing it (the owner can have it fixed there), or else who has it now
+    (`script_heal.call_fix_states`, `still_in_script`, `call_mistakes.mistake_statuses`); and that
+    script. A call older than the agent's window says only that it was before it (`earlier`).
 
     The script is the one `mistake_fixes.holder_of_latest_call` repairs: the line's when the
     call rang through a line (a campaign's call-back placed through a line carries both), else
@@ -579,9 +556,9 @@ async def _call_mistakes_out(
                 kinds=[k for k in kinds if k not in fixes],
             ):
                 fixes[kind] = "in_script"
-    fixes.update(
-        await _agent_fixes(session, call_id, started_at, [k for k in kinds if k not in fixes])
-    )
+    if any(k not in fixes for k in kinds):
+        for kind, status in (await mistake_statuses(session, agent_id)).items():
+            fixes.setdefault(kind, status)
     calls = await agent_kind_calls(session, call_id, kinds)
     ranked = sorted(
         mistakes,
@@ -598,7 +575,7 @@ async def _call_mistakes_out(
             label=m.label,
             instead=m.instead,
             turn_idx=m.turn_idx,
-            fix=fixes.get(m.kind, "told"),  # type: ignore[arg-type]
+            fix=fixes.get(m.kind, "earlier"),  # type: ignore[arg-type]
         )
         for m in ranked
     ], holder

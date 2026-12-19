@@ -1,35 +1,32 @@
-"""One healer item per mistake that still reaches callers.
+"""One healer item per call mistake a person has to decide about (D-1156).
 
-Hourly, off the board the operator reads (`agents/mistake_board`). A kind callers still hear on
-`call_mistake_item_min_calls` calls, whatever was already done about it, opens ONE item for our
-team naming the kind, the calls and what was tried: not one per call or per agent, because a
-habit of the model has one cause wherever it shows. Nobody has to close it: it closes once enough
-calls do not show the kind. An item a person closed opens again only for calls after that.
+Hourly, off the cases the operator reads (`agents/repair_cases`). A mistake opens ONE item when the
+automatic repairs of it are used up on an agent, or when several agents make it and one rule was
+proved against it: never one per call or per agent, because a mistake has one cause wherever it
+shows, and never while the healer is still trying. The item says what callers hear, what was tried
+and what came of it, and proposes a rule to accept.
 
-The item waits for a person, so there is nothing for the healer's minute tick to do with it.
+Nobody has to close it: it closes once nothing is left to decide, because calls stopped showing the
+mistake, a repair went in, or a person decided. An item a person closed opens again only for calls
+after that.
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, Final
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.mistake_board import (
-    ITEM_PLAYBOOK,
-    ITEM_TRIGGER,
-    REACHING_STATES,
-    Board,
-    BoardRow,
-    Example,
-    item_key,
-    read_board,
-)
+from apps.api.agents import repair_cases
+from apps.api.agents.call_mistakes import LESSONS
+from apps.api.agents.mistake_board import ITEM_PLAYBOOK, ITEM_TRIGGER, item_key
+from apps.api.agents.repair_cases import Ask, Case, CaseCall
+from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, untenanted_session
 from apps.api.healer import incidents, ledger
 from apps.api.healer.playbooks import may_run
@@ -37,11 +34,14 @@ from apps.api.healer.playbooks import may_run
 log = get_logger(__name__)
 
 SWEEP_MINUTE: Final = 47
+#: Raised once when an item opens, so the operator hears of it by the usual alarm path.
+NEEDS_YOU: Final = "call_mistake_needs_you"
 #: When the healer's minute tick next claims an open item, only to leave it waiting. Never
 #: null: a null is claimed first, ahead of repairs that can act.
 NEXT_LOOK_S: Final = 24 * 60 * 60
-#: Calls named in the ledger row, newest first: enough to read, and inside its length.
-CALLS_NAMED: Final = 4
+#: Calls and tries named in the ledger row, newest first: enough to read, and inside its length.
+CALLS_NAMED: Final = 3
+TRIES_NAMED: Final = 5
 
 
 async def _last_closed(session: AsyncSession) -> dict[str, datetime]:
@@ -55,23 +55,25 @@ async def _last_closed(session: AsyncSession) -> dict[str, datetime]:
     return {str(key): at for key, at in rows}
 
 
-def item_detail(row: BoardRow, calls: list[Example], checked_calls: int) -> str:
-    """What our team starts from: the kind, how often, what was tried, and the calls."""
-    tried = row.tried
+def item_detail(ask: Ask, calls: Sequence[CaseCall]) -> str:
+    """What the ledger keeps of why the item opened: the mistake, how often, and each try."""
+    tried = [
+        f"{heal.rule_key}:{heal.ended_because or heal.state}"
+        for case in ask.cases
+        for heal in case.tries
+    ]
     return (
-        f"kind={row.kind} calls={len(calls)} of {checked_calls}; tried: stopped {row.stopped} "
-        f"times on calls, {tried.agent_rules} agent rules ({tried.agent_rules_out} taken out), "
-        f"{tried.drafts} script drafts ({tried.drafts_waiting} waiting); newest calls: "
+        f"kind={ask.kind} calls={len(calls)} agents={len(ask.cases)}"
+        f"{' (several agents: our own rules)' if ask.everyone else ''}; tried: "
+        f"{', '.join(tried[:TRIES_NAMED]) or 'nothing could be'}; newest calls: "
         + ", ".join(str(c.call_id) for c in calls[:CALLS_NAMED])
     )
 
 
-async def _open_item(
-    session: AsyncSession, row: BoardRow, calls: list[Example], checked_calls: int
-) -> bool:
+async def _open_item(session: AsyncSession, ask: Ask, calls: Sequence[CaseCall]) -> bool:
     incident_id, opened = await incidents.open_incident(
         session,
-        key=item_key(row.kind),
+        key=item_key(ask.kind),
         playbook=ITEM_PLAYBOOK,
         trigger_code=ITEM_TRIGGER,
         scope="platform",
@@ -87,62 +89,86 @@ async def _open_item(
         step="escalate",
         outcome="ok",
         incident_id=incident_id,
-        detail=item_detail(row, calls, checked_calls),
+        detail=item_detail(ask, calls),
     )
     return True
 
 
-async def _close_item(session: AsyncSession, row: BoardRow) -> bool:
-    """`verified` where calls showed it gone; `no_longer_judged` where the engine in use has
-    too few calls to say so, because the calls it was opened for are history then."""
-    incident = await incidents.open_for(session, item_key(row.kind))
+def _closing(kind: str, cases: Sequence[Case]) -> tuple[str, str]:
+    """(outcome, why) an item closes with: `verified` where calls showed the mistake gone,
+    `no_longer_judged` where no case of it is left to judge by (the engine changed, or its agents
+    are gone), else `repairing`, because the healer is at work on it again."""
+    own = [c for c in cases if c.kind == kind]
+    if not own:
+        return "no_longer_judged", "no call on the voice engine in use shows it"
+    if all(c.state == "fixed" for c in own):
+        return "verified", "calls stopped showing it"
+    return "repairing", "a repair is in or under way"
+
+
+async def _close_item(session: AsyncSession, kind: str, cases: Sequence[Case]) -> bool:
+    incident = await incidents.open_for(session, item_key(kind))
     if incident is None:
         return False
-    gone = row.state in ("quiet", "stopped")
+    outcome, why = _closing(kind, cases)
     closed = await incidents.advance(
-        session,
-        incident,
-        state="resolved",
-        next_in_s=None,
-        outcome="verified" if gone else "no_longer_judged",
+        session, incident, state="resolved", next_in_s=None, outcome=outcome
     )
     if closed:
         await ledger.record(
             session,
             playbook=ITEM_PLAYBOOK,
             step="verify",
-            outcome="ok" if gone else "skipped",
+            outcome="ok" if outcome == "verified" else "skipped",
             incident_id=incident.id,
-            detail=f"kind={row.kind} state={row.state} clean_calls={row.clean_calls}",
+            detail=f"kind={kind}: {why}",
         )
     return closed
 
 
-async def sync_items(board: Board) -> Counter[str]:
+async def sync_items(cases: Sequence[Case], asks: Sequence[Ask]) -> Counter[str]:
     tally: Counter[str] = Counter()
-    wanted = get_settings().call_mistake_item_min_calls
+    by_kind = {ask.kind: ask for ask in asks}
+    opened: list[tuple[Ask, int]] = []
     async with untenanted_session() as session:
         last_closed = await _last_closed(session)
-        for row in board.rows:
-            if row.state not in REACHING_STATES:
-                tally["closed"] += await _close_item(session, row)
+        for kind in LESSONS:
+            ask = by_kind.get(kind)
+            if ask is None:
+                tally["closed"] += await _close_item(session, kind, cases)
                 continue
-            since = last_closed.get(item_key(row.kind))
-            calls = [c for c in row.examples if since is None or c.started_at > since]
-            if len(calls) >= wanted:
-                tally["opened"] += await _open_item(session, row, calls, board.checked_calls)
+            since = last_closed.get(item_key(kind))
+            calls = sorted(
+                (c for case in ask.cases for c in case.calls if since is None or c.at > since),
+                key=lambda c: c.at,
+                reverse=True,
+            )
+            if calls and await _open_item(session, ask, calls):
+                opened.append((ask, len(calls)))
+    for ask, count in opened:
+        tally["opened"] += 1
+        alert(
+            "WORKER_STALL",
+            NEEDS_YOU,
+            detail=(
+                f"{LESSONS[ask.kind].label}: callers heard it on {count} call(s) and the "
+                "automatic repairs did not settle it. Decide it on Operations, Call mistakes."
+            ),
+            reason=ask.kind,
+            episode=ask.kind,
+        )
     return tally
 
 
 async def watch_call_mistakes(ctx: dict[str, Any]) -> str:
-    """THE CRON. A failed hour is the next hour's work: the board is read afresh every time."""
+    """THE CRON. A failed hour is the next hour's work: the cases are read afresh every time."""
     if not may_run(ITEM_PLAYBOOK):
         return "skipped:healer_paused"
     async with admin_session() as session:
-        board = await read_board(session, now=datetime.now(UTC))
-    tally = await sync_items(board)
+        cases, asks = await repair_cases.read_asks(session, now=datetime.now(UTC))
+    tally = await sync_items(cases, asks)
     log.info("call_mistake_watch", extra={"opened": tally["opened"], "closed": tally["closed"]})
     return f"opened={tally['opened']} closed={tally['closed']}"
 
 
-__all__ = ["SWEEP_MINUTE", "item_detail", "sync_items", "watch_call_mistakes"]
+__all__ = ["NEEDS_YOU", "SWEEP_MINUTE", "item_detail", "sync_items", "watch_call_mistakes"]
