@@ -142,6 +142,7 @@ HANDLING: Final[Mapping[str, Handling]] = {
     "false_history": Handling(None, (), "the loop is not told of earlier enquiries"),
     "claimed_complete": Handling(None, (), "only a reading of the whole call shows it"),
     "owner_rule_broken": Handling(None, (), "the rule is in the instructions; code has no copy"),
+    "asked_too_often": Handling("repeats", ("dropped", "retried"), "a question let be"),
 }
 
 

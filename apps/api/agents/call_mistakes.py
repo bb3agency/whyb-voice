@@ -41,6 +41,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.asked_questions import asked_too_often
 from whyb_shared.call_script import script_text
 from whyb_shared.cut_off import likely_cut_off_rows
 from whyb_shared.engine_scope import is_retired_handle
@@ -85,13 +86,13 @@ class Lesson:
 LESSONS: Final[dict[str, Lesson]] = {
     "said_again": Lesson(
         "Said the same line again",
-        "With no clear reply, ask once in other words, then offer the next step.",
+        "Leave it and follow the caller; ask once more later, in other words, if it helps them.",
         'HOW TO SPEAK: "Never re-ask what they said or repeat a sentence"; CANNOT HELP: two '
         "tries to one question",
     ),
     "asked_again": Lesson(
         "Asked the same question again, word for word",
-        "Ask an unanswered question once more, in new words.",
+        "Take up what they said; ask once more later, in new words, if it still helps them.",
         'HOW TO SPEAK: "Unclear ... Ask what they meant, reworded"',
     ),
     "reasked_name": Lesson(
@@ -130,13 +131,13 @@ LESSONS: Final[dict[str, Lesson]] = {
     ),
     "offered_more_too_soon": Lesson(
         "Asked “anything else?” more than once, or before the work was done",
-        "Ask it once, at the end, if the script allows; while helping, give the next step.",
+        "Ask it once, at the end, if the script allows.",
         'HOW TO SPEAK: "\\"Anything else?\\" once a call, at the end, if the script allows; '
         '\\"that is all\\"? Close."',
     ),
     "stalled": Lesson(
         "Stopped after a few words and left the caller to lead",
-        "End each turn on a question or the next step, unless the call is closing.",
+        "Answer or take up what they said, and say what comes next when they wait for it.",
         'HOW TO SPEAK: "Never a reaction alone: add a question or next step, unless closing"',
     ),
     # The founder's Rytu Khata call of 9 Nov 2026 (20:32): replies opening with the same
@@ -169,7 +170,7 @@ LESSONS: Final[dict[str, Lesson]] = {
     ),
     "same_closing": Lesson(
         "Ended reply after reply with the same words",
-        "End each reply on its own question or next step, in new words.",
+        "End each reply on its own point, in new words.",
         'HOW TO SPEAK: "no two replies start or end alike"',
     ),
     "too_long": Lesson(
@@ -203,11 +204,13 @@ LESSONS: Final[dict[str, Lesson]] = {
 # Not a turn check: it is read off where the call got to (`crm/step_progress`), which the
 # pipeline's step reading stores before this module runs. A step whose outcome was not
 # reached, left by an agent line that went on to a later step although the person had not
-# refused, could not do it or was not the right person.
+# refused, could not do it or was not the right person. Only a step done in order
+# (`call_script.ordered_steps`): leaving a question the caller passed over is right (D-1165).
 LESSONS["moved_on_unconfirmed"] = Lesson(
     "Moved on before the step was done",
-    "Stay on a step until the person's own words show its outcome, or take its way out.",
-    "call_script.OUTCOMES_LEAD and OUTCOME_IN_STEP",
+    "While they are doing something step by step, stay on each action until their own words "
+    "show it is done, or take its way out.",
+    "call_script.ORDERED_OUTCOMES_LEAD and OUTCOME_IN_STEP",
 )
 
 
@@ -219,7 +222,7 @@ LESSONS["moved_on_unconfirmed"] = Lesson(
 LESSONS["claimed_complete"] = Lesson(
     "Said the task was finished when steps were left",
     "When they stop early, say what is left and offer to finish it later.",
-    "call_script.OUTCOMES_LEAD; ACTION_CLAIM_RULE",
+    "call_script.STOPPED_EARLY_RULE; ACTION_CLAIM_RULE",
 )
 
 
@@ -435,12 +438,12 @@ LESSONS["spelled_out"] = Lesson(
 )
 LESSONS["asked_answered"] = Lesson(
     "Asked an answered question again",
-    "Take the caller's answer, or ask what they meant in new words.",
+    "Take the caller's answer; if it was unclear, ask once what they meant, in new words.",
     "engine.TURN_START_REMINDER",
 )
 LESSONS["restated"] = Lesson(
     "Said its last point again in other words",
-    "Take what the caller said and move on, or close politely.",
+    "Take up what the caller said, or close politely.",
     "engine.TURN_START_REMINDER",
 )
 LESSONS["invented_label"] = Lesson(
@@ -466,6 +469,12 @@ LESSONS["repeated_turn"] = Lesson(
     "Said the same thing twice in one reply",
     "Say each thing once, and one goodbye at the end.",
     'HOW TO SPEAK: "then one goodbye, nothing more"',
+)
+# --- The founder's call of 20 Dec 2026 (D-1165) -----------------------------------------
+LESSONS["asked_too_often"] = Lesson(
+    "Kept asking a question the caller passed over",
+    "Leave it and follow the caller; they can come back to it when it helps them.",
+    "engine.CALLER_LEADS",
 )
 
 
@@ -649,6 +658,14 @@ def mistakes_in(
         for problem in (*own, *whole):
             if problem.kind in LESSONS:
                 found.setdefault(problem.kind, item.turn_idx)
+    # Over the whole call, the lines the caller spoke over too: they heard the question begin.
+    lines = [t for t in turns if t.text.strip() and t.speaker in ("agent", "caller")]
+    pressed = asked_too_often(
+        [("agent" if t.speaker == "agent" else "caller", t.text) for t in lines],
+        steps=[action for action, _waits_for in context.waits],
+    )
+    if pressed:
+        found["asked_too_often"] = lines[pressed[0].at].idx
     return found
 
 

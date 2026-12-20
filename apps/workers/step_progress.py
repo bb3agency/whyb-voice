@@ -38,7 +38,12 @@ from typing import Any, Final
 from uuid import UUID
 
 from whyb_shared.business_outcomes import BusinessOutcome
-from whyb_shared.call_script import CallScript, ConversationStage, stage_steps
+from whyb_shared.call_script import (
+    CallScript,
+    ConversationStage,
+    ordered_steps,
+    stage_steps,
+)
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionSchemaSpec, whole_call_detail
 
@@ -330,6 +335,7 @@ def checked(
     outcomes: Sequence[BusinessOutcome] = (),
     scenarios: dict[int, tuple[str, ...]] | None = None,
     sides: frozenset[int] = frozenset(),
+    ordered: frozenset[int] | None = None,
 ) -> StepProgress:
     """What the code can stand behind: a `reached` whose caller line and quote check out, a
     `moved_on_turn` that is an agent line, every step present (`unclear` when not judged),
@@ -337,6 +343,10 @@ def checked(
     without going into (`with_sides`), a detail's choices mapped onto steps (`_fields`), the
     step a status detail is about (`_details`), and a goal step and outcome keys that name
     real steps and real outcomes.
+
+    A `moved_on_turn` is kept only for a step done in order (`ordered`,
+    `call_script.ordered_steps`; None: every step): leaving a question the caller passed over
+    is following them, not a mistake (D-1165).
 
     `names` is each step's main scenario (`step_names`); a step with several (`scenarios`)
     is named by the one the model says the call went through when it is one of them."""
@@ -365,7 +375,9 @@ def checked(
                 step,
                 name,
                 "not_reached",
-                moved_on_turn=moved if agent and step < last else None,
+                moved_on_turn=moved
+                if agent and step < last and (ordered is None or step in ordered)
+                else None,
             )
         elif state == "not_needed" and step in sides:
             reading = StepReading(step, name, "not_needed")
@@ -506,7 +518,7 @@ async def judge_call_steps(
     if not any(speaker == "caller" for speaker, _ in lines.values()):
         return None
     names, scenarios = step_names(script), step_scenarios(script)
-    sides = side_steps(script)
+    sides, ordered = side_steps(script), ordered_steps(script)
     feature = ASSIST_FEATURE_STEP_PROGRESS
 
     def parse(raw: dict[str, Any]) -> StepProgress | None:
@@ -520,6 +532,7 @@ async def judge_call_steps(
             outcomes=outcomes,
             scenarios=scenarios,
             sides=sides,
+            ordered=ordered,
         )
 
     try:

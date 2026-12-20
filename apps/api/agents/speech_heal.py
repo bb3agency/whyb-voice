@@ -35,7 +35,7 @@ from whyb_shared.spoken_guard import textbook_note
 
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.agents.models import SpeechHealEnding, SpeechHealSource, SpeechHealState
-from apps.api.agents.repair_map import ready_rules
+from apps.api.agents.repair_map import SUPERSEDED, ready_rules
 from apps.api.db.base import uuid7
 from apps.api.healer.playbooks import SPEECH_HABIT_FIX
 
@@ -172,8 +172,13 @@ def words_rule(habits: Habits, max_chars: int = WORDS_RULE_MAX_CHARS) -> tuple[s
 
 
 def compose(rules: Iterable[str]) -> str:
-    """The agent's rules as its calls carry them, each said once; '' for none."""
-    said = list(dict.fromkeys(rule.strip() for rule in rules if rule.strip()))
+    """The agent's rules as its calls carry them, each said once; '' for none. One we no longer
+    stand by (`repair_map.SUPERSEDED`) is left out."""
+    said = [
+        rule
+        for rule in dict.fromkeys(rule.strip() for rule in rules)
+        if rule and rule not in SUPERSEDED
+    ]
     return " ".join([BLOCK_LEAD, *said]) if said else ""
 
 

@@ -960,7 +960,14 @@ class Judged:
 #: bookings (founder, 30 Oct 2026): no item ever fails a test or reaches the owner's score.
 #: Judges read single turns better than state across turns (`docs/research/reports/Sales call
 #: scripts and generation.md`, "What the tests score"), another reason it stays advice.
-SCORECARD_ITEMS: Final = ("reason_given", "qualified", "value_line", "close_offered", "read_back")
+SCORECARD_ITEMS: Final = (
+    "followed_caller",
+    "reason_given",
+    "qualified",
+    "value_line",
+    "close_offered",
+    "read_back",
+)
 SCORE_MARKS: Final = ("yes", "no", "n/a")
 
 

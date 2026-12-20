@@ -57,6 +57,8 @@ def test_the_sri_estates_call_shows_what_went_wrong_where() -> None:
     assert mistakes_in(SRI_ESTATES, language="te-IN") == {
         "said_again": 9,
         "asked_again": 11,
+        # The third time that question is put on the call (D-1165).
+        "asked_too_often": 11,
         "same_opening": 9,
     }
 

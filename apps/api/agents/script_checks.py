@@ -882,7 +882,7 @@ CHECKS: Final[tuple[Check, ...]] = (
         ANY_LANGUAGE,
         BOTH_LETTERS,
         "warn",
-        "End it on the question or next step it leads to.",
+        "Say what the step is there to say.",
         "turn_checks.stall_words (acknowledgements)",
         _with_lint(ml.stalled_problems),
         mistake="stalled",

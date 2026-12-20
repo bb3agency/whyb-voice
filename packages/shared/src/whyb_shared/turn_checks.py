@@ -180,6 +180,10 @@ Kind = Literal[
     "restated",
     "invented_label",
     "unbacked_claim",
+    # The founder's call of 20 Dec 2026 (D-1165): one question put six times, in new words each
+    # time, so no check of one reply against the last saw it. Counted over the whole call
+    # (`asked_questions.asked_too_often`, in `call_mistakes.mistakes_in`).
+    "asked_too_often",
 ]
 
 #: How a reply SOUNDS (D-828): the words, numbers, punctuation, length and language of a
@@ -245,6 +249,8 @@ SOUND_KINDS: Final = frozenset(
         "asked_answered",
         "restated",
         "invented_label",
+        # The caller leads is the platform's rule, and how it talks is ours to fix.
+        "asked_too_often",
     }
 )
 #: What breaks the caller's task whatever the words: the caller's part said for them, a
@@ -309,6 +315,7 @@ IN_CALL_KINDS: Final = frozenset(
         "restated",
         "invented_label",
         "unbacked_claim",
+        "asked_too_often",
     }
 )
 
