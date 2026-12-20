@@ -91,6 +91,40 @@ async def test_what_is_said_at_pick_up_in_a_noisy_place_is_not_lost(
     assert len(call.asked) == answered
 
 
+@pytest.mark.parametrize("hearing_late_s", [1.5, 2.5])
+async def test_a_hello_before_the_opening_never_cuts_it_however_late_the_hearing_opens(
+    stand: Stand, hearing_late_s: float
+) -> None:
+    key, call = stand.call(
+        ANSWER,
+        words=(WHO,),
+        direction="outbound",
+        manners={"wait_to_open_ms": 500},
+        opening=opening_sound(4.0),
+    )
+    call.hearing_open_wait_s = hearing_late_s
+    phone = await stand.phone(key)
+    phone.say(0.8)
+    await phone.until_agent_stops(quiet_s=1.5)
+    report = await _over(call, phone)
+    assert " ".join(said_by(report, "agent")) == f"{OPENING} {ANSWER}"
+    assert report["interruptions"] == 0
+
+
+async def test_what_is_said_into_the_opening_cuts_it_also_where_the_hearing_opened_late(
+    stand: Stand,
+) -> None:
+    key, call = stand.call(ANSWER, words=("who is this please",), opening=opening_sound(4.0))
+    call.hearing_open_wait_s = 1.5
+    phone = await stand.phone(key)
+    await phone.until_agent_speaks()
+    await asyncio.sleep(0.4)
+    phone.say(0.8)
+    await phone.until_agent_stops()
+    report = await _over(call, phone)
+    assert report["interruptions"] == 1
+
+
 STOPS = {"stop": ["stop"]}
 
 

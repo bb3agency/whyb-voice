@@ -117,6 +117,8 @@ class Ear(FrameProcessor):
         self._start_told = False
         #: Since when, and until when, the caller's line has been loud, on the call's clock.
         self._loud_from_ms = self._loud_to_ms = -_ECHO_LATE_MS
+        #: Since when it was last loud before there was a recogniser to hear it.
+        self._waiting_from_ms: int | None = None
         self._cut = False
         self._speaking = False
         #: They began to speak while the agent was speaking.
@@ -171,7 +173,10 @@ class Ear(FrameProcessor):
             return
         if isinstance(frame, ProposedUserStartedSpeakingFrame):
             self._speaking, self._over_agent = True, self._conductor.agent_speaking
-            self._from_pick_up = self._conductor.began_before_opening(self._began_ago_s())
+            ago_s = self._waited_s()
+            self._from_pick_up = self._conductor.began_before_opening(
+                self._began_ago_s() if ago_s is None else ago_s
+            )
             self._partial, self._let_by, self._answered = "", False, 0
             self._asked, self._loudest = "", 0
             self._began_at = self._ledger.now_ms()
@@ -204,6 +209,18 @@ class Ear(FrameProcessor):
         if now - self._loud_to_ms > _BETWEEN_WORDS_MS:
             self._loud_from_ms = now
         self._loud_to_ms = now
+        if self._ledger.hearing_from_ms is None:
+            self._waiting_from_ms = self._loud_from_ms
+
+    def _waited_s(self) -> float | None:
+        """How long ago speech began that waited for the recogniser's socket, which opens beside
+        the call and may take seconds. It is given that sound all at once and first says speech
+        began just after, by when the line may long be quiet. None for any other speech."""
+        began, self._waiting_from_ms = self._waiting_from_ms, None
+        given, now = self._ledger.hearing_from_ms, self._ledger.now_ms()
+        if began is None or given is None or now - given > _ECHO_LATE_MS:
+            return None
+        return (now - began) / 1000
 
     def _began_ago_s(self) -> float:
         """How long ago what the recogniser has just called speech began. It says so late and gives
