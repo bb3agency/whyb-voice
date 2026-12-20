@@ -2,7 +2,7 @@
 
 /** One service in full: how we know the figure, what a person can type, and when to warn. */
 
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 
@@ -75,7 +75,15 @@ function SetUp({ name, setup }: { name: string; setup: ServiceSetup }) {
         <div>
           <p className={FIELD_LABEL}>Webhook address</p>
           <div className="mt-1 flex items-start justify-between gap-2 rounded-md border border-line px-3 py-2">
-            <span className="min-w-0 flex-1 text-body text-ink [overflow-wrap:anywhere]">{setup.webhook_url}</span>
+            <span className="min-w-0 flex-1 text-body text-ink [overflow-wrap:anywhere]">
+              {/* It breaks after a slash, not in the middle of a word. */}
+              {setup.webhook_url.split(/(?<=\/)/).map((part, at) => (
+                <Fragment key={at}>
+                  {part}
+                  <wbr />
+                </Fragment>
+              ))}
+            </span>
             <CopyButton value={setup.webhook_url} label="Copy webhook address" />
           </div>
         </div>

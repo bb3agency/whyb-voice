@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { lookup } from "@/lib/lookup";
 import { configHref } from "@/app/admin/ops/config/configSections";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
@@ -75,7 +76,7 @@ export function WarningsPanels() {
   }
   if (warnings.data.whatsapp.state === "ready") return <MyWarnings data={warnings.data} />;
   return (
-    <div className="grid gap-(--panel-gap) xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-(--panel-gap) xl:grid-cols-2">
       <MyWarnings data={warnings.data} />
       <AtMeta own={warnings.data.whatsapp} maySend={manage.allowed} refusal={manage.refused ? manage.reason : null} />
     </div>
@@ -356,7 +357,7 @@ function AtMeta({ own, maySend, refusal }: { own: OwnWhatsApp; maySend: boolean;
     >
       <ActionRows label="What our WhatsApp still needs">
         {own.missing.map((key) => {
-          const setting = SETTING_NAME[key];
+          const setting = lookup(SETTING_NAME, key);
           return (
             <ActionRow
               key={key}

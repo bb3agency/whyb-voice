@@ -465,6 +465,16 @@ export function stubApi(routes: Routes): ApiCall[] {
         // THE PHONE SERVICE, answered "answering" by default: the client shell's banner and
         // every test-call button read it. A test about an outage names the route itself.
         if (scoped === "GET /v1/phone-service") return jsonResponse({ state: "answering", since: null });
+        // WHAT IS LEFT AT EACH OUTSIDE SERVICE, answered "nothing in use" by default: the admin
+        // shell's strip reads it. A test about a service running out names the route itself.
+        if (scoped === "GET /v1/ops/balances") {
+          return jsonResponse({
+            calls_stopped: null,
+            counts: { fine: 0, low: 0, very_low: 0, out: 0, not_known: 0 },
+            levels: { low_days: 7, very_low_days: 2, low_inr: "500.00", very_low_inr: "150.00" },
+            services: [],
+          });
+        }
         // The operations screen's engine-health panel, answered "answering" by default; a
         // test about an outage names the route itself.
         if (scoped === "GET /v1/ops/engine-health") return jsonResponse(ENGINE_ANSWERING);

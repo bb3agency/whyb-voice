@@ -316,6 +316,15 @@ ERASURE_EXEMPT: dict[str, str] = {
         "data of any kind, and it is what makes the other clock run."
     ),
     # ── operator and client prose that is not about a caller ───────────────────────────
+    "admin_warning_channels": (
+        "Platform-scoped (D-1169): how one of OUR admins is warned that a service is running out, "
+        "with their own WhatsApp number. It names no caller and no client, and it goes when the "
+        "admin removes it or their account is revoked (`authn/operators.revoke_operator`)."
+    ),
+    "outside_service_entries": (
+        "Platform-scoped (D-1168): what an operator typed about our own balance at a vendor. Its "
+        "`note` is the operator's; it names no caller and belongs to no tenant."
+    ),
     "spoken_style_publications": (
         "Platform-scoped (D-744): the founder's publication of a language's reviewed spoken "
         "style. Its free text is the reviewer's own name for the stamp and their note on the "

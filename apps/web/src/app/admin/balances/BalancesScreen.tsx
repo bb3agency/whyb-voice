@@ -219,7 +219,7 @@ function ServiceTable({
           {/* One drawer either way: the set-up steps stand first in it while there are any. */}
           <button
             type="button"
-            className={SECONDARY_BUTTON_SM}
+            className={`${SECONDARY_BUTTON_SM} min-w-21`}
             aria-label={s.setup ? `Set up ${s.name}` : `Details of ${s.name}`}
             onClick={() => onOpen(s.key)}
           >

@@ -199,7 +199,7 @@ describe("the balances page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Set up Sarvam" }));
     const drawer = await screen.findByRole("dialog");
     expect(within(drawer).getByText("Open Sarvam, then API keys.")).toBeTruthy();
-    expect(within(drawer).getByText("https://api.example.com/hooks/v1/x")).toBeTruthy();
+    expect(drawer.textContent).toContain("https://api.example.com/hooks/v1/x");
     expect(within(drawer).getByRole("button", { name: /Copy webhook address/ })).toBeTruthy();
     const field = within(drawer).getByRole("link", { name: "Open the field for its key" });
     expect(field.getAttribute("href")).toContain("credential=sarvam_voice_api_key");

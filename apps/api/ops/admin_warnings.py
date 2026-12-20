@@ -71,7 +71,12 @@ def templates() -> dict[str, Any]:
 
 
 def template_name(key: TemplateKey) -> str:
-    return str(getattr(get_settings(), templates()[key]["setting"]))
+    cfg = get_settings()
+    return {
+        "service_low": cfg.whatsapp_template_service_low,
+        "service_fine": cfg.whatsapp_template_service_fine,
+        "admin_code": cfg.whatsapp_template_admin_code,
+    }[key]
 
 
 WhatsAppState = Literal["not_set_up", "number_waiting", "not_sent", "waiting", "refused", "ready"]

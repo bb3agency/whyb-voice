@@ -80,6 +80,13 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "/admin/spend", "Money board", None, "Which client is costing what.", "billing:read"
     ),
     AdminScreen(
+        "/admin/balances",
+        "Balances",
+        None,
+        "What is left at each outside service we pay for, and who is warned when one runs low.",
+        "org:read",
+    ),
+    AdminScreen(
         "/admin/assistant",
         ASSISTANT_NAME,
         None,
@@ -92,13 +99,6 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "Running the platform",
         "Platform switches: the outbound halt, vendor webhooks, Pipecat Cloud.",
         "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/balances",
-        "Balances",
-        "Running the platform",
-        "What is left at each outside service we pay for, and who is warned when one runs low.",
-        "org:read",
     ),
     AdminScreen(
         "/admin/ops/alerts", "Alerts", "Running the platform", "Raised alarms.", "ops:manage"
