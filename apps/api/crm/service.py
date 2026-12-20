@@ -37,6 +37,7 @@ from whyb_shared.extraction import (
     owner_step,
 )
 from whyb_shared.lead_fields import core_fields, with_core
+from whyb_shared.spoken_style import CallWhy
 
 from apps.api.agents import script_heal
 from apps.api.agents.business_hours import count_after_hours_calls
@@ -113,6 +114,7 @@ from apps.api.crm.schemas import (
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.crm.step_progress import stored_progress
 from apps.api.crm.turn_times import LineTime, TimedLine, line_times, stored_timeline
+from apps.api.crm.why_call import told_of, why_after
 from apps.api.db.base import uuid7
 from apps.api.db.like import contains_pattern, phone_suffix_pattern
 from apps.api.db.result import rowcount_of
@@ -3613,6 +3615,8 @@ class CallbackPlan:
     lead_name: str | None
     context_note: str
     depth: int
+    #: The sentence the person hears for it (`crm/why_call`).
+    why: CallWhy | None = None
 
 
 async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
@@ -3641,7 +3645,7 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
                 "SELECT c.lead_id, c.agent_id, c.status, c.outcome_tag, c.summary, "
                 "  (c.trial_call OR c.paid_test_call), "
                 "  c.created_at, c.callback_of_call_id, l.phone_e164, l.name, a.direction, "
-                f"  {cut_short_sql('c')} "
+                f"  {cut_short_sql('c')}, c.direction, c.next_step, c.next_step_by "
                 "FROM calls c "
                 "LEFT JOIN leads l ON l.id = c.lead_id "
                 "JOIN agents a ON a.id = c.agent_id "
@@ -3665,6 +3669,9 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         lead_name,
         direction,
         cut,
+        call_direction,
+        next_step,
+        next_step_by,
     ) = row
 
     # The owner ringing their own agent: there is nobody to follow up, and the dial gate's
@@ -3745,17 +3752,27 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
             remediation="A person should make the next call.",
         )
 
-    safe_summary = redacted_summary(str(summary).strip()) if summary else None
+    told = told_of(
+        summary=str(summary).strip() if summary else None,
+        next_step=next_step,
+        next_step_by=next_step_by,
+        # Said by the note itself.
+        cut=False,
+    )
+    why = why_after(
+        direction=str(call_direction), status=str(status), outcome=outcome, cut=bool(cut)
+    )
     note = (
-        f"This is a follow-up to an earlier call. What happened last time: {safe_summary}"
-        if safe_summary
+        "Our fault cut the last call with them short."
+        if cut
+        else "They rang us and we did not take their call. This is our call back."
+        if why == "missed"
+        else "This is a follow-up to an earlier call."
+        if told
         else "This is a follow-up to an earlier call that ended without a resolution."
     )
-    if cut:
-        # First, because the call's reason line is cut at 150 characters.
-        note = "Our fault cut the last call with them short." + (
-            f" What happened on it: {safe_summary}" if safe_summary else ""
-        )
+    if told:
+        note = f"{note} {told}"
     return CallbackPlan(
         lead_id=UUID(str(lead_id)),
         agent_id=UUID(str(agent_id)),
@@ -3763,6 +3780,7 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         lead_name=lead_name,
         context_note=note,
         depth=depth,
+        why=why,
     )
 
 

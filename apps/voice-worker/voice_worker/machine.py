@@ -47,6 +47,7 @@ from pipecat.frames.frames import (
     InterruptionFrame,
     ProposedUserStartedSpeakingFrame,
     ProposedUserStoppedSpeakingFrame,
+    TranscriptionFrame,
     TTSAudioRawFrame,
     TTSStartedFrame,
     TTSStoppedFrame,
@@ -82,6 +83,10 @@ class _Quiet(UserStoppedSpeakingFrame):
     """The hearing heard speech end, or the loop says nothing has been said, for the detector."""
 
 
+class _Recording(TranscriptionFrame):
+    """A recording nobody followed, for the detector alone."""
+
+
 class _Marks(FrameProcessor):
     def __init__(self) -> None:
         super().__init__(name="machine-marks")
@@ -92,6 +97,9 @@ class _Marks(FrameProcessor):
         self.marking = True
         #: Interruptions that came from further up, which are not the detector's.
         self.passed: set[int] = set()
+        #: A recording was heard and no words since: sounds alone decide nothing, or the quiet
+        #: after it, or a tone, would be taken for a person who waits in silence.
+        self.for_words = False
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
@@ -100,6 +108,11 @@ class _Marks(FrameProcessor):
             self.passed.add(frame.id)
         await self.push_frame(frame, direction)
         if not self.marking or not downstream:
+            return
+        if self.for_words:
+            if isinstance(frame, TranscriptionFrame) and frame.text.strip():
+                self.for_words = False
+                await self.push_frame(_Quiet())
             return
         if isinstance(frame, ProposedUserStartedSpeakingFrame):
             await self.push_frame(_Speaking())
@@ -115,7 +128,7 @@ class _Unmarks(FrameProcessor):
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
-        if isinstance(frame, _Speaking | _Quiet):
+        if isinstance(frame, _Speaking | _Quiet | _Recording):
             return
         if direction is FrameDirection.DOWNSTREAM and isinstance(frame, InterruptionFrame):
             if frame.id in self._marks.passed:
@@ -167,6 +180,8 @@ class _OnOurModel(LLMClassifier):
     def __init__(self, model: Thinking) -> None:
         super().__init__(llm=model, timeout=_CLASSIFY_S, max_tokens=_CLASSIFY_TOKENS)
         self._model = model
+        #: A recording was heard, and whether somebody has spoken since.
+        self.recording: Literal["", "alone", "followed"] = ""
 
     async def _ask(
         self,
@@ -174,6 +189,8 @@ class _OnOurModel(LLMClassifier):
         questions: Mapping[str, ClassifierQuestion],
         inputs: Sequence[ClassifierInput] = (),
     ) -> tuple[dict[str, ClassifierResult], None]:
+        if self.recording == "alone":
+            return self._all(questions, "voicemail"), None
         try:
             reply = await asyncio.wait_for(
                 self._model.answer_once(
@@ -185,6 +202,9 @@ class _OnOurModel(LLMClassifier):
                 self._timeout,
             )
         except Exception as exc:
+            if self.recording == "followed":
+                # Words after the recording and no model to judge them: the person came on.
+                return self._all(questions, "conversation"), None
             # The kind only: the text of a provider's error can quote the request, which holds
             # what the other side said.
             raise ClassifierError(type(exc).__name__) from exc
@@ -198,6 +218,12 @@ class _OnOurModel(LLMClassifier):
                 raise ClassifierError(f"no answer for {name}")
             results[name] = self._result(question, answer)
         return results, None
+
+    def _all(
+        self, questions: Mapping[str, ClassifierQuestion], choice: str
+    ) -> dict[str, ClassifierResult]:
+        answer = {"choice": choice, "probabilities": {choice: 1.0}}
+        return {name: self._result(question, answer) for name, question in questions.items()}
 
 
 class MachineCheck:
@@ -219,8 +245,9 @@ class MachineCheck:
         self._marks = _Marks()
         self._gate = _Gate()
         self._quiet_s = manners.voicemail_quiet_ms / 1000
+        self._judge = _OnOurModel(model)
         self._detector = VoicemailDetector(
-            classifier=_OnOurModel(model),
+            classifier=self._judge,
             decision_timeout=self._quiet_s,
             voicemail_response_delay=manners.voicemail_message_wait_ms / 1000,
         )
@@ -264,6 +291,25 @@ class MachineCheck:
         they must be further apart than its decision takes (the quiet, then one classification
         at most) or a silent person never gets a verdict and never hears the opening."""
         return self._quiet_s + _CLASSIFY_S + _NUDGE_SLACK_S
+
+    async def recording_heard(self) -> None:
+        """Nobody yet: no verdict until somebody speaks or `nobody_came`."""
+        if self._marks.deciding and self._marks.marking:
+            self._marks.for_words = True
+            # Speech going on, to the detector, so the quiet after the recording decides nothing.
+            await self._marks.queue_frame(_Speaking())
+
+    def somebody_spoke(self) -> None:
+        if self._judge.recording or self._marks.for_words:
+            self._judge.recording = "followed"
+
+    async def nobody_came(self, recording: str) -> None:
+        """The recording is all there was. The detector is given it with the answer known, so the
+        line closes, or a message is left, as after any mailbox."""
+        self._judge.recording = "alone"
+        self._marks.for_words = False
+        await self._marks.queue_frame(_Recording(recording, "", ""))
+        await self._marks.queue_frame(_Quiet())
 
     async def nothing_said(self) -> None:
         """Start the detector's quiet without a word from the other side, which it then takes for a

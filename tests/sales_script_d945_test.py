@@ -177,8 +177,10 @@ def test_the_dial_opens_with_the_name_check_only_for_a_known_lead() -> None:
     assert dial_first_words(row, test_call=True, call_is_recorded=True, lead_name="Ravi") is None
     telugu = _row("outbound", "te-IN", "[OPENING]\nహాయ్ అండి, మేము Acme. ఫ్రీయేనా?")
     assert dial_first_words(telugu, test_call=False, call_is_recorded=True, lead_name="R") is None
-    inbound = _row("inbound", "en-IN", body)
-    assert dial_first_words(inbound, test_call=False, call_is_recorded=True, lead_name="R") is None
+    # An agent that only answers never says its greeting on a call it places (D-1170).
+    inbound = _row("inbound", "en-IN", "[OPENING]\nThanks for calling Acme. How can I help?")
+    rung = dial_first_words(inbound, test_call=False, call_is_recorded=True, lead_name="R")
+    assert rung is not None and "Thanks for calling" not in rung and "How can I help" not in rung
 
 
 def test_a_promise_outside_the_manifest_is_caught_unless_it_is_conditional_or_negated() -> None:

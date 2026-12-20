@@ -1849,7 +1849,12 @@
       },
       "openings": {
         "test_call": "Hello, this is {name}, your new receptionist at {business}, on a test call. Is now a good time to talk?",
-        "outbound_name_check": "Am I speaking with {name}?"
+        "outbound_name_check": "Am I speaking with {name}?",
+        "why_asked": "You asked us to call you back.",
+        "why_missed": "You called us and we could not take your call.",
+        "why_cut_short": "Our last call broke off before we finished.",
+        "why_follow_up": "This is about our last call with you.",
+        "why_new_lead": "You sent us an enquiry."
       },
       "speech_swaps": [
         "Kindly"

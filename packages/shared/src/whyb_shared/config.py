@@ -843,6 +843,10 @@ class Settings(BaseSettings):
     #: any voice we have timed takes.
     own_loop_voicemail_hold_opening: bool = True
     own_loop_voicemail_quiet_ms: int = Field(default=1000, ge=300, le=5000, multiple_of=100)
+    #: After a phone company's recording ("forwarded to voice mail") and nobody: how long a person
+    #: may still come on before the call is a mailbox's. On our call of 20 Dec 2026 one spoke about
+    #: three seconds after the line opened; the rest is an ESTIMATE until more are heard.
+    own_loop_announcement_wait_ms: int = Field(default=6000, ge=1000, le=20_000, multiple_of=100)
     own_loop_voicemail_message: bool = False
     own_loop_voicemail_message_wait_ms: int = Field(
         default=2000, ge=500, le=10_000, multiple_of=100

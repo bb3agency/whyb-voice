@@ -55,7 +55,9 @@ Start does not ring everybody. It marks the campaign running; a dialler looks at
    across all clients. It marks the next people, so nobody is rung twice.
 3. **Before each call** that person is checked again: do-not-call list, 9 am to 9 pm and the business's own hours, credit.
 4. **The call:** a copy is woken first if none is free, Plivo rings, a mailbox is told from a person (a
-   mailbox is hung up on), then her first line with the name filled in.
+   mailbox is hung up on), then her first line with the name filled in. A call back also says
+   why it rings (they asked, we missed them, our last call broke off) and she is told what was said on
+   that call. A call we place never opens with "how can I help you".
 5. **Afterwards:** busy or no answer is tried again after 30 minutes, then 2 hours, at another time of day, 3
    tries in all unless changed. "Don't call me again" puts them on the do-not-call list at once.
 

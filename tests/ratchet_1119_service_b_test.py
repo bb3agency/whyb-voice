@@ -294,9 +294,9 @@ async def test_an_answering_agent_calling_through_its_line_opens_as_a_both_agent
     assert through == agents_service.dial_first_words(
         both, test_call=False, call_is_recorded=True
     ), "its greeting thanks the caller, so it opens as a placed call"
-    # Not through a line, an answering agent's own call opens with its greeting.
+    # So does its call through no line: its greeting is for the people who ring it (D-1170).
     assert (
-        agents_service.dial_first_words(inbound, test_call=False, call_is_recorded=True) != through
+        agents_service.dial_first_words(inbound, test_call=False, call_is_recorded=True) == through
     )
 
 

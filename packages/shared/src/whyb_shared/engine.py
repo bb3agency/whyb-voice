@@ -3894,6 +3894,10 @@ SAID_FIRST_LINE: Final = (
 )
 SAID_FIRST_RULE: Final = " Said first, if filled, replaces that first turn."
 
+#: `REASON_LINE`'s own room: for a call that follows another it also holds what was said on that
+#: one and what was left to do (`crm/why_call`), which 150 characters cut in half.
+CALL_REASON_MAX: Final = 600
+
 #: The longest one per-call value may be. Values are cut on a whole item or word, so no word
 #: is cut in half.
 CALL_VARIABLE_VALUE_MAX: Final = 150
@@ -4002,7 +4006,7 @@ def said_first_values(opening: str) -> dict[str, str]:
 
 def call_reason_value(note: str | None) -> str:
     """`REASON_LINE`'s value: the dial's context note as one line, cut on a word."""
-    return _clip(_one_line(note), CALL_VARIABLE_VALUE_MAX) if note else ""
+    return _clip(_one_line(note), CALL_REASON_MAX) if note else ""
 
 
 def phone_value(e164: str) -> str:
@@ -5071,6 +5075,26 @@ def named_lead_opening(opening: str, *, language: str, introduced: bool) -> str 
     return " ".join(part for part in (greeting, question) if part)
 
 
+def with_why(first_words: str, why: str) -> str:
+    """`first_words` with the sentence `why` (`spoken_style.why_line_in`) before their last
+    question, every other word kept as it is, notices included. Unchanged where the two do not fit
+    what a dial may tell the model it said (`said_first_values`)."""
+    why = why.strip()
+    if not why or not first_words.strip() or why in first_words:
+        return first_words
+    starts = [0, *(gap.end() for gap in _SENTENCE_END_SPACE.finditer(first_words))]
+    asks = [
+        start
+        for start, end in zip(starts, [*starts[1:], len(first_words)], strict=True)
+        if first_words[start:end].rstrip().endswith("?")
+    ]
+    if asks:
+        said = f"{first_words[: asks[-1]]}{why} {first_words[asks[-1] :]}"
+    else:
+        said = f"{first_words.rstrip()} {why}"
+    return said if len(said) <= 2 * CALL_VARIABLE_VALUE_MAX else first_words
+
+
 def placed_call_first_words(
     *,
     body: str | None,
@@ -5160,7 +5184,14 @@ OPENING_CONTINUES_RULE: Final = (
 #: straight to its first question (20 Dec 2026).
 PLACED_CALL_HELLO_RULE: Final = (
     " On a call you place, their first hello or yes, in any language, means they are there: say "
-    "why you call, once."
+    "why you call, once, unless your first words did."
+)
+#: A call that follows another goes on from it (D-1170). The founder's call back of 20 Dec 2026
+#: began as if nobody had spoken before. What was said, what was settled and what was left is in
+#: `REASON_LINE` (`crm/why_call`), and the script's first step is still the first thing it reads.
+EARLIER_CALL_RULE: Final = (
+    " Why this call tells of an earlier one? Go on from there: ask nothing it settled, skip "
+    "steps it did."
 )
 
 
@@ -5274,7 +5305,8 @@ def _start_of_call_section(cfg: AgentConfig) -> str:
     """
     first_words = quoted_client_words(compose_first_utterance(cfg))
     reason = (
-        f"{PLACED_CALL_HELLO_RULE}{CALL_REASON_RULE}{PLACED_CALL_PERMISSION_RULE}"
+        f"{PLACED_CALL_HELLO_RULE}{CALL_REASON_RULE}{EARLIER_CALL_RULE}"
+        f"{PLACED_CALL_PERMISSION_RULE}"
         if places_calls(cfg)
         else ""
     )
@@ -7088,6 +7120,7 @@ __all__ = [
     "CALL_BACK_VARIABLE",
     "CALL_INSTRUCTIONS",
     "CALL_NUMBER_RULE",
+    "CALL_REASON_MAX",
     "CALL_REASON_RULE",
     "CALL_VARIABLE_VALUE_MAX",
     "CANNOT_HELP_HEADER",
@@ -7104,6 +7137,7 @@ __all__ = [
     "E164",
     "EARLIER_CALLS_LINE",
     "EARLIER_CALLS_VARIABLE",
+    "EARLIER_CALL_RULE",
     "EMBEDDING_MODELS",
     "ENGINE_MEMORY_RULE",
     "FORWARDED_LINE_RULE",
@@ -7217,5 +7251,6 @@ __all__ = [
     "tenant_of_pipecat_ref",
     "today_value",
     "walks_callers_through",
+    "with_why",
     "without_this_call",
 ]

@@ -40,7 +40,8 @@ LONG = (
     "We open at nine in the morning and close at six in the evening on every day of the week "
     "except the second Sunday of the month. "
 )
-GREETING = "you have reached the shop please leave a message after the tone"
+#: A business's own greeting, in none of the recordings the console lists: the model judges it.
+GREETING = "you have reached the shop we are closed until tomorrow morning"
 PLACED: dict[str, Any] = {
     "direction": "outbound",
     "manners": {"leave_on_voicemail": True, "wait_to_open_ms": 400},

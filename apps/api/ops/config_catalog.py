@@ -852,6 +852,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         _OWN_LOOP,
         details="Longer catches greetings with pauses; shorter answers people sooner.",
     ),
+    "own_loop_announcement_wait_ms": _m(
+        "voice-engine",
+        "mailbox",
+        "Wait for a person after a recording",
+        "After a recording such as 'forwarded to voice mail', this long for somebody to speak.",
+        _OWN_LOOP,
+        details="Nobody speaks: an agent that checks for a mailbox hangs up, any other says its "
+        "opening. The recordings it knows are on Ops > Call words.",
+    ),
     "own_loop_voicemail_message": _m(
         "voice-engine",
         "mailbox",
@@ -3438,6 +3447,9 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     ),
     "own_loop_voicemail_quiet_ms": ControlHint(
         kind="duration", unit="milliseconds", help="300 to 5,000."
+    ),
+    "own_loop_announcement_wait_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="1,000 to 20,000."
     ),
     "own_loop_voicemail_message_wait_ms": ControlHint(
         kind="duration", unit="milliseconds", help="500 to 10,000."

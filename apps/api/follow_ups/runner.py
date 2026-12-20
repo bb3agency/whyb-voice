@@ -297,6 +297,36 @@ async def load_run(session: AsyncSession, run_id: UUID, *, lock: bool = False) -
     return _run(row) if row is not None else None
 
 
+@dataclass(frozen=True, slots=True)
+class StartedBy:
+    """What began a run: a new lead, or the call that ended; neither for one started by hand or
+    by a date."""
+
+    by_new_lead: bool = False
+    call_id: UUID | None = None
+
+
+async def what_started(session: AsyncSession, run_id: UUID) -> StartedBy:
+    row = (
+        await session.execute(
+            text(
+                "SELECT r.trigger_ref, v.trigger->>'kind' FROM follow_up_runs r "
+                "JOIN follow_up_versions v ON v.id = r.version_id WHERE r.id = :rid"
+            ),
+            {"rid": run_id},
+        )
+    ).first()
+    if row is None:
+        return StartedBy()
+    ref, kind = str(row[0]), str(row[1])
+    if kind == "new_lead":
+        return StartedBy(by_new_lead=True)
+    try:
+        return StartedBy(call_id=UUID(ref.removeprefix("call:")) if ref[:5] == "call:" else None)
+    except ValueError:
+        return StartedBy()
+
+
 # --- events --------------------------------------------------------------------------
 
 

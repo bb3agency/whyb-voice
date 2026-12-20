@@ -26,6 +26,7 @@ OTHER_MODEL = "gemini-3.5-flash-lite"
 #: Each setting, its default, a value inside its range and one outside.
 SETTINGS = (
     ("own_loop_voicemail_quiet_ms", 1000, 1500, 200),
+    ("own_loop_announcement_wait_ms", 6000, 4000, 900),
     ("own_loop_voicemail_message_wait_ms", 2000, 3000, 400),
     ("own_loop_keypad_wait_ms", 2000, 3000, 400),
     ("own_loop_speculation_timeout_ms", 5000, 3000, 400),

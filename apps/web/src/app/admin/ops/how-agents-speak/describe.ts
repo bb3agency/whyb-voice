@@ -24,6 +24,11 @@ export const OPENING_LABELS: Readonly<Record<string, string>> = {
   test_call_introduced: "The free-trial test call, after the agent has introduced itself",
   outbound_reason: "Why we are calling, said right after the agent introduces itself",
   outbound_name_check: "Checking the name of a lead we know, with {name}",
+  why_asked: "Why we are calling: they asked us to call back",
+  why_missed: "Why we are calling: they rang and we missed it",
+  why_cut_short: "Why we are calling: our last call broke off",
+  why_follow_up: "Why we are calling: about the last call we had",
+  why_new_lead: "Why we are calling: they sent an enquiry",
 };
 
 export interface Described {
