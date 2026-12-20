@@ -122,6 +122,33 @@ describe("the balances page", () => {
     expect(sent.on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it("records an allowance with the day it renews", async () => {
+    const path = `${BALANCES_PATH}/cartesia/entries`;
+    const plan = service({
+      key: "cartesia",
+      name: "Cartesia",
+      kind: "allowance",
+      allowance: { used: "39", limit: "100", unit: "credits", resets_on: "2027-01-05" },
+      can_type: ["allowance"],
+    });
+    const { calls } = await renderAdminRoute(
+      <BalancesPage />,
+      routes(balances([plan]), { [`POST ${path}`]: plan }),
+    );
+    fireEvent.click(await details("Cartesia"));
+    const drawer = await screen.findByRole("dialog");
+    fireEvent.change(within(drawer).getByLabelText("A month"), { target: { value: "200" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === path)).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "POST" && c.path === path)!.body!)).toEqual({
+      kind: "allowance",
+      limit: "200",
+      used: "39",
+      on: "2027-01-05",
+      note: "",
+    });
+  });
+
   it("offers to stop the daily reminder while one is running", async () => {
     const warned = service({ state: "very_low", warning: { id: "w1", acknowledged_at: null, acknowledged_by: null } });
     const path = `${BALANCES_PATH}/warnings/w1/acknowledge`;

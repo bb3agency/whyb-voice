@@ -169,7 +169,7 @@ function Record({ service }: { service: ServiceBalance }) {
   const saving = useRecordBalance(service.key);
   const [kind, setKind] = useState<BalanceEntryKind>(service.can_type[0] ?? "balance");
   const [amount, setAmount] = useState("");
-  const [on, setOn] = useState<string | null>(null);
+  const [on, setOn] = useState<string | null>(service.allowance?.resets_on ?? null);
   const [limit, setLimit] = useState(service.allowance?.limit ?? "");
   const [usedSoFar, setUsedSoFar] = useState(service.allowance?.used ?? "");
   const save = useActionFeedback(saving, { errorDisplay: "inline" });
@@ -187,7 +187,7 @@ function Record({ service }: { service: ServiceBalance }) {
             ? { kind, on, note: "" }
             : null
           : limit
-            ? { kind, limit, used: usedSoFar || "0", note: "" }
+            ? { kind, limit, used: usedSoFar || "0", ...(on ? { on } : {}), note: "" }
             : null;
 
   return (
@@ -212,6 +212,7 @@ function Record({ service }: { service: ServiceBalance }) {
           value={kind}
           onValueChange={(next) => {
             setKind(next as BalanceEntryKind);
+            setOn(null);
             save.reset();
           }}
         />
@@ -226,10 +227,13 @@ function Record({ service }: { service: ServiceBalance }) {
       ) : kind === "date" ? (
         <DatePicker label="Date" hint={service.type_what ?? undefined} value={on} onChange={setOn} />
       ) : (
-        <div className="grid grid-cols-2 gap-3">
-          <WholeNumber label="A month" value={limit} onChange={setLimit} />
-          <WholeNumber label="Used so far" value={usedSoFar} onChange={setUsedSoFar} />
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <WholeNumber label="A month" value={limit} onChange={setLimit} />
+            <WholeNumber label="Used so far" value={usedSoFar} onChange={setUsedSoFar} />
+          </div>
+          <DatePicker label="Renews on" value={on} onChange={setOn} min={todayIST()} clearable />
+        </>
       )}
       {save.error ? <ProblemNotice error={save.error} /> : null}
       <ActionButton type="submit" status={save.status} disabled={!entry} pendingLabel="Saving…" successLabel="Saved" retryable={save.retryable}>
