@@ -42,6 +42,7 @@ from apps.api.ops.service_changes import (
 )
 from apps.api.reliability.loop_reading import keep_reading, kept_reading
 from apps.api.reliability.service_refusals import (
+    doubt,
     keep_refusing,
     note_silent,
     note_worked,
@@ -122,6 +123,8 @@ async def note_serving(key: str) -> bool:
     if was_refusing:
         close_alarm(key)
         log.warning("service_serves_again", extra={"service": key})
+        # What is left there is worked out now and not at the next hour.
+        await doubt(key)
     return was_refusing
 
 

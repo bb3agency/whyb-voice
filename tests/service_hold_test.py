@@ -325,3 +325,20 @@ async def test_a_dead_voice_that_was_stood_in_for_is_marked_and_stops_nobody(
     assert not await _after(asked, spoken_by="cartesia", stand_in_why="quota")
     assert alarms == ["service:cartesia"]
     assert await service_hold.calls_wait_for() == frozenset()
+
+
+async def test_our_own_loops_reading_says_no_while_it_could_not_think(
+    asked: Asked, alarms: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What a ringing phone and every dial of our own loop go by (`reliability/loop_reading`)."""
+    from apps.api.engine import loop_health
+
+    async def well(_cfg: Any) -> tuple[str, loop_health.LoopHealth]:
+        return "own_server", loop_health.LoopHealth("running", calls=0, max_calls=10, api="ok")
+
+    monkeypatch.setattr(loop_health, "_where_calls_go", well)
+    assert (await loop_health.take_reading(get_settings())).standing == "takes_calls"
+    await service_hold.note_refusal("gemini", "credit")
+    assert (await loop_health.take_reading(get_settings())).standing == "down"
+    await service_hold.note_serving("gemini")
+    assert (await loop_health.take_reading(get_settings())).standing == "takes_calls"

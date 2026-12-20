@@ -29,6 +29,7 @@ from google.genai.types import GenerateContentConfig, HttpOptions
 from loguru import logger
 from pipecat.frames.frames import (
     AggregatedTextFrame,
+    ErrorFrame,
     Frame,
     InterruptionFrame,
     LLMTextFrame,
@@ -46,10 +47,11 @@ from pipecat.services.google.utils import GEMINI_API_VERSION, _thinking_default
 from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
-from pipecat.utils.errors import ErrorCategory
+from pipecat.utils.errors import ErrorCategory, extract_http_status_code
 from websockets.protocol import State
 from whyb_shared import gnani_speech, koyal_speech
 from whyb_shared.call_clock import booked_on_this_call, clock_line, with_clock
+from whyb_shared.provider_credit import out_of_credit
 from whyb_shared.voice_session import HearingConfig, SpeakingConfig, ToolRun, VoiceSession
 
 from voice_worker.gemini_turns import Asking, GeminiTurns, Plan, why_it_failed
@@ -650,6 +652,20 @@ class _Accounted(TTSService):
     _websocket: Any
     _receive_task: Any
     _reconnect_in_progress: bool
+
+    async def push_error_frame(
+        self, error: ErrorFrame, force_treat_as_permanent: bool = False
+    ) -> None:
+        """Pipecat's, with an account that has no credit told from a fault that may pass. Pipecat
+        goes on asking a voice without credit, so its stand-in would never be asked to speak.
+        Cartesia says it in an event with no status (`quota_exceeded`)."""
+        status = extract_http_status_code(error.exception) if error.exception else None
+        if out_of_credit(status, str(error.error)):
+            error.category = ErrorCategory.QUOTA
+        await super().push_error_frame(
+            error,
+            force_treat_as_permanent or error.category is ErrorCategory.QUOTA,
+        )
 
     async def _connected_once(self) -> None:
         """A voice that opens its socket as the call begins waits for it here (`_OwnSocket`)."""
