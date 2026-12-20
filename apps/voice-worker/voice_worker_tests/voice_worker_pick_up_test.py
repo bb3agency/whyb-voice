@@ -16,6 +16,8 @@ from voice_worker_tests.fake_carrier import FakePhone
 from voice_worker_tests.voice_worker_delay_test import opening_sound
 
 ANSWER = "This is the shop."
+#: The voice's socket opens this late, so that what is said at once is said before the opening.
+VOICE_LATE_S = 0.4
 WHO = "hello who is this"
 EXPLAINS = (
     "yes hello I was calling because my order from last week has still not come and the number "
@@ -41,6 +43,7 @@ async def test_a_question_at_pick_up_is_answered_after_the_whole_opening(
 ) -> None:
     key, call = stand.call(ANSWER, words=(WHO,), manners={"interrupt_words": interrupt_words})
     call.final_wait_s = late_s
+    call.speech_open_wait_s = VOICE_LATE_S
     phone = await stand.phone(key)
     phone.say(0.25)
     await phone.until_agent_stops(quiet_s=1.5)
@@ -59,6 +62,7 @@ async def test_one_word_at_pick_up_cuts_nothing_and_the_model_is_shown_it(
         ANSWER, words=(word, "who is this"), manners={"interrupt_words": 1}, turn_taking=STOPS
     )
     call.final_wait_s = late_s
+    call.speech_open_wait_s = VOICE_LATE_S
     phone = await stand.phone(key)
     phone.say(0.25)
     await phone.until_agent_stops(quiet_s=1.0)
@@ -78,7 +82,7 @@ STOPS = {"stop": ["stop"]}
 async def test_on_a_placed_call_what_they_say_as_the_opening_begins_does_not_cut_it(
     stand: Stand, made_ahead: bool
 ) -> None:
-    """They were silent for the whole wait and speak as it ends."""
+    """They were silent for nearly the whole wait and speak as it ends."""
     key, call = stand.call(
         ANSWER,
         words=(WHO,),
@@ -88,13 +92,14 @@ async def test_on_a_placed_call_what_they_say_as_the_opening_begins_does_not_cut
     )
     call.final_wait_s = 0.6
     phone = await stand.phone(key)
-    await phone.until_agent_speaks(4.0)
+    await asyncio.sleep(1.9)
+    assert not phone.received
     phone.say(0.3)
     await phone.until_agent_stops(quiet_s=1.5)
     report = await _over(call, phone)
     first = report["first_word"]
     assert first["made_ahead"] is made_ahead
-    assert 1900 <= first["first_sound_ms"] - first["ready_ms"] < 3000
+    assert 1900 <= first["first_sound_ms"] - first["ready_ms"] < 5000
     assert " ".join(said_by(report, "agent")) == f"{OPENING} {ANSWER}"
     assert report["interruptions"] == 0
 
@@ -123,6 +128,7 @@ async def test_somebody_explaining_is_heard_out_and_then_hears_the_opening_from_
         ANSWER, words=(EXPLAINS,), **({"opening": opening_sound(3.0)} if made_ahead else {})
     )
     call.final_wait_s = 0.6
+    call.speech_open_wait_s = 0.0 if made_ahead else VOICE_LATE_S
     phone = await stand.phone(key)
     phone.say(6.0)
     await phone.until_agent_speaks()

@@ -56,9 +56,6 @@ LAST_SOUND_S: Final = 0.5
 #: A sound the hearing calls speech and has made no word of for this long is not somebody
 #: talking, and does not hold back a line of the agent's.
 WORDLESS_SOUND_S: Final = 3.0
-#: What begins this soon after the opening does was not said to it: its sound has still to reach
-#: them and be noticed. ESTIMATE.
-_REACHES_THEM_S: Final = 0.3
 #: How much of the opening somebody who is talking hears before the agent gives way to them, and how
 #: long they must then have been quiet before it opens again. ESTIMATE.
 _GIVES_WAY_S: Final = 2.0
@@ -296,10 +293,10 @@ class Conductor:
         return not self._opening_heard
 
     def began_before_opening(self, ago_s: float) -> bool:
-        """Whether what somebody began to say `ago_s` ago cannot be an answer to the opening."""
+        """Whether somebody began to say something, `ago_s` ago, before the opening sounded."""
         if self._opening_began is None:
             return not self._opening_heard
-        return self._now() - ago_s - self._opening_began < _REACHES_THEM_S
+        return self._now() - ago_s < self._opening_began
 
     @property
     def opens_again(self) -> bool:

@@ -162,8 +162,8 @@ before a release", says what it covers.
 - **Before the opening.** On a call we place whose agent waits for a hello, it begins after
   `own_loop_opening_wait_ms` (2,000) of silence. The mailbox check's own quiet runs inside that wait.
 - **Spoken at pick-up** (D-1158). The recogniser gives words later than the voice, so a hello said as the
-  line opens arrives when the opening is already sounding. Whatever began before the opening could be
-  heard never cuts it, whatever its words and the interrupt setting; when it began is read off the
+  line opens arrives when the opening is already sounding. Whatever began before the opening
+  sounded never cuts it, whatever its words and the interrupt setting; when it began is read off the
   caller's sound (`stages.Ear`). Two words or more are answered after the opening; a bare hello is only
   shown to the model. Somebody still talking two seconds into the opening, with six words or more, is
   explaining something: the agent stops, hears them out, says the opening again from its start, notices
