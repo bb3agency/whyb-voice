@@ -4,6 +4,7 @@ read of the answer, what it costs us and where it stops. The two companies are s
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -40,6 +41,7 @@ from apps.api.public_lookup.words import (
     passages,
 )
 from apps.api.reliability.engine_actions import ensure_agent_actions
+from apps.workers.chat import ToolCall
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
@@ -592,6 +594,17 @@ async def test_a_practice_chat_is_offered_it_and_a_replayed_call_is_not(
     replayed = await OwnStackChat(engine, searches_paid_by=nobody_pays)._tools(place.ref)
     assert LOOK_UP_PUBLIC in [tool["function"]["name"] for tool in offered]
     assert LOOK_UP_PUBLIC not in [tool["function"]["name"] for tool in replayed]
+
+
+async def test_every_answer_in_a_practice_chat_brings_the_time_as_on_a_call(
+    place: Place,  # noqa: F811
+    switched_on: Outside,
+) -> None:
+    """No clock line goes behind a tool's answer, so one without it leaves the agent with none."""
+    chat = OwnStackChat(PipecatEngine())
+    for name in (LOOK_UP_PUBLIC, "book_visit"):
+        answer, _shown = await chat._answer(place.ref, ToolCall(id="1", name=name, arguments="{}"))
+        assert "time_in_india" in json.loads(answer), name
 
 
 # -- the two screens --------------------------------------------------------------------------

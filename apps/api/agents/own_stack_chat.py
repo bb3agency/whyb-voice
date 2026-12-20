@@ -233,6 +233,12 @@ def _function(name: str, description: str, params: dict[str, tuple[str, bool]]) 
     return {"type": "function", "function": function}
 
 
+def _with_time(answer: dict[str, str]) -> str:
+    """A tool's answer as a call hands it to the model: it brings the time, because no clock line
+    goes behind one (`call_clock.with_clock`)."""
+    return json.dumps(told_at(answer, datetime.now(UTC)), ensure_ascii=False)
+
+
 class OwnStackChat:
     """Typed test turns for an agent on an engine that runs our own keys."""
 
@@ -371,13 +377,13 @@ class OwnStackChat:
         if call.name == LOOK_UP_PUBLIC:
             looked = await self._look_up_public(ref, chat, call)
             return (
-                json.dumps(looked, ensure_ascii=False),
+                _with_time(looked),
                 TestChatTool(name=call.name, status=looked["status"]),
             )
         if call.name == self._knowledge_tool:
             found = await self._look_up(ref, call)
             return (
-                json.dumps(told_at(found, datetime.now(UTC)), ensure_ascii=False),
+                _with_time(found),
                 TestChatTool(name=call.name, status=found["status"]),
             )
         try:
@@ -390,7 +396,7 @@ class OwnStackChat:
             if key in OUR_ARGUMENTS
         )
         return (
-            json.dumps({"status": "done", "say": _DONE_SAY}),
+            _with_time({"status": "done", "say": _DONE_SAY}),
             TestChatTool(name=call.name, status="done", arguments=arguments),
         )
 
