@@ -49,6 +49,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Final, Literal, cast
 
 import httpx
+from whyb_shared.provider_credit import out_of_credit
 
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
@@ -130,6 +131,10 @@ KEY_OF_PROVIDER: Final[dict[str, str]] = {
 }
 
 
+#: The outside service (`ops/balance_registry`) whose credit each provider's legs spend.
+SERVICE_OF_PROVIDER: Final[dict[str, str]] = {"google": "gemini", "sarvam": "sarvam"}
+
+
 def key_refused(exc: BaseException) -> bool:
     """The provider answered that it does not take our key."""
     return isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in (401, 403)
@@ -193,6 +198,23 @@ def leg_label(leg: str) -> str:
     return LEG_LABELS.get(leg, f"The {leg} leg")
 
 
+async def _doubt_the_account(provider: str, exc: BaseException) -> None:
+    """A refusal over credit, on any leg, has the account asked about at once (D-1168). Asked, not
+    believed: a leg may run on another key of that company than the calls do. Never raises."""
+    service = SERVICE_OF_PROVIDER.get(provider)
+    if service is None or not isinstance(exc, httpx.HTTPStatusError):
+        return
+    try:
+        said = exc.response.text
+    except httpx.ResponseNotRead:
+        said = ""
+    if not out_of_credit(exc.response.status_code, said):
+        return
+    from apps.api.reliability.service_refusals import doubt
+
+    await doubt(service)
+
+
 async def note_failure(
     leg: AiLeg, provider: str, exc: BaseException, *, model: str | None = None
 ) -> None:
@@ -200,6 +222,7 @@ async def note_failure(
 
     `model` is the model id the failed request named, so a 404 says which id the vendor
     refused. An id, never a key or content (hard rule 6)."""
+    await _doubt_the_account(provider, exc)
     if key_refused(exc):
         await note_key_refused(provider, exc)
         return

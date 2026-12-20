@@ -119,6 +119,7 @@ VENDOR_OF: dict[str, str | None] = {
     "supermemory": "Supermemory",
     # Our Cartesia key, the Studio voice (D-688).
     "cartesia": "Cartesia",
+    "cartesia_admin": "Cartesia",
     # Our Gnani key, some Clear voices on our own call loop (D-1141).
     "gnani": "Gnani",
     # Public facts an agent looks up on a call (D-1164).
@@ -162,6 +163,20 @@ VENDOR_OF: dict[str, str | None] = {
 #: our own callback addresses as undisclosed sub-processors, and a guard that cries about
 #: `database_url` is one whose findings get skimmed.
 NOT_A_SUBPROCESSOR: dict[str, str] = {
+    "hostinger": (
+        "A token that reads OUR OWN subscriptions there: what we bought and when it is charged "
+        "(D-1168). Nothing of a client's is in the request or the answer. Hostinger as the host "
+        "of our server is on the register by its own entry."
+    ),
+    "cloudflare": (
+        "The secret Cloudflare proves its OWN usage messages to us with (D-1168). It sends us "
+        "word of our bill; nothing is sent to it by this setting."
+    ),
+    "pipecat_cloud": (
+        "The secret Pipecat Cloud proves its OWN spend messages to us with (D-1168), and our "
+        "own control plane client. The cloud may run our call loop, which is registered as the "
+        "engine `pipecat`."
+    ),
     "webhook": (
         "OUR OWN public address, used to build the callback URLs we publish to clients and "
         "to vendors. Nothing of a client's is sent anywhere by its existence: an address we "

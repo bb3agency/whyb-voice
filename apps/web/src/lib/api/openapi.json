@@ -8183,6 +8183,60 @@
         "title": "BalanceLevelsOut",
         "type": "object"
       },
+      "BalanceSetupOut": {
+        "additionalProperties": false,
+        "description": "What is still to be done once, so that this can be known.",
+        "properties": {
+          "credential": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential"
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "webhook_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Url"
+          }
+        },
+        "required": [
+          "steps",
+          "credential",
+          "setting",
+          "webhook_url"
+        ],
+        "title": "BalanceSetupOut",
+        "type": "object"
+      },
       "BalanceTypedOut": {
         "additionalProperties": false,
         "properties": {
@@ -51651,6 +51705,7 @@
           "known_by": {
             "enum": [
               "read",
+              "told",
               "estimate",
               "typed",
               "nothing"
@@ -51727,6 +51782,28 @@
               }
             ],
             "title": "Pay Url"
+          },
+          "read_failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Failed At"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BalanceSetupOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "state": {
             "enum": [
@@ -51817,6 +51894,7 @@
           "known_by",
           "known_how",
           "as_of",
+          "read_failed_at",
           "left_inr",
           "left_text",
           "allowance",
@@ -51828,6 +51906,7 @@
           "pay_label",
           "can_type",
           "type_what",
+          "setup",
           "typed",
           "warning"
         ],
@@ -67719,6 +67798,25 @@
           "on"
         ],
         "title": "SentToolOut",
+        "type": "object"
+      },
+      "ServiceHookAckOut": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted",
+          "duplicate"
+        ],
+        "title": "ServiceHookAckOut",
         "type": "object"
       },
       "ServiceItem": {
@@ -84337,7 +84435,9 @@
               "plivo",
               "plivo_ucc",
               "bolna",
-              "lead_sources"
+              "lead_sources",
+              "pipecat_cloud",
+              "cloudflare"
             ],
             "title": "Key",
             "type": "string"
@@ -88806,6 +88906,33 @@
         ]
       }
     },
+    "/hooks/v1/cloudflare": {
+      "post": {
+        "operationId": "cloudflare_events_hooks_v1_cloudflare_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceHookAckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Cloudflare's usage notifications, proved by our secret",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
     "/hooks/v1/ingest/meta/{webhook_id}": {
       "get": {
         "description": "Meta GETs this when someone subscribes the callback URL, and will not accept the\nsubscription unless the challenge comes back verbatim as plain text with 200.\n\nThe failure answer is 403, which is what Meta's own guidance asks for and also the\ncorrect shape here: the caller authenticated nothing, they presented a token that\ndoes not match. Nothing is written on either path \u2014 a handshake is not a delivery.",
@@ -89152,6 +89279,33 @@
         "summary": "Clients' WhatsApp account events from Meta, X-Hub-Signature-256 verified",
         "tags": [
           "whatsapp"
+        ]
+      }
+    },
+    "/hooks/v1/pipecat-cloud": {
+      "post": {
+        "operationId": "pipecat_cloud_events_hooks_v1_pipecat_cloud_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceHookAckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Pipecat Cloud's spend and service events, signed",
+        "tags": [
+          "ops"
         ]
       }
     },
@@ -134772,7 +134926,9 @@
                 "plivo",
                 "plivo_ucc",
                 "bolna",
-                "lead_sources"
+                "lead_sources",
+                "pipecat_cloud",
+                "cloudflare"
               ],
               "title": "Key",
               "type": "string"

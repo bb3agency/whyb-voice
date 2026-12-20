@@ -483,6 +483,11 @@ class ResendTransport:
                     "recipient_domain": recipient_domain,
                 },
             )
+            # A quota that is used up is a 429 too, and only the body would say which: what is left
+            # is read again instead (`ops/balance_reading`).
+            from apps.api.reliability.service_refusals import doubt_from_a_thread
+
+            doubt_from_a_thread("resend")
             return
         log.warning(
             "email_send_failed",

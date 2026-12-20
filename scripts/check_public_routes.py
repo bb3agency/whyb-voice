@@ -214,6 +214,24 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify",
     ),
+    "POST /hooks/v1/pipecat-cloud": PublicRoute(
+        why=(
+            "Pipecat Cloud's spend and service events (D-1168). Body bounded, then the Svix "
+            "signature verified over the raw bytes with pipecat_cloud_webhook_secret before "
+            "anything is parsed; an unset secret refuses every delivery. It takes no tenant and "
+            "only queues a reading."
+        ),
+        credential="verify",
+    ),
+    "POST /hooks/v1/cloudflare": PublicRoute(
+        why=(
+            "Cloudflare's usage notifications (D-1168). Body bounded, then the `cf-webhook-auth` "
+            "header compared in constant time with cloudflare_webhook_secret before anything is "
+            "parsed; an unset secret refuses every delivery. It takes no tenant and only queues "
+            "a reading."
+        ),
+        credential="compare_digest",
+    ),
     "POST /hooks/v1/kyc/{provider}": PublicRoute(
         why=(
             "Client identity-verification outcome from a licensed aggregator (D-635). The "

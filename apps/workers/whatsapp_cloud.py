@@ -153,6 +153,8 @@ import httpx
 from apps.api.actions.whatsapp import template_text
 from apps.api.core.logging import get_logger
 from apps.api.integrations.egress_guard import egress_client
+from apps.api.reliability.service_refusals import doubt
+from apps.api.whatsapp.sends import PAYMENT_ERROR_CODE
 from apps.api.whatsapp.webhooks import message_ref
 from apps.workers.whatsapp import SendResult, SendStatus, WhatsAppMessage
 
@@ -313,6 +315,8 @@ class CloudApiWhatsAppTransport:
             return SendResult(SendStatus.DELIVERED, ref=message_ref(message_id))
 
         result = _classify(response.status_code, _error_code(response))
+        if _error_code(response) == PAYMENT_ERROR_CODE:
+            await doubt("whatsapp")
         # Status and Meta's opaque trace id only. Never the body, never the number.
         log.warning(
             "whatsapp_cloud_refused",

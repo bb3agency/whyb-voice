@@ -512,6 +512,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hooks/v1/cloudflare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cloudflare's usage notifications, proved by our secret */
+        post: operations["cloudflare_events_hooks_v1_cloudflare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hooks/v1/ingest/meta/{webhook_id}": {
         parameters: {
             query?: never;
@@ -634,6 +651,23 @@ export interface paths {
         put?: never;
         /** Clients' WhatsApp account events from Meta, X-Hub-Signature-256 verified */
         post: operations["whatsapp_events_hooks_v1_meta_whatsapp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hooks/v1/pipecat-cloud": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pipecat Cloud's spend and service events, signed */
+        post: operations["pipecat_cloud_events_hooks_v1_pipecat_cloud_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21166,6 +21200,20 @@ export interface components {
             /** Very Low Inr */
             very_low_inr: string;
         };
+        /**
+         * BalanceSetupOut
+         * @description What is still to be done once, so that this can be known.
+         */
+        BalanceSetupOut: {
+            /** Credential */
+            credential: string | null;
+            /** Setting */
+            setting: string | null;
+            /** Steps */
+            steps: string[];
+            /** Webhook Url */
+            webhook_url: string | null;
+        };
         /** BalanceTypedOut */
         BalanceTypedOut: {
             /** Amount Inr */
@@ -36643,7 +36691,7 @@ export interface components {
              * Known By
              * @enum {string}
              */
-            known_by: "read" | "estimate" | "typed" | "nothing";
+            known_by: "read" | "told" | "estimate" | "typed" | "nothing";
             /** Known How */
             known_how: string;
             /** Left Inr */
@@ -36661,6 +36709,9 @@ export interface components {
             pay_label: string | null;
             /** Pay Url */
             pay_url: string | null;
+            /** Read Failed At */
+            read_failed_at: string | null;
+            setup: components["schemas"]["BalanceSetupOut"] | null;
             /**
              * State
              * @enum {string}
@@ -42269,6 +42320,13 @@ export interface components {
             label: string;
             /** On */
             on: boolean;
+        };
+        /** ServiceHookAckOut */
+        ServiceHookAckOut: {
+            /** Accepted */
+            accepted: boolean;
+            /** Duplicate */
+            duplicate: boolean;
         };
         /**
          * ServiceItem
@@ -48429,7 +48487,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources";
+            key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare";
             /** Last Received At */
             last_received_at: string | null;
             /** Last Refused At */
@@ -50372,6 +50430,35 @@ export interface operations {
             };
         };
     };
+    cloudflare_events_hooks_v1_cloudflare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceHookAckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     meta_verify_hooks_v1_ingest_meta__webhook_id__get: {
         parameters: {
             query?: {
@@ -50580,6 +50667,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhatsAppHookAckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    pipecat_cloud_events_hooks_v1_pipecat_cloud_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceHookAckOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -82135,7 +82251,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources";
+                key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare";
             };
             cookie?: never;
         };

@@ -618,6 +618,13 @@ class Settings(BaseSettings):
     #: How long a service every call needs may go unseen to work before it is asked for one word,
     #: before the next dial or by the watch (`ops/service_hold`). 0 never asks.
     service_ask_every_minutes: int = Field(default=60, ge=0, le=1440)
+    #: What three companies need to tell us what is left there (D-1168). Cartesia's admin key is
+    #: used to read usage and nothing else; Hostinger's token can do all that its owner can, so it
+    #: is optional and a date can be typed instead; the two secrets prove a company's own message.
+    cartesia_admin_api_key: str | None = Field(default=None, max_length=512)
+    hostinger_api_token: str | None = Field(default=None, max_length=512)
+    pipecat_cloud_webhook_secret: str | None = Field(default=None, max_length=256)
+    cloudflare_webhook_secret: str | None = Field(default=None, min_length=16, max_length=256)
     #: How far, in percent, Plivo's own charges for a day may sit from what our attested line
     #: price makes of the same calls before an operator is told (`workers/carrier_charges`).
     carrier_charge_tolerance_pct: int = Field(default=10, ge=1, le=100)

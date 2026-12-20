@@ -42,6 +42,7 @@ from apps.api.ops.balance_watch import work_out
 from apps.api.ops.service_ask import can_ask
 from apps.api.ops.service_changes import State, Why, last_warning, locked_state
 from apps.api.ops.service_hold import ask_now, calls_wait_for, note_serving
+from apps.api.ops.webhook_status import BY_KEY, api_base
 from apps.api.reliability.service_refusals import refusing
 
 router = APIRouter(prefix="/v1/ops/balances", tags=["ops"])
@@ -94,6 +95,17 @@ class BalanceWarningOut(_Out):
     acknowledged_by: str | None
 
 
+class BalanceSetupOut(_Out):
+    """What is still to be done once, so that this can be known."""
+
+    steps: list[str]
+    #: The credential it ends in, by its name under Credentials.
+    credential: str | None
+    setting: str | None
+    #: The address to give the company.
+    webhook_url: str | None
+
+
 class OutsideServiceOut(_Out):
     key: str
     name: str
@@ -108,6 +120,8 @@ class OutsideServiceOut(_Out):
     known_by: KnownBy
     known_how: str
     as_of: Instant | None
+    #: Since when it could not be read; the figures are then those of `as_of`.
+    read_failed_at: Instant | None
     left_inr: str | None
     left_text: str | None
     allowance: BalanceAllowanceOut | None
@@ -120,6 +134,7 @@ class OutsideServiceOut(_Out):
     can_type: list[EntryKind]
     #: What a date typed here is the date of.
     type_what: str | None
+    setup: BalanceSetupOut | None
     typed: BalanceTypedOut | None
     warning: BalanceWarningOut | None
 
@@ -228,6 +243,26 @@ async def _warning(session: AsyncSession, key: str, state: str) -> BalanceWarnin
     )
 
 
+def _setup(service: Service, *, typed: bool, known_by: KnownBy) -> BalanceSetupOut | None:
+    asked = service.setup
+    if asked is None:
+        return None
+    if asked.credential is not None:
+        left = not str(getattr(get_settings(), asked.credential) or "").strip()
+    else:
+        left = not typed and known_by == "nothing"
+    if not left:
+        return None
+    hook = None if asked.hook is None else BY_KEY[asked.hook]
+    base = api_base()
+    return BalanceSetupOut(
+        steps=list(asked.steps),
+        credential=asked.credential,
+        setting=None,
+        webhook_url=None if hook is None or base is None else f"{base}{hook.path}",
+    )
+
+
 async def _service_out(session: AsyncSession, service: Service) -> OutsideServiceOut:
     held = await session.get(OutsideServiceState, service.key, populate_existing=True)
     entries = await entries_of(session, service.key)
@@ -252,6 +287,7 @@ async def _service_out(session: AsyncSession, service: Service) -> OutsideServic
         known_by=known_by,
         known_how=how(service, known_by, typed=bool(entries)),
         as_of=held.as_of if held is not None else None,
+        read_failed_at=known.get("read_failed_at"),
         left_inr=_money(held.left_inr) if held is not None else None,
         left_text=held.left_text if held is not None else None,
         allowance=None
@@ -271,6 +307,7 @@ async def _service_out(session: AsyncSession, service: Service) -> OutsideServic
         pay_label=service.pay_label,
         can_type=list(service.can_type),
         type_what=service.type_what,
+        setup=_setup(service, typed=bool(entries), known_by=known_by),
         typed=await _typed(session, last),
         warning=await _warning(session, service.key, state),
     )

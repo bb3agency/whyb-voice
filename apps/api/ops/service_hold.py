@@ -26,15 +26,11 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Final
 
-from whyb_shared.config import OWN_KEY_ENGINES
-
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
-from apps.api.engine import acting_engine_name
-from apps.api.ops import service_ask
-from apps.api.ops.balance_registry import needed_for_calls, services
+from apps.api.ops import service_ask, service_changes
 from apps.api.ops.service_changes import (
     Judged,
     Why,
@@ -47,6 +43,7 @@ from apps.api.ops.service_changes import (
 from apps.api.reliability.loop_reading import keep_reading, kept_reading
 from apps.api.reliability.service_refusals import (
     keep_refusing,
+    note_silent,
     note_worked,
     refusing,
     worked_at,
@@ -60,20 +57,9 @@ _ASKED_FOR_S: Final = 60
 _POLL_S: Final = 0.2
 
 
-def _needed() -> frozenset[str]:
-    """Of the calls placed now, and set up: a key not saved is the engine set-up page's matter."""
-    engine = acting_engine_name()
-    if engine not in OWN_KEY_ENGINES:
-        return frozenset()
-    cfg = get_settings()
-    return frozenset(
-        key for key in needed_for_calls(engine) if services()[key].set_up(cfg, typed=True)
-    )
-
-
 async def calls_wait_for() -> frozenset[str]:
     """The services that keep calls from being placed now. Asks nobody."""
-    return _needed() & (await refusing()).keys()
+    return service_changes.needed_now() & (await refusing()).keys()
 
 
 async def _mirror() -> None:
@@ -103,7 +89,7 @@ async def note_refusal(key: str, why: Why) -> None:
             now=now,
         )
     await _mirror()
-    stops = key in _needed()
+    stops = key in service_changes.needed_now()
     if stops:
         from apps.api.engine.outage import hold_now
 
@@ -146,6 +132,8 @@ async def ask_now(key: str) -> service_ask.Answer:
         await note_serving(key)
     elif answer == "credit" or answer == "key_refused":
         await note_refusal(key, answer)
+    else:
+        await note_silent(key)
     return answer
 
 
@@ -171,7 +159,9 @@ async def unproven() -> list[str]:
         return []
     seen, since = await worked_at(), time.time() - minutes * 60
     return sorted(
-        key for key in _needed() if service_ask.can_ask(key) and seen.get(key, 0.0) < since
+        key
+        for key in service_changes.needed_now()
+        if service_ask.can_ask(key) and seen.get(key, 0.0) < since
     )
 
 

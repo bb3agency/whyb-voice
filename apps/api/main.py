@@ -318,6 +318,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.pipecat_cloud_routes import router as ops_pipecat_cloud_router
     from apps.api.ops.routes import router as ops_router
     from apps.api.ops.secret_routes import router as ops_secrets_router
+    from apps.api.ops.service_hook_routes import router as ops_service_hook_router
     from apps.api.ops.speak_review_routes import router as ops_speak_review_router
     from apps.api.ops.spoken_style_routes import router as ops_spoken_style_router
     from apps.api.ops.trial_number import router as ops_trial_number_router
@@ -726,6 +727,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(ops_engine_switch_router)
     application.include_router(ops_engine_setup_router)
     application.include_router(ops_balance_router)
+    application.include_router(ops_service_hook_router)
     application.include_router(vendor_deletions_router)
     application.include_router(phone_service_router)
     # The per-minute ENGINE price (D-678): an engine that reports no cost per call is

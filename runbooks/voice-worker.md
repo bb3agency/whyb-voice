@@ -800,6 +800,29 @@ through to a base class. A changelog does not list these. Before moving the pin:
 3. Run the whole suite in `voice_worker_tests`; `voice_worker_pipecat_test.py` pins the parts used
    by name.
 
+## A company we pay runs out
+
+Calls cannot go on without Gemini (thinking) and Sarvam (hearing). When one of them says that our account is
+empty or our key is refused (`service_ran_out`):
+
+- no call is placed: campaigns, call-backs, follow-ups and new leads wait and spend no attempt, and clients see
+  that calls are paused, with no company named;
+- people who ring in are put through to the business's own phone where one is set;
+- a call already on says the trouble line once and ends. It is not charged unless the agent had answered
+  something, and counts as cut short by us.
+
+What to do: pay at the address the alarm names. The company is asked again every minute and calls start by
+themselves. Then open Balances in the admin console and type the new balance, because Gemini's and Sarvam's is
+our estimate. **Check now** asks at once.
+
+A voice company that runs out (Cartesia, Gnani) stops no call: a stand-in speaks.
+
+The estimate is what was last typed less what our ledgers say we used since, Google's 18% tax counted. It never
+stops a call. If it reads nothing left while calls go on, the typed figure was wrong: type it again.
+
+`service_ask_every_minutes` (60) is how long those two may go unseen to work before they are asked for one word,
+before the next dial or by the watch. 0 turns that off, and the first person rung then finds out.
+
 ## Something is wrong
 
 Logs are one JSON line each and hold ids, never words or numbers:

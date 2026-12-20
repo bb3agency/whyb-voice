@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 from apps.api.engine import acting_engine_name
 from apps.api.ops.balance_models import OutsideServiceState, OutsideServiceWarning
@@ -78,6 +79,17 @@ class ServiceChange:
     at: datetime
 
 
+def needed_now() -> frozenset[str]:
+    """What the calls placed now cannot go on without, of what is set up: a key not saved is the
+    engine set-up page's matter."""
+    cfg = get_settings()
+    return frozenset(
+        key
+        for key in needed_for_calls(acting_engine_name())
+        if services()[key].set_up(cfg, typed=True)
+    )
+
+
 async def locked_state(session: AsyncSession, key: str) -> OutsideServiceState:
     await session.execute(
         insert(OutsideServiceState).values(service_key=key).on_conflict_do_nothing()
@@ -119,8 +131,7 @@ async def _owe(
         why=held.why,
         left_text=held.left_text,
         days_left=held.days_left,
-        calls_stopped=held.refused_why is not None
-        and held.service_key in needed_for_calls(acting_engine_name()),
+        calls_stopped=held.refused_why is not None and held.service_key in needed_now(),
         repeat=repeat,
         created_at=now,
     )
@@ -247,6 +258,7 @@ __all__ = [
     "close_alarm",
     "last_warning",
     "locked_state",
+    "needed_now",
     "raise_alarm",
     "read_change",
     "refused_now",

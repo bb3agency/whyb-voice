@@ -28,7 +28,7 @@ from apps.api.core.redis import get_redis
 
 log = get_logger(__name__)
 
-Hook = Literal["razorpay", "resend", "whatsapp", "kyc"]
+Hook = Literal["razorpay", "resend", "whatsapp", "kyc", "pipecat_cloud", "cloudflare"]
 
 #: The `type` / `event` of our own self-test delivery. Verified and answered like any other and
 #: never noted as heard from the vendor, which it was not.
