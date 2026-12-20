@@ -89,6 +89,7 @@ describe("the Training tab's mistakes on real calls", () => {
       ["with_team", "Our team is looking at it"],
       ["agent_testing", "Testing a fix"],
       ["agent_unseen", "Not seen when retested · watching calls"],
+      ["agent_waiting", "That campaign or line has ended · watching new calls"],
       ["agent_watching", "Fixed on 2 Dec 2026 · watching calls"],
       ["agent_fixed", "Fixed itself · not seen in 8 calls"],
       ["fixed", "Gone · not seen in the last 8 calls"],
@@ -674,6 +675,7 @@ describe("Ops > Call mistakes", () => {
   it.each([
     [{ cases: { script: 1, pip_off: 2 } }, "1 agent being fixed in the script, 2 agents waiting for the owner to turn Pip on."],
     [{ cases: { unseen: 1 } }, "1 agent not seen again on a replay, watching calls."],
+    [{ cases: { waiting: 2 } }, "2 agents waiting for a new call, because the campaign or line has ended."],
     [{ cases: {} }, ""],
   ])("says what is being done: %o", (over, words) => {
     expect(workLine(row(over))).toBe(words);
@@ -711,6 +713,30 @@ describe("Ops > Call mistakes", () => {
     const sent = calls.find((c) => c.method === "POST")!;
     expect(sent.path).toBe(repairDecisionPath("said_again", "accept"));
     expect(JSON.parse(sent.body!)).toEqual({ scope: "agents", rule_key: "ready:2" });
+  });
+
+  it("takes one rule out of one agent once it is confirmed, and only a rule that is in", async () => {
+    const path = "/v1/ops/call-mistakes/speech-heals/heal-1/take-back";
+    const { calls } = renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({
+        [HEALS]: {
+          window_days: 30,
+          items: [speechHeal(), speechHeal({ id: "heal-2", agent_name: "Asha", state: "unproven", ended_because: "no_win" })],
+        },
+        [`POST ${path}`]: { kind: "same_opening", agents: 1 },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Rules tried" }));
+    const [button, ...others] = await screen.findAllByRole("button", { name: /^Take it out of / });
+    expect(others).toEqual([]);
+    expect(button!.getAttribute("aria-label")).toBe(
+      "Take it out of Varsha: Began reply after reply with the same words",
+    );
+    fireEvent.click(button!);
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Take it out" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.path).toBe(path));
   });
 
   it("takes a rule every agent has out again once it is confirmed", async () => {

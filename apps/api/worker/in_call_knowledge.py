@@ -25,7 +25,7 @@ import asyncio
 import base64
 import hashlib
 import time
-from collections.abc import Coroutine
+from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any, Final
 from uuid import UUID
 
@@ -123,7 +123,15 @@ async def _keep_vector(key: str | None, vector: list[float]) -> None:
         log.warning("in_call_vector_not_kept", extra={"error": type(failure).__name__})
 
 
-async def _settle(tenant_id: UUID, bought: QuestionVector) -> None:
+#: Who pays for a question's vector where no caller asked it: a repair tried on a replay is our
+#: cost (`workers/repair_replay.Purse`).
+Payer = Callable[[QuestionVector], Awaitable[None]]
+
+
+async def _settle(tenant_id: UUID, bought: QuestionVector, paid_by: Payer | None) -> None:
+    if paid_by is not None:
+        await paid_by(bought)
+        return
     async with tenant_session(tenant_id) as session:
         await record_question_vector(
             session, tenant_id=tenant_id, bought=bought, feature=ASSIST_FEATURE_KB_SEARCH
@@ -156,7 +164,9 @@ async def _note_meaning(*, in_time: bool) -> None:
         )
 
 
-async def _vector(tenant_id: UUID, question: str) -> QuestionVector:
+async def _vector(
+    tenant_id: UUID, question: str, *, paid_by: Payer | None = None
+) -> QuestionVector:
     key = _vector_key(tenant_id, question)
     async with tenant_session(tenant_id) as session:
         leg = await question_leg(session, tenant_id=tenant_id, feature=ASSIST_FEATURE_KB_SEARCH)
@@ -168,13 +178,15 @@ async def _vector(tenant_id: UUID, question: str) -> QuestionVector:
     bought = await buy_question_vector(
         leg, question, feature=ASSIST_FEATURE_KB_SEARCH, timeout_s=ABANDON_S
     )
-    _start(_settle(tenant_id, bought), kind="bill")
+    _start(_settle(tenant_id, bought, paid_by), kind="bill")
     if bought.vector is not None:
         _start(_keep_vector(key, bought.vector), kind="keep")
     return bought
 
 
-async def _full(tenant_id: UUID, question: str, caller_words: str) -> RetrievalResult | None:
+async def _full(
+    tenant_id: UUID, question: str, caller_words: str, *, paid_by: Payer | None = None
+) -> RetrievalResult | None:
     """The search by meaning and words; None when this account's questions have no meaning to
     search by, or it could not be had."""
     started = time.monotonic()
@@ -183,14 +195,15 @@ async def _full(tenant_id: UUID, question: str, caller_words: str) -> RetrievalR
     try:
         async with asyncio.timeout(ABANDON_S):
             asked = QuestionVector(vector=None, failed=True)
-            asked = await _vector(tenant_id, question)
+            asked = await _vector(tenant_id, question, paid_by=paid_by)
             if asked.vector is None:
                 return None
             result = await _search(tenant_id, question, caller_words, asked=asked)
             found = True
             return result
     finally:
-        if asked.vector is not None or asked.failed:
+        # The alarm is about callers kept waiting, and a replay has none.
+        if paid_by is None and (asked.vector is not None or asked.failed):
             in_time = found and time.monotonic() - started <= FULL_SEARCH_S
             _start(_note_meaning(in_time=in_time), kind="count")
 
@@ -279,15 +292,16 @@ def _facts(result: RetrievalResult) -> str:
 
 
 async def search_knowledge(
-    *, tenant_id: UUID, question: str, caller_words: str = ""
+    *, tenant_id: UUID, question: str, caller_words: str = "", paid_by: Payer | None = None
 ) -> dict[str, str]:
     """The answer an agent gets: what was found, and what to do with it. `question` is in
-    English; `caller_words` is how the caller put it, in their own language."""
+    English; `caller_words` is how the caller put it, in their own language. `paid_by` pays in
+    place of the client's allowance, for a search no caller is waiting on."""
     said = caller_words.strip()[:QUESTION_CHARS]
     asked = question.strip()[:QUESTION_CHARS] or said
     if not asked:
         return {"status": "nothing_found", "say": NOT_FOUND_SAY}
-    full = _start(_full(tenant_id, asked, said), kind="full")
+    full = _start(_full(tenant_id, asked, said, paid_by=paid_by), kind="full")
     words = _start(_words(tenant_id, asked, said), kind="words")
     result = await _answer(full, FULL_SEARCH_S)
     searched = "full"
@@ -319,5 +333,6 @@ __all__ = [
     "NOT_FOUND_SAY",
     "UNAVAILABLE_SAY",
     "WORDS_SEARCH_S",
+    "Payer",
     "search_knowledge",
 ]

@@ -228,6 +228,10 @@ async def record_consent(
     from apps.api.kb.service import request_index
 
     await request_index(session, tenant_id=tenant_id)
+    # And so did what the callers of scripts saved before this are likely to ask.
+    from apps.api.teach.questions import queue_likely_for_saved
+
+    await queue_likely_for_saved(session, tenant_id=tenant_id)
     return consent_id
 
 

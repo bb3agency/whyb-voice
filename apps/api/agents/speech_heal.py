@@ -187,19 +187,36 @@ class Rule:
     habits: Habits = field(default_factory=Habits)
 
 
+def taken_out[T: Try](heals: Sequence[T], kind: str) -> list[T]:
+    """The rules against `kind` a person took out of this agent: none is offered to it again. A
+    dismissal, which took nothing out, is none (`close_tries`)."""
+    return [
+        h
+        for h in heals
+        if kind in h.kinds and h.ended_because == "by_person" and h.rule_key != DISMISSED
+    ]
+
+
 def rules_to_try(
-    kind: str, tries: Sequence[Heal], *, words: Habits | None, in_force: str
+    kind: str,
+    tries: Sequence[Heal],
+    *,
+    words: Habits | None,
+    in_force: str,
+    refused: Sequence[Heal] = (),
 ) -> list[Rule]:
-    """The rules against `kind` not among its `tries` (`counted`), best first: the agent's own
-    words, then the ready ones. One it already carries is no change, so it is left out."""
-    used = {h.rule_key for h in tries}
+    """The rules against `kind` not among its `tries` (`counted`) or `refused` (`taken_out`), best
+    first: the agent's own words, then the ready ones. One it already carries is no change, so it
+    is left out."""
+    used = {h.rule_key for h in (*tries, *refused)}
+    out = {h.rule for h in refused}
     found: list[Rule] = []
     if words is not None:
         rule, kept = words_rule(words)
         if rule:
             found.append(Rule(rule, "words", "words", kept))
     found += [Rule(r, "ready", f"ready:{n}") for n, r in enumerate(ready_rules(kind), 1)]
-    return [r for r in found if r.key not in used and r.text not in in_force]
+    return [r for r in found if r.key not in used and r.text not in in_force and r.text not in out]
 
 
 # --- the watch ---------------------------------------------------------------------------
@@ -283,6 +300,10 @@ _COLUMNS: Final = (
 )
 
 IN_FORCE: Final = ("watching", "fixed")
+#: The key of the row that closes a mistake's tries without taking a rule out.
+DISMISSED: Final = "dismissed"
+#: What a `not_judged` row's proof says when what the calls ran on is gone (`Standing` `waiting`).
+CALLS_GONE: Final[Mapping[str, bool]] = {"calls_gone": True}
 #: The endings that count as a try of the mistake: the rule did not help, or the replay could not
 #: show that any would.
 TRIED: Final = frozenset(
@@ -387,14 +408,15 @@ async def live_block(session: AsyncSession, *, agent_id: UUID) -> str:
 
 
 async def heals_of(session: AsyncSession, agent_id: UUID, *, since: datetime) -> list[Heal]:
-    """The agent's tries made or settled since `since`, and whichever rule is still in force from
-    before it, newest first."""
+    """The agent's tries made or settled since `since`, and from before it whichever rule is still
+    in force or was taken out by a person, newest first."""
     rows = (
         await session.execute(
             text(
                 f"SELECT {_COLUMNS} FROM agent_speech_heals WHERE agent_id = :a "
                 "AND (applied_at >= :since OR settled_at >= :since "
-                "OR state IN ('watching', 'fixed')) ORDER BY applied_at DESC, id DESC"
+                "OR state IN ('watching', 'fixed') OR ended_because = 'by_person') "
+                "ORDER BY applied_at DESC, id DESC"
             ),
             {"a": agent_id, "since": since},
         )
@@ -432,17 +454,24 @@ def counted[T: Try](heals: Sequence[T], kind: str, *, since: datetime | None = N
         if h.engine is not None
         and kind in h.kinds
         and h.ended_because in TRIED
+        and not _calls_gone(h)
         and (since is None or h.last_at > since)
     ]
+
+
+def _calls_gone(heal: Try) -> bool:
+    return bool((heal.proof or {}).get("calls_gone"))
 
 
 #: Where the repair of one mistake of one agent stands:
 #: - `watching`: a proved rule is in, and calls are being counted.
 #: - `held`: enough calls went by without it.
 #: - `unseen`: replayed as it happened, the agent did not do it again; the next calls will say.
+#: - `waiting`: the campaign or line whose calls showed it has ended, so there is nothing to
+#:   replay them on; the next call that shows it begins the repair. Not a try.
 #: - `testing`: the next rule is about to be, or is being, replayed.
 #: - `spent`: the tries are used up, so a person has it.
-Standing = Literal["watching", "held", "unseen", "testing", "spent"]
+Standing = Literal["watching", "held", "unseen", "waiting", "testing", "spent"]
 
 
 def standing(
@@ -469,6 +498,9 @@ def standing(
         if tries[0].ended_because == "not_judged":
             # The same call again would say the same: nothing there can prove a repair.
             return "spent"
+    gone = next((h for h in heals if kind in h.kinds and _calls_gone(h)), None)
+    if gone is not None and last_seen <= gone.last_at:
+        return "waiting"
     return "testing"
 
 
@@ -639,6 +671,42 @@ async def keep(session: AsyncSession, heal: Heal, *, after: Tally) -> bool:
     return bool(getattr(result, "rowcount", 0))
 
 
+@dataclass(frozen=True, slots=True)
+class Published:
+    """Where a rule's way onto the agent's lines stands."""
+
+    #: When its calls begin; None while no call is known to carry it.
+    at: datetime | None
+    #: The publish gave up on this agent: its calls still run on the rules from before.
+    refused: bool = False
+
+
+async def published(session: AsyncSession, heal: Heal) -> Published:
+    """Whether `heal`'s rule reached the agent's lines, read off the live apply that carries it or
+    the newer one that took that one's place. A run gone from the books finished long ago."""
+    if heal.live_apply_run_id is None:
+        return Published(heal.since)
+    row = (
+        await session.execute(
+            text(
+                "WITH RECURSIVE runs AS (SELECT id, superseded_by, finished_at, failures, 1 AS n "
+                "FROM live_apply_runs WHERE id = :r UNION ALL SELECT l.id, l.superseded_by, "
+                "l.finished_at, l.failures, runs.n + 1 FROM live_apply_runs l "
+                "JOIN runs ON l.id = runs.superseded_by WHERE runs.n < 50) "
+                "SELECT finished_at, EXISTS (SELECT 1 FROM jsonb_array_elements(failures) f "
+                "WHERE f->>'agent_id' = :a) FROM runs ORDER BY n DESC LIMIT 1"
+            ),
+            {"r": heal.live_apply_run_id, "a": str(heal.agent_id)},
+        )
+    ).first()
+    if row is None:
+        return Published(heal.since)
+    finished, refused = row
+    if refused:
+        return Published(None, refused=True)
+    return Published(None if finished is None else max(heal.since, finished))
+
+
 async def watch_again(session: AsyncSession, heal: Heal, *, engine: str) -> None:
     """The agent moved to another voice engine: what callers of the old one heard says nothing
     about this one, so the rule's calls are counted from now."""
@@ -662,10 +730,17 @@ async def close_tries(
             "INSERT INTO agent_speech_heals (id, tenant_id, agent_id, kinds, block, habits, state, "
             "ended_because, baseline, engine, source, rule_key, applied_at, settled_at, "
             "created_at, updated_at) VALUES (:id, :t, :a, ARRAY[CAST(:k AS text)], 'dismissed', "
-            "'{}', 'retired', 'by_person', '{}', :engine, 'team', 'dismissed', now(), now(), "
+            "'{}', 'retired', 'by_person', '{}', :engine, 'team', :dismissed, now(), now(), "
             "now(), now())"
         ),
-        {"id": uuid7(), "t": tenant_id, "a": agent_id, "k": kind, "engine": engine},
+        {
+            "id": uuid7(),
+            "t": tenant_id,
+            "a": agent_id,
+            "k": kind,
+            "engine": engine,
+            "dismissed": DISMISSED,
+        },
     )
 
 
@@ -712,6 +787,12 @@ class Try(Protocol):
 
     @property
     def engine(self) -> str | None: ...
+
+    @property
+    def rule_key(self) -> str | None: ...
+
+    @property
+    def proof(self) -> Mapping[str, Any] | None: ...
 
     @property
     def last_at(self) -> datetime: ...
@@ -763,6 +844,7 @@ async def fleet_heals(
 
 __all__ = [
     "BLOCK_LEAD",
+    "CALLS_GONE",
     "HABIT_KINDS",
     "ITEM_MAX_CHARS",
     "LIVE_APPLY_REASON",
@@ -772,6 +854,7 @@ __all__ = [
     "Heal",
     "Phrase",
     "PlatformRule",
+    "Published",
     "Rule",
     "Standing",
     "Swap",
@@ -788,6 +871,7 @@ __all__ = [
     "keep_unproven",
     "live_block",
     "platform_rules",
+    "published",
     "put_in",
     "republish",
     "room_for",
@@ -795,6 +879,7 @@ __all__ = [
     "rules_to_try",
     "standing",
     "take_out",
+    "taken_out",
     "tally",
     "verdict",
     "watch_again",

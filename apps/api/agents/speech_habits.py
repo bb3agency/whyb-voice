@@ -13,6 +13,9 @@ WHAT MAY BE QUOTED, and why each limit is there:
   word on one: it is a word of our own list, not the call's), and never when it holds the
   name on any of those calls' leads or list rows: the rule is the agent's habit, never one
   caller's details, which is what keeps it outside a contact's erasure.
+* A phrase that could state a fact of the business is never kept: a figure, a subject callers ask
+  about (`insights.detection.topics_in`), or a whole sentence that is no question. The rule stays
+  on every reply after the owner has changed the price or the day it quotes.
 * A phrase that speaks of AI or of recording is never kept (`opening_notices.says_ai`,
   `denies_ai`, `says_recorded`): "say this at most once a call" must never reach the
   truthful answers or the notices (hard rule 5).
@@ -40,6 +43,8 @@ from apps.api.agents.call_mistakes import LESSONS, StoredTurn, agent_replies
 from apps.api.agents.mistake_states import live_handles
 from apps.api.agents.script_lint import line_ending
 from apps.api.agents.speech_heal import ITEM_MAX_CHARS, Habits, Phrase, Swap
+from apps.api.insights.detection import topics_in
+from apps.api.kb.figures import figures
 from apps.workers.redaction import MASK, PHONE_MASK
 
 #: Calls a phrase must be said on to count as the agent's habit rather than one call's.
@@ -78,7 +83,13 @@ def _quotable(phrase: str, names: Collection[str]) -> bool:
     return not any(name in folded for name in names)
 
 
-def _name_words(names: Iterable[str]) -> set[str]:
+def _states_a_fact(phrase: str) -> bool:
+    """Whether `phrase` holds a figure or names a subject callers ask about, so it may go out of
+    date in a rule nothing ties to the fact."""
+    return bool(figures(phrase)) or bool(topics_in(phrase))
+
+
+def name_words(names: Iterable[str]) -> set[str]:
     """Each word of a name long enough to be one (a two-letter "Sri" is a title)."""
     return {w.casefold() for name in names for w in name.split() if len(w.strip(_EDGE)) > 2}
 
@@ -127,7 +138,7 @@ def habits_in(calls: Sequence[CallTurns], *, language: str, kinds: Collection[st
     brackets: dict[str, _Seen] = {}
     greetings: dict[str, _Seen] = {}
     words: dict[tuple[str, str], set[int]] = {}
-    names = _name_words(name for call in calls for name in call.names)
+    names = name_words(name for call in calls for name in call.names)
     for n, call in enumerate(calls):
         earlier: list[str] = []
         for reply in agent_replies(call.turns, call.unheard):
@@ -140,7 +151,8 @@ def habits_in(calls: Sequence[CallTurns], *, language: str, kinds: Collection[st
             if "said_again" in kinds or "asked_again" in kinds:
                 repeated = turn_checks.said_again(reply, earlier)
                 for sentence in turn_checks.sentences(reply):
-                    _add(lines, sentence, n, again=sentence == repeated)
+                    if turn_checks.asks_question(sentence):
+                        _add(lines, sentence, n, again=sentence == repeated)
                 earlier += turn_checks.sentences(reply)
             if "formal_words" in kinds:
                 for formal, spoken in turn_checks.formal_swaps(reply, language):
@@ -155,7 +167,10 @@ def habits_in(calls: Sequence[CallTurns], *, language: str, kinds: Collection[st
         found = [
             Phrase(s.shown, s.count)
             for s in seen.values()
-            if s.count >= least and len(s.calls) >= MIN_CALLS and _quotable(s.shown, names)
+            if s.count >= least
+            and len(s.calls) >= MIN_CALLS
+            and _quotable(s.shown, names)
+            and not _states_a_fact(s.shown)
         ]
         return tuple(sorted(found, key=lambda p: (-p.count, p.text)))
 
@@ -187,6 +202,13 @@ def habits_in(calls: Sequence[CallTurns], *, language: str, kinds: Collection[st
 
 # --- reads -------------------------------------------------------------------------------
 
+#: The names on a call's (`c`) lead and list row.
+CALL_NAMES_SQL: Final = (
+    "(SELECT ln.name FROM leads ln WHERE ln.id = c.lead_id), "
+    "(SELECT cc.name FROM campaign_contacts cc WHERE cc.campaign_id = c.campaign_id "
+    "AND cc.phone_e164 = CASE WHEN c.direction = 'outbound' THEN c.to_e164 "
+    "ELSE c.from_e164 END AND cc.name IS NOT NULL LIMIT 1)"
+)
 _HAS_TURNS: Final = "EXISTS (SELECT 1 FROM transcript_turns t WHERE t.call_id = c.id)"
 
 
@@ -199,12 +221,8 @@ async def recent_calls(
     calls = (
         await session.execute(
             text(
-                "SELECT c.id, "
-                "(SELECT ln.name FROM leads ln WHERE ln.id = c.lead_id), "
-                "(SELECT cc.name FROM campaign_contacts cc WHERE cc.campaign_id = c.campaign_id "
-                "AND cc.phone_e164 = CASE WHEN c.direction = 'outbound' THEN c.to_e164 "
-                "ELSE c.from_e164 END AND cc.name IS NOT NULL LIMIT 1) "
-                "FROM calls c WHERE c.agent_id = :a AND c.started_at >= :since "
+                f"SELECT c.id, {CALL_NAMES_SQL} FROM calls c "
+                "WHERE c.agent_id = :a AND c.started_at >= :since "
                 f"AND c.engine_call_id ~ :handles AND {_HAS_TURNS} "
                 "ORDER BY c.started_at DESC, c.id DESC LIMIT :n"
             ),
@@ -276,9 +294,11 @@ async def call_kinds(
 
 
 __all__ = [
+    "CALL_NAMES_SQL",
     "MIN_CALLS",
     "CallTurns",
     "call_kinds",
     "habits_in",
+    "name_words",
     "recent_calls",
 ]

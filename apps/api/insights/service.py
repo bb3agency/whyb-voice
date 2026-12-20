@@ -86,6 +86,15 @@ async def record_call_gaps(
         await _replace_call_gaps(
             session, tenant_id=tenant_id, agent_id=agent_id, call_id=call_id, gaps=gaps
         )
+        # A question the agent guessed at is not among what is detected here, so a re-drive has
+        # just removed it. Freeing its key lets the next step of `workers/speech_heal` file it.
+        await session.execute(
+            text(
+                "UPDATE outbox_messages SET dedupe_key = dedupe_key || ':' || id::text "
+                "WHERE dedupe_key = :key"
+            ),
+            {"key": _asked_key(call_id)},
+        )
         if gaps:
             await enqueue_outbox(
                 session,
@@ -254,6 +263,21 @@ async def ask_what_was_guessed(*, tenant_id: UUID, agent_id: UUID, call_id: UUID
     )
 
 
+def _asked_key(call_id: UUID) -> str:
+    """The one message that says this call's guessed question was filed."""
+    return f"unbacked-answer:{call_id}"
+
+
+async def calls_asked_about(session: AsyncSession, call_ids: Collection[UUID]) -> set[UUID]:
+    """Of these calls, the ones whose guessed question was filed already."""
+    keys = {_asked_key(call_id): call_id for call_id in call_ids}
+    rows = await session.execute(
+        text("SELECT dedupe_key FROM outbox_messages WHERE dedupe_key = ANY(:keys)"),
+        {"keys": list(keys)},
+    )
+    return {keys[str(key)] for key in rows.scalars()}
+
+
 async def _add_call_gap(
     *,
     tenant_id: UUID,
@@ -284,7 +308,7 @@ async def _add_call_gap(
                 "agent_id": str(agent_id),
                 "call_id": str(call_id),
             },
-            dedupe_key=f"unbacked-answer:{call_id}",
+            dedupe_key=_asked_key(call_id),
         )
         if queued is None:
             return False
@@ -739,6 +763,7 @@ __all__ = [
     "Raised",
     "ask_what_was_guessed",
     "call_gaps",
+    "calls_asked_about",
     "list_gaps",
     "record_call_gaps",
     "rename_call_topics",

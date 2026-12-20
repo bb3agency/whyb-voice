@@ -17,12 +17,16 @@ RETIRE   A block from before D-1156, written against several mistakes at once an
 WATCH    Each rule in force is judged by itself on the calls after it went in
          (`speech_heal.verdict`). One waiting for calls holds up nothing else. A rule whose mistake
          came back comes out at once; where the agent's other mistakes rose, the newest rule does.
+         One whose publish has not reached the agent's lines is not judged; one whose publish gave
+         up is published again.
 QUESTION Where the agent said what its facts do not hold because a caller asked, the question is
          put on the owner's unanswered questions.
 REPAIR   Each mistake still heard, with no rule in force, no script repair under way and tries
          left (`speech_heal.standing`) is replayed (`workers/repair_replay`): the present rules
          first, then one rule after another until one clearly wins, which goes in, or the tries are
-         spent, and a person has it (`workers/call_mistake_watch`).
+         spent, and a person has it (`workers/call_mistake_watch`). Nothing is paid for where the
+         agent's rules are full and all still being watched, or where the line or campaign whose
+         calls showed it has ended: the next call that shows it begins the repair.
 
 Every write is a CAS or behind the one-rule-per-mistake index, so a redelivery finds nothing to do.
 Ids, kinds and counts are logged and ledgered, never a phrase (hard rule 6), and a step that
@@ -37,8 +41,8 @@ from __future__ import annotations
 import secrets
 import time
 from collections import Counter
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
@@ -56,12 +60,12 @@ from apps.api.agents.call_mistakes import LESSONS, WINDOW_DAYS
 from apps.api.agents.mistake_states import Sighting, agent_calls, live_handles
 from apps.api.agents.models import SpeechHealEnding
 from apps.api.agents.own_stack_chat import chat_engine
-from apps.api.agents.repair_map import REPAIRS
+from apps.api.agents.repair_map import REPAIRS, RULE_MAX_CHARS
 from apps.api.agents.speech_heal import IN_FORCE, PLAYBOOK, Heal, PlatformRule, Rule, Tally
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.queue import WORKER_JOB_TIMEOUT_S, WORKER_MAX_TRIES, job_try
 from apps.api.core.redis import get_redis, release_lease
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
@@ -71,7 +75,7 @@ from apps.api.healer.playbooks import in_shadow, may_run
 from apps.api.insights import service as gap_service
 from apps.api.reliability.service import enqueue_outbox_once
 from apps.workers import repair_replay
-from apps.workers.repair_replay import Bench, CannotReplayError, Purse
+from apps.workers.repair_replay import Bench, CallsGoneError, CannotReplayError, Purse
 
 log = get_logger(__name__)
 
@@ -80,9 +84,11 @@ AGENT_JOB: Final = "heal_agent_speech"
 AGENTS_PER_TICK: Final = 200
 #: How long before the next try after a database error.
 RETRY_AFTER_S: Final = 60
-#: A new mistake is not begun once a step has run this long, well inside arq's job timeout: the
-#: next hour goes on from there.
-BEGIN_WITHIN_S: Final = 120
+#: How long one agent's step may take: inside arq's job timeout, which would kill a try half made
+#: and have the next hour pay for it again.
+STEP_S: Final = WORKER_JOB_TIMEOUT_S - 30
+#: Questions for the owner looked into in one step, newest calls first; the next hour goes on.
+QUESTIONS_PER_STEP: Final = 200
 #: How long one agent's step may hold the agent: past arq's job timeout, so a killed one frees it.
 ALONE_S: Final = 360
 ABANDONED: Final = "speech_habit_sweep_abandoned"
@@ -153,6 +159,24 @@ async def heal_speech_habits(ctx: dict[str, Any]) -> str:
 
 
 # --- one agent -----------------------------------------------------------------------------
+
+
+class _Clock:
+    """The time one agent's step has left. Work is begun only where the longest of its kind so far
+    would still fit, so a slow model ends a step early instead of having it killed."""
+
+    def __init__(self) -> None:
+        self._began = time.monotonic()
+        self._longest: dict[str, float] = {}
+
+    def fits(self, work: str) -> bool:
+        return time.monotonic() - self._began + self._longest.get(work, 0.0) <= STEP_S
+
+    @contextmanager
+    def timing(self, work: str) -> Iterator[None]:
+        began = time.monotonic()
+        yield
+        self._longest[work] = max(self._longest.get(work, 0.0), time.monotonic() - began)
 
 
 @dataclass(slots=True)
@@ -280,17 +304,17 @@ async def _retire(agent: _Agent) -> int:
 # --- watch -----------------------------------------------------------------------------------
 
 
-async def _published_at(session: AsyncSession, heal: Heal) -> datetime:
-    """When the rule's calls begin: once it reached the agent's lines, not when it was written."""
-    finished = None
-    if heal.live_apply_run_id is not None:
-        finished = (
-            await session.execute(
-                text("SELECT finished_at FROM live_apply_runs WHERE id = :r"),
-                {"r": heal.live_apply_run_id},
-            )
-        ).scalar_one_or_none()
-    return max(heal.since, finished) if finished is not None else heal.since
+async def _calls_since(session: AsyncSession, agent: _Agent, heal: Heal) -> datetime | None:
+    """When the calls that judge the rule begin: once it reached the agent's lines, not when it was
+    written. None while it has not; a publish that gave up is asked for again."""
+    if heal.state == "fixed":
+        return heal.last_at
+    published = await speech_heal.published(session, heal)
+    if published.refused and not in_shadow(PLAYBOOK):
+        await speech_heal.republish(
+            session, tenant_id=agent.tenant_id, agent_id=agent.id, heal_id=heal.id
+        )
+    return published.at
 
 
 async def _judge(
@@ -299,7 +323,9 @@ async def _judge(
     settings = get_settings()
     (kind,) = heal.kinds
     async with tenant_session(agent.tenant_id) as session:
-        start = heal.last_at if heal.state == "fixed" else await _published_at(session, heal)
+        start = await _calls_since(session, agent, heal)
+        if start is None:
+            return None, Tally()
         calls = await speech_habits.call_kinds(
             session,
             agent.id,
@@ -369,18 +395,33 @@ async def _watch(agent: _Agent) -> Counter[str]:
 
 async def _ask_owner(agent: _Agent) -> int:
     """Put on the owner's unanswered questions what a caller asked and the agent answered from
-    nowhere. One per call, once: a call that has the question already is left alone."""
+    nowhere. One per call, once: a call that has the question already is left alone. Every call
+    is looked into, because each is another caller's question."""
+    if in_shadow(PLAYBOOK):
+        return 0
+    guessed = [
+        seen
+        for kind, repair in REPAIRS.items()
+        if "owner" in repair.places
+        for seen in agent.seen.get(kind, [])
+    ]
+    if not guessed:
+        return 0
+    async with tenant_session(agent.tenant_id) as session:
+        done = await gap_service.calls_asked_about(session, {seen.call_id for seen in guessed})
     asked = 0
-    for kind, repair in REPAIRS.items():
-        if "owner" not in repair.places:
-            continue
-        for seen in agent.seen.get(kind, [])[-get_settings().speech_heal_replay_moments :]:
-            asked += await gap_service.ask_what_was_guessed(
-                tenant_id=agent.tenant_id,
-                agent_id=agent.id,
-                call_id=seen.call_id,
-                at=seen.turn_idx,
-            )
+    left = sorted(
+        (seen for seen in guessed if seen.call_id not in done),
+        key=lambda seen: seen.started_at,
+        reverse=True,
+    )
+    for seen in left[:QUESTIONS_PER_STEP]:
+        asked += await gap_service.ask_what_was_guessed(
+            tenant_id=agent.tenant_id,
+            agent_id=agent.id,
+            call_id=seen.call_id,
+            at=seen.turn_idx,
+        )
     return asked
 
 
@@ -446,8 +487,8 @@ async def _keep(
     )
 
 
-async def _next_rule(agent: _Agent, bench: Bench, kind: str) -> Rule | None:
-    """The next rule to replay: the agent's own words, a ready one, then one the model writes."""
+async def _ready_rule(agent: _Agent, kind: str) -> Rule | None:
+    """The next rule to replay that no model has to write: the agent's own words, or a ready one."""
     settings = get_settings()
     words = None
     if kind in speech_heal.HABIT_KINDS:
@@ -456,12 +497,41 @@ async def _next_rule(agent: _Agent, bench: Bench, kind: str) -> Rule | None:
                 session, agent.id, since=agent.since, limit=settings.speech_heal_calls_read
             )
         words = speech_habits.habits_in(calls, language=agent.language, kinds={kind})
+    ready = speech_heal.rules_to_try(
+        kind,
+        agent.tries(kind),
+        words=words,
+        in_force=agent.present,
+        refused=speech_heal.taken_out(agent.heals, kind),
+    )
+    return ready[0] if ready else None
+
+
+async def _next_rule(agent: _Agent, bench: Bench, kind: str) -> Rule | None:
+    """The next rule to replay: `_ready_rule`, then one the model writes."""
+    ready = await _ready_rule(agent, kind)
+    if ready is not None:
+        return ready
     tries = agent.tries(kind)
-    ready = speech_heal.rules_to_try(kind, tries, words=words, in_force=bench.present)
-    if ready:
-        return ready[0]
-    written = await repair_replay.write_rule(bench.purse, bench.wrong[0], kind, tries)
+    written = await repair_replay.write_rule(
+        bench.purse, bench.wrong[0], kind, tries, speech_heal.taken_out(agent.heals, kind)
+    )
     return None if written is None else Rule(written, "written", f"written:{len(tries) + 1}")
+
+
+async def _has_room(agent: _Agent, kind: str) -> bool:
+    """Whether the next rule could go in if it won. Asked before anything is paid for: with every
+    rule still being watched the answer is the same each hour, until their calls decide. One the
+    model has yet to write is taken at its longest."""
+    ready = await _ready_rule(agent, kind)
+    rule = ready.text if ready is not None else "x" * RULE_MAX_CHARS
+    try:
+        speech_heal.room_for(
+            rule, agent.heals, agent.shared, get_settings().speech_heal_block_max_chars
+        )
+    except ValueError:
+        return False
+    return True
 
 
 async def _put_in(
@@ -494,7 +564,7 @@ async def _put_in(
 
 async def _open_bench(agent: _Agent, kind: str, purse: Purse) -> Bench:
     settings = get_settings()
-    chat = chat_engine()
+    chat = chat_engine(searches_paid_by=purse.pay_search)
     if chat is None:
         raise CannotReplayError("no_engine")
     wrong, right = await repair_replay.load_moments(
@@ -514,12 +584,19 @@ async def _open_bench(agent: _Agent, kind: str, purse: Purse) -> Bench:
     return bench
 
 
-async def _repair(agent: _Agent, kind: str, purse: Purse) -> str:
+async def _repair(agent: _Agent, kind: str, purse: Purse, clock: _Clock) -> str:
     """Replay one mistake and put in the first rule that clearly wins. Returns what came of it."""
     settings = get_settings()
     shadow = in_shadow(PLAYBOOK)
+    if not await _has_room(agent, kind):
+        return "no_room"
     paid = purse.spent
-    bench = await _open_bench(agent, kind, purse)
+    try:
+        bench = await _open_bench(agent, kind, purse)
+    except CallsGoneError:
+        if not shadow:
+            await _keep(agent, kind, _NO_RULE, "not_judged", dict(speech_heal.CALLS_GONE))
+        return "calls_gone"
     if not bench.wrong:
         if not shadow:
             await _keep(agent, kind, _NO_RULE, "not_judged", None)
@@ -530,6 +607,8 @@ async def _repair(agent: _Agent, kind: str, purse: Purse) -> str:
             await _keep(agent, kind, _NO_RULE, "not_reproduced", proof)
         return "not_reproduced"
     while len(agent.tries(kind)) < settings.speech_heal_max_tries:
+        if not clock.fits("try"):
+            return "next_hour"
         rule = await _next_rule(agent, bench, kind)
         if rule is None:
             if shadow:
@@ -548,7 +627,8 @@ async def _repair(agent: _Agent, kind: str, purse: Purse) -> str:
             return "no_room"
         out = {h.id for h in making_room}
         kept = [h.rule for h in speech_heal.rules_in_force(agent.heals) if h.id not in out]
-        shown = await bench.try_rules(speech_heal.compose([*agent.shared, *kept, rule.text]))
+        with clock.timing("try"):
+            shown = await bench.try_rules(speech_heal.compose([*agent.shared, *kept, rule.text]))
         proof = {**shown.as_json(), "cost_inr": str(purse.spent - paid)}
         paid = purse.spent
         detail = (
@@ -573,7 +653,10 @@ async def _repair(agent: _Agent, kind: str, purse: Purse) -> str:
 async def show_repair(agent: _Agent, kind: str, purse: Purse) -> str:
     """Replay one mistake on the agent's present rules and on the next one against it, changing
     nothing (`scripts/replay_repairs`). In numbers and codes, never a word of a call."""
-    bench = await _open_bench(agent, kind, purse)
+    try:
+        bench = await _open_bench(agent, kind, purse)
+    except CallsGoneError:
+        return "its campaign or line has ended, so there is nothing to replay it on"
     if not bench.wrong:
         return "nothing to judge it by on its calls"
     proved = await bench.measure_present()
@@ -626,18 +709,20 @@ async def _repairs(agent: _Agent, purse: Purse) -> Counter[str]:
     if not allowed:
         done["pip_off"] = len(due)
         return done
-    began = time.monotonic()
+    clock = _Clock()
     for kind in due:
-        if time.monotonic() - began > BEGIN_WITHIN_S:
+        if not clock.fits("mistake"):
             done["next_hour"] += 1
             continue
         try:
-            done[await _repair(agent, kind, purse)] += 1
+            with clock.timing("mistake"):
+                done[await _repair(agent, kind, purse, clock)] += 1
         except CannotReplayError as stopped:
-            # Each of these stops every mistake of the agent alike: money, the model, the engine,
-            # or a publish on its way.
             done[stopped.reason] += 1
-            break
+            # Money, the model or the engine stop every mistake of the agent alike. What could not
+            # be read, or still holds other rules, is only what this mistake's calls ran on.
+            if stopped.reason not in ("agent_unread", "not_published_yet"):
+                break
     return done
 
 
@@ -672,6 +757,8 @@ _LEFT_ALONE: Final[dict[str, str]] = {
     "model_not_priced": "nobody attested what the agent's model costs",
     "not_measured": "the model did not say what its answers cost",
     "not_published_yet": "its last rules are still being put on its lines",
+    "agent_unread": "what the calls ran on could not be read from the engine",
+    "calls_gone": "the campaign or line whose calls showed it has ended; the next call decides",
     "no_call_rules": "the engine holds no call rules of ours for it",
     "no_room": "its rules are full and all are being watched",
 }

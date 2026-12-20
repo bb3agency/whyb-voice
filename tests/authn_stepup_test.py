@@ -556,9 +556,10 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # answers with (`ops/webhook_routes.connect_resend`): a credential change, as `set_secret`.
     # ONE MORE sends every client's new calls to the call loop's other place
     # (`ops/loop_place_routes._ready_to_move`, `move_confirmation`, bound to the place).
-    # TWO MORE put a repair of a call mistake into agents' call rules, or take one out of every
-    # client's agents (D-1156, `agents/call_mistake_routes.py`), each bound to the mistake.
-    assert sites == 100, f"found {sites} step-up call sites, expected 100; the census went stale"
+    # THREE MORE put a repair of a call mistake into agents' call rules, or take one out of every
+    # client's agents (D-1156, `agents/call_mistake_routes.py`), each bound to the mistake, or out
+    # of one agent, bound to the rule.
+    assert sites == 101, f"found {sites} step-up call sites, expected 101; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.

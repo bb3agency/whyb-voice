@@ -1,15 +1,20 @@
 "use client";
 
+import { useState } from "react";
+
+import { useActionFeedback } from "@/components/arc/feedback";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { AgentMark } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { StatusPill } from "@/components/console/statusPill";
-import { ProblemNotice, Skeleton, formatISTDate, type NoticeTone } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatISTDate, type NoticeTone } from "@/components/ui";
 import {
   FLEET_FIXES_LIMIT,
   replayLine,
   speechHealState,
   speechHealStory,
   useFleetSpeechHeals,
+  useTakeBackAgentRule,
   type FleetSpeechHeal,
 } from "@/lib/api/callMistakes";
 
@@ -22,6 +27,41 @@ const TONES: Record<FleetSpeechHeal["state"], NoticeTone> = {
   unproven: "neutral",
   retired: "neutral",
 };
+
+/** Takes a rule out of the one agent that carries it. */
+function TakeOut({ rule }: { rule: FleetSpeechHeal }) {
+  const [confirming, setConfirming] = useState(false);
+  const takeBack = useTakeBackAgentRule();
+  const feedback = useActionFeedback(takeBack, { errorDisplay: "inline", successToast: "The rule is coming out" });
+  const agent = rule.agent_name || "this agent";
+  const label = rule.labels.join("; ");
+  return (
+    <>
+      <button
+        type="button"
+        className={`${SECONDARY_BUTTON_SM} mt-1.5`}
+        aria-label={`Take it out of ${agent}: ${label}`}
+        onClick={() => setConfirming(true)}
+      >
+        Take it out
+      </button>
+      {confirming ? (
+        <ConfirmDialog
+          title={`Take this rule out of ${agent}: ${label}`}
+          confirmLabel="Take it out"
+          pendingLabel="Taking it out…"
+          pending={takeBack.isPending}
+          status={feedback.status}
+          error={takeBack.error}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => feedback.run(rule.id)}
+        >
+          <p>The agent is published again now without it. This rule is not tried on it again.</p>
+        </ConfirmDialog>
+      ) : null}
+    </>
+  );
+}
 
 /**
  * Every rule the healer tried against an agent's mistakes (D-1156, playbook `speech_habit_fix`):
@@ -68,6 +108,7 @@ export function SpeechFixes() {
           <span className="block text-meta text-ink-muted sm:w-64">
             {speechHealStory(row)} {replayLine(row) ? `${replayLine(row)}.` : null}
           </span>
+          {row.source && (row.state === "watching" || row.state === "fixed") ? <TakeOut rule={row} /> : null}
         </span>
       ),
     },
