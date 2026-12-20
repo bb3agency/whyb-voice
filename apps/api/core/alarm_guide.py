@@ -113,10 +113,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A company every call needs has not answered us for a day",
         "Every client, if it is down for calls too.",
     ),
-    "service_webhook_rejected": _s(
-        "A message about one of our accounts could not prove who sent it",
-        "No client. Its secret here and at the sender are probably not the same.",
-    ),
     "service_ran_out": _s(
         "A company we pay has run out of our credit, or refuses our key",
         "If calls need it, every client: no call is placed, and callers get the business's own "

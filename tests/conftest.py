@@ -761,8 +761,15 @@ def _own_dial_pace(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _asks_no_service(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A dial asks no company for a word first. `tests/service_hold_test.py` turns it on."""
+    """A dial asks no company for a word first (`tests/service_hold_test.py` turns it on), and a
+    company that refused us in one test refuses no call in another: that is held in Redis for every
+    process, as `_own_dial_pace`'s schedule is."""
+    from apps.api.reliability import service_refusals
+
     monkeypatch.setattr(get_settings(), "service_ask_every_minutes", 0)
+    mine = uuid.uuid4().hex
+    for name in ("REFUSING_KEY", "ANSWERED_KEY", "SILENT_KEY", "DOUBTED_KEY"):
+        monkeypatch.setattr(service_refusals, name, f"{getattr(service_refusals, name)}:t{mine}")
 
 
 #: Credentials a library will silently find on the machine — botocore searches the

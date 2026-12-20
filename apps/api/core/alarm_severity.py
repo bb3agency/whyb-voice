@@ -562,6 +562,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "service_not_answering": "page",
     # A message that did not prove its sender: the balances are read on schedule all the same.
     "service_webhook_rejected": "attention",
+    "service_webhook_not_configured": "attention",
+    "service_hook_deferred": "attention",
     "carrier_balance_low": "attention",
     "carrier_balance_critical": "page",
     "carrier_balance_unread": "attention",
