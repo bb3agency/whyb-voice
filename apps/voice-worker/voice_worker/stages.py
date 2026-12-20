@@ -14,6 +14,7 @@ from the sound really played.
 from __future__ import annotations
 
 import asyncio
+from difflib import SequenceMatcher
 from typing import Final
 
 import numpy as np
@@ -50,7 +51,7 @@ from voice_worker.ledger import CallLedger
 from voice_worker.manners import Conductor
 from voice_worker.providers import told
 from voice_worker.recorder import Recorder
-from voice_worker.turn_taking import CallerWords
+from voice_worker.turn_taking import CallerWords, plain_words
 
 #: A short answer spoken over the agent's last words is answered if it came this late in them.
 #: "Yes" said as a question ends is the answer to it; the same word earlier was listening.
@@ -67,8 +68,31 @@ _LOUD: Final = 1000
 _BETWEEN_WORDS_MS: Final = 300
 #: So many words begun at pick-up and still coming are an explanation and not a hello. ESTIMATE.
 _EXPLAINS_WORDS: Final = 6
+#: How many words more or fewer the recogniser may make of the same speech. ESTIMATE.
+_SPLIT_OTHERWISE: Final = 3
 #: Milliseconds a turn's words may take to be written into the conversation once it is over.
 _WRITTEN_STEPS: Final = 200
+
+
+def answered_words(words: list[str], answered: str) -> int:
+    """How many of `words` say what `answered` does. The recogniser may write its last words apart
+    or together where it did not before ("twentyfive"), so counting them would answer a word twice
+    or lose one."""
+    count = len(answered.split())
+    if not count or words[:count] == answered.split():
+        return min(count, len(words))
+    said = "".join(plain_words(answered))
+    near = range(max(0, count - _SPLIT_OTHERWISE), min(len(words), count + _SPLIT_OTHERWISE) + 1)
+    return max(
+        near,
+        key=lambda upto: (
+            SequenceMatcher(
+                None, said, "".join(plain_words(" ".join(words[:upto]))), autojunk=False
+            ).ratio(),
+            upto,
+        ),
+        default=len(words),
+    )
 
 
 class Ear(FrameProcessor):
@@ -138,8 +162,8 @@ class Ear(FrameProcessor):
         #: before or after.
         self._agent_on = False
         self._agent_stopped_ms = 0
-        #: How many of them were answered already, because a noise went on after them.
-        self._answered = 0
+        #: Those of them that were answered already, because a noise went on after them.
+        self._answered = ""
         #: The caller's last sound, on the call's clock: Sarvam says so only after the quiet
         #: that ends a turn, so that quiet is taken off.
         self.stopped_ms = 0
@@ -177,7 +201,7 @@ class Ear(FrameProcessor):
             self._from_pick_up = self._conductor.began_before_opening(
                 self._began_ago_s() if ago_s is None else ago_s
             )
-            self._partial, self._let_by, self._answered = "", False, 0
+            self._partial, self._let_by, self._answered = "", False, ""
             self._asked, self._loudest = "", 0
             self._began_at = self._ledger.now_ms()
             self._ledger.caller_started()
@@ -233,7 +257,8 @@ class Ear(FrameProcessor):
 
     def _new(self, text: str) -> str:
         """`text` without the words answered already."""
-        return " ".join(text.split()[self._answered :])
+        words = text.split()
+        return " ".join(words[answered_words(words, self._answered) :])
 
     def _only_listening(self, text: str) -> bool:
         """Said over the agent or while its answer is on its way, and no reason for another."""
@@ -357,7 +382,7 @@ class Ear(FrameProcessor):
         text, let_by = self._partial, self._let_by
         logger.info("caller_taken_as_finished")
         self.stopped_ms = self._partial_at
-        self._answered += len(text.split())
+        self._answered = f"{self._answered} {text}".strip()
         self._partial, self._let_by = "", False
         self._conductor.caller_stopped()
         if let_by or self._start_told:
@@ -372,7 +397,7 @@ class Ear(FrameProcessor):
 
     async def _said(self, frame: TranscriptionFrame) -> None:
         text = self._new(frame.text)
-        self._answered = 0
+        self._answered = ""
         if not text:
             return
         if self._is_echo(text):
@@ -571,4 +596,4 @@ class Mouth(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
-__all__ = ["Ear", "Mouth", "Turns"]
+__all__ = ["Ear", "Mouth", "Turns", "answered_words"]

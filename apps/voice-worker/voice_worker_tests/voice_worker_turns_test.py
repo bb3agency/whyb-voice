@@ -11,6 +11,7 @@ import pytest
 from voice_worker.ambience import Ambience, office
 from voice_worker.letters import in_the_letters_of, language_of
 from voice_worker.providers import _without_lead_in
+from voice_worker.stages import answered_words
 from voice_worker.turn_taking import CallerWords
 from whyb_shared.said_aloud import said_aloud
 from whyb_shared.voice_session import TurnTaking
@@ -398,6 +399,41 @@ async def test_a_noise_that_goes_on_does_not_hold_the_answer_back(stand: Stand) 
     await phone.hang_up()
     report = await report_of(call)
     assert said_by(report, "caller") == ["are you open"], "once, though the final words came later"
+    assert len(call.asked) == 1
+
+
+@pytest.mark.parametrize(
+    ("partial", "final", "left"),
+    [
+        ("are you open", "Are you open?", ""),
+        ("book twentyfive", "book twenty five", ""),
+        ("book twenty five", "book twentyfive please", "please"),
+        ("ఇరవై ఐదు కావాలి", "ఇరవైఐదు కావాలి", ""),
+        ("are you open", "are you open on Sunday", "on Sunday"),
+        ("are you open today", "are you", ""),
+        ("", "are you open", "are you open"),
+    ],
+)
+def test_what_was_answered_is_told_from_what_came_after_it(
+    partial: str, final: str, left: str
+) -> None:
+    words = final.split()
+    assert " ".join(words[answered_words(words, partial) :]) == left
+
+
+async def test_words_written_otherwise_in_the_end_are_not_answered_twice(stand: Stand) -> None:
+    key, call = stand.call(
+        "Kept.", words=("keep twenty five",), turn_taking={**WORDS, "noise_wait_ms": 700}
+    )
+    call.noisy, call.partial_words = True, "keep twentyfive"
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.5)
+    await phone.until_agent_stops()
+    call.noisy = False
+    await asyncio.sleep(1.5)
+    report = await _over(call, phone)
+    assert said_by(report, "caller") == ["keep twentyfive"]
     assert len(call.asked) == 1
 
 
