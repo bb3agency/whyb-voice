@@ -178,11 +178,11 @@ def _starter(job: str) -> CallScript:
 #: (read last) add the two-sentence cap, no brackets, no repeated sentence or answered
 #: question, and the call-back rule asks once and books a day alone at the tool's offered
 #: time. Each was broken on that call with the HOW TO SPEAK version in the prompt.
-#: D-1166 (founder's test call of 20 Dec 2026) CUT both to the measured sizes (7,842/7,056):
+#: D-1166 (founder's test call of 20 Dec 2026) CUT both to the measured sizes (7,850/7,064):
 #: HOW THE CALL GOES came, and what sent the agent on to its next step went, with what the call
 #: loop stops by itself (a repeated sentence or question, brackets, a doubled polite word).
-PER_CALL_MAX = 7_842
-PER_CALL_ONE_LANGUAGE_MAX = 7_056
+PER_CALL_MAX = 7_850
+PER_CALL_ONE_LANGUAGE_MAX = 7_064
 
 
 def _platform_only(languages_extra: list[str]) -> AgentConfig:

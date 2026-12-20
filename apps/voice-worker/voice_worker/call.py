@@ -337,6 +337,7 @@ class Call:
             on_speech=conductor.reply_speaks,
             on_end=conductor.reply_ended,
             on_listening=conductor.keeps_listening,
+            not_understood=conductor.not_understood,
             closing=lambda: conductor.closing,
             refuse_to_hang_up=conductor.refuse_to_hang_up,
         )

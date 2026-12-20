@@ -232,7 +232,7 @@ class Ear(FrameProcessor):
         now = self._ledger.now_ms()
         if now - self._loud_to_ms > _BETWEEN_WORDS_MS:
             self._loud_from_ms = now
-        self._loud_to_ms = now
+        self._loud_to_ms = self._ledger.loud_at_ms = now
         if self._ledger.hearing_from_ms is None:
             self._waiting_from_ms = self._loud_from_ms
 
@@ -562,7 +562,8 @@ class Turns(FrameProcessor):
         turn does not read it."""
         self._note = None
         with never_costs_a_reply("note"):
-            self._note = self._watch.note(self._ledger.conversation(asked.messages))
+            spoken = self._ledger.conversation(asked.messages)
+            self._note = self._watch.note(spoken, self._ledger.language)
         if self._note is None:
             return asked
         return LLMContext([*asked.messages, told(self._note.text)], asked.tools, asked.tool_choice)

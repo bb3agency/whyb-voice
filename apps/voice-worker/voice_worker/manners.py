@@ -28,11 +28,13 @@ from pipecat.frames.frames import (
     TTSStartedFrame,
     TTSStoppedFrame,
 )
+from whyb_shared.call_moments import Ask, ask_for
 from whyb_shared.opening_notices import says_recorded
 from whyb_shared.voice_session import EndReason, ReportedTurn, VoiceSession
 
 from voice_worker.ledger import CallLedger, Kind
 from voice_worker.letters import in_the_letters_of, language_of
+from voice_worker.line_state import UNKNOWN, LineState
 from voice_worker.lines import LineKey, line_for
 from voice_worker.opening import made_ahead
 from voice_worker.providers import LastWords, Line
@@ -145,6 +147,7 @@ class Conductor:
         leaving: Callable[[], Coroutine[Any, Any, None]],
         doing_something: Callable[[], bool] = lambda: False,
         on_hold: Callable[[], bool] = lambda: False,
+        line_state: Callable[[], LineState] = lambda: UNKNOWN,
         now: Callable[[], float] = time.monotonic,
     ) -> None:
         self._session = session
@@ -158,6 +161,7 @@ class Conductor:
         self._doing_something = doing_something
         #: The caller asked for a minute, so the quiet is theirs to end.
         self._on_hold = on_hold
+        self._line_state = line_state
         self._leaving: asyncio.Task[None] | None = None
         self._now = now
         self._voice: _Queue | None = None
@@ -1069,21 +1073,36 @@ class Conductor:
             or self._checked
             or self._nudges
             or self._listens
+            or self._caller_speaking
             or now - self._last_sound < manners.reask_after_ms / 1000
+            or self._ledger.quiet_ms() < manners.reask_after_ms
             or not _asks(self._ledger.last_line())
             or self._doing_something()
         ):
             return False
         self._checked = True
-        await self._nudge(doing_something=False)
+        await self._nudge(doing_something=False, line=self._ask("you_there"))
         return True
 
-    async def _nudge(self, *, doing_something: bool) -> None:
+    def _ask(self, ask: Ask) -> str:
+        return ask_for(ask, self._ledger.language or self._session.speaking.language)
+
+    def not_understood(self) -> str:
+        """What to say for words meant for the agent that it did not understand. Their sound is
+        blamed only when it was measured to be at fault by the time they had finished."""
+        state = self._line_state() if self._manners.say_line_quality else UNKNOWN
+        at_fault: dict[str, Ask] = {"breaking": "you_break", "quiet": "louder_please"}
+        blame = at_fault.get(state.kind)
+        if blame is not None and state.since_ms <= self._ledger.last_heard_ms():
+            return self._ask(blame) or self._ask("say_again")
+        return self._ask("say_again")
+
+    async def _nudge(self, *, doing_something: bool, line: str = "") -> None:
         self._nudges += 1
         self._nudging = True
         manners = self._manners
         plain = "" if doing_something else manners.plain_nudge_phrase
-        await self.say(plain or manners.nudge_phrase)
+        await self.say(line or plain or manners.nudge_phrase)
 
     async def _tick_unanswered(self, now: float, after_s: int) -> None:
         """Nobody has answered the opening. The client's patience is for a caller who is busy with

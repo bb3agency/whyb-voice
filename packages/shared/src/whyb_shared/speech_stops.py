@@ -30,7 +30,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from whyb_shared import turn_checks as checks
 from whyb_shared.asked_questions import MOST_ASKED, answers_one_of, may_ask, times_asked
-from whyb_shared.call_moments import LINE_CHECKS, Moment, line_for, moment_of
+from whyb_shared.call_moments import (
+    LINE_CHECKS,
+    Moment,
+    ask_for,
+    is_confused,
+    line_for,
+    moment_of,
+)
 from whyb_shared.opening_notices import says_ai, says_recorded
 from whyb_shared.spoken_guard import opens_with_greeting, without_greeting
 from whyb_shared.spoken_marks import BRACKETED
@@ -161,11 +168,13 @@ class Spoken:
 @dataclass(frozen=True, slots=True)
 class Note:
     """One line for the model about this turn, and the kinds it is meant to prevent.
-    `may_listen`: it was told that it may say nothing (`LISTEN_MARK`)."""
+    `may_listen`: it was told that it may say nothing (`LISTEN_MARK`). `may_say_again`: and that the
+    call asks for what it did not understand when it writes `SAY_AGAIN_MARK`."""
 
     text: str
     kinds: tuple[str, ...]
     may_listen: bool = False
+    may_say_again: bool = False
 
 
 #: A note is read on every model request it is sent with; ESTIMATE four English characters a token,
@@ -188,16 +197,28 @@ _CLOSING_WORDS: Final = 4
 #: the model again once the turn is over (`services/llm_service.py`, "speculative inference wants a
 #: tool call"). Shaped like an internal name, which the loop never lets a voice say.
 LISTEN_MARK: Final = "keep_listening"
-#: Told only on a turn on which silence can be right, so it cannot be a way out of a question.
+#: In place of a reply to words that were for it and that it did not understand, where the founder
+#: has written how to ask.
+SAY_AGAIN_MARK: Final = "say_it_again"
+#: Told only on a turn on which silence can be right, so it cannot be a way out of a question. The
+#: two kinds of words are kept apart: not for the agent is silence, for it and unclear is asking.
 _MAY_LISTEN: Final = (
     "Only if their words were plainly for somebody beside them, or are scraps that mean nothing "
-    f"here, write just {LISTEN_MARK} and nothing is said. Meant for you but unclear? Ask once what "
-    "they meant. Any doubt, or a worry or complaint: answer."
+    f"here, write just {LISTEN_MARK} and nothing is said.",
+    "Any doubt, or a worry or complaint: answer.",
 )
+_UNCLEAR: Final[Mapping[str, str]] = {
+    "line": f"Meant for you but not understood? Write just {SAY_AGAIN_MARK}.",
+    "words": "Meant for you but not understood? Ask once, never blaming the line.",
+    "still": "Still not understood? Ask for the one part you missed, or offer another way, not the "
+    "same words again and never blaming the line.",
+}
 #: What the model is told at a moment about the call itself, where it is the one that answers.
 _AT_MOMENT: Final[Mapping[str, str]] = {
     "check": "They only want to know that you can hear them: say that you can, in a few words, and "
     "wait for them. Ask nothing.",
+    "hear_us": "They check the line again though you answered: ask once if they can hear you, then "
+    "wait. Ask nothing else.",
     "hold": "They asked you to wait: agree in two or three words and say no more. Ask nothing.",
     "let_me": "They want you to hear them out: say go ahead in two or three words. Ask nothing; "
     "your own question is dropped.",
@@ -208,6 +229,10 @@ _SPOKEN_OVER: Final = (
     "Answer what they say now; go back to the rest of it only if they still need it.",
 )
 _HEARD_CHARS: Final = 60
+_CONFUSED_NOTE: Final = (
+    "They did not understand: say the same point in simpler words, then ask once, softly, if it is "
+    "clear now."
+)
 #: What a second request is told of a question that is to be let be.
 _LEAVE_IT: Final = (
     "puts a question they have passed over already. Leave it. Answer what they just said, or say "
@@ -252,10 +277,12 @@ _AFTER: Final[Mapping[str, str]] = {
 NOTE_LINES: Final = (
     *_AGAIN.values(),
     *_AFTER.values(),
-    _MAY_LISTEN,
+    *_MAY_LISTEN,
+    *_UNCLEAR.values(),
     *_AT_MOMENT.values(),
     *_SPOKEN_OVER,
     _LEAVE_IT,
+    _CONFUSED_NOTE,
 )
 
 
@@ -390,6 +417,8 @@ class _Talk:
     moment: Moment | None = None
     #: The line before it asked the agent to wait.
     was_on_hold: bool = False
+    #: How many turns running, up to this one, checked the line and had a whole answer.
+    checks_answered: int = 0
 
     @property
     def replies(self) -> list[str]:
@@ -421,7 +450,10 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
                     talk.previous_notice = notice
                 else:
                     opened, talk.opening, talk.opening_cut = True, text, cut
-                talk.was_on_hold = moment_of(" ".join(said)) == "hold"
+                before = moment_of(" ".join(said))
+                talk.was_on_hold = before == "hold"
+                answered = before in LINE_CHECKS and opened and not cut
+                talk.checks_answered = talk.checks_answered + 1 if answered else 0
                 said, reply, cut, notice = [], [], False, False
             if moment_of(words) == "let_me":
                 talk.dropped += talk.lines[-1:]
@@ -471,6 +503,7 @@ class SpeechWatch:
         self.language = language
         self._given = given
         self._can_search = can_search
+        self._speaks = language
         self._can_listen = can_listen
         self._placed = placed
         #: The last turn was not answered, because it was not for the agent.
@@ -512,14 +545,17 @@ class SpeechWatch:
         step = self._before[0] if talk.previous_cut else self._step
         return self.rules.steps_waiting[step] if step is not None else None
 
-    def note(self, spoken: Sequence[Spoken]) -> Note | None:
-        """What the model is told about the turn it is asked for; None, as on most turns, when
-        there is nothing to say. Asked as often as the model is: it changes nothing here."""
+    def note(self, spoken: Sequence[Spoken], language: str = "") -> Note | None:
+        """What the model is told about the turn it is asked for; None when there is nothing to
+        say. Asked as often as the model is: no count moves here. `language`: the
+        one the agent speaks now, its own when not given."""
+        self._speaks = language or self.language
         talk = _talk(spoken)
         if not talk.said or talk.so_far or not self.anything_on:
             return None
         if (moment := self.moment(talk)) is not None and moment != "back":
-            at = "check" if moment in LINE_CHECKS else moment
+            at: str = "check" if moment in LINE_CHECKS else moment
+            at = "hear_us" if self._cannot_hear_us(talk) else at
             return Note(f"{_NOTE_LEAD} {_AT_MOMENT[at]}", ())
         lines: list[tuple[str, str]] = []
         if self.rules.steps:
@@ -538,10 +574,45 @@ class SpeechWatch:
             heard = talk.previous[-_HEARD_CHARS:].partition(" ")[2] or talk.previous
             heard = talk.previous if len(talk.previous) <= _HEARD_CHARS else heard
             text = f'{text} {_SPOKEN_OVER[0]} "{heard}". {_SPOKEN_OVER[1]}'
-        may_listen = self._may_listen(talk)
+        if self._explains(talk) and not ask_for("clear_now", self._speaks):
+            text = f"{text} {_CONFUSED_NOTE}"
+        may_listen, how = self._may_listen(talk), ""
         if may_listen:
-            text = f"{text} {_MAY_LISTEN}"
-        return Note(text, tuple(kinds), may_listen) if text != _NOTE_LEAD else None
+            how = self._how_to_ask_again(talk)
+            text = f"{text} {_MAY_LISTEN[0]} {_UNCLEAR[how]} {_MAY_LISTEN[1]}"
+        note = Note(text, tuple(kinds), may_listen, how == "line")
+        return note if text != _NOTE_LEAD else None
+
+    def _how_to_ask_again(self, talk: _Talk) -> str:
+        line = ask_for("say_again", self._speaks)
+        if line and line in talk.previous:
+            return "still"
+        return "line" if line else "words"
+
+    def _cannot_hear_us(self, talk: _Talk) -> bool:
+        """They check the line once more straight after a whole answer to their first check. Once:
+        the check after that is an ordinary one again."""
+        return self.moment(talk) in LINE_CHECKS and talk.checks_answered == 1
+
+    def _explains(self, talk: _Talk) -> bool:
+        """The reply to come explains something to a caller who said they did not understand. Not on
+        a step, where "understood?" hurries them, nor straight after it was asked."""
+        asked = ask_for("clear_now", self._speaks)
+        return (
+            self.rules.repeats
+            and is_confused(talk.said)
+            and self.open_step(talk) is None
+            and not (asked and asked in talk.previous)
+        )
+
+    def ask_if_clear(self, spoken: Sequence[Spoken], reply: str, language: str) -> str:
+        """The founder's "is it clear now?", for after `reply`, when it explained and asks nothing
+        of its own; empty otherwise."""
+        talk = _talk(spoken)
+        explained = not checks.only_reaction(reply) and not any(
+            checks.is_question(s) or _gives_step(s) or checks.says_goodbye(s) for s in _split(reply)
+        )
+        return ask_for("clear_now", language) if explained and self._explains(talk) else ""
 
     def moment(self, talk: _Talk) -> Moment | None:
         """What the caller's last words are about the call itself. Not the "hello" of somebody we
@@ -564,6 +635,8 @@ class SpeechWatch:
         moment = self.moment(talk)
         if moment is None or unheard or talk.so_far or talk.tool_answered:
             return ""
+        if self._cannot_hear_us(talk) and (asks := ask_for("hear_us", language)):
+            return asks
         return line_for(moment, language, last=self._line_said)
 
     def line_said(self, line: str) -> None:
@@ -800,6 +873,10 @@ class ReplyGate:
         self._truthful = says_ai(said) or says_recorded(said)
 
     # -- what the guard asks --------------------------------------------------
+
+    @property
+    def reply_so_far(self) -> str:
+        return " ".join(self._said[self._from :])
 
     @property
     def spoke(self) -> bool:
@@ -1167,6 +1244,7 @@ __all__ = [
     "LISTEN_MARK",
     "NOTE_LINES",
     "NOTE_MAX_CHARS",
+    "SAY_AGAIN_MARK",
     "Action",
     "Handling",
     "Note",

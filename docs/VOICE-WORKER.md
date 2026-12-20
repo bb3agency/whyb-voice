@@ -159,6 +159,17 @@ before a release", says what it covers.
   never the same one twice running and not before the opening has been heard whole; else the model
   answers, told to ask nothing. After "one minute" the quiet that closes the line is counted again from
   the "are you there?". After "listen to me" the agent's open question is dropped for the call.
+- **What the agent asks of its own accord** (`call_moments.asks`), each only when it is true.
+  *Are you there*: after a question, once `reask_after_ms` has passed with no voice on their line and
+  nothing the recogniser calls speech. *Can you hear me*: their words are only a check of the line and
+  so were the words before, which had an answer that played to its end; once. *Say that again*: the
+  model, which alone can judge it, writes `say_it_again` where the request offered it; straight after
+  it, it is told to ask for the missing part instead. *Is it clear now*: the caller said they did not
+  understand, and the reply to it explained, gave no step and asked nothing. *Your voice is breaking* and
+  *a little louder* stand in for "say that again" only with `own_loop_say_line_quality` on and a
+  `LineState` (`voice_worker/line_state.py`) that held by the end of their words; nothing measures one
+  yet, and the recogniser gives no confidence in its words to go by. Without a line the model asks in
+  its own words, told never to blame the line.
 - **Words for somebody else**: where silence can be right the request offers the model the mark
   `keep_listening`, and that reply is not spoken, not lost and not asked for again. Never offered after
   a question, a request, an answer, an "okay" or a goodbye, on an open step, before the first reply or

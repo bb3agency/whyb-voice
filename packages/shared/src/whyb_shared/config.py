@@ -680,6 +680,9 @@ class Settings(BaseSettings):
     #: does not.
     own_loop_unanswered_ask_seconds: int = Field(default=7, ge=3, le=30)
     own_loop_unanswered_asks: int = Field(default=2, ge=1, le=5)
+    #: Tell a caller that their sound breaks up or is too quiet when the loop measures that it is.
+    #: Off until real calls have shown the measurement to be right (D-1166).
+    own_loop_say_line_quality: bool = False
     own_loop_wrap_up_seconds: int = Field(default=30, ge=10, le=120)
     #: An agent stopped for credit says one sentence and goodbye. These bound a caller who stays:
     #: the whole call, and the silence after which it closes.

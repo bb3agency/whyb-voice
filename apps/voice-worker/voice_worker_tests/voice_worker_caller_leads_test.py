@@ -10,10 +10,12 @@ import asyncio
 from typing import Any
 
 import pytest
+from voice_worker.line_state import LineState
+from voice_worker.manners import Conductor
 from voice_worker.word_lists import use_lists_of
 from whyb_shared import call_words
 from whyb_shared.call_moments import MOMENTS
-from whyb_shared.speech_stops import LISTEN_MARK
+from whyb_shared.speech_stops import LISTEN_MARK, SAY_AGAIN_MARK
 from whyb_shared.voice_session import VoiceSession
 
 from voice_worker_tests.conftest import Stand, report_of, said_by, session_for
@@ -103,7 +105,8 @@ async def test_a_check_of_the_line_is_answered_and_nothing_is_asked(stand: Stand
         ("hello are you there", f"{HEAR} {BRAKE_AGAIN}"),
     )
     await phone.until_agent_stops()
-    assert [_told(a).count("you can hear them") for a in call.asked] == [0, 1, 1]
+    told = [_told(asked) for asked in call.asked]
+    assert "you can hear them" in told[1] and "ask once if they can hear you" in told[2]
     assert (await _heard(phone, call))[1:] == [BRAKE, HEAR, HEAR]
 
 
@@ -140,19 +143,19 @@ async def test_in_telugu_it_is_the_founders_two_lines_in_turn(stand: Stand, voic
     key, call = stand.call(
         "మీకు బ్రేక్ చూడాలా లేక గేర్ చూడాలా?",
         "తొమ్మిదికి తెరుస్తాం.",
-        words=("సైకిల్ శబ్దం చేస్తోంది", "హలో హలో", "హలో", "హలో ధర ఎంత"),
+        words=("సైకిల్ శబ్దం చేస్తోంది", "హలో హలో", "హలో", "ఉన్నారా", "హలో ధర ఎంత"),
         first_words="Pedal Works, నేను ఆశ. ఏం కావాలి?",
         speech=ENGLISH["speech"],
         voice=voice,
     )
     phone = await stand.phone(key)
-    for _ in range(4):
+    for _ in range(5):
         await phone.until_agent_stops()
         phone.say(0.6)
     await phone.until_agent_stops()
     heard = await _heard(phone, call)
-    assert heard[2:4] == [go_on, there], "a bare hello has its own, and never one twice running"
-    assert len(heard) == 5 and len(call.asked) == 2, "with anything else the model answers"
+    assert heard[2:5] == [go_on, "నా మాట వినిపిస్తోందా అండి?", there]
+    assert len(heard) == 6 and len(call.asked) == 2, "with anything else the model answers"
     said = " ".join(str(line) for line in call.spoken)
     assert there in said and go_on in said, "the voice is sent the founder's words as they are"
 
@@ -189,6 +192,88 @@ async def test_asked_for_a_minute_the_agent_waits_it_out(stand: Stand) -> None:
     heard = said_by(await report_of(call), "agent")
     assert heard[1:4] == [BRAKE, "Sure.", "Are you there?"]
     assert asyncio.get_running_loop().time() and len(call.asked) == 2
+
+
+async def test_after_an_explanation_to_a_lost_caller_it_asks_if_it_is_clear(stand: Stand) -> None:
+    key, call = stand.call(
+        "ఒక సారి కడితే చాలు.",
+        "ఒకసారే డబ్బు, తర్వాత ఏమీ లేదు.",
+        "మధ్యాహ్నం రావచ్చు.",
+        words=("ధర ఎంత", "I did not understand that", "ఇప్పుడు తెలిసింది"),
+        first_words="Pedal Works, నేను ఆశ. ఏం కావాలి?",
+        speech=ENGLISH["speech"],
+    )
+    phone = await stand.phone(key)
+    for _ in range(3):
+        await phone.until_agent_stops()
+        phone.say(0.6)
+    await phone.until_agent_stops()
+    heard = await _heard(phone, call)
+    assert [line.endswith("ఇప్పుడు అర్థమైందా అండి?") for line in heard] == [False, False, True, False]
+    assert len(call.asked) == 3
+
+
+async def _not_understood(stand: Stand, state: LineState, *, on: bool) -> list[str]:
+    key, call = stand.call(
+        "మీకు బ్రేక్ చూడాలా లేక గేర్ చూడాలా?",
+        SAY_AGAIN_MARK,
+        words=("సైకిల్ శబ్దం చేస్తోంది", "అది ఒకటే దాని మీద అక్కడ"),
+        first_words="Pedal Works, నేను ఆశ. ఏం కావాలి?",
+        speech=ENGLISH["speech"],
+        manners={"say_line_quality": on},
+    )
+    phone = await stand.phone(key)
+    for _ in range(2):
+        await phone.until_agent_stops()
+        phone.say(0.6)
+    await phone.until_agent_stops()
+    assert len(call.asked) == 2 and SAY_AGAIN_MARK not in str(call.spoken)
+    return (await _heard(phone, call))[2:]
+
+
+@pytest.mark.parametrize(
+    ("state", "on", "said"),
+    [
+        (LineState("unknown"), True, "sorry అండి, మళ్ళీ చెప్తారా?"),
+        (LineState("good"), True, "sorry అండి, మళ్ళీ చెప్తారా?"),
+        (LineState("breaking"), False, "sorry అండి, మళ్ళీ చెప్తారా?"),
+        (LineState("breaking", 10**9), True, "sorry అండి, మళ్ళీ చెప్తారా?"),
+        (LineState("breaking"), True, "sorry అండి, మీ వాయిస్ కట్ అవుతోంది. మళ్ళీ చెప్తారా?"),
+        (LineState("quiet"), True, "కొంచెం గట్టిగా చెప్తారా అండి?"),
+    ],
+    ids=["not measured", "good", "switched off", "only after their words", "breaking", "quiet"],
+)
+async def test_the_line_is_blamed_only_when_it_was_measured(
+    stand: Stand, monkeypatch: pytest.MonkeyPatch, state: LineState, on: bool, said: str
+) -> None:
+    made = Conductor.__init__
+
+    def measured(self: Conductor, *args: Any, **kwargs: Any) -> None:
+        made(self, *args, **{**kwargs, "line_state": lambda: state})
+
+    monkeypatch.setattr(Conductor, "__init__", measured)
+    assert await _not_understood(stand, state, on=on) == [said]
+
+
+async def test_they_are_asked_if_they_are_there_only_in_real_silence(stand: Stand) -> None:
+    key, call = stand.call(
+        "మీకు బ్రేక్ చూడాలా లేక గేర్ చూడాలా?",
+        words=("సైకిల్ శబ్దం చేస్తోంది", "", "", ""),
+        first_words="Pedal Works, నేను ఆశ. ఏం కావాలి?",
+        speech=ENGLISH["speech"],
+        manners={**ENGLISH["manners"], "nudge_after_s": 30, "reask_after_ms": 2000},
+    )
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_stops()
+    for _ in range(3):
+        phone.say(0.5)
+        await asyncio.sleep(1.4)
+    assert "ఉన్నారా అండి?" not in str(call.spoken), "somebody is making a sound"
+    await phone.until_agent_stops()
+    heard = await _heard(phone, call)
+    assert heard[-1] == "ఉన్నారా అండి?" and len(call.asked) == 1
 
 
 async def test_side_talk_is_let_go_and_the_next_words_are_answered(stand: Stand) -> None:

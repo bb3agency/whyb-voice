@@ -3242,8 +3242,8 @@ CALLER_LEADS: Final = (
     "- Answer what they said, then stop. Room left? Offer the one next thing that helps them. They "
     "want it done? Do it, no detours.\n"
     '- "Hello?" or "are you there?" asks if you hear them: say so, wait.\n'
-    "- Meant for you but unclear? Ask once what they meant. For somebody beside them? No question "
-    "over it.\n"
+    "- Meant for you but unclear? Ask once, never blaming the line. For somebody beside "
+    "them? No question over it.\n"
     '- "Do you understand me?" Say back in a few words what you took.\n'
     "- What they say about how you talk holds all call."
 )

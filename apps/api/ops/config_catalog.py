@@ -671,6 +671,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Only until the opening is answered. After that the agent's own silence settings "
         "hold, such as the extra time for a caller who is following steps on their phone.",
     ),
+    "own_loop_say_line_quality": _m(
+        "voice-engine",
+        "own-loop",
+        "Tell callers their line is bad",
+        "Say it when their sound is measured to break up or to be too quiet.",
+        _OWN_LOOP,
+        details="Off until real calls have shown that the measurement is right. Off, the agent "
+        "asks for the words again and blames no line.",
+    ),
     "own_loop_unanswered_asks": _m(
         "voice-engine",
         "own-loop",

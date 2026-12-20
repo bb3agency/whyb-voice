@@ -137,7 +137,7 @@ def test_no_answer_ends_on_what_the_account_allows_after_the_script() -> None:
     assert trial.index(CLIENT_SCRIPT_CLOSE) < trial.index(rule)
     paying = compose_engine_prompt(_anjali(callbacks_offered=True))
     assert '("the team will share that"), offer a call back' in paying
-    assert "Meant for you but unclear? Ask once what they meant." in paying
+    assert "Meant for you but unclear? Ask once, never blaming the line." in paying
     assert "Never re-ask what they said." in paying
 
 

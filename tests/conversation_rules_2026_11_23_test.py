@@ -35,7 +35,7 @@ SPEAKING_RULES = (
     # Only what was raised is answered.
     "answer just that from your facts,",
     # An unclear reply (a misheard "Friday") is asked about, never guessed at.
-    "Meant for you but unclear? Ask once what they meant.",
+    "Meant for you but unclear? Ask once, never blaming the line.",
     '- A bare "OK" to a question answers nothing: never guess, pick for them or count it done.',
 )
 #: Said by an agent that walks callers through steps (`engine.walks_callers_through`).

@@ -126,6 +126,13 @@ class CallLedger:
     #: until then.
     hearing_from_ms: int | None = None
 
+    #: When the caller's line last sounded like somebody speaking; None when it never has.
+    loud_at_ms: int | None = None
+
+    def quiet_ms(self) -> int:
+        """How long their line has made no sound that could be a voice."""
+        return self.now_ms() - (self.loud_at_ms or 0)
+
     def now_ms(self) -> int:
         return int((time.monotonic() - self._began) * 1000)
 
@@ -344,6 +351,10 @@ class CallLedger:
     def last_heard(self) -> str:
         """The caller's last words."""
         return self._heard[-1].text if self._heard else ""
+
+    def last_heard_ms(self) -> int:
+        """When the caller's last words ended."""
+        return self._heard[-1].end_ms if self._heard else 0
 
     def said_since(self, at_ms: int) -> str:
         """The agent's words that sounded from `at_ms` on, as near as the sound played tells."""

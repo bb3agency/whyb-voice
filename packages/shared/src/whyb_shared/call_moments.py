@@ -9,6 +9,7 @@ agent does, staying silent or dropping its question, is the loop's either way (`
 
 from __future__ import annotations
 
+import re
 from typing import Any, Final, Literal, get_args
 
 from whyb_shared import call_words
@@ -17,6 +18,9 @@ from whyb_shared.spoken_guard import without_greeting
 
 Moment = Literal["hello", "there", "hear_me", "listening", "hold", "back", "let_me"]
 MOMENTS: Final[tuple[Moment, ...]] = get_args(Moment)
+#: What the agent asks of its own accord, each only when it is true (`speech_stops`, and for the two
+#: about the line `voice_worker.line_state`).
+Ask = Literal["you_there", "hear_us", "you_break", "louder_please", "say_again", "clear_now"]
 #: They only want to know that somebody hears them.
 LINE_CHECKS: Final = frozenset[Moment]({"hello", "there", "hear_me", "listening"})
 #: Whose line may stand in, so that the same one is not heard twice running. Nothing stands in for
@@ -85,4 +89,32 @@ def line_for(moment: Moment, language: str, *, last: str = "") -> str:
     return next((str(line) for line in lines if line != last), "")
 
 
-__all__ = ["LINE_CHECKS", "MOMENTS", "Moment", "line_for", "moment_of"]
+_CONFUSED: Final = call_words.LivePattern(
+    lambda: call_words.extend(
+        call_words.say("call_moments.confused.english"), "call_moments.confused"
+    ),
+    re.IGNORECASE,
+)
+
+
+def is_confused(said: str) -> bool:
+    """The caller says they did not understand."""
+    return _CONFUSED.search(said) is not None
+
+
+def ask_for(ask: Ask, language: str) -> str:
+    """The founder's words for `ask` in `language`; empty where he wrote none."""
+    by_ask = call_words.table("call_moments.asks").get(language.split("-")[0].lower(), {})
+    return next((str(line) for line in by_ask.get(ask, ())), "")
+
+
+__all__ = [
+    "LINE_CHECKS",
+    "MOMENTS",
+    "Ask",
+    "Moment",
+    "ask_for",
+    "is_confused",
+    "line_for",
+    "moment_of",
+]

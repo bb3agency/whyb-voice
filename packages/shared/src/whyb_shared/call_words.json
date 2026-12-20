@@ -15,6 +15,8 @@
     "detection.topic.*": "Each topic's trigger words in Telugu letters and Hindi letters (only English and a few romanised words are listed), so a question asked in Telugu letters falls to the caller's-own-words label instead of the topic.",
     "extraction.spoken_examples": "Hindi digits read aloud, in Latin letters (the Hindi for 'nine eight seven'), and a row for each other language the agents speak: a relative time ('tomorrow morning') and digits read aloud. Until then a Hindi call's prompt shows only the English digits.",
     "call_moments.heard": "As callers say them in each call language: there (are you there?), hear_me (can you hear me?), listening (are you listening?) and back (I am back) in Hindi and the other call languages; the Telugu ones were shown to the founder on 20 Dec 2026. Until then only a bare greeting, a request to wait and 'listen' are known in Hindi, and the greeting alone in the rest.",
+    "call_moments.asks": "Every call language but Telugu: all six.",
+    "call_moments.confused": "'I do not understand', 'I did not get it' as callers say them, in Telugu, in Hindi and in the other call languages. Until then the agent checks 'is it clear now?' only after the English words.",
     "call_moments.said": "Every call language but Telugu: all seven. Until a moment has a line in a language the model answers it, about a second later.",
     "turn_taking.*": "The same three lists in Tamil, Kannada, Malayalam and Marathi, as callers say them: the words that only show they are listening, the words that tell the agent to stop, and the words a sentence cannot end on. Until then calls in those languages hear the English ones alone. The Telugu and Hindi lists were drafted by a machine from words already in this file and need your corrections."
   },
@@ -1750,6 +1752,34 @@
         "let_me": []
       }
     },
+    "call_moments.asks": {
+      "en": {
+        "you_there": [],
+        "hear_us": [],
+        "you_break": [],
+        "louder_please": [],
+        "say_again": [],
+        "clear_now": []
+      },
+      "te": {
+        "you_there": ["ఉన్నారా అండి?"],
+        "hear_us": ["నా మాట వినిపిస్తోందా అండి?"],
+        "you_break": ["sorry అండి, మీ వాయిస్ కట్ అవుతోంది. మళ్ళీ చెప్తారా?"],
+        "louder_please": ["కొంచెం గట్టిగా చెప్తారా అండి?"],
+        "say_again": ["sorry అండి, మళ్ళీ చెప్తారా?"],
+        "clear_now": ["ఇప్పుడు అర్థమైందా అండి?"]
+      },
+      "hi": {
+        "you_there": [],
+        "hear_us": [],
+        "you_break": [],
+        "louder_please": [],
+        "say_again": [],
+        "clear_now": []
+      }
+    },
+    "call_moments.confused.english": "\\b(?:don'?t|do not|didn'?t|did not|can'?t|cannot) (?:understand|follow|get (?:it|that|you))\\b|\\bconfus(?:ed|ing)\\b",
+    "call_moments.confused": "",
     "turn_taking.listening": {
       "en": [
         "yes",
@@ -2954,6 +2984,9 @@
     "turn_taking.thrice": "Said before a digit to say it three times ('triple nine'), by language, as the recogniser writes it. The agent then waits for the rest of the phone number. NEEDS NATIVE REVIEW.",
     "call_moments.heard": "What a caller says about the call itself and nothing else, by language and by moment: there = are you there, hear_me = can you hear me, listening = are you listening, hold = wait a minute, back = I am back, let_me = listen to me, let me finish. hello needs no words: the greetings are known already. hold also knows the waits in turn_checks.stall_words. A line holding anything else is none of these. After hold the agent stays silent until they speak; back counts only straight after hold, because 'yes, tell me' elsewhere is an answer; after let_me it gives them the floor and drops its own question. NEEDS NATIVE REVIEW.",
     "call_moments.said": "What the agent says back at each moment, by language. With a line here our own call loop says it at once, about a second sooner, with no model asked; with none the model answers. Several lines for one moment are said in turn, a moment borrows the line of the nearest one rather than have the same line said twice running. The founder wrote the Telugu lines for hello and there and approved the other five (20 Dec 2026).",
+    "call_moments.asks": "What the agent asks of its own accord about the call, by language, each only when it is true: you_there = nobody has made a sound since its question; hear_us = the caller checks the line again after a whole answer to their first check; say_again = words meant for it that it did not understand; you_break and louder_please = the same when the line is measured to be broken or too quiet, and only with own_loop_say_line_quality on; clear_now = it has just explained something to a caller who said they did not understand. With no line the model asks in its own words, but it never says by itself that the line is bad. The Telugu lines are the founder's (20 Dec 2026).",
+    "call_moments.confused.english": "English words of a caller who says they did not understand. The other languages' words are under \"confused\".",
+    "call_moments.confused": "A caller saying they did not understand, in every language but English. Empty: until it has words, only the English ones are known.",
     "turn_taking.listening": "What a caller says over the agent only to show they are listening ('hmm', 'haan ji', 'avunu'), by language. Nothing but these never stops the agent on our own call loop, however many there are; said as the agent finishes, they are taken as an answer. The acknowledgements in turn_checks.stall_words are listened for too. NEEDS NATIVE REVIEW.",
     "turn_taking.stop": "What a caller says to make the agent stop ('wait', 'one minute', 'aagandi', 'rukiye'), by language. One of these in up to three words stops it at once on our own call loop, even under the number of words it otherwise takes. The waits in turn_checks.stall_words are listened for too. NEEDS NATIVE REVIEW.",
     "turn_taking.more_to_come": "The words a sentence cannot end on ('and', 'but', 'my', 'kaani', 'lekin'), by language. A caller who pauses after one on our own call loop is waited for a little longer instead of being answered on half a sentence. Leave out any word that can also end a sentence. NEEDS NATIVE REVIEW.",

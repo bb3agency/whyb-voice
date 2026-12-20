@@ -210,7 +210,7 @@ def test_it_is_hardly_longer_to_read_than_before() -> None:
     more than it gained with HOW THE CALL GOES (D-1166)."""
     before = ev.told_before()
     more = {n: len(ev.composed(f).prompt) - len(before[n].prompt) for n, f in ev.agents().items()}
-    assert more["homes"] <= 10 and more["clinic"] <= 10 and more["farm_app"] <= 320, more
+    assert more["homes"] <= 10 and more["clinic"] <= 10 and more["farm_app"] <= 330, more
 
 
 @pytest.mark.parametrize(

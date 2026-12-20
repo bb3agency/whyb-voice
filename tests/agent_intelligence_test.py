@@ -179,7 +179,7 @@ def test_an_unclear_reply_is_asked_about_once_and_no_answer_offers_what_the_acco
     is the call loop's now (`asked_questions`, D-1166); a trial agent still offers no call back."""
     body = compile_call_script(V2)
     paying = compose_engine_prompt(_cfg(body))
-    assert "Meant for you but unclear? Ask once what they meant." in paying
+    assert "Meant for you but unclear? Ask once, never blaming the line." in paying
     assert '("the team will share that"), offer a call back' in paying
     trial = compose_engine_prompt(_cfg(body, callbacks_offered=False))
     rest = "say the business will get back to them. Never offer or book a call back"

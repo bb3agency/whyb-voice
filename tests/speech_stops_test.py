@@ -36,6 +36,8 @@ from whyb_shared.said_aloud import Wording
 from whyb_shared.speech_stops import (
     HANDLING,
     NOTE_MAX_CHARS,
+    SAY_AGAIN_MARK,
+    Note,
     OpenStep,
     ReplyGate,
     SpeechRules,
@@ -515,6 +517,96 @@ def test_a_check_of_the_line_has_a_line_of_its_own(said: str, line: str) -> None
         assert again != line and bool(again) is (said != "ఒక్క నిమిషం")
     cut = [Spoken("agent", "Hello, this", cut=True), *spoken[1:]]
     assert watch.line_answer(cut, "te-IN") == "", "the notices in the opening were not heard"
+
+
+ASKS = {
+    "you_there": "ఉన్నారా అండి?",
+    "hear_us": "నా మాట వినిపిస్తోందా అండి?",
+    "you_break": "sorry అండి, మీ వాయిస్ కట్ అవుతోంది. మళ్ళీ చెప్తారా?",
+    "louder_please": "కొంచెం గట్టిగా చెప్తారా అండి?",
+    "say_again": "sorry అండి, మళ్ళీ చెప్తారా?",
+    "clear_now": "ఇప్పుడు అర్థమైందా అండి?",
+}
+
+
+def test_what_the_agent_asks_is_in_the_founders_words_or_the_models() -> None:
+    asks = call_words.table("call_moments.asks")
+    assert {key: " ".join(lines) for key, lines in asks["te"].items()} == ASKS
+    assert not any(lines for tag in ("en", "hi") for lines in asks[tag].values())
+    for line in ASKS.values():
+        assert Wording("te-IN").line(line) == Wording("te-IN").reply(line) == line
+
+
+CHECKED_ONCE = talk("a flat", "Near the lake?", "హలో", "చెప్పండి.", "హలో హలో")
+
+
+@pytest.mark.parametrize(
+    ("spoken", "asks"),
+    [
+        pytest.param(CHECKED_ONCE, True, id="again after a whole answer"),
+        pytest.param(CHECKED_ONCE[:4], False, id="the first check"),
+        pytest.param(
+            [*CHECKED_ONCE[:4], Spoken("agent", "చెప్పండి.", cut=True), CHECKED_ONCE[5]],
+            False,
+            id="the answer was not heard whole",
+        ),
+        pytest.param(
+            [*CHECKED_ONCE[:5], Spoken("caller", "హలో ధర ఎంత")], False, id="a question with it"
+        ),
+        pytest.param(
+            [*CHECKED_ONCE, Spoken("agent", ASKS["hear_us"]), Spoken("caller", "హలో")],
+            False,
+            id="asked already",
+        ),
+    ],
+)
+def test_can_you_hear_me_is_asked_only_of_one_who_checks_again(
+    spoken: list[Spoken], asks: bool
+) -> None:
+    watch = SpeechWatch(SpeechRules(), language="te-IN")
+    assert (watch.line_answer(spoken, "te-IN") == ASKS["hear_us"]) is asks
+    note = watching().note(spoken)
+    assert (note is not None and "ask once if they can hear you" in note.text) is asks
+
+
+SCRAPS = talk("a flat", "We have two.", "that thing only there like before")
+
+
+def test_what_was_not_understood_is_asked_for_once_and_then_otherwise() -> None:
+    def told(spoken: list[Spoken], language: str) -> Note | None:
+        return SpeechWatch(SpeechRules(), language=language, can_listen=True).note(spoken)
+
+    first = told(SCRAPS, "te-IN")
+    assert first is not None and first.may_say_again and SAY_AGAIN_MARK in first.text
+    again = told([*SCRAPS, Spoken("agent", ASKS["say_again"]), SCRAPS[-1]], "te-IN")
+    assert again is not None and not again.may_say_again and SAY_AGAIN_MARK not in again.text
+    assert "the one part you missed" in again.text
+    own_words = told(SCRAPS, "en-IN")
+    assert own_words is not None and not own_words.may_say_again
+    assert "never blaming the line" in own_words.text
+    asked = told([*SCRAPS[:-1], Spoken("caller", "how much is that one")], "te-IN")
+    assert asked is None or not asked.may_say_again, "a question is answered"
+
+
+@pytest.mark.parametrize(
+    ("said", "reply_", "asks"),
+    [
+        ("sorry I did not understand", "You pay once and keep it.", True),
+        ("sorry I did not understand", "You pay once. Shall I book it?", False),
+        ("sorry I did not understand", "Tap Register on the screen.", False),
+        ("sorry I did not understand", "Okay.", False),
+        ("I see", "You pay once and keep it.", False),
+    ],
+)
+def test_is_it_clear_now_follows_only_an_explanation_to_one_who_was_lost(
+    said: str, reply_: str, asks: bool
+) -> None:
+    spoken = talk("a flat", "It is a lease.", said)
+    watch = SpeechWatch(SpeechRules(), language="te-IN")
+    watch.note(spoken)
+    assert (watch.ask_if_clear(spoken, reply_, "te-IN") == ASKS["clear_now"]) is asks
+    later = [*spoken, Spoken("agent", f"{reply_} {ASKS['clear_now']}"), Spoken("caller", said)]
+    assert watch.ask_if_clear(later, reply_, "te-IN") == "", "never twice running"
 
 
 def test_they_are_back_only_after_a_wait() -> None:
