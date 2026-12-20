@@ -231,6 +231,7 @@ class Conductor:
         #: The agent has answered this turn, if only to say it will look.
         self._spoke = False
         self._fillers = 0
+        self._page_read = False
         self._replies_lost = 0
         self._speech_lost = 0
         self._speech_sent_at = began
@@ -362,6 +363,7 @@ class Conductor:
         self._silent_from = self._last_sound = self._now()
         self._nudges = 0
         self._reasked = self._nudging = False
+        self._page_read = False
 
     def agent_started(self) -> None:
         self._agent_speaking = True
@@ -564,6 +566,15 @@ class Conductor:
     def looking_up(self) -> None:
         """This turn's answer comes after a tool's, which is a second pass of the model's too."""
         self._looking_up = True
+
+    def page_read(self) -> None:
+        """The model has been given what strangers wrote (`tools.CallTools`)."""
+        self._page_read = True
+
+    @property
+    def only_a_page_spoke(self) -> bool:
+        """It read public pages, and the caller has not spoken since."""
+        return self._page_read
 
     def told_late(self) -> None:
         """What a tool did reached the model after the caller had spoken over it. A reply already

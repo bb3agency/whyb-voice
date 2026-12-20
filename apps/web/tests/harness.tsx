@@ -293,6 +293,16 @@ export const ENGINE_ANSWERING = {
   alarm_open_since: null,
 };
 
+const NO_PUBLIC_LOOKUPS = {
+  enabled: false,
+  available: false,
+  web: false,
+  weather: false,
+  per_call: 2,
+  per_month: 300,
+  used_this_month: 0,
+};
+
 function defaultGrant(): Record<string, unknown> {
   return {
     slug: "stub",
@@ -408,6 +418,9 @@ export function stubApi(routes: Routes): ApiCall[] {
           });
         }
         // WHO USES EACH CONNECTED ACCOUNT (D-1155): nobody, for a test about something else.
+        // LOOKING PUBLIC FACTS UP (D-1164), answered "not available" by default, as it is on every
+        // deployment until an operator switches it on: an agent's Actions area then shows nothing.
+        if (/^GET \/v1\/agents\/[^/]+\/public-lookups$/.test(scoped)) return jsonResponse(NO_PUBLIC_LOOKUPS);
         if (scoped === "GET /v1/integrations/credentials/usage") return jsonResponse([]);
         if (scoped === "GET /v1/agents/languages") return jsonResponse(DEFAULT_AGENT_LANGUAGES);
         // THE WORKING ROSTER, answered "no agents" by default: the client shell reads it for

@@ -338,6 +338,8 @@ AI_STT_UNIT_TYPE = "ai_stt_min"
 FORWARDING_TEST_UNIT_TYPE = "forwarding_test_min"
 #: `whatsapp_msg`: one WhatsApp WHYB Voice sent from its own business account to a caller
 #: (D-746). Nothing writes it since D-1152; the ledger is append-only, so its rows stay ours.
+#: `public_lookup`: one public fact an agent looked up on a call (D-1164), at our cost.
+PUBLIC_LOOKUP_UNIT_TYPE = "public_lookup"
 PLATFORM_ABSORBED_UNIT_TYPES = (
     "ai_assist_ktok_in",
     "ai_assist_ktok_out",
@@ -345,6 +347,7 @@ PLATFORM_ABSORBED_UNIT_TYPES = (
     "forwarding_test_min",
     "whatsapp_msg",
     "ai_assist_10ktok_cached_in",
+    "public_lookup",
 )
 
 
@@ -959,6 +962,23 @@ class PlatformAiSpend(Base):
     month: Mapped[str] = mapped_column(Text, primary_key=True)
     spend_inr: Mapped[Decimal] = mapped_column(MONEY, nullable=False, server_default="0")
     requests: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+
+
+class PlatformPublicLookups(Base):
+    """What every client's agents looked up on calls in one month, and what it cost us (D-1164).
+
+    The month's limit is over all clients, and no session can add up `usage_events` of more than
+    its own: `PlatformAiSpend`'s argument, for another supplier. A counter and not a ledger; each
+    lookup is a `public_lookup` row there."""
+
+    __tablename__ = "platform_public_lookups"
+
+    #: IST month, 'YYYY-MM'.
+    month: Mapped[str] = mapped_column(Text, primary_key=True)
+    web_lookups: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    weather_lookups: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    cost_inr: Mapped[Decimal] = mapped_column(MONEY, nullable=False, server_default="0")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 
 

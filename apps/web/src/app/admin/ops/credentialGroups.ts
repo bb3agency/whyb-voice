@@ -30,6 +30,10 @@ const GROUPS: readonly { title: string; keys: readonly string[] }[] = [
     ],
   },
   {
+    title: "Live information on calls",
+    keys: ["brave_search_api_key", "open_meteo_api_key"],
+  },
+  {
     title: "Payments and identity",
     keys: [
       "razorpay_key_secret",

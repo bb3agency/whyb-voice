@@ -50,7 +50,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import SELECTABLE_ENGINES, EngineName
-from whyb_shared.voice_session import ARRANGE_CALL
+from whyb_shared.voice_session import ARRANGE_CALL, LOOK_UP_PUBLIC
 
 from apps.api.actions.schema import CALLER_AGREED_ARG, CALLER_WORDS_ARG, ParamSpec
 from apps.api.actions.service import LoadedTool, in_call_tools
@@ -60,7 +60,11 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, is_public_callback_base
 from apps.api.db.session import tenant_session
-from apps.api.engine.hosted_platform import OWN_KNOWLEDGE_TOOL, hosted_agent_limits
+from apps.api.engine.hosted_platform import (
+    OWN_KNOWLEDGE_TOOL,
+    PUBLIC_LOOKUP_ENGINES,
+    hosted_agent_limits,
+)
 from apps.api.engine.in_call_actions import ActionDefinition, ActionParam
 from apps.api.engine.in_call_client import InCallClient, WritesActionsTogether, in_call_client
 from apps.api.team_alerts import service as team_alerts
@@ -84,6 +88,7 @@ CALLBACK: Final = "callback"
 CALLBACK_CANCEL: Final = "callback-cancel"
 HANDOFF: Final = "handoff"
 KNOWLEDGE: Final = "knowledge"
+PUBLIC_FACTS: Final = "public-facts"
 ACTION_NAMES: Final[dict[str, str]] = {
     OPT_OUT: "add_number_to_do_not_call",
     CALLBACK: ARRANGE_CALL,
@@ -164,6 +169,33 @@ def knowledge_definition(engine: str, engine_agent_ref: str) -> ActionDefinition
                 "caller_words",
                 "The caller's own words for what they asked about, exactly as they said them, in "
                 "their language.",
+                False,
+            ),
+        ),
+    )
+
+
+_PUBLIC_DESCRIPTION = (
+    "Look up one public fact that changes: the weather, a festival or holiday date, a market "
+    "rate, news. Only when the caller asks for it and you do not already know it. Never for this "
+    "business, what it sells, its prices or rules, never for medical, legal or money advice, and "
+    "never with anything about the caller in it. Do what the answer's 'say' tells you."
+)
+
+
+def public_facts_definition(engine: str, engine_agent_ref: str) -> ActionDefinition:
+    """The lookup of public facts (D-1164). An agent whose owner switched it on keeps it; whether a
+    call is offered it is decided as the call opens (`engine/voice_sessions.session_tools`)."""
+    return ActionDefinition(
+        name=LOOK_UP_PUBLIC,
+        description=_PUBLIC_DESCRIPTION,
+        url=_url(engine, engine_agent_ref, PUBLIC_FACTS),
+        parameters=(
+            ActionParam("question", "The question in plain English, as for a web search.", True),
+            ActionParam("about", "One of: weather, price, news, other.", True),
+            ActionParam(
+                "place",
+                "The town or district it is for, in English letters. Weather needs it.",
                 False,
             ),
         ),
@@ -589,7 +621,20 @@ def _platform_names(engine: str) -> frozenset[str]:
     names = frozenset(ACTION_NAMES.values())
     if hosted_agent_limits(engine).knowledge_is_ours:
         names |= {KNOWLEDGE_ACTION_NAME}
-    return names
+    # On every engine, so one that held it loses it when the agent moves to another.
+    return names | {LOOK_UP_PUBLIC}
+
+
+async def _looks_up_public(session: AsyncSession, engine: str, agent_id: UUID | None) -> bool:
+    if engine not in PUBLIC_LOOKUP_ENGINES or agent_id is None:
+        return False
+    return bool(
+        (
+            await session.execute(
+                text("SELECT looks_up_public_facts FROM agents WHERE id = :a"), {"a": agent_id}
+            )
+        ).scalar()
+    )
 
 
 async def _searchable(session: AsyncSession) -> bool:
@@ -674,6 +719,8 @@ async def ensure_agent_actions(
     ]
     if hosted_agent_limits(engine).knowledge_is_ours and await _searchable(session):
         ours.append(knowledge_definition(engine, engine_agent_ref))
+    if await _looks_up_public(session, engine, agent_id):
+        ours.append(public_facts_definition(engine, engine_agent_ref))
     wanted_names = {d.name for d in (*ours, *clients)}
     # A client action we registered that is no longer live on the agent: switched off,
     # deleted, its connection removed, or the master switch turned off. Or one of ours under a
@@ -857,6 +904,7 @@ __all__ = [
     "KNOWLEDGE",
     "KNOWLEDGE_ACTION_NAME",
     "OPT_OUT",
+    "PUBLIC_FACTS",
     "RETIRED_ACTION_NAMES",
     "ActionsDrift",
     "ActionsReconciliation",
@@ -872,6 +920,7 @@ __all__ = [
     "knowledge_definition",
     "open_action_secret",
     "probe_agent_actions",
+    "public_facts_definition",
     "retire_agent_actions",
     "sync_client_actions_now",
     "too_many_client_actions",

@@ -58363,6 +58363,151 @@
         "title": "PublicLeadOut",
         "type": "object"
       },
+      "PublicLookupsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "PublicLookupsIn",
+        "type": "object"
+      },
+      "PublicLookupsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "per_call": {
+            "title": "Per Call",
+            "type": "integer"
+          },
+          "per_month": {
+            "title": "Per Month",
+            "type": "integer"
+          },
+          "used_this_month": {
+            "title": "Used This Month",
+            "type": "integer"
+          },
+          "weather": {
+            "title": "Weather",
+            "type": "boolean"
+          },
+          "web": {
+            "title": "Web",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "available",
+          "web",
+          "weather",
+          "per_call",
+          "per_month",
+          "used_this_month"
+        ],
+        "title": "PublicLookupsOut",
+        "type": "object"
+      },
+      "PublicLookupsStateOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cap_reached": {
+            "title": "Cap Reached",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "engine_offers_it": {
+            "title": "Engine Offers It",
+            "type": "boolean"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "month_cap_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Month Cap Inr",
+            "type": "string"
+          },
+          "test_accounts": {
+            "title": "Test Accounts",
+            "type": "integer"
+          },
+          "weather_lookups": {
+            "title": "Weather Lookups",
+            "type": "integer"
+          },
+          "weather_plan_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weather Plan Inr"
+          },
+          "weather_ready": {
+            "title": "Weather Ready",
+            "type": "boolean"
+          },
+          "web_cost_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Web Cost Inr",
+            "type": "string"
+          },
+          "web_lookups": {
+            "title": "Web Lookups",
+            "type": "integer"
+          },
+          "web_ready": {
+            "title": "Web Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "web_ready",
+          "weather_ready",
+          "test_accounts",
+          "engine_offers_it",
+          "missing",
+          "month",
+          "web_lookups",
+          "weather_lookups",
+          "web_cost_inr",
+          "month_cap_inr",
+          "cap_reached",
+          "weather_plan_inr"
+        ],
+        "title": "PublicLookupsStateOut",
+        "type": "object"
+      },
       "PublicMeOut": {
         "additionalProperties": false,
         "properties": {
@@ -100737,6 +100882,94 @@
         "x-whyb-permission": "org:manage"
       }
     },
+    "/v1/agents/{agent_id}/public-lookups": {
+      "get": {
+        "operationId": "read_public_lookups_v1_agents__agent_id__public_lookups_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLookupsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Whether this agent looks public facts up on a call",
+        "tags": [
+          "agents"
+        ],
+        "x-whyb-permission": "org:read"
+      },
+      "put": {
+        "operationId": "set_public_lookups_v1_agents__agent_id__public_lookups_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicLookupsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLookupsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Let this agent look public facts up, or stop it",
+        "tags": [
+          "agents"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
     "/v1/agents/{agent_id}/readiness": {
       "get": {
         "operationId": "get_agent_readiness_v1_agents__agent_id__readiness_get",
@@ -130127,6 +130360,34 @@
           "ops"
         ],
         "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/public-lookups": {
+      "get": {
+        "operationId": "read_public_lookups_state_v1_ops_public_lookups_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLookupsStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Public facts looked up on calls: what is ready, and this month's use and cost",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "platform:config"
       }
     },
     "/v1/ops/rate-card": {

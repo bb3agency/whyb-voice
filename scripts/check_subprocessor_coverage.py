@@ -121,6 +121,9 @@ VENDOR_OF: dict[str, str | None] = {
     "cartesia": "Cartesia",
     # Our Gnani key, some Clear voices on our own call loop (D-1141).
     "gnani": "Gnani",
+    # Public facts an agent looks up on a call (D-1164).
+    "brave_search": "Brave",
+    "open_meteo": "Open-Meteo",
     # The Plivo sub-account that only speaks, Koyal's Clear voices on our own call loop (D-1151).
     "plivo_speech": "Plivo",
     # R2 is Cloudflare's object storage; the endpoint is how we address it.

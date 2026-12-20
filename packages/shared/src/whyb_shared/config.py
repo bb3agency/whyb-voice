@@ -770,6 +770,35 @@ class Settings(BaseSettings):
     #: reads them between two turns, so more is slower.
     in_call_knowledge_passages: int = Field(default=4, ge=1, le=10)
     in_call_knowledge_chars: int = Field(default=2400, ge=500, le=8000)
+    # PUBLIC FACTS LOOKED UP ON A CALL (D-1164): the web through Brave Search and the weather
+    # through Open-Meteo, for agents of our own call loop whose owner switched it on. The cost is
+    # ours. With the switch off or no source ready no call is offered the tool
+    # (`apps/api/public_lookup/offer.py`).
+    public_lookup_enabled: bool = False
+    #: Clients have been told that two more companies are asked things on their calls (DPA clause
+    #: 5), as an operator records it. `public_lookup_enabled` cannot be switched on before.
+    public_lookup_disclosed: bool = False
+    #: The accounts whose agents may look things up before every client's may, as
+    #: `gnani_test_tenant_ids` is for a voice.
+    public_lookup_test_tenant_ids: str | None = Field(default=None, max_length=2000)
+    brave_search_api_key: str | None = None
+    open_meteo_api_key: str | None = None
+    #: What one web lookup costs us, and what the weather plan costs a month, as an operator read
+    #: them off the bill. No default: a source at an unknown price is not asked (hard rule 7).
+    public_lookup_web_inr: Decimal | None = Field(default=None, gt=0, le=100, decimal_places=4)
+    public_lookup_weather_inr_per_month: Decimal | None = Field(
+        default=None, gt=0, le=1_000_000, decimal_places=2
+    )
+    public_lookup_per_call: int = Field(default=2, ge=1, le=10)
+    public_lookup_client_month_max: int = Field(default=300, ge=1, le=100_000)
+    #: From our API being asked to the agent being answered. The caller waits it out on top of the
+    #: model being asked twice.
+    public_lookup_time_allowed_ms: int = Field(default=1500, ge=500, le=5000, multiple_of=100)
+    #: What web lookups may cost us in a month over every client. Reaching it stops every lookup
+    #: until the next month. The weather plan is a fixed fee and is not counted.
+    public_lookup_month_cap_inr: Decimal = Field(
+        default=Decimal("1000.00"), gt=0, le=1_000_000, decimal_places=2
+    )
     #: How an agent on our own loop knows the caller has finished, when an operator set none of
     #: its own. `timer`: the pause alone. `ear`: it
     #: also waits through a pause in the middle of a sentence or of a phone number, read from the

@@ -1145,6 +1145,10 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "hot_facts_sweep_truncated": "attention",
     # Agents on calls are answering from a search on words alone (D-1142): weaker, not down.
     "in_call_meaning_search_failing": "attention",
+    # Looking public facts up on calls has stopped (D-1164): agents say they cannot check, and
+    # everything else on the call goes on.
+    "public_lookup_month_cap_reached": "attention",
+    "public_lookup_source_refused": "attention",
     # Pip's hourly notes pass (D-936) did not reach every account; the rest are next hour.
     "pip_notes_sweep_truncated": "attention",
     "caller_embed_unusable_response": "attention",

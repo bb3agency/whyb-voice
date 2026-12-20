@@ -678,6 +678,11 @@ class Agent(PKMixin, TimestampMixin, Base):
     # How long a slow reply waits before a filler line (D-1064). NULL inherits the
     # account's, then the console's `call_thinking_delay_ms`.
     thinking_delay_ms: Mapped[int | None] = mapped_column(Integer)
+    #: The owner lets this agent look public facts up on a call (D-1164). Only our own call loop
+    #: offers it, and only while an operator has it on (`public_lookup/offer.py`).
+    looks_up_public_facts: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     # An operator's turn detection for this agent alone (D-901), over the console's
     # `own_loop_turn_detection`; NULL follows the console. Never offered to clients.
     turn_detection: Mapped[str | None] = mapped_column(Text)

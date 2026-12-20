@@ -1592,6 +1592,7 @@ def test_the_enum_is_derived_from_the_classification_and_not_the_other_way_round
         # The forwarding test call and our own WhatsApp sends (D-746).
         "forwarding_test_min",
         "whatsapp_msg",
+        "public_lookup",
     }
     assert len(set(UNIT_TYPES)) == len(UNIT_TYPES), "a unit type is listed twice"
 

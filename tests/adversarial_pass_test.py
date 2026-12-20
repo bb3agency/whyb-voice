@@ -1214,6 +1214,9 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # the tool is seeded anyway so the neighbour's real tool id drives the path.
     ("GET", "/v1/agents/{agent_id}/actions", {}, {}),
     ("PUT", "/v1/agents/{agent_id}/actions/enabled", {"enabled": False}, {}),
+    # D-1164. Whether a neighbour's agent may look public facts up on its calls.
+    ("GET", "/v1/agents/{agent_id}/public-lookups", {}, {}),
+    ("PUT", "/v1/agents/{agent_id}/public-lookups", {"enabled": False}, {}),
     (
         "POST",
         "/v1/agents/{agent_id}/actions",

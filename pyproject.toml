@@ -141,6 +141,7 @@ source_modules = [
     "apps.api.legal",
     "apps.api.live",
     "apps.api.ops",
+    "apps.api.public_lookup",
     "apps.api.quality",
     "apps.api.reliability",
     "apps.api.retrieval",

@@ -39,6 +39,7 @@ PANEL_MODEL_PRICING: Final = "model_pricing"
 PANEL_DASHBOARD_DATA_USE: Final = "dashboard_data_use"
 PANEL_IN_CALL_DATA_USE: Final = "in_call_data_use"
 PANEL_SERVER_ONLY_KEYS: Final = "server_only_keys"
+PANEL_PUBLIC_LOOKUPS: Final = "public_lookups"
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +108,17 @@ SECTIONS: Final[tuple[Section, ...]] = (
             Subsection("quality", "Call quality"),
         ),
         panels_after=(PANEL_ENGINE_MINUTE_PRICE,),
+    ),
+    Section(
+        "public-lookups",
+        "Live information on calls",
+        "Agents checking the weather and the web for a caller.",
+        (
+            Subsection("use", "Who can use it"),
+            Subsection("limits", "Limits"),
+            Subsection("prices", "What it costs us"),
+        ),
+        panels_before=(PANEL_PUBLIC_LOOKUPS,),
     ),
     Section(
         "telephony",
@@ -1215,6 +1227,80 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Length of what an agent reads for one question",
         "The most letters of those passages. More gives a fuller answer, later.",
         _OWN_KEYS,
+    ),
+    "public_lookup_enabled": _m(
+        "public-lookups",
+        "use",
+        "Look public facts up on calls",
+        "Agents whose owner switched it on may check the web and the weather.",
+        _OWN_LOOP,
+        details="Needs a key and a price for at least one source, and clients told. The panel "
+        "above lists what is missing. Off, no call is offered it.",
+    ),
+    "public_lookup_disclosed": _m(
+        "public-lookups",
+        "use",
+        "Clients have been told about lookups",
+        "Set it once the privacy pages name the change and clients have had their notice.",
+        _OWN_LOOP,
+        details="Each question goes to the search or weather company. One holding the caller's "
+        "number or saved name is not sent. Our data agreement promises notice before a new "
+        "company is used.",
+    ),
+    "public_lookup_test_tenant_ids": _m(
+        "public-lookups",
+        "use",
+        "Test lookups on chosen accounts",
+        "Only accounts you own or that agreed. Their agents need their own switch on too.",
+        _OWN_LOOP,
+    ),
+    "public_lookup_web_inr": _m(
+        "public-lookups",
+        "prices",
+        "Cost of one web lookup",
+        "What the search company charges us for one request, in rupees.",
+        _OWN_LOOP,
+        details="Without it the web is not asked. Every lookup is recorded at this figure.",
+    ),
+    "public_lookup_weather_inr_per_month": _m(
+        "public-lookups",
+        "prices",
+        "Weather plan, a month",
+        "What the weather company's plan costs us each month, in rupees.",
+        _OWN_LOOP,
+        details="Without it the weather is not asked. The fee is fixed, so one lookup adds "
+        "nothing.",
+    ),
+    "public_lookup_month_cap_inr": _m(
+        "public-lookups",
+        "limits",
+        "Most to spend on web lookups in a month",
+        "Over every client. Reaching it stops lookups and raises one alarm.",
+        _OWN_LOOP,
+        details="Starts again on the 1st, Indian time. The weather plan is not counted.",
+    ),
+    "public_lookup_per_call": _m(
+        "public-lookups",
+        "limits",
+        "Lookups on one call",
+        "Past it the agent says it cannot check.",
+        _OWN_LOOP,
+    ),
+    "public_lookup_client_month_max": _m(
+        "public-lookups",
+        "limits",
+        "Lookups for one client in a month",
+        "Shown to the client beside the switch.",
+        _OWN_LOOP,
+    ),
+    "public_lookup_time_allowed_ms": _m(
+        "public-lookups",
+        "limits",
+        "Longest a lookup may take",
+        "Past it the agent says it cannot check just now.",
+        _OWN_LOOP,
+        details="The caller waits this long on top of an ordinary answer that uses a tool. The "
+        "agent's waiting line covers it.",
     ),
     "own_stack_clear_tts_model": _m(
         "voice-engine",
@@ -2936,6 +3022,17 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     ),
     "warm_hand_over_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
     "gnani_test_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
+    "public_lookup_test_tenant_ids": ControlHint(
+        kind="entity_picker", source="tenants", multiple=True
+    ),
+    "public_lookup_web_inr": ControlHint(unit="per lookup"),
+    "public_lookup_weather_inr_per_month": ControlHint(unit="per month"),
+    "public_lookup_month_cap_inr": ControlHint(unit="per month"),
+    "public_lookup_per_call": ControlHint(unit="lookups", help="1 to 10."),
+    "public_lookup_client_month_max": ControlHint(unit="lookups", help="1 to 100,000."),
+    "public_lookup_time_allowed_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="500 to 5,000."
+    ),
     "koyal_test_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
     "plivo_speech_auth_id": ControlHint(placeholder="SA..."),
     "default_agent_voice_id": ControlHint(kind="entity_picker", source="client_voices"),
@@ -3360,6 +3457,10 @@ HIGH_RISK: Final[dict[str, str]] = {
     "from its next call. A wrong name leaves them deaf.",
     "gnani_voices_enabled": "On, clients are offered Gnani's voices. Off, agents on one speak in a "
     "Sarvam voice of the same gender from their next call.",
+    "public_lookup_enabled": "On, agents whose owner switched it on send callers' questions to the "
+    "search and weather companies. We pay for each.",
+    "public_lookup_test_tenant_ids": "Only accounts you own or that agreed: their callers' "
+    "questions go to companies clients at large have not been told about yet.",
     "koyal_voices_enabled": "On, clients are offered Koyal's voices. Off, agents on one speak in a "
     "Sarvam voice of the same gender from their next call.",
     "koyal_test_tenant_ids": "Only accounts you own or that agreed: their agents' words go to "
@@ -3497,6 +3598,7 @@ __all__ = [
     "PANEL_FX_RATE",
     "PANEL_MODEL_PRICING",
     "PANEL_NUMBER_PRICE",
+    "PANEL_PUBLIC_LOOKUPS",
     "PANEL_RATE_CARD",
     "PANEL_SERVER_ONLY_KEYS",
     "PANEL_TTS_PLAN_FEE",

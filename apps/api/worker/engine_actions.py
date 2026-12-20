@@ -85,6 +85,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine.hosted_platform import PUBLIC_LOOKUP_ENGINES
 from apps.api.engine.in_call_actions import (
     CALL_ID_FIELD,
     CALL_ID_HEADER,
@@ -95,6 +96,7 @@ from apps.api.engine.in_call_client import InCallClient, in_call_client
 from apps.api.forwarding.service import published_numbers
 from apps.api.forwarding.testing import classify_caller
 from apps.api.ingest.service import normalize_phone
+from apps.api.public_lookup.lookup import look_up_public
 from apps.api.reliability.engine_actions import (
     ACTION_ENGINES,
     ACTIONS_PATH,
@@ -104,6 +106,7 @@ from apps.api.reliability.engine_actions import (
     HANDOFF,
     KNOWLEDGE,
     OPT_OUT,
+    PUBLIC_FACTS,
     open_action_secret,
 )
 from apps.api.reliability.in_call_once import Family, once_per_call
@@ -124,7 +127,7 @@ router = APIRouter(prefix=ACTIONS_PATH, tags=["engine-actions"])
 _REF_MAX: Final = 128
 #: The largest body an action of ours can produce: six bounded strings in a JSON object.
 _BODY_MAX: Final = 8 * 1024
-_TOOLS: Final = frozenset({OPT_OUT, CALLBACK, CALLBACK_CANCEL, HANDOFF, KNOWLEDGE})
+_TOOLS: Final = frozenset({OPT_OUT, CALLBACK, CALLBACK_CANCEL, HANDOFF, KNOWLEDGE, PUBLIC_FACTS})
 #: A secret no route holds, compared against when there is nothing to compare, so an
 #: unknown agent costs the same comparison as a known one.
 _DECOY: Final = secrets.token_urlsafe(32)
@@ -551,6 +554,19 @@ async def engine_action(
                 tenant_id=route.tenant_id,
                 question=args.get("question") or "",
                 caller_words=args.get("caller_words") or "",
+            )
+        )
+    if tool == PUBLIC_FACTS:
+        # Here for the same reason. Its own checks say whether this agent may (`lookup`).
+        return JSONResponse(
+            await look_up_public(
+                tenant_id=route.tenant_id,
+                agent_id=route.agent_id,
+                engine_agent_ref=agent,
+                call_ref=call_id if engine in PUBLIC_LOOKUP_ENGINES else None,
+                question=args.get("question") or "",
+                place=args.get("place") or "",
+                about=args.get("about") or "",
             )
         )
     if tool == HANDOFF:
