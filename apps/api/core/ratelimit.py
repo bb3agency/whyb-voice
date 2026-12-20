@@ -165,6 +165,9 @@ PROFILES: dict[str, LimitProfile] = {
     # Resend's delivery reports (D-1130): one per email sent at most, from Svix's senders.
     # Resend retries for about 28 hours, so a 429 costs latency, never an event.
     "webhook_email": LimitProfile("webhook_email", per_client=600, per_tenant=None),
+    # Pipecat Cloud and Cloudflare saying our account is near a limit (D-1168): a few a month, so
+    # more than this from one address is a flood. Its own name is what an operator reads off a 429.
+    "webhook_service": LimitProfile("webhook_service", per_client=120, per_tenant=None),
     # Browser-tier violation reports (D-541). Its own profile because the caller is a
     # BROWSER with no session and no tenant, and because the traffic shape is unlike every
     # other unauthenticated surface here: one page load that trips a policy can emit a
@@ -298,6 +301,8 @@ RULES: tuple[Rule, ...] = (
     Rule("/hooks/v1/kyc/**", "webhook_verification"),
     Rule("/hooks/v1/meta/whatsapp", "webhook_meta"),
     Rule("/hooks/v1/resend", "webhook_email"),
+    Rule("/hooks/v1/pipecat-cloud", "webhook_service"),
+    Rule("/hooks/v1/cloudflare", "webhook_service"),
     # No method set, deliberately: this is a FAMILY rule (like `/hooks/v1/razorpay`
     # above) and not a cost weight over one. `tests/rate_limit_census_test` reads
     # `Rule.methods` as the structural difference between the two, and a cost weight is

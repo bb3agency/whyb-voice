@@ -118,6 +118,8 @@ def test_every_rule_names_a_profile_that_exists() -> None:
         ("/hooks/v1/ingest/meta/{webhook_id}", "POST", "webhook_ingest"),
         ("/hooks/v1/ingest/meta/{webhook_id}", "GET", "webhook_ingest"),
         ("/hooks/v1/razorpay", "POST", "webhook_payment"),
+        ("/hooks/v1/pipecat-cloud", "POST", "webhook_service"),
+        ("/hooks/v1/cloudflare", "POST", "webhook_service"),
         # Cost weighting: the expensive route and its cheap neighbour under one prefix.
         ("/v1/leads/export.csv", "GET", "bulk_read"),
         ("/v1/leads/{lead_id}", "GET", "client_api"),
