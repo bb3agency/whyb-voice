@@ -50,7 +50,16 @@ from whyb_shared.engine import (
 )
 from whyb_shared.languages import LANGUAGES
 from whyb_shared.opening_notices import NONE_SAID
-from whyb_shared.spoken_style import WHY_PREFIX, CallWhy, opening_in, style_for, why_line_in
+from whyb_shared.spoken_style import (
+    WHY_PREFIX,
+    CallWhy,
+    PublishedEntry,
+    PublishedLanguage,
+    install_published,
+    opening_in,
+    style_for,
+    why_line_in,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -228,16 +237,16 @@ def dialled(monkeypatch: pytest.MonkeyPatch, _daytime: None) -> list[CallContext
     return seen
 
 
-async def _line_voiced_by_a_caller() -> tuple[UUID, UUID, UUID]:
+async def _line_voiced_by_a_caller(language: str = "en-IN") -> tuple[UUID, UUID, UUID]:
     """A live Inbound line whose agent elsewhere only places calls, as on the founder's account."""
     tenant_id, agent_id = await _dialable_tenant()
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
                 "UPDATE agents SET name = 'Asha', direction = 'outbound', "
-                "language_primary = 'en-IN', languages_extra = '{}' WHERE id = :a"
+                "language_primary = :lang, languages_extra = '{}' WHERE id = :a"
             ),
-            {"a": agent_id},
+            {"a": agent_id, "lang": language},
         )
         line_id = await lines.create_line(
             session, tenant_id=tenant_id, agent_id=agent_id, name="Front desk", created_by=None
@@ -324,6 +333,34 @@ async def test_a_call_back_asked_for_on_a_lines_call_says_so_and_knows_what_was_
     assert "the small red cycle" in ctx.context_note and SUMMARY in ctx.context_note
     assert "Left to do: Tell them if the small size is in stock." in ctx.context_note
     assert call_reason_value(ctx.context_note) == ctx.context_note, "none of it is cut"
+
+
+@pytest.mark.parametrize("published", [False, True])
+async def test_a_telugu_call_back_says_why_it_rings_in_the_founders_words(
+    dialled: list[CallContext], published: bool
+) -> None:
+    """In the opening the dial is given, also where he has published words of his own for Telugu."""
+    tenant_id, agent_id, line_id = await _line_voiced_by_a_caller("te-IN")
+    phone = _phone()
+    source = await _earlier_call(tenant_id, agent_id, line_id, phone)
+    await _book(tenant_id, agent_id, phone, source=source)
+    swap = {"formal": "zzqword", "spoken": "send", "in_prompt": False, "in_speech": True}
+    mine = {("swap", "zzqword"): PublishedEntry(swap, approved=True)}
+    try:
+        if published:
+            install_published({"te-IN": PublishedLanguage(entries=mine)})
+        assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 1
+    finally:
+        install_published(None)
+    opening = dialled[0].opening
+    assert opening is not None
+    why = "మీరు తిరిగి కాల్ చేయమన్నారు కదా, అందుకే చేస్తున్నాను."
+    assert why in opening and opening.index(why) < opening.rindex("?")
+
+
+def test_every_reason_is_written_in_telugu() -> None:
+    for why in ("asked", "missed", "cut_short", "follow_up", "new_lead"):
+        assert why_line_in("te-IN", why)  # type: ignore[arg-type]
 
 
 async def test_a_call_back_the_business_arranged_claims_nothing_about_the_person(
