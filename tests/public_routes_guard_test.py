@@ -269,8 +269,12 @@ class TestWiring:
 
         RAISED 70 -> 71 for `POST /v1/worker/voice/{engine_call_id}/cannot-begin` (D-1144): our
         own loop saying it could not begin a call. The same `verify_loop` and 401 as `/leaving`;
-        it acts only on a live call our own id names, and answers nothing about it."""
-        assert len(exempt) <= 71, sorted(exempt)
+        it acts only on a live call our own id names, and answers nothing about it.
+
+        RAISED 71 -> 73 by D-1168: `POST /hooks/v1/{pipecat-cloud,cloudflare}`, where two companies
+        tell us themselves that something is running out there. One is signed and the other carries
+        our own secret, and what either says is a hint for our watch: it stops no call."""
+        assert len(exempt) <= 73, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

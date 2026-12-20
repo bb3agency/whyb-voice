@@ -678,6 +678,58 @@ _OPS_WRITES_WITHOUT_STEP_UP = {
         "it first, because the check after it may take a minute and must not hold a session. "
         "`loop_places_test.test_a_move_is_confirmed_checked_and_never_half_made` drives it."
     ),
+    ("apps/api/ops/admin_warning_routes.py", "set_my_warnings"): (
+        "the admin's own warnings and own number, proved by a code sent to it (D-1169). Another "
+        "admin's are out of reach, a service out of credit is mailed to the alarm address "
+        "whatever is switched here, and it is audited."
+    ),
+    ("apps/api/ops/admin_warning_routes.py", "add_my_number"): (
+        "the admin's own warnings and own number, proved by a code sent to it (D-1169). Another "
+        "admin's are out of reach, a service out of credit is mailed to the alarm address "
+        "whatever is switched here, and it is audited."
+    ),
+    ("apps/api/ops/admin_warning_routes.py", "confirm_my_number"): (
+        "the admin's own warnings and own number, proved by a code sent to it (D-1169). Another "
+        "admin's are out of reach, a service out of credit is mailed to the alarm address "
+        "whatever is switched here, and it is audited."
+    ),
+    ("apps/api/ops/admin_warning_routes.py", "remove_my_number"): (
+        "the admin's own warnings and own number, proved by a code sent to it (D-1169). Another "
+        "admin's are out of reach, a service out of credit is mailed to the alarm address "
+        "whatever is switched here, and it is audited."
+    ),
+    ("apps/api/ops/admin_warning_routes.py", "send_me_a_test"): (
+        "sends the admin a test at their own address and number, at most once a minute. It "
+        "saves nothing."
+    ),
+    ("apps/api/ops/admin_warning_routes.py", "submit_warning_templates"): (
+        "sends Meta our own shipped wording for approval, which no request can change. It "
+        "reaches no client or call, and it is audited."
+    ),
+    ("apps/api/ops/balance_routes.py", "type_entry"): (
+        "a figure we typed ourselves (D-1168). It moves our estimate and its warnings, and an "
+        "estimate never stops or starts a call. It is audited."
+    ),
+    ("apps/api/ops/balance_routes.py", "set_levels"): (
+        "the levels one service is warned at (D-1168). They stop and start no call, and it is "
+        "audited."
+    ),
+    ("apps/api/ops/balance_routes.py", "check_now"): (
+        "asks the service whether it serves us. Calls stop or start on what it answers and "
+        "never on the press, and it is audited."
+    ),
+    ("apps/api/ops/balance_routes.py", "acknowledge"): (
+        "says one warning was seen, so it is not repeated each day. The next change of state is "
+        "told afresh, and it is audited."
+    ),
+    ("apps/api/ops/service_hook_routes.py", "pipecat_cloud_events"): (
+        "not an operator's: the company's own message, refused without the proof of our secret. "
+        "It is a hint for our own watch and stops no call."
+    ),
+    ("apps/api/ops/service_hook_routes.py", "cloudflare_events"): (
+        "not an operator's: the company's own message, refused without the proof of our secret. "
+        "It is a hint for our own watch and stops no call."
+    ),
     ("apps/api/ops/voice_comparison_routes.py", "post_finish"): (
         "closes a round once every pair is rated, which unlocks its reveal and CSV. It reaches "
         "no agent, call, client or price, and it is audited."
