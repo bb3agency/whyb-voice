@@ -13,10 +13,11 @@ from whyb_shared.call_script import (
     CALLER_NAME_SLOT,
     ENDING_HEADER,
     OBJECTIONS_LEAD,
+    ORDERED_OUTCOMES_LEAD,
     OUTCOMES_HEADER,
-    OUTCOMES_LEAD,
     STAGE_DETAIL_MAX,
     STEP_EXAMPLES_LEAD,
+    TALK_OUTCOMES_LEAD,
     CallScript,
     ConversationStage,
     Objection,
@@ -116,7 +117,9 @@ def test_each_steps_instruction_actions_and_outcome_are_read_once(native: bool) 
     read = _what_the_model_reads(script, native=native)
     for i, stage in enumerate(script.stages, 1):
         assert read.count(f"Instruction {i}:") == 1, (native, i)
-        assert read.count(f"Outcome {i} reached") == 1, (native, i)
+        # The close is only talk: there is nothing to get from them before they may go (D-1165).
+        wanted = 0 if i == len(script.stages) else 1
+        assert read.count(f"Outcome {i} reached") == wanted, (native, i)
         for action in stage.procedure:
             assert read.count(action.action) == 1, (native, action.action)
 
@@ -146,7 +149,7 @@ def test_an_outcome_a_full_step_cannot_hold_is_said_once_in_step_outcomes() -> N
 
 def test_the_outcome_rule_is_said_once() -> None:
     body = compile_call_script(_rytu(), languages=(TE, EN))
-    assert body.count(OUTCOMES_LEAD) == 1
+    assert body.count(f"{TALK_OUTCOMES_LEAD} {ORDERED_OUTCOMES_LEAD}") == 1
     assert body.count(STEP_EXAMPLES_LEAD) == 1
 
 

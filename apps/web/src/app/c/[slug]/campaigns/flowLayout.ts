@@ -13,7 +13,7 @@
  *
  * Two kinds of way on. An EXPLICIT link is a branch or an Otherwise the script holds. An
  * IMPLICIT link is the call's own order: a scenario with no Otherwise goes on to the next
- * step once that step's outcome is reached (`call_script.OUTCOMES_LEAD`). It always runs to
+ * step (`call_script.in_order`: gated on its outcome only when done in order). It always runs to
  * the very next column; one into a scenario the
  * source already links to is not drawn twice.
  */

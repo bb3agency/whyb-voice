@@ -92,8 +92,8 @@ def test_each_step_outcome_compiles_as_what_the_step_must_reach_however_the_call
     """FAILS IF: an outcome is not in the instructions, is not said to be reached by any
     scenario, or does not say what happens when it clearly cannot be reached."""
     script = _script(
-        _stage("s1", "Has the app", step=1),
-        _stage("s2", "No app yet", step=1),
+        _stage("s1", "Has the app", "Open the app.", step=1),
+        _stage("s2", "No app yet", "Help them install the app.", step=1),
         _stage("s3", "Close", step=2),
         step_outcomes=[StepOutcome(step=1, outcome="The person says the app is open.")],
     )
@@ -101,7 +101,7 @@ def test_each_step_outcome_compiles_as_what_the_step_must_reach_however_the_call
     assert OUTCOMES_HEADER in body
     assert body.count("Go on only when: The person says the app is open.") == 2
     lead = body.split(OUTCOMES_HEADER, 1)[1].splitlines()[0]
-    assert "however the person answers" in lead and "Otherwise" in lead
+    assert "once what they say shows it" in lead and "Otherwise" in lead
     steps = native_steps(script)
     assert steps[0].detail.endswith("Go on only when: The person says the app is open.")
     assert "Go on only when" not in steps[2].detail

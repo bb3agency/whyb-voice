@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from whyb_shared.call_script import CallScript, stage_steps, substitute_variables
+from whyb_shared.call_script import CallScript, ordered_steps, stage_steps, substitute_variables
 from whyb_shared.spoken_guard import textbook_note
 
 from apps.api.agents import turn_checks
@@ -318,7 +318,7 @@ def stalled_problems(script: CallScript, _context: LintContext) -> list[str]:
     model copies it as the whole turn and the caller is left to ask what comes next. A step
     the call goes nowhere from is a close, where a short thank-you is the turn."""
     return [
-        f"{path}: is only a reaction; end it on the question or next step it leads to."
+        f"{path}: is only a reaction; say what the step is there to say."
         for i, (path, text) in _step_lines(script).items()
         if turn_checks.only_reaction(_heard(text)) and _following(script, i)
     ]
@@ -352,7 +352,8 @@ def asked_done_too_soon_problems(script: CallScript, _context: LintContext) -> l
 
 # --- step outcomes (founder, 24 Nov 2026) -----------------------------------------------------
 def moved_on_unconfirmed_problems(script: CallScript, _context: LintContext) -> list[str]:
-    """A step with an outcome, not the last, none of whose scenarios has a way out: the
+    """A step done in order (`call_script.ordered_steps`; a step that is only talk may be left
+    and needs no way out) with an outcome, not the last, none of whose scenarios has a way out: the
     outcomes section sends a step that cannot be reached to its way out "else its Otherwise",
     so with none the call goes on to the next step without the outcome. Named on the step's
     first scenario's instruction, the line a fix may say the way out in. A step without an
@@ -360,7 +361,7 @@ def moved_on_unconfirmed_problems(script: CallScript, _context: LintContext) -> 
     if not script.stages:
         return []
     steps = stage_steps(script.stages)
-    has_outcome = {o.step for o in script.step_outcomes}
+    has_outcome = {o.step for o in script.step_outcomes} & ordered_steps(script)
     last = max(steps)
     first: dict[int, int] = {}
     with_exit: set[int] = set()
