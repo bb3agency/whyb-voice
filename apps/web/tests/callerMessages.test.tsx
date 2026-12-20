@@ -48,7 +48,7 @@ describe("Messages to your callers", () => {
   it.each([
     ["reconnect", "Your WhatsApp has to be connected again.", "Reconnect WhatsApp"],
     ["account_problem", "Your WhatsApp number can't send yet.", "See what's wrong"],
-    ["payment", "Meta could not charge your card.", "Fix payment in Meta"],
+    ["payment", "Meta could not take payment.", "Fix payment in Meta"],
   ] as const)("says once what stops the whole account: %s", async (state, words, button) => {
     await shown({ state, enabled: true });
     expect(await screen.findAllByText(words)).toHaveLength(1);
@@ -154,7 +154,7 @@ describe("Messages to your callers", () => {
   it("puts every reason in words, and never a code", () => {
     expect(notSentWords("blocked_calling_hours")).toBe("This number may not be messaged now.");
     expect(notSentWords("whatsapp_http_400")).toBe("WhatsApp did not accept it.");
-    expect(notSentWords("whatsapp_payment_problem")).toBe("Meta could not charge your card.");
+    expect(notSentWords("whatsapp_payment_problem")).toBe("Meta could not take payment.");
     expect(messageName("missed_call")).toBe("Missed your call");
   });
 });

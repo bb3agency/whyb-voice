@@ -789,14 +789,14 @@ _SWITCH_WORDS: Final[dict[str, tuple[str, str, str, str]]] = {
         "Ask callers who book to save your number",
         "on the Phone numbers screen",
         "Callers who book, and opted in to messages, get one WhatsApp from your own number. "
-        "Meta charges your card.",
+        "Meta charges you for them.",
         "Callers who book are not sent the save-our-number WhatsApp.",
     ),
     "missed_call_whatsapp": (
         "Message people a campaign could not reach",
         "on Integrations, WhatsApp",
         "Someone who missed every try, and opted in to messages, gets one WhatsApp from your "
-        "own number. Meta charges your card.",
+        "own number. Meta charges you for them.",
         "People a campaign could not reach are not messaged.",
     ),
     "daily_summary": (

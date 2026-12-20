@@ -8,7 +8,7 @@
  * confirmation or a payment link while the caller is on the line. One primary action:
  * "Connect WhatsApp", which opens Meta's own window. Before it, the screen says in plain
  * words what to have ready, what Meta's window will ask, and who pays Meta (the owner, on
- * their own card; WHYB Voice adds nothing). Until WHYB Voice's Meta set-up is finished, or this
+ * their own UPI or card; WHYB Voice adds nothing). Until WHYB Voice's Meta set-up is finished, or this
  * week's Meta onboarding limit is used, the same space shows the provider-key guides instead
  * of a button that cannot work.
  *
@@ -62,6 +62,7 @@ import { WhatWeCanDo, YourAccount } from "./AccountControl";
 import { BusinessDetails, detailsOf, type BusinessOnWhatsApp } from "./BusinessDetails";
 import { ProfilePicture } from "./ChatProfile";
 import { KeyGuides } from "./KeyGuides";
+import { MetaGuide } from "./MetaGuide";
 import { ProfileCard, type PictureSave } from "./ProfileCard";
 import { Templates } from "./Templates";
 import { connectionSteps, headline, type ConnectionStep, type StepState } from "./steps";
@@ -365,7 +366,7 @@ function ConnectFlow({
           <p className="text-meta text-ink-muted">Your templates and actions stay.</p>
         </>
       ) : (
-        <ConnectSteps choice={choice} pricingUrl={pricingUrl} />
+        <ConnectSteps choice={choice} pricingUrl={pricingUrl} details={details} />
       )}
 
       {notice && (
@@ -413,7 +414,15 @@ function ConnectFlow({
 }
 
 /** What to have ready and what happens, for a first connection. */
-function ConnectSteps({ choice, pricingUrl }: { choice: SignupChoice; pricingUrl: string }) {
+function ConnectSteps({
+  choice,
+  pricingUrl,
+  details,
+}: {
+  choice: SignupChoice;
+  pricingUrl: string;
+  details: BusinessOnWhatsApp | null;
+}) {
   const isExisting = choice === "grant_access";
   return (
     <>
@@ -426,26 +435,35 @@ function ConnectSteps({ choice, pricingUrl }: { choice: SignupChoice; pricingUrl
           )}
           {choice === "business_app" && <li>The WhatsApp Business app, updated.</li>}
           {isExisting && <li>Admin access to your provider&rsquo;s WhatsApp account.</li>}
-          <li>A card for Meta, charged per message. We add nothing.</li>
+          <li>UPI or a card, to pay Meta per message. We add nothing.</li>
         </ul>
       </div>
 
-      <div>
-        <h3 className="text-body font-semibold text-ink">What happens</h3>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-body text-ink">
-          <li>In Meta&rsquo;s window, sign in and pick your business.</li>
-          {choice === "new" && <li>Check your details, then enter your number and the code.</li>}
-          {isExisting && <li>Pick your WhatsApp account, if Meta offers it.</li>}
-          <li>Back here, we set up your number and messages.</li>
-          <li>
-            In WhatsApp Manager, add your card once.
-            <span className="block text-ink-muted">Meta reviews messages in up to {TEMPLATE_REVIEW_HOURS} hours.</span>
-          </li>
-        </ol>
-      </div>
+      {choice === "new" ? (
+        <MetaGuide
+          business={{
+            name: details?.draft.business_name.trim() ?? "",
+            email: details?.draft.email.trim() ?? "",
+            website: details?.draft.website.trim() ?? "",
+          }}
+        />
+      ) : (
+        <div>
+          <h3 className="text-body font-semibold text-ink">What happens</h3>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-body text-ink">
+            <li>In Meta&rsquo;s window, sign in and pick your business.</li>
+            {isExisting && <li>Pick your WhatsApp account, if Meta offers it.</li>}
+            <li>Back here, we set up your number and messages.</li>
+            <li>
+              In WhatsApp Manager, add UPI or a card.
+              <span className="block text-ink-muted">Meta reviews messages in up to {TEMPLATE_REVIEW_HOURS} hours.</span>
+            </li>
+          </ol>
+        </div>
+      )}
 
       <p className="text-meta text-ink-muted">
-        Your card pays for WhatsApp. WHYB credits pay for calls.{" "}
+        You pay Meta for WhatsApp. WHYB credits pay for calls.{" "}
         <a href={pricingUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
           See Meta&rsquo;s prices
         </a>

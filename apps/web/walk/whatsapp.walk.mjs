@@ -345,6 +345,21 @@ const PARTS = {
     await one.shot("1-before-connecting");
     await one.shot("9-accounts-before", one.accounts);
     await one.press("Continue");
+    const guide = one.page.getByRole("region", { name: "What Meta asks you" });
+    for (let page = 1; ; page += 1) {
+      await one.shot(`1-guide-${page}`, page === 1 ? undefined : guide);
+      // A drawing is cut off at its own edge, so one that has grown too tall loses its button.
+      const [held, needs] = await guide.locator("figure > [aria-hidden]").evaluate((el) => [el.clientHeight, el.scrollHeight]);
+      must(needs <= held, `page ${page} of the guide is ${needs - held}px taller than its frame`);
+      const next = guide.getByRole("button", { name: "Next step" });
+      if (await next.isDisabled()) {
+        must(page === 8, `the guide ended at page ${page}`);
+        break;
+      }
+      await next.click();
+    }
+    must((await one.page.getByLabel("Business name").count()) === 0, "the details came back");
+    ok("the guide shows each of Meta's screens");
     one.will(FIRST, "CANCEL");
     await one.press("Connect WhatsApp");
     await one.sees("Nothing was connected.");
@@ -486,7 +501,7 @@ const PARTS = {
 
     await control("fail", { send: [[400, 131042]] });
     await missed(world[0], uma);
-    await one.says("Meta could not charge your card.");
+    await one.says("Meta could not take payment.");
     must((await one.panel.getByRole("link", { name: "Fix payment in Meta" }).count()) === 1, "not one way to pay");
     await one.sees("Payment problem");
     await one.shot("8-callers-payment", one.panel);

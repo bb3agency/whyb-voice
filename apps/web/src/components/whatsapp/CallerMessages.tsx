@@ -63,7 +63,7 @@ const ACCOUNT_TROUBLE: Partial<Record<CallerMessageState, Trouble>> = {
   not_connected: { tone: "neutral", words: "Connect your WhatsApp to switch these on.", action: "connect", button: "Connect WhatsApp" },
   reconnect: { tone: "stop", words: "Your WhatsApp has to be connected again.", action: "reconnect", button: "Reconnect WhatsApp" },
   account_problem: { tone: "warn", words: "Your WhatsApp number can't send yet.", action: "section", button: "See what's wrong" },
-  payment: { tone: "stop", words: "Meta could not charge your card.", action: "meta", button: "Fix payment in Meta" },
+  payment: { tone: "stop", words: "Meta could not take payment.", action: "meta", button: "Fix payment in Meta" },
 };
 
 const MESSAGE_TROUBLE: Partial<Record<CallerMessageState, Trouble>> = {
@@ -124,7 +124,7 @@ export function CallerMessagesPanel({
       panel
       title={title}
       description="Sent from your own WhatsApp number."
-      info="Only people who agreed to messages get one, and never a number on your do-not-call list. Meta charges your card for each."
+      info="Only people who agreed to messages get one, and never a number on your do-not-call list. Meta charges you for each."
     >
       {messages.isLoading ? (
         <Skeleton rows={only ? 1 : 2} label="Loading the messages" />

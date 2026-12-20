@@ -255,7 +255,7 @@ describe("a connected number", () => {
   it("calls payment working only from a message Meta billed, and a refusal a problem with one button", async () => {
     const first = await screenWith({});
     expect(await screen.findByText("Not confirmed")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Add card in Meta" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Add payment in Meta" })).toBeTruthy();
     first.unmount();
     const second = await screenWith({ payment: "working", last_charged_at: "2026-12-18T06:00:00Z" });
     expect(await screen.findByText("Working")).toBeTruthy();

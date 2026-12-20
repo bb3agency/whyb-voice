@@ -57,7 +57,7 @@ const NOT_SENT: Record<string, string> = {
   whatsapp_template_removed: "The message was removed at Meta.",
   too_late: "A day had passed since the call.",
   switched_off: "You switched it off.",
-  whatsapp_payment_problem: "Meta could not charge your card.",
+  whatsapp_payment_problem: "Meta could not take payment.",
   whatsapp_key_refused: "Your provider refused your key. Replace it.",
   whatsapp_not_reached: "WhatsApp could not be reached.",
   whatsapp_unanswered: "WhatsApp did not answer. Check the chat.",

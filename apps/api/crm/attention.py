@@ -1240,7 +1240,7 @@ async def save_number_message(session: AsyncSession) -> AttentionSource:
         kind = "save_number_charged"
         title = "Meta charges you for “Save our number”"
         detail = (
-            "This WhatsApp to callers now goes from your own number, so Meta charges your card "
+            "This WhatsApp to callers now goes from your own number, so Meta charges you "
             "for each one. You can switch it off."
         )
         href = "/integrations#caller-messages"
