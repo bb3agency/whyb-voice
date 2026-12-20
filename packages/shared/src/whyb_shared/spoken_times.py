@@ -55,9 +55,10 @@ _LISTS: Final[Mapping[str, int]] = {
 }
 _OF_THE_QUARTER: Final = {0: "hour", 15: "quarter_past", 30: "half_past", 45: "quarter_to"}
 _DAY_CLOCK: Final = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
+#: Not one end of a range ("9am-6pm"): said in words, the dash between them is not.
 _TIME: Final = (
-    r"(?<![\w.,/:₹])(?P<hour>1[0-2]|[1-9])(?::(?P<minute>[0-5]\d))?(?![\d:])"
-    r"(?:\s*(?P<half>[ap])(?:\.\s?m\.|m(?![A-Za-z])))?"
+    r"(?<![\w.,/:₹])(?<![\dmM][-\u2013])(?P<hour>1[0-2]|[1-9])(?::(?P<minute>[0-5]\d))?(?![\d:])"
+    r"(?:\s*(?P<half>[ap])(?:\.\s?m\.|m(?![A-Za-z])))?(?![-\u2013]\d)"
 )
 #: How many words from a time may already say the part of the day.
 _NEAR_WORDS: Final = 2

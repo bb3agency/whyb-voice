@@ -69,6 +69,8 @@ class ChatReply:
     looked_up_knowledge: bool
     #: The reply stopped part-way.
     cut_short: bool
+    #: The agent said nothing and meant to, as it would on a call.
+    stayed_quiet: bool
 
 
 async def _say(
@@ -146,6 +148,7 @@ async def send(
         reply=turn.reply,
         looked_up_knowledge=knowledge_tool in turn.tools,
         cut_short=turn.failed_part_way,
+        stayed_quiet=turn.stayed_quiet,
     )
 
 
@@ -223,6 +226,7 @@ class Rehearsed:
     session: str
     reply: str
     cut_short: bool
+    stayed_quiet: bool
     actions: tuple[RehearsedAction, ...]
     flags: tuple[ReplyFlag, ...]
     #: "saved": the holder's test holder, republished with the saved script; "live": the
@@ -399,6 +403,7 @@ async def rehearse(
         session=turn.session,
         reply=turn.reply,
         cut_short=turn.failed_part_way,
+        stayed_quiet=turn.stayed_quiet,
         actions=tuple(action_words(tool, knowledge_tool=knowledge_tool) for tool in tools),
         flags=await _reply_flags(session, kind, holder_id, agent_id, cleaned, turn.reply),
         runs=runs,

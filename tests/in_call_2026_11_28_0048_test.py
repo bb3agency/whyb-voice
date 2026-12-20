@@ -184,4 +184,4 @@ def test_a_textbook_turn_is_not_shown_while_a_plain_one_remains() -> None:
 def test_the_writer_keeps_actions_apart_and_writes_criteria_as_what_they_see() -> None:
     assert "its aim only, never its actions listed again" in STEP_INSTRUCTION
     assert "never that they confirm or tell you" in STEP_INSTRUCTION
-    assert "ONE action or asks ONE question, never two joined" in STEP_INSTRUCTION
+    assert "at most ONE action or ONE question, never two joined" in STEP_INSTRUCTION

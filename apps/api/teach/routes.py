@@ -1037,6 +1037,8 @@ class TryChatOut(Strict):
     reply: str
     looked_up_knowledge: bool
     cut_short: bool
+    #: Nothing was said and that was meant, as on a call.
+    stayed_quiet: bool
     cost_note: str
 
 
@@ -1068,6 +1070,7 @@ async def try_chat_send(
         reply=reply.reply,
         looked_up_knowledge=reply.looked_up_knowledge,
         cut_short=reply.cut_short,
+        stayed_quiet=reply.stayed_quiet,
         cost_note=try_chat.COST_NOTE,
     )
 

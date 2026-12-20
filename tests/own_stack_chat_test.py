@@ -37,7 +37,9 @@ from tests.own_call_loop_test import (  # noqa: F401
     place,
 )
 from tests.own_loop_fakes import FakeCarrier
+from whyb_shared.call_moments import ask_for, line_for
 from whyb_shared.engine import today_value
+from whyb_shared.speech_stops import LISTEN_MARK, SAY_AGAIN_MARK
 from whyb_shared.voice_session import END_CALL, HAND_OVER
 
 pytestmark = [pytest.mark.rls]
@@ -120,7 +122,7 @@ async def test_an_action_switched_off_is_not_offered(
 ) -> None:
     await _holds(place.ref, BOOK, off="book_site_visit")
     model = Model(ChatOutcome(content="Hello."))
-    await _try(place.ref, model, monkeypatch, "Hello")
+    await _try(place.ref, model, monkeypatch, "I need a visit")
     assert model.offered() == {END_CALL}
 
 
@@ -296,8 +298,71 @@ async def test_an_agent_that_does_not_hang_up_is_not_offered_it(
 ) -> None:
     place = await make_place(end_call_on_finish=False)  # noqa: F811
     model = Model(ChatOutcome(content="Hello."))
-    await _try(place.ref, model, monkeypatch, "Hello")
+    await _try(place.ref, model, monkeypatch, "I need a visit")
     assert model.offered() == set()
+
+
+ASIDE = "put it on the table over there"
+
+
+async def test_it_stays_quiet_where_a_call_would(
+    carrier: FakeCarrier,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    place = await make_place(language_primary="en-IN")  # noqa: F811
+    model = Model(
+        ChatOutcome(content=PARKING),
+        ChatOutcome(content=LISTEN_MARK),
+        ChatOutcome(content="The table is near the door."),
+        ChatOutcome(content=f"{LISTEN_MARK}. We open at nine."),
+    )
+    first, aside, again, asked = await _turns(
+        place, model, monkeypatch, "I will come by car", ASIDE, ASIDE, "when do you open"
+    )
+    assert LISTEN_MARK in model.asked[1]["messages"][-1]["content"], "told that it may"
+    assert aside.reply == "" and aside.stayed_quiet and not aside.failed_part_way
+    assert "" not in [m.get("content") for m in model.asked[2]["messages"]]
+    # Not twice running, never to a question, and the mark is never shown.
+    assert LISTEN_MARK not in model.asked[2]["messages"][-1]["content"]
+    assert LISTEN_MARK not in model.asked[3]["messages"][-1]["content"]
+    assert asked.reply == "We open at nine."
+    assert not (first.stayed_quiet or again.stayed_quiet or asked.stayed_quiet)
+
+
+async def test_an_answer_that_got_lost_is_not_taken_for_silence(
+    carrier: FakeCarrier,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    place = await make_place(language_primary="en-IN")  # noqa: F811
+    model = Model(*(ChatOutcome(content="") for _ in range(3)))
+    turn = await _try(place.ref, model, monkeypatch, "when do you open")
+    assert turn.failed_part_way and not turn.stayed_quiet
+
+
+async def test_a_question_passed_over_is_let_be_and_not_shown_as_broken_off(
+    carrier: FakeCarrier,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    place = await make_place(language_primary="en-IN")  # noqa: F811
+    asks = ChatOutcome(content="Which phone do you use now?")
+    model = Model(asks, asks, asks, asks, asks)
+    turns = await _turns(
+        place, model, monkeypatch, "my cycle makes a noise", "it is the blue one", "the light broke"
+    )
+    assert turns[-1].stayed_quiet and not turns[-1].failed_part_way
+
+
+async def test_the_founders_own_lines_are_said_as_on_a_call(
+    place: Place,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = Model(ChatOutcome(content="సైకిల్ ని షాప్ కి తీసుకురండి."), ChatOutcome(content=SAY_AGAIN_MARK))
+    first, checks, unclear = await _turns(
+        place, model, monkeypatch, "సైకిల్ శబ్దం చేస్తోంది", "ఉన్నారా", "అది ఒకటే దాని మీద అక్కడ"
+    )
+    assert first.reply and checks.reply == line_for("there", "te-IN")
+    assert len(model.asked) == 2, "no model is asked for a line of his"
+    assert unclear.reply == ask_for("say_again", "te-IN")
 
 
 async def test_the_other_engine_says_the_model_as_it_wrote() -> None:

@@ -61,7 +61,7 @@ from apps.api.agents.call_mistakes import LESSONS, WINDOW_DAYS
 from apps.api.agents.mistake_states import Sighting, agent_calls, live_handles
 from apps.api.agents.models import SpeechHealEnding
 from apps.api.agents.own_stack_chat import chat_engine
-from apps.api.agents.repair_map import REPAIRS, RULE_MAX_CHARS
+from apps.api.agents.repair_map import REPAIRS, RULE_MAX_CHARS, SUPERSEDED
 from apps.api.agents.speech_heal import IN_FORCE, PLAYBOOK, Heal, PlatformRule, Rule, Tally
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.alerting import alert
@@ -274,18 +274,22 @@ async def _again(agent: _Agent) -> None:
 
 
 async def _retire(agent: _Agent) -> int:
-    """Take out what was decided on an engine no longer in use. Returns how many rows moved."""
+    """Take out what was decided on an engine no longer in use, and the rules we no longer stand by
+    (`repair_map.SUPERSEDED`), so each mistake gets a new try. Returns how many rows moved."""
     engine = get_settings().engine
     old = [h for h in agent.heals if h.state in IN_FORCE and h.engine is None]
-    moved = [h for h in speech_heal.rules_in_force(agent.heals) if h.engine != engine]
-    if not old and not moved:
+    ours = speech_heal.rules_in_force(agent.heals)
+    stale = [h for h in ours if h.rule in SUPERSEDED]
+    moved = [h for h in ours if h.engine != engine and h not in stale]
+    if not old and not moved and not stale:
         return 0
     if in_shadow(PLAYBOOK):
         await _record(
             agent,
             step="undo",
             outcome="shadow",
-            detail=f"would retire {len(old)} old block(s) and watch {len(moved)} rule(s) again",
+            detail=f"would retire {len(old) + len(stale)} old rule(s) and watch "
+            f"{len(moved)} rule(s) again",
         )
         return 0
     done = 0
@@ -294,6 +298,8 @@ async def _retire(agent: _Agent) -> int:
             done += await speech_heal.take_out(
                 session, heal, state="retired", because="engine_changed"
             )
+        for heal in stale:
+            done += await speech_heal.take_out(session, heal, state="retired", because="made_room")
         for heal in moved:
             await speech_heal.watch_again(session, heal, engine=engine)
         if done:
@@ -303,7 +309,8 @@ async def _retire(agent: _Agent) -> int:
             agent,
             step="undo",
             outcome="ok",
-            detail=f"retired {done} old block(s), judged on an engine no longer in use",
+            detail=f"retired {done} old rule(s): judged on an engine no longer in use, or "
+            "replaced by a newer wording",
         )
     await _again(agent)
     return done

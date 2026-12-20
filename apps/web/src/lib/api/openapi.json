@@ -62114,12 +62114,17 @@
           "session": {
             "title": "Session",
             "type": "string"
+          },
+          "stayed_quiet": {
+            "title": "Stayed Quiet",
+            "type": "boolean"
           }
         },
         "required": [
           "session",
           "reply",
           "cut_short",
+          "stayed_quiet",
           "actions",
           "flags",
           "runs",
@@ -78267,6 +78272,10 @@
           "session": {
             "title": "Session",
             "type": "string"
+          },
+          "stayed_quiet": {
+            "title": "Stayed Quiet",
+            "type": "boolean"
           }
         },
         "required": [
@@ -78274,6 +78283,7 @@
           "reply",
           "looked_up_knowledge",
           "cut_short",
+          "stayed_quiet",
           "cost_note"
         ],
         "title": "TryChatOut",

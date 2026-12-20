@@ -90,7 +90,7 @@ class Reply:
 
 
 def test_every_kind_counted_on_calls_has_a_way_it_is_stopped_or_a_reason_it_is_not() -> None:
-    assert set(HANDLING) == set(LESSONS) and len(HANDLING) == 35
+    assert set(HANDLING) == set(LESSONS) and len(HANDLING) == 36
     for kind, handling in HANDLING.items():
         assert handling.why, kind
         assert bool(handling.ways) == (handling.group is not None), kind

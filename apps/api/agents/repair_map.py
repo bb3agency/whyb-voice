@@ -30,6 +30,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Final, Literal
 
+from whyb_shared.call_words import LivePattern, say
 from whyb_shared.speech_stops import HANDLING
 
 Place = Literal["script", "owner", "agent"]
@@ -86,6 +87,7 @@ REPAIRS: Final[Mapping[str, Repair]] = {
     "ignored_change": _AGENT,
     "picked_for_them": _AGENT,
     "repeated_turn": _AGENT,
+    "asked_too_often": _AGENT,
     "guessed_place": _FACT,
     "unbacked_claim": _FACT,
 }
@@ -109,6 +111,36 @@ _NOT_OURS_TO_CHANGE: Final = re.compile(
     r"prompts?|instructions?|confidential\w*|system|password|otp)\b|[0-9₹$%{}\[\]<>]",
     re.IGNORECASE,
 )
+
+
+#: Rules this map once offered that have the agent press for its own answer, or hold every step of a
+#: script like one of a walk-through (D-1165). An agent may still carry one: it is left out of what
+#: its calls read (`speech_heal.compose`) and taken out at its next repair step.
+SUPERSEDED: Final[frozenset[str]] = frozenset(
+    {
+        "If they did not answer your line, ask one short new question instead of saying it again.",
+        "Ask each question once; if the answer was unclear, ask in different words what they "
+        "meant.",
+        "Never ask the question you just asked: take whatever they said as the answer and go on.",
+        "Ask if they need anything else at most once, after the work is done; before that, give "
+        "the next step.",
+        "Never reply with only a reaction: add your next question or step in the same turn.",
+        "End each reply with one question or one step, unless they are closing the call.",
+        "Stay on a step until their own words show its result; a bare okay is not a result, so ask "
+        "what they see.",
+        "Before the next step, check what they last said: if it does not show this step worked, "
+        "ask what they see now.",
+        "Take their last line as the answer to your question and go on from it.",
+        "Say a point once; after they reply, go on to the next thing.",
+    }
+)
+#: A rule that has the agent ask again, return to its own question, or end every reply on one.
+_PUSHES: Final = LivePattern(lambda: say("repair_map._PUSHES"), re.IGNORECASE)
+
+
+def pushes(rule: str) -> bool:
+    """Whether `rule` has the agent lead where the caller does: no repair may teach that."""
+    return bool(_PUSHES.search(rule))
 
 
 def rule_allowed(rule: str) -> bool:
@@ -138,9 +170,11 @@ def ready_rules(kind: str) -> tuple[str, ...]:
 __all__ = [
     "REPAIRS",
     "RULE_MAX_CHARS",
+    "SUPERSEDED",
     "Place",
     "Proof",
     "Repair",
+    "pushes",
     "ready_rules",
     "rule_allowed",
     "stopped",

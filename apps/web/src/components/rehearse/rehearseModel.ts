@@ -21,3 +21,6 @@ export function fixInstruction(flag: ReplyFlag, said: string, reply: string): st
     "answer like this, and nothing else.";
   return clip(text, FIX_MAX);
 }
+
+/** Shown in place of a reply where the agent says nothing on purpose, as it would on a call. */
+export const STAYED_QUIET = "(Stays quiet here and lets you go on.)";

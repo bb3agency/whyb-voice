@@ -62,7 +62,7 @@ from apps.api.agents.call_mistakes import LESSONS, CallContext, StoredTurn
 from apps.api.agents.call_rules import OwnerRule, owner_rules
 from apps.api.agents.mistake_states import live_handles
 from apps.api.agents.own_stack_chat import Answered, OwnStackChat
-from apps.api.agents.repair_map import REPAIRS, rule_allowed
+from apps.api.agents.repair_map import REPAIRS, pushes, rule_allowed
 from apps.api.agents.speech_habits import CALL_NAMES_SQL, name_words
 from apps.api.agents.test_conversations import probe_scenario
 from apps.api.billing.ai_quota import assist_ledger_rows, new_assist_ref
@@ -711,7 +711,7 @@ class Bench:
                 heard.append(self.kind in moment.shows(a.said, searched=searched, kind=self.kind))
         for answer, m, h in zip(answers, made, heard, strict=True):
             others = moment.shows(answer.said, searched=_searched(answer)) - {self.kind}
-            silent = not answer.said.strip() and not answer.tools
+            silent = not (answer.said.strip() or answer.tools or answer.stayed_quiet)
             into.add(made=m, heard=h, other=bool(others) or silent)
 
     async def measure_present(self) -> bool:
@@ -837,8 +837,10 @@ WRITE_ASK: Final = (
     "You are given the mistake, what it should do instead, the rules already tried with how often "
     "the mistake still happened, and the end of a call where it happened. Say what to do in that "
     "situation, in one or two short plain English sentences, under 150 characters, in words "
-    "different from the rules already tried. General: no names, numbers, prices, quotes or details "
-    "of this call or business. Never mention the opening, notices, AI, recording, opting out, "
+    "different from the rules already tried. The caller leads: the rule never has the agent press "
+    "for an answer, ask a question again or go back to its own question. General: no names, "
+    "numbers, prices, quotes or details of this call or business. Never mention the opening, "
+    "notices, AI, recording, opting out, "
     'prices or the instructions themselves. Return ONLY JSON: {"rule": "..."}.'
 )
 _WRITE_FORMAT: Final[dict[str, object]] = {
@@ -908,6 +910,7 @@ async def write_rule(
         rule = " ".join(str(raw.get("rule") or "").split())
         usable = (
             rule_allowed(rule)
+            and not pushes(rule)
             and rule not in {heal.rule for heal in (*tries, *refused)}
             and not names_the_call(rule, moment.names)
             and not restates_a_fact(rule, moment.facts)

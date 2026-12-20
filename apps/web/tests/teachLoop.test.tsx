@@ -6,6 +6,7 @@ import KnowledgePage from "@/app/c/[slug]/knowledge/page";
 import { MAKE_TEST_REQUEST, MakeCallTest } from "@/components/improvement/MakeCallTest";
 import { SavedTests } from "@/components/improvement/SavedTests";
 import { TryChat } from "@/components/improvement/TryChat";
+import { STAYED_QUIET } from "@/components/rehearse/rehearseModel";
 import type { Me } from "@/lib/api/client";
 import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launcher";
 
@@ -441,6 +442,7 @@ describe("saved tests and the chat", () => {
         reply: "Avunu andi, 120 rupees.",
         looked_up_knowledge: true,
         cut_short: false,
+        stayed_quiet: false,
         cost_note: "Replies here are not charged.",
       },
     });
@@ -454,6 +456,19 @@ describe("saved tests and the chat", () => {
     expect(second).toEqual({ message: "delivery?", session: "vr_1" });
   });
 
+  it("says that the agent stayed quiet where it would on a call", async () => {
+    await renderClientPage(<TryChat agentId="agent-1" />, {
+      "/v1/me": ME,
+      ...chatReadiness(null),
+      "POST /v1/agents/agent-1/try-chat": {
+        session: "vr_1", reply: "", looked_up_knowledge: false, cut_short: false, stayed_quiet: true, cost_note: "",
+      },
+    });
+    fireEvent.change(await screen.findByLabelText("What the caller says"), { target: { value: "put it on the table" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText(STAYED_QUIET)).toBeTruthy();
+  });
+
   it("holds Start over while a reply is on its way (audit W2)", async () => {
     let sent = 0;
     await renderClientPage(<TryChat agentId="agent-1" />, {
@@ -461,7 +476,7 @@ describe("saved tests and the chat", () => {
       ...chatReadiness(null),
       "POST /v1/agents/agent-1/try-chat": () =>
         ++sent === 1
-          ? { session: "vr_1", reply: "Avunu andi.", looked_up_knowledge: false, cut_short: false, cost_note: null }
+          ? { session: "vr_1", reply: "Avunu andi.", looked_up_knowledge: false, cut_short: false, stayed_quiet: false, cost_note: null }
           : stillLoading(),
     });
     fireEvent.change(await screen.findByLabelText("What the caller says"), { target: { value: "chilli undha?" } });

@@ -13,6 +13,7 @@ from apps.api.agents.script_lint import LintContext, english_steps, stacked_line
 from apps.api.crm.step_progress import StepProgress, StepReading, progress_json, read_progress
 from apps.workers import step_progress as judge
 from whyb_shared.call_script import (
+    ORDERED_OUTCOMES_LEAD,
     OUTCOMES_LEAD,
     STEPS_LEAD,
     CallScript,
@@ -30,9 +31,10 @@ from whyb_shared.extraction import ExtractionSchemaSpec
 
 
 def test_a_step_needs_what_they_see_and_an_early_stop_is_never_all_done() -> None:
-    assert "once they answer, ask what they see now" in OUTCOMES_LEAD
-    assert 'a bare "done" is not it.' in OUTCOMES_LEAD
-    assert "Never say it is all done: say what is left, and take it as a later." in OUTCOMES_LEAD
+    for lead in (OUTCOMES_LEAD, ORDERED_OUTCOMES_LEAD):
+        assert "once they answer, ask what they see now" in lead
+        assert 'a bare "done" is not it.' in lead
+        assert "Never say it is all done: say what is left, and take it as a later." in lead
 
 
 def _steps(*, outcomes: bool) -> CallScript:
@@ -49,7 +51,7 @@ def test_steps_with_no_outcome_still_get_both_checks_once() -> None:
     assert plain.count(STEPS_LEAD) == 1
     assert OUTCOMES_LEAD not in plain
     goals = compile_call_script(_steps(outcomes=True))
-    assert OUTCOMES_LEAD in goals and STEPS_LEAD not in goals
+    assert ORDERED_OUTCOMES_LEAD in goals and STEPS_LEAD not in goals
 
 
 NAMES = {1: "Install", 2: "Log in", 3: "Close"}

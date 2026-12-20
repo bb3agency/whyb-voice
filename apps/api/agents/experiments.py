@@ -722,7 +722,7 @@ async def conclude(
 
     new_version: int | None = None
     async with tenant_session(tenant_id) as session:
-        # The knowledge lock before any row is written, for `service._hold_tenant_knowledge`'s
+        # The knowledge lock before any row is written, for `service.hold_tenant_knowledge`'s
         # lock order: a knowledge publish holding it writes this agent's row.
         from apps.api.kb.service import lock_tenant_knowledge
 

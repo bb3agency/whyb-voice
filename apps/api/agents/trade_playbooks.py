@@ -196,7 +196,10 @@ def _answer_calls(basics: TradeBasics, fit: BusinessFit = UNKNOWN) -> tuple[Play
     return (
         PlayStep(
             title="Find out what they need",
-            instruction=("Let them say why they called, then ask the one thing you need to help."),
+            instruction=(
+                "Let them say why they called and take that up. Ask what you need to know only "
+                "where it helps them."
+            ),
             exit_when="You know what they want.",
         ),
         PlayStep(
@@ -206,7 +209,10 @@ def _answer_calls(basics: TradeBasics, fit: BusinessFit = UNKNOWN) -> tuple[Play
         ),
         PlayStep(
             title="Take their details",
-            instruction=(f"Ask, one at a time and only what they have not said: {basics.capture}."),
+            instruction=(
+                "For what they asked of the team, ask one at a time and only what they have not "
+                f"said: {basics.capture}. Leave what they would rather not give."
+            ),
             exit_when="You have what the team needs.",
         ),
         _offer_or_next_step(
@@ -252,7 +258,7 @@ def _call_leads(basics: TradeBasics, fit: BusinessFit = UNKNOWN) -> tuple[PlaySt
             title="Find out what they need",
             instruction=(
                 f"Ask, one at a time and only what they have not said: {basics.capture}. "
-                f"{basics.caution}"
+                f"Leave what they pass over. {basics.caution}"
             ),
             exit_when="You know what they want, or that they are not interested.",
         ),
@@ -302,7 +308,8 @@ def _call_new_leads(basics: TradeBasics, fit: BusinessFit = UNKNOWN) -> tuple[Pl
         title="Find out what they need",
         instruction=(
             "If THIS CALL names the enquiry they just made, thank them for it. Then ask, one at "
-            f"a time and only what they have not said: {basics.capture}. {basics.caution}"
+            f"a time and only what they have not said: {basics.capture}. Leave what they pass "
+            f"over. {basics.caution}"
         ),
         exit_when="You know what they want, or that they are not interested.",
     )

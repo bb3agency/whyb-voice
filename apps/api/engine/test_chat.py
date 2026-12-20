@@ -50,6 +50,8 @@ class TestChatTurn:
     tools: tuple[str, ...]
     #: The reply stopped part-way; `reply` holds what came before.
     failed_part_way: bool = False
+    #: Nothing was said and that was meant, as on a call.
+    stayed_quiet: bool = False
     #: The same tools with what each answered, in order. Empty from an adapter that cannot
     #: say; `tools` is always filled.
     tool_results: tuple[TestChatTool, ...] = ()

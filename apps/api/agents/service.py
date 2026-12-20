@@ -3009,7 +3009,7 @@ async def retire_erased_account_agents(session: AsyncSession, *, tenant_id: UUID
 KNOWLEDGE_PUBLISH_IN_PROGRESS: Final = "kb_publish_in_progress"
 
 
-async def _hold_tenant_knowledge(session: AsyncSession, *, tenant_id: UUID) -> None:
+async def hold_tenant_knowledge(session: AsyncSession, *, tenant_id: UUID) -> None:
     """Take the tenant's knowledge lock BEFORE `_load_agent` locks the agent row.
 
     LOCK ORDER IS TENANT KNOWLEDGE, THEN AGENTS. A knowledge publish holds
@@ -3236,7 +3236,7 @@ async def publish_agent(
     # agent at the vendor with nothing pointing at it. `suspended` is deliberately allowed
     # through — see the predicate, which argues why a billing stop is not an access stop.
     await assert_account_open(session, tenant_id=tenant_id)
-    await _hold_tenant_knowledge(session, tenant_id=tenant_id)
+    await hold_tenant_knowledge(session, tenant_id=tenant_id)
 
     # AND THE PLATFORM MUST NOT BE IN A MAINTENANCE WINDOW (D-544).
     #

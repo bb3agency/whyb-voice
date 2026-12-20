@@ -40107,6 +40107,8 @@ export interface components {
             runs: "saved" | "live";
             /** Session */
             session: string;
+            /** Stayed Quiet */
+            stayed_quiet: boolean;
         };
         /** RehearsedActionOut */
         RehearsedActionOut: {
@@ -46143,6 +46145,8 @@ export interface components {
             reply: string;
             /** Session */
             session: string;
+            /** Stayed Quiet */
+            stayed_quiet: boolean;
         };
         /**
          * TtsPlanFeeAttestIn

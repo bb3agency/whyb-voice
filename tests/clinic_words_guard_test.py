@@ -45,6 +45,11 @@ ALLOWED: tuple[tuple[str, frozenset[str], str], ...] = (
         "pipeline tests classify, never a production default",
     ),
     (
+        "scripts/eval_whatsapp_wording.py",
+        frozenset({"clinic", "dental", "patients"}),
+        "one of the sample businesses the WhatsApp writer is measured on, never run by the product",
+    ),
+    (
         "scripts/spike/kb_pgvector_latency.py",
         frozenset({"clinic", "dentist", "doctor", "prescription"}),
         "a one-off latency spike's synthetic corpus, never run by the product",

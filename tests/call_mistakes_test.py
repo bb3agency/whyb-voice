@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import pytest
@@ -14,6 +15,13 @@ from apps.api.agents.test_conversations import (
     probe_scenario,
 )
 from apps.api.agents.turn_checks import JOB_KINDS, SOUND_KINDS, conversation_problems, offers_more
+from tests.agent_prompt_budget_test import _config, _starter
+from whyb_shared.engine import (
+    CALLER_LEADS,
+    TURN_START_REMINDER,
+    VOICE_STYLE_GUIDANCE,
+    compose_engine_prompt,
+)
 
 AREA = "అవునండి, శ్రీ ఎస్టేట్స్ నుంచి కాల్ చేస్తున్నాను. మీరు ఏ ఏరియాలో ప్రాపర్టీ చూస్తున్నారు?"
 
@@ -57,6 +65,8 @@ def test_the_sri_estates_call_shows_what_went_wrong_where() -> None:
     assert mistakes_in(SRI_ESTATES, language="te-IN") == {
         "said_again": 9,
         "asked_again": 11,
+        # The third time that question is put on the call (D-1165).
+        "asked_too_often": 11,
         "same_opening": 9,
     }
 
@@ -380,3 +390,16 @@ def test_a_practice_run_reads_english_after_the_caller_moved_to_english_the_same
     assert len(found) == 1, "only the reply before the second English sentence is faulted"
     hello = [Turn(said="Hello.", reply="Hello, how can I help you today with your order?")]
     assert "wrong_language" in {p.kind for p in speech_problems(hello, language="te-IN")}
+
+
+def test_a_lesson_quotes_only_what_agents_are_still_told() -> None:
+    """Operators read the quote as our rule, so it goes when its sentence does."""
+    scripted = compose_engine_prompt(_config(_starter("answer_calls"), "answer_calls"))
+    told = scripted + VOICE_STYLE_GUIDANCE + CALLER_LEADS + TURN_START_REMINDER
+    sections = ("HOW TO SPEAK", "HOW THE CALL GOES", "Call frame")
+    for kind, lesson in LESSONS.items():
+        if not lesson.rule.startswith(sections):
+            continue
+        # What follows a ";" names another place.
+        for quoted in re.findall(r'"([^"]+)"', lesson.rule.split(";")[0]):
+            assert all(part.strip() in told for part in quoted.split("...")), (kind, quoted)

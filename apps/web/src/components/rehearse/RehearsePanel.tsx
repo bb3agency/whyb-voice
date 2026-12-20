@@ -9,7 +9,7 @@ import { useRehearse } from "@/lib/api/rehearse";
 import type { ScriptHolder } from "@/lib/api/scriptChecks";
 import type { Session } from "@/lib/api/client";
 
-import { fixInstruction, type RehearsalTurn } from "./rehearseModel";
+import { fixInstruction, STAYED_QUIET, type RehearsalTurn } from "./rehearseModel";
 
 export type Rehearsal = { turns: RehearsalTurn[]; chat: string | null; note: string | null; runs: "saved" | "live" | null };
 
@@ -66,7 +66,7 @@ export function RehearsePanel({
               ...was.turns,
               {
                 from: "agent",
-                text: reply.reply + (reply.cut_short ? " …" : ""),
+                text: reply.stayed_quiet ? STAYED_QUIET : reply.reply + (reply.cut_short ? " …" : ""),
                 actions: reply.actions,
                 flags: reply.flags,
                 said: text,

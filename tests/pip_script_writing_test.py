@@ -52,7 +52,7 @@ def test_the_name_field_is_the_one_the_dial_fills() -> None:
 
 def test_the_step_rules_name_each_failure_of_the_4_nov_calls() -> None:
     rule = SCRIPT_FLOW_RULE
-    assert "Every detail to collect is asked in a stage" in rule
+    assert "Every detail to collect is named in the instruction and the collect list" in rule
     assert "one action an item" in rule and "The agent says one action, then stops" in rule
     assert "whether they understood" in rule
     assert "a few digits at a time" in rule

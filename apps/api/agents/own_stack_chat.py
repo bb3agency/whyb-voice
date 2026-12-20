@@ -33,6 +33,7 @@ import httpx
 from pydantic import BaseModel
 from sqlalchemy import text
 from whyb_shared.call_clock import clock_line, told_at, with_clock
+from whyb_shared.call_moments import ask_for
 from whyb_shared.call_script import substitute_variables
 from whyb_shared.config import OWN_KEY_ENGINES, EngineName
 from whyb_shared.engine import (
@@ -44,7 +45,13 @@ from whyb_shared.engine import (
 )
 from whyb_shared.events import Speaker
 from whyb_shared.said_aloud import Wording
-from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken
+from whyb_shared.speech_stops import (
+    LISTEN_MARK,
+    SAY_AGAIN_MARK,
+    SpeechRules,
+    SpeechWatch,
+    Spoken,
+)
 from whyb_shared.turn_checks import looks_something_up, sentences
 from whyb_shared.voice_session import (
     END_CALL,
@@ -109,6 +116,8 @@ class Answered:
     #: Every answer the model gave for it, each paid for.
     outcomes: tuple[ChatOutcome, ...]
     model: str
+    #: Nothing was said and that was meant: the call loop would stay silent here too.
+    stayed_quiet: bool = False
 
 
 class _OnOurLoop(BaseModel):
@@ -123,6 +132,8 @@ class _OnOurLoop(BaseModel):
     hangs_up: bool
     rules: SpeechRules
     can_search: bool
+    #: We ring them, so their first "hello" is them picking up.
+    placed: bool = False
 
 
 async def _on_our_loop(engine: str, ref: str, prompt: str) -> _OnOurLoop | None:
@@ -140,6 +151,7 @@ async def _on_our_loop(engine: str, ref: str, prompt: str) -> _OnOurLoop | None:
         hangs_up=agent.override is not None or cfg.end_call_on_finish,
         rules=speech_rules(prompt),
         can_search=any(t["enabled"] and looks_something_up(str(t["name"])) for t in agent.tools),
+        placed=cfg.direction == "outbound",
     )
 
 
@@ -155,6 +167,12 @@ def _spoken(messages: list[dict[str, Any]]) -> list[Spoken]:
     return lines
 
 
+def _left_unanswered(messages: list[dict[str, Any]]) -> bool:
+    """The agent said nothing to the caller's words before their last."""
+    theirs = [at for at, m in enumerate(messages) if m["role"] == "user"]
+    return len(theirs) > 1 and theirs[-1] - theirs[-2] == 1
+
+
 class _Reply:
     """One reply of the model's, as a caller on our loop would hear it."""
 
@@ -166,17 +184,38 @@ class _Reply:
             language=loop.language,
             given=str(messages[0]["content"]),
             can_search=loop.can_search,
+            can_listen=True,
+            placed=loop.placed,
         )
         watch.catch_up(before)
+        watch.line_said(next((s.text for s in reversed(before) if s.speaker == "agent"), ""))
+        if _left_unanswered(messages):
+            watch.keeps_listening()
+        self._watch, self._before, self._language = watch, before, loop.language
+        #: What our loop says by itself to words about the call, with no model asked.
+        self.line = watch.line_answer(before, loop.language)
         self.note = watch.note(before)
+        #: The model chose silence where it was told it may, or had only a question to let be.
+        self.stayed_quiet = False
         self._too_soon = watch.ends_too_soon(before)
         #: The agent hung up on what does not close a call, and is asked to think again as on one.
         self.refused = False
         self._gate = watch.reply(before)
 
     def _sayable(self, text: str) -> list[str]:
-        lines = (self._wording.reply(line) for line in sentences(text))
-        return [line for line in lines if line]
+        told = [line for line in sentences(text) if not _is_mark(line)]
+        return [line for line in map(self._wording.reply, told) if line]
+
+    def _marked(self, text: str) -> str | None:
+        """What a mark written in place of a reply stands for: nothing, or the founder's way to ask
+        for what was not understood. None for a reply, and for a mark that was not offered."""
+        if self.note is None or self._sayable(text):
+            return None
+        if self.note.may_say_again and SAY_AGAIN_MARK in text.casefold():
+            return ask_for("say_again", self._language)
+        if self.note.may_listen and LISTEN_MARK in text.casefold():
+            return ""
+        return None
 
     async def said(
         self,
@@ -186,6 +225,9 @@ class _Reply:
         may_refuse: bool = True,
     ) -> str:
         gate = self._gate
+        if not outcome.tool_calls and (marked := self._marked(outcome.content)) is not None:
+            self.stayed_quiet = not marked
+            return marked
         said = [line for text in self._sayable(outcome.content) for line in gate.offer(text)]
         hangs_up = any(call.name == END_CALL for call in outcome.tool_calls)
         if hangs_up and self._too_soon and may_refuse:
@@ -201,7 +243,15 @@ class _Reply:
             if second.spoke:
                 gate.answered_again()
                 return " ".join([*said, *other, *second.close()])
-        return " ".join([*said, *gate.close()])
+        let_be = gate.let_be
+        said += gate.close()
+        self.stayed_quiet = let_be and not said
+        clear = self._watch.ask_if_clear(self._before, gate.reply_so_far, self._language)
+        return " ".join([*said, *([clear] if clear else [])])
+
+
+def _is_mark(line: str) -> bool:
+    return any(mark in line.casefold() for mark in (LISTEN_MARK, SAY_AGAIN_MARK))
 
 
 #: What hanging up answers.
@@ -472,7 +522,8 @@ class OwnStackChat:
             session=str(session),
             reply=turn.said,
             tools=tuple(tool.name for tool in turn.tools),
-            failed_part_way=not turn.said,
+            failed_part_way=not (turn.said or turn.stayed_quiet),
+            stayed_quiet=turn.stayed_quiet,
             tool_results=turn.tools,
             mode="call",
         )
@@ -495,9 +546,13 @@ class OwnStackChat:
         refused = False
         written: list[str] = []
         outcomes: list[ChatOutcome] = []
-        reply = ""
+        reply, quiet = "", False
         for round_no in range(_MAX_TOOL_ROUNDS + 1):
             spoken = _Reply(loop, messages) if loop is not None else None
+            if spoken is not None and spoken.line:
+                said.append(spoken.line)
+                messages.append({"role": "assistant", "content": spoken.line})
+                break
             note = spoken.note if spoken is not None else None
             offered = tools if round_no < _MAX_TOOL_ROUNDS else []
             outcome = await self._ask(
@@ -518,9 +573,11 @@ class OwnStackChat:
                     return again
 
                 reply = await spoken.said(outcome, ask_again, may_refuse=not refused)
+                quiet = spoken.stayed_quiet
             said += [reply] if reply else []
             if not outcome.tool_calls:
-                messages.append({"role": "assistant", "content": reply})
+                if not quiet:
+                    messages.append({"role": "assistant", "content": reply})
                 break
             messages.append(
                 {
@@ -557,6 +614,7 @@ class OwnStackChat:
             tools=tuple(used),
             outcomes=tuple(outcomes),
             model=model,
+            stayed_quiet=quiet and not said,
         )
 
     async def begin(self, ref: EngineAgentRef) -> dict[str, Any]:
