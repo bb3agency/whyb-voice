@@ -23,7 +23,9 @@ one. A re-read that changes the call's outcome sends the client's CRM `call.upda
 A READING OUR OWN KEY WAS REFUSED FOR SPENDS NO ATTEMPT (`extraction.KEY_REFUSED`): nothing is
 wrong with the call, and the three tries were over an hour and a half after it while a key waits
 for a person. It is tried every `REREAD_SPACING` for `KEY_REFUSED_WINDOW`, at no cost while it is
-refused, and the alarm for it is the key's own (`core/provider_health.note_key_refused`).
+refused, and the alarm for it is the key's own (`core/provider_health.note_key_refused`). When the
+window closes with the key still refused, the call ends as one whose tries are spent does: what
+waited for the reading is released, and `extraction_reread_exhausted` names it.
 
 Ids and counts only in logs and alarms (hard rule 6).
 """
@@ -155,6 +157,26 @@ _EXHAUSTED_SQL: Final = (
     "ORDER BY COALESCE(c.ended_at, c.created_at), ce.call_id"
 )
 
+#: How many unread calls the alarm names by id.
+CALLS_NAMED: Final = 10
+
+#: How long after its window a call the key was refused for is still looked for: the sweep runs
+#: twice an hour, so a day outlasts any stop of the workers it is likely to meet.
+_WINDOW_CLOSED_FOR: Final = timedelta(days=1)
+
+#: Calls whose window closed with the key still refused. They spend no tries, so `_EXHAUSTED_SQL`
+#: never has them.
+_KEY_NEVER_WORKED_SQL: Final = (
+    "SELECT ce.call_id FROM call_extractions ce "
+    "JOIN calls c ON c.id = ce.call_id AND c.tenant_id = ce.tenant_id "
+    "WHERE c.status = 'completed' AND ce.errors ->> :model_failure = :key_refused "
+    "AND ce.scrubbed_at IS NULL AND c.erased_subject_ref IS NULL "
+    "AND NOT EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id) "
+    "AND COALESCE(c.ended_at, c.created_at) <= :closed_before "
+    "AND COALESCE(c.ended_at, c.created_at) > :closed_after "
+    "ORDER BY COALESCE(c.ended_at, c.created_at), ce.call_id"
+)
+
 #: The CAS that spends one attempt: only while the row is still a provider failure, under
 #: the cap, past the spacing and inside the window.
 _CLAIM_SQL: Final = (
@@ -233,9 +255,20 @@ async def due_rereads(session: AsyncSession, *, now: datetime) -> list[FailedRea
 
 
 async def exhausted_rereads(session: AsyncSession, *, now: datetime) -> list[UUID]:
-    """This tenant's calls still unread after every try, inside the window."""
-    rows = (await session.execute(text(_EXHAUSTED_SQL), _binds(now))).all()
-    return [row[0] for row in rows]
+    """This tenant's calls nothing will read again: still unread after every try, inside the
+    window, or past it with our key refused throughout."""
+    spent = (await session.execute(text(_EXHAUSTED_SQL), _binds(now))).scalars().all()
+    closed = now - KEY_REFUSED_WINDOW
+    never = await session.execute(
+        text(_KEY_NEVER_WORKED_SQL),
+        {
+            "model_failure": MODEL_FAILURE,
+            "key_refused": KEY_REFUSED,
+            "closed_before": closed,
+            "closed_after": closed - _WINDOW_CLOSED_FOR,
+        },
+    )
+    return list(dict.fromkeys([*spent, *never.scalars().all()]))
 
 
 def reread_job_id(
@@ -565,8 +598,12 @@ async def sweep_failed_extractions(ctx: dict[str, Any]) -> str:
     if exhausted or unreached or not_queued:
         detail = (
             f"{len(exhausted)} call(s) are still unread after {REREAD_MAX_ATTEMPTS} re-reads "
-            f"within {int(REREAD_WINDOW.total_seconds() // 3600)} hours of ending"
+            f"within {int(REREAD_WINDOW.total_seconds() // 3600)} hours of ending, or after "
+            f"{KEY_REFUSED_WINDOW.days} days with our key refused"
         )
+        if exhausted:
+            named = ", ".join(str(call_id) for _, call_id in exhausted[:CALLS_NAMED])
+            detail += f": {named}{' and more' if len(exhausted) > CALLS_NAMED else ''}"
         if not_queued:
             detail += f"; {not_queued} re-read(s) due could not be queued"
         if unreached:

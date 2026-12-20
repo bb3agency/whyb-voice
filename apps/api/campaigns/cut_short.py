@@ -10,6 +10,10 @@ way (`settle_spoken`).
 Call again moves the person to the new call in the transaction that writes that call
 (`claim_for_call`), so from there the campaign settles it like any dial of its own. A call that
 rang nobody puts them back where they were (`put_back`).
+
+A call back the campaign promised leaves the person on the call it was promised on
+(`callbacks.service.link_callback_to_call`). One we cut short moves them to it, so it is listed
+and Call again follows the call that broke. It was no try of the campaign's, so none is handed back.
 """
 
 from __future__ import annotations
@@ -43,11 +47,22 @@ _SPOKE: Final = (
     f"AND NOT k.trial_call AND NOT k.paid_test_call AND NOT {cut_short_sql('k')}"
 )
 
+#: The call `:call` was a try of the campaign's, and not a call back.
+_A_TRY: Final = (
+    "NOT EXISTS (SELECT 1 FROM scheduled_callbacks s WHERE s.last_call_id = CAST(:call AS uuid))"
+)
+
 #: Also from `connected`: what shows that a call was cut short can arrive after it was filed.
 _MARK_SQL: Final = text(
     "UPDATE campaign_contacts cc SET status = 'cut_short', "
-    "attempts = greatest(cc.attempts - 1, 0), updated_at = now() FROM calls c "
-    "WHERE c.id = :call AND cc.last_call_id = c.id AND cc.status IN ('dialing', 'connected') "
+    f"attempts = greatest(cc.attempts - CASE WHEN {_A_TRY} THEN 1 ELSE 0 END, 0), "
+    "last_call_id = c.id, last_attempt_at = CASE WHEN cc.last_call_id = c.id "
+    "THEN cc.last_attempt_at ELSE c.created_at END, updated_at = now() FROM calls c "
+    "WHERE c.id = :call AND ((cc.last_call_id = c.id AND cc.status IN ('dialing', 'connected')) "
+    "OR (cc.campaign_id = c.campaign_id AND cc.phone_e164 = c.to_e164 "
+    f"  AND cc.status IN ('connected', 'cut_short') AND NOT {_A_TRY} "
+    "  AND c.created_at > COALESCE((SELECT was.created_at FROM calls was "
+    "    WHERE was.id = cc.last_call_id), '-infinity'))) "
     "AND NOT EXISTS (SELECT 1 FROM calls k WHERE k.tenant_id = c.tenant_id "
     "  AND k.created_at > c.created_at "
     "  AND (k.to_e164 = cc.phone_e164 OR k.from_e164 = cc.phone_e164 OR k.caller_id_hidden) "
@@ -57,7 +72,8 @@ _MARK_SQL: Final = text(
 
 _ANSWERED_SQL: Final = text(
     "UPDATE campaign_contacts SET status = 'connected', "
-    "attempts = attempts + CASE WHEN status = 'cut_short' THEN 1 ELSE 0 END, updated_at = now() "
+    f"attempts = attempts + CASE WHEN status = 'cut_short' AND {_A_TRY} THEN 1 ELSE 0 END, "
+    "updated_at = now() "
     "WHERE last_call_id = :call AND status IN ('dialing', 'cut_short')"
 )
 

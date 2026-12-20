@@ -119,13 +119,24 @@ async def earlier_calls(session: AsyncSession, *, agent_id: UUID, phone_e164: st
 
 async def booked_call_back(session: AsyncSession, *, phone_e164: str) -> str:
     """When this person is next promised a call back, in Indian time; empty when they are not."""
+    # Imported here: both reach this package. Our own calls that wait, a Follow-up's and a new
+    # lead's with its retries, are nothing this person was told of.
+    from apps.api.follow_ups.runner import CALLBACK_PREFIX
+    from apps.api.ingest.lead_policy import (
+        LEAD_INGEST_PREFIX,
+        LEAD_RELEASE_PREFIX,
+        LEAD_RETRY_PREFIX,
+    )
+
+    ours = (CALLBACK_PREFIX, LEAD_INGEST_PREFIX, LEAD_RELEASE_PREFIX, LEAD_RETRY_PREFIX)
     at = (
         await session.execute(
             text(
                 "SELECT min(requested_at) FROM scheduled_callbacks "
-                "WHERE phone_e164 = :p AND status = 'scheduled' AND requested_at > now()"
+                "WHERE phone_e164 = :p AND status = 'scheduled' AND requested_at > now() "
+                "AND NOT source_execution_id LIKE ANY(CAST(:ours AS text[]))"
             ),
-            {"p": phone_e164},
+            {"p": phone_e164, "ours": [f"{prefix}%" for prefix in ours]},
         )
     ).scalar()
     return "" if at is None else f"{at.astimezone(IST):%a %d %b, %I:%M %p}"

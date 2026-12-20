@@ -82,3 +82,5 @@ reporting has its call closed after about 15 minutes with what we had.
 **Campaign calls we cut short.** When a fault of ours ends the talk before it had come to an outcome, that
 person does not count as reached. They are listed on the campaign's page and in Needs attention, with two
 buttons: **Call again** and **No need**. Nothing rings them by itself, because being rung twice annoys people.
+A call back the campaign had promised counts the same when we cut it short. Somebody marked No need is also
+left out when you call everyone not reached again.
