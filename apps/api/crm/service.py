@@ -882,7 +882,7 @@ async def get_call(
         else None
     )
     if operator and quality is not None and row[31].get("line_gaps") is not None:
-        quality = quality.model_copy(update={"line": CallerLineOut.model_validate(row[31])})
+        quality = quality.model_copy(update={"line": CallerLineOut.of(row[31])})
     mistakes, mistakes_script = await _call_mistakes_out(
         session,
         call_id,

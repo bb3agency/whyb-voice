@@ -19,6 +19,7 @@ and `tests/call_summary_redaction_test.py` is what proves the claim.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Any, Literal
@@ -359,7 +360,7 @@ class CallerLineOut(Strict):
     """The caller's line as our call loop measured it from the sound (`events.CallQuality.line_*`).
     Levels are decibels of full scale: a usual telephone voice is about -26."""
 
-    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     voice_db: float | None = Field(default=None, validation_alias="line_voice_db")
     noise_db: float | None = Field(default=None, validation_alias="line_noise_db")
@@ -374,6 +375,12 @@ class CallerLineOut(Strict):
     quiet_s: float = Field(validation_alias="line_quiet_s")
     nothing: int = Field(validation_alias="line_nothing")
     nothing_s: float = Field(validation_alias="line_nothing_s")
+
+    @classmethod
+    def of(cls, measured: Mapping[str, Any]) -> CallerLineOut:
+        """From everything measured on the call, of which the line is one part."""
+        ours = {str(field.validation_alias) for field in cls.model_fields.values()}
+        return cls.model_validate({key: value for key, value in measured.items() if key in ours})
 
 
 class CallQualityOut(Strict):

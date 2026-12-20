@@ -14920,6 +14920,7 @@
         "type": "object"
       },
       "CallerLineOut": {
+        "additionalProperties": false,
         "description": "The caller's line as our call loop measured it from the sound (`events.CallQuality.line_*`).\nLevels are decibels of full scale: a usual telephone voice is about -26.",
         "properties": {
           "broken": {
