@@ -321,6 +321,16 @@ describe("a connected number", () => {
     expect(within(drawer).getByText("Not delivered")).toBeTruthy();
   });
 
+  it("keeps an operator's view on the way from a sent message to its lead", async () => {
+    window.history.replaceState(null, "", "/c/acme/integrations?view=admin");
+    await screenWith({});
+    fireEvent.click(await screen.findByRole("button", { name: "See history" }));
+    const drawer = await screen.findByRole("dialog", { name: "Messages we sent" });
+    const lead = await within(drawer).findByRole("link", { name: "Ravi" });
+    expect(new URL(lead.getAttribute("href") ?? "", "https://app.whybvoice.com").searchParams.get("view")).toBe("admin");
+    window.history.replaceState(null, "", "/c/acme/integrations");
+  });
+
   it("sets a new PIN after asking, and shows it once", async () => {
     await screenWith({}, { [`POST /v1/whatsapp/accounts/${ACCOUNT.id}/pin`]: { pin: "402817" } });
     const set = (await screen.findByRole("button", { name: "Set a new PIN" })) as HTMLButtonElement;

@@ -50,16 +50,18 @@ function suggestedDraft(form: WhatsAppProfileForm): Draft {
 
 type Props = {
   session: Session;
-  /** What was typed before, when the owner comes back to change it. */
+  /** What was typed before, when the owner comes back to it. */
   value: BusinessOnWhatsApp | null;
-  onBack: () => void;
+  /** Handed what is typed so far, so leaving and coming back loses nothing. */
+  onBack: (value: BusinessOnWhatsApp) => void;
   onDone: (value: BusinessOnWhatsApp) => void;
 };
 
 export function BusinessDetails(props: Props) {
   const form = useWhatsAppProfileForm(props.session);
   if (form.isPending) return <Skeleton rows={6} />;
-  if (form.isError) {
+  // Only with nothing to show: a repeat that fails must not take away what is being typed.
+  if (!form.data) {
     return <ProblemNotice error={form.error} onRetry={() => void form.refetch()} />;
   }
   return <DetailsForm {...props} form={form.data} />;
@@ -79,7 +81,7 @@ function DetailsForm({ value, form, onBack, onDone }: Props & { form: WhatsAppPr
       className="space-y-5"
       aria-labelledby="whatsapp-details"
     >
-      <button type="button" className={TEXT_ACTION} onClick={onBack}>
+      <button type="button" className={TEXT_ACTION} onClick={() => onBack({ draft, picture })}>
         ← Other ways to connect
       </button>
       <div>

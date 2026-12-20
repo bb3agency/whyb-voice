@@ -128,7 +128,7 @@ export function CallerMessagesPanel({
     >
       {messages.isLoading ? (
         <Skeleton rows={only ? 1 : 2} label="Loading the messages" />
-      ) : messages.error || !messages.data ? (
+      ) : !messages.data ? (
         <ProblemNotice
           what="These messages did not load."
           error={messages.error ?? new Error("These messages did not load.")}
@@ -136,6 +136,14 @@ export function CallerMessagesPanel({
         />
       ) : (
         <div className="space-y-4">
+          {/* Above the switches, never instead of them: a set-up being typed is inside one. */}
+          {messages.error && (
+            <ProblemNotice
+              what="These messages did not load again."
+              error={messages.error}
+              onRetry={() => void messages.refetch()}
+            />
+          )}
           {account && <AccountTrouble session={session} trouble={ACCOUNT_TROUBLE[account]!} />}
           <ul className="divide-y divide-line">
             {shown.map((message) => (

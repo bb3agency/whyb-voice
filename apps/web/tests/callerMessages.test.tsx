@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { messageName } from "@/app/c/[slug]/integrations/whatsapp/AccountControl";
@@ -149,6 +150,32 @@ describe("Messages to your callers", () => {
     fireEvent.click(within(drawer).getByRole("button", { name: "It's approved, use it" }));
     expect(await screen.findByText(/Through Interakt, in English\./)).toBeTruthy();
     expect((await toggle(/Missed your call/)).disabled).toBe(false);
+  });
+
+  it("keeps what was typed for a provider when a later read fails", async () => {
+    let failing = false;
+    await shown(
+      {},
+      {
+        [CALLER_MESSAGES_PATH]: () =>
+          failing
+            ? problem(503, { title: "Service unavailable", detail: "Try again in a minute." })
+            : callerMessages({ state: "provider_setup", keys: KEYS }),
+      },
+    );
+    const how = (await screen.findAllByRole("button", { name: "Show me how" }))[0] as HTMLButtonElement;
+    await waitFor(() => expect(how.disabled).toBe(false));
+    fireEvent.click(how);
+    const drawer = await screen.findByRole("dialog", { name: "Missed your call" });
+    fireEvent.change(within(drawer).getByLabelText(/Campaign name/), { target: { value: "missed_x" } });
+    failing = true;
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText(/Try again in a minute/)).toBeTruthy();
+    expect((screen.getByLabelText(/Campaign name/) as HTMLInputElement).value).toBe("missed_x");
+    focusManager.setFocused(undefined);
   });
 
   it("puts every reason in words, and never a code", () => {

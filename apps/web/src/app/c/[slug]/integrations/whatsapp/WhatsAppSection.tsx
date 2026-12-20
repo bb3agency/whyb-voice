@@ -122,7 +122,8 @@ export function WhatsAppSection({
       </Section>
     );
   }
-  if (overview.isError) {
+  // Only with nothing to show: a repeat that fails must not take away what the owner is typing.
+  if (!overview.data) {
     return (
       <Section panel icon={LOGO} title="WhatsApp from your own number">
         <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />
@@ -141,6 +142,7 @@ export function WhatsAppSection({
       description="Send confirmations and payment links during calls."
     >
       <div className="space-y-8">
+        {overview.isError && <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />}
         {pin && (
           <div ref={pinNotice}>
           <NoticeBox
@@ -218,7 +220,10 @@ export function WhatsAppSection({
               <BusinessDetails
                 session={session}
                 value={business}
-                onBack={() => setChoice(null)}
+                onBack={(typed) => {
+                  setBusiness(typed);
+                  setChoice(null);
+                }}
                 onDone={(value) => {
                   setBusiness(value);
                   setReady(true);

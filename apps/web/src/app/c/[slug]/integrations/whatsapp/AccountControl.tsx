@@ -24,6 +24,7 @@ import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
 import { notSentWords } from "@/lib/api/callerMessages";
 import { PURPOSE_LABELS, useNewWhatsAppPin, useWhatsAppHistory, type WhatsAppAccount, type WhatsAppSent } from "@/lib/api/whatsapp";
+import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
 const CAN = [
@@ -301,6 +302,7 @@ function History({
   account: WhatsAppAccount;
   onOpenLead: () => void;
 }) {
+  const { href } = useClientRealm();
   const history = useWhatsAppHistory(session, account.id, true);
   if (history.isPending) return <Skeleton rows={6} />;
   if (history.isError) return <ProblemNotice error={history.error} onRetry={() => void history.refetch()} />;
@@ -323,7 +325,7 @@ function History({
                 <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">
                   {row.lead_id ? (
                     <Link
-                      href={`/c/${session.orgSlug}/leads/${row.lead_id}`}
+                      href={href(`/c/${session.orgSlug}/leads/${row.lead_id}`)}
                       onClick={onOpenLead}
                       className="underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     >

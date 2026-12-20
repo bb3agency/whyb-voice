@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import WhatsAppAdminPage from "@/app/admin/ops/whatsapp/page";
@@ -147,6 +148,41 @@ describe("Integrations > WhatsApp", () => {
     expect(screen.getByRole("link", { name: "See Meta’s prices" }).getAttribute("href")).toContain(
       "developers.facebook.com",
     );
+  });
+
+  it("keeps the typed details when the owner looks at the other ways to connect", async () => {
+    await renderClientPage(<IntegrationsPage />, routes({ "/v1/whatsapp": WHATSAPP_READY }));
+    fireEvent.click(await screen.findByText("I'm new to WhatsApp Business"));
+    fireEvent.change(await screen.findByLabelText("Business name"), { target: { value: "Lakshmi Rice" } });
+    fireEvent.click(screen.getByRole("button", { name: "← Other ways to connect" }));
+    fireEvent.click(await screen.findByText("I'm new to WhatsApp Business"));
+    expect(((await screen.findByLabelText("Business name")) as HTMLInputElement).value).toBe("Lakshmi Rice");
+  });
+
+  it("keeps the typed details on the screen when a later read fails, and says the read failed", async () => {
+    let failing = false;
+    const down = problem(503, { title: "Service unavailable", detail: "We could not check your WhatsApp." });
+    const form = WHATSAPP_DETAIL_ROUTES["/v1/whatsapp/profile-form"];
+    const { calls } = await renderClientPage(
+      <IntegrationsPage />,
+      routes({
+        "/v1/whatsapp": () => (failing ? down : WHATSAPP_READY),
+        "/v1/whatsapp/profile-form": () => (failing ? down : form),
+      }),
+    );
+    fireEvent.click(await screen.findByText("I'm new to WhatsApp Business"));
+    const name = (await screen.findByLabelText("Business name")) as HTMLInputElement;
+    fireEvent.change(name, { target: { value: "Lakshmi Rice" } });
+    failing = true;
+    const before = calls.length;
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+    expect(await screen.findByText("We could not check your WhatsApp.")).toBeTruthy();
+    expect((screen.getByLabelText("Business name") as HTMLInputElement).value).toBe("Lakshmi Rice");
+    focusManager.setFocused(undefined);
   });
 
   it("shows what Meta's window asks, page by page, with what the owner typed already in it", async () => {
