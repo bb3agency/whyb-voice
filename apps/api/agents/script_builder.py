@@ -731,6 +731,7 @@ async def rewrite_script(
     script: CallScript | None,
     notes: str,
     created_by: UUID | None = None,
+    republish: bool = True,
 ) -> int | None:
     """Write `script` (None: the draft's own structure, recompiled) as a platform-made version.
 
@@ -739,6 +740,7 @@ async def rewrite_script(
     or ready agent republished, unless the owner has a script edit staged, in which case it rides
     with that edit. A freeform draft is left alone. Returns the new version, or None when
     the compiled body would not change. `created_by` names the owner when they asked for it.
+    `republish=False`: the caller publishes the agent itself, in this transaction.
     """
     # Local import: `agents/service` imports this module.
     from apps.api.agents.service import publish_agent
@@ -778,9 +780,49 @@ async def rewrite_script(
         structured_script=script.model_dump(mode="json"),
         apply_live=not staged,
     )
-    if is_published(row[1]) and not staged:
+    if republish and is_published(row[1]) and not staged:
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
     return version
+
+
+async def recompile_own_script(
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID
+) -> int | None:
+    """Bring a live agent's OWN script onto this build's compiler; the caller publishes it next.
+
+    A line's and a campaign's script is compiled at every publish; an agent's own is sent as it
+    was compiled when it was saved, so a platform run republished the old wording and only the
+    text around it moved (D-1165). Left alone: a script the owner has an edit of waiting (their
+    "Put it live" compiles it), and one still holding quick facts of its own, which only a save
+    moves to the business's. The script itself never changes, so nothing is asked of the owner.
+    Returns the new version, or None when nothing changed."""
+    from apps.api.agents.service import hold_tenant_knowledge
+
+    # The publish's own lock order: the account's knowledge before the agent's row.
+    await hold_tenant_knowledge(session, tenant_id=tenant_id)
+    row = (
+        await session.execute(
+            text(
+                "SELECT pv.structured_script FROM agents a "
+                "JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
+                "WHERE a.id = :aid AND a.deleted_at IS NULL "
+                "AND a.system_prompt_id IS NOT DISTINCT FROM a.live_prompt_id"
+            ),
+            {"aid": agent_id},
+        )
+    ).first()
+    if row is None or not isinstance(row[0], dict):
+        return None
+    if row[0].get("raw_override") is not None or row[0].get("faqs"):
+        return None
+    return await rewrite_script(
+        session,
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        script=None,
+        notes="Same script, sent to calls in our newest form",
+        republish=False,
+    )
 
 
 # --- the autosaved draft, versions and restore (D-714) --------------------------------
@@ -1074,6 +1116,7 @@ __all__ = [
     "put_back_opening_line",
     "read_draft",
     "recompile_collect",
+    "recompile_own_script",
     "replace_opening_line",
     "rewrite_script",
     "save_agent_script",

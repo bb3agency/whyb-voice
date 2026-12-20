@@ -259,6 +259,22 @@ def platform_prompt_revision() -> str:
         style=SpeakingStyle(tone="T", address_form="A and end sentences with B"),
     )
     parts.append(compile_call_script(guided))
+    # A step that is talked about, not done in order, has its own words for its outcome, what it
+    # listens for and its examples (`call_script.in_order`); the guided step above has none.
+    talked = script.model_copy(
+        update={
+            "stages": [
+                script.stages[0].model_copy(
+                    update={"examples": {primary: StepExamples(turns=["T"], confused="C")}}
+                ),
+                ConversationStage(id="close", name="Close", instruction="Thank them."),
+            ],
+            "step_outcomes": [StepOutcome(step=1, outcome="O")],
+        }
+    )
+    parts.append(compile_call_script(talked))
+    # A "strict" script keeps every step in order and reads its own outcome rule.
+    parts.append(compile_call_script(talked.model_copy(update={"adherence": "strict"})))
     # Steps with no outcome get the step checks after the step list (`STEPS_LEAD`) instead.
     parts.append(
         compile_call_script(
@@ -614,6 +630,7 @@ async def converge_agent(
     deleted agent is left alone, since its first publish sends everything anyway.
     """
     from apps.api.agents.engine_settings import check_agent_settings
+    from apps.api.agents.script_builder import recompile_own_script
     from apps.api.agents.service import (
         CAMPAIGN_HOLDING_STATUSES,
         HOLDER_REFUSALS_KEY,
@@ -627,6 +644,7 @@ async def converge_agent(
         name = (await session.execute(_PUBLISHED_AGENT, {"aid": agent_id})).scalar()
         if name is None:
             return "not_live", None
+        await recompile_own_script(session, tenant_id=tenant_id, agent_id=agent_id)
         with moving_to(onto) if onto is not None else nullcontext():
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         refused: list[BaseException] = session.info.pop(HOLDER_REFUSALS_KEY, [])

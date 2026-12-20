@@ -9,6 +9,7 @@ import pytest
 from apps.api.agents.live_apply import platform_prompt_revision
 from whyb_shared import call_script, engine
 from whyb_shared.call_script import (
+    ORDERED_OUTCOMES_LEAD,
     OUTCOMES_LEAD,
     PROCEDURE_LEAD,
     SCENARIO_LEAD,
@@ -102,15 +103,27 @@ def test_a_job_scripts_steps_outcomes_and_answers_say_when_to_move_on() -> None:
     assert 'Waits on a sight? "OK" is not it.' in PROCEDURE_LEAD
     assert "That action again, shorter." in PROCEDURE_LEAD
     # An outcome is reached by what the person says, and a look-and-see one is asked for.
-    assert "It is reached only when what they say shows it, never assumed or said" in OUTCOMES_LEAD
-    assert "if it needs them to look or do something, say that and stop;" in OUTCOMES_LEAD
+    lead = ORDERED_OUTCOMES_LEAD
+    assert "once what they say shows it, never assumed or said for them" in lead
+    assert "If it needs them to look or do something, say that and stop;" in lead
     # A scenario's answer is given only to what it answers, asked or not (D-1153).
     assert "give an answer only to what they raised." in SCENARIO_LEAD
-    for lead in (PROCEDURE_LEAD, OUTCOMES_LEAD, SCENARIO_LEAD):
+    for lead in (PROCEDURE_LEAD, ORDERED_OUTCOMES_LEAD, SCENARIO_LEAD):
         assert lead in prompt, lead
 
 
-@pytest.mark.parametrize("name", ["PROCEDURE_LEAD", "OUTCOMES_LEAD", "STEPS_LEAD", "SCENARIO_LEAD"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "PROCEDURE_LEAD",
+        "OUTCOMES_LEAD",
+        "ORDERED_OUTCOMES_LEAD",
+        "TALK_OUTCOMES_LEAD",
+        "SETTLED_IN_STEP",
+        "STEPS_LEAD",
+        "SCENARIO_LEAD",
+    ],
+)
 def test_each_script_lead_moves_the_platform_revision(
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
