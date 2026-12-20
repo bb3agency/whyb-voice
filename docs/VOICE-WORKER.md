@@ -89,7 +89,10 @@ before a release", says what it covers.
   transcript, except an echo, which nobody said. A short answer spoken over the agent's last two
   seconds is answered once it stops: "yes" over the end of a question is the answer.
 - **Noise.** A fan or a road can keep Sarvam hearing speech after the caller has finished. With no
-  new word for two seconds they are taken to have (`own_loop_noise_wait_ms`).
+  new word for two seconds they are taken to have (`own_loop_noise_wait_ms`). That holds for words
+  said over the agent too: once it is quiet they are answered, or not, as on a quiet line. The final
+  words, when they come, are matched to what was answered by what they say and not by their number,
+  because Sarvam may write them apart or together ("twentyfive").
 - **The words it listens for** are lists by language in `call_words.json` (`turn_taking.*`), edited
   on Ops > How agents speak and sent with each call, so an edit reaches the next one.
 - **The language it hears in.** The recogniser is told the agent's main language, also when English
@@ -169,6 +172,9 @@ before a release", says what it covers.
   shown to the model. Somebody still talking two seconds into the opening, with six words or more, is
   explaining something: the agent stops, hears them out, says the opening again from its start, notices
   and all, and then answers. Once a call, so a television cannot keep the opening from being said.
+  All of this ends with the opening: after it the caller interrupts as ever, though a noise may have
+  kept the recogniser on the same piece of speech since pick-up. Where the recogniser's socket opened
+  late, it is given the waiting sound at once and the first speech it reports is dated by that sound.
 - **Who was not heard.** The report counts sounds the recogniser made no words of, the agent's own
   voice coming back, and how long the caller's side was loud (`calls.engine_quality`:
   `wordless_sounds`, `own_voice_heard`, `caller_loud_s`). All near zero is a silent line; loud with no
