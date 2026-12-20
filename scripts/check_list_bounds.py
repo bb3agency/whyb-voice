@@ -665,7 +665,23 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
                 "are at most `templates.MAX_VARIABLES`."
             )
         )
-        for key in ("GET /v1/whatsapp/templates", "POST /v1/whatsapp/templates")
+        for key in (
+            "GET /v1/whatsapp/templates",
+            "POST /v1/whatsapp/templates",
+            "PATCH /v1/whatsapp/templates/{template_id}",
+        )
+    },
+    **{
+        key: BoundedByConstruction(
+            by=(
+                "one message's answer; `check` is cut to `workers/whatsapp_wording.DOUBTS_MAX` "
+                "by `_faults`, its only writer."
+            )
+        )
+        for key in (
+            "POST /v1/whatsapp/wording",
+            "GET /v1/whatsapp/accounts/{account_id}/wording/{wording_id}",
+        )
     },
     **{
         key: BoundedByConstruction(

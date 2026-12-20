@@ -246,10 +246,11 @@ describe("a connected number", () => {
     expect(screen.getByText("Telugu, Hindi, English")).toBeTruthy();
     expect(screen.getByText("2 of 3 approved")).toBeTruthy();
     expect(screen.getByText("Rejected by Meta")).toBeTruthy();
-    expect(screen.getByText(/Put words before the first blank/)).toBeTruthy();
+    expect(screen.getByText(/Start and end with your own words/)).toBeTruthy();
     expect(screen.queryByText(/Here is the link/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Read Payment link" }));
-    expect(screen.getByText(/Here is the link you asked for, your order/)).toBeTruthy();
+    const english = screen.getAllByRole("figure").at(-1);
+    expect(english?.textContent).toContain("Here is the link you asked for, your order");
   });
 
   it("calls payment working only from a message Meta billed, and a refusal a problem with one button", async () => {

@@ -1,7 +1,7 @@
 """an agent may look public facts up on a call (D-1164)
 
 Revision ID: d9f3b7c2e6a4
-Revises: b6d1f8a3c5e7
+Revises: c8e4a1f6d2b9
 Create Date: 2026-12-20
 
 1. `agents.looks_up_public_facts`: the owner's switch, off for every agent. `agents`' FORCEd tenant
@@ -22,7 +22,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d9f3b7c2e6a4"
-down_revision: str | Sequence[str] | None = "b6d1f8a3c5e7"
+down_revision: str | Sequence[str] | None = "c8e4a1f6d2b9"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

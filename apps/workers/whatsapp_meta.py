@@ -33,7 +33,15 @@ from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session, whatsapp_waba_session
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
-from apps.api.whatsapp import accounts, graph, sends, signup, templates, token_health
+from apps.api.whatsapp import (
+    accounts,
+    graph,
+    sends,
+    signup,
+    template_return,
+    templates,
+    token_health,
+)
 from apps.api.whatsapp.webhooks import (
     ACCOUNT_RESTORED,
     ACCOUNT_RESTRICTED,
@@ -44,6 +52,7 @@ from apps.api.whatsapp.webhooks import (
     WabaEvent,
     event_from_payload,
 )
+from apps.workers import whatsapp_wording
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -656,12 +665,27 @@ async def seed_whatsapp_templates(ctx: dict[str, Any], payload: dict[str, Any]) 
                 **ids,
             )
             return "no_token"
+        # Before the ready-made ones are counted: what came back is not written again.
+        await template_return.take_back(
+            session,
+            tenant_id=tenant_id,
+            account_id=account_id,
+            waba_id=account.waba_id,
+            token=token,
+        )
+        owed = await templates.standard_owed(session, tenant_id=tenant_id, account_id=account_id)
+    # Asked with no transaction open: a model may take many seconds.
+    tailored = await whatsapp_wording.tailor(tenant_id, owed)
+    async with tenant_session(tenant_id) as session:
+        if (await accounts.get_account(session, account_id)).status == "disconnected":
+            return "disconnected"
         counts = await templates.seed_standard(
             session,
             tenant_id=tenant_id,
             account_id=account_id,
             waba_id=account.waba_id,
             token=token,
+            tailored=tailored,
         )
     if counts["failed"]:
         alert(

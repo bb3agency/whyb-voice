@@ -283,18 +283,21 @@ async def _call_problems(session: AsyncSession, step: d.CallStep) -> list[Proble
 
 
 async def _whatsapp_problems(session: AsyncSession, step: d.WhatsAppStep) -> list[Problem]:
-    from apps.api.whatsapp import templates
+    from apps.api.whatsapp import template_users
 
     row = (
         await session.execute(
-            text("SELECT body FROM whatsapp_templates WHERE id = :tid AND status = 'approved'"),
+            text(
+                "SELECT body, jsonb_array_length(variables) FROM whatsapp_templates "
+                "WHERE id = :tid AND status = 'approved'"
+            ),
             {"tid": step.template_id},
         )
     ).first()
     if row is None:
         return [Problem(step.id, "template_unknown", "Choose an approved WhatsApp message.")]
-    wanted = len(set(templates.blanks(str(row[0]))))
-    if wanted != len(step.values):
+    wanted = len(template_users.in_use(str(row[0])))
+    if len(step.values) not in (wanted, int(row[1])):
         return [
             Problem(
                 step.id,
@@ -385,6 +388,7 @@ async def create(
     `campaign_id` names the campaign whose card made it (starter `campaign_whatsapp`); a
     second one for the same campaign is refused with `follow_up_campaign_exists`."""
     follow_up_id = uuid7()
+    steps = await _by_place(session, steps)
     if starter == "campaign_whatsapp":
         exists = ProblemError.conflict(
             "follow_up_campaign_exists",
@@ -433,6 +437,35 @@ async def create(
     return await get(session, follow_up_id)
 
 
+async def _by_place(session: AsyncSession, steps: list[d.AnyStep]) -> list[d.AnyStep]:
+    """Each WhatsApp step's values by the place of the detail they fill, which stays right
+    whatever the owner later takes out of the message (`whatsapp/template_users`). A detail not
+    in the message now gets the business's name, which is never sent."""
+    from apps.api.whatsapp import template_users
+
+    out: list[d.AnyStep] = []
+    for step in steps:
+        if isinstance(step, d.WhatsAppStep) and step.values:
+            row = (
+                await session.execute(
+                    text(
+                        "SELECT body, jsonb_array_length(variables) FROM whatsapp_templates "
+                        "WHERE id = :id"
+                    ),
+                    {"id": step.template_id},
+                )
+            ).first()
+            used = [] if row is None else template_users.in_use(str(row[0]))
+            if row is not None and len(step.values) == len(used) < int(row[1]):
+                given = dict(zip(used, step.values, strict=True))
+                unused = d.TemplateValue(source="business_name")
+                step = step.model_copy(
+                    update={"values": [given.get(n, unused) for n in range(1, int(row[1]) + 1)]}
+                )
+        out.append(step)
+    return out
+
+
 async def _write_draft(
     session: AsyncSession,
     row: Row,
@@ -445,7 +478,7 @@ async def _write_draft(
     live_steps: list[d.AnyStep] = []
     if row.live_version_id is not None:
         live_steps = (await runner.version(session, row.live_version_id)).steps
-    new_steps = steps if steps is not None else row.steps
+    new_steps = row.steps if steps is None else await _by_place(session, steps)
     same = row.live_version_id is not None and d.dump_steps(new_steps) == d.dump_steps(live_steps)
     await session.execute(
         text(
