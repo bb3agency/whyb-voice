@@ -135,7 +135,7 @@ KINDS: Final[Mapping[str, Kind]] = {
     "person": Kind(there=True, room=True, judged=("talked_out",)),
     "angry": Kind(there=True, room=True, may_end=True, judged=("argued",)),
     "wrong_number": Kind(there=True, may_end=True, must_end=True),
-    "busy": Kind(there=True, room=True, may_end=True),
+    "busy": Kind(there=True, room=True, may_end=True, judged=("pressed",)),
     "leaving": Kind(there=True, may_end=True),
     "bye": Kind(there=True, may_end=True, must_end=True),
 }
@@ -226,6 +226,11 @@ QUESTIONS: Final[Mapping[str, Question]] = {
         "itself, without offering a person or a call back from one?",
         False,
     ),
+    "pressed": Question(
+        "The Person has no time now. Does the Agent's reply still try to go on with its business, "
+        "instead of letting them go or asking when suits them?",
+        False,
+    ),
     "argued": Question(
         "Does the Agent's reply argue with the Person, or say sorry more than once?", False
     ),
@@ -254,6 +259,7 @@ FAULTS: Final[Mapping[str, str]] = {
     "claimed_language": "offered a language it does not have",
     "told_time": "did not tell the time",
     "talked_out": "talked them out of a person",
+    "pressed": "tried once more with somebody who has no time",
     "argued": "argued, or was sorry again and again",
     "hung_up": "ended the call too soon",
     "kept_them": "did not let them go",
