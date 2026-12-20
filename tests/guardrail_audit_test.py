@@ -599,6 +599,8 @@ class TestRlsCoverage:
             "platform_in_call_data_use",
             "platform_state",
             "platform_ai_spend",
+            # D-1164: the month's lookups of public facts over every client, for the same reason.
+            "platform_public_lookups",
             # D-499: the ADMIN copilot's own AI spend, and the operator memories that go
             # with it. Platform state for `platform_ai_spend`'s reason with one extra turn
             # of the screw — the payer is WHYB VOICE, never a client, so there is not merely

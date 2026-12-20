@@ -313,6 +313,9 @@ _HEALER_INCIDENT = BoundedByConstruction(
 
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/loop-place": _LOOP_PLACES,
+    "GET /v1/ops/public-lookups": BoundedByConstruction(
+        by="one sentence per step still to do, two at most (`public_lookup/offer.missing`)."
+    ),
     "POST /v1/ops/loop-place": _LOOP_PLACES,
     "POST /v1/ops/loop-place/check": BoundedByConstruction(
         by="one answer per step of the check, six at most (`engine/loop_check.py`)."

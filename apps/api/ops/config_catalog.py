@@ -1233,8 +1233,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Clients have been told about lookups",
         "Set it once the privacy pages name the change and clients have had their notice.",
         _OWN_LOOP,
-        details="Each question goes to the search or weather company, without the caller's name "
-        "or number. Our data agreement promises notice before a new company is used.",
+        details="Each question goes to the search or weather company. One holding the caller's "
+        "number or saved name is not sent. Our data agreement promises notice before a new "
+        "company is used.",
     ),
     "public_lookup_test_tenant_ids": _m(
         "public-lookups",

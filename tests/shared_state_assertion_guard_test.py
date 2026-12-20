@@ -68,6 +68,7 @@ GLOBALLY_VISIBLE = (
     "outbox_messages",
     "platform_ai_spend",
     "platform_config_version",
+    "platform_public_lookups",
     "platform_secrets",
     "platform_settings",
     "platform_state",

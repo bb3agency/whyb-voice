@@ -34,8 +34,9 @@ export function PublicLookups({
       title="Live information"
       info={
         <p>
-          Used only when a caller asks for something public, like a market rate or tomorrow&apos;s rain. Never
-          for questions about your business, and never with a caller&apos;s name or number.
+          Used only when a caller asks for something public, like a market rate or tomorrow&apos;s rain, and
+          never for questions about your business. A question holding a caller&apos;s number or saved name is
+          not sent.
         </p>
       }
     >

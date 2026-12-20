@@ -259,8 +259,9 @@ category rows say the same facts without the names. Evidence classes follow hard
 ### Brave and Open-Meteo (public facts on a call, D-1164)
 
 - Brave receives one question in plain English and a town or district, written by the agent. Open-Meteo
-  receives the place. Neither is sent the caller's name or number, the business's name, the transcript or any
-  audio: a question that holds personal data we can recognise is refused before it leaves.
+  receives the place. Never audio or the transcript. The agent is told to leave the caller out of the question,
+  and one holding a phone number, an email, the name we have for the caller or the business's name is refused
+  before it leaves. A name first said on that call, and repeated in the question, is not recognised.
 - Brave is in the U.S. and keeps queries up to 90 days; zero retention is for its Enterprise plan
   (api-dashboard.search.brave.com/documentation/resources/privacy-notice, updated 3 Nov 2026, read 20 Dec 2026).
   Open-Meteo's retention and location: NOT READ.

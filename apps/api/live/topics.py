@@ -249,6 +249,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "fx_rate_observations": "platform",
     "number_price_attestations": "platform",
     "platform_ai_spend": "platform",
+    "platform_public_lookups": "platform",
     "platform_ai_usage": "platform",
     "platform_config_version": "platform",
     "platform_cost_attestations": "platform",
