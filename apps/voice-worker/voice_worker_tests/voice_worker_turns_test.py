@@ -506,7 +506,9 @@ async def test_a_word_in_the_middle_of_a_line_is_not_answered_through_a_noise(
     assert len(call.asked) == 1
 
 
-async def test_an_unanswered_question_is_asked_once_more(stand: Stand) -> None:
+async def test_after_an_unanswered_question_they_are_asked_if_they_are_there(
+    stand: Stand,
+) -> None:
     key, call = stand.call(
         "Which day suits you?",
         first_words="Hello. What day shall I book?",
@@ -524,15 +526,11 @@ async def test_an_unanswered_question_is_asked_once_more(stand: Stand) -> None:
     await phone.until_agent_speaks(4.0)
     assert 1.4 < time.monotonic() - asked_at < 2.6
     await phone.until_agent_stops()
-    await phone.until_agent_stops(limit_s=8)
+    await asyncio.sleep(2)
     await phone.hang_up()
     report = await report_of(call)
-    assert said_by(report, "agent") == [
-        "Hello. What day shall I book?",
-        "Which day suits you?",
-        "Are you there?",
-    ]
-    assert len(call.asked) == 1 and report["timings"] == [], "nobody was waiting for it"
+    assert said_by(report, "agent") == ["Hello. What day shall I book?", "Are you there?"]
+    assert not call.asked, "the question is not put again, and the model is not asked for one"
 
 
 async def test_nothing_is_asked_again_after_a_statement(stand: Stand) -> None:

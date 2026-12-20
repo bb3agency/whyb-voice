@@ -24,6 +24,7 @@ from typing import Any, Final, Literal
 
 from pipecat.processors.aggregators.llm_context import LLMContext
 from whyb_shared.events import Speaker
+from whyb_shared.opening_notices import says_ai, says_recorded
 from whyb_shared.speech_stops import Spoken
 from whyb_shared.voice_session import (
     TOOL_ANSWER_MAX,
@@ -67,6 +68,8 @@ class Utterance:
     over: bool = False
     #: The caller spoke over it, and part of it was never heard.
     cut: bool = False
+    #: Cut, and what was written said something about being an AI or being recorded.
+    notice: bool = False
     started_ms: int | None = None
     ended_ms: int | None = None
 
@@ -317,7 +320,7 @@ class CallLedger:
     def conversation(self, messages: Sequence[Any] | None = None) -> list[Spoken]:
         """What was said and heard so far, in the model's own order; of `messages` when the model
         is asked with others than the call's."""
-        cut = {id(said.message) for said in self._speech.values() if said.cut and said.message}
+        cut = {id(s.message): s.notice for s in self._speech.values() if s.cut and s.message}
         lines: list[Spoken] = []
         for message in self.context.messages if messages is None else messages:
             # Pipecat keeps a provider's own marks between the messages, which are no dicts.
@@ -327,7 +330,8 @@ class CallLedger:
                 lines.append(Spoken("tool", ""))
             elif role in ("user", "assistant") and isinstance(text, str):
                 speaker: Speaker = "caller" if role == "user" else "agent"
-                lines.append(Spoken(speaker, text, cut=id(message) in cut))
+                over = cut.get(id(message))
+                lines.append(Spoken(speaker, text, cut=over is not None, notice=bool(over)))
         return lines
 
     def last_line(self) -> str:
@@ -375,7 +379,7 @@ class CallLedger:
             self._trim(said)
             if said.text and said.text != whole:
                 self.interruptions += 1
-                said.cut = True
+                said.cut, said.notice = True, says_ai(whole) or says_recorded(whole)
             if said.text and said.kind != "filler":
                 self.progressed.set()
 

@@ -105,7 +105,8 @@ async def test_another_answer_before_the_filler(stand: Stand) -> None:
     assert (report["second_answers_asked"], report["second_answers_said"]) == (1, 1)
     # Asked with the reason last, after a conversation the cache already holds.
     first, second = call.asked[1]["contents"], call.asked[2]["contents"]
-    assert second[: len(first)] == first
+    kept = [line for line in first if "For this reply only:" not in str(line)]
+    assert second[: len(kept)] == kept
     assert PARKING in told(call.asked[2]) and "repeats what you already said" in told(call.asked[2])
     assert call.asked[2]["systemInstruction"] == call.asked[1]["systemInstruction"]
     assert call.asked[2]["tools"] == call.asked[1]["tools"], "declared, or the cache is lost"

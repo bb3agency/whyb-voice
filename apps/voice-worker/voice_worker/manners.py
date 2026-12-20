@@ -77,11 +77,6 @@ _SPEECH_LOST: Final = 2
 #: The quiet before the agent says what came of something that finished late.
 LATE_QUIET_S: Final = 0.6
 
-_REASK_NOTE: Final = (
-    "The person has not answered your last question and the line is quiet. Ask it once more in "
-    "one short sentence, in other and simpler words. Say nothing else."
-)
-
 _VOICEMAIL_NOTE: Final = (
     "This call reached a voicemail and its greeting has ended, so you are being recorded. Your "
     "opening has just been said. Add one or two short sentences: why you called and how they can "
@@ -149,6 +144,7 @@ class Conductor:
         hang_up: Callable[[], Awaitable[None]],
         leaving: Callable[[], Coroutine[Any, Any, None]],
         doing_something: Callable[[], bool] = lambda: False,
+        on_hold: Callable[[], bool] = lambda: False,
         now: Callable[[], float] = time.monotonic,
     ) -> None:
         self._session = session
@@ -160,6 +156,8 @@ class Conductor:
         self._say_leaving = leaving
         #: The caller was given something to do on their phone, so quiet is what it looks like.
         self._doing_something = doing_something
+        #: The caller asked for a minute, so the quiet is theirs to end.
+        self._on_hold = on_hold
         self._leaving: asyncio.Task[None] | None = None
         self._now = now
         self._voice: _Queue | None = None
@@ -206,8 +204,11 @@ class Conductor:
         self._nudges = 0
         self._nudging = False
         self._nudged_at: float | None = None
-        #: The agent asked its unanswered question again, until the caller next speaks.
-        self._reasked = False
+        #: They were asked if they are there after a question, until the agent next answers them.
+        #: Their own words do not end it: a fragment would have them asked again after each one.
+        self._checked = False
+        #: The last turn was let go unanswered, because it was not for the agent.
+        self._listens = False
 
         #: Goes up with every turn and every cut, so a reply to a turn that is over is known.
         self._turn = 0
@@ -361,7 +362,7 @@ class Conductor:
     def caller_said(self) -> None:
         self._silent_from = self._last_sound = self._now()
         self._nudges = 0
-        self._reasked = self._nudging = False
+        self._nudging = False
 
     def agent_started(self) -> None:
         self._agent_speaking = True
@@ -375,6 +376,9 @@ class Conductor:
         self._agent_stopped_at = self._last_sound = self._now()
         if self._nudging:
             self._nudging, self._nudged_at = False, self._last_sound
+            if self._on_hold():
+                # The line is not closed on them for the minute they asked for.
+                self._silent_from = self._last_sound
         else:
             self._silent_from = self._last_sound
 
@@ -422,6 +426,20 @@ class Conductor:
         self._speech_sent_at = self._now()
         if reply == self._turn:
             self._awaiting, self._waited_from, self._spoke = None, None, True
+            self._checked = self._listens = False
+
+    def keeps_listening(self, reply: int) -> None:
+        """The model chose to say nothing. Nobody waits for an answer, so none is lost and no
+        waiting line is due, and the line's own "are you there?" comes in its time."""
+        if reply == self._turn:
+            self._awaiting = self._waited_from = self._second_from = None
+            self._owed, self._listens, self._replies_lost = False, True, 0
+
+    async def answer(self, line: str) -> None:
+        """Answer this turn with a line of the founder's, with no model asked."""
+        self._awaiting = self._waited_from = None
+        self._spoke, self._checked, self._listens = True, False, False
+        await self.say(line)
 
     async def reply_written(self) -> None:
         """Until the reply that called a tool has been written to its end. A tool starts while
@@ -1021,7 +1039,7 @@ class Conductor:
         if self._silent_too_long(now):
             await self.finish("silence")
             return
-        if await self._reask(now):
+        if await self._check_presence(now):
             return
         if (
             manners.nudge_after_s is not None
@@ -1041,20 +1059,23 @@ class Conductor:
             and (not self._nudges or now >= answered_by)
         )
 
-    async def _reask(self, now: float) -> bool:
-        """Put a question nobody answered once more, in other words."""
-        reask_ms = self._manners.reask_after_ms
+    async def _check_presence(self, now: float) -> bool:
+        """After a question nobody answered: are they there? The question is not put again, because
+        the caller leads and may have left it on purpose."""
+        manners = self._manners
         if (
-            reask_ms is None
-            or self._reasked
+            manners.reask_after_ms is None
+            or not (manners.nudge_count and manners.nudge_phrase)
+            or self._checked
             or self._nudges
-            or now - self._last_sound < reask_ms / 1000
+            or self._listens
+            or now - self._last_sound < manners.reask_after_ms / 1000
             or not _asks(self._ledger.last_line())
+            or self._doing_something()
         ):
             return False
-        self._reasked = self._nudging = True
-        self.note(_REASK_NOTE)
-        await self.ask_model(owed=False)
+        self._checked = True
+        await self._nudge(doing_something=False)
         return True
 
     async def _nudge(self, *, doing_something: bool) -> None:
@@ -1069,14 +1090,14 @@ class Conductor:
         what the agent asked of them, and this one has been asked nothing."""
         manners = self._manners
         most = manners.unanswered_asks
-        asked = self._nudges + self._reasked
+        asked = self._nudges
         # Sounds with no words in them begin `_last_sound` again, and must not hold the line open.
         too_long = now - self._silent_from >= after_s * (most + 2) and asked >= most
         quiet = now - self._last_sound
         had_time = quiet >= max(after_s, manners.nudge_answer_ms / 1000)
         if (asked >= most and had_time) or too_long or self._silent_too_long(now):
             await self.finish("silence")
-        elif asked < most and not await self._reask(now) and quiet >= after_s:
+        elif asked < most and quiet >= after_s:
             await self._nudge(doing_something=False)
 
 

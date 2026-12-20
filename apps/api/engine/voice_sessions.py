@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
 
@@ -164,6 +164,17 @@ def _figures_in_english(language: str) -> bool:
     return style is not None and not style.native_price_words
 
 
+def _heard_out(spoken: Iterable[str]) -> list[str]:
+    """What stops the agent because the caller asks for a minute or to be heard out."""
+    table = call_words.table("call_moments.heard")
+    return [
+        phrase
+        for language in spoken
+        for moment in ("hold", "let_me")
+        for phrase in table.get(language, {}).get(moment, ())
+    ]
+
+
 def _turn_taking(cfg: AgentConfig) -> TurnTaking:
     """The word lists as they stand now, for the languages this agent speaks and English, which
     every call has some of."""
@@ -188,7 +199,7 @@ def _turn_taking(cfg: AgentConfig) -> TurnTaking:
         number_wait_ms=settings.own_loop_number_wait_ms,
         noise_wait_ms=settings.own_loop_noise_wait_ms,
         listening=listed("listening", "acknowledgements"),
-        stop=listed("stop", "waits"),
+        stop=list(dict.fromkeys((*listed("stop", "waits"), *_heard_out(spoken)))),
         more_to_come=listed("more_to_come"),
         twice=listed("twice"),
         thrice=listed("thrice"),

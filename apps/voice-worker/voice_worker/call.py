@@ -164,6 +164,7 @@ class Call:
             hang_up=self._hang_up,
             leaving=lambda: api.leaving(session.engine_call_id, session.part),
             doing_something=lambda: self._watch.gave_something_to_do(self.ledger.conversation()),
+            on_hold=lambda: self._watch.on_hold(self.ledger.conversation()),
         )
         self._could_look_up = any(looks_something_up(tool.name) for tool in session.tools)
         self._watch = SpeechWatch(
@@ -171,6 +172,8 @@ class Call:
             language=session.speaking.language,
             given=session.system_prompt,
             can_search=self._could_look_up,
+            can_listen=True,
+            placed=session.direction == "outbound",
         )
         self._watch.catch_up(self.ledger.conversation())
         self._guard: SpokenGuard | None = None
@@ -333,6 +336,7 @@ class Call:
             on_start=conductor.reply_started,
             on_speech=conductor.reply_speaks,
             on_end=conductor.reply_ended,
+            on_listening=conductor.keeps_listening,
             closing=lambda: conductor.closing,
             refuse_to_hang_up=conductor.refuse_to_hang_up,
         )
