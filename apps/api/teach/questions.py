@@ -237,7 +237,9 @@ def plain_question(value: object) -> str | None:
 async def store_wording(
     session: AsyncSession, *, tenant_id: UUID, key: str, topic: str, question: str | None
 ) -> None:
-    """Keep the plain question a gap's topic is asked with."""
+    """Keep the plain question a gap's topic is asked with. One that a saved script put on the list
+    keeps its own words (`store_likely`): written from a caller's, they would outlive that
+    caller's, because a likely question is kept for the script."""
     if question is None or len(key) > MAX_QUESTION_KEY_CHARS:
         return
     await session.execute(
@@ -245,7 +247,7 @@ async def store_wording(
             "INSERT INTO teach_questions (id, tenant_id, question_key, question, topic, "
             "created_at, updated_at) VALUES (:id, :tid, :key, :question, :topic, now(), now()) "
             "ON CONFLICT (tenant_id, question_key) DO UPDATE SET question = EXCLUDED.question, "
-            "topic = EXCLUDED.topic, updated_at = now()"
+            "topic = EXCLUDED.topic, updated_at = now() WHERE teach_questions.likely_rank IS NULL"
         ),
         {
             "id": uuid7(),
