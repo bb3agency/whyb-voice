@@ -164,6 +164,8 @@ def upgrade() -> None:
         sa.Column("status", sa.Text(), nullable=False),
         sa.Column("detail", sa.Text()),
         sa.Column("attempts", sa.Integer(), nullable=False, server_default=sa.text("0")),
+        sa.Column("provider_ref", sa.Text()),
+        _when("arrived_at"),
         _when("created_at", now=True),
         _when("updated_at", now=True),
         sa.CheckConstraint(

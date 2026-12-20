@@ -184,6 +184,10 @@ class OutsideServiceDelivery(PKMixin, Base):
     status: Mapped[str] = mapped_column(Text, nullable=False)
     detail: Mapped[str | None] = mapped_column(Text)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    #: What finds this message again in the provider's delivery report: Resend's email id, or a hash
+    #: of Meta's message id, which itself holds the number.
+    provider_ref: Mapped[str | None] = mapped_column(Text)
+    arrived_at: Mapped[datetime | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 
