@@ -17,10 +17,10 @@ does not run (`pipecat/services/sarvam/stt.py:1083-1089`), so the hearing has `p
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Final
 
-from pipecat.frames.frames import MetricsFrame
+from pipecat.frames.frames import InterimTranscriptionFrame, MetricsFrame, TranscriptionFrame
 from pipecat.metrics.metrics import (
     LLMUsageMetricsData,
     ProcessingMetricsData,
@@ -40,16 +40,24 @@ _KEPT: Final = 2000
 
 
 class Gauges(BaseObserver):
-    """Reads every `MetricsFrame` once, by the name of the service that sent it."""
+    """Reads every `MetricsFrame` once, by the name of the service that sent it. `words` is told
+    whenever the recogniser made words of something (`line_quality.CallerLine.words`)."""
 
-    def __init__(self, parts: Mapping[str, ProviderPart]) -> None:
+    def __init__(
+        self, parts: Mapping[str, ProviderPart], *, words: Callable[[], None] | None = None
+    ) -> None:
         super().__init__(observe_every_push=False)
         self._parts = dict(parts)
+        self._words = words
         self._seconds: dict[tuple[ProviderPart, str], list[float]] = defaultdict(list)
         self._spend = CallSpend()
         self._counted = False
 
     async def on_push_frame(self, data: FramePushed) -> None:
+        if self._words is not None and isinstance(
+            data.frame, TranscriptionFrame | InterimTranscriptionFrame
+        ):
+            self._words()
         if not isinstance(data.frame, MetricsFrame):
             return
         for metric in data.frame.data:

@@ -400,6 +400,13 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_stall_seconds": AppliesRule(LIVE),
     "own_loop_voice_failover": AppliesRule(LIVE),
     "own_loop_first_sound_ms": AppliesRule(LIVE),
+    "own_loop_line_speak": AppliesRule(LIVE),
+    "own_loop_line_broken_gaps": AppliesRule(LIVE),
+    "own_loop_line_broken_share_pct": AppliesRule(LIVE),
+    "own_loop_line_quiet_level_db": AppliesRule(LIVE),
+    "own_loop_line_quiet_voice_ms": AppliesRule(LIVE),
+    "own_loop_line_nothing_ms": AppliesRule(LIVE),
+    "own_loop_line_clear_ms": AppliesRule(LIVE),
     # Read when a call opens and when a voice is offered (`engine/clear_companies`).
     "gnani_voices_enabled": AppliesRule(LIVE),
     "gnani_disclosed": AppliesRule(LIVE),

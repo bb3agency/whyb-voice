@@ -112,7 +112,7 @@ async def connect_whatsapp(
                         "a": account_id,
                         "n": written.name,
                         "l": language,
-                        "b": written.bodies.get(language, "Approved words."),
+                        "b": written.bodies.get(language, written.bodies["en"]),
                         "p": message,
                         "s": state,
                     },

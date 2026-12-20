@@ -268,7 +268,7 @@ describe("a WhatsApp message", () => {
     const which = (await screen.findByLabelText("Which message?")) as HTMLSelectElement;
     expect(Array.from(which.options).map((o) => o.text)).toEqual(["Choose a message", "App link · English"]);
     fireEvent.change(which, { target: { value: "app_link|en" } });
-    expect(await screen.findByText("Hi Ramesh, here is the link: www.rytukhata.com Thank you.")).toBeTruthy();
+    expect((await screen.findByRole("figure")).textContent).toContain("Hi Ramesh, here is the link: www.rytukhata.com Thank you.");
     fireEvent.change(await screen.findByLabelText("Caller's name"), { target: { value: "detail:field:village" } });
     fireEvent.click(screen.getByRole("button", { name: "Turn it on" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === ACTIONS)).toBe(true));
@@ -296,7 +296,7 @@ describe("a WhatsApp message", () => {
   });
 
   it("gives every blank its own name, whatever its label is written in", () => {
-    const names = paramsFor({ variables: [{ label: "పేరు" }, { label: "Price" }, { label: "Price" }] }).map((p) => p.name);
+    const names = paramsFor({ body: "{{1}} {{2}} {{3}}", variables: [{ label: "పేరు" }, { label: "Price" }, { label: "Price" }] }).map((p) => p.name);
     expect(names).toEqual(["recipient", "blank_1", "price", "price_3"]);
   });
 });

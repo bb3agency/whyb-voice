@@ -431,26 +431,76 @@ async def first_phone_number_id(*, waba_id: str, token: str) -> str | None:
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class MessageParts:
+    """A template's words as Meta holds them: the body with its numbered blanks and an example
+    for each, and the parts around it that hold none."""
+
+    body: str
+    examples: tuple[str, ...] = ()
+    header: str | None = None
+    footer: str | None = None
+    #: `{kind: call | link, text, value}`.
+    button: dict[str, str] | None = None
+
+
+def components(parts: MessageParts) -> list[dict[str, Any]]:
+    """The message as Meta's `components` (templates/components, read 20 Dec 2026)."""
+    body: dict[str, Any] = {"type": "BODY", "text": parts.body}
+    if parts.examples:
+        body["example"] = {"body_text": [list(parts.examples)]}
+    out: list[dict[str, Any]] = []
+    if parts.header:
+        out.append({"type": "HEADER", "format": "TEXT", "text": parts.header})
+    out.append(body)
+    if parts.footer:
+        out.append({"type": "FOOTER", "text": parts.footer})
+    if parts.button:
+        call = parts.button["kind"] == "call"
+        out.append(
+            {
+                "type": "BUTTONS",
+                "buttons": [
+                    {
+                        "type": "PHONE_NUMBER" if call else "URL",
+                        "text": parts.button["text"],
+                        "phone_number" if call else "url": parts.button["value"],
+                    }
+                ],
+            }
+        )
+    return out
+
+
+async def edit_template(*, template_id: str, token: str, parts: MessageParts) -> None:
+    """Replace every part of a template Meta holds: "the API replaces all components with the
+    components in the edit request payload" (templates/template-management, read 20 Dec 2026)."""
+    answer = await _call(
+        "template_edit",
+        "POST",
+        f"/{template_id}",
+        token=token,
+        body={"components": components(parts)},
+    )
+    if not isinstance(answer, dict) or answer.get("success") is not True:
+        raise GraphError("template_edit", status=200, meta_code=None)
+
+
 async def create_template(
-    *,
-    waba_id: str,
-    token: str,
-    name: str,
-    language: str,
-    category: str,
-    body: str,
-    examples: list[str],
+    *, waba_id: str, token: str, name: str, language: str, category: str, parts: MessageParts
 ) -> tuple[str | None, str | None]:
     """Submit one template. Returns (Meta's template id, Meta's status word)."""
-    component: dict[str, Any] = {"type": "BODY", "text": body}
-    if examples:
-        component["example"] = {"body_text": [examples]}
     answer = await _call(
         "template_create",
         "POST",
         f"/{waba_id}/message_templates",
         token=token,
-        body={"name": name, "language": language, "category": category, "components": [component]},
+        body={
+            "name": name,
+            "language": language,
+            "category": category,
+            "components": components(parts),
+        },
     )
     data = answer if isinstance(answer, dict) else {}
     template_id = data.get("id")
@@ -467,7 +517,46 @@ class HeldTemplate:
 
     template_id: str
     status: str | None
-    body: str | None
+    #: None when Meta named no body.
+    parts: MessageParts | None
+    #: It has a part we do not write (a picture, a second button, a link with a blank), which
+    #: an edit from here would remove.
+    more: bool = False
+
+
+def _held_parts(found: Any) -> tuple[MessageParts | None, bool]:
+    body = header = footer = None
+    button: dict[str, str] | None = None
+    more = False
+    for part in found if isinstance(found, list) else []:
+        kind = str(part.get("type") or "").upper() if isinstance(part, dict) else ""
+        words = part.get("text") if kind else None
+        if kind == "BODY" and isinstance(words, str):
+            body = words
+        elif kind == "HEADER" and part.get("format") == "TEXT" and isinstance(words, str):
+            header, more = words, more or "{{" in words
+        elif kind == "FOOTER" and isinstance(words, str):
+            footer = words
+        elif kind == "BUTTONS" and isinstance(part.get("buttons"), list):
+            button = _held_button(part["buttons"])
+            more = more or (button is None and bool(part["buttons"]))
+        else:
+            more = True
+    if body is None:
+        return None, more
+    return MessageParts(body=body, header=header, footer=footer, button=button), more
+
+
+def _held_button(buttons: list[Any]) -> dict[str, str] | None:
+    one = buttons[0] if len(buttons) == 1 and isinstance(buttons[0], dict) else {}
+    kind, key = {
+        "PHONE_NUMBER": ("call", "phone_number"),
+        "URL": ("link", "url"),
+    }.get(str(one.get("type")), ("", ""))
+    value, words = one.get(key), one.get("text")
+    if not isinstance(value, str) or not isinstance(words, str) or "{{" in value:
+        return None
+    return {"kind": kind, "text": words, "value": value}
 
 
 async def find_template(
@@ -490,20 +579,13 @@ async def find_template(
             or not str(row.get("id") or "").isdigit()
         ):
             continue
-        parts = row.get("components")
-        body = next(
-            (
-                part.get("text")
-                for part in (parts if isinstance(parts, list) else [])
-                if isinstance(part, dict) and part.get("type") == "BODY"
-            ),
-            None,
-        )
+        parts, more = _held_parts(row.get("components"))
         status = row.get("status")
         return HeldTemplate(
             template_id=str(row["id"]),
             status=status if isinstance(status, str) else None,
-            body=body if isinstance(body, str) else None,
+            parts=parts,
+            more=more,
         )
     return None
 
@@ -541,11 +623,14 @@ __all__ = [
     "TOKEN_EXPIRED_CODE",
     "GraphError",
     "HeldTemplate",
+    "MessageParts",
     "PhoneInfo",
     "TokenInfo",
     "business_profile",
+    "components",
     "create_template",
     "dumps",
+    "edit_template",
     "error_code",
     "exchange_code",
     "find_template",

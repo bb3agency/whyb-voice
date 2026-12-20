@@ -12466,6 +12466,16 @@
             ],
             "title": "Knowledge Turns"
           },
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallerLineOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "long_silences": {
             "anyOf": [
               {
@@ -14338,6 +14348,93 @@
           "checked_at"
         ],
         "title": "CallerHelpOut",
+        "type": "object"
+      },
+      "CallerLineOut": {
+        "description": "The caller's line as our call loop measured it from the sound (`events.CallQuality.line_*`).\nLevels are decibels of full scale: a usual telephone voice is about -26.",
+        "properties": {
+          "broken": {
+            "title": "Broken",
+            "type": "integer"
+          },
+          "broken_s": {
+            "title": "Broken S",
+            "type": "number"
+          },
+          "gap_ms": {
+            "title": "Gap Ms",
+            "type": "integer"
+          },
+          "gaps": {
+            "title": "Gaps",
+            "type": "integer"
+          },
+          "gaps_told": {
+            "title": "Gaps Told",
+            "type": "integer"
+          },
+          "missing_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Ms"
+          },
+          "noise_db": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noise Db"
+          },
+          "nothing": {
+            "title": "Nothing",
+            "type": "integer"
+          },
+          "nothing_s": {
+            "title": "Nothing S",
+            "type": "number"
+          },
+          "quiet": {
+            "title": "Quiet",
+            "type": "integer"
+          },
+          "quiet_s": {
+            "title": "Quiet S",
+            "type": "number"
+          },
+          "voice_db": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Db"
+          }
+        },
+        "required": [
+          "gaps",
+          "gap_ms",
+          "gaps_told",
+          "broken",
+          "broken_s",
+          "quiet",
+          "quiet_s",
+          "nothing",
+          "nothing_s"
+        ],
+        "title": "CallerLineOut",
         "type": "object"
       },
       "CallerMemoryIn": {
@@ -47373,6 +47470,62 @@
         "title": "MemberRoleIn",
         "type": "object"
       },
+      "MessageButton": {
+        "additionalProperties": false,
+        "description": "One tap for the customer: call the business, or open its page.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "call",
+              "link"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "value"
+        ],
+        "title": "MessageButton",
+        "type": "object"
+      },
+      "MessageDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "example": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Example",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "example"
+        ],
+        "title": "MessageDetail",
+        "type": "object"
+      },
       "MessagingConsentOut": {
         "additionalProperties": false,
         "description": "Never the number. `status: \"none\"` means nobody has ever asked this person,\nwhich is a 200 and the normal state of the world, not a 404.",
@@ -69752,7 +69905,7 @@
                 "items": {
                   "$ref": "#/components/schemas/TemplateValue"
                 },
-                "maxItems": 10,
+                "maxItems": 30,
                 "type": "array"
               },
               {
@@ -72610,6 +72763,64 @@
           "summary"
         ],
         "title": "TellTeamStepOut",
+        "type": "object"
+      },
+      "TemplateEditIn": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "button": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageButton"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/MessageDetail"
+            },
+            "maxItems": 30,
+            "title": "Details",
+            "type": "array"
+          },
+          "footer": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footer"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "TemplateEditIn",
         "type": "object"
       },
       "TemplateOut": {
@@ -84118,7 +84329,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 10,
+            "maxItems": 30,
             "title": "Values",
             "type": "array"
           }
@@ -84405,7 +84616,7 @@
             "items": {
               "$ref": "#/components/schemas/TemplateValue"
             },
-            "maxItems": 10,
+            "maxItems": 30,
             "title": "Values",
             "type": "array"
           }
@@ -84447,7 +84658,7 @@
             "items": {
               "$ref": "#/components/schemas/TemplateValue"
             },
-            "maxItems": 10,
+            "maxItems": 30,
             "title": "Values",
             "type": "array"
           }
@@ -84521,6 +84732,16 @@
             "title": "Body",
             "type": "string"
           },
+          "button": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageButton"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "category": {
             "enum": [
               "UTILITY",
@@ -84528,6 +84749,30 @@
             ],
             "title": "Category",
             "type": "string"
+          },
+          "footer": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footer"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header"
           },
           "language": {
             "maxLength": 16,
@@ -84572,6 +84817,16 @@
             "title": "Body",
             "type": "string"
           },
+          "button": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageButton"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "category": {
             "title": "Category",
             "type": "string"
@@ -84599,6 +84854,40 @@
             ],
             "title": "Decided At"
           },
+          "edit_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit From"
+          },
+          "footer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footer"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -84615,6 +84904,16 @@
           "origin": {
             "title": "Origin",
             "type": "string"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhatsAppTemplateWordsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "purpose": {
             "anyOf": [
@@ -84671,7 +84970,10 @@
           "name",
           "language",
           "category",
+          "header",
           "body",
+          "footer",
+          "button",
           "variables",
           "origin",
           "purpose",
@@ -84679,7 +84981,9 @@
           "rejection_code",
           "category_changed_to",
           "submitted_at",
-          "decided_at"
+          "decided_at",
+          "previous",
+          "edit_from"
         ],
         "title": "WhatsAppTemplateOut",
         "type": "object"
@@ -84705,6 +85009,60 @@
           "example"
         ],
         "title": "WhatsAppTemplateVariableIn",
+        "type": "object"
+      },
+      "WhatsAppTemplateWordsOut": {
+        "additionalProperties": false,
+        "description": "The words Meta last approved, kept while an edit of them is refused or waiting.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "button": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageButton"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "footer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footer"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header"
+          },
+          "variables": {
+            "items": {
+              "$ref": "#/components/schemas/MessageDetail"
+            },
+            "title": "Variables",
+            "type": "array"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "WhatsAppTemplateWordsOut",
         "type": "object"
       },
       "WhybNumberOut": {
@@ -84749,6 +85107,181 @@
           "end"
         ],
         "title": "WindowOut",
+        "type": "object"
+      },
+      "WordingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "ask": {
+            "enum": [
+              "write",
+              "tidy",
+              "fix"
+            ],
+            "title": "Ask",
+            "type": "string"
+          },
+          "category": {
+            "default": "UTILITY",
+            "enum": [
+              "UTILITY",
+              "MARKETING"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "footer": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Footer",
+            "type": "string"
+          },
+          "keep": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Keep",
+            "type": "array"
+          },
+          "language": {
+            "maxLength": 16,
+            "minLength": 2,
+            "title": "Language",
+            "type": "string"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Message",
+            "type": "string"
+          },
+          "offer": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Offer",
+            "type": "array"
+          },
+          "problem": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Problem",
+            "type": "string"
+          },
+          "purpose": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Purpose",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "wish": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Wish",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "ask",
+          "language",
+          "purpose"
+        ],
+        "title": "WordingIn",
+        "type": "object"
+      },
+      "WordingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "check": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Check",
+            "type": "array"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "enum": [
+                  "allowance",
+                  "not_written",
+                  "unavailable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          },
+          "footer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "state": {
+            "enum": [
+              "writing",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "title": "WordingOut",
         "type": "object"
       },
       "WorkIn": {
@@ -134081,6 +134614,56 @@
         "x-whyb-permission": "org:manage"
       }
     },
+    "/v1/whatsapp/accounts/{account_id}/wording/{wording_id}": {
+      "get": {
+        "operationId": "read_wording_v1_whatsapp_accounts__account_id__wording__wording_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "wording_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Wording Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The message the AI is writing, once it is ready",
+        "tags": [
+          "whatsapp"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
     "/v1/whatsapp/caller-messages": {
       "get": {
         "operationId": "read_caller_messages_v1_whatsapp_caller_messages_get",
@@ -134461,6 +135044,95 @@
           }
         },
         "summary": "Write a message template and send it to Meta for review",
+        "tags": [
+          "whatsapp"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/whatsapp/templates/{template_id}": {
+      "patch": {
+        "operationId": "edit_template_v1_whatsapp_templates__template_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppTemplateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Change a message's words and send them to Meta to check",
+        "tags": [
+          "whatsapp"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/whatsapp/wording": {
+      "post": {
+        "description": "The answer comes back to the editor; nothing is sent to Meta until the owner sends it.",
+        "operationId": "ask_for_wording_v1_whatsapp_wording_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Ask AI to put a message right, or to write it for this business",
         "tags": [
           "whatsapp"
         ],

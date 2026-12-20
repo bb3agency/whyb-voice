@@ -18,6 +18,7 @@ from typing import Annotated, Any, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from whyb_shared.events import CallDirection, Speaker
+from whyb_shared.line_quality import LineLimits, LineReport
 from whyb_shared.loop_places import LoopPlace
 from whyb_shared.speech_stops import SpeechRules, SpeechStop
 
@@ -455,6 +456,8 @@ class VoiceSession(BaseModel):
     #: can leave its callers to the next one instead of saying goodbye.
     comes_back: bool = False
     loop: LoopTuning = Field(default_factory=LoopTuning)
+    #: When the caller's line is called bad, and whether the agent may say so.
+    line: LineLimits = Field(default_factory=LineLimits)
     #: Which call mistakes are stopped before the caller hears them, and the script's small steps.
     speech: SpeechRules = Field(default_factory=SpeechRules)
     #: The entries of `call_words.json` edited on Ops > How agents speak, as they stand now: the
@@ -681,6 +684,8 @@ class CallReport(BaseModel):
     wordless_sounds: int | None = Field(default=None, ge=0)
     own_voice_heard: int | None = Field(default=None, ge=0)
     caller_loud_ms: int | None = Field(default=None, ge=0)
+    #: The caller's line, measured (`line_quality.CallerLine`). None from a loop that does not.
+    line: LineReport | None = None
 
 
 __all__ = [

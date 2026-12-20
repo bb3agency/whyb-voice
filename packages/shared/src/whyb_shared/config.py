@@ -818,6 +818,17 @@ class Settings(BaseSettings):
     own_loop_stall_seconds: int = Field(default=10, ge=0, le=600)
     own_loop_voice_failover: bool = True
     own_loop_first_sound_ms: int = Field(default=1200, ge=300, le=5000, multiple_of=100)
+    #: When the caller's line is called bad (`line_quality.LineLimits`). The defaults are where
+    #: known faults put into clean speech were found and no good line was called broken
+    #: (`voice_worker.measure_line`, 20 Dec 2026); real Indian calls have not confirmed them, so the
+    #: agent says nothing about the line until `own_loop_line_speak` is on.
+    own_loop_line_speak: bool = False
+    own_loop_line_broken_gaps: int = Field(default=4, ge=2, le=50)
+    own_loop_line_broken_share_pct: int = Field(default=8, ge=1, le=90)
+    own_loop_line_quiet_level_db: int = Field(default=45, ge=30, le=60)
+    own_loop_line_quiet_voice_ms: int = Field(default=2000, ge=500, le=20_000, multiple_of=100)
+    own_loop_line_nothing_ms: int = Field(default=3000, ge=1000, le=20_000, multiple_of=100)
+    own_loop_line_clear_ms: int = Field(default=3000, ge=500, le=20_000, multiple_of=100)
     #: What our loop stops before a caller hears it, by group (`speech_stops.HANDLING` names the
     #: kinds of each): lines said before, steps given too fast, words a voice should not read out,
     #: and guesses. Off, every sentence of the group is said as the model wrote it.

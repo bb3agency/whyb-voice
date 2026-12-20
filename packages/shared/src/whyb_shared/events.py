@@ -163,6 +163,23 @@ class CallQuality(BaseModel):
     wordless_sounds: int | None = None
     own_voice_heard: int | None = None
     caller_loud_s: float | None = None
+    #: The caller's line, measured from its sound (`line_quality.LineReport`): the speech's level
+    #: and the noise under it in decibels of full scale, pieces missing inside speech, and how often
+    #: and how long the line was broken, the voice too soft, or nothing arrived. `line_gaps_told` is
+    #: 0 where the line's own pauses are digital silence, so missing pieces cannot be told.
+    line_voice_db: float | None = None
+    line_noise_db: float | None = None
+    line_gaps: int | None = None
+    line_gap_ms: int | None = None
+    line_gaps_told: int | None = None
+    line_missing_ms: int | None = None
+    line_longest_wait_ms: int | None = None
+    line_broken: int | None = None
+    line_broken_s: float | None = None
+    line_quiet: int | None = None
+    line_quiet_s: float | None = None
+    line_nothing: int | None = None
+    line_nothing_s: float | None = None
 
 
 #: An answer that took longer than this to start is a slow reply, on every engine.
