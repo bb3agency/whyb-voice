@@ -330,9 +330,6 @@ class CallManners(BaseModel):
     wrap_up_s: int = Field(default=30, ge=10, le=120)
     #: After a question, this much quiet and they are asked if they are there; None never.
     reask_after_ms: int | None = Field(default=None, ge=500, le=30_000)
-    #: Say that their sound breaks up or is too quiet when it is measured to be, in place of asking
-    #: for the words again. Off until real calls have shown that the measurement is right.
-    say_line_quality: bool = False
     background_sound: Literal["office", "office-quiet"] | None = None
     background_volume_pct: int = Field(default=15, ge=0, le=100)
 

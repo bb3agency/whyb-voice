@@ -32,6 +32,7 @@ from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy
 from pipecat.turns.user_stop import EagerUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
+from whyb_shared.line_quality import CallerLine
 from whyb_shared.speech_stops import SpeechWatch
 from whyb_shared.turn_checks import looks_something_up
 from whyb_shared.voice_session import (
@@ -165,6 +166,7 @@ class Call:
             leaving=lambda: api.leaving(session.engine_call_id, session.part),
             doing_something=lambda: self._watch.gave_something_to_do(self.ledger.conversation()),
             on_hold=lambda: self._watch.on_hold(self.ledger.conversation()),
+            line_is_broken=self._line_is_broken,
         )
         self._could_look_up = any(looks_something_up(tool.name) for tool in session.tools)
         self._watch = SpeechWatch(
@@ -182,9 +184,15 @@ class Call:
         self._gauges: Gauges | None = None
         self._stalled_at = float("-inf")
         self._late = LateAudio()
+        #: What is true of the caller's line now (`line.line_now()`), and over the call.
+        self.line = CallerLine(session.line)
         self._prompt = ""
         self._checked_for_a_machine = False
         self._ended_at: datetime | None = None
+
+    def _line_is_broken(self) -> bool:
+        now = self.line.line_now()
+        return now.may_say and now.state == "broken"
 
     @property
     def engine_call_id(self) -> str:
@@ -259,7 +267,7 @@ class Call:
                 audio_out_mixer=Ambience(manners.background_sound, manners.background_volume_pct)
                 if manners.background_sound is not None
                 else None,
-                serializer=framing(self._stream, conductor.caller_gone, self._late),
+                serializer=framing(self._stream, conductor.caller_gone, self._late, self.line),
                 # A carrier sends no Origin, and what may connect is decided by the claim.
                 allowed_origins=[],
             ),
@@ -349,7 +357,8 @@ class Call:
                 **{each.name: "speaking" for each in voices},
                 # Counted under this name by whichever service speaks for it.
                 STAND_IN_VOICE: "speaking",
-            }
+            },
+            words=self.line.words,
         )
         loop = session.loop
         worker = PipelineWorker(
@@ -557,6 +566,7 @@ class Call:
             speech_stops=self._watch.stops(),
             fillers=self.ledger.fillers(),
             stale_audio_ms=self._late.left_out_ms,
+            line=self.line.report(),
             wordless_sounds=self.ledger.wordless_sounds(),
             own_voice_heard=self.ledger.own_voice_heard,
             caller_loud_ms=int(self.ledger.caller_loud_ms),

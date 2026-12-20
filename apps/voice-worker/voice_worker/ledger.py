@@ -352,10 +352,6 @@ class CallLedger:
         """The caller's last words."""
         return self._heard[-1].text if self._heard else ""
 
-    def last_heard_ms(self) -> int:
-        """When the caller's last words ended."""
-        return self._heard[-1].end_ms if self._heard else 0
-
     def said_since(self, at_ms: int) -> str:
         """The agent's words that sounded from `at_ms` on, as near as the sound played tells."""
         pieces: list[str] = []

@@ -165,10 +165,10 @@ before a release", says what it covers.
   so were the words before, which had an answer that played to its end; once. *Say that again*: the
   model, which alone can judge it, writes `say_it_again` where the request offered it; straight after
   it, it is told to ask for the missing part instead. *Is it clear now*: the caller said they did not
-  understand, and the reply to it explained, gave no step and asked nothing. *Your voice is breaking* and
-  *a little louder* stand in for "say that again" only with `own_loop_say_line_quality` on and a
-  `LineState` (`voice_worker/line_state.py`) that held by the end of their words; nothing measures one
-  yet, and the recogniser gives no confidence in its words to go by. Without a line the model asks in
+  understand, and the reply to it explained, gave no step and asked nothing. *Your voice is breaking*
+  stands in for "say that again" only while `CallerLine.line_now()` says `broken` and lets it be said
+  (`own_loop_line_speak`, off, D-1167). *A little louder* is in the data and said by nothing: a soft
+  voice cannot be told from a television in a quiet room. Without a line the model asks in
   its own words, told never to blame the line.
 - **Words for somebody else**: where silence can be right the request offers the model the mark
   `keep_listening`, and that reply is not spoken, not lost and not asked for again. Never offered after

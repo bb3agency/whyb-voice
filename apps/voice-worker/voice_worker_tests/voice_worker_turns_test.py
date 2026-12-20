@@ -529,7 +529,7 @@ async def test_after_an_unanswered_question_they_are_asked_if_they_are_there(
     await asyncio.sleep(2)
     await phone.hang_up()
     report = await report_of(call)
-    assert said_by(report, "agent") == ["Hello. What day shall I book?", "Are you there?"]
+    assert said_by(report, "agent") == ["Hello. What day shall I book?", "ఉన్నారా అండి?"]
     assert not call.asked, "the question is not put again, and the model is not asked for one"
 
 

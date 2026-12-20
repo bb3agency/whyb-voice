@@ -10,11 +10,10 @@ import asyncio
 from typing import Any
 
 import pytest
-from voice_worker.line_state import LineState
-from voice_worker.manners import Conductor
 from voice_worker.word_lists import use_lists_of
 from whyb_shared import call_words
 from whyb_shared.call_moments import MOMENTS
+from whyb_shared.line_quality import CallerLine, LineNow
 from whyb_shared.speech_stops import LISTEN_MARK, SAY_AGAIN_MARK
 from whyb_shared.voice_session import VoiceSession
 
@@ -213,14 +212,30 @@ async def test_after_an_explanation_to_a_lost_caller_it_asks_if_it_is_clear(stan
     assert len(call.asked) == 3
 
 
-async def _not_understood(stand: Stand, state: LineState, *, on: bool) -> list[str]:
+@pytest.mark.parametrize(
+    ("now", "said"),
+    [
+        (LineNow("unknown", 0.0, may_say=False), "sorry అండి, మళ్ళీ చెప్తారా?"),
+        (LineNow("good", 9.0, may_say=False), "sorry అండి, మళ్ళీ చెప్తారా?"),
+        (LineNow("quiet", 9.0, may_say=False), "sorry అండి, మళ్ళీ చెప్తారా?"),
+        (LineNow("broken", 9.0, may_say=False), "sorry అండి, మళ్ళీ చెప్తారా?"),
+        (
+            LineNow("broken", 9.0, may_say=True),
+            "sorry అండి, మీ వాయిస్ కట్ అవుతోంది. మళ్ళీ చెప్తారా?",
+        ),
+    ],
+    ids=["not measured", "good", "quiet", "broken and switched off", "broken"],
+)
+async def test_the_line_is_blamed_only_when_it_was_measured(
+    stand: Stand, monkeypatch: pytest.MonkeyPatch, now: LineNow, said: str
+) -> None:
+    monkeypatch.setattr(CallerLine, "line_now", lambda _: now)
     key, call = stand.call(
         "మీకు బ్రేక్ చూడాలా లేక గేర్ చూడాలా?",
         SAY_AGAIN_MARK,
         words=("సైకిల్ శబ్దం చేస్తోంది", "అది ఒకటే దాని మీద అక్కడ"),
         first_words="Pedal Works, నేను ఆశ. ఏం కావాలి?",
         speech=ENGLISH["speech"],
-        manners={"say_line_quality": on},
     )
     phone = await stand.phone(key)
     for _ in range(2):
@@ -228,31 +243,7 @@ async def _not_understood(stand: Stand, state: LineState, *, on: bool) -> list[s
         phone.say(0.6)
     await phone.until_agent_stops()
     assert len(call.asked) == 2 and SAY_AGAIN_MARK not in str(call.spoken)
-    return (await _heard(phone, call))[2:]
-
-
-@pytest.mark.parametrize(
-    ("state", "on", "said"),
-    [
-        (LineState("unknown"), True, "sorry అండి, మళ్ళీ చెప్తారా?"),
-        (LineState("good"), True, "sorry అండి, మళ్ళీ చెప్తారా?"),
-        (LineState("breaking"), False, "sorry అండి, మళ్ళీ చెప్తారా?"),
-        (LineState("breaking", 10**9), True, "sorry అండి, మళ్ళీ చెప్తారా?"),
-        (LineState("breaking"), True, "sorry అండి, మీ వాయిస్ కట్ అవుతోంది. మళ్ళీ చెప్తారా?"),
-        (LineState("quiet"), True, "కొంచెం గట్టిగా చెప్తారా అండి?"),
-    ],
-    ids=["not measured", "good", "switched off", "only after their words", "breaking", "quiet"],
-)
-async def test_the_line_is_blamed_only_when_it_was_measured(
-    stand: Stand, monkeypatch: pytest.MonkeyPatch, state: LineState, on: bool, said: str
-) -> None:
-    made = Conductor.__init__
-
-    def measured(self: Conductor, *args: Any, **kwargs: Any) -> None:
-        made(self, *args, **{**kwargs, "line_state": lambda: state})
-
-    monkeypatch.setattr(Conductor, "__init__", measured)
-    assert await _not_understood(stand, state, on=on) == [said]
+    assert (await _heard(phone, call))[2:] == [said]
 
 
 async def test_they_are_asked_if_they_are_there_only_in_real_silence(stand: Stand) -> None:

@@ -18,8 +18,9 @@ from whyb_shared.spoken_guard import without_greeting
 
 Moment = Literal["hello", "there", "hear_me", "listening", "hold", "back", "let_me"]
 MOMENTS: Final[tuple[Moment, ...]] = get_args(Moment)
-#: What the agent asks of its own accord, each only when it is true (`speech_stops`, and for the two
-#: about the line `voice_worker.line_state`).
+#: What the agent asks of its own accord, each only when it is true (`speech_stops`, and for a line
+#: that breaks up `line_quality`). `louder_please` is held for the founder and said by nothing: a
+#: soft voice cannot be told from a television in a quiet room.
 Ask = Literal["you_there", "hear_us", "you_break", "louder_please", "say_again", "clear_now"]
 #: They only want to know that somebody hears them.
 LINE_CHECKS: Final = frozenset[Moment]({"hello", "there", "hear_me", "listening"})

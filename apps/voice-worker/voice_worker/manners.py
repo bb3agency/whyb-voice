@@ -34,7 +34,6 @@ from whyb_shared.voice_session import EndReason, ReportedTurn, VoiceSession
 
 from voice_worker.ledger import CallLedger, Kind
 from voice_worker.letters import in_the_letters_of, language_of
-from voice_worker.line_state import UNKNOWN, LineState
 from voice_worker.lines import LineKey, line_for
 from voice_worker.opening import made_ahead
 from voice_worker.providers import LastWords, Line
@@ -147,7 +146,7 @@ class Conductor:
         leaving: Callable[[], Coroutine[Any, Any, None]],
         doing_something: Callable[[], bool] = lambda: False,
         on_hold: Callable[[], bool] = lambda: False,
-        line_state: Callable[[], LineState] = lambda: UNKNOWN,
+        line_is_broken: Callable[[], bool] = lambda: False,
         now: Callable[[], float] = time.monotonic,
     ) -> None:
         self._session = session
@@ -161,7 +160,8 @@ class Conductor:
         self._doing_something = doing_something
         #: The caller asked for a minute, so the quiet is theirs to end.
         self._on_hold = on_hold
-        self._line_state = line_state
+        #: Their sound is measured to break up now, and the console lets the agent say so.
+        self._line_is_broken = line_is_broken
         self._leaving: asyncio.Task[None] | None = None
         self._now = now
         self._voice: _Queue | None = None
@@ -1089,13 +1089,9 @@ class Conductor:
 
     def not_understood(self) -> str:
         """What to say for words meant for the agent that it did not understand. Their sound is
-        blamed only when it was measured to be at fault by the time they had finished."""
-        state = self._line_state() if self._manners.say_line_quality else UNKNOWN
-        at_fault: dict[str, Ask] = {"breaking": "you_break", "quiet": "louder_please"}
-        blame = at_fault.get(state.kind)
-        if blame is not None and state.since_ms <= self._ledger.last_heard_ms():
-            return self._ask(blame) or self._ask("say_again")
-        return self._ask("say_again")
+        blamed only when it is measured to break up (`whyb_shared.line_quality`)."""
+        blame = self._ask("you_break") if self._line_is_broken() else ""
+        return blame or self._ask("say_again")
 
     async def _nudge(self, *, doing_something: bool, line: str = "") -> None:
         self._nudges += 1
