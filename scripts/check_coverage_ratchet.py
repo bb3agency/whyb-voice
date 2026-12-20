@@ -463,6 +463,9 @@ AREAS: tuple[Area, ...] = (
             # `copilot_plans.estimate_inr` (D-893 F3) is the credit a plan's card says it
             # will spend before one click approves it — money, so this area's failures.
             "apps/api/copilot/plan_models.py",
+            # What an operator types about an outside service's account, in rupees (D-1168): a wrong
+            # figure warns too late that calls are about to stop.
+            "apps/api/ops/balance_models.py",
             # `follow_up_run_events` (D-940) is an append-only ledger: one row per step
             # outcome of a Follow-up run, under the unique index that keeps a worker retry
             # from acting twice.
