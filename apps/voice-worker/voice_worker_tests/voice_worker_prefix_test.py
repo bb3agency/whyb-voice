@@ -17,6 +17,8 @@ from voice_worker_tests.conftest import Stand, report_of
 from voice_worker_tests.doubles import CLOCK, Reply
 
 NOTE = "For this reply only:"
+#: How a second request for one reply says why the first answer was not said.
+ASKED_AGAIN = ("You were about to say", "You only reacted.")
 #: As long as a real agent's, so the share printed below is a real call's.
 PROMPT = "\n".join(f"Rule {n}: answer in one short sentence and ask one thing." for n in range(500))
 
@@ -95,7 +97,7 @@ async def test_a_request_begins_with_all_of_the_one_before_it(stand: Stand) -> N
     lost = []
     for before, now in itertools.pairwise(requests):
         left = before[_shared(before, now) :]
-        left = [piece for piece in left if NOTE not in piece]
+        left = [piece for piece in left if not any(n in piece for n in (NOTE, *ASKED_AGAIN))]
         lost += left[2:] if left and CLOCK in left[0] else left
     assert lost == []
     whole = sum(len("".join(each)) for each in requests[1:])
