@@ -1179,6 +1179,7 @@ def test_the_split_is_scoped_to_resend_and_not_a_new_default() -> None:
     from apps.api.ops.secret_probes import PROBES
 
     assert PROBES["resend_api_key"].refusal_statuses == (403,)
+    assert PROBES["brave_search_api_key"].refusal_statuses == (401, 403, 422), "its own answer"
     for key, probe in PROBES.items():
-        if key not in ("resend_api_key", "gemini_api_key"):
+        if key not in ("resend_api_key", "gemini_api_key", "brave_search_api_key"):
             assert probe.refusal_statuses == (401, 403), key

@@ -254,7 +254,8 @@ async def test_the_migration_pins_studio_agents_and_its_downgrade_reverts_only_t
                     assert _held(connection, draft_t, draft_a) == "sonic-3.5"
                     assert _held(connection, chosen_t, chosen_a) == "sonic-3"
                     assert _held(connection, clear_t, clear_a) is None
-                    assert _runs(connection, live_a) == [revision.revision, None]
+                    # Both in one transaction, so nothing says which came first.
+                    assert sorted(_runs(connection, live_a), key=str) == [None, revision.revision]
 
                     revision.upgrade()
             finally:

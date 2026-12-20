@@ -16,6 +16,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Final, Literal
 
+from apps.api.billing.rates import ROUNDING
 from apps.api.core.fx import usd_inr_rate_now
 from apps.api.core.settings import get_settings
 from apps.api.core.vendor_money import Currency, looks_like
@@ -50,7 +51,7 @@ def before_plivo_tax(inr: Decimal) -> Decimal:
     """An attested cost as Plivo itself would state it: its prices and charges leave out the tax it
     adds to the bill (`Settings.plivo_tax_pct`), which our cost holds."""
     tax = get_settings().plivo_tax_pct
-    return inr if tax == 0 else (inr * 100 / (100 + tax)).quantize(_TAX_FREE_Q)
+    return inr if tax == 0 else (inr * 100 / (100 + tax)).quantize(_TAX_FREE_Q, rounding=ROUNDING)
 
 
 def likely_currency(figure: Decimal, expected_inr: Decimal) -> Currency | None:

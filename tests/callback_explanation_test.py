@@ -102,9 +102,9 @@ def test_a_follow_up_the_business_scheduled_is_introduced_as_the_business_s() ->
     source = f"{CLIENT_SCHEDULE_PREFIX}campaign"
 
     assert context_note(at, "site visit timing", source=source) == (
-        "The business arranged this follow-up call for 27 Oct at 10:30. "
+        "The business arranged this follow-up call for 27 Oct at 10:30 AM. "
         "What it is about: site visit timing"
     )
     assert context_note(at, None, source=source) == (
-        "The business arranged this follow-up call for 27 Oct at 10:30."
+        "The business arranged this follow-up call for 27 Oct at 10:30 AM."
     )

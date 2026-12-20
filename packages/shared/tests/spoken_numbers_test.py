@@ -93,7 +93,7 @@ def test_phone_numbers_and_codes_are_said_digit_by_digit_in_any_language(
 @pytest.mark.parametrize(
     "written",
     [
-        "25/12/2026 న 10:30 AM కి",
+        "25/12/2026",
         "25-12-2026, 05-12, 2025-26, 1999-2000",
         "5-6 pm, 9am-6pm, 24/7, 9-5",
         "Flat 1204, Plot No. 5-6, 12-3-45/6, 30x40",

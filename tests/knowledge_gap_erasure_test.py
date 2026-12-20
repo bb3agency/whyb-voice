@@ -457,13 +457,20 @@ async def test_the_transcript_clock_leaves_what_is_not_due() -> None:
 
 
 async def test_a_question_filed_while_its_caller_is_erased_is_gone_after_the_next_sweep() -> None:
-    """The filing read the transcript before the erasure and writes after it: nothing locks the
-    two apart, so the nightly sweep looks for an erased caller's words whatever their age."""
+    """A filing stops at an erased call (`gap_erasure_race_2026_12_20_test`). Words that one left
+    there before it did go with the nightly sweep, whatever their age."""
     tenant_id, agent_id, call_id = await _seed_gap(datetime.now(UTC))
     await _erase(tenant_id, await _phone_of(tenant_id, call_id))
     await service.record_call_gaps(
         tenant_id=tenant_id, agent_id=agent_id, call_id=call_id, turns=_turns()
     )
-    assert CALLER_WORDS in await _gap_text(tenant_id), "premise: written after the erasure"
+    assert CALLER_WORDS not in await _gap_text(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        for left in (
+            "UPDATE knowledge_gap_occurrences SET question_redacted = :words",
+            "UPDATE knowledge_gaps SET example_question_redacted = :words",
+        ):
+            await session.execute(text(left), {"words": CALLER_WORDS})
+    assert CALLER_WORDS in await _gap_text(tenant_id), "premise: left there after the erasure"
     await _sweep(tenant_id)
     assert CALLER_WORDS not in await _gap_text(tenant_id)

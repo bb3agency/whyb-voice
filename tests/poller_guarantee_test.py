@@ -40,6 +40,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
@@ -98,13 +99,15 @@ class _Repairs:
 
 
 @pytest.fixture
-def repairs(monkeypatch: pytest.MonkeyPatch) -> _Repairs:
+async def repairs(monkeypatch: pytest.MonkeyPatch) -> _Repairs:
     """Intercept the queue so a test can DRIVE what the poller decided to re-drive.
 
     The jobs are run by `_drain` rather than by a worker because what is under test is
     the poller's VERDICT and the pipeline's output, not arq — `ingest_ordering_test` and
     `reliability_audit_test` are where the retry ladder is measured on a real worker.
     """
+    # The listing goes back to when the engine was last heard, which another test may have left.
+    await get_redis().delete(pipeline._LISTING_HEARD_KEY.format(engine=get_engine().name))
     captured = _Repairs()
 
     async def _capture(job: str, payload: dict[str, Any], **kwargs: Any) -> str:
