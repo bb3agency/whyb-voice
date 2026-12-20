@@ -21,10 +21,13 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from apps.api.compliance import deletion
 from apps.api.db.session import tenant_session
 from apps.api.insights import service
 from apps.api.insights.detection import RedactedTurn
 from apps.api.insights.service_test import _call, _tenant
+from apps.api.teach import questions
+from apps.workers import retention
 from apps.workers.retention import REDACTED_MARK
 from sqlalchemy import text
 
@@ -272,3 +275,195 @@ async def test_erasure_removes_the_callers_words_from_a_topic_named_after_them()
 
     after = await topics()
     assert after == [("general", "General question", before[0][2])]
+
+
+# --- the question a model made of it for the owner (D-1154) -------------------------------
+
+#: `redact` leaves a name alone, so nothing but the prompt keeps one out of a rewording.
+REWORDED = "Can Lakshmi have IVF with you after trying for six years?"
+
+
+async def _topic_of(tenant_id: uuid.UUID, call_id: uuid.UUID) -> str:
+    async with tenant_session(tenant_id) as session:
+        key = await session.scalar(
+            text("SELECT topic_key FROM knowledge_gap_occurrences WHERE call_id = :c"),
+            {"c": call_id},
+        )
+    return str(key)
+
+
+async def _reword(tenant_id: uuid.UUID, agent_id: uuid.UUID, call_id: uuid.UUID) -> str:
+    """As `workers/gap_topics` leaves it: the call's gap under a named topic, and its wording."""
+    old = await _topic_of(tenant_id, call_id)
+    key = "t_treatments"
+    assert await service.rename_call_topics(
+        tenant_id=tenant_id, agent_id=agent_id, call_id=call_id, named=[(old, (key, "Treatments"))]
+    )
+    assert questions.plain_question(REWORDED) == REWORDED, "premise: a name is let through"
+    async with tenant_session(tenant_id) as session:
+        await questions.store_wording(
+            session, tenant_id=tenant_id, key=key, topic="Treatments", question=REWORDED
+        )
+        await session.execute(
+            text(
+                "UPDATE teach_questions SET inputs_hash = repeat('a', 64), draft_status = 'ready', "
+                "draft = 'Lakshmi can.', draft_source_kind = 'fact'"
+            )
+        )
+    return key
+
+
+async def _wordings(tenant_id: uuid.UUID) -> str:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text("SELECT concat_ws('|', question_key, question, topic, draft) FROM teach_questions")
+        )
+        listed = await questions.list_questions(session, tenant_id=tenant_id)
+        return " ".join([*(str(r) for r in rows.scalars()), *(q.question for q in listed.items)])
+
+
+async def _erase(tenant_id: uuid.UUID, phone: str) -> None:
+    async with tenant_session(tenant_id) as session:
+        filed = await deletion.request_erasure(session, tenant_id=tenant_id, phone_e164=phone)
+    await retention.execute_deletion_request(
+        {}, {"tenant_id": str(tenant_id), "request_id": str(filed.id)}
+    )
+
+
+async def _phone_of(tenant_id: uuid.UUID, call_id: uuid.UUID) -> str:
+    phone = f"+9198{uuid.uuid4().int % 10**8:08d}"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET from_e164 = :p WHERE id = :c"), {"p": phone, "c": call_id}
+        )
+    return phone
+
+
+async def test_an_erasure_takes_the_rewording_and_keeps_the_owners_answer() -> None:
+    tenant_id, agent_id, call_id = await _seed_gap(datetime.now(UTC))
+    key = await _reword(tenant_id, agent_id, call_id)
+    async with tenant_session(tenant_id) as session:
+        await questions.answer_question(
+            session,
+            tenant_id=tenant_id,
+            key=key,
+            answer="IVF is done on weekdays at our main clinic.",
+            saved_by=None,
+            client_user_id=None,
+            auto_approve=False,
+        )
+    assert REWORDED in await _wordings(tenant_id)
+
+    await _erase(tenant_id, await _phone_of(tenant_id, call_id))
+
+    assert "Lakshmi" not in await _wordings(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        facts = list((await session.execute(text("SELECT text FROM kb_facts"))).scalars())
+        settled = await session.scalar(text("SELECT settled FROM teach_questions"))
+    assert facts == ["IVF is done on weekdays at our main clinic."]
+    assert settled == "answered", "the owner is not asked again"
+
+
+async def test_a_rewording_goes_though_another_caller_asked_the_same() -> None:
+    """Nothing says whose words it was made of, so the other caller's quote stands in for it."""
+    tenant_id, agent_id, call_id = await _seed_gap(datetime.now(UTC))
+    other_call = await _call(tenant_id, agent_id, datetime.now(UTC))
+    await service.record_call_gaps(
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        call_id=other_call,
+        turns=[
+            RedactedTurn(speaker="caller", text="Which treatments do you offer there?"),
+            RedactedTurn(speaker="agent", text="I don't know about that."),
+        ],
+    )
+    await _reword(tenant_id, agent_id, other_call)
+    await _reword(tenant_id, agent_id, call_id)
+
+    await _erase(tenant_id, await _phone_of(tenant_id, call_id))
+
+    left = await _wordings(tenant_id)
+    assert "Lakshmi" not in left
+    assert "Which treatments do you offer there?" in left
+
+
+async def test_an_erasure_takes_a_question_kept_under_the_callers_own_words() -> None:
+    tenant_id, agent_id = await _tenant()
+    call_id = await _call(tenant_id, agent_id, datetime.now(UTC))
+    await service.record_call_gaps(
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        call_id=call_id,
+        turns=[
+            RedactedTurn(speaker="caller", text="Can my grandmother bring her parrot inside?"),
+            RedactedTurn(speaker="agent", text="I don't know about that."),
+        ],
+    )
+    async with tenant_session(tenant_id) as session:
+        await questions.list_questions(session, tenant_id=tenant_id, queue_drafts=True)
+    assert "q_grandmother" in await _wordings(tenant_id)
+    await _erase(tenant_id, await _phone_of(tenant_id, call_id))
+    assert "grandmother" not in await _wordings(tenant_id)
+
+
+async def _sweep(tenant_id: uuid.UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO retention_policies (id, tenant_id, data_category, ttl_days, action) "
+                "VALUES (:id, :t, 'transcript', 30, 'anonymize') "
+                "ON CONFLICT (tenant_id, data_category) DO UPDATE SET ttl_days = 30"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id},
+        )
+    await retention.sweep_tenant(tenant_id)
+
+
+async def test_the_transcript_clock_takes_the_rewording_and_the_worded_topic() -> None:
+    old = datetime.now(UTC) - timedelta(days=40)
+    tenant_id, agent_id, call_id = await _seed_gap(old)
+    await _reword(tenant_id, agent_id, call_id)
+    parrot = await _call(tenant_id, agent_id, old)
+    await service.record_call_gaps(
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        call_id=parrot,
+        turns=[
+            RedactedTurn(speaker="caller", text="Can my grandmother bring her parrot inside?"),
+            RedactedTurn(speaker="agent", text="I don't know about that."),
+        ],
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET ended_at = :at, created_at = :at"), {"at": old}
+        )
+    await _sweep(tenant_id)
+    assert "Lakshmi" not in await _wordings(tenant_id)
+    assert (await _topic_of(tenant_id, parrot)) == "general"
+
+
+async def test_the_transcript_clock_leaves_what_is_not_due() -> None:
+    """A call still inside the period, and a question found in a script no caller has asked."""
+    tenant_id, agent_id, call_id = await _seed_gap(datetime.now(UTC))
+    await _reword(tenant_id, agent_id, call_id)
+    likely = questions.Likely(key="t_fees", topic="Fees", question="Is there a fee to join?")
+    async with tenant_session(tenant_id) as session:
+        await questions.store_likely(
+            session, tenant_id=tenant_id, holder_id=uuid.uuid4(), found=[likely]
+        )
+    await _sweep(tenant_id)
+    left = await _wordings(tenant_id)
+    assert REWORDED in left and likely.question in left
+
+
+async def test_a_question_filed_while_its_caller_is_erased_is_gone_after_the_next_sweep() -> None:
+    """The filing read the transcript before the erasure and writes after it: nothing locks the
+    two apart, so the nightly sweep looks for an erased caller's words whatever their age."""
+    tenant_id, agent_id, call_id = await _seed_gap(datetime.now(UTC))
+    await _erase(tenant_id, await _phone_of(tenant_id, call_id))
+    await service.record_call_gaps(
+        tenant_id=tenant_id, agent_id=agent_id, call_id=call_id, turns=_turns()
+    )
+    assert CALLER_WORDS in await _gap_text(tenant_id), "premise: written after the erasure"
+    await _sweep(tenant_id)
+    assert CALLER_WORDS not in await _gap_text(tenant_id)
