@@ -399,12 +399,18 @@ async def ingest_whatsapp_event(ctx: dict[str, Any], payload: dict[str, Any]) ->
     inbox_id = payload.get("inbox_id")
     attempt = job_try(ctx)
     try:
+        about_us: str | None = None
         if event.waba_id == own_waba_id():
             # Our own account: its templates, its number and the warnings it carried to admins.
+            # A client account may hold the same one (our own business on our own product), so
+            # the event goes on to it below.
             from apps.workers.service_warnings import heard_from_meta
 
-            outcome = await heard_from_meta(event, last_try=attempt >= WORKER_MAX_TRIES)
-        elif (resolved := await _resolve(event.waba_id)) is None:
+            about_us = await heard_from_meta(event, last_try=attempt >= WORKER_MAX_TRIES)
+        resolved = await _resolve(event.waba_id)
+        if resolved is None and about_us is not None:
+            outcome = about_us
+        elif resolved is None:
             # A WABA no client has live with us (disconnected, or never ours). Nothing to do.
             log.info("whatsapp_event_unclaimed", extra={"kind": event.kind})
             outcome = "unclaimed"
