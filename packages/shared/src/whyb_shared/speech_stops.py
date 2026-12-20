@@ -29,6 +29,8 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from whyb_shared import turn_checks as checks
+from whyb_shared.asked_questions import MOST_ASKED, answers_one_of, may_ask, times_asked
+from whyb_shared.call_moments import LINE_CHECKS, Moment, line_for, moment_of
 from whyb_shared.opening_notices import says_ai, says_recorded
 from whyb_shared.spoken_guard import opens_with_greeting, without_greeting
 from whyb_shared.spoken_marks import BRACKETED
@@ -108,7 +110,7 @@ class Handling:
 #: Every kind `call_mistakes.LESSONS` counts; a test holds the two to the same names.
 HANDLING: Final[Mapping[str, Handling]] = {
     "said_again": Handling("repeats", ("dropped", "retried"), "word for word, with no figure"),
-    "asked_again": Handling("repeats", ("retried",), "the question still has to be asked"),
+    "asked_again": Handling("repeats", ("dropped", "retried"), "put a third time, it is let be"),
     "asked_answered": Handling("repeats", ("retried",), "the question still has to be asked"),
     "restated": Handling("repeats", ("dropped", "retried"), "only when it adds no word"),
     "repeated_turn": Handling("repeats", ("dropped",), "a second goodbye or thanks too"),
@@ -147,19 +149,23 @@ HANDLING: Final[Mapping[str, Handling]] = {
 
 @dataclass(frozen=True, slots=True)
 class Spoken:
-    """One line of the conversation so far. `cut`: the caller spoke over it."""
+    """One line of the conversation so far. `cut`: the caller spoke over it, and `text` is what they
+    heard. `notice`: the whole of it said something about being an AI or being recorded."""
 
     speaker: Literal["agent", "caller", "tool"]
     text: str
     cut: bool = False
+    notice: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class Note:
-    """One line for the model about this turn, and the kinds it is meant to prevent."""
+    """One line for the model about this turn, and the kinds it is meant to prevent.
+    `may_listen`: it was told that it may say nothing (`LISTEN_MARK`)."""
 
     text: str
     kinds: tuple[str, ...]
+    may_listen: bool = False
 
 
 #: A note is read on every model request it is sent with; ESTIMATE four English characters a token,
@@ -176,6 +182,37 @@ _WHAT_WORDS: Final = 2
 #: Of so few words a line with "no", "okay" or "thanks" in it is the caller closing; in a longer one
 #: the word may open a worry ("no, you charge for it").
 _CLOSING_WORDS: Final = 4
+
+#: What the model writes in place of a reply to words that were not for it. A word of text and no
+#: tool, because Pipecat 1.18 throws away an answer asked for early when it calls a tool, and asks
+#: the model again once the turn is over (`services/llm_service.py`, "speculative inference wants a
+#: tool call"). Shaped like an internal name, which the loop never lets a voice say.
+LISTEN_MARK: Final = "keep_listening"
+#: Told only on a turn on which silence can be right, so it cannot be a way out of a question.
+_MAY_LISTEN: Final = (
+    "Only if their words were plainly for somebody beside them, or are scraps that mean nothing "
+    f"here, write just {LISTEN_MARK} and nothing is said. Meant for you but unclear? Ask once what "
+    "they meant. Any doubt, or a worry or complaint: answer."
+)
+#: What the model is told at a moment about the call itself, where it is the one that answers.
+_AT_MOMENT: Final[Mapping[str, str]] = {
+    "check": "They only want to know that you can hear them: say that you can, in a few words, and "
+    "wait for them. Ask nothing.",
+    "hold": "They asked you to wait: agree in two or three words and say no more. Ask nothing.",
+    "let_me": "They want you to hear them out: say go ahead in two or three words. Ask nothing; "
+    "your own question is dropped.",
+}
+#: The quote between the two is as much of the line as they heard, from its end.
+_SPOKEN_OVER: Final = (
+    "They spoke over your last line and heard only",
+    "Answer what they say now; go back to the rest of it only if they still need it.",
+)
+_HEARD_CHARS: Final = 60
+#: What a second request is told of a question that is to be let be.
+_LEAVE_IT: Final = (
+    "puts a question they have passed over already. Leave it. Answer what they just said, or say "
+    "in a few words that you are listening. Ask nothing."
+)
 
 #: What a second request says was wrong with the first answer, and what to do instead.
 _AGAIN: Final[Mapping[str, str]] = {
@@ -212,7 +249,14 @@ _AFTER: Final[Mapping[str, str]] = {
 
 
 #: What a note may say, so that a reply which begins to read one out can be told.
-NOTE_LINES: Final = (*_AGAIN.values(), *_AFTER.values())
+NOTE_LINES: Final = (
+    *_AGAIN.values(),
+    *_AFTER.values(),
+    _MAY_LISTEN,
+    *_AT_MOMENT.values(),
+    *_SPOKEN_OVER,
+    _LEAVE_IT,
+)
 
 
 @lru_cache(maxsize=2048)
@@ -264,14 +308,13 @@ def has_figure(text: str) -> bool:
 
 
 def wants_it_again(said: str) -> bool:
-    """The caller asked to hear it again, did not hear, or was not heard whole: a repeat is then
-    the right answer."""
+    """The caller asked to hear it again or was not heard whole: a repeat is then the right
+    answer."""
     return (
         not said.strip()
         or checks.asks_to_repeat(said)
         or checks.broke_off(said)
         or (checks.asks_question(said) and len(_key(said)) <= _WHAT_WORDS)
-        or (opens_with_greeting(said) and not without_greeting(said))
     )
 
 
@@ -327,13 +370,26 @@ class _Talk:
     already said in the turn it is in."""
 
     opening: str = ""
+    opening_cut: bool = False
     #: Replies the caller heard whole, oldest first, each with the line it answered.
     exchanges: list[tuple[str, str]] = field(default_factory=list)
     said: str = ""
+    #: The same, piece by piece as it was heard: a question said on its own is no less one for what
+    #: came before it.
+    pieces: list[str] = field(default_factory=list)
     so_far: str = ""
     previous: str = ""
     previous_cut: bool = False
+    previous_notice: bool = False
     tool_answered: bool = False
+    #: Every line of the agent's before this turn, the opening and those spoken over too.
+    lines: list[str] = field(default_factory=list)
+    #: The lines whose questions were dropped, because the caller asked to be heard out.
+    dropped: list[str] = field(default_factory=list)
+    #: What the caller's last words are, when they are about the call itself and nothing else.
+    moment: Moment | None = None
+    #: The line before it asked the agent to wait.
+    was_on_hold: bool = False
 
     @property
     def replies(self) -> list[str]:
@@ -346,24 +402,29 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
     talk = _Talk()
     said: list[str] = []
     reply: list[str] = []
-    opened = cut = tool = False
+    opened = cut = tool = notice = False
     for line in spoken:
         words = line.text.strip()
         if line.speaker == "tool":
             tool = True
         elif words and line.speaker == "agent":
             reply.append(words)
-            cut = cut or line.cut
+            cut, notice = cut or line.cut, notice or line.notice
         elif words:
             if reply:
                 text = " ".join(reply)
+                talk.lines.append(text)
                 if opened:
                     if not cut:
                         talk.exchanges.append((" ".join(said), text))
                     talk.previous, talk.previous_cut = text, cut
+                    talk.previous_notice = notice
                 else:
-                    opened, talk.opening = True, text
-                said, reply, cut = [], [], False
+                    opened, talk.opening, talk.opening_cut = True, text, cut
+                talk.was_on_hold = moment_of(" ".join(said)) == "hold"
+                said, reply, cut, notice = [], [], False, False
+            if moment_of(words) == "let_me":
+                talk.dropped += talk.lines[-1:]
             tool = False
             said.append(words)
     if opened:
@@ -371,18 +432,20 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
     else:
         # Nobody has answered the agent yet: what it has said is its opening.
         talk.opening = " ".join(reply)
-    talk.said, talk.tool_answered = " ".join(said), tool
+    talk.said, talk.pieces, talk.tool_answered = " ".join(said), said, tool
+    talk.moment = moment_of(talk.said)
     return talk
 
 
-Verdict = Literal["say", "skip", "ask", "wait", "react"]
+Verdict = Literal["say", "skip", "ask", "leave", "wait", "react"]
 
 
 @dataclass(frozen=True, slots=True)
 class _Judged:
     """`say` (perhaps with a part cut off), `skip` (nothing in it is new), `ask` (a question put
-    again, which has to be asked in new words), `wait` (this and the rest belong to a later turn)
-    or `react` (a stock reaction or greeting on its own, said only if nothing follows it)."""
+    again, which has to be asked in new words), `leave` (a question that is let be), `wait` (this
+    and the rest belong to a later turn) or `react` (a stock reaction or greeting on its own, said
+    only if nothing follows it)."""
 
     verdict: Verdict
     text: str
@@ -393,12 +456,29 @@ class SpeechWatch:
     """What one call's agent has said and is about to say."""
 
     def __init__(
-        self, rules: SpeechRules, *, language: str, given: str = "", can_search: bool = False
+        self,
+        rules: SpeechRules,
+        *,
+        language: str,
+        given: str = "",
+        can_search: bool = False,
+        can_listen: bool = False,
+        placed: bool = False,
     ) -> None:
+        """`can_listen`: whoever asks the model can say nothing when it writes `LISTEN_MARK`.
+        `placed`: we rang them, so their first "hello" is them picking up."""
         self.rules = rules
         self.language = language
         self._given = given
         self._can_search = can_search
+        self._can_listen = can_listen
+        self._placed = placed
+        #: The last turn was not answered, because it was not for the agent.
+        self._kept_listening = False
+        #: The founder's line said last for a moment about the call itself.
+        self._line_said = ""
+        #: The script's ordered steps, which are said for as long as they take.
+        self.actions = tuple(step.action for step in rules.steps_waiting)
         self._counts: dict[tuple[str, Action], int] = {}
         #: The step the caller is on, where the next is looked for, and the same before the last
         #: reply, for one the caller spoke over.
@@ -438,6 +518,9 @@ class SpeechWatch:
         talk = _talk(spoken)
         if not talk.said or talk.so_far or not self.anything_on:
             return None
+        if (moment := self.moment(talk)) is not None and moment != "back":
+            at = "check" if moment in LINE_CHECKS else moment
+            return Note(f"{_NOTE_LEAD} {_AT_MOMENT[at]}", ())
         lines: list[tuple[str, str]] = []
         if self.rules.steps:
             lines += self._step_lines(talk)
@@ -451,13 +534,83 @@ class SpeechWatch:
             if len(text) + 1 + len(line) <= NOTE_MAX_CHARS and line not in text:
                 text = f"{text} {line}"
                 kinds.append(kind)
-        return Note(text, tuple(kinds)) if kinds else None
+        if self.rules.repeats and talk.previous_cut and not talk.previous_notice:
+            heard = talk.previous[-_HEARD_CHARS:].partition(" ")[2] or talk.previous
+            heard = talk.previous if len(talk.previous) <= _HEARD_CHARS else heard
+            text = f'{text} {_SPOKEN_OVER[0]} "{heard}". {_SPOKEN_OVER[1]}'
+        may_listen = self._may_listen(talk)
+        if may_listen:
+            text = f"{text} {_MAY_LISTEN}"
+        return Note(text, tuple(kinds), may_listen) if text != _NOTE_LEAD else None
+
+    def moment(self, talk: _Talk) -> Moment | None:
+        """What the caller's last words are about the call itself. Not the "hello" of somebody we
+        rang, who has just picked up and is owed the reason, nor a "yes, tell me" that answers the
+        agent: only after a wait does it say that they are back."""
+        picked_up = self._placed and not talk.previous and talk.moment in LINE_CHECKS
+        answers = talk.moment == "back" and not talk.was_on_hold
+        return None if picked_up or answers or not self.rules.repeats else talk.moment
+
+    def on_hold(self, spoken: Sequence[Spoken]) -> bool:
+        """The caller asked for a minute and has not spoken since."""
+        return _talk(spoken).moment == "hold"
+
+    def line_answer(self, spoken: Sequence[Spoken], language: str) -> str:
+        """The founder's own line for a moment about the call itself, when `language` has one: said
+        at once, with no model asked. Empty where the model answers, as it does until the opening
+        has been heard whole, because the opening holds the notices (hard rule 5)."""
+        talk = _talk(spoken)
+        unheard = not talk.opening or talk.opening_cut
+        moment = self.moment(talk)
+        if moment is None or unheard or talk.so_far or talk.tool_answered:
+            return ""
+        return line_for(moment, language, last=self._line_said)
+
+    def line_said(self, line: str) -> None:
+        """`line` (`line_answer`) is being said."""
+        self._line_said = line
+        self._kept_listening = False
+
+    def _may_listen(self, talk: _Talk) -> bool:
+        """Whether saying nothing can be right after these words. Never after a question, a request,
+        an answer, a goodbye or an "okay", on a step, twice running, or before they have been told
+        anything: a wrong silence is worse than a line too many."""
+        said = talk.said
+        if (
+            not (self._can_listen and self.rules.guesses and talk.previous)
+            or self._kept_listening
+            or self.open_step(talk) is not None
+        ):
+            return False
+        return not (
+            any(map(checks._asks_or_requests, talk.pieces))
+            or wants_it_again(said)
+            or checks.bare_line(said)
+            or has_figure(said)
+            or checks.says_goodbye(said)
+            or checks.caller_signs_off(said)
+            or checks.says_they_will_call(said)
+            or offers_call_back(said)
+            or checks.says_stuck(said)
+            or (_negative(said) and len(_key(said)) <= _CLOSING_WORDS)
+            or answers_one_of(said, talk.previous)
+        )
+
+    def keeps_listening(self) -> None:
+        """This turn was let go unanswered."""
+        self._kept_listening = True
 
     def _step_lines(self, talk: _Talk) -> list[tuple[str, str]]:
         said = talk.said
         found: list[tuple[str, str]] = []
         step = self.open_step(talk)
-        if step is not None and not wants_it_again(said):
+        elsewhere = (
+            wants_it_again(said)
+            or checks.asks_question(said)
+            or checks.says_they_will_call(said)
+            or offers_call_back(said)
+        )
+        if step is not None and not elsewhere:
             on = f"They are on this step: {step.action[:_STEP_CHARS].rstrip('.')}. It is done only "
             on += f"when: {step.wait_for[:_STEP_CHARS].rstrip('.')}."
             if checks.bare_line(said):
@@ -478,7 +631,7 @@ class SpeechWatch:
             how = "They changed an earlier choice: go back and change it first."
             found.append(("ignored_change", how))
         wants_call = offers_call_back(said) or bool(checks._CALL_ME_BACK.search(said))
-        if wants_call and not self._named_a_time(talk):
+        if wants_call and not checks.says_they_will_call(said) and not self._named_a_time(talk):
             how = "They named no time for the call back: ask which day and time suit them."
             found.append(("picked_for_them", how))
         elif (
@@ -489,7 +642,9 @@ class SpeechWatch:
             how = "They named none of the choices you gave: answer what they said, then ask "
             how += "again, pick none."
             found.append(("picked_for_them", how))
-        if checks.asks_where(said):
+        on_screen = self.open_step(talk) is not None or any(map(_gives_step, _split(talk.previous)))
+        # "Where are you?" is not about a button.
+        if on_screen and checks.asks_where(said):
             found.append(("guessed_place", _AFTER["guessed_place"]))
         return found
 
@@ -547,6 +702,7 @@ class SpeechWatch:
     def reply_over(self, talk: _Talk, reply: str) -> None:
         """The reply as it was said. Called when its last sentence has gone to the voice, so what
         is worked out here holds nobody up."""
+        self._kept_listening = False
         if not reply.strip() or not self.anything_on:
             return
         self._follow_steps(reply)
@@ -632,6 +788,13 @@ class ReplyGate:
         self._over = False
         said = talk.said
         self._again = wants_it_again(said)
+        #: Their words are about the call itself, so no question of the agent's goes behind the
+        #: answer: at a check of the line none put before, at the others none at all.
+        self._moment = watch.moment(talk)
+        #: They asked for nothing and did not say "okay", after which it is the agent's turn.
+        #: "Please wait" is a request too, and a question does not answer it.
+        owed = checks._asks_or_requests(said) or checks.bare_line(said)
+        self._nothing_owed = self._moment is not None or not owed
         self._asks = checks.asks_question(said)
         #: Nothing is stopped in an answer about being an AI or being recorded (hard rule 5).
         self._truthful = says_ai(said) or says_recorded(said)
@@ -656,6 +819,9 @@ class ReplyGate:
     def needs_another(self) -> bool:
         """Nothing sayable has come so far. True as soon as the first sentence is held, so the
         second request can start while the first answer is still being read."""
+        if self._moment is not None and self.spoke:
+            # "Sure." is the whole answer to somebody who asks for a minute.
+            return False
         return (
             bool(self.held_kind)
             and not self.substance
@@ -672,6 +838,7 @@ class ReplyGate:
             watch.on("stalled")
             and watch.rules.ask_again
             and not self._last_try
+            and self._moment is None
             and not self._held
             and self.spoke
             and not self.substance
@@ -696,10 +863,21 @@ class ReplyGate:
         kind = self.held_kind
         if not kind:
             return "You only reacted. Go on now with your next question or step, no new reaction."
-        held = next(h.text for h in self._held if h.kind == kind)
+        held = next(h for h in self._held if h.kind == kind)
+        why = _AGAIN.get(kind, _AGAIN["said_again"])
         return (
-            f'You were about to say "{held[:_QUOTE_CHARS]}". It was not said, because it '
-            f"{_AGAIN.get(kind, _AGAIN['said_again'])} One or two short sentences."
+            f'You were about to say "{held.text[:_QUOTE_CHARS]}". It was not said, because it '
+            f"{_LEAVE_IT if held.verdict == 'leave' else why} One or two short sentences."
+        )
+
+    @property
+    def let_be(self) -> bool:
+        """All there was to say was a question that is let be, to a caller who is owed nothing."""
+        return (
+            self._nothing_owed
+            and bool(self._held)
+            and not self.spoke
+            and all(held.verdict == "leave" for held in self._held)
         )
 
     # -- sentence by sentence --------------------------------------------------
@@ -747,8 +925,12 @@ class ReplyGate:
         self._held.clear()
 
     def say_held(self) -> list[str]:
-        """The original after all: a repeat is better than silence."""
-        texts = [held.text for held in self._held]
+        """The original after all: a repeat is better than silence, but for a question the caller
+        has passed over when they are owed nothing."""
+        left = [held for held in self._held if held.verdict == "leave" and self._nothing_owed]
+        for held in left:
+            self._watch.count(held.kind, "dropped")
+        texts = [held.text for held in self._held if held not in left]
         self._held.clear()
         return self._release(*texts)
 
@@ -887,6 +1069,8 @@ class ReplyGate:
                 return greeted
         if checks.offers_more(text) and not has_figure(text):
             return self._offers_again(text)
+        if checks.is_question(text) and self._is_let_be(text):
+            return _Judged("leave", text, "asked_again")
         if first:
             reaction = self._stock_reaction(text)
             if reaction is not None:
@@ -918,6 +1102,22 @@ class ReplyGate:
         ):
             return _Judged("skip", text, "restated")
         return None
+
+    def _is_let_be(self, text: str) -> bool:
+        talk = self._talk
+        if self._moment in ("hold", "let_me"):
+            return True
+        if self._moment in LINE_CHECKS:
+            return times_asked(text, talk.lines) > 0
+        return not may_ask(
+            text,
+            said=talk.said,
+            # One they asked to be heard out on has been put often enough.
+            agent_lines=[*(talk.dropped * MOST_ASKED), *talk.lines],
+            alone=not self.substance,
+            found=talk.tool_answered,
+            steps=self._watch.actions,
+        )
 
     def _offers_again(self, text: str) -> _Judged | None:
         """As `turn_checks.conversation_problems` counts it: an offer after the caller said that is
@@ -964,6 +1164,7 @@ class ReplyGate:
 
 __all__ = [
     "HANDLING",
+    "LISTEN_MARK",
     "NOTE_LINES",
     "NOTE_MAX_CHARS",
     "Action",
