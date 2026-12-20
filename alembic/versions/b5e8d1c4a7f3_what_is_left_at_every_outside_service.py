@@ -82,6 +82,7 @@ def upgrade() -> None:
         sa.Column("pace_inr_per_day", sa.Numeric(14, 4)),
         sa.Column("days_left", sa.Numeric(10, 1)),
         _when("as_of"),
+        sa.Column("known", postgresql.JSONB()),
         sa.Column("refused_why", sa.Text()),
         _when("refused_since"),
         _when("asked_at"),

@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
@@ -25,7 +26,8 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID as PgUUID
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import UUID as PgUUID  # noqa: N811
 from sqlalchemy.orm import Mapped, mapped_column
 
 from apps.api.db.base import Base, PKMixin
@@ -81,6 +83,8 @@ class OutsideServiceState(Base):
     pace_inr_per_day: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))
     days_left: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
     as_of: Mapped[datetime | None] = mapped_column()
+    #: How we know, and the allowance or date behind the text (`service_changes.Known`).
+    known: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     #: The service itself said that it has no credit or refuses our key, and has not yet answered
     #: since. This, and never an estimate, is what stops calls.
     refused_why: Mapped[str | None] = mapped_column(Text)
@@ -159,7 +163,9 @@ class OutsideServiceDelivery(PKMixin, Base):
     __table_args__ = (
         CheckConstraint(f"channel IN {CHANNELS!r}", name="channel_enum"),
         CheckConstraint(f"status IN {DELIVERY_STATUSES!r}", name="status_enum"),
-        UniqueConstraint("warning_id", "admin_user_id", "channel", name="uq_outside_service_deliveries_once"),
+        UniqueConstraint(
+            "warning_id", "admin_user_id", "channel", name="uq_outside_service_deliveries_once"
+        ),
     )
 
     warning_id: Mapped[uuid.UUID] = mapped_column(

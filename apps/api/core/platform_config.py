@@ -455,6 +455,13 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_inr_per_usd": AppliesRule(LIVE),
     "plivo_tax_pct": AppliesRule(LIVE),
     "plivo_balance_warning": AppliesRule(LIVE),
+    "balance_low_days": AppliesRule(LIVE),
+    "balance_very_low_days": AppliesRule(LIVE),
+    "balance_low_inr": AppliesRule(LIVE),
+    "balance_very_low_inr": AppliesRule(LIVE),
+    "balance_low_share_pct": AppliesRule(LIVE),
+    "balance_very_low_share_pct": AppliesRule(LIVE),
+    "service_ask_every_minutes": AppliesRule(LIVE),
     "plivo_balance_critical": AppliesRule(LIVE),
     "carrier_charge_tolerance_pct": AppliesRule(LIVE),
     "provider_count_tolerance_pct": AppliesRule(LIVE),  # worker/voice_service, per report

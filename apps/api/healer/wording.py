@@ -150,6 +150,12 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         next_step="Press Check now in the call service's set-up, and fix the Plivo keys if they "
         "are refused.",
     ),
+    "service_ran_out": IncidentKind(
+        title="A company we pay has run out of our credit",
+        meaning="It says our account is empty, refuses our key, or is past its date. The balances "
+        "page names it and what has stopped.",
+        next_step="Pay it. Calls that stopped for it start again by themselves within minutes.",
+    ),
     "carrier_balance_low": IncidentKind(
         title="Plivo's balance is low",
         meaning="It is below the warning you set. At nothing, every call stops.",
