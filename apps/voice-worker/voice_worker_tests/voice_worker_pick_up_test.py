@@ -148,6 +148,47 @@ async def test_somebody_explaining_is_heard_out_and_then_hears_the_opening_from_
     assert len(call.asked) == 1 and report["end_reason"] == "caller_hung_up"
 
 
+LONG = (
+    "We open at nine in the morning and close at six in the evening on every day of the week "
+    "except the second Sunday of the month."
+)
+
+
+@pytest.mark.parametrize(
+    "over_the_reply",
+    ["no wait", "no wait I want to ask about the price of the blue one"],
+    ids=["two words", "an explanation"],
+)
+async def test_after_the_opening_a_noise_from_pick_up_leaves_the_caller_free_to_cut_in(
+    stand: Stand, over_the_reply: str
+) -> None:
+    """The noise makes one piece of speech, in the recogniser's eyes, of all the caller says."""
+    question = "when do you open"
+    key, call = stand.call(
+        LONG, ANSWER, words=(f"{question} {over_the_reply}",), turn_taking={"noise_wait_ms": 700}
+    )
+    call.noisy, call.speech_open_wait_s, call.partial_words = True, VOICE_LATE_S, " "
+    phone = await stand.phone(key)
+    phone.say(0.1)
+    await phone.until_agent_stops()
+    call.partial_words = question
+    phone.say(1.1)
+    await phone.until_agent_speaks()
+    await asyncio.sleep(1.5)
+    cuts = len(phone.clears)
+    call.partial_words = f"{question} {over_the_reply}"
+    phone.say(0.3 * len(over_the_reply.split()))
+    async with asyncio.timeout(4):
+        while len(phone.clears) == cuts:  # noqa: ASYNC110 - the phone counts, it does not signal
+            await asyncio.sleep(0.01)
+    await phone.until_agent_stops(quiet_s=1.5)
+    report = await _over(call, phone)
+    opening, cut, *rest = said_by(report, "agent")
+    assert opening == OPENING
+    assert LONG.startswith(cut) and cut != LONG
+    assert " ".join(rest) == ANSWER, "and the opening is not said again"
+
+
 @pytest.mark.parametrize(
     ("loud_from", "loud_to", "ago"),
     [(4600, 4990, 0.4), (0, 5000, 1.2), (1000, 2000, 0.0)],

@@ -214,11 +214,17 @@ class Ear(FrameProcessor):
         busy = self._conductor.agent_speaking or self._conductor.reply_coming
         return busy and self._rules.only_listening(text)
 
+    def _over_the_opening(self) -> bool:
+        """What is being said was begun at pick-up, and the opening is not over. Noise can keep the
+        recogniser on one piece of speech for minutes, in which the caller also answers and
+        interrupts."""
+        return self._from_pick_up and self._conductor.opening_sounds
+
     def _kept_back(self, text: str) -> bool:
         """Said over the agent and not enough to stop it."""
         if not self._conductor.agent_speaking:
             return False
-        if self._from_pick_up:
+        if self._over_the_opening():
             return True
         if self._rules.asks_to_stop(text):
             return False
@@ -238,7 +244,7 @@ class Ear(FrameProcessor):
         if self._conductor.opening_unheard:
             return
         if (
-            self._from_pick_up
+            self._over_the_opening()
             and count_spoken_words(text) >= _EXPLAINS_WORDS
             and self._conductor.may_open_again()
         ):
@@ -357,7 +363,7 @@ class Ear(FrameProcessor):
         await self._pass_on(" ".join([*self._held, text]), kept=kept)
 
     def _hold(self, text: str) -> None:
-        early = self._from_pick_up or self._conductor.opening_unheard
+        early = self._over_the_opening() or self._conductor.opening_unheard
         self._held_from_pick_up = early and (self._held_from_pick_up or not self._held)
         self._held.append(text)
         self._held_at = self._ledger.now_ms()
