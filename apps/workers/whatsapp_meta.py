@@ -450,18 +450,17 @@ _NOT_USABLE: Final = frozenset({"rejected", "paused", "disabled"})
 _CHECK_JOB: Final = "check_whatsapp_template"
 
 
-def _of_pause(payload: dict[str, Any]) -> tuple[str, ...]:
-    """A pause's checks are kept apart from the review's, and from an earlier pause's."""
-    paused_at = payload.get("paused_at")
-    return (str(paused_at),) if paused_at else ()
-
-
-async def _schedule_check(payload: dict[str, Any], *, check: int, due: datetime) -> None:
+async def _schedule_check(
+    payload: dict[str, Any], *, check: int, due: datetime, since: datetime
+) -> None:
+    """`since` is the submission or the pause this check belongs to. Without it in the id, a
+    message sent to Meta again found its first check still queued under the same id, and got
+    none."""
     template_id = str(payload["template_id"])
     await enqueue(
         _CHECK_JOB,
         {**payload, "check": check},
-        job_id=job_id_for(_CHECK_JOB, template_id, *_of_pause(payload), str(check)),
+        job_id=job_id_for(_CHECK_JOB, template_id, str(int(since.timestamp())), str(check)),
         _defer_until=due,
     )
 
@@ -498,13 +497,15 @@ async def check_whatsapp_template(ctx: dict[str, Any], payload: dict[str, Any]) 
         if paused_at:
             if row[0] != "paused" or row[6] is None or row[6].isoformat() != paused_at:
                 return "settled"
-            due = row[6] + PAUSE_LASTS.get(str(row[7]), LONGEST_PAUSE) + PAUSE_RECHECK_EVERY * check
+            since: datetime = row[6]
+            due = since + PAUSE_LASTS.get(str(row[7]), LONGEST_PAUSE) + PAUSE_RECHECK_EVERY * check
         elif row[0] != "pending" or row[4] is None:
             return "settled"
         else:
-            due = row[4] + TEMPLATE_FIRST_CHECK_AFTER + TEMPLATE_RECHECK_EVERY * check
+            since = row[4]
+            due = since + TEMPLATE_FIRST_CHECK_AFTER + TEMPLATE_RECHECK_EVERY * check
         if datetime.now(UTC) < due:
-            await _schedule_check(payload, check=check, due=due)
+            await _schedule_check(payload, check=check, due=due, since=since)
             return "scheduled"
         account_id = UUID(str(row[5]))
         account = await accounts.get_account(session, account_id)
@@ -570,7 +571,8 @@ async def check_whatsapp_template(ctx: dict[str, Any], payload: dict[str, Any]) 
         else (TEMPLATE_CHECKS, TEMPLATE_RECHECK_EVERY)
     )
     if check + 1 < checks:
-        await _schedule_check(payload, check=check + 1, due=datetime.now(UTC) + every)
+        due = datetime.now(UTC) + every
+        await _schedule_check(payload, check=check + 1, due=due, since=since)
         return f"still_{waiting}"
     alert(
         "WORKER_DELIVERY",
