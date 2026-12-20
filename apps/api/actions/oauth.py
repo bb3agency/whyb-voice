@@ -514,6 +514,17 @@ def granted_scopes(body: dict[str, object]) -> str:
     return str(raw)
 
 
+def missing_google_scopes(kind: OAuthKind, granted: str) -> set[str]:
+    """The permissions this connection needs that the person did not give: Google lets them
+    untick any, and the answer's `scope` lists what they gave (developers.google.com/identity/
+    protocols/oauth2/web-server, read 20 Dec 2026). An answer that names none proves nothing."""
+    needed = {
+        "google_calendar": GOOGLE_CALENDAR_SCOPES,
+        "google_sheets": GOOGLE_SHEETS_SCOPES,
+    }.get(kind, ())
+    return set(needed) - set(granted.split()) if granted else set()
+
+
 def revoke_request(
     kind: OAuthKind, *, refresh_token: str, accounts_server: str | None = None
 ) -> PreparedRequest | None:
@@ -577,6 +588,7 @@ __all__ = [
     "label",
     "mint_purpose_state",
     "mint_state",
+    "missing_google_scopes",
     "refresh_outcome",
     "refresh_request",
     "require_configured",

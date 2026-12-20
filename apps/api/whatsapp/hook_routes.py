@@ -59,9 +59,9 @@ ACTIVITY_BUCKET_S: Final = 60
 #: `core/middleware.ROUTE_BODY_LIMITS` and nginx carry the same figure plus their own room.
 MAX_HOOK_BODY_BYTES: Final = 3 * 1024 * 1024
 HOOK: Final[Literal["whatsapp"]] = "whatsapp"
-#: The event kinds coalesced that way: a change we do not act on, and a delivered or read
-#: status, which only moves "last delivered" and "last billed".
-BUCKETED_KINDS: Final = frozenset({"activity", "delivered"})
+#: The event kinds coalesced that way: a change we do not act on, and a message status, which
+#: only moves "last delivered" and "last billed".
+BUCKETED_KINDS: Final = frozenset({"activity", "delivered", "charged"})
 
 
 def _bucket_job_id(event: WabaEvent, bucket: int) -> str:

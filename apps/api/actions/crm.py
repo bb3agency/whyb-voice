@@ -12,8 +12,11 @@ E.164 form misses most of a real CRM. Each vendor is asked in the way it documen
 * Zoho: a `criteria` search with the `in` operator over every spelling (`phone_variants`),
   on `Phone` OR `Mobile`. We do not use the `phone=` shortcut because its matching rule is
   not documented, nor `equals`, which "behaves like contains" on text-like fields.
-* HubSpot: the number WITHOUT its country code, because HubSpot "standardizes phone numbers
-  using only the area code and local number", on `phone` OR `mobilephone`.
+* HubSpot: the number WITHOUT its country code, because HubSpot "only uses the area code and
+  local number" (…/search-the-crm, read 20 Dec 2026), and also as E.164, the form we create it in.
+  That page says this of its `hs_searchable_calculated_*` properties and not whether EQ on `phone`
+  uses them: UNPROVED on a real account. Were it a plain comparison, the national number alone
+  would miss every contact we made. On `phone` OR `mobilephone`.
 
 SEVERAL MATCHES. Both searches ask for up to `MATCH_LIMIT` records. A push updates the one
 changed most recently; a lookup gives the agent a name only when every match carries the
@@ -252,7 +255,7 @@ def _hubspot_headers(token: str) -> dict[str, str]:
 
 
 def hubspot_search(*, token: str, phone_e164: str) -> PreparedRequest:
-    value = national_number(phone_e164)
+    forms = dict.fromkeys((national_number(phone_e164), phone_e164))
     return PreparedRequest(
         method="POST",
         url=f"{HUBSPOT_CONTACTS}/search",
@@ -260,6 +263,7 @@ def hubspot_search(*, token: str, phone_e164: str) -> PreparedRequest:
         json_body={
             "filterGroups": [
                 {"filters": [{"propertyName": prop, "operator": "EQ", "value": value}]}
+                for value in forms
                 for prop in HUBSPOT_PHONE_PROPERTIES
             ],
             "properties": [*HUBSPOT_SEARCH_PROPERTIES, "lastmodifieddate"],

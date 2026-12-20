@@ -36,7 +36,9 @@ from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
 from apps.api.whatsapp import accounts, graph, sends, signup, templates, token_health
 from apps.api.whatsapp.webhooks import (
     ACCOUNT_RESTORED,
+    ACCOUNT_RESTRICTED,
     ACCOUNT_STOPPING,
+    ACCOUNT_WARNING,
     NAME_DECISIONS,
     TOKEN_GONE,
     WabaEvent,
@@ -90,8 +92,11 @@ async def _fail_inbox(inbox_id: str | None, *, error: str) -> None:
         log.exception("whatsapp_event_inbox_unmarked")
 
 
-async def _refresh_number(session: AsyncSession, *, tenant_id: UUID, account_id: UUID) -> None:
-    """Read the number's quality, limit and name from Meta after Meta says one changed.
+async def _refresh_number(
+    session: AsyncSession, *, tenant_id: UUID, account_id: UUID
+) -> graph.PhoneInfo | None:
+    """Read the number's quality, limit and name from Meta after Meta says one changed. None when
+    it could not be read.
 
     The quality webhook names a throughput or limit event, not the quality rating the owner's
     screen shows, so the number itself is asked. Best effort: the webhook's own facts are
@@ -99,7 +104,7 @@ async def _refresh_number(session: AsyncSession, *, tenant_id: UUID, account_id:
     """
     account = await accounts.get_account(session, account_id)
     if account.phone_number_id is None:
-        return
+        return None
     try:
         token = await accounts.account_token(session, tenant_id=tenant_id, account=account)
         info = await graph.phone_info(phone_number_id=account.phone_number_id, token=token)
@@ -111,9 +116,9 @@ async def _refresh_number(session: AsyncSession, *, tenant_id: UUID, account_id:
                 "whatsapp_number_unread",
                 extra={"account_id": str(account_id), "meta_code": exc.meta_code},
             )
-        return
+        return None
     except ProblemError:
-        return
+        return None
     await session.execute(
         text(
             "UPDATE whatsapp_accounts SET "
@@ -132,13 +137,19 @@ async def _refresh_number(session: AsyncSession, *, tenant_id: UUID, account_id:
         },
     )
     await sends.record_health(session, account_id=account_id, info=info)
+    return info
+
+
+def _instant(seconds: str | None) -> datetime | None:
+    """Meta's times: seconds since 1970."""
+    if seconds is not None and seconds.isdigit() and len(seconds) <= 10:
+        return datetime.fromtimestamp(int(seconds), UTC)
+    return None
 
 
 def _said_at(event: WabaEvent) -> datetime | None:
-    """When Meta says it happened: seconds since 1970."""
-    if event.at is not None and event.at.isdigit() and len(event.at) <= 10:
-        return datetime.fromtimestamp(int(event.at), UTC)
-    return None
+    """When Meta says it happened."""
+    return _instant(event.at)
 
 
 def _before_this_connection(event: WabaEvent, signed_in_at: datetime | None) -> bool:
@@ -178,7 +189,7 @@ async def _apply(
             {"id": account_id},
         )
         at = _said_at(event) or datetime.now(UTC)
-        if event.kind in ("delivered", "reply", "send_failed", "phone_name") and (
+        if event.kind in ("delivered", "charged", "reply", "send_failed", "phone_name") and (
             _about_another_number(event, await accounts.get_account(session, account_id))
         ):
             return "another_number"
@@ -197,6 +208,10 @@ async def _apply(
             )
             if status in ("rejected", "paused", "disabled"):
                 alert("WORKER_DELIVERY", "whatsapp_template_not_usable", status=status or "", **ids)
+            if status == "paused":
+                await templates.watch_pause(
+                    session, tenant_id=tenant_id, account_id=account_id, update=update
+                )
             if event.kind == "template_category":
                 alert("WORKER_DELIVERY", "whatsapp_template_recategorised", **ids)
             return status or "template_unknown"
@@ -208,6 +223,10 @@ async def _apply(
             return "another_app"
         if event.kind == "account":
             code = (event.code or event.change)[:64]
+            ends = _instant(event.detail.get("ends"))
+            if ends is not None and ends <= datetime.now(UTC):
+                # Reported after its own end.
+                return "already_over"
             stopping = code.upper() in ACCOUNT_STOPPING
             restored = code.upper() in ACCOUNT_RESTORED
             # A routine event (a partner added, terms signed) must not replace the standing
@@ -219,6 +238,8 @@ async def _apply(
                     "THEN CAST(:code AS text) ELSE account_alert END, "
                     "account_alert_at = CASE WHEN :stop OR :back OR status <> 'needs_attention' "
                     "THEN CAST(:at AS timestamptz) ELSE account_alert_at END, "
+                    "restricted_until = CASE WHEN :stop OR :back OR status <> 'needs_attention' "
+                    "THEN CAST(:ends AS timestamptz) ELSE restricted_until END, "
                     "status = CASE WHEN :stop THEN 'needs_attention' "
                     "WHEN :back AND status = 'needs_attention' AND setup_error IS NULL "
                     "AND token_invalid_at IS NULL THEN 'connected' ELSE status END "
@@ -234,12 +255,13 @@ async def _apply(
                     "stop": stopping,
                     "back": restored,
                     "at": at,
+                    "ends": ends,
                     "gone": code.upper() in TOKEN_GONE,
                 },
             )
             if code.upper() in TOKEN_GONE:
                 await token_health.mark_token_invalid(session, account_id=account_id, cause=code)
-            if stopping:
+            if stopping or code.upper() in ACCOUNT_WARNING:
                 alert("WORKER_DELIVERY", "whatsapp_account_restricted", meta_event=code, **ids)
             return "account_recorded"
         if event.kind == "security":
@@ -276,6 +298,16 @@ async def _apply(
             if (event.code or "").upper() in QUALITY_DROPS:
                 alert("WORKER_DELIVERY", "whatsapp_number_quality_dropped", **ids)
             return "quality_recorded"
+        if event.kind == "charged":
+            await session.execute(
+                text(
+                    "UPDATE whatsapp_accounts SET "
+                    "last_charged_at = GREATEST(last_charged_at, CAST(:at AS timestamptz)) "
+                    "WHERE id = :id"
+                ),
+                {"id": account_id, "at": at},
+            )
+            return "charge_recorded"
         if event.kind == "delivered":
             await session.execute(
                 text(
@@ -405,18 +437,30 @@ TEMPLATE_FIRST_CHECK_AFTER: Final = timedelta(hours=25)
 #: Spacing of later checks, and how many checks run before a still-pending template alarms.
 TEMPLATE_RECHECK_EVERY: Final = timedelta(hours=24)
 TEMPLATE_CHECKS: Final = 3
+#: The pauses Meta names and how long each lasts (templates/template-pausing, read 20 Dec 2026);
+#: any other is asked about after the longer.
+PAUSE_LASTS: Final[dict[str, timedelta]] = {"FIRST_PAUSE": timedelta(hours=3)}
+LONGEST_PAUSE: Final = timedelta(hours=6)
+#: How often a pause that has run its time is asked about, and how many times before it alarms.
+PAUSE_RECHECK_EVERY: Final = timedelta(hours=1)
+PAUSE_CHECKS: Final = 24
 _NOT_USABLE: Final = frozenset({"rejected", "paused", "disabled"})
 #: `templates.TEMPLATE_CHECK_JOB`, spelled here because `scripts/check_job_wiring` resolves
 #: an enqueued job name only through the calling file's own constants.
 _CHECK_JOB: Final = "check_whatsapp_template"
 
 
-async def _schedule_check(payload: dict[str, Any], *, check: int, due: datetime) -> None:
+async def _schedule_check(
+    payload: dict[str, Any], *, check: int, due: datetime, since: datetime
+) -> None:
+    """`since` is the submission or the pause this check belongs to. Without it in the id, a
+    message sent to Meta again found its first check still queued under the same id, and got
+    none."""
     template_id = str(payload["template_id"])
     await enqueue(
         _CHECK_JOB,
         {**payload, "check": check},
-        job_id=job_id_for(_CHECK_JOB, template_id, str(check)),
+        job_id=job_id_for(_CHECK_JOB, template_id, str(int(since.timestamp())), str(check)),
         _defer_until=due,
     )
 
@@ -428,6 +472,9 @@ async def check_whatsapp_template(ctx: dict[str, Any], payload: dict[str, Any]) 
     review should be over, asks `GET /<template id>`, and records the answer exactly as the
     webhook would. A template still pending after `TEMPLATE_CHECKS` checks alarms
     `whatsapp_templates_stuck_pending`: the client cannot send it and nothing else will move it.
+
+    A pause is watched the same way from its own end (`templates.watch_pause`), for that pause only:
+    one Meta has since ended, or begun again, has a check of its own.
     """
     tenant_id = UUID(str(payload["tenant_id"]))
     template_id = UUID(str(payload["template_id"]))
@@ -437,17 +484,28 @@ async def check_whatsapp_template(ctx: dict[str, Any], payload: dict[str, Any]) 
         row = (
             await session.execute(
                 text(
-                    "SELECT status, meta_template_id, name, language, submitted_at, account_id "
+                    "SELECT status, meta_template_id, name, language, submitted_at, account_id, "
+                    "decided_at, rejection_code "
                     "FROM whatsapp_templates WHERE id = :id"
                 ),
                 {"id": template_id},
             )
         ).first()
-        if row is None or row[0] != "pending" or row[1] is None or row[4] is None:
+        if row is None or row[1] is None:
             return "settled"
-        due = row[4] + TEMPLATE_FIRST_CHECK_AFTER + TEMPLATE_RECHECK_EVERY * check
+        paused_at = payload.get("paused_at")
+        if paused_at:
+            if row[0] != "paused" or row[6] is None or row[6].isoformat() != paused_at:
+                return "settled"
+            since: datetime = row[6]
+            due = since + PAUSE_LASTS.get(str(row[7]), LONGEST_PAUSE) + PAUSE_RECHECK_EVERY * check
+        elif row[0] != "pending" or row[4] is None:
+            return "settled"
+        else:
+            since = row[4]
+            due = since + TEMPLATE_FIRST_CHECK_AFTER + TEMPLATE_RECHECK_EVERY * check
         if datetime.now(UTC) < due:
-            await _schedule_check(payload, check=check, due=due)
+            await _schedule_check(payload, check=check, due=due, since=since)
             return "scheduled"
         account_id = UUID(str(row[5]))
         account = await accounts.get_account(session, account_id)
@@ -474,8 +532,10 @@ async def check_whatsapp_template(ctx: dict[str, Any], payload: dict[str, Any]) 
                     await token_health.mark_token_invalid(
                         session, account_id=account_id, cause=exc.step
                     )
-    status: str | None = "pending"
-    if word is not None:
+    waiting = "paused" if paused_at else "pending"
+    status: str | None = waiting
+    # Still paused is no news: recorded, it would move the pause's own start.
+    if word is not None and not (paused_at and templates.map_meta_status(word) == "paused"):
         async with tenant_session(tenant_id) as session:
             status = await templates.apply_status_update(
                 session,
@@ -488,9 +548,11 @@ async def check_whatsapp_template(ctx: dict[str, Any], payload: dict[str, Any]) 
                     reason=reason,
                 ),
             )
-    if status in _NOT_USABLE:
+    if status in _NOT_USABLE and status != waiting:
         alert("WORKER_DELIVERY", "whatsapp_template_not_usable", status=status or "", **ids)
-    if status != "pending":
+    if paused_at and status != waiting:
+        return status or "unknown"
+    if status != waiting:
         # Meta had decided and its webhook never said so (`message_template_status_update`).
         alert(
             "WORKER_STALL",
@@ -503,21 +565,25 @@ async def check_whatsapp_template(ctx: dict[str, Any], payload: dict[str, Any]) 
             hook="whatsapp",
         )
         return status or "unknown"
-    if check + 1 < TEMPLATE_CHECKS:
-        await _schedule_check(
-            payload, check=check + 1, due=datetime.now(UTC) + TEMPLATE_RECHECK_EVERY
-        )
-        return "still_pending"
+    checks, every = (
+        (PAUSE_CHECKS, PAUSE_RECHECK_EVERY)
+        if paused_at
+        else (TEMPLATE_CHECKS, TEMPLATE_RECHECK_EVERY)
+    )
+    if check + 1 < checks:
+        due = datetime.now(UTC) + every
+        await _schedule_check(payload, check=check + 1, due=due, since=since)
+        return f"still_{waiting}"
     alert(
         "WORKER_DELIVERY",
         "whatsapp_templates_stuck_pending",
         detail=(
-            f"a client's WhatsApp template is still pending at Meta after {TEMPLATE_CHECKS} "
-            "daily checks (or Meta could not be read); the client cannot send it"
+            f"a client's WhatsApp template is still {waiting} at Meta after {checks} "
+            "checks (or Meta could not be read); the client cannot send it"
         ),
         **ids,
     )
-    return "stuck_pending"
+    return f"stuck_{waiting}"
 
 
 #: `token_health.TOKEN_CHECK_JOB`, spelled here for `scripts/check_job_wiring` (see `_CHECK_JOB`).
@@ -612,10 +678,25 @@ async def seed_whatsapp_templates(ctx: dict[str, Any], payload: dict[str, Any]) 
 MISSING_TEMPLATES_MINUTE: Final = 59
 
 
+async def _end_restrictions(session: AsyncSession, *, tenant_id: UUID) -> None:
+    """Meta says when a restriction ends and never that it has: let the number send again once the
+    time has passed, or once Meta's own reading of it is clear."""
+    for account in await accounts.list_accounts(session):
+        code = account.account_alert
+        if code not in ACCOUNT_RESTRICTED | ACCOUNT_WARNING:
+            continue
+        if await sends.lift_restriction(session, account_id=account.id, info=None):
+            continue
+        if code in ACCOUNT_RESTRICTED and account.token_state() != "invalid":
+            info = await _refresh_number(session, tenant_id=tenant_id, account_id=account.id)
+            await sends.lift_restriction(session, account_id=account.id, info=info)
+
+
 async def _queue_missing(tenant_id: UUID) -> bool:
     from apps.api.crm.swipe import connected_account
 
     async with tenant_session(tenant_id) as session:
+        await _end_restrictions(session, tenant_id=tenant_id)
         account = await connected_account(session)
         if account is None or account.templates_seeded_at is None:
             # Not connected, or its first submission is still owed and shown on its screen.
@@ -635,8 +716,8 @@ async def _queue_missing(tenant_id: UUID) -> bool:
 
 async def queue_missing_whatsapp_templates(ctx: dict[str, Any]) -> str:
     """Hourly: queue the ready-made messages a connected account has never had, and read again a
-    number Meta said cannot send. A message is stored before it is sent to Meta, so an account is
-    queued once for each addition; one its owner deleted at Meta counts as had."""
+    number Meta restricted or said cannot send. A message is stored before it is sent to Meta, so
+    an account is queued once for each addition; one its owner deleted at Meta counts as had."""
     queued = failed = probed = 0
     tenants = await live_tenants()
     async for tenant_id in resumed_walk("whatsapp_templates", tenants, WalkBudget()):

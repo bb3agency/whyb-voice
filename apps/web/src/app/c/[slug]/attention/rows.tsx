@@ -49,6 +49,8 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   // D-1159: "save our number" is on and has no WhatsApp to go from, or goes on the owner's card.
   save_number_stopped: { label: "Message not sent", tone: "warn", action: "Connect WhatsApp", rank: 2 },
   save_number_charged: { label: "Good to know", tone: "neutral", action: "See it", rank: 8 },
+  // The owner's WhatsApp, or a message switched on in it, stopped sending; `RULE_ACTION` names the fix.
+  whatsapp_stopped: { label: "WhatsApp", tone: "stop", action: "See what's wrong", rank: 2 },
   rights_request_due: { label: "Customer data request due", tone: "warn", action: "Answer it", rank: 2 },
 };
 
@@ -59,6 +61,13 @@ const RULE_ACTION: Record<string, string> = {
   a2p_declaration_missing: "Confirm the number",
   a2p_number_undeclared: "Confirm the number",
   provider_setup: "Set it up",
+  whatsapp_reconnect: "Reconnect",
+  whatsapp_expiring: "Reconnect",
+  whatsapp_payment: "Fix payment",
+  whatsapp_setup: "Finish set-up",
+  whatsapp_refused: "See the message",
+  whatsapp_removed: "Send it again",
+  whatsapp_unsent: "Send it again",
 };
 
 /** Most urgent first, newest first within one kind. An unknown kind sorts after the known ones. */

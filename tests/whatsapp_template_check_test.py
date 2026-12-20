@@ -116,9 +116,13 @@ async def test_still_pending_after_the_last_check_alarms(wired: dict[str, Any]) 
     early = await whatsapp_meta.check_whatsapp_template({}, _payload(tenant_id, template_id))
     assert early == "still_pending"
     assert [check for _, check, _ in wired["scheduled"]] == [1]
-    # Keyed like every other job (`job_id_for`), per template and check, so a retried
-    # check cannot schedule its successor twice.
-    assert wired["job_ids"] == [f"{templates.TEMPLATE_CHECK_JOB}:{template_id}:1"]
+    # Keyed like every other job (`job_id_for`), per template, submission and check, so a
+    # retried check cannot schedule its successor twice.
+    await whatsapp_meta.check_whatsapp_template({}, _payload(tenant_id, template_id))
+    first, again = wired["job_ids"]
+    assert first == again
+    assert first.startswith(f"{templates.TEMPLATE_CHECK_JOB}:{template_id}:")
+    assert first.endswith(":1")
 
     last = whatsapp_meta.TEMPLATE_CHECKS - 1
     result = await whatsapp_meta.check_whatsapp_template(
@@ -126,6 +130,21 @@ async def test_still_pending_after_the_last_check_alarms(wired: dict[str, Any]) 
     )
     assert result == "stuck_pending"
     assert wired["alarms"] == ["whatsapp_templates_stuck_pending"]
+
+
+async def test_a_message_sent_to_meta_again_gets_a_check_of_its_own(wired: dict[str, Any]) -> None:
+    """Its first check is still queued, and the queue drops a second job under the same id."""
+    tenant_id, template_id = await _template(submitted_hours_ago=2)
+    payload = _payload(tenant_id, template_id)
+    assert await whatsapp_meta.check_whatsapp_template({}, payload) == "scheduled"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE whatsapp_templates SET submitted_at = now() WHERE id = :id"),
+            {"id": template_id},
+        )
+    assert await whatsapp_meta.check_whatsapp_template({}, payload) == "scheduled"
+    first, second = wired["job_ids"]
+    assert first != second
 
 
 async def test_submitting_a_pending_template_queues_its_check(

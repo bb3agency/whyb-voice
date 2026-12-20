@@ -33,7 +33,8 @@ _COLUMNS: Final = (
     "account_alert, account_alert_at, last_send_error, last_send_error_at, connected_at, "
     "disconnected_at, created_at, last_delivered_at, token_expires_at, token_checked_at, "
     "token_invalid_at, profile_pending IS NOT NULL, profile_error, name_rejection, "
-    "name_decided_at, signed_in_at, last_charged_at, payment_error_at, send_block_code"
+    "name_decided_at, signed_in_at, last_charged_at, payment_error_at, send_block_code, "
+    "send_block_at, restricted_until"
 )
 
 #: The owner's next step about the business token: nothing, reconnect before it expires, or
@@ -80,6 +81,8 @@ class Account:
     last_charged_at: datetime | None = None
     payment_error_at: datetime | None = None
     send_block_code: str | None = None
+    send_block_at: datetime | None = None
+    restricted_until: datetime | None = None
 
     @property
     def payment(self) -> sends.PaymentState:
@@ -140,6 +143,8 @@ def _account(row: Any) -> Account:
         last_charged_at=row[33],
         payment_error_at=row[34],
         send_block_code=row[35],
+        send_block_at=row[36],
+        restricted_until=row[37],
     )
 
 

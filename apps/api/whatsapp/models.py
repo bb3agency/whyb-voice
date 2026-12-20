@@ -108,6 +108,8 @@ class WhatsAppAccount(PKMixin, TimestampMixin, Base):
     #: The latest account-level event Meta reported (`account_update` / alerts), as a code.
     account_alert: Mapped[str | None] = mapped_column(String(64))
     account_alert_at: Mapped[datetime | None] = mapped_column()
+    #: When Meta says the restriction in `account_alert` ends; NULL when it did not say.
+    restricted_until: Mapped[datetime | None] = mapped_column()
     #: The latest failed-delivery error code Meta reported for a message we sent.
     last_send_error: Mapped[str | None] = mapped_column(String(64))
     last_send_error_at: Mapped[datetime | None] = mapped_column()

@@ -407,6 +407,7 @@ async def run_setup_steps(
             },
         )
         await sends.record_health(session, account_id=account_id, info=info)
+        await sends.lift_restriction(session, account_id=account_id, info=info, asked=True)
         outcome.steps["number"] = True
     except graph.GraphError as exc:
         outcome.status = "needs_attention"
@@ -595,7 +596,8 @@ async def _reseal(
             "UPDATE whatsapp_accounts SET credential_id = :c, phone_number_id = :p, "
             "token_invalid_at = NULL, status = 'connecting', setup_error = NULL, "
             "webhooks_subscribed = false, signed_in_at = now(), "
-            "account_alert = NULL, account_alert_at = NULL, updated_at = now() WHERE id = :id"
+            "account_alert = NULL, account_alert_at = NULL, restricted_until = NULL, "
+            "updated_at = now() WHERE id = :id"
         ),
         {"id": existing.id, "c": credential_id, "p": number},
     )
