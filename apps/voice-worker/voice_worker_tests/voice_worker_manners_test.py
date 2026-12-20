@@ -119,6 +119,7 @@ async def test_the_opening_comes_anyway_when_nobody_speaks(stand: Stand) -> None
 async def test_a_hello_at_pick_up_does_not_take_the_openings_place(stand: Stand) -> None:
     """With every sound set to stop the agent, the strictest case."""
     key, call = stand.call("Fine.", words=("hello",), manners={"interrupt_words": 1})
+    call.speech_open_wait_s = 0.4
     phone = await stand.phone(key)
     phone.say(0.25)
     await phone.until_agent_stops()

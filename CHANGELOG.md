@@ -58,6 +58,8 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Koyal voices, ready but off**: Plivo's voices for Clear at the same price to clients, with the same
   Sarvam voice behind them. Off until a speech-only Plivo sub-account, its price and the notice to
   clients are in; accounts you choose can test it before that (D-1151).
+- **A caller who speaks as they pick up still hears the opening** (D-1158), with the notices in it, and is
+  answered after it. Before, "hello, who is this?" could cut it off at its first word.
 - **Call mistakes are stopped on the call** (D-1139). On our own call loop, a line said before, a
   second greeting or goodbye, a second "anything else?", brackets and the next step given too soon
   are not spoken. The agent is told which step the caller is on. Prices, times, notices and repeats
