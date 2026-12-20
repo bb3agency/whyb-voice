@@ -75,6 +75,22 @@ async def test_one_word_at_pick_up_cuts_nothing_and_the_model_is_shown_it(
     assert _read(call) == [("user", word), ("model", OPENING), ("user", "who is this")]
 
 
+@pytest.mark.parametrize(("words", "answered"), [(WHO, True), ("hello", False)])
+async def test_what_is_said_at_pick_up_in_a_noisy_place_is_not_lost(
+    stand: Stand, words: str, answered: bool
+) -> None:
+    """The final words come only once the noise ends, which may be never."""
+    key, call = stand.call(ANSWER, words=(words,))
+    call.noisy, call.speech_open_wait_s = True, VOICE_LATE_S
+    phone = await stand.phone(key)
+    phone.say(0.25)
+    await phone.until_agent_stops(quiet_s=2.5)
+    report = await _over(call, phone)
+    assert " ".join(said_by(report, "agent")) == (f"{OPENING} {ANSWER}" if answered else OPENING)
+    assert said_by(report, "caller") == [words]
+    assert len(call.asked) == answered
+
+
 STOPS = {"stop": ["stop"]}
 
 
