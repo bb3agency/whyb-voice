@@ -11,13 +11,17 @@ from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
+import httpx
 import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.whatsapp import graph, templates, wording
+from apps.workers import chat
 from apps.workers import whatsapp_wording as worker
 from scripts import eval_whatsapp_wording as measured
 from sqlalchemy import text
+from tests.business_copy_test import LEG
+from tests.business_copy_test import keyed as keyed
 from tests.whatsapp_client_screen_test import _client, _connected
 from tests.whatsapp_meta_health_test import fake_graph as fake_graph
 from tests.whatsapp_meta_health_test import meta_app as meta_app
@@ -401,6 +405,60 @@ async def test_seeding_uses_the_businesss_words_where_there_are_any(
     missed = sent[("whyb_missed_call", "en")]
     assert (missed.header, missed.body) == ("We missed you", own)
     assert sent[("whyb_missed_call", "hi")].body == _standard("missed_call").bodies["hi"]
+
+
+@pytest.mark.parametrize("reply", ["down", "unusable"])
+async def test_the_standby_never_writes_a_clients_message(
+    keyed: None, monkeypatch: pytest.MonkeyPatch, reply: str
+) -> None:
+    """FAILS IF: a Gemini failure reaches the Sarvam standby, whose words told customers a
+    booking was confirmed and to come today (20 Dec 2026). The owner is told to try again, and
+    nothing half-written is kept."""
+    tenant_id = await _client()
+    account_id, _waba = await _connected(tenant_id)
+    asked: list[str] = []
+
+    async def complete(leg: chat.ChatLeg, _messages: Any, **_kw: Any) -> chat.ChatOutcome:
+        asked.append(leg.dialect)
+        if leg.dialect == "google" and reply == "down":
+            raise httpx.ConnectError("down")
+        said = "" if leg.dialect == "google" else "Your booking is confirmed. Come today."
+        return chat.ChatOutcome(
+            content=json.dumps(_said(said)),
+            finish_reason="stop",
+            usage=chat.TokenUsage(prompt_tokens=10, output_tokens=5),
+        )
+
+    async def nothing(*_a: Any, **_kw: Any) -> None:
+        return None
+
+    monkeypatch.setattr(chat, "complete", complete)
+    monkeypatch.setattr(worker, "writer_leg", lambda: LEG)
+    monkeypatch.setattr(worker.crm_assist, "meter_refusal", nothing)
+    async with tenant_session(tenant_id) as session:
+        piece = await wording.request(
+            session,
+            tenant_id=tenant_id,
+            ask=_ask(account_id=str(account_id), ask="write", message="", keep=[]),
+        )
+    await worker.write_whatsapp_message(
+        {},
+        {"tenant_id": str(tenant_id), "account_id": str(account_id), "wording_id": str(piece.id)},
+    )
+    async with tenant_session(tenant_id) as session:
+        out = await wording.read(session, account_id=account_id, wording_id=piece.id)
+    assert set(asked) == {"google"}
+    assert (out.state, out.title, out.message, out.footer) == ("failed", None, None, None)
+    assert out.failure == ("unavailable" if reply == "down" else "not_written")
+
+    asked.clear()
+
+    async def shop(*_a: Any, **_kw: Any) -> tuple[str, None]:
+        return SHOP, None
+
+    monkeypatch.setattr(worker, "business_context", shop)
+    assert await worker.tailor(tenant_id, [(_standard("missed_call"), "en")]) == {}
+    assert set(asked) == {"google"}
 
 
 async def test_with_no_model_the_standard_words_go_out(monkeypatch: pytest.MonkeyPatch) -> None:
