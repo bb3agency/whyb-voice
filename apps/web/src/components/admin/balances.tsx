@@ -46,9 +46,12 @@ export function BalanceChip({ service }: { service: Pick<ServiceBalance, "state"
   );
 }
 
-/** "About ₹312" and "About 7 days" as one line. */
-export function leftLine(service: ServiceBalance): string {
-  return [service.left_text, daysLeft(service)].filter(Boolean).join(", ") || "Not known";
+/** "About ₹312, about 7 days"; what stops, once nothing is left. */
+function leftLine(service: ServiceBalance): string {
+  if (service.state === "out") return service.stops;
+  const days = daysLeft(service);
+  if (!service.left_text) return days ?? "Not known";
+  return days ? `${service.left_text}, ${days.replace(/^./, (c) => c.toLowerCase())}` : service.left_text;
 }
 
 /** How many of the worst the home card names before it points at the page. */
