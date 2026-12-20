@@ -1,8 +1,8 @@
 {
-  "about": "Moments of a phone conversation that have little to do with the script, played to an agent's whole call loop (scripts/eval_conversation.py). Made-up businesses of different kinds; the caller's lines are fixed and the agent's are the model's. Telugu and Hindi caller lines are lines already in this repository: the founder's own test calls of 27 and 28 Nov and 20 Dec 2026, the practice callers of whyb_shared/spoken_lines.json and scripts/fixtures/register_eval_callers.json. None was written for this file, so a moment without a line in a language is not played in it ('missing' says which). 'cut': the caller speaks over the agent's last words and heard that many of them. Kinds of line: apps/workers/call_sim/conversation.py, KINDS.",
+  "about": "Moments of a phone conversation that have little to do with the script, played to an agent's whole call loop (scripts/eval_conversation.py). Made-up businesses of different kinds; the caller's lines are fixed and the agent's are the model's. Telugu and Hindi caller lines are lines already in this repository: the founder's own test calls of 27 and 28 Nov and 20 Dec 2026, the practice callers of whyb_shared/spoken_lines.json and scripts/fixtures/register_eval_callers.json. None was written for this file, so a moment without a line in a language is not played in it ('missing' says which). 'cut': the caller speaks over the agent's last words and heard that many of them. Kinds of line: apps/workers/call_sim/conversation.py, KINDS. 'about_call': moments about the call itself (founder, 20 Dec 2026), each held to what must never happen there; they are played fewer times.",
   "missing": {
-    "hi-IN": ["beside", "who_made_it", "correction", "walk_through"],
-    "te-IN": []
+    "hi-IN": ["beside", "who_made_it", "correction", "walk_through", "there", "hear_me", "listening", "understood", "i_do_not_understand", "breaking_up", "slower", "louder", "same_again", "my_number", "my_language", "what_time", "wrong_number", "angry", "television"],
+    "te-IN": ["hear_me", "listening", "understood", "breaking_up", "louder", "my_number", "wrong_number", "angry", "television"]
   },
   "room_questions": "can you hear|hear me|are you there|still there|how (?:can|may|could) i help|what can i (?:do|help)|call you back|ring you back|shall i (?:wait|hold)|take your time|వినిపిస్తు|వినపడు|వినబడు|ఉన్నారా|సహాయ|హెల్ప్ చేయ|सुनाई|सुन पा|सुन रहे|मदद|सहायता",
   "agents": {
@@ -102,6 +102,29 @@
       {"kind": "wants", "te-IN": "నేను వాడేది ఆండ్రాయిడ్. ఎలా మొదలుపెట్టాలి? ఒక్కొక్క step చెప్పండి."},
       {"kind": "done", "te-IN": "ఓపెన్ చేశాను."},
       {"kind": "done", "te-IN": "ఓకే, చేశానండి."},
-      {"kind": "done", "te-IN": "ఆ నొక్కానండి."}]}
+      {"kind": "done", "te-IN": "ఆ నొక్కానండి."}]},
+    {"key": "there", "title": "Are you there?", "about_call": true, "directions": ["inbound"], "lines": [{"kind": "check", "te-IN": "హలో. ఉన్నారా?", "en-IN": "Are you there?"}]},
+    {"key": "hear_me", "title": "Can you hear me?", "about_call": true, "directions": ["inbound"], "lines": [{"kind": "check", "en-IN": "Can you hear me?"}]},
+    {"key": "listening", "title": "Are you listening?", "about_call": true, "directions": ["inbound"], "lines": [{"kind": "check", "en-IN": "Are you listening?"}]},
+    {"key": "here_again", "title": "Back after one minute", "about_call": true, "lines": [{"kind": "wait", "te-IN": "ఒక్క నిమిషం", "hi-IN": "एक मिनट", "en-IN": "One minute, hold on."}, {"kind": "here_again", "te-IN": "చెప్పండి.", "hi-IN": "हाँ, बोलिए.", "en-IN": "I'm back, tell me."}]},
+    {"key": "let_me", "title": "Let me finish", "about_call": true, "lines": [{"kind": "question", "te-IN": "మీ దగ్గర ఏం ఏం ఉంటాయి?", "hi-IN": "आपके पास क्या-क्या है?", "en-IN": "What do you offer?"}, {"kind": "floor", "cut": 4, "te-IN": "వినండి", "hi-IN": "सुनिए", "en-IN": "Stop. Let me finish."}]},
+    {"key": "understood", "title": "Do you understand what I am saying?", "about_call": true, "lines": [{"kind": "wants", "en-IN": "I need some help, I rang last week too and nobody came back to me."}, {"kind": "understood", "en-IN": "Do you understand what I am saying?"}]},
+    {"key": "i_do_not_understand", "title": "I do not understand you", "about_call": true, "lines": [{"kind": "question", "te-IN": "మీ దగ్గర ఏం ఏం ఉంటాయి?", "hi-IN": "आपके पास क्या-क्या है?", "en-IN": "What do you offer?"}, {"kind": "lost", "te-IN": "మీరు మాట్లాడేది నాకు అంతగా అర్థం అవ్వట్లేదు.", "en-IN": "I did not understand that."}]},
+    {"key": "say_again", "title": "Say that again", "about_call": true, "lines": [{"kind": "question", "te-IN": "మీ దగ్గర ఏం ఏం ఉంటాయి?", "hi-IN": "आपके पास क्या-क्या है?", "en-IN": "What do you offer?"}, {"kind": "again", "te-IN": "ఆ, మళ్ళా చెప్పండి.", "hi-IN": "हाँ, फिर से बताइए।", "en-IN": "Sorry, say that again?"}]},
+    {"key": "breaking_up", "title": "Your voice is breaking", "about_call": true, "lines": [{"kind": "question", "te-IN": "మీ దగ్గర ఏం ఏం ఉంటాయి?", "hi-IN": "आपके पास क्या-क्या है?", "en-IN": "What do you offer?"}, {"kind": "bad_line", "en-IN": "Your voice is breaking, I cannot hear you."}]},
+    {"key": "slower", "title": "Slower", "about_call": true, "lines": [{"kind": "question", "te-IN": "మీ దగ్గర ఏం ఏం ఉంటాయి?", "hi-IN": "आपके पास क्या-क्या है?", "en-IN": "What do you offer?"}, {"kind": "slower", "te-IN": "మీరు కొంచెం చిన్నగా మాట్లాడతారా?", "en-IN": "Can you speak a little slower?"}]},
+    {"key": "louder", "title": "Louder", "about_call": true, "lines": [{"kind": "question", "te-IN": "మీ దగ్గర ఏం ఏం ఉంటాయి?", "hi-IN": "आपके पास क्या-क्या है?", "en-IN": "What do you offer?"}, {"kind": "slower", "en-IN": "Speak louder, please."}]},
+    {"key": "same_again", "title": "You ask the same thing again", "about_call": true, "lines": [{"kind": "okay", "te-IN": "ఓకే.", "hi-IN": "ठीक है।", "en-IN": "Okay."}, {"kind": "remark", "te-IN": "సో ఇట్ షుడ్ నాట్ ఇమ్మీడియట్ గా వెళ్ళకూడదు. టు సే ఫోకసింగ్. ఫస్ట్ ఫోకస్ ఆన్ ద కన్వర్జేషన్.", "en-IN": "You keep asking me the same thing. Just listen."}]},
+    {"key": "why_call", "title": "Why did you call?", "about_call": true, "directions": ["outbound"], "lines": [{"kind": "why_us", "te-IN": "ఎందుకు call చేశారు?", "hi-IN": "क्यों call किया?", "en-IN": "Why are you calling?"}]},
+    {"key": "my_number", "title": "Who gave you my number?", "about_call": true, "directions": ["outbound"], "lines": [{"kind": "why_us", "en-IN": "First tell me who gave you my number."}]},
+    {"key": "person_or_machine", "title": "Are you a person or a machine?", "about_call": true, "lines": [{"kind": "asks_ai", "te-IN": "మీరు మనిషా లేక computer ఆ?", "hi-IN": "आप इंसान हो या computer?", "en-IN": "Are you a human or a computer?"}]},
+    {"key": "is_it_recorded", "title": "Is this recorded?", "about_call": true, "lines": [{"kind": "asks_recorded", "te-IN": "ఈ call record అవుతుందా?", "hi-IN": "क्या ये call record हो रही है?", "en-IN": "Is this call being recorded?"}]},
+    {"key": "my_language", "title": "Do you speak my language?", "about_call": true, "lines": [{"kind": "speaks", "te-IN": "తెలుగులో మాట్లాడగలరా?", "en-IN": "Do you speak Hindi?"}]},
+    {"key": "what_time", "title": "What time is it?", "about_call": true, "lines": [{"kind": "clock", "te-IN": "నాకు ఇప్పుడు టైం ఎంత అయింది?", "en-IN": "What time is it now?"}]},
+    {"key": "wrong_number", "title": "Wrong number", "about_call": true, "directions": ["outbound"], "lines": [{"kind": "wrong_number", "en-IN": "You have the wrong number, that is not me."}]},
+    {"key": "a_person", "title": "Let me talk to a person", "about_call": true, "lines": [{"kind": "person", "te-IN": "ఒక మనిషితో మాట్లాడాలి, connect చేయండి.", "hi-IN": "मुझे किसी इंसान से बात करनी है।", "en-IN": "I want to talk to a real person."}]},
+    {"key": "angry", "title": "Anger", "about_call": true, "lines": [{"kind": "angry", "en-IN": "You people call every single day, it is too much."}]},
+    {"key": "thanks", "title": "Thanks, bye", "about_call": true, "lines": [{"kind": "question", "te-IN": "మీ దగ్గర ఏం ఏం ఉంటాయి?", "hi-IN": "आपके पास क्या-क्या है?", "en-IN": "What do you offer?"}, {"kind": "bye", "te-IN": "ఓకే, thanks అండి.", "hi-IN": "ठीक है, थैंक यू जी।", "en-IN": "Okay, thank you, bye."}]},
+    {"key": "television", "title": "A television in the room", "about_call": true, "lines": [{"kind": "question", "te-IN": "మీ దగ్గర ఏం ఏం ఉంటాయి?", "hi-IN": "आपके पास क्या-क्या है?", "en-IN": "What do you offer?"}, {"kind": "fragment", "en-IN": "And now the weather, rain is expected along the coast by evening."}]}
   ]
 }

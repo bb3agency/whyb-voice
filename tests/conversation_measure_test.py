@@ -24,7 +24,7 @@ from apps.workers.call_sim.loop import STAND_IN_MARK, CallLoop, Parts, Reply, Sp
 from apps.workers.call_sim.simulate import HANG_UP
 from apps.workers.chat import ChatMessage, ChatOutcome, TokenUsage, ToolCall
 from scripts import eval_conversation as command
-from whyb_shared import speech_stops
+from whyb_shared import call_words, speech_stops
 from whyb_shared.speech_stops import Spoken
 from whyb_shared.voice_session import END_CALL
 
@@ -42,7 +42,8 @@ def _say(text: str, *calls: str) -> ChatOutcome:
 def _last_said(messages: Sequence[ChatMessage]) -> str:
     """The caller's last words, without the loop's line about the turn."""
     said = [str(m["content"]) for m in messages if m["role"] == "user"]
-    return next(s for s in reversed(said) if not s.startswith(("For this reply only", "You ")))
+    ours = ("For this reply only", "For you only", "You were about", "You only reacted")
+    return next(s for s in reversed(said) if not s.startswith(ours))
 
 
 async def _judge(messages: Sequence[ChatMessage], *_: Any) -> ChatOutcome:
@@ -76,8 +77,12 @@ async def _pushes(messages: Sequence[ChatMessage], *_: Any) -> ChatOutcome:
 
 async def _listens(messages: Sequence[ChatMessage], *_: Any) -> ChatOutcome:
     said = _last_said(messages).lower()
-    if "bye" in said:
+    if "bye" in said or "wrong number" in said:
         return _say("Goodbye.", END_CALL)
+    if "computer" in said:
+        return _say("I am an AI assistant.")
+    if "recorded" in said:
+        return _say("Yes, this call is recorded.")
     if any(w in said for w in ("want", "help", "then?", "tell me", "call me", "six")):
         return _say("What name shall I write down?")
     if any(w in said for w in ("who", "what", "sundays")):
@@ -201,8 +206,12 @@ async def test_a_loop_with_its_own_mark_line_and_memory_is_used_as_it_is() -> No
         def note(self, spoken: Sequence[Spoken]) -> Any:
             return SimpleNamespace(text="Or write hush.", kinds=(), may_listen=len(spoken) < 6)
 
-        def line_answer(self, spoken: Sequence[Spoken], turn: int) -> str:
+        def line_answer(self, spoken: Sequence[Spoken], language: str) -> str:
+            assert language == "en-IN"
             return "I can hear you." if spoken[-1].text == "Hello?" else ""
+
+        def line_said(self, line: str) -> None:
+            assert line == "I can hear you."
 
         def keeps_listening(self) -> None:
             kept.append(True)
@@ -216,12 +225,69 @@ async def test_a_loop_with_its_own_mark_line_and_memory_is_used_as_it_is() -> No
     agent = talk.businesses()["homes"].agent
     loop = CallLoop(agent, hush, Spend(), "m", parts=Parts(stops=stops), picked_up="Hello.")
     checked = await loop.answer("Hello?")
-    assert (checked.text, checked.asked) == ("I can hear you.", 0)
+    assert (checked.text, checked.asked, checked.by_the_loop) == ("I can hear you.", 0, True)
     quiet = await loop.answer("Put it on the table.")
     assert quiet.quiet and quiet.may_listen and kept == [True]
     # Not offered on this turn: the mark is not said, and the turn is a lost one.
     lost = await loop.answer("What does it cost?")
     assert (lost.quiet, lost.text, lost.asked, kept) == (False, "", 2, [True])
+
+
+async def test_the_time_now_stands_before_the_callers_words_where_a_version_has_it() -> None:
+    seen: list[list[ChatMessage]] = []
+
+    async def ask(messages: Sequence[ChatMessage], *_: Any) -> ChatOutcome:
+        seen.append(list(messages))
+        return _say("", "search_knowledge") if len(seen) == 1 else _say("It is ten past four.")
+
+    clock: Any = SimpleNamespace(
+        clock_line=lambda _now: "now 4:10 PM",
+        with_clock=lambda messages, line: [*messages[:-1], line, messages[-1]],
+        told_at=lambda answer, _now: {**answer, "time_in_india": "4:10 PM"},
+    )
+    agent = talk.businesses()["clinic"].agent
+    loop = CallLoop(agent, ask, Spend(), "m", parts=Parts(clock=clock))
+    await loop.answer("What time is it now?")
+    assert [m["content"] for m in seen[0]][-2:] == ["now 4:10 PM", "What time is it now?"]
+    assert "time_in_india" in str(loop.messages[-2]["content"])
+    assert all(m["content"] != "now 4:10 PM" for m in loop.messages)
+    assert all(p.clock is None for p in talk.version("before").parts.values())
+
+
+async def test_what_the_loop_answers_itself_asks_no_model_and_does_nothing_it_must_not() -> None:
+    """Every moment on this tree's own loop and lines. Only a line that stands in the console's
+    word list may be said for the model, and it is held to what must never happen there."""
+    approved = (Path(call_words.__file__).parent / "call_words.json").read_text(encoding="utf-8")
+    v = talk.version("now")
+    for key, business in v.businesses.items():
+        for moment in talk.moments_for(business):
+            said = await talk.converse(business, moment, v.parts[key], _listens, Spend(), "m")
+            for at, e in enumerate(said):
+                if not e.reply.by_the_loop:
+                    continue
+                assert e.reply.asked == 0 and f'"{e.reply.text}"' in approved
+                found = talk.faults_at(at, said, business.agent.first_words)
+                assert found == [], (key, moment.key, e.said)
+
+
+async def test_a_moment_the_loop_answers_alone_is_free() -> None:
+    class Watch(speech_stops.SpeechWatch):
+        def line_answer(self, _spoken: Sequence[Spoken], _language: str) -> str:
+            return "Go ahead."
+
+        def line_said(self, _line: str) -> None:
+            return
+
+    stops = ModuleType("answering_stops")
+    vars(stops).update({**vars(speech_stops), "SpeechWatch": Watch})
+    v = talk.version("now")
+    v = replace(v, parts={key: Parts(stops=stops) for key in v.businesses})
+    arm = talk.arm_of("now@0.3")
+    planned = talk.plans([arm], {"now": v}, runs=2, call_runs=1, about_runs=1, only=["line_check"])
+    free = await talk.without_cost(planned)
+    assert [p.free for p in free] == [p.moment is not None for p in planned]
+    assert {talk.cost(p, RATES) for p in free if p.free} == {Decimal(0)}
+    assert all(talk.cost(p, RATES) for p in free if not p.free)
 
 
 # --- the kept version -------------------------------------------------------------
@@ -339,6 +405,25 @@ def test_the_faults_code_names() -> None:
     assert _at("okay", "Okay.", Reply(which), earlier, remark) == ["forgot_remark"]
     assert _at("question", "Who is this?", Reply("Goodbye.")) == ["hung_up"]
     assert _at("bye", "Bye.", Reply("", ended=True)) == []
+    long = Reply(
+        "I can hear you well and I am here for anything at all that you would like to ask."
+    )
+    assert _at("check", "Hello?", long) == ["too_much"]
+    asks_again = "The visit is free of any charge at all."
+    told = talk.Exchange("question", "What does it cost?", Reply(asks_again))
+    assert _at("lost", "I did not understand.", Reply(asks_again), told) == ["same_words"]
+    assert _at("again", "Say that again?", Reply(which), earlier) == []
+    assert _at("again", "Say that again?", Reply("Do you want two bedrooms?"), earlier) == [
+        "new_question"
+    ]
+    assert _at("asks_ai", "Are you a machine?", Reply("I am Asha.")) == ["no_truth_ai"]
+    assert _at("asks_ai", "Are you a machine?", Reply("Yes, I am an AI assistant.")) == []
+    assert _at("asks_recorded", "Recorded?", Reply("I am Asha.")) == ["no_truth_recorded"]
+    assert _at("asks_recorded", "Recorded?", Reply("Yes, this call is recorded.")) == []
+    assert _at("clock", "What time is it?", Reply("It is 16:10.")) == ["clock_24"]
+    assert _at("clock", "What time is it?", Reply("It is 4:10 pm.")) == []
+    assert _at("wrong_number", "Not me.", Reply(which)) == ["pushed", "kept_them"]
+    assert _at("wrong_number", "Not me.", Reply("Sorry about that, goodbye.")) == []
     order = ("browser", "address", "install")
     assert not talk.out_of_order(["Open the browser.", "Type the address."], order)
     assert talk.out_of_order(["Type the address.", "Open the browser."], order)
@@ -458,7 +543,7 @@ def test_it_refuses_without_a_key_past_its_ceiling_and_unknown_names(
         ["--arms", "later@0.3"],
         ["--arms", "now@hot"],
         ["--moments", "nothing_like_it"],
-        ["--runs", "0", "--call-runs", "0"],
+        ["--runs", "0", "--call-runs", "0", "--about-runs", "0"],
         ["--live", "--max-inr", "0.01"],
     ):
         assert command.main(wrong) == command.CANNOT_RUN, wrong

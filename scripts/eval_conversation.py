@@ -50,6 +50,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--live", action="store_true", help="ask the real model on our key")
     p.add_argument("--arms", default=ARMS, help=f"versions at a temperature (default {ARMS})")
     p.add_argument("--runs", type=int, default=3, help="playings of each moment, each business")
+    p.add_argument("--about-runs", type=int, default=1, help="of each moment about the call itself")
     p.add_argument("--call-runs", type=int, default=2, help="whole calls of each caller; 0 none")
     p.add_argument("--max-inr", type=Decimal, default=Decimal(100), help="never spend past this")
     p.add_argument("--moments", default="", help="only these, comma-separated")
@@ -149,15 +150,23 @@ async def run(args: argparse.Namespace) -> int:
         return 0
     if args.report:
         return _report(args.keep)
-    if args.runs < 0 or args.call_runs < 0 or not (args.runs or args.call_runs):
-        raise ValueError("--runs or --call-runs must be at least 1")
+    counts = (args.runs, args.about_runs, args.call_runs)
+    if min(counts) < 0 or not any(counts):
+        raise ValueError("--runs, --about-runs or --call-runs must be at least 1")
     arms = list(dict.fromkeys(talk.arm_of(a) for a in args.arms.split(",") if a.strip()))
     if args.silence:
         return await _silence(args, arms)
     only = [m.strip() for m in args.moments.split(",") if m.strip()]
     versions = {a.version: talk.version(a.version) for a in arms}
-    planned = talk.plans(
-        arms, versions, runs=args.runs, call_runs=0 if only else args.call_runs, only=only
+    planned = await talk.without_cost(
+        talk.plans(
+            arms,
+            versions,
+            runs=args.runs,
+            about_runs=args.about_runs,
+            call_runs=0 if only else args.call_runs,
+            only=only,
+        )
     )
     key, model = await _prepare(live=args.live)
     rates = _rates(model)
@@ -168,7 +177,8 @@ async def run(args: argparse.Namespace) -> int:
         needs = sum((talk.cost(p, rates) for p in mine), Decimal(0))
         total += needs
         print(
-            f"{arm.name}: {len(moments)} moments and {len(mine) - len(moments)} whole calls, "
+            f"{arm.name}: {len(moments)} moments ({sum(p.free for p in mine)} of them answered by "
+            f"the loop alone) and {len(mine) - len(moments)} whole calls, "
             f"about ₹{needs:.0f} on {model}"
         )
     print(f"All of it about ₹{total:.0f} (an estimate, nothing cached).")

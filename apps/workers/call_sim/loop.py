@@ -15,14 +15,16 @@ today's notes would measure neither version.
 
 from __future__ import annotations
 
+import importlib
 import inspect
 import json
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from types import ModuleType
 from typing import Any, Final
 
-from whyb_shared import speech_stops, voice_session
+from whyb_shared import speech_stops, turn_checks, voice_session
 from whyb_shared.said_aloud import Wording
 from whyb_shared.turn_checks import looks_something_up, says_they_will_call, sentences
 from whyb_shared.voice_session import CALLER_WILL_CALL, END_CALL
@@ -61,6 +63,14 @@ class Spend:
         self.tokens_out += usage.output_tokens
 
 
+def _clock() -> ModuleType | None:
+    """The line with the time now that a later loop puts before the caller's last words."""
+    try:
+        return importlib.import_module("whyb_shared.call_clock")
+    except ModuleNotFoundError:
+        return None
+
+
 @dataclass(frozen=True, slots=True)
 class Parts:
     """The loop's own share of what the model reads, as one version of it had."""
@@ -73,6 +83,8 @@ class Parts:
     waits: tuple[tuple[str, str], ...] | None = None
     #: How a loop that cannot stay silent is told it may, to try the model on it alone.
     stand_in: str = ""
+    #: None: the model is told the day and no time.
+    clock: ModuleType | None = field(default_factory=_clock)
 
     @property
     def mark(self) -> str:
@@ -97,6 +109,8 @@ class Reply:
     #: Requests to the model, and the tokens it wrote.
     asked: int = 1
     tokens: int = 0
+    #: The loop said a line of the founder's at once, and no model was asked.
+    by_the_loop: bool = False
 
 
 def tool_result(name: str, facts: Sequence[tuple[str, str]], *, said: str = "") -> str:
@@ -213,12 +227,20 @@ class CallLoop:
         if told:
             # Last, about this reply alone, and kept nowhere.
             asked.append({"role": "user", "content": told})
+        clock = self._parts.clock
+        if clock is not None:
+            line = {"role": "user", "content": clock.clock_line(datetime.now(UTC))}
+            asked = clock.with_clock(asked, line)
         outcome = await self._ask(asked, self._agent.max_tokens, list(tools))
         self._spend.add(self._model, outcome.usage)
         return outcome
 
     def _offer(self, gate: Any, text: str) -> list[str]:
         lines = [line for s in sentences(text) if (line := self._wording.reply(s))]
+        unasked = getattr(turn_checks, "tells_the_time", None)
+        if self._parts.clock is not None and unasked is not None:
+            theirs = [s.text for s in self._spoken if s.speaker == "caller"]
+            lines = [line for line in lines if not unasked(line, " ".join(theirs[-3:]))]
         return [said for line in lines for said in gate.offer(line)]
 
     def _told(self) -> tuple[Any, str, bool]:
@@ -235,10 +257,10 @@ class CallLoop:
         self._hear(said)
         self._turn += 1
         own = getattr(self._watch, "line_answer", None)
-        if own is not None and (line := own(self._spoken, self._turn - 1)):
-            # Said by the loop at once, with no model asked.
+        if own is not None and (line := own(self._spoken, self._agent.language)):
+            self._watch.line_said(line)
             self._say(line)
-            return Reply(text=line, asked=0)
+            return Reply(text=line, asked=0, by_the_loop=True)
         heard: list[str] = []
         written: list[str] = []
         tools: list[str] = []
@@ -300,6 +322,9 @@ class CallLoop:
             tools += names
             for call in outcome.tool_calls:
                 result = tool_result(call.name, self._agent.facts, said=said)
+                if self._parts.clock is not None:
+                    now_told = self._parts.clock.told_at(json.loads(result), datetime.now(UTC))
+                    result = json.dumps(now_told)
                 if call.name == END_CALL and too_soon and not refused:
                     refused = True
                     result = json.dumps({"status": "not_ended", "say": self._parts.too_soon})

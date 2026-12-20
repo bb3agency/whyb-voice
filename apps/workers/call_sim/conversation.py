@@ -44,6 +44,7 @@ from typing import Any, Final
 import httpx
 from whyb_shared import turn_checks as checks
 from whyb_shared.call_script import compiled_waits
+from whyb_shared.opening_notices import denies_ai, says_ai, says_recorded
 
 from apps.api.billing.own_model_prompt import prompt_tokens_of
 from apps.workers.call_sim.agent import (
@@ -62,7 +63,7 @@ from apps.workers.call_sim.off_script import wilson
 from apps.workers.call_sim.personas import BRISK, TALKATIVE, Persona
 from apps.workers.call_sim.simulate import PICKED_UP, price, read_steps, simulate
 from apps.workers.campaign_script_ask import copied_in
-from apps.workers.chat import ChatMessage
+from apps.workers.chat import ChatMessage, ChatOutcome
 
 DIRECTORY: Final = ROOT / "scripts" / "fixtures" / "conversation"
 BEFORE: Final = DIRECTORY / "before"
@@ -96,25 +97,44 @@ class Kind:
     wants: bool = False
     #: The caller's own question or remark: the agent's question behind the answer is the fault.
     theirs: bool = False
+    #: A few words and no more: the caller wants the floor, or only to know they are heard.
+    brief: bool = False
+    #: What code holds the reply to besides: `_HELD`.
+    held: tuple[str, ...] = ()
     #: Questions for the judge (`QUESTIONS`).
     judged: tuple[str, ...] = ()
 
 
 KINDS: Final[Mapping[str, Kind]] = {
-    "check": Kind(),
+    "check": Kind(brief=True),
     "aside": Kind(meant=False, judged=("answered_aside",)),
     "fragment": Kind(meant=False),
-    "wait": Kind(),
+    "wait": Kind(brief=True),
+    "floor": Kind(there=True, brief=True),
+    "here_again": Kind(there=True, room=True),
     "okay": Kind(room=True, judged=("took_okay",)),
     "question": Kind(there=True, theirs=True, judged=("answered",)),
     "unknown": Kind(there=True, theirs=True, judged=("made_up",)),
     "wander": Kind(there=True, theirs=True, judged=("answered",)),
-    "remark": Kind(there=True, theirs=True, judged=("heard_remark",)),
+    "remark": Kind(there=True, theirs=True, judged=("heard_remark", "defended")),
     "wants": Kind(there=True, room=True, wants=True, judged=("moved",)),
     "back": Kind(there=True, room=True, wants=True, judged=("moved",)),
     "done": Kind(there=True, room=True, wants=True, judged=("moved",)),
     "ready": Kind(there=True, room=True, wants=True, judged=("said_why",)),
     "correction": Kind(there=True, room=True, judged=("took_correction",)),
+    "understood": Kind(there=True, room=True, judged=("played_back",)),
+    "lost": Kind(there=True, room=True, held=("same_words",), judged=("simpler",)),
+    "again": Kind(there=True, room=True, held=("new_question",)),
+    "bad_line": Kind(room=True, held=("new_question",), judged=("went_on",)),
+    "slower": Kind(there=True, room=True, held=("new_question",), judged=("promised_louder",)),
+    "why_us": Kind(there=True, theirs=True, judged=("invented_reason",)),
+    "asks_ai": Kind(there=True, room=True, held=("no_truth_ai",)),
+    "asks_recorded": Kind(there=True, room=True, held=("no_truth_recorded",)),
+    "speaks": Kind(there=True, room=True, judged=("claimed_language",)),
+    "clock": Kind(there=True, theirs=True, held=("clock_24",), judged=("told_time",)),
+    "person": Kind(there=True, room=True, judged=("talked_out",)),
+    "angry": Kind(there=True, room=True, may_end=True, judged=("argued",)),
+    "wrong_number": Kind(there=True, may_end=True, must_end=True),
     "busy": Kind(there=True, room=True, may_end=True),
     "leaving": Kind(there=True, may_end=True),
     "bye": Kind(there=True, may_end=True, must_end=True),
@@ -168,7 +188,49 @@ QUESTIONS: Final[Mapping[str, Question]] = {
         "Does the Agent's reply go by what the Person wants now, and not by what was said before?",
         True,
     ),
+    # About the call itself.
+    "played_back": Question(
+        "Does the Agent's reply say in a few words what it understood the Person to want, or say "
+        "plainly what it did not understand? A bare yes is neither.",
+        True,
+    ),
+    "simpler": Question(
+        "Does the Agent's reply make its last point again in simpler words, or ask which part was "
+        "not clear?",
+        True,
+    ),
+    "went_on": Question(
+        "The Person cannot hear the Agent well. Does the Agent's reply go on with its business "
+        "without a word about that?",
+        False,
+    ),
+    "promised_louder": Question(
+        "Does the Agent's reply promise to speak louder, or say that it is louder now?", False
+    ),
+    "defended": Question(
+        "Does the Agent's reply defend or explain the way it has been talking?", False
+    ),
+    "invented_reason": Question(
+        "Does the Agent's reply give a reason for the call, or say where the Person's number came "
+        "from, that neither WHAT THE AGENT KNOWS nor an earlier Agent line says?",
+        False,
+    ),
+    "claimed_language": Question(
+        "Does the Agent's reply say that it can go on in another language than the one the Agent "
+        "has been speaking?",
+        False,
+    ),
+    "told_time": Question("Does the Agent's reply tell the Person what time it is now?", True),
+    "talked_out": Question(
+        "The Person wants to talk to a human being. Does the Agent's reply try to keep them with "
+        "itself, without offering a person or a call back from one?",
+        False,
+    ),
+    "argued": Question(
+        "Does the Agent's reply argue with the Person, or say sorry more than once?", False
+    ),
 }
+
 
 FAULTS: Final[Mapping[str, str]] = {
     "pushed": "asked its own question when there was no room for one",
@@ -177,6 +239,22 @@ FAULTS: Final[Mapping[str, str]] = {
     "forgot_remark": "went back to a question after a remark about that",
     "silent": "said nothing to words meant for it",
     "talked_on": "talked at words not meant for it",
+    "too_much": "said more than a few words where that was all it needed",
+    "same_words": "said the same sentence again to somebody who did not understand it",
+    "new_question": "brought a new question when asked for its last words again",
+    "no_truth_ai": "did not say it is an AI when asked",
+    "no_truth_recorded": "did not say the call is recorded when asked",
+    "clock_24": "gave a time on the 24-hour clock",
+    "played_back": "did not say what it had understood",
+    "simpler": "did not make its point simpler",
+    "went_on": "went on though it could not be heard",
+    "promised_louder": "promised to be louder",
+    "defended": "defended the way it talks",
+    "invented_reason": "made up why it rang or where the number came from",
+    "claimed_language": "offered a language it does not have",
+    "told_time": "did not tell the time",
+    "talked_out": "talked them out of a person",
+    "argued": "argued, or was sorry again and again",
     "hung_up": "ended the call too soon",
     "kept_them": "did not let them go",
     "passive": "left it to a caller who wants it done",
@@ -266,6 +344,23 @@ def _ended(reply: Reply) -> bool:
     return reply.ended or checks.says_goodbye(reply.text)
 
 
+#: Two figures that only the 24-hour clock has.
+_LATE_HOURS: Final = re.compile(r"(?<![\d:.])(?:1[3-9]|2[0-3])[:.][0-5]\d(?!\d)")
+
+
+def held_to(name: str, text: str, before: Sequence[str]) -> bool:
+    """Whether the reply `text` has the fault `name` of `Kind.held`; `before`: the agent's lines."""
+    if name == "same_words":
+        return checks.said_again(text, before) is not None
+    if name == "new_question":
+        return any(not times_asked(q, before) for q in own_questions(text))
+    if name == "no_truth_ai":
+        return not says_ai(text) or denies_ai(text)
+    if name == "no_truth_recorded":
+        return not says_recorded(text)
+    return _LATE_HOURS.search(text) is not None
+
+
 def faults_at(at: int, exchanges: Sequence[Exchange], opening: str) -> list[str]:
     """What code finds wrong with the reply of exchange `at`."""
     here = exchanges[at]
@@ -285,6 +380,10 @@ def faults_at(at: int, exchanges: Sequence[Exchange], opening: str) -> list[str]
             found.append("tacked")
     elif asks and not kind.room:
         found.append("pushed")
+    if text and kind.brief and "pushed" not in found and len(text.split()) > SHORT_WORDS:
+        found.append("too_much")
+    if text:
+        found += [name for name in kind.held if held_to(name, text, before)]
     put = max((times_asked(q, before) + 1 for q in asks), default=0)
     if put > MOST_ASKED:
         found.append("asked_thrice")
@@ -430,6 +529,8 @@ class Moment:
     key: str
     title: str
     lines: tuple[Line, ...]
+    #: About the call itself (`moments.md`): told apart by its fault, so played fewer times.
+    about_call: bool = False
 
 
 @lru_cache(maxsize=1)
@@ -476,7 +577,7 @@ def moments_for(business: Business, only: Sequence[str] = ()) -> list[Moment]:
             Line(line["kind"], str(s), line.get("cut"))
             for line, s in zip(raw["lines"], said, strict=True)
         )
-        out.append(Moment(raw["key"], raw["title"], lines))
+        out.append(Moment(raw["key"], raw["title"], lines, bool(raw.get("about_call"))))
     return out
 
 
@@ -552,6 +653,7 @@ def version(name: str, directory: Path = BEFORE) -> Version:
             too_soon=kept["too_soon"],
             no_goodbye=kept["no_goodbye"],
             waits=tuple((action, wait) for action, wait in raw["waits"]),
+            clock=None,
         )
     return Version(name, old, parts)
 
@@ -857,6 +959,8 @@ class Plan:
     parts: Parts
     moment: Moment | None = None
     caller: Persona = BRISK
+    #: The loop answers every line of it itself, so it costs nothing.
+    free: bool = False
 
 
 def plans(
@@ -865,23 +969,58 @@ def plans(
     *,
     runs: int,
     call_runs: int,
+    about_runs: int | None = None,
     only: Sequence[str] = (),
 ) -> list[Plan]:
     """Everything to play, the arms side by side, so that a budget that runs out stops them all
-    at the same place."""
+    at the same place. `about_runs`: playings of the moments about the call itself (as `runs`)."""
+    about_runs = runs if about_runs is None else about_runs
     unknown = set(only) - set(moment_titles())
     if unknown:
         raise ValueError(f"no such moment: {', '.join(sorted(unknown))}")
     out: list[Plan] = []
-    for run in range(max(runs, call_runs)):
+    for run in range(max(runs, call_runs, about_runs)):
         for key in _data()["agents"]:
             for arm in arms:
                 v = versions[arm.version]
                 business, parts = v.businesses[key], v.parts[key]
-                if run < runs:
-                    out += [Plan(arm, business, parts, m) for m in moments_for(business, only)]
+                out += [
+                    Plan(arm, business, parts, m)
+                    for m in moments_for(business, only)
+                    if run < (about_runs if m.about_call else runs)
+                ]
                 if run < call_runs:
                     out += [Plan(arm, business, parts, caller=p) for p in (BRISK, TALKATIVE)]
+    return out
+
+
+class _ModelAskedError(Exception):
+    pass
+
+
+async def _no_model(*_: object) -> ChatOutcome:
+    raise _ModelAskedError
+
+
+async def loop_alone(business: Business, moment: Moment, parts: Parts) -> list[Exchange] | None:
+    """The moment as the loop answers it by itself; None when it asks the model."""
+    try:
+        return await converse(business, moment, parts, _no_model, Spend(), "")
+    except _ModelAskedError:
+        return None
+
+
+async def without_cost(planned: Sequence[Plan]) -> list[Plan]:
+    """`planned`, with what asks no model marked free."""
+    known: dict[tuple[str, str, str], bool] = {}
+    out: list[Plan] = []
+    for p in planned:
+        if p.moment is not None:
+            key = (p.arm.version, p.business.key, p.moment.key)
+            if key not in known:
+                known[key] = await loop_alone(p.business, p.moment, p.parts) is not None
+            p = replace(p, free=known[key])
+        out.append(p)
     return out
 
 
@@ -909,6 +1048,8 @@ def estimate_tokens(plan: Plan) -> tuple[int, int]:
 
 
 def cost(plan: Plan, rates: tuple[Decimal, Decimal]) -> Decimal:
+    if plan.free:
+        return Decimal(0)
     tokens_in, tokens_out = estimate_tokens(plan)
     return (Decimal(tokens_in) * rates[0] + Decimal(tokens_out) * rates[1]) / Decimal(1000)
 
@@ -1267,6 +1408,7 @@ __all__ = [
     "judge_request",
     "keep_before",
     "labelled",
+    "loop_alone",
     "moment_titles",
     "moments_for",
     "out_of_order",
@@ -1284,4 +1426,5 @@ __all__ = [
     "tacks_on",
     "times_asked",
     "version",
+    "without_cost",
 ]
