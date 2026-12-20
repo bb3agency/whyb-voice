@@ -172,20 +172,20 @@ def test_the_spoken_register_is_concrete_for_telugu() -> None:
     assert "never formal or written-style words" in prompt
 
 
-def test_a_clarification_stops_after_two_tries_at_what_the_account_allows() -> None:
-    """A production call of 11 Oct 2026 asked one question three times. After two tries the
-    agent falls back on what the account allows, so a trial agent still offers no call back."""
+def test_an_unclear_reply_is_asked_about_once_and_no_answer_offers_what_the_account_allows() -> (
+    None
+):
+    """A production call of 11 Oct 2026 asked one question three times. How often a question is put
+    is the call loop's now (`asked_questions`, D-1166); a trial agent still offers no call back."""
     body = compile_call_script(V2)
     paying = compose_engine_prompt(_cfg(body))
-    assert "Ask what they meant, reworded; never guess, pick for them or count it done." in paying
-    assert "or no clear reply twice to one question? Say so, offer a call back" in paying
+    assert "Meant for you but unclear? Ask once what they meant." in paying
+    assert '("the team will share that"), offer a call back' in paying
     trial = compose_engine_prompt(_cfg(body, callbacks_offered=False))
-    assert (
-        "or no clear reply twice to one question? Say so, say the business will get back "
-        "to them. Never offer or book a call back"
-    ) in trial
+    rest = "say the business will get back to them. Never offer or book a call back"
+    assert rest in trial
     # After the client script, so a script cannot undo it.
-    assert trial.index(CLIENT_SCRIPT_CLOSE) < trial.index("or no clear reply twice")
+    assert trial.index(CLIENT_SCRIPT_CLOSE) < trial.index(rest)
 
 
 def test_the_prompt_opens_on_who_the_agent_is_and_its_job() -> None:

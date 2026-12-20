@@ -97,8 +97,8 @@ def test_the_style_layer_states_the_directives_the_guide_specifies() -> None:
     # The language's own register moved to the SPOKEN REGISTER section (D-714), which names
     # each language the agent speaks; this block says to mirror the caller's register.
     assert "caller's language and register" in block
-    # Not heard, or heard as none of the options: asked again, never picked (D-912).
-    assert "ask what they meant, reworded; never guess, pick for them or count it done" in block
+    # Heard as none of the options: never picked (D-912).
+    assert "never guess, pick for them or count it done" in block
     # D-714: the answer first, and since 23 Nov 2026 only the answer.
     assert "answer just that" in ANYTHING_SAID_RULE
 
@@ -113,9 +113,6 @@ def test_the_style_layer_answers_the_founders_calls_of_27_oct_2026() -> None:
     def bullet(start: str) -> str:
         return next(line for line in lines if line.startswith(start))
 
-    react = bullet("- A reaction")
-    assert "A reaction only if it fits, never to open or twice a call;" in react
-    assert "no two replies start or end alike." in react
     # The voice starts on the first comma after three words (D-901), so a reply opens with a
     # short whole sentence with no comma: the first piece is a whole sentence (D-986, 20 Nov 2026).
     # That sentence is the point itself, never a reaction (21 Nov 2026: "very good" opened
@@ -127,16 +124,15 @@ def test_the_style_layer_answers_the_founders_calls_of_27_oct_2026() -> None:
         assert stock not in VOICE_STYLE_GUIDANCE
 
     one = bullet("- One question a turn")
-    assert one.startswith("- One question a turn, on one thing, last;")
+    assert one.startswith("- One question a turn at most, on one thing, last;")
     # After a bare "సరే" the agent asked both questions again word for word (D-910); since
     # D-965 only an "OK" to its own question is asked again, and one after a step goes on.
-    unclear = bullet("- Unclear")
-    assert 'a bare "OK" to a question? Ask what they meant, reworded' in unclear
+    assert bullet('- A bare "OK" to a question answers nothing')
     assert '"OK" after one' not in bullet("- Steps? One action a turn")
 
-    pace = bullet("- Talked over")
+    pace = bullet("- Too fast")
     # "I'll speak slowly from now on" promised a speed the model cannot set (D-912).
-    assert "Talked over or too fast? Stop, sorry once, no promise" in pace
+    assert "Too fast for them? No promise" in pace
 
     amounts = bullet("- Amounts the English way")
     # A time or amount, not a phone number: "a time or number" had four digits said back
@@ -157,7 +153,6 @@ def test_the_style_layer_answers_the_founders_calls_of_27_oct_2026() -> None:
 def test_the_founders_fixes_reach_every_prompt_and_the_floor_stays_last() -> None:
     prompt = compose_engine_prompt(_config("Call leads for Sri Estates."))
     assert '"six" stays "six"' in prompt
-    assert "A reaction only if it fits" in prompt
     assert carries_truthful_answer_floor(prompt)
     assert prompt.rindex(TRUTHFUL_ANSWER_MARKER) > prompt.index("--- HOW TO SPEAK ---")
 

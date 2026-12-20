@@ -32,10 +32,10 @@ _EXAMPLE_LED = (
 )
 _PROCEDURE = f"[TASK FLOW]\nHelp them.\n{PROCEDURE_HEADER} {PROCEDURE_LEAD}\n1. Open it."
 
-OPEN_QUESTION = "An open question alone, no guess."
+OPEN_QUESTION = "question a turn"
 CHANGED_CHOICE = "A changed earlier choice? Redo it."
 SIGHT = 'Waiting on what they see? Only their description moves on, never "OK", "done" or "next".'
-ANYTHING_ELSE = '"Anything else?" once a call, at the end, if the script allows;'
+ANYTHING_ELSE = '"Anything else?" only at the end, if the script allows.'
 
 
 def _cfg(

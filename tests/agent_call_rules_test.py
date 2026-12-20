@@ -229,10 +229,13 @@ def test_the_double_goodbye_is_noted() -> None:
 def test_the_prompt_carries_the_fabrication_rules() -> None:
     cfg, _ = _cfg()
     prompt = compose_engine_prompt(cfg)
-    assert 'Never say "as I said" about what you did not say' in prompt
+    assert 'Never say "as I said".' in prompt
     assert "Say only what your facts or the caller said, never a guess: a place" in prompt
-    assert "Read back what you heard" in prompt and "Read back what you note" not in prompt
-    assert "then one goodbye" in prompt
+    assert (
+        "Read back a number, name, date or amount" in prompt
+        and "Read back what you note" not in prompt
+    )
+    assert "no recap, one goodbye" in prompt
 
 
 # --- cost: our block is the same on every turn --------------------------------------------
@@ -344,11 +347,8 @@ def test_a_placed_call_tells_the_person_their_own_details_and_never_restarts() -
     placed = inbound.model_copy(update={"direction": "outbound"})
     prompt = compose_engine_prompt(placed)
     assert CALL_REASON_RULE in prompt and OPENING_CONTINUES_RULE in prompt
-    assert (
-        "Later hello? You're here, go on." in OPENING_CONTINUES_RULE
-        and "Never greet again in any turn" in OPENING_CONTINUES_RULE
-        and "Forgot us? Who and why" in OPENING_CONTINUES_RULE
-    )
+    assert "Never greet again in any turn" in OPENING_CONTINUES_RULE
+    assert "Asked who or why" in OPENING_CONTINUES_RULE
     assert "Say THIS CALL's name, details" in CALL_REASON_RULE
     # An answering agent holds no list details about the caller, so it is not told this.
     assert CALL_REASON_RULE not in compose_engine_prompt(inbound)

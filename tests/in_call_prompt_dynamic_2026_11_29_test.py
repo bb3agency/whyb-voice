@@ -36,7 +36,7 @@ from whyb_shared.spoken_guard import WRITTEN_FORM_RULE
 from whyb_shared.verticals import all_keys
 
 STEPS_RULE = '- Steps? One action a turn, then stop; never "say when done"'
-ANYTHING_ELSE_ALONE = '- "Anything else?" once a call, at the end, if the script allows;'
+ANYTHING_ELSE_ALONE = '- "Anything else?" only at the end, if the script allows.'
 
 
 def _cfg(script: str = "[TASK FLOW]\nHelp them.", **kw: Any) -> AgentConfig:
@@ -92,7 +92,7 @@ def test_a_plain_agent_keeps_the_rules_every_call_needs() -> None:
     layers = _layers(_cfg())
     assert not walks_callers_through(_cfg())
     assert ANYTHING_ELSE_ALONE in layers["how_to_speak"]
-    assert "Asked to repeat? Say it shorter." in layers["how_to_speak"]
+    assert "cannot hear you? Say it shorter." in layers["how_to_speak"]
     assert (
         "before answering about the business beyond the facts here or saying you do not know"
         in (layers["business_facts"])

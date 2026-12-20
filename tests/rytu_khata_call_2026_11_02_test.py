@@ -18,6 +18,7 @@ from whyb_shared.engine import (
     ENGINE_MEMORY_RULE,
     NAME_RULE,
     OPENING_CONTINUES_RULE,
+    PLACED_CALL_HELLO_RULE,
     VOICE_STYLE_GUIDANCE,
     AgentConfig,
     compose_engine_prompt,
@@ -56,7 +57,7 @@ def _cfg(**over: Any) -> AgentConfig:
 def test_only_a_hello_or_yes_goes_on_and_a_no_asks_when_or_closes() -> None:
     rule = OPENING_CONTINUES_RULE
     assert "a word or two" not in rule.lower()
-    assert "A hello or yes, in any language, is a yes" in rule
+    assert "first hello or yes, in any language, means they are there" in PLACED_CALL_HELLO_RULE
     assert "A no, busy or later? Ask when suits them, or close politely." in rule
     assert "re-ask if now suits" in rule, "asking when is not asking again whether now"
 
@@ -64,8 +65,8 @@ def test_only_a_hello_or_yes_goes_on_and_a_no_asks_when_or_closes() -> None:
 # --- 2. a bare OK after a step means go on ------------------------------------------------
 
 
-def test_a_bare_ok_asks_again_only_after_a_question() -> None:
-    assert 'a bare "OK" to a question? Ask what they meant' in VOICE_STYLE_GUIDANCE
+def test_a_bare_ok_answers_nothing_only_after_a_question() -> None:
+    assert 'A bare "OK" to a question answers nothing' in VOICE_STYLE_GUIDANCE
     # An action is done only when their words show it (25 Nov 2026), so no "OK" clause.
     assert '"OK" after one' not in VOICE_STYLE_GUIDANCE
     assert 'A bare "OK"? Ask one thing' not in VOICE_STYLE_GUIDANCE
@@ -117,10 +118,8 @@ def test_the_name_is_asked_for_a_booking_call_back_hand_over_or_at_the_close() -
 
 
 def test_a_plain_no_closes_but_a_doubt_or_not_knowing_gets_help() -> None:
-    assert "Unsure of an answer? Explain or offer choices." in VOICE_STYLE_GUIDANCE
     prompt = compose_engine_prompt(_cfg())
     assert "a doubt is not a no. A plain no? One offer at most, then close." in prompt
-    assert "or no clear reply twice to one question? Say so" in prompt
 
 
 # --- 9. no fixed call-back promise in a v1 FAQ ---------------------------------------------

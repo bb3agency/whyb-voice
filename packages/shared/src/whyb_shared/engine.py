@@ -3155,7 +3155,7 @@ _REGISTER_BULLET: Final = (
 #: What a caller says that no step lists, and when a call ends, are not here: one rule after the
 #: script says both (`ANYTHING_SAID_RULE`, `WAYS_OUT_RULE`, D-1153). How many sentences a reply
 #: has is the call frame's (`TURN_START_REMINDER`), which every call and practice chat reads.
-_ADAPT_BULLET: Final = "- An open question alone, no guess. A changed earlier choice? Redo it.\n"
+_ADAPT_BULLET: Final = "- A changed earlier choice? Redo it.\n"
 _WRITTEN_FORM_BULLET: Final = f"- {WRITTEN_FORM_RULE}\n"
 #: The language `VOICE_STYLE_GUIDANCE`'s amounts bullet is written for, and the default of
 #: an `AgentConfig` built without one (every app path passes the agent's own). Not what a
@@ -3183,20 +3183,18 @@ _NUMBER_BULLETS: Final = (
     ' A time or amount they said goes back in their words ("six" stays "six").\n'
     '- Under ten digits of a mobile? Ask for the rest ("six more digits?"); never read back, '
     "confirm, act or end on part of one.\n"
-    "- Read back what you heard and wait for a yes; an amount that could be a range or a "
-    "decimal as which one.\n"
+    "- Read back a number, name, date or amount and wait for a yes; an amount that could be a "
+    "range or a decimal as which one.\n"
     "- Any number or code, first time too: digit by digit, a mobile five, a comma, five; offer "
     "to repeat.\n"
 )
 _UNCLEAR_BULLET: Final = (
-    '- Unclear, or a bare "OK" to a question? Ask what they meant, reworded; '
-    "never guess, pick for them or count it done. Asked to repeat, or "
-    '"what?" to a step? Say it shorter. '
+    '- A bare "OK" to a question answers nothing: never guess, pick for them or count it done. '
+    "Asked to repeat, "
+    '"what?" or cannot hear you? Say it shorter. '
     "Never narrate a search or a wait.\n"
 )
-_ANYTHING_ELSE: Final = (
-    '"Anything else?" once a call, at the end, if the script allows; "that is all"? Close.\n'
-)
+_ANYTHING_ELSE: Final = '"Anything else?" only at the end, if the script allows.\n'
 _STEPS_BULLET: Final = (
     '- Steps? One action a turn, then stop; never "say when done", "done?" or "understood?". '
     'Waiting on what they see? Only their description moves on, never "OK", "done" or "next". '
@@ -3212,13 +3210,9 @@ _SCRIPT_STEPS_BULLET: Final = (
 #: An agent that walks nobody through anything (`walks_callers_through` false) keeps only
 #: what the steps bullet says of every call, and the unclear bullet loses its step clause.
 _ANYTHING_ELSE_BULLET: Final = f"- {_ANYTHING_ELSE}"
-_STEP_REPEAT: Final = 'Asked to repeat, or "what?" to a step? Say it shorter.'
-_PLAIN_REPEAT: Final = "Asked to repeat? Say it shorter."
 #: The script section that says how the call ends (`call_script._compile_v2`).
 _ENDING_SECTION: Final = "[ENDING]"
-_CLOSE_BULLET: Final = (
-    "- Close: what happens next in one line, no recap, then one goodbye, nothing more."
-)
+_CLOSE_BULLET: Final = "- Close: what happens next, no recap, one goodbye."
 #: `_CLOSE_BULLET` for a script with an [ENDING]: the script says what the close holds, and
 #: a second description here competed with it (the starters' "thank them by name ... say
 #: goodbye" beside "what happens next in one line"). The platform keeps only the guards a
@@ -3228,20 +3222,41 @@ _SCRIPT_CLOSE_BULLET: Final = (
     f"- Close as {_ENDING_SECTION} says, in one line, no recap, then one goodbye, nothing more."
 )
 
+#: WHO LEADS THE CALL (D-1166, founder, 20 Dec 2026). On his test call the agent put one question
+#: five times and the next one six: over "hello? hello?", over words meant for somebody beside him
+#: and behind its answer to "who are you?". Some fourteen sentences of ours sent it on to the next
+#: step ("a hello is a yes: go on", "then back to where you were") and none said that the caller
+#: leads. One section in their place, read after the script, which would otherwise lead.
+#:
+#: A question passed over is let be by the call loop (`asked_questions`, `speech_stops`) and not by
+#: a sentence here: told in words alone to follow the caller, a model pushed more and not less
+#: (arxiv.org/abs/2504.07698, read 20 Dec 2026).
+#:
+#: "Offer the one next thing" and "they want it done" keep the agent from going passive: a caller
+#: who rang to have something done has to get it done.
+CALLER_LEADS_MARKER: Final = "This is a conversation and they lead it."
+CALLER_LEADS: Final = (
+    "--- HOW THE CALL GOES ---\n"
+    f"- {CALLER_LEADS_MARKER} The script is what you can help with, not what each reply must "
+    "reach.\n"
+    "- Answer what they said, then stop. Room left? Offer the one next thing that helps them. They "
+    "want it done? Do it, no detours.\n"
+    '- "Hello?" or "are you there?" asks if you hear them: say so, wait.\n'
+    "- Meant for you but unclear? Ask once what they meant. For somebody beside them? No question "
+    "over it.\n"
+    '- "Do you understand me?" Say back in a few words what you took.\n'
+    "- What they say about how you talk holds all call."
+)
+
 VOICE_STYLE_GUIDANCE: Final = (
     "--- HOW TO SPEAK ---\n"
     "- Open with the point in one short sentence with no comma; one point a turn.\n"
-    "- A reaction only if it fits, never to open or twice a call; no two replies "
-    "start or end alike.\n"
-    '- One question a turn, on one thing, last; choices for times ("morning or evening?"), '
-    "never for counts or amounts, not even as examples. Never re-ask what they said or repeat a "
-    "sentence.\n"
+    '- One question a turn at most, on one thing, last; choices for times ("morning or evening?"), '
+    "never for counts or amounts, not even as examples. Never re-ask what they said.\n"
     f"{_ADAPT_BULLET}"
-    "- Say only your own part, never the caller's. Half an answer? Offer your reading as a "
+    "- Half an answer? Offer your reading as a "
     "question with a way out; never finish it for them.\n"
-    "- Unsure of an answer? Explain or offer choices.\n"
-    "- Talked over or too fast? Stop, sorry once, no promise, go on shorter, in new "
-    "words.\n"
+    "- Too fast for them? No promise, go on shorter, in new words.\n"
     f"{_PUNCTUATION_BULLET}"
     f"{_NUMBER_BULLETS}"
     f"{_REGISTER_BULLET}"
@@ -3264,8 +3279,7 @@ VOICE_STYLE_GUIDANCE: Final = (
 #: reach it.
 EXAMPLE_LED_GUIDANCE: Final = (
     "--- HOW TO SPEAK ---\n"
-    "- One action or one question a turn, last. No reaction to open; no two replies start or "
-    "end alike.\n"
+    "- At most one action or question a turn, last.\n"
     f"{_ADAPT_BULLET}"
     f"{_PUNCTUATION_BULLET}"
     f"{_NUMBER_BULLETS}"
@@ -3280,10 +3294,6 @@ _PACK_REGISTER_BULLET: Final = f'- Never say "uhm". {_SWITCH_RULE}\n'
 #: AN AGENT WHOSE CALLER FOLLOWS ALONG ON A SCREEN (`AgentConfig.caller_has_screen`, D-906):
 #: a guided setup or support call, where the caller installs an app or fills a form while the
 #: agent talks them through it. Off, HOW TO SPEAK is unchanged byte for byte.
-#: - "Never repeat a sentence" is right for a conversation and wrong for a step the caller
-#:   could not do: saying it again, shorter, is how a person guides someone through a screen.
-#:   Narrowed here rather than for every agent, because every other agent repeating itself
-#:   was the fault that sentence answers (D-739).
 #: - One step a turn, then wait for "done": two steps in one turn are lost on a phone, and an
 #:   agent that moves on before the caller has tapped leaves them on the wrong screen.
 #: - A label is said word for word as it is written on the screen, so the caller can match
@@ -3302,11 +3312,6 @@ _PACK_REGISTER_BULLET: Final = f'- Never say "uhm". {_SWITCH_RULE}\n'
 #:   the call's letters and then again in English in brackets, and the voice read both (Telugu
 #:   campaign call of 24 Nov 2026); the brackets rule in HOW TO SPEAK did not stop a pair it
 #:   read as one name.
-_NO_REPEAT: Final = "Never re-ask what they said or repeat a sentence."
-_SCREEN_NO_REPEAT: Final = (
-    "Never re-ask what they said or repeat a sentence; a step they could not do, say again, "
-    "shorter."
-)
 _SCREEN_ANCHOR: Final = "never say the time now.\n"
 #: Where a button sits is a fact like any other: on the Rytu Khata call of 29 Nov 2026 the
 #: agent said a plus button was at the top, then, when it was not, at the bottom. What the
@@ -3411,16 +3416,14 @@ def _how_to_speak(pack: PackChoice | None, cfg: AgentConfig | None = None) -> st
         guidance = guidance.replace(_WRITTEN_FORM_BULLET, "").replace(_OWN_LANGUAGE_IN_LATIN, "")
     if cfg.caller_has_screen:
         verb: ScreenVerb = "tap" if screen_on_phone(cfg) else "click"
-        guidance = guidance.replace(_NO_REPEAT, _SCREEN_NO_REPEAT).replace(
+        guidance = guidance.replace(
             _SCREEN_ANCHOR, f"{_SCREEN_ANCHOR}{screen_steps_bullet(cfg.language_primary, verb)}"
         )
     script = cfg.system_prompt or ""
     if f"{PROCEDURE_HEADER} {PROCEDURE_LEAD}" in script:
         guidance = guidance.replace(_STEPS_BULLET, _SCRIPT_STEPS_BULLET)
     if not walks_callers_through(cfg):
-        guidance = guidance.replace(_STEPS_BULLET, _ANYTHING_ELSE_BULLET).replace(
-            _STEP_REPEAT, _PLAIN_REPEAT
-        )
+        guidance = guidance.replace(_STEPS_BULLET, _ANYTHING_ELSE_BULLET)
     elif not cfg.caller_has_screen:
         # A walk-through with the screen switch off still names buttons from its steps; the
         # screen bullet, which carries this rule and the address rule, is not there to say it.
@@ -3442,6 +3445,13 @@ STUCK_SEARCH: Final = "if stuck on a step"
 
 #: Said by a language pack's keep-English-nouns rule when the agent has one (D-830).
 _NAMES_RULE: Final = " Say names as your facts give them, never translated."
+
+
+#: Asked which browser is best, the agent of 20 Dec 2026 could only name one or go to a search: "say
+#: only what your facts say" covered what everybody knows. Not for what the list before it names.
+COMMON_KNOWLEDGE_RULE: Final = (
+    "Harmless common knowledge (which browser, what a word means)? Say it briefly, as that."
+)
 
 
 def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
@@ -3480,11 +3490,11 @@ def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     # added that it works offline, which "what something is" did not read as covering.
     return (
         "--- BUSINESS FACTS ---\n"
-        f"{where} Say only what your facts or the caller said, never a guess: a place or "
-        "address, what is available, a price, an offer, how long something takes, what "
-        "something is, does or needs, or how it is made, anything medical, legal or "
+        f"{where} Say only what your facts or the caller said, never a "
+        "guess: a place or address, what is available, a price, an offer, how long something "
+        "takes, what something is, does or needs, or how it is made, anything medical, legal or "
         "financial, how such businesses usually work, a reassurance, or how they found you."
-        f"{'' if pack else _NAMES_RULE} Two possible answers? Ask which."
+        f"{'' if pack else _NAMES_RULE} Two possible answers? Ask which. {COMMON_KNOWLEDGE_RULE}"
     )
 
 
@@ -3540,9 +3550,6 @@ CANNOT_HELP_HEADER: Final = "--- PLATFORM RULES: WHAT YOU CAN DO ---"
 #: invent a next step. Noting what the caller asked for is NOT a claim (founder, 21 Oct 2026): the
 #: post-call reading records every detail from the transcript, so "noted" is true; placed,
 #: booked, confirmed, saved or sent are what need a tool behind them.
-#: The second line is D-849's: on the call of 21 Oct 2026 an agent said "I told you the price
-#: is six hundred rupees, right?" about a price it had never said, which is how a made-up fact
-#: reads as an agreed one.
 #: The offer clause is D-856's: on the call of 22 Oct 2026 the agent asked "shall I confirm
 #: the order?" with nothing able to confirm one, then could not keep the yes.
 #: Phrased as "anything ... booked or done" rather than naming orders: under the wording that
@@ -3558,8 +3565,8 @@ CANNOT_HELP_HEADER: Final = "--- PLATFORM RULES: WHAT YOU CAN DO ---"
 ACTION_CLAIM_RULE: Final = (
     "- Never say anything is booked, fixed, confirmed or done unless a tool did it on this "
     "call or they say they did: say it is noted for the team to confirm; offer nothing no "
-    "tool does. Say a tool's figure exactly, a failed one plainly.\n"
-    '- Never say "as I said" about what you did not say.'
+    "tool does. Say a tool's figure exactly, a failed one plainly."
+    '\n- Never say "as I said".'
 )
 
 #: Our call rules (D-850), sent on every engine that runs them
@@ -3582,18 +3589,13 @@ ACTION_CLAIM_RULE: Final = (
 #: field is read after the agent's own instructions on a call, and a rule a model reads last
 #: weighs more than one buried mid-prompt. The rules also stay in HOW
 #: TO SPEAK, which is what the practice chat reads (D-856); here they are a repeat on purpose.
-#: D-1088 adds what the production call of 1 Dec 2026 broke with every one of these rules
-#: already in HOW TO SPEAK: a reaction (OK, glad, good, no problem) before nearly every reply,
-#: replies of four and five sentences (the agent held 85% of the talk), "icon" and "Chrome"
-#: glossed again in English in brackets, the same "when are you free?" three times and the
-#: booked time twice in one reply, and a question the caller had answered asked again with
-#: an option added.
+#: D-1088 adds the two-sentence limit: on the production call of 1 Dec 2026 the agent held 85% of
+#: the talk in replies of four and five sentences. What that call also broke and our loop now stops
+#: itself (brackets, a doubled polite word, a repeated sentence, a question answered already,
+#: `speech_stops`) is not said here.
 TURN_START_REMINDER: Final = (
     " Start every reply with its point, never with a word of agreement, thanks, praise or "
-    "comfort. Two short sentences at most, then stop. Say the polite word at most once a "
-    "reply, never right after a word that is already polite. Never write anything in "
-    "brackets; say each word once. Never repeat a sentence of this reply or your last one, "
-    "or ask again what they answered, even with an option added."
+    "comfort. Two short sentences at most, then stop."
 )
 CALL_INSTRUCTIONS: Final = (
     "You are on a phone call, speaking out loud: the caller hears every word and sees "
@@ -3630,8 +3632,7 @@ WALK_THROUGH_REMINDER: Final = (
 
 SCREEN_STEP_REMINDER: Final = (
     f"{WALK_THROUGH_REMINDER}"
-    " When they say a step is done, give the next one straight away, and never ask them to "
-    f"tell you when it is done.{_PHONE_TOUCH}"
+    f" When they say a step is done, give the next one.{_PHONE_TOUCH}"
     ' A "no" or "why" that does not fit the step '
     "you just gave may be misheard: ask once if it is done, and honour a clear no."
 )
@@ -3706,7 +3707,7 @@ NAME_RULE: Final = (
 #: caller was free three times, then the time on Monday three times. A day alone now gets one
 #: concrete time from the call-back tool (`calling_window.offer_on_day`), asked once.
 CALL_BACK_TIME_RULE: Final = (
-    "- Later, a call back, or they will call? Ask the day and time once; a day only? Book it "
+    "- Later, or a call back? Ask the day and time once; a day only? Book it "
     "alone and ask the time the tool offers. Book only what they say or agree to."
 )
 
@@ -3718,7 +3719,8 @@ CALL_BACK_TIME_RULE: Final = (
 #: platform republish (`agents/live_apply`). "One a turn" is the Vapi and Retell guides' rule
 #: (docs.vapi.ai/prompting-guide, community.retellai.com lesson 8, read 5 Nov 2026).
 COLLECT_RULE: Final = (
-    f"- Before closing, ask each {COLLECT_HEADER} item still open that fits, one a turn."
+    f"- Ask each {COLLECT_HEADER} item that fits once, one a turn: when the talk is near it, else "
+    "before closing."
 )
 
 #: Reads `TODAY_LINE` (D-888). On 25 Oct 2026, a Sunday evening, an agent offered "this
@@ -4047,8 +4049,7 @@ def _this_call_section(cfg: AgentConfig) -> str:
 #: the client's script, so a step's own "end the call" is read under it.
 ANYTHING_SAID_RULE: Final = (
     "- No step lists all they may say. A question, doubt, complaint, suspicion, anger or other "
-    "topic comes first, even as a remark: answer just that from your facts, most pressing "
-    "first, then back to where you were."
+    "topic comes first, even as a remark: answer just that from your facts, most pressing first."
 )
 WAYS_OUT_RULE: Final = (
     "- A step's way out needs words that plainly mean it; a doubt is not a no. A plain no? One "
@@ -4067,8 +4068,8 @@ def _what_they_may_say(cfg: AgentConfig, follow_up: str) -> str:
         # reply" rather than "still unclear" (D-947): a caller who only said the business name
         # back four times was never "unclear" to the model. "To one question" (D-965): two
         # unclear replies to different questions are not a stuck question.
-        f'- No answer{searched} ("the team will share that"), or no clear reply twice to one '
-        f"question? Say so, {follow_up}. Go on.\n"
+        f'- No answer{searched}? Say so, never that there is none ("the team will share that"), '
+        f"{follow_up}.\n"
         f"{WAYS_OUT_RULE}\n"
     )
 
@@ -5131,19 +5132,9 @@ START_OF_CALL_HEADER: Final = "--- START OF THE CALL ---"
 #: "Or the business name said back ... once" (D-947): on that call the caller's "Sri
 #: Estates." came four times and each drew the same who-and-why line and question. Said back
 #: once, it is confirmed; after that it is no clear reply, which WHAT YOU CAN DO answers.
-#: "Say hello back, ... its names" and "is a yes" (D-958): on the founder's Rytu Khata call of
-#: 2 Nov 2026 the caller's "Hello." after a placed call's opening that ended "can we talk
-#: now?" drew "హలో అండి. రైతు ఖాతా", a hello back and the business name again. "Never greet"
-#: did not cover returning a hello, and "go on" did not say the hello answered the question.
-#: "A hello or yes" rather than "a word or two" (D-965): a one-word "No", "busy" or "later" to
-#: "can we talk now?" is a word too, and was read as a yes. Asking when suits is not re-asking
-#: whether now suits; the caller already said it does not.
-#: "Later in the call" (founder's Rytu Khata call of 5 Nov 2026): the caller's mid-call "Hello."
-#: (checking the line) drew the opening again, greeting and name.
-#: "Not remembering us" (same call): "I don't remember registering, what is this?" drew "if
-#: it bothers you we can end the call now"; confusion is a question to answer, not a no.
-#: A bare "go on" after the yes names no next step, and "the name said back" could be the
-#: caller's own; both keep their object (D-864, D-947).
+#: "Say hello back, ... its names" (D-958): on the founder's Rytu Khata call of 2 Nov 2026 the
+#: caller's "Hello." after a placed call's opening that ended "can we talk now?" drew a hello back
+#: and the business name again. That a hello there means "go on" is `PLACED_CALL_HELLO_RULE`'s.
 #: "Never greet again in any turn" (founder's Rytu Khata call of 6 Nov 2026): to "which app?
 #: I don't remember" the agent's next turn opened with a greeting word and then explained, a
 #: second greeting with no restart. "Never greet" read as "do not start over"; the rule now
@@ -5159,11 +5150,16 @@ START_OF_CALL_HEADER: Final = "--- START OF THE CALL ---"
 #: done:", so the section did not grow.
 OPENING_CONTINUES_RULE: Final = (
     " Never greet again in any turn, say hello back, repeat it or its names, or re-ask if now "
-    "suits, even after answering. Asked who or why, or the business "
-    "name said back? Both in one line, once, wait. A hello or yes, in any language, is a yes: "
-    "go on with why you call or your first step. A no, busy or later? Ask when suits them, "
-    "or close politely. Forgot us? Who and why, go on. Later hello? You're here, go on. "
-    "A step says to greet, say who you are, ask if now suits or offer help? Done: do the rest."
+    "suits, even after answering. Asked who or why, or the business name said back? Both in one "
+    "line, once, wait. A no, busy or later? Ask when suits them, or close politely. A step says "
+    "to greet, say who you are, ask if now suits or offer help? Already done."
+)
+#: On a call we placed a hello is somebody picking up, who is owed the reason (D-958). On one we
+#: answer it is neither a yes nor an answer to "how can I help?", and an agent told that it is went
+#: straight to its first question (20 Dec 2026).
+PLACED_CALL_HELLO_RULE: Final = (
+    " On a call you place, their first hello or yes, in any language, means they are there: say "
+    "why you call, once."
 )
 
 
@@ -5276,7 +5272,11 @@ def _start_of_call_section(cfg: AgentConfig) -> str:
     still gets both answers: the truthful-answer block binds last.
     """
     first_words = quoted_client_words(compose_first_utterance(cfg))
-    reason = f"{CALL_REASON_RULE}{PLACED_CALL_PERMISSION_RULE}" if places_calls(cfg) else ""
+    reason = (
+        f"{PLACED_CALL_HELLO_RULE}{CALL_REASON_RULE}{PLACED_CALL_PERMISSION_RULE}"
+        if places_calls(cfg)
+        else ""
+    )
     said = SAID_FIRST_RULE if places_calls(cfg) else ""
     placed = compose_placed_call_first_words(cfg)
     if placed is not None:
@@ -5448,7 +5448,7 @@ def engine_prompt_layers(
             else "",
         ),
         ("business_facts", _knowledge_section(cfg, pack)),
-        ("how_to_speak", _how_to_speak(pack, cfg)),
+        ("how_to_speak", f"{CALLER_LEADS}{LAYER_SEPARATOR}{_how_to_speak(pack, cfg)}"),
         # Absent for a language with no row in `spoken_style.json`.
         ("spoken_register", _register_section(cfg, pack)),
         # After the script so what the account can do right now wins over what a script

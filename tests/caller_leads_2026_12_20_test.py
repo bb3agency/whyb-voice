@@ -1,0 +1,63 @@
+"""What an agent is told about who leads the call (D-1166), and that live agents are sent it."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+import pytest
+from apps.api.agents.live_apply import platform_prompt_revision
+from whyb_shared import engine
+from whyb_shared.engine import (
+    CALLER_LEADS,
+    CALLER_LEADS_MARKER,
+    CLIENT_SCRIPT_CLOSE,
+    PLACED_CALL_HELLO_RULE,
+    AgentConfig,
+    call_instructions,
+    compose_engine_prompt,
+)
+
+Direction = Literal["inbound", "outbound", "both"]
+DIRECTIONS: tuple[Direction, ...] = ("inbound", "outbound", "both")
+
+
+def _told(direction: Direction, language: str = "te-IN", **over: Any) -> str:
+    cfg = AgentConfig(
+        tenant_id="t",
+        agent_id="a",
+        name="Asha",
+        business="Pedal Works",
+        direction=direction,
+        language_primary=language,
+        system_prompt="[OPENING]\nHello, how can I help?\n\n[CONVERSATION]\n1. Ask what is wrong.",
+        opening_line="",
+        call_is_recorded=True,
+        knowledge_tool="search_knowledge",
+        **over,
+    )
+    return f"{compose_engine_prompt(cfg)}\n{call_instructions(cfg)}"
+
+
+@pytest.mark.parametrize("direction", DIRECTIONS)
+@pytest.mark.parametrize("language", ["te-IN", "hi-IN", "en-IN"])
+@pytest.mark.parametrize("screen", [False, True])
+def test_every_agent_is_told_the_caller_leads_after_its_script(
+    direction: Direction, language: str, screen: bool
+) -> None:
+    prompt = _told(direction, language, caller_has_screen=screen)
+    assert prompt.count(CALLER_LEADS) == prompt.count(CALLER_LEADS_MARKER) == 1
+    assert prompt.index(CLIENT_SCRIPT_CLOSE) < prompt.index(CALLER_LEADS)
+    for pushed in ("is a yes: go on", "back to where you were", "You're here, go on", "Go on.\n"):
+        assert pushed not in prompt
+
+
+@pytest.mark.parametrize("direction", DIRECTIONS)
+def test_only_on_a_call_we_place_does_a_hello_mean_go_on(direction: Direction) -> None:
+    assert (PLACED_CALL_HELLO_RULE in _told(direction)) is (direction != "inbound")
+
+
+def test_live_agents_are_sent_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The start of the workers republishes every live agent when this moves (D-739)."""
+    now = platform_prompt_revision()
+    monkeypatch.setattr(engine, "CALLER_LEADS", "--- HOW THE CALL GOES ---\n- Otherwise.")
+    assert platform_prompt_revision() != now

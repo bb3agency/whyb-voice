@@ -22,8 +22,8 @@ from tests.notes_per_job_test import _campaign
 from tests.publish_fixtures import _agent_with_script, bolna_fake
 from whyb_shared.call_script import CallScript, ConversationStage
 from whyb_shared.engine import (
+    CALL_INSTRUCTIONS,
     STUCK_SEARCH,
-    VOICE_STYLE_GUIDANCE,
     AgentConfig,
     compose_engine_prompt,
     engine_prompt_layers,
@@ -88,8 +88,8 @@ def test_no_filler_list_is_quoted_to_be_capped() -> None:
     assert guidance is not None
     assert FILLERS_LEAD not in guidance and f" {_filler()}," not in guidance
     assert "lightly" not in guidance
-    # HOW TO SPEAK says it of any reaction, not only the listed ones.
-    assert "never to open or twice a call" in VOICE_STYLE_GUIDANCE
+    # The call frame says it of any reaction, not only the listed ones.
+    assert "never with a word of agreement" in CALL_INSTRUCTIONS
 
 
 # --- 2. a name said once, never with a bracketed repeat -------------------------------
