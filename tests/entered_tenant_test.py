@@ -7,14 +7,18 @@ reached, and nothing of any of them is left on the connection the pool hands out
 from __future__ import annotations
 
 import uuid
+from collections.abc import AsyncIterator
 from uuid import UUID
 
 import pytest
+import pytest_asyncio
 from apps.api.agents.models import Agent
+from apps.api.core.settings import get_settings
+from apps.api.db import session as sessions
 from apps.api.db.session import enter_tenant, tenant_session, untenanted_session
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from tests.conftest import create_org_with_receptionist
 
 pytestmark = [pytest.mark.rls]
@@ -103,9 +107,31 @@ async def _seen_by(tenant: UUID, agent: UUID) -> bool:
         return await _seen(session, agent) == {agent}
 
 
+@pytest_asyncio.fixture
+async def clients_agent() -> tuple[UUID, UUID]:
+    return await _client()
+
+
+@pytest_asyncio.fixture
+async def pool_of_one(
+    clients_agent: tuple[UUID, UUID], monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[None]:
+    """Every session on one connection, so the next is sure to get the one just given back. After
+    the client is made, which holds two at once."""
+    engine = create_async_engine(get_settings().database_url, pool_size=1, max_overflow=0)
+    monkeypatch.setattr(
+        sessions, "_sessionmaker", async_sessionmaker(engine, expire_on_commit=False)
+    )
+    yield
+    await engine.dispose()
+
+
+@pytest.mark.usefixtures("pool_of_one")
 @pytest.mark.parametrize("fails", [False, True])
-async def test_nothing_is_left_set_on_the_pooled_connection(fails: bool) -> None:
-    tenant, agent = await _client()
+async def test_nothing_is_left_set_on_the_pooled_connection(
+    clients_agent: tuple[UUID, UUID], fails: bool
+) -> None:
+    tenant, agent = clients_agent
     held = 0
     try:
         async with untenanted_session() as session:
