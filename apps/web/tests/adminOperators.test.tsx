@@ -12,6 +12,7 @@ import {
   OPERATORS_PATH,
   addOperatorConfirmation,
   operatorConfirmPhrase,
+  operatorEmailRetryConfirmation,
   operatorLabel,
   operatorRevocationConfirmation,
   operatorRoleConfirmation,
@@ -103,6 +104,7 @@ function operator(over: Partial<Operator> = {}): Operator {
     created_at: "2026-08-14T09:15:00Z",
     activated: true,
     stay_signed_in: false,
+    email_blocked: false,
     ...over,
   };
 }
@@ -1047,6 +1049,48 @@ describe("naming an account on a control", () => {
     expect(operatorLabel(operator({ name: null }))).toBe("asha@whybvoice.com");
     expect(operatorLabel(operator({ name: null, email: null }))).toBe(
       `account ${ASHA_ID}`,
+    );
+  });
+});
+
+describe("an operator our email service stopped delivering to (D-1130)", () => {
+  it("is said on the row, and Try again sends the operator-bound confirmation", async () => {
+    const bouncing = operator({ email_blocked: true });
+    const { calls } = renderAdminPage(
+      <OperatorsPage />,
+      routes(listOf(FOUNDER, bouncing), SUPERADMIN, {
+        [`POST ${OPERATORS_PATH}/${ASHA_ID}/email-retry`]: operator(),
+      }),
+    );
+    expect(await screen.findByText("Emails to them bounce")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again: emails to Asha Rao" }));
+    const phrase = operatorConfirmPhrase(bouncing);
+    type(/Why you are sending to Asha Rao again/, "her mailbox was full");
+    type(new RegExp(`Type ${phrase} to confirm`), phrase);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      const sent = calls.find((call) => call.path.endsWith("/email-retry"));
+      expect(sent?.method).toBe("POST");
+      expect(sent?.headers["X-Confirm-Action"]).toBe(operatorEmailRetryConfirmation(ASHA_ID));
+      expect(JSON.parse(sent?.body ?? "{}")).toEqual({ reason: "her mailbox was full" });
+    });
+  });
+
+  it("is offered on your own row, where every other act is refused", async () => {
+    renderAdminPage(<OperatorsPage />, routes(listOf({ ...FOUNDER, email_blocked: true })));
+    expect(await screen.findByRole("button", { name: "Try again: emails to Sri J" })).toBeTruthy();
+  });
+});
+
+describe("how many can sign in", () => {
+  it("leaves out who has not used the setup link", async () => {
+    const { container } = renderAdminPage(
+      <OperatorsPage />,
+      routes(listOf(FOUNDER, operator({ activated: false, role: "superadmin" }))),
+    );
+    await screen.findByText("Asha Rao");
+    expect(container.textContent).toContain(
+      "1 person can sign in, 1 of them a super admin. 1 has not used the setup link.",
     );
   });
 });

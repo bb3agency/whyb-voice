@@ -53,7 +53,7 @@ export function MemberRow({
   tenantId: string;
   member: TenantMember;
   /**
-   * How many owners this account has. Used ONLY to explain the server's refusal before it
+   * How many owners who can sign in this account has. Used ONLY to explain the server's refusal before it
    * happens — the rule is enforced under a row lock (`lock_owner_ids`), because a count read
    * in a browser is exactly the read-then-write that lock exists to refuse.
    */
@@ -76,7 +76,8 @@ export function MemberRow({
   const [typed, setTyped] = useState("");
 
   const busy = setRole.isPending || remove.isPending;
-  const lastOwner = member.role === "owner" && owners === 1;
+  // No owner who can sign in is left once this one goes.
+  const lastOwner = member.role === "owner" && owners === (member.deactivated ? 0 : 1);
   const wordMissing = !confirmationMatches(typed, "REMOVE");
 
   return (
