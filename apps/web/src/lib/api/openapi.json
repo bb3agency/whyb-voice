@@ -51068,6 +51068,17 @@
               }
             ],
             "title": "Trial"
+          },
+          "unconfirmed_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unconfirmed Number"
           }
         },
         "required": [

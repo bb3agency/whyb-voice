@@ -28,6 +28,7 @@ from apps.api.campaigns.engine_number_purchase import (
     purchase_engine_number,
     purchase_readiness,
     release_engine_number,
+    unfinished_purchase,
 )
 from apps.api.campaigns.new_numbers import read_journey, start, tell_client
 from apps.api.compliance.kyc import read_kyc, record_kyc
@@ -142,6 +143,9 @@ class Phones(PlivoWithSubaccounts):
         if how == "pending":
             rows = [{"number": number, "status": "pending"}]
             return httpx.Response(201, json={"numbers": rows, "status": "pending"})
+        if how == "odd":
+            rows = [{"number": number, "status": "Activated"}]
+            return httpx.Response(201, json={"numbers": rows, "status": "fulfilled"})
         return answered
 
 
@@ -768,6 +772,33 @@ async def test_the_quarter_hourly_walk_files_a_client_that_was_ready_before_this
     assert await _run_owed(tenant_id) == []
 
 
+async def test_one_client_that_breaks_does_not_end_the_papers_walk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Raised, the walk ended there and every client after it went unread; caught in silence, no
+    operator would hear, so the last try still fails the job."""
+    breaks, after = await _client(), await _client()
+    seen: list[UUID] = []
+
+    async def owed(_session: Any, *, tenant_id: UUID) -> bool:
+        seen.append(tenant_id)
+        if tenant_id == breaks:
+            raise RuntimeError("x")
+        return False
+
+    async def these(_walk: str, _tenants: Any, _budget: Any) -> Any:
+        for tenant_id in (breaks, after):
+            yield tenant_id
+
+    monkeypatch.setattr(jobs, "owe_missed_papers", owed)
+    monkeypatch.setattr(jobs, "resumed_walk", these)
+    with pytest.raises(Retry):
+        await jobs.check_number_applications({"job_try": 1})
+    assert seen == [breaks, after]
+    with pytest.raises(RuntimeError):
+        await jobs.check_number_applications({"job_try": 3})
+
+
 # --- buying ------------------------------------------------------------------------------------
 
 
@@ -852,6 +883,75 @@ async def test_a_number_not_switched_on_is_never_recorded_even_when_it_cannot_be
             await _buy(tenant_id, wanted, key=key)
     assert raised == [("number_rented_not_usable", "False")]
     assert await _numbers(tenant_id) == []
+
+
+async def test_a_word_plivo_does_not_explain_keeps_the_number_and_tells_an_operator(
+    phones: Phones, store: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its documents name `Success` and `pending` only (phone-numbers.md, read 20 Dec 2026). A
+    number given back is gone for good, so one it may have meant as working is not."""
+    from apps.api.engine import carriers
+
+    raised: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        carriers, "alert", lambda _s, code, **kw: raised.append((code, kw["detail"]))
+    )
+    await attested_price()
+    tenant_id = await _ready(phones, store)
+    wanted = phones.on_sale("MUMBAI")
+    phones.next_buys = ["odd"]
+    assert (await _buy(tenant_id, wanted)).e164 == f"+{wanted}"
+    assert wanted in phones.numbers and len(await _numbers(tenant_id)) == 1
+    [(code, detail)] = raised
+    assert code == "number_standing_unknown" and "activated" in detail
+
+
+async def test_a_lost_purchase_is_finished_from_a_new_window_and_never_bought_twice(
+    phones: Phones, store: dict[str, bytes]
+) -> None:
+    """The window was closed, so the next press has a key of its own; the number is in no search
+    by then. The screen offers it, and the press finishes the purchase that was asked for."""
+    price = await attested_price()
+    tenant_id = await _ready(phones, store)
+    wanted, new_window = phones.on_sale("BENGALURU"), _key()
+    before = await balance_of(tenant_id)
+    phones.next_buys = ["lost"]
+    with pytest.raises(ProblemError):
+        await _buy(tenant_id, wanted)
+    async with tenant_session(tenant_id) as session:
+        assert await unfinished_purchase(session, tenant_id=tenant_id) == wanted
+
+    finished = await _buy(tenant_id, wanted, key=new_window)
+    assert (finished.e164, finished.first_period) == (f"+{wanted}", "charged")
+    assert (await _buy(tenant_id, wanted, key=new_window)).replayed
+    assert len(phones.bought) == 1 and len(await _numbers(tenant_id)) == 1
+    assert await balance_of(tenant_id) == before - price
+    async with tenant_session(tenant_id) as session:
+        assert await unfinished_purchase(session, tenant_id=tenant_id) is None
+
+
+async def test_a_lost_purchase_is_not_finished_at_a_price_the_client_was_not_shown(
+    phones: Phones, store: dict[str, bytes]
+) -> None:
+    price = await attested_price()
+    tenant_id = await _ready(phones, store)
+    wanted = phones.on_sale("BENGALURU")
+    phones.next_buys = ["lost"]
+    with pytest.raises(ProblemError):
+        await _buy(tenant_id, wanted)
+    with pytest.raises(ProblemError) as changed:
+        await purchase_engine_number(
+            tenant_id=tenant_id,
+            number=wanted,
+            agent_id=None,
+            direction="both",
+            idempotency_key=_key(),
+            requested_by="client",
+            quoted_inr_per_month=price - 1,
+        )
+    assert changed.value.code == "number_price_changed"
+    assert await _numbers(tenant_id) == []
+    assert (await _buy(tenant_id, wanted)).e164 == f"+{wanted}"
 
 
 async def test_a_number_is_found_where_it_was_picked_when_a_whole_number_is_no_pattern(

@@ -35,7 +35,12 @@ from apps.api.engine.plivo_reads import (
     list_recordings,
     lookup,
 )
-from apps.api.engine.plivo_units import CURRENCY_WORDS, likely_currency, plivo_inr_per_usd
+from apps.api.engine.plivo_units import (
+    CURRENCY_WORDS,
+    before_plivo_tax,
+    likely_currency,
+    plivo_inr_per_usd,
+)
 from apps.api.ops.carrier_list_price import ListPriceReading, keep
 
 log = get_logger(__name__)
@@ -125,11 +130,12 @@ def _drifted(listed: Decimal | None, attested: Decimal | None, pct: int) -> bool
 
 
 async def _attested(session: AsyncSession, at: datetime) -> tuple[Decimal | None, Decimal | None]:
+    """The line minute and the number rent as Plivo would state them, its tax taken off."""
     minute = (await attested_minute_prices(session, engine=_OWN_LOOP, at=at)).get(CARRIER_RATE_KEY)
     rent = await attested_cost(session, subject="carrier_number_month", at=at)
     return (
-        None if minute is None else minute.inr_per_min,
-        None if rent is None else rent.value,
+        None if minute is None else before_plivo_tax(minute.inr_per_min),
+        None if rent is None else before_plivo_tax(rent.value),
     )
 
 
@@ -172,8 +178,9 @@ async def check_carrier_prices(ctx: dict[str, Any]) -> str:
         )
         return "not_compared"
     pct, rate = get_settings().plivo_price_drift_pct, plivo_inr_per_usd()
+    before_tax = " before tax" if get_settings().plivo_tax_pct else ""
     moved = [
-        f"{name} ₹{rupees} against ₹{attested} attested"
+        f"{name} ₹{rupees} against ₹{attested} attested{before_tax}"
         for name, figure, attested in compared
         if _drifted(rupees := None if figure is None else figure.in_rupees(rate), attested, pct)
     ]

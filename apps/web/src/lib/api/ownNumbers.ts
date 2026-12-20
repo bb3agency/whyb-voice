@@ -155,6 +155,8 @@ export function usePurchaseOwnNumber(session: Session) {
         }),
       );
     },
+    // A purchase with no clear answer is offered again by the status (`unconfirmed_number`).
+    onError: () => void client.invalidateQueries({ queryKey: ownNumberKeys.status(session.orgSlug) }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["own-numbers", session.orgSlug] });
       void client.invalidateQueries({ queryKey: ["campaign-numbers", session.orgSlug] });

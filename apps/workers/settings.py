@@ -411,10 +411,13 @@ from apps.workers.rate_card_notice import (
 )
 from apps.workers.razorpay_jobs import (
     AUTO_RECHARGE_MINUTES,
+    OPEN_REFUNDS_HOUR_IST,
+    OPEN_REFUNDS_MINUTE,
     RECONCILE_HOUR_IST,
     RECONCILE_MINUTE,
     reconcile_razorpay,
     send_payment_notice,
+    settle_waiting_refunds,
     sweep_auto_recharge,
 )
 from apps.workers.recording_watch import (
@@ -2255,6 +2258,17 @@ CRON_JOBS = [
         walk=bounded("three Razorpay listings, then one session per unmatched payment"),
         hour={RECONCILE_HOUR_IST},
         minute={RECONCILE_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # The refunds that listing no longer holds: every one still open, read by its payment.
+    _cron(
+        traced_job(settle_waiting_refunds),
+        walk=fleet_wide(
+            "one tenant_session per organization, then one Razorpay read per payment with a "
+            "refund still open"
+        ),
+        hour={OPEN_REFUNDS_HOUR_IST},
+        minute={OPEN_REFUNDS_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     # UNBILLABLE DEBT, SWEPT HOURLY. A leg refused for want of an attested price is

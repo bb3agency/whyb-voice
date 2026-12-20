@@ -125,7 +125,8 @@ def _of_application(application: Application | None, *, newest: KycDocumentRow) 
         return "unanswered"
     if application.status not in ("rejected", "expired"):
         return "already_filed"
-    # Lapsed with no id of the phone company's: it never arrived there (`check_papers`).
+    # Lapsed with no id of the phone company's: it never arrived there (`check_papers`), or we
+    # withdrew it when the account closed (`papers_withdrawal`).
     never_arrived = application.status == "expired" and application.ref is None
     return "send" if never_arrived or newest.created_at > application.sent_at else "same_papers"
 

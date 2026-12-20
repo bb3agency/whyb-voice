@@ -250,10 +250,19 @@ async def check_number_applications(ctx: dict[str, Any]) -> str:
         ]
     tally = _Tally()
     async for tenant_id in resumed_walk("number_applications", tenants, WalkBudget()):
-        async with tenant_session(tenant_id) as session:
-            due = (await session.execute(text(_DUE_SQL), {"tid": tenant_id})).all()
-            await owe_missed_papers(session, tenant_id=tenant_id)
-        await _read_each(tenant_id, due, tally)
+        try:
+            async with tenant_session(tenant_id) as session:
+                due = (await session.execute(text(_DUE_SQL), {"tid": tenant_id})).all()
+                await owe_missed_papers(session, tenant_id=tenant_id)
+            await _read_each(tenant_id, due, tally)
+        except Exception as exc:
+            # Raised, it would end the walk at this client and leave every one after it unread.
+            tally.failed += 1
+            tally.broken += 1
+            log.error(
+                "number_application_client_failed",
+                extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
+            )
     return _summed(ctx, tally)
 
 
@@ -337,6 +346,8 @@ class _Tally:
     read: int = 0
     moved: int = 0
     failed: int = 0
+    #: Of `failed`, the clients whose reading raised: a fault of ours, not a company not answering.
+    broken: int = 0
 
 
 async def _read_each(tenant_id: UUID, due: Sequence[Any], tally: _Tally) -> None:
@@ -390,6 +401,9 @@ def _summed(ctx: dict[str, Any], tally: _Tally) -> str:
     log.info("number_applications_checked", extra=summary)
     if tally.failed and job_try(ctx) < WORKER_MAX_TRIES:
         raise Retry(defer=ladder_delay_s(_RETRY_S, job_try(ctx)))
+    if tally.broken:
+        # Fails the job, which is what tells an operator (`workers/job_failure`).
+        raise RuntimeError(f"{tally.broken} client(s)' number papers could not be read")
     return json.dumps(summary)
 
 

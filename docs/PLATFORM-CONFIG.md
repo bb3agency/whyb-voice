@@ -363,7 +363,9 @@ is counted in, without which the daily price check shows Plivo's figures and com
 it alarms. `plivo_balance_currency`, `plivo_charge_currency` and `plivo_rent_currency` (all unset) are
 what Plivo counts our balance, a call's charge and a number's rent in, and `plivo_inr_per_usd` (unset, above 1 to 1,000) the rupees Plivo itself
 counts for a dollar; all live, each confirmed by an operator with its source as the reason. Unset, the
-figure is shown as stated and never alarmed on or compared (D-1138).
+figure is shown as stated and never alarmed on or compared (D-1138). `plivo_tax_pct` (0, 0 to 100) is the
+tax Plivo adds on its bill and leaves out of its prices: the attested line minute and number rent are our cost
+with it in, and the two daily checks take it off before comparing. It never reaches a client.
 `in_call_knowledge_passages` (4, 1 to 10) and `in_call_knowledge_chars` (2,400, 500 to 8,000) bound
 what one search of a business's knowledge gives an agent during a call, on every engine that
 searches through us. `bolna_backup_stt_model` (`gemini-3.5-transcribe-live`) and

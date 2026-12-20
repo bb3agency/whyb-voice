@@ -590,6 +590,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "₹1,000 against 12.5 is 80. It is Plivo's own rate and not the market's, and our costs "
         "and prices never use it.",
     ),
+    "plivo_tax_pct": _m(
+        "voice-engine",
+        "carrier",
+        "Tax Plivo adds to its prices",
+        "Set it when the line price and number rent you recorded hold this tax.",
+        _OWN_LOOP,
+        details="Plivo's prices leave its tax out and its bill adds it. The daily checks take it "
+        "off your recorded figures before comparing them with Plivo's. It is our cost: no client "
+        "is charged or shown it. 0 means your recorded figures hold no tax.",
+    ),
     "plivo_price_drift_pct": _m(
         "voice-engine",
         "carrier",
@@ -3163,6 +3173,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "plivo_rent_currency": _RUPEES_OR_DOLLARS,
     "plivo_charge_currency": _RUPEES_OR_DOLLARS,
     "plivo_inr_per_usd": ControlHint(unit="rupees per dollar"),
+    "plivo_tax_pct": ControlHint(unit="percent", help="0 to 100."),
     "plivo_balance_warning": ControlHint(unit="rupees"),
     "plivo_balance_critical": ControlHint(unit="rupees"),
     "carrier_charge_tolerance_pct": ControlHint(unit="percent"),

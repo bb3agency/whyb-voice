@@ -258,7 +258,15 @@ async def _ledger(tenant: UUID, handle: str) -> tuple[dict[str, tuple[Decimal, A
 
 @pytest.mark.parametrize(
     ("reason", "spoke", "charged_s"),
-    [("provider_failed", False, 0), ("provider_failed", True, 42), ("silence", False, 42)],
+    [
+        ("provider_failed", False, 0),
+        ("provider_failed", True, 42),
+        # Our server stopped, or Pipecat Cloud ended the session.
+        ("shut_down", False, 0),
+        ("shut_down", True, 42),
+        ("silence", False, 42),
+        ("caller_hung_up", False, 42),
+    ],
 )
 async def test_only_a_fault_before_the_agent_spoke_is_not_charged(
     clean_prices: None,
@@ -280,7 +288,8 @@ async def test_only_a_fault_before_the_agent_spoke_is_not_charged(
     minutes, paid, meta = usage["platform_min"]
     assert minutes > 0 and paid > 0, "what it cost us is recorded whoever pays"
     assert meta.get("unserved", False) is (charged_s == 0)
-    assert call.ending["how"] == reason and call.ended_before_agent is False
+    assert call.ending["how"] == reason
+    assert call.ended_before_agent is (reason == "caller_hung_up")
 
 
 async def test_a_person_who_left_before_the_agent_spoke_is_marked_so(

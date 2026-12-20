@@ -8,6 +8,7 @@ import json
 import re
 import uuid
 from collections.abc import Iterator
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
@@ -561,6 +562,30 @@ async def test_a_closed_clients_papers_go_once_its_last_number_is_released(
     # Withdrawn once: the next pass finds nothing to do.
     assert await papers_withdrawal.withdraw_closed_account_papers(tenant) == "nothing"
     assert len(plivo.deleted()) == 1
+
+
+async def test_an_account_opened_again_after_its_papers_were_withdrawn_has_them_filed_again(
+    plivo: PlivoAccount,
+) -> None:
+    """What we withdrew is not what the phone company turned down: the same certificates go."""
+    from types import SimpleNamespace
+    from typing import cast
+
+    from apps.api.campaigns.new_numbers import read_application
+    from apps.api.campaigns.papers_by_itself import _of_application
+    from apps.api.compliance.kyc_documents import KycDocumentRow
+
+    tenant, _agent = await _client()
+    ref = str(uuid.uuid4())
+    plivo.papers.add(ref)
+    await _papers(tenant, ref)
+    await _close(tenant)
+    assert await papers_withdrawal.withdraw_closed_account_papers(tenant) == "withdrawn"
+    async with tenant_session(tenant) as session:
+        withdrawn = await read_application(session, tenant_id=tenant, account="plivo")
+    assert withdrawn is not None
+    older = cast(KycDocumentRow, SimpleNamespace(created_at=withdrawn.sent_at - timedelta(days=30)))
+    assert _of_application(withdrawn, newest=older) == "send"
 
 
 async def test_papers_plivo_no_longer_holds_count_as_withdrawn(plivo: PlivoAccount) -> None:

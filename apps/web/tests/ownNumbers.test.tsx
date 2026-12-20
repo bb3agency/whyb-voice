@@ -999,3 +999,36 @@ describe("calling numbers confirmed where the number is got (D-1116)", () => {
     });
   });
 });
+
+describe("a purchase nobody confirmed", () => {
+  it("is offered again after the window was closed, and finishing it buys that number", async () => {
+    const { calls } = await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status({ unconfirmed_number: "+918012345675" }), {
+        [`POST ${OWN_NUMBERS_PATHS.purchase}`]: {
+          number_id: NUMBER_ID,
+          e164: "+918012345675",
+          inr_per_month: "499.00",
+          attachment: "not_applicable",
+          replayed: false,
+          first_period: "charged",
+        },
+      }),
+    );
+    expect(await screen.findByText("+91 80123 45675 is not confirmed yet")).toBeTruthy();
+    expect(screen.getByText("Finish it here. You get one number and pay once.")).toBeTruthy();
+    fireEvent.click(await enabledButton("Finish buying it"));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Buy this number" }));
+    await waitFor(() => expect(bodies(calls, OWN_NUMBERS_PATHS.purchase)).toHaveLength(1));
+    expect(bodies(calls, OWN_NUMBERS_PATHS.purchase)[0]).toMatchObject({
+      number: "918012345675",
+      inr_per_month: "499.00",
+    });
+  });
+
+  it("says nothing when every purchase was confirmed", async () => {
+    await renderClientPage(<PhoneNumberPage />, routes(status({ unconfirmed_number: null })));
+    await screen.findByLabelText("City");
+    expect(screen.queryByText(/not confirmed yet/)).toBeNull();
+  });
+});

@@ -913,6 +913,20 @@ async def test_free_calls_compare_equal_and_charges_on_nothing_of_ours_do_not(
     assert raised == ["carrier_charge_variance"]
 
 
+async def test_the_tax_in_our_line_price_is_taken_off_before_plivos_charges_are_compared(
+    day: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, confirm: Callable[..., None]
+) -> None:
+    """Our cost of a minute holds the tax Plivo bills; the charge it states per call does not."""
+    _prices(monkeypatch, lambda at: _Price(Decimal("0.4437"), LONG_AGO))
+    await day("0.376", 60)
+    confirm(charge="INR", rate=None)
+    with alert_scope() as raised:
+        assert await carrier_charges.check_carrier_charges({}) == "apart:15.26"
+    assert raised == ["carrier_charge_variance"]
+    monkeypatch.setattr(get_settings(), "plivo_tax_pct", Decimal(18))
+    assert await carrier_charges.check_carrier_charges({}) == "within:0.00"
+
+
 async def test_dollar_charges_are_compared_in_rupees_at_plivos_own_rate(
     day: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, confirm: Callable[..., None]
 ) -> None:

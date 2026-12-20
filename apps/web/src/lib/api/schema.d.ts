@@ -36171,6 +36171,8 @@ export interface components {
             step: ("add_credit" | "verify_business" | "business_details" | "price" | "ready") | null;
             /** Trial */
             trial: ("running" | "ended") | null;
+            /** Unconfirmed Number */
+            unconfirmed_number?: string | null;
         };
         /** OwnVoiceKeyOut */
         OwnVoiceKeyOut: {

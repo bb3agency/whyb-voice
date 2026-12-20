@@ -553,6 +553,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A payment dispute needs evidence",
         "One client's dispute will be lost if no evidence is sent in time.",
     ),
+    "razorpay_refund_unsettled": _s(
+        "A refund has not arrived and its credit is still held",
+        "One client can neither spend the amount nor has it back in their bank.",
+    ),
     "razorpay_reconciliation_unexplained": _s(
         "The payment provider holds payments our ledger cannot explain",
         "Client wallets may be missing money, or hold money that does not match.",

@@ -67,6 +67,29 @@ def test_only_a_fault_that_ended_the_conversation_is_ours(
     assert ending is not None and ending.cut_short is cut
 
 
+@pytest.mark.parametrize(
+    ("cause", "said", "spoke", "line_lost", "free"),
+    [
+        ("shut_down", "shut_down", False, False, True),
+        ("shut_down", "shut_down", True, False, False),
+        # The loop calls a broken line a hang-up; the phone company still had the person.
+        ("caller_hung_up", "caller_hung_up", False, True, True),
+        ("caller_hung_up", "caller_hung_up", True, True, False),
+        # A person who hung up is nobody's fault.
+        ("caller_hung_up", "caller_hung_up", False, False, False),
+        ("report_lost", "caller_hung_up", False, False, True),
+        # Nothing was heard from the loop, so nobody can say whether the agent spoke.
+        ("report_lost", None, None, False, False),
+    ],
+)
+def test_a_call_any_fault_of_ours_ended_before_the_agent_spoke_is_free(
+    cause: str, said: Any, spoke: bool | None, line_lost: bool, free: bool
+) -> None:
+    told = _told(end_reason=said, agent_spoke=spoke) if said else None
+    ending = call_ending(cause, told, reported=False, line_lost=line_lost)
+    assert ending is not None and ending.unserved is free
+
+
 def test_a_fault_the_conversation_went_on_through_is_not_one() -> None:
     """A provider failed, the stand-in spoke, and the call ended as calls do."""
     told = _told(end_reason="agent_finished", failed_provider="speaking", stand_in_why="busy")

@@ -25,6 +25,9 @@ PlivoFigure = Literal["balance", "charge", "price_list", "rent"]
 #: A stream's `billed_amount`, which Plivo documents in dollars.
 DOCUMENTED: Final[Currency] = "USD"
 
+#: As fine as a minute's price is kept.
+_TAX_FREE_Q: Final = Decimal("0.0001")
+
 CURRENCY_WORDS: Final[dict[Currency, str]] = {"INR": "rupees", "USD": "dollars"}
 
 
@@ -43,6 +46,13 @@ def plivo_inr_per_usd() -> Decimal | None:
     return get_settings().plivo_inr_per_usd
 
 
+def before_plivo_tax(inr: Decimal) -> Decimal:
+    """An attested cost as Plivo itself would state it: its prices and charges leave out the tax it
+    adds to the bill (`Settings.plivo_tax_pct`), which our cost holds."""
+    tax = get_settings().plivo_tax_pct
+    return inr if tax == 0 else (inr * 100 / (100 + tax)).quantize(_TAX_FREE_Q)
+
+
 def likely_currency(figure: Decimal, expected_inr: Decimal) -> Currency | None:
     """`looks_like` at Plivo's own rate, or at ours until somebody has recorded Plivo's."""
     return looks_like(figure, expected_inr, plivo_inr_per_usd() or usd_inr_rate_now().rate)
@@ -52,6 +62,7 @@ __all__ = [
     "CURRENCY_WORDS",
     "DOCUMENTED",
     "PlivoFigure",
+    "before_plivo_tax",
     "confirmed_currency",
     "likely_currency",
     "plivo_inr_per_usd",

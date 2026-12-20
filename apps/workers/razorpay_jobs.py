@@ -7,6 +7,8 @@
   database fact (`ux_auto_recharge_charges_one_pending`), so two overlapping sweeps cannot
   double-charge.
 - `reconcile_razorpay` (daily): `billing/reconciliation.reconcile`.
+- `settle_waiting_refunds` (daily): every refund still open, whatever its age, read at Razorpay
+  (`billing/reconciliation.settle_open_refunds`); one that stays open too long is alarmed.
 - `send_payment_notice` (outbox job `auto_recharge.PAYMENT_NOTICE_JOB`): the client email
   for a recharge started, captured or failed, a mandate confirmed or ended, and
   auto-recharge switched off, and a dispute decided (to the owners too). The words are the
@@ -40,17 +42,18 @@ from apps.api.billing.auto_recharge import (
 from apps.api.billing.display import display_inr
 from apps.api.billing.dispute_hold import dispute_hold_active
 from apps.api.billing.payments import payment_capability
-from apps.api.billing.reconciliation import reconcile
+from apps.api.billing.reconciliation import reconcile, settle_open_refunds
 from apps.api.billing.service import get_balance, to_paise
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import job_try
+from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, account_reason, billing_reason, product_email
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
 
@@ -61,7 +64,14 @@ AUTO_RECHARGE_MINUTES: Final = frozenset({2, 7, 12, 17, 22, 27, 32, 37, 42, 47, 
 RECONCILE_HOUR_IST: Final = 7
 RECONCILE_MINUTE: Final = 25
 
+#: The open refunds' slot, once the reconciliation has read the last days' listing.
+OPEN_REFUNDS_HOUR_IST: Final = 9
+OPEN_REFUNDS_MINUTE: Final = 27
+
 _RETRY_S: Final = (60.0, 300.0, 900.0)
+
+#: Closed accounts too: a refund asked for before the closure still has to settle.
+_EVERY_CLIENT_SQL: Final = "SELECT id FROM organizations WHERE deleted_at IS NULL ORDER BY id"
 
 
 async def sweep_auto_recharge(ctx: dict[str, Any]) -> dict[str, int]:
@@ -162,6 +172,39 @@ async def reconcile_razorpay(
         "disputes_late": len(report.disputes_recorded_late),
         "unexplained": len(report.unexplained),
     }
+
+
+async def settle_waiting_refunds(ctx: dict[str, Any]) -> dict[str, int]:
+    """Daily. Each client with a refund still open, read at Razorpay whenever it was asked for.
+    A client that fails does not stop the others."""
+    if not payment_capability().creates_orders:
+        return {"skipped": 1}
+    async with admin_session() as directory:
+        tenants = [
+            UUID(str(t)) for t in (await directory.execute(text(_EVERY_CLIENT_SQL))).scalars()
+        ]
+    probed = waiting = failed = 0
+    async for tenant_id in resumed_walk("razorpay_open_refunds", tenants, WalkBudget()):
+        probed += 1
+        try:
+            waiting += await settle_open_refunds(tenant_id) is not None
+        except Exception as exc:
+            failed += 1
+            log.warning(
+                "razorpay_open_refunds_unread",
+                extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
+            )
+    unreached = len(tenants) - probed
+    if failed or unreached:
+        if job_try(ctx) < WORKER_MAX_TRIES:
+            raise Retry(defer=ladder_delay_s(_RETRY_S, job_try(ctx)))
+        alert(
+            "WORKER_DELIVERY",
+            "razorpay_reconciliation_failed",
+            detail=f"Refunds still open could not be read for {failed} client(s), and "
+            f"{unreached} were not reached. They are read again tomorrow.",
+        )
+    return {"waiting": waiting, "failed": failed, "unreached": unreached}
 
 
 #: The notices about automatic top-ups, which go to the billing address alone.
@@ -398,11 +441,14 @@ async def _send_dispute_notice(
 
 __all__ = [
     "AUTO_RECHARGE_MINUTES",
+    "OPEN_REFUNDS_HOUR_IST",
+    "OPEN_REFUNDS_MINUTE",
     "RECONCILE_HOUR_IST",
     "RECONCILE_MINUTE",
     "compose",
     "compose_dispute",
     "reconcile_razorpay",
     "send_payment_notice",
+    "settle_waiting_refunds",
     "sweep_auto_recharge",
 ]

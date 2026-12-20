@@ -358,7 +358,13 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
         </ol>
 
         <RestrictionNote reason={write.reason} />
-        {ready && <BuyOwnNumber canBuy={write.allowed} />}
+        {ready && (
+          <BuyOwnNumber
+            canBuy={write.allowed}
+            unconfirmed={status.unconfirmed_number ?? null}
+            inrPerMonth={status.inr_per_month}
+          />
+        )}
       </div>
     </Section>
   );
@@ -367,7 +373,16 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
 const NO_AGENT = "";
 
 /** City, then the numbers on offer, then a confirmation that names the price. */
-function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
+function BuyOwnNumber({
+  canBuy,
+  unconfirmed,
+  inrPerMonth,
+}: {
+  canBuy: boolean;
+  /** A number asked for and never confirmed: it may be ours already, so no search lists it. */
+  unconfirmed: string | null;
+  inrPerMonth: string | null;
+}) {
   const { session, href } = useClientRealm();
   const cities = useOwnNumberCities(session, true);
   const agents = useAgents(session);
@@ -432,6 +447,28 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
             boughtDeclaring && <p className="mt-1">Not confirmed as a calling number. Confirm it below.</p>
           )}
           {boughtTakesCalls && <BoughtNumberLine lineId={bought.inbound_line_id ?? null} />}
+        </NoticeBox>
+      )}
+
+      {unconfirmed !== null && chosen === null && (
+        <NoticeBox tone="warn" title={`${formatPhone(unconfirmed)} is not confirmed yet`}>
+          <p className="mt-1">You pressed Buy and we got no clear answer. Nothing was charged.</p>
+          <p className="mt-1">Finish it here. You get one number and pay once.</p>
+          <button
+            type="button"
+            className={`mt-2 ${SECONDARY_BUTTON_SM}`}
+            disabled={!canBuy}
+            onClick={() =>
+              open({
+                number: unconfirmed.replace(/^\+/, ""),
+                e164: unconfirmed,
+                city: null,
+                inr_per_month: inrPerMonth,
+              })
+            }
+          >
+            Finish buying it
+          </button>
         </NoticeBox>
       )}
 

@@ -604,14 +604,14 @@ async def line_of_number(line: Carrier, ours: str | None, *, strict: bool = Fals
         return line
 
 
-def _not_usable_yet(answered: Mapping[str, Any]) -> bool:
-    """Does Plivo's answer to a purchase say the number is anything but `Success`? An answer
-    naming no status is the documented 201, which is success."""
-    return any(
-        str(row.get("status") or "success").lower() != "success"
+def _bought_standings(answered: Mapping[str, Any]) -> set[str]:
+    """What Plivo's answer to a purchase says of the number, in lower case. An answer naming no
+    status is the documented 201, which is success."""
+    return {
+        str(row.get("status") or "success").strip().lower()
         for row in answered.get("numbers") or ()
         if isinstance(row, dict)
-    )
+    }
 
 
 class PlivoCarrier:
@@ -931,9 +931,10 @@ class PlivoCarrier:
         number for that subaccount" (`https://www.plivo.com/docs/numbers/phone-numbers.md`, Buy,
         read 11 Dec 2026), with the main credentials this request is always made with.
 
-        Only a number the answer calls `Success` is ours to use. The same page: one that still
-        needs documents is `pending`, and neither answers nor calls, so it is given back and
-        refused rather than recorded as a working number."""
+        The same page (read 20 Dec 2026) names two standings: `Success`, and `pending` for one that
+        still needs documents and neither answers nor calls, which is given back and refused rather
+        than recorded as a working number. Any other word keeps the number and tells an operator:
+        giving a number back cannot be undone, and the word may be a good one."""
         assert spec.e164 is not None
         if spec.country == "IN" and spec.application_ref is None:
             raise application_not_accepted()
@@ -953,9 +954,21 @@ class PlivoCarrier:
                 **({"subaccount": spec.account_ref} if spec.account_ref else {}),
             },
         )
-        if _not_usable_yet(answered):
+        standings = _bought_standings(answered)
+        if "pending" in standings:
             await self._give_back_unusable(spec.e164, number)
             raise number_not_active()
+        if unknown := standings - {"success"}:
+            alert(
+                "CORE_LOGIC",
+                "number_standing_unknown",
+                detail=(
+                    "Plivo rented a number and described it with a word its documents do not "
+                    f"explain ({', '.join(sorted(unknown))[:80]}). The number was kept and given "
+                    "to the client. Call it once, and check it in Plivo's console (runbook: "
+                    "carriers, Plivo)."
+                ),
+            )
         return ProvisionedNumber(
             e164=spec.e164,
             provider="plivo",

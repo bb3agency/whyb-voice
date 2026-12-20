@@ -67,6 +67,7 @@ from apps.api.engine.carriers import CarrierCharge, CarrierEvent, read_plivo_cha
 from apps.api.engine.plivo_units import (
     CURRENCY_WORDS,
     DOCUMENTED,
+    before_plivo_tax,
     confirmed_currency,
     likely_currency,
     plivo_inr_per_usd,
@@ -241,7 +242,7 @@ class DayCompared:
     #: The calls' charges and their streams', each summed as Plivo stated it.
     calls: VendorAmount
     streams: VendorAmount
-    #: The same calls at our attested line price, in rupees.
+    #: The same calls at our attested line price, in rupees, without the tax Plivo bills apart.
     ours: Decimal
     compared: int
     unpriced: int
@@ -275,7 +276,7 @@ async def compare_day(day: date) -> DayCompared | None:
                 unpriced += 1
                 continue
             minutes = billed_minutes(Decimal(entry.seconds), pulse_s=PULSE_SECONDS[_ENGINE])
-            ours += minutes * price.inr_per_min
+            ours += minutes * before_plivo_tax(price.inr_per_min)
             calls += entry.call
             streams += entry.streams
             compared += 1

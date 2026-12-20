@@ -5502,8 +5502,8 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             turned_away = bool(inbound) and await _agent_was_stopped(
                 session, tenant_id=tenant_id, call_id=call_id, at=call_started_at
             )
-        # A call a provider or our own code ended before the agent spoke is ours to pay for
-        # (D-1144). What it cost us is recorded below like any other.
+        # A call a fault of ours ended before the agent spoke is ours to pay for, whichever fault it
+        # was (D-1144, `CallEnding.unserved`). What it cost us is recorded below like any other.
         unserved = snapshot.ending is not None and snapshot.ending.unserved
         client_s = Decimal(0) if turned_away or unserved else duration_s
         turns, agent_chars = await _agent_transcript(session, tenant_id=tenant_id, call_id=call_id)
