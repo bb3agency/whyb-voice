@@ -279,7 +279,7 @@ Record the date in OPERATIONS §2 W-4.
 
 | What you see | What it means | What to do |
 |---|---|---|
-| `whatsapp_account_restricted` | Meta removed our app, restricted the account, or rejected the client's business verification. | The client fixes it in Meta Business Suite; if our app was removed, they reconnect. |
+| `whatsapp_account_restricted` | Meta removed our app, restricted or banned the account, warned about a violation, or rejected the client's business verification. | The client fixes it in Meta Business Suite; if our app was removed, they reconnect. A warning stops nothing. A restriction ends by itself within the hour after Meta's own end, or once Meta shows the number clear. |
 | `whatsapp_message_not_delivered` | Meta reported a message from the client's number failed, with Meta's error code. | Look the code up in Meta's error-code list. If the client never added a payment method (step 8.4), that is the first thing to check: Meta requires one before a client is "fully onboarded". |
 | `whatsapp_template_not_usable` | Meta rejected or paused a template. | Reword and resubmit from the client's WhatsApp screen. |
 | `whatsapp_onboarding_limit_near` | 80% of this week's new connections used. | Finish step 5, then raise the limit. |

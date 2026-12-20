@@ -690,7 +690,16 @@ async def complete_oauth(
                 f"Remove WHYB Voice from your {label} account's connected apps, then connect again."
             ),
         )
-    non_secret: dict[str, Any] = {"scope": oauth.granted_scopes(body)}
+    granted = oauth.granted_scopes(body)
+    if oauth.missing_google_scopes(kind, granted):
+        raise ProblemError(
+            kind="business_rule",
+            code="google_permission_missing",
+            title=f"{label} needs every box ticked",
+            detail="One permission was left unticked on Google's page, so it was not connected.",
+            remediation=f"Connect {label} again and tick every box Google shows.",
+        )
+    non_secret: dict[str, Any] = {"scope": granted}
     if kind == "zoho_crm":
         domain = zoho_api_domain(body.get("api_domain"))
         if domain is None:

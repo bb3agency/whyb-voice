@@ -52,6 +52,8 @@ _TRANSIENT_PREFIXES: Final = (
     "http_5",
     # Another save of the same call's sheet row was still running.
     "sheet_busy",
+    # Another save of the same caller was still running.
+    "crm_busy",
     "timeout",
     "unreachable",
     "ReadTimeout",

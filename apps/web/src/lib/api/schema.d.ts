@@ -20644,7 +20644,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_cut_short" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due" | "save_number_stopped" | "save_number_charged";
+            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_cut_short" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due" | "save_number_stopped" | "save_number_charged" | "whatsapp_stopped";
             /**
              * Occurred At
              * Format: date-time
@@ -22901,7 +22901,7 @@ export interface components {
             /** Enabled */
             enabled: boolean;
             /** English */
-            english: ("ready" | "payment" | "waiting" | "unsent" | "refused" | "removed" | "account_problem" | "reconnect" | "provider_setup" | "not_connected") | null;
+            english: ("ready" | "payment" | "waiting" | "unsent" | "refused" | "paused" | "removed" | "account_problem" | "reconnect" | "provider_setup" | "not_connected") | null;
             /** Keys */
             keys: components["schemas"]["CallerMessageKeyOut"][];
             /** Languages */
@@ -22919,7 +22919,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "ready" | "payment" | "waiting" | "unsent" | "refused" | "removed" | "account_problem" | "reconnect" | "provider_setup" | "not_connected";
+            state: "ready" | "payment" | "waiting" | "unsent" | "refused" | "paused" | "removed" | "account_problem" | "reconnect" | "provider_setup" | "not_connected";
             /** Suggested Name */
             suggested_name: string;
             /** Words */

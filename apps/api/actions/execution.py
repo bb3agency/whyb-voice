@@ -476,6 +476,9 @@ CALENDAR_LEASE_S: Final = 15
 CALENDAR_LEASE_WAIT_S: Final = 2.0
 #: How long a sheet save holds the call's row: one save is at most four requests.
 SHEET_LEASE_S: Final = 60
+#: How long a CRM save holds its caller: up to six requests (a remembered record tried first, then
+#: a search, a write and a note), each ended by `SEND_DEADLINE_S`.
+CRM_LEASE_S: Final = 90
 _LEASE_POLL_S: Final = 0.2
 
 
@@ -754,6 +757,8 @@ async def _send_template(
 ) -> ExecutionResult:
     """The one WhatsApp send: the dispatch gate and the caller's messaging consent, then the
     provider's template request. Used by WhatsApp actions and by payment links."""
+    from apps.api.whatsapp import graph
+
     gate = await _messaging_gate(
         session, tool=tool, recipient=recipient, test_recipient=test_recipient, spoken=spoken
     )
@@ -798,6 +803,10 @@ async def _send_template(
         return ExecutionResult(ok=True, payload={"status": "sent"}, status="delivered")
     if provider == "meta_cloud" and credential_id is not None:
         await _note_refused_by_meta(session, credential_id=credential_id, response=response)
+    body = _json(response) if provider == "meta_cloud" else None
+    if graph.token_refused(response.status_code, body):
+        # The key itself: the same outcome as any lapsed account, which Needs attention reads.
+        return _refused("auth_failed", status_code=response.status_code)
     return ExecutionResult(
         ok=False,
         payload={"error": "send_failed", "status_code": response.status_code},
@@ -1776,9 +1785,17 @@ async def _run_crm(
     }
     note = await _call_note(session, call)
     phone = call.caller_e164
-    if tool.provider == "zoho":
-        return await _zoho_push(link, module=config.module, phone=phone, fields=fields, note=note)
-    return await _hubspot_push(link, phone=phone, fields=fields, note=note)
+    # One save of a caller at a time: two at once would each find nobody and each make a record.
+    async with _lease(
+        f"crm:{tool.credential_id}:{config.module}:{phone}", ttl_s=CRM_LEASE_S
+    ) as held:
+        if held is False:
+            return _refused("crm_busy")
+        if tool.provider == "zoho":
+            return await _zoho_push(
+                link, module=config.module, phone=phone, fields=fields, note=note
+            )
+        return await _hubspot_push(link, phone=phone, fields=fields, note=note)
 
 
 @dataclass(frozen=True)

@@ -63,7 +63,8 @@ State = Literal[
     "payment",  # Meta refused the last message over payment; the next is still tried
     "waiting",  # Meta is reviewing the message, or it is on its way there
     "unsent",  # Meta never got the message
-    "refused",  # Meta refused or paused the message
+    "refused",  # Meta refused the message
+    "paused",  # Meta holds it back for some hours and lets it go again by itself
     "removed",  # deleted, archived or turned off for good at Meta
     "account_problem",  # the connected number cannot send yet
     "reconnect",  # Meta refuses our key
@@ -100,6 +101,7 @@ _REFUSAL_OF: Final[dict[State, str]] = {
     "waiting": TEMPLATE_WAITING,
     "unsent": TEMPLATE_UNSENT,
     "refused": TEMPLATE_REFUSED,
+    "paused": TEMPLATE_WAITING,
     "removed": TEMPLATE_REMOVED,
     "payment": PAYMENT,
     "account_problem": NOT_READY,
@@ -218,7 +220,9 @@ def _unapproved(statuses: set[str]) -> State:
         return "waiting"
     if "submit_failed" in statuses:
         return "unsent"
-    return "removed" if statuses & {"deleted", "disabled"} else "refused"
+    if statuses & {"deleted", "disabled"}:
+        return "removed"
+    return "paused" if "paused" in statuses and "rejected" not in statuses else "refused"
 
 
 async def _through_meta(

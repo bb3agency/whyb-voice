@@ -6,6 +6,7 @@ Every vendor shape asserted here is the one cited in `actions/crm.py` and `actio
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from datetime import UTC, datetime
@@ -239,6 +240,44 @@ async def test_a_spent_zoho_code_is_refused_not_mistaken_for_no_refresh_token(
     assert caught.value.code == "crm_oauth_failed"
 
 
+@pytest.mark.parametrize("kind", ["google_calendar", "google_sheets"])
+async def test_a_google_permission_left_unticked_is_not_called_connected(
+    kind: oauth.OAuthKind, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for part in ("client_id", "client_secret", "redirect_uri"):
+        monkeypatch.setattr(get_settings(), f"google_oauth_{part}", "https://app.test/cb")
+    needed = {
+        "google_calendar": oauth.GOOGLE_CALENDAR_SCOPES,
+        "google_sheets": oauth.GOOGLE_SHEETS_SCOPES,
+    }[kind]
+    granted = " ".join([*needed[1:], "openid"])
+
+    def _token_endpoint(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, json={"access_token": "at", "refresh_token": "rt", "scope": granted}
+        )
+
+    monkeypatch.setattr(
+        routes,
+        "egress_client",
+        lambda **_kw: httpx.AsyncClient(transport=httpx.MockTransport(_token_endpoint)),
+    )
+    tenant, user = uuid.uuid4(), uuid.uuid4()
+    with pytest.raises(ProblemError) as caught:
+        await routes.complete_oauth(
+            None,  # type: ignore[arg-type]  # refused before anything is written
+            None,  # type: ignore[arg-type]
+            Principal(realm="client", user_id=user, tenant_id=tenant, role="owner"),
+            kind=kind,
+            payload=routes.OAuthCallbackIn(
+                code="c", state=oauth.mint_state(kind, tenant_id=tenant, user_id=user)
+            ),
+        )
+    assert caught.value.code == "google_permission_missing"
+    assert not oauth.missing_google_scopes(kind, " ".join(needed))
+    assert not oauth.missing_google_scopes(kind, ""), "an answer that names none proves nothing"
+
+
 # --- numbers ----------------------------------------------------------------------------
 
 
@@ -258,12 +297,13 @@ def test_an_indian_number_is_searched_in_every_spelling_people_type() -> None:
     assert criteria.startswith("((Phone:in:+919876500011,") and ")or(Mobile:in:" in criteria
 
 
-def test_hubspot_searches_phone_or_mobile_without_the_country_code() -> None:
+def test_hubspot_searches_phone_or_mobile_in_both_forms_of_the_number() -> None:
     body = crm.hubspot_search(token="t", phone_e164=CALLER).json_body
     assert body is not None
     groups = body["filterGroups"]
-    assert [g["filters"][0]["propertyName"] for g in groups] == ["phone", "mobilephone"]  # type: ignore[index]
-    assert {g["filters"][0]["value"] for g in groups} == {"9876500011"}  # type: ignore[index]
+    asked = {(g["filters"][0]["propertyName"], g["filters"][0]["value"]) for g in groups}  # type: ignore[index]
+    assert asked == {(p, v) for p in ("phone", "mobilephone") for v in ("9876500011", CALLER)}
+    assert len(groups) <= 5, "HubSpot's limit"  # type: ignore[arg-type]
     assert body["sorts"] == [{"propertyName": "lastmodifieddate", "direction": "DESCENDING"}]
 
 
@@ -350,6 +390,65 @@ async def test_zoho_push_updates_the_latest_match_and_keeps_its_name(
     assert json.loads(update.content)["data"][0] == {"First_Name": "Ravi"}
     search = seen[1]
     assert "Mobile:in:" in search.url.params["criteria"]
+
+
+async def test_a_contact_we_made_is_found_again_were_hubspot_to_compare_plain_text(
+    public_dns: None, oauth_apps: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """HubSpot does not say how EQ on `phone` compares, so the search has to be right either way."""
+    _connection(monkeypatch, "hubspot")
+
+    async def _forgotten(*_: Any) -> None:
+        return None
+
+    monkeypatch.setattr(execution, "_known_record", _forgotten)
+    made: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/oauth/2026-03/token":
+            return httpx.Response(200, json={"access_token": "at"})
+        body = json.loads(request.content)
+        if path.endswith("/contacts/search"):
+            asked = {f["value"] for g in body["filterGroups"] for f in g["filters"]}
+            hits = [c for c in made if c["properties"]["phone"] in asked]
+            return httpx.Response(200, json={"results": hits})
+        if request.method == "POST":
+            made.append({"id": str(500 + len(made)), "properties": body["properties"]})
+        return httpx.Response(200, json={"id": made[-1]["id"]})
+
+    tool = _push_tool("hubspot", "contacts")
+    for record in ("created", "updated"):
+        saved = await _run(tool, handler, received={"name": "Ravi"})
+        assert saved.payload["record"] == record
+    assert len(made) == 1
+
+
+async def test_two_saves_at_once_make_one_person(
+    public_dns: None, oauth_apps: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _connection(monkeypatch, "hubspot")
+    made: list[str] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/oauth/2026-03/token":
+            return httpx.Response(200, json={"access_token": "at"})
+        await asyncio.sleep(0.05)
+        if request.url.path.endswith("/contacts/search"):
+            return httpx.Response(200, json={"results": []})
+        if request.method == "POST":
+            made.append("c")
+        return httpx.Response(200, json={"id": "501"})
+
+    tool = _push_tool("hubspot", "contacts")
+    both = await asyncio.gather(
+        _run(tool, handler, received={"name": "Ravi"}),
+        _run(tool, handler, received={"name": "Ravi K"}),
+    )
+    assert sorted(r.status for r in both) == ["crm_busy", "crm_saved"]
+    assert client_actions._transient("crm_busy", {}), "the second is tried again"
+    again = await _run(tool, handler, received={"name": "Ravi K"})
+    assert (again.payload["record"], made) == ("updated", ["c"])
 
 
 async def test_hubspot_push_creates_then_updates_and_notes_each_call(

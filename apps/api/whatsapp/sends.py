@@ -25,7 +25,9 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.db.result import rowcount_of
 from apps.api.whatsapp import graph, token_health
+from apps.api.whatsapp.webhooks import ACCOUNT_RESTRICTED, ACCOUNT_WARNING
 
 PAYMENT_ERROR_CODE: Final = 131042
 NOT_REGISTERED_CODES: Final = frozenset({133010, 131045})
@@ -84,12 +86,47 @@ async def record_health(session: AsyncSession, *, account_id: UUID, info: graph.
     await session.execute(
         text(
             "UPDATE whatsapp_accounts SET send_block_code = CAST(:code AS text), "
-            "send_block_at = CASE WHEN CAST(:code AS text) IS NULL THEN NULL ELSE now() END, "
-            "payment_error_at = CASE WHEN CAST(:code AS text) = :pay THEN now() "
+            # Read again every hour while it lasts: the time stays that of the first reading, or
+            # the bell would call the same trouble new each time.
+            "send_block_at = CASE WHEN CAST(:code AS text) IS NULL THEN NULL "
+            "WHEN send_block_code = CAST(:code AS text) THEN send_block_at ELSE now() END, "
+            "payment_error_at = CASE WHEN CAST(:code AS text) = :pay AND "
+            "(send_block_code IS DISTINCT FROM CAST(:code AS text) OR payment_error_at IS NULL "
+            "OR last_charged_at > payment_error_at) THEN now() "
             "ELSE payment_error_at END WHERE id = :id"
         ),
         {"id": account_id, "code": info.block_code, "pay": str(PAYMENT_ERROR_CODE)},
     )
+
+
+async def lift_restriction(
+    session: AsyncSession, *, account_id: UUID, info: graph.PhoneInfo | None, asked: bool = False
+) -> bool:
+    """End what Meta never reports the end of: a restriction whose own end has passed, or one that
+    Meta's `health_status` no longer shows on any part (error 131031, "Account restricted", points
+    there: support/error-codes, read 20 Dec 2026). A ban, a deletion and a removal are not among
+    them; Meta reports their end. `asked`: the owner pressed Check now, which also puts a warning
+    away once Meta shows nothing wrong."""
+    clear = info is not None and info.health_read and info.block_code is None
+    warnings = ACCOUNT_WARNING - {"SCHEDULE_FOR_DISABLE"}
+    lifted = await session.execute(
+        text(
+            "UPDATE whatsapp_accounts SET account_alert = NULL, account_alert_at = now(), "
+            "restricted_until = NULL, status = CASE WHEN status = 'needs_attention' "
+            "AND setup_error IS NULL AND token_invalid_at IS NULL THEN 'connected' "
+            "ELSE status END, updated_at = now() "
+            "WHERE id = :id AND status <> 'disconnected' AND ("
+            "(account_alert = ANY(:ending) AND restricted_until <= now()) "
+            "OR (:clear AND account_alert = ANY(:clearing)))"
+        ),
+        {
+            "id": account_id,
+            "ending": sorted(ACCOUNT_RESTRICTED | ACCOUNT_WARNING),
+            "clear": clear,
+            "clearing": sorted(ACCOUNT_RESTRICTED | warnings if asked else ACCOUNT_RESTRICTED),
+        },
+    )
+    return rowcount_of(lifted) > 0
 
 
 async def note_refusal(
@@ -137,6 +174,7 @@ __all__ = [
     "NOT_REGISTERED_ERROR",
     "PAYMENT_ERROR_CODE",
     "PaymentState",
+    "lift_restriction",
     "note_refusal",
     "note_response",
     "payment_state",
