@@ -210,7 +210,7 @@ def test_the_writer_asks_for_and_keeps_three_turns() -> None:
     from apps.workers import step_writer
 
     assert step_writer.MIN_TURNS == 3
-    assert "exactly 3 different ways" in step_writer.STEP_INSTRUCTION
+    assert "exactly 3 different turns" in step_writer.STEP_INSTRUCTION
     raw = {
         "instruction": "Guide them to log in.",
         "examples": {"te-IN": {"turns": [f"{_IN} {n}" for n in range(5)]}},

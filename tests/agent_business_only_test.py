@@ -163,7 +163,15 @@ async def test_the_business_chat_talks_to_the_copy_and_keeps_its_session(
     async def _send(_engine: Any, *, engine_agent_ref: str, session: str | None, **_k: Any) -> Any:
         seen.append((engine_agent_ref, session))
         return type(
-            "Turn", (), {"session": "s-1", "reply": "Hello.", "tools": (), "failed_part_way": False}
+            "Turn",
+            (),
+            {
+                "session": "s-1",
+                "reply": "Hello.",
+                "tools": (),
+                "failed_part_way": False,
+                "stayed_quiet": False,
+            },
         )()
 
     # The fake engine has no test chat; the chat's own port is what is replaced.
@@ -436,7 +444,15 @@ async def test_the_copy_is_never_republished_under_a_live_test_call(
     async def _send(_engine: Any, *, engine_agent_ref: str, **_k: Any) -> Any:
         assert engine_agent_ref == ref
         return type(
-            "Turn", (), {"session": "s-2", "reply": "Hello.", "tools": (), "failed_part_way": False}
+            "Turn",
+            (),
+            {
+                "session": "s-2",
+                "reply": "Hello.",
+                "tools": (),
+                "failed_part_way": False,
+                "stayed_quiet": False,
+            },
         )()
 
     monkeypatch.setattr(try_chat, "chat_engine", lambda engine=None: engine or object())

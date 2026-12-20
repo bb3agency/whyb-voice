@@ -514,7 +514,9 @@ def test_simulate_injects_silence_and_answers_tool_calls() -> None:
 
     async def agent_ask(messages: Sequence[ChatMessage], _max: int, tools: Any) -> ChatOutcome:
         agent_calls.append(list(messages))
-        if tools and messages[-1].get("role") == "user" and "Stop" in str(messages[-1]["content"]):
+        # The loop's note about this turn may stand after the caller's words.
+        theirs = " ".join(str(m["content"]) for m in messages[-2:] if m["role"] == "user")
+        if tools and messages[-1]["role"] == "user" and "Stop" in theirs:
             return _outcome(calls=(ToolCall("c1", "add_number_to_do_not_call", "{}"),))
         return _outcome("Okay, goodbye.")
 

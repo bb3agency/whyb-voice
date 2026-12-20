@@ -1133,7 +1133,7 @@ this call", every row saying who has it now; admin: `/admin/ops/call-mistakes`, 
 | Mistake | Stopped on the call | Repaired in | Proved by |
 |---|---|---|---|
 | `said_again` | dropped, retried | script, then agent | checks |
-| `asked_again` | retried | script, then agent | checks |
+| `asked_again` | dropped, retried | script, then agent | checks |
 | `reasked_name` | noted | script, then agent | checks |
 | `opened_again` | dropped, noted | script, then agent | checks |
 | `caller_line` | dropped, noted | script, then agent | checks |

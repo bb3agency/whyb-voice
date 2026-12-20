@@ -207,10 +207,11 @@ def test_the_old_instructions_are_kept_as_they_were() -> None:
 def test_it_is_hardly_longer_to_read_than_before() -> None:
     """The caller waits while the model reads. A script with example turns had fewer of the
     replaced sentences, so it grew; the call frame it is read with, which is not counted here, lost
-    more than it gained with HOW THE CALL GOES (D-1166)."""
+    more than it gained with HOW THE CALL GOES (D-1166). The two that place calls also read the rule
+    to go on from an earlier one (129 characters, D-1170). At today's sizes."""
     before = ev.told_before()
     more = {n: len(ev.composed(f).prompt) - len(before[n].prompt) for n, f in ev.agents().items()}
-    assert more["homes"] <= 10 and more["clinic"] <= 10 and more["farm_app"] <= 330, more
+    assert more["homes"] <= 77 and more["clinic"] <= 10 and more["farm_app"] <= 453, more
 
 
 @pytest.mark.parametrize(
