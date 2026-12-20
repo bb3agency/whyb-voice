@@ -273,6 +273,27 @@ def _piece(text: str) -> Any:
     return SimpleNamespace(candidates=[SimpleNamespace(content=content)], usage_metadata=None)
 
 
+async def test_an_account_without_credit_is_asked_once_even_with_another_model() -> None:
+    """Both models are on the same account."""
+
+    class NoCreditError(Exception):
+        status_code = 402
+
+    asked: list[str] = []
+
+    async def ask(model: str) -> Any:
+        asked.append(model)
+        raise NoCreditError
+
+    allowed = Allowance()
+    plan = Plan("a", "b", 0.2, 100, first_words_s=3, last_chance_s=4, next_words_s=4)
+    with pytest.raises(NoCreditError):
+        _ = [chunk async for chunk in Asking(ask, plan, allowed).answer()]
+    assert asked == ["a"]
+    allowed.asked(1)
+    assert allowed.take(), "an empty account says nothing of how busy Google is"
+
+
 async def test_busy_without_another_model_waits_and_asks_once() -> None:
     class BusyError(Exception):
         status_code = 429

@@ -556,21 +556,27 @@ async def test_a_late_answer_is_given_up_and_still_paid_for(
     assert len(await spent(place)) == 1
 
 
-@pytest.mark.parametrize(("status", "told"), [(422, True), (402, True), (500, False)])
+@pytest.mark.parametrize(
+    ("status", "told"),
+    # An unpaid account is that service's own alarm (`ops/service_hold`, D-1168).
+    [(422, ["public_lookup_source_refused"]), (402, ["service_ran_out"]), (500, [])],
+)
 async def test_a_refused_key_is_told_to_an_operator_and_a_hiccup_is_not(
     place: Place,  # noqa: F811
     loop: httpx.AsyncClient,  # noqa: F811
     switched_on: Outside,
     status: int,
-    told: bool,
+    told: list[str],
 ) -> None:
     await let_it_look_up(place)
     call = (await rings(loop, place.e164))["engine_call_id"]
     switched_on.status = status
     with alert_scope() as raised:
         answer = await ask(loop, place, call, question="when is diwali", about="other")
+        # What was started beside the answer ends in here.
+        await asyncio.gather(*lookups._finishing)
     assert answer["status"] == "unavailable" and "facts" not in answer
-    assert ("public_lookup_source_refused" in raised) is told
+    assert raised == told
 
 
 async def test_an_answer_of_another_shape_is_no_answer(outside: Outside) -> None:

@@ -28,6 +28,7 @@ from pipecat.frames.frames import (
     TTSStartedFrame,
     TTSStoppedFrame,
 )
+from pipecat.utils.errors import ErrorCategory
 from whyb_shared.call_moments import Ask, ask_for
 from whyb_shared.opening_notices import says_recorded
 from whyb_shared.voice_session import EndReason, ReportedTurn, VoiceSession
@@ -257,6 +258,8 @@ class Conductor:
         self._owed = True
         #: The agent has answered this turn, if only to say it will look.
         self._spoke = False
+        #: The model has said something on this call, on an earlier part of it too.
+        self._answered_anything = session.came_back is not None
         self._fillers = 0
         self._page_read = False
         self._replies_lost = 0
@@ -455,6 +458,7 @@ class Conductor:
         self._speech_sent_at = self._now()
         if reply == self._turn:
             self._awaiting, self._waited_from, self._spoke = None, None, True
+            self._answered_anything = True
             self._checked = self._listens = False
 
     def keeps_listening(self, reply: int) -> None:
@@ -497,6 +501,10 @@ class Conductor:
         stand-in behind it can."""
         if usable is None:
             usable = self._can_speak_itself(error)
+        if error.category is ErrorCategory.QUOTA and part != "speaking":
+            # Nothing is answered until somebody pays, and "I did not hear you" would be untrue.
+            # A voice without credit goes the way of every voice that failed.
+            usable = False
         kind = type(error.exception).__name__ if error.exception else ""
         category = error.category.value if error.category is not None else ""
         self._why.setdefault(part, category)
@@ -519,7 +527,10 @@ class Conductor:
         return self._ready is not None
 
     def said(self, turns: Sequence[ReportedTurn]) -> bool:
-        """Was the agent heard in `turns`? Not when all there was of it is our own last line."""
+        """Was the agent heard in `turns`? Not when all there was of it is our own last line, nor
+        when it opened the call and could answer nothing that was said to it."""
+        if self.failed == "thinking" and not self._answered_anything:
+            return False
         last = self._last_line or ""
         return any(turn.speaker == "agent" and not last.startswith(turn.text) for turn in turns)
 
@@ -894,6 +905,9 @@ class Conductor:
 
     async def _reply_lost(self) -> None:
         assert self._model is not None
+        if self._closing_at is not None or self._why.get("thinking") == ErrorCategory.QUOTA.value:
+            # `_after_failure` is ending the call.
+            return
         if not (self._asked_again or self._model.asked_twice):
             self._asked_again = True
             self._awaiting = self._now()

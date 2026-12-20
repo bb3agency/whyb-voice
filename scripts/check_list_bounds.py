@@ -351,6 +351,21 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/webhooks": BoundedByConstruction(
         by="one row per vendor webhook this product has (`ops/webhook_status.HOOKS`)."
     ),
+    "GET /v1/ops/balances": BoundedByConstruction(
+        by="one row per outside service this product pays for (`ops/outside_services.json`)."
+    ),
+    "PUT /v1/ops/balances/{key}/levels": BoundedByConstruction(
+        by="one service, with the few kinds of entry it takes and its set-up steps, all from "
+        "`ops/outside_services.json`."
+    ),
+    "POST /v1/ops/balances/{key}/check": BoundedByConstruction(
+        by="one service, with the few kinds of entry it takes and its set-up steps, all from "
+        "`ops/outside_services.json`."
+    ),
+    "POST /v1/ops/balances/warnings/{warning_id}/acknowledge": BoundedByConstruction(
+        by="one service, with the few kinds of entry it takes and its set-up steps, all from "
+        "`ops/outside_services.json`."
+    ),
     "GET /v1/ops/carrier-recordings": BoundedByConstruction(
         by="MOST_PAGES (10) pages of PAGE (20) rows in `engine/plivo_reads.list_recordings`; "
         "the response states Plivo's full count beside them."

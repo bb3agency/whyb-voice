@@ -456,6 +456,13 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_inr_per_usd": AppliesRule(LIVE),
     "plivo_tax_pct": AppliesRule(LIVE),
     "plivo_balance_warning": AppliesRule(LIVE),
+    "balance_low_days": AppliesRule(LIVE),
+    "balance_very_low_days": AppliesRule(LIVE),
+    "balance_low_inr": AppliesRule(LIVE),
+    "balance_very_low_inr": AppliesRule(LIVE),
+    "balance_low_share_pct": AppliesRule(LIVE),
+    "balance_very_low_share_pct": AppliesRule(LIVE),
+    "service_ask_every_minutes": AppliesRule(LIVE),
     "plivo_balance_critical": AppliesRule(LIVE),
     "carrier_charge_tolerance_pct": AppliesRule(LIVE),
     "provider_count_tolerance_pct": AppliesRule(LIVE),  # worker/voice_service, per report
@@ -1006,6 +1013,10 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "sarvam_voice_api_key": AppliesRule(LIVE),
     "gnani_api_key": AppliesRule(LIVE),
     "brave_search_api_key": AppliesRule(LIVE),
+    "cartesia_admin_api_key": AppliesRule(LIVE),  # ops/balance_reading, per reading
+    "hostinger_api_token": AppliesRule(LIVE),
+    "pipecat_cloud_webhook_secret": AppliesRule(LIVE),  # ops/service_hook_routes, per delivery
+    "cloudflare_webhook_secret": AppliesRule(LIVE),
     "open_meteo_api_key": AppliesRule(LIVE),
     "plivo_speech_auth_token": AppliesRule(LIVE),
     # `sentry_sdk.init` runs once at boot (from `init_observability`) with this DSN;

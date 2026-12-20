@@ -1093,7 +1093,15 @@ async def record_report(ref: str, report: CallReport) -> None:
             await queue_ingest(session, row)
     # The recording of a caller who came back is one file, which this part was to put whole.
     whole = report.recorded if report.part else recorded
-    _alarm_on(report, row, ids, lost=expected and not whole, spoken_by=facts.spoken_by)
+    refused = await _note_services(report, spoken_by=facts.spoken_by, on_cloud=bool(facts.on_cloud))
+    _alarm_on(
+        report,
+        row,
+        ids,
+        lost=expected and not whole,
+        spoken_by=facts.spoken_by,
+        told=refused,
+    )
     if (company := COMPANIES.get(facts.spoken_by)) is not None:
         await voice_places.give_back(company, ref)
         await voice_places.note_stand_in(company, report)
@@ -1256,8 +1264,60 @@ def _alarm_on_stand_in(report: CallReport, ids: dict[str, str]) -> None:
     )
 
 
+def _service_of(part: str, spoken_by: str) -> str:
+    """The service (`ops/balance_registry`) whose account a part of the agent runs on."""
+    if part in ("thinking", "hearing"):
+        return "gemini" if part == "thinking" else "sarvam"
+    # Plivo's voices are charged to a speech account apart from the one that places our calls.
+    return "" if spoken_by == "plivo" else spoken_by
+
+
+async def _note_services(report: CallReport, *, spoken_by: str, on_cloud: bool = False) -> bool:
+    """What a call proves of the accounts it ran on: that one is empty, or that they serve us. True
+    when the failure has its own alarm (`service_ran_out`), and needs no other."""
+    from apps.api.ops.balance_registry import services
+    from apps.api.ops.service_ask import can_ask
+    from apps.api.ops.service_hold import ask_now, note_refusal, note_serving
+
+    failed = _service_of(report.failed_provider, spoken_by) if report.failed_provider else ""
+    told = False
+    try:
+        if failed in services() and report.failure_category == "quota":
+            await note_refusal(failed, "credit")
+            told = True
+        elif report.failure_category == "authentication" and can_ask(failed):
+            # One call's refusal may be a key that was being replaced: asked before calls stop.
+            told = await ask_now(failed) == "key_refused"
+        voice = _service_of("speaking", spoken_by)
+        if report.stand_in_why == "quota" and voice in services():
+            await note_refusal(voice, "credit")
+        if on_cloud:
+            await note_serving("pipecat_cloud")
+        if report.spend.output_tokens and failed != "gemini":
+            await note_serving("gemini")
+        if failed != "sarvam" and any(turn.speaker == "caller" for turn in report.turns):
+            await note_serving("sarvam")
+        if (
+            voice in services()
+            and voice not in ("sarvam", failed)
+            and report.spend.spoken_characters
+            and not (report.stand_in_why or report.spend.stand_in_characters)
+        ):
+            await note_serving(voice)
+    except Exception as exc:
+        # The call itself is recorded whatever becomes of this; the watch asks within the hour.
+        log.error("service_standing_not_noted", extra={"error": type(exc).__name__})
+    return told
+
+
 def _alarm_on(
-    report: CallReport, row: CallRow, ids: dict[str, str], *, lost: bool, spoken_by: str
+    report: CallReport,
+    row: CallRow,
+    ids: dict[str, str],
+    *,
+    lost: bool,
+    spoken_by: str,
+    told: bool = False,
 ) -> None:
     if row.prompt_sha256 is not None and report.prompt_sha256 != row.prompt_sha256:
         alert(
@@ -1278,7 +1338,7 @@ def _alarm_on(
             episode="voice_recording_lost",
             **ids,
         )
-    if report.failed_provider:
+    if report.failed_provider and not told:
         # Split by why, so a key gone wrong and an account run dry are two episodes with two
         # fixes rather than one alarm that says "check everything".
         category = _failure_category(report)
@@ -1290,7 +1350,7 @@ def _alarm_on(
             episode=f"voice_provider:{report.failed_provider}:{category}",
             **ids,
         )
-    elif report.end_reason == "provider_failed":
+    elif report.end_reason == "provider_failed" and not report.failed_provider:
         what = report.broke or "unknown"
         alert(
             "CORE_LOGIC",

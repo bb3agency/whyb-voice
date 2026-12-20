@@ -556,6 +556,14 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Our Plivo balance (`workers/carrier_balance`). Low is a day's warning; critical pages
     # because at nothing every call of our own loop stops at once. Unread is two readings
     # blind: calls still run, and the next reading may close it.
+    # An outside service has no credit, refuses our key or is past its date (D-1168). Low and very
+    # low go to the admins as warnings (`workers/service_warnings`) and raise no alarm.
+    "service_ran_out": "page",
+    "service_not_answering": "page",
+    # A message that did not prove its sender: the balances are read on schedule all the same.
+    "service_webhook_rejected": "attention",
+    "service_webhook_not_configured": "attention",
+    "service_hook_deferred": "attention",
     "carrier_balance_low": "attention",
     "carrier_balance_critical": "page",
     "carrier_balance_unread": "attention",

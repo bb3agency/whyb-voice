@@ -135,6 +135,14 @@ from apps.workers.api_requests import (
 )
 from apps.workers.api_requests import flush_api_requests, sweep_api_requests
 from apps.workers.auth_email import deliver_auth_email
+from apps.workers.balances import (
+    BALANCES_MINUTES,
+    REFUSAL_SECOND,
+    look_at_service,
+    take_service_word,
+    watch_refusals,
+    work_out_balances,
+)
 from apps.workers.billing import FEE_SWEEP_MINUTE, issue_platform_fees
 from apps.workers.bolna_keys import check_bolna_keys, push_bolna_keys
 from apps.workers.bolna_trial_line import check_bolna_trial_line, converge_bolna_trial_line
@@ -440,6 +448,7 @@ from apps.workers.retired_line_strip import strip_retired_example_lines
 from apps.workers.script_heal import SWEEP_MINUTE as SCRIPT_HEAL_SWEEP_MINUTE
 from apps.workers.script_heal import repair_holder_script, sweep_script_heal
 from apps.workers.script_sim_gate import try_script_draft
+from apps.workers.service_warnings import send_service_warning
 from apps.workers.speech_heal import heal_agent_speech, heal_speech_habits
 from apps.workers.starter_steps import write_starter_steps
 from apps.workers.step_outcomes import SWEEP_MINUTE as STEP_OUTCOMES_SWEEP_MINUTE
@@ -792,6 +801,13 @@ FUNCTIONS: list[Any] = [
         # D-890. The client's notice and email and every super admin's alert after a grant
         # or a complimentary conversion, from the outbox (`billing/comp_notices`).
         notify_comp,
+        # D-1168. An outside service is running out, has run out or answers again, from the outbox
+        # (`ops/service_changes.settle`).
+        send_service_warning,
+        # D-1168. One outside service looked at again at once: something of ours was refused there,
+        # or it sent word itself (`ops/service_hook_routes`).
+        look_at_service,
+        take_service_word,
         # D-1055. A partner's referral reward, from the outbox, once the account it referred
         # first pays (`billing/referrals.owe_referral_reward`).
         credit_referral_reward,
@@ -1185,6 +1201,23 @@ CRON_JOBS = [
         walk=bounded("one vendor GET and one Redis write"),
         minute=CARRIER_BALANCE_MINUTES,
         second={CARRIER_BALANCE_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # A service that refuses us is asked again, and calls start by themselves once it answers.
+    _cron(
+        traced_job(watch_refusals),
+        walk=bounded("one read of who refuses us, and one small request to each that does"),
+        second={REFUSAL_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # What is left at every outside service, and the warnings that owes.
+    _cron(
+        traced_job(work_out_balances),
+        walk=bounded(
+            "the few services that are due; an estimate reads one aggregate of each account's rows"
+        ),
+        minute=BALANCES_MINUTES,
+        second={REFUSAL_SECOND},
         max_tries=WORKER_MAX_TRIES,
     ),
     # Yesterday's charges from Plivo against our attested line price, once each morning IST.

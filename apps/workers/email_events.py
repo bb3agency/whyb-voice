@@ -31,6 +31,7 @@ from apps.api.notifications.email_events import (
     outcomes,
 )
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
+from apps.api.reliability.service_refusals import doubt
 from apps.workers.fleet_walk import WalkBudget
 
 log = get_logger(__name__)
@@ -90,6 +91,8 @@ async def record_email_event(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         data = event.get("data")
         email_id = data.get("email_id") if isinstance(data, dict) else None
         log.warning("email_failed_at_provider", extra={"provider_email_id": email_id})
+        # A used-up quota is one of its reasons, so what is left is read again.
+        await doubt("resend")
         await _close_inbox(inbox_id)
         return "noted"
     moved = outcomes(event, get_settings())

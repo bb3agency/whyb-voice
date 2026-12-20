@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 import httpx
+from whyb_shared.provider_credit import PAYMENT_REQUIRED
 
 from apps.api.public_lookup.sources import SourceError
 
@@ -17,6 +18,9 @@ _IDLE_S: Final = 300.0
 #: A refused key is 422 at Brave (seen on a request with none, 20 Dec 2026).
 _NEEDS_US: Final = frozenset({401, 402, 403, 422, 429})
 _ANSWER_MAX: Final = 512 * 1024
+
+#: The source's account there has nothing left.
+NO_CREDIT: Final = "out_of_credit"
 
 _clients: dict[str, tuple[asyncio.AbstractEventLoop, httpx.AsyncClient]] = {}
 
@@ -55,6 +59,10 @@ async def ask(
         )
     except httpx.HTTPError as failure:
         raise SourceError(type(failure).__name__) from None
+    if answered.status_code == PAYMENT_REQUIRED:
+        # Brave's CREDIT_EXHAUSTED and USAGE_LIMIT_EXCEEDED (api-dashboard.search.brave.com/
+        # documentation/guides/rate-limiting, read 20 Dec 2026).
+        raise SourceError(NO_CREDIT, needs_us=True)
     if not answered.is_success:
         raise SourceError(
             f"http_{answered.status_code}", needs_us=answered.status_code in _NEEDS_US
@@ -70,4 +78,4 @@ async def ask(
     return found
 
 
-__all__ = ["ask"]
+__all__ = ["NO_CREDIT", "ask"]

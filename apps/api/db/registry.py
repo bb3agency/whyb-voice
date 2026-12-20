@@ -36,6 +36,7 @@ from apps.api.integrations import models as integrations_models
 from apps.api.kb import models as kb_models
 from apps.api.legal import models as legal_models
 from apps.api.notifications import models as notifications_models
+from apps.api.ops import balance_models as ops_balance_models
 from apps.api.ops import models as ops_models
 from apps.api.public_api import models as public_api_models
 from apps.api.quality import models as quality_models
@@ -80,6 +81,7 @@ __all__ = [
     "kb_models",
     "legal_models",
     "notifications_models",
+    "ops_balance_models",
     "ops_models",
     "public_api_models",
     "quality_models",
@@ -1099,6 +1101,29 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "tenant whose row it could be. Its own migration (e1a7c93d5b02) already asserted "
         "the equivalence with platform_settings that this registry did not honour until "
         "now. Holds a month key and NUMERIC totals: no prompt, no answer text, no PII."
+    ),
+    "outside_service_entries": (
+        "platform-scoped, admin realm only (D-1168). What an operator typed about one outside "
+        "service we pay for: a top-up, the balance on its page, a renewal date. One account per "
+        "service for the whole deployment, so no tenant's. No personal data."
+    ),
+    "outside_service_states": (
+        "platform-scoped, admin realm only (D-1168). Where each outside service stands: fine, low, "
+        "out or not known, and our own warning levels. The dial gate reads it for every client "
+        "alike. No personal data. Updated in place: it is a judgement, worked out again."
+    ),
+    "outside_service_warnings": (
+        "platform-scoped, admin realm only (D-1168). One change of state operators are told about, "
+        "and who acknowledged it. No personal data."
+    ),
+    "outside_service_deliveries": (
+        "platform-scoped, admin realm only (D-1168). What became of one warning to one operator on "
+        "one channel. `detail` is a code, never an address or a number."
+    ),
+    "admin_warning_channels": (
+        "platform-scoped, admin realm only (D-1168). How one of our own operators wants to be "
+        "warned. It holds that operator's WhatsApp number, a staff contact detail like "
+        "`admin_users.email`, and nothing of any client's."
     ),
     "platform_public_lookups": (
         "platform-scoped, admin realm only (D-1164). How many public facts every client's agents "

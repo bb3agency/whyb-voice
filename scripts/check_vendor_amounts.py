@@ -97,6 +97,8 @@ ACCEPTED: Final[Mapping[tuple[str, str], tuple[int, str]]] = {
     # Bolna: what a call was billed is only asked whether it is above nothing.
     ("apps/api/engine/bolna.py", "cost_breakdown"): (1, "the block; its parts go to `_usd`"),
     ("apps/api/engine/bolna.py", "cost"): (1, "whether a part was billed at all, never how much"),
+    # Cartesia: credits are its own unit, about one a character, and never money.
+    ("apps/api/ops/balance_reading.py", "credits"): (1, "credits used, counted against the plan's"),
     # Plivo: the name of a setting's figure, not a field of an answer.
     ("apps/api/engine/plivo_reads.py", "price_list"): (1, "which confirmed unit to read"),
     ("apps/api/engine/carriers.py", "rent"): (1, "which confirmed unit to read"),

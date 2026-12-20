@@ -1811,20 +1811,33 @@ async def test_a_call_run_on_other_instructions_and_a_lost_recording_are_alarmed
 async def test_a_provider_failure_names_why_in_its_alarm(
     place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A key gone wrong and an account run dry are two episodes with two fixes; a class a
-    newer Pipecat adds is `unknown`, so the episode stays a value of ours."""
+    """A company down and one we ask too much of are two episodes with two fixes; a class a
+    newer Pipecat adds is `unknown`, so the episode stays a value of ours. An account run dry has
+    the one alarm of its own service (`ops/service_hold`), and not this one beside it."""
     raised: list[dict[str, Any]] = []
     monkeypatch.setattr(
         service, "alert", lambda stage, code, **kw: raised.append({"code": code, **kw})
     )
-    for category, named in (("quota", "quota"), ("brand_new_class", "unknown")):
+    for category, named in (("rate_limit", "rate_limit"), ("brand_new_class", "unknown")):
         handle = await dial(place)
         await open_placed(loop, handle)
         await report(loop, handle, failed_provider="thinking", failure_category=category)
         failed = [r for r in raised if r["code"] == "voice_provider_failed"][-1]
         assert failed["episode"] == f"voice_provider:thinking:{named}"
         assert f"({named})" in failed["detail"]
-    assert "add credit" in raised[0]["detail"]
+    assert "rate limit" in raised[0]["detail"]
+    raised.clear()
+    handle = await dial(place)
+    await open_placed(loop, handle)
+    with alert_scope() as codes:
+        await report(
+            loop,
+            handle,
+            end_reason="provider_failed",
+            failed_provider="thinking",
+            failure_category="quota",
+        )
+    assert raised == [] and codes == ["service_ran_out"]
 
 
 async def test_a_mailbox_that_answered_is_voicemail_however_the_call_ended(

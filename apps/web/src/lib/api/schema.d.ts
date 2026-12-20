@@ -512,6 +512,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hooks/v1/cloudflare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cloudflare's usage notifications, proved by our secret */
+        post: operations["cloudflare_events_hooks_v1_cloudflare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hooks/v1/ingest/meta/{webhook_id}": {
         parameters: {
             query?: never;
@@ -634,6 +651,23 @@ export interface paths {
         put?: never;
         /** Clients' WhatsApp account events from Meta, X-Hub-Signature-256 verified */
         post: operations["whatsapp_events_hooks_v1_meta_whatsapp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hooks/v1/pipecat-cloud": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pipecat Cloud's spend and service events, signed */
+        post: operations["pipecat_cloud_events_hooks_v1_pipecat_cloud_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14840,6 +14874,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is left at every outside service we pay for, worst first */
+        get: operations["read_balances_v1_ops_balances_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/balances/warnings/{warning_id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say that a warning was seen, so it is not told again until the state changes */
+        post: operations["acknowledge_v1_ops_balances_warnings__warning_id__acknowledge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/balances/{key}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look at one service again now; calls start again if it answers */
+        post: operations["check_now_v1_ops_balances__key__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/balances/{key}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Type a balance, a top-up, an allowance or a date for one service
+         * @description A correction is another entry. A typed balance starts the estimate again from it.
+         */
+        post: operations["type_entry_v1_ops_balances__key__entries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/balances/{key}/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set one service's own warning levels, or go back to the console's */
+        put: operations["set_levels_v1_ops_balances__key__levels_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/call-mistakes": {
         parameters: {
             query?: never;
@@ -20896,6 +21018,138 @@ export interface components {
             /** Numbers */
             numbers: components["schemas"]["AvailableOwnNumberOut"][];
         };
+        /** BalanceAllowanceOut */
+        BalanceAllowanceOut: {
+            /** Limit */
+            limit: string;
+            /** Resets On */
+            resets_on: string | null;
+            /** Unit */
+            unit: string;
+            /** Used */
+            used: string;
+        };
+        /**
+         * BalanceCountsOut
+         * @description Of the services in use.
+         */
+        BalanceCountsOut: {
+            /** Fine */
+            fine: number;
+            /** Low */
+            low: number;
+            /** Not Known */
+            not_known: number;
+            /** Out */
+            out: number;
+            /** Very Low */
+            very_low: number;
+        };
+        /** BalanceEntryIn */
+        BalanceEntryIn: {
+            /** Amount Inr */
+            amount_inr?: number | string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "balance" | "top_up" | "allowance" | "date";
+            /** Limit */
+            limit?: number | string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** On */
+            on?: string | null;
+            /** Used */
+            used?: number | string | null;
+        };
+        /**
+         * BalanceLevelsIn
+         * @description None goes back to the console's level for every service.
+         */
+        BalanceLevelsIn: {
+            /** Low Days */
+            low_days?: number | null;
+            /** Low Inr */
+            low_inr?: number | string | null;
+            /** Very Low Days */
+            very_low_days?: number | null;
+            /** Very Low Inr */
+            very_low_inr?: number | string | null;
+        };
+        /** BalanceLevelsOut */
+        BalanceLevelsOut: {
+            /** Low Days */
+            low_days: number;
+            /** Low Inr */
+            low_inr: string;
+            /** Very Low Days */
+            very_low_days: number;
+            /** Very Low Inr */
+            very_low_inr: string;
+        };
+        /**
+         * BalanceSetupOut
+         * @description What is still to be done once, so that this can be known.
+         */
+        BalanceSetupOut: {
+            /** Credential */
+            credential: string | null;
+            /** Setting */
+            setting: string | null;
+            /** Steps */
+            steps: string[];
+            /** Webhook Url */
+            webhook_url: string | null;
+        };
+        /** BalanceTypedOut */
+        BalanceTypedOut: {
+            /** Amount Inr */
+            amount_inr: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "balance" | "top_up" | "allowance" | "date";
+            /** Limit */
+            limit: string | null;
+            /** Note */
+            note: string;
+            /** On */
+            on: string | null;
+            /** Used */
+            used: string | null;
+        };
+        /** BalanceWarningOut */
+        BalanceWarningOut: {
+            /** Acknowledged At */
+            acknowledged_at: string | null;
+            /** Acknowledged By */
+            acknowledged_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** BalancesOut */
+        BalancesOut: {
+            calls_stopped: components["schemas"]["CallsStoppedOut"] | null;
+            counts: components["schemas"]["BalanceCountsOut"];
+            levels: components["schemas"]["BalanceLevelsOut"];
+            /** Services */
+            services: components["schemas"]["OutsideServiceOut"][];
+        };
         /** BestHoursOut */
         BestHoursOut: {
             applied: components["schemas"]["AppliedHoursOut"] | null;
@@ -23295,6 +23549,13 @@ export interface components {
             recording_days: number | null;
             /** Transcript Days */
             transcript_days: number | null;
+        };
+        /** CallsStoppedOut */
+        CallsStoppedOut: {
+            /** Services */
+            services: string[];
+            /** Since */
+            since: string | null;
         };
         /** CampaignAnswerIn */
         CampaignAnswerIn: {
@@ -36271,6 +36532,67 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** OutsideServiceOut */
+        OutsideServiceOut: {
+            allowance: components["schemas"]["BalanceAllowanceOut"] | null;
+            /** As Of */
+            as_of: string | null;
+            /** Can Type */
+            can_type: ("balance" | "top_up" | "allowance" | "date")[];
+            /** Date */
+            date: string | null;
+            /** Days Left */
+            days_left: string | null;
+            /** In Use */
+            in_use: boolean;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "money" | "allowance" | "date";
+            /**
+             * Known By
+             * @enum {string}
+             */
+            known_by: "read" | "told" | "estimate" | "typed" | "nothing";
+            /** Known How */
+            known_how: string;
+            /** Left Inr */
+            left_inr: string | null;
+            /** Left Text */
+            left_text: string | null;
+            levels: components["schemas"]["ServiceLevelsOut"];
+            /** Name */
+            name: string;
+            /** Needed For Calls */
+            needed_for_calls: boolean;
+            /** Pace Inr Per Day */
+            pace_inr_per_day: string | null;
+            /** Pay Label */
+            pay_label: string | null;
+            /** Pay Url */
+            pay_url: string | null;
+            /** Read Failed At */
+            read_failed_at: string | null;
+            setup: components["schemas"]["BalanceSetupOut"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "fine" | "low" | "very_low" | "out" | "not_known";
+            /** State Since */
+            state_since: string | null;
+            /** Stops */
+            stops: string;
+            /** Type What */
+            type_what: string | null;
+            typed: components["schemas"]["BalanceTypedOut"] | null;
+            warning: components["schemas"]["BalanceWarningOut"] | null;
+            /** Why */
+            why: ("credit" | "key_refused" | "date_passed" | "figure") | null;
+        };
         /**
          * OverridePackOut
          * @description One pack an operator may sell a purchase at the rates of (Q6).
@@ -41848,6 +42170,13 @@ export interface components {
             /** On */
             on: boolean;
         };
+        /** ServiceHookAckOut */
+        ServiceHookAckOut: {
+            /** Accepted */
+            accepted: boolean;
+            /** Duplicate */
+            duplicate: boolean;
+        };
         /**
          * ServiceItem
          * @description `price_inr` is a digit STRING (hard rule 7): the price read aloud must be exactly
@@ -41861,6 +42190,19 @@ export interface components {
             notes?: string | null;
             /** Price Inr */
             price_inr?: string | null;
+        };
+        /** ServiceLevelsOut */
+        ServiceLevelsOut: {
+            /** Low Days */
+            low_days: number;
+            /** Low Inr */
+            low_inr: string;
+            /** Own */
+            own: boolean;
+            /** Very Low Days */
+            very_low_days: number;
+            /** Very Low Inr */
+            very_low_inr: string;
         };
         /**
          * SessionOut
@@ -47947,7 +48289,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources";
+            key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare";
             /** Last Received At */
             last_received_at: string | null;
             /** Last Refused At */
@@ -49890,6 +50232,35 @@ export interface operations {
             };
         };
     };
+    cloudflare_events_hooks_v1_cloudflare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceHookAckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     meta_verify_hooks_v1_ingest_meta__webhook_id__get: {
         parameters: {
             query?: {
@@ -50098,6 +50469,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhatsAppHookAckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    pipecat_cloud_events_hooks_v1_pipecat_cloud_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceHookAckOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -76499,6 +76899,167 @@ export interface operations {
             };
         };
     };
+    read_balances_v1_ops_balances_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BalancesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    acknowledge_v1_ops_balances_warnings__warning_id__acknowledge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warning_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsideServiceOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    check_now_v1_ops_balances__key__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsideServiceOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    type_entry_v1_ops_balances__key__entries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BalanceEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsideServiceOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_levels_v1_ops_balances__key__levels_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BalanceLevelsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsideServiceOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_platform_mistakes_v1_ops_call_mistakes_get: {
         parameters: {
             query?: never;
@@ -81277,7 +81838,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources";
+                key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare";
             };
             cookie?: never;
         };

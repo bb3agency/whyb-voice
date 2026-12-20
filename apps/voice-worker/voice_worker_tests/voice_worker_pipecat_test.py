@@ -429,6 +429,30 @@ def test_only_a_studio_voice_has_a_stand_in() -> None:
     assert stand_in_behind(cfg, off, ledger, build_voice(cfg, off, ledger)) is None
 
 
+@pytest.mark.parametrize(
+    ("said", "category", "usable"),
+    [
+        ("Error: {'status_code': 402, 'error_code': 'quota_exceeded'}", ErrorCategory.QUOTA, False),
+        ("Error: {'error_code': 'concurrency_limited'}", ErrorCategory.UNKNOWN, True),
+    ],
+)
+async def test_a_studio_voice_without_credit_gives_way_to_its_stand_in(
+    said: str, category: ErrorCategory, usable: bool
+) -> None:
+    cfg = worker_settings("http://x")
+    voice = build_voice(cfg, a_session(voice="cartesia"), CallLedger(LLMContext()))
+    seen: list[ErrorFrame] = []
+
+    async def met(_service: Any, error: ErrorFrame) -> None:
+        seen.append(error)
+
+    voice.add_event_handler("on_error", met)
+    await voice.push_error_frame(ErrorFrame(said))
+    await asyncio.sleep(0.05)
+    assert [error.category for error in seen] == [category]
+    assert voice.is_usable is usable
+
+
 async def test_a_studio_voice_that_cannot_speak_is_stood_in_for(stand: Stand) -> None:
     key, call = stand.call("We are open till six.", words=("when do you close",), voice="cartesia")
     call.refuse_studio = True

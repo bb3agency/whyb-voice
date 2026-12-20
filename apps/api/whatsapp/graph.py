@@ -289,6 +289,18 @@ async def token_info(*, app_id: str, app_secret: str, token: str) -> TokenInfo:
     return TokenInfo(valid=data.get("is_valid") is True, expires_at=stamp)
 
 
+async def may_send(*, phone_number_id: str, token: str) -> str:
+    """Whether Meta lets this number send now: `AVAILABLE`, `LIMITED` or `BLOCKED`, over the number,
+    its account, its business and our app, payment among the reasons (whatsapp/cloud-api/
+    health-status, read 20 Dec 2026). Empty when it did not say."""
+    answer = await _call(
+        "health_read", "GET", f"/{phone_number_id}", token=token, query={"fields": "health_status"}
+    )
+    health = answer.get("health_status") if isinstance(answer, dict) else None
+    said = health.get("can_send_message") if isinstance(health, dict) else None
+    return said if isinstance(said, str) else ""
+
+
 async def subscribe_app(*, waba_id: str, token: str) -> None:
     await _call("subscribe", "POST", f"/{waba_id}/subscribed_apps", token=token)
 
