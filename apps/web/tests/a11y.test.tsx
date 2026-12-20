@@ -101,6 +101,7 @@ import OperatorsPage from "@/app/admin/operators/page";
 import OpsConfigPage from "@/app/admin/ops/config/page";
 import { OPS_CONFIG_SECTIONS, SELF_SERVE_PRICE_META, control } from "./fixtures/opsConfig";
 import OpsPage from "@/app/admin/ops/page";
+import BalancesPage from "@/app/admin/balances/page";
 import AdminClientsPage from "@/app/admin/page";
 import AgentPromptPage from "@/app/admin/tenants/[tenantId]/agents/[agentId]/prompt/page";
 import FeatureFlagsPage from "@/app/admin/tenants/[tenantId]/feature-flags/page";
@@ -253,6 +254,7 @@ import {
 } from "./fixtures/sharedReads";
 import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 import { noneReady } from "./fixtures/actions";
+import { UNKNOWN, balances, service, warnings } from "./balancesData";
 
 /**
  * The accessibility gate, over every screen the router serves.
@@ -5522,6 +5524,30 @@ const ADMIN_SCREENS: Screen[] = [
     realm: "admin",
     element: () => <KitPage />,
     routes: { "/v1/admin/me": ADMIN_ME },
+  },
+  {
+    // Balances (D-1169): calls stopped, one out, one to set up, and WhatsApp waiting for Meta.
+    file: "admin/balances/page.tsx",
+    realm: "admin",
+    element: () => <BalancesPage />,
+    routes: {
+      "/v1/admin/me": {
+        ...ADMIN_ME,
+        permissions: [...ADMIN_ME.permissions, "ops:manage", "admin:tenants"],
+      },
+      "/v1/ops/balances": balances(
+        [
+          service({ state: "out", why: "credit", left_text: "Nothing left" }),
+          service({
+            ...UNKNOWN,
+            setup: { steps: ["Read the date."], credential: null, setting: null, webhook_url: null },
+          }),
+          service({ key: "spare", name: "A spare", in_use: false }),
+        ],
+        { calls_stopped: { since: "2026-12-20T10:41:00Z", services: ["gemini"] } },
+      ),
+      "/v1/ops/warnings": warnings({}, { state: "not_sent", number_connected: false }),
+    },
   },
   {
     // Clients' WhatsApp (D-784): a configured app, a week partly used, one connected client.
