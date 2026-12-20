@@ -86,7 +86,7 @@ def test_one_email_says_what_is_left_for_how_long_what_stops_and_where_to_pay() 
 @pytest.mark.parametrize(
     ("over", "subject"),
     [
-        ({"to_state": "low"}, "Google Gemini is running low"),
+        ({"to_state": "low"}, "Google Gemini is low"),
         ({"to_state": "fine"}, "Google Gemini is fine again"),
         ({"to_state": "out", "why": "credit"}, "Google Gemini has run out"),
         ({"to_state": "out", "why": "key_refused"}, "Google Gemini refuses our key"),
@@ -139,7 +139,7 @@ def test_whatsapp_fills_every_blank_of_the_message_meta_approves() -> None:
     messages = sender.compose_whatsapp(
         [
             change(to_state="out", calls_stopped=True, left_text="Nothing", days_left=None),
-            change(name="Cartesia", to_state="low", pay_url="", left_text=None, days_left=None),
+            change(name="Cartesia", to_state="low", pay_url=None, left_text=None, days_left=None),
             change(name="Sarvam", to_state="fine"),
             change(name="Brave", to_state="fine"),
         ]
@@ -154,12 +154,39 @@ def test_whatsapp_fills_every_blank_of_the_message_meta_approves() -> None:
     assert low[0] == "Google Gemini (out), Cartesia (low)"
     assert low[1] == "Google Gemini: Nothing; Cartesia: Not known"
     assert low[2] == "Calls have stopped. Every call stops."
-    assert low[3] == "aistudio.google.com, the balances page"
+    assert low[3] == "aistudio.google.com, where we bought it"
 
 
 def test_a_refused_key_is_not_called_a_lack_of_money() -> None:
     [(_, blanks)] = sender.compose_whatsapp([change(to_state="out", why="key_refused")])
     assert blanks[0] == "Google Gemini (key refused)"
+
+
+@pytest.mark.parametrize(
+    ("to_state", "subject", "template"),
+    [
+        ("not_known", "Google Gemini answers again", "service_fine"),
+        ("very_low", "Google Gemini answers again but is very low", "service_low"),
+        ("fine", "Google Gemini is fine again", "service_fine"),
+    ],
+)
+def test_a_service_that_was_out_and_answers_says_so(
+    to_state: str, subject: str, template: str
+) -> None:
+    back = change(from_state="out", to_state=to_state)
+    assert sender.compose_email([back]).subject == subject
+    [(key, blanks)] = sender.compose_whatsapp([back])
+    assert key == template
+    assert ("answers again" in blanks[0]) == (template == "service_low")
+    assert "answers again" not in sender.compose_email([replace(back, repeat=1)]).subject
+    both = sender.compose_email([back, change(name="Beta", to_state="low")])
+    assert ("answers again" in both.text) == (to_state != "fine")
+
+
+def test_a_service_with_no_page_to_pay_on_sends_no_empty_link() -> None:
+    assert "Where to pay" not in sender.compose_email([change(pay_url=None)]).text
+    two = sender.compose_email([change(pay_url=None), change(name="Beta", to_state="low")])
+    assert "None" not in two.text
 
 
 def test_no_template_body_starts_or_ends_with_a_blank() -> None:
@@ -350,6 +377,13 @@ async def test_the_first_change_waits_for_its_neighbours(post: Post) -> None:
     assert post.emails == []
     await sender.send_service_warning({"job_try": 2}, {"warning_id": str(warning)})
     assert post.emails
+
+
+async def test_a_service_taken_off_the_list_is_not_told(post: Post) -> None:
+    await _make_operator()
+    await owe("a-service-we-dropped")
+    await sender.deliver_owed()
+    assert post.emails == []
 
 
 async def test_a_change_that_is_gone_is_not_waited_for(post: Post) -> None:

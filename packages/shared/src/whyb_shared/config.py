@@ -603,6 +603,21 @@ class Settings(BaseSettings):
     #: critical figure a quarter of it.
     plivo_balance_warning: int = Field(default=2000, ge=0, le=10_000_000)
     plivo_balance_critical: int = Field(default=500, ge=0, le=10_000_000)
+    #: What is left at an outside service under which the admins are told, in days at the present
+    #: pace and in rupees, whichever comes first; 0 leaves that one out. Each service may have its
+    #: own on the balances page (`ops/balance_reading`, D-1168). A week, then two days: time to pay
+    #: by bank transfer, then time to pay by card. The rupees are about a week and two days of what
+    #: Gemini took in December 2026.
+    balance_low_days: int = Field(default=7, ge=0, le=365)
+    balance_very_low_days: int = Field(default=2, ge=0, le=365)
+    balance_low_inr: int = Field(default=200, ge=0, le=10_000_000)
+    balance_very_low_inr: int = Field(default=75, ge=0, le=10_000_000)
+    #: The same for an allowance, in percent of it still left.
+    balance_low_share_pct: int = Field(default=20, ge=0, le=100)
+    balance_very_low_share_pct: int = Field(default=5, ge=0, le=100)
+    #: How long a service every call needs may go unseen to work before it is asked for one word,
+    #: before the next dial or by the watch (`ops/service_hold`). 0 never asks.
+    service_ask_every_minutes: int = Field(default=60, ge=0, le=1440)
     #: How far, in percent, Plivo's own charges for a day may sit from what our attested line
     #: price makes of the same calls before an operator is told (`workers/carrier_charges`).
     carrier_charge_tolerance_pct: int = Field(default=10, ge=1, le=100)

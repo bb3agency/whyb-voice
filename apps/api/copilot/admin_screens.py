@@ -98,7 +98,7 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "Balances",
         "Running the platform",
         "What is left at each outside service we pay for, and who is warned when one runs low.",
-        "ops:read",
+        "org:read",
     ),
     AdminScreen(
         "/admin/ops/alerts", "Alerts", "Running the platform", "Raised alarms.", "ops:manage"

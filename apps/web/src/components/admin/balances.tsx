@@ -26,7 +26,7 @@ import {
 
 export const BALANCES_HREF = "/admin/balances";
 /** What `GET /v1/ops/balances` asks for. */
-export const BALANCES_READ = "ops:read";
+export const BALANCES_READ = "ops:manage";
 
 const STATES: Record<BalanceState, { tone: NoticeTone; word: string; dot?: string }> = {
   out: { tone: "stop", word: "Out" },

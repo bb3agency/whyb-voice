@@ -212,7 +212,8 @@ export const ADMIN_NAV: NavGroup[] = [
         href: "/admin/balances",
         label: "Balances",
         icon: Wallet,
-        permission: "ops:read",
+        // The figures are `ops:manage`; every admin sets their own warnings on the same page.
+        permission: "org:read",
         action: "see what is left at each service",
       },
       {

@@ -109,6 +109,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Speech, the model or the voice failed during a call",
         "Callers on our own call service may be cut off until that account is working again.",
     ),
+    "service_ran_out": _s(
+        "A company we pay has run out of our credit, or refuses our key",
+        "If calls need it, every client: no call is placed, and callers get the business's own "
+        "phone where one is set. Calls start again by themselves once it is paid.",
+    ),
     "voice_call_broke": _s(
         "Our own call service could not run a call",
         "The caller heard silence, then their business's phone or a sorry line. If every call "

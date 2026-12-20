@@ -1,0 +1,588 @@
+"""What is left at each outside service, by the truest way there is (D-1168).
+
+READ from the service where it tells: Plivo (`ops/carrier_balance`), Bolna's wallet, our domain's
+last day (the registry's public record), and the emails Resend counts.
+
+ESTIMATED where it does not, from the last balance or top-up somebody typed, less what our own
+ledgers say we spent since. Google says "you can only manage your Prepay credit balance in AI
+Studio" (aistudio.google.com/docs/billing), Sarvam shows Credits Left on a page only
+(docs.sarvam.ai/api/platform/billing), and Cartesia's usage read needs an admin key we do not hold
+(docs.cartesia.ai/api-reference/usage/credits), all read 20 Dec 2026. An estimate never says that a
+service has run out: only the service can.
+
+TYPED for what has a date. And NOT KNOWN for everything else, which is never shown as fine.
+"""
+
+from __future__ import annotations
+
+import calendar
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, timedelta
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
+from typing import Any, Final, Literal
+from urllib.parse import urlsplit
+from uuid import UUID
+
+import httpx
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
+
+from apps.api.billing.display import exact_inr
+from apps.api.billing.engine_minutes import client_voice_tier
+from apps.api.billing.own_stack_costs import (
+    SARVAM_HEARING_INR_PER_MIN,
+    SARVAM_SPEECH_INR_PER_KCHAR,
+)
+from apps.api.billing.rates import PREMIUM_VOICE_TIER
+from apps.api.billing.tts_speaking_rate import fleet_speaking_rate
+from apps.api.core.fx import usd_inr_rate_now
+from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
+from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.ops.balance_models import OutsideServiceEntry, OutsideServiceState
+from apps.api.ops.balance_registry import KnownBy, Service
+from apps.api.ops.carrier_balance import kept_balance
+from apps.api.ops.service_changes import Judged, State
+
+log = get_logger(__name__)
+
+#: The pace is the last week's, so a quiet Sunday does not promise a month.
+PACE_DAYS: Final = 7
+#: A reading kept by another watch counts this long.
+_READ_LASTS: Final = timedelta(hours=1)
+#: How much better than a level a figure must be before that level is left again.
+_CLEARLY: Final = Decimal("1.1")
+_TENTH: Final = Decimal("0.1")
+_PAISA: Final = Decimal("0.01")
+_HUNDRED: Final = Decimal(100)
+
+
+@dataclass(frozen=True, slots=True)
+class Levels:
+    low_inr: Decimal
+    very_low_inr: Decimal
+    low_days: int
+    very_low_days: int
+    #: Set for this service, and not the console's for all.
+    own: bool = False
+
+    def stricter(self) -> Levels:
+        return Levels(
+            self.low_inr * _CLEARLY,
+            self.very_low_inr * _CLEARLY,
+            self.low_days and self.low_days + 1,
+            self.very_low_days and self.very_low_days + 1,
+            self.own,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Allowance:
+    used: Decimal
+    limit: Decimal
+    resets_on: date | None
+
+
+@dataclass(frozen=True, slots=True)
+class Left:
+    """What is known of one service now, before it is judged."""
+
+    known_by: KnownBy = "nothing"
+    left_inr: Decimal | None = None
+    allowance: Allowance | None = None
+    #: A date service's last day.
+    until: date | None = None
+    #: Rupees a day, or units of the allowance.
+    pace: Decimal | None = None
+    as_of: datetime | None = None
+    #: The company bills afterwards, so nothing left stops nothing.
+    billed_after: bool = False
+
+
+NOT_KNOWN: Final = Left()
+
+
+def levels_for(service: Service, held: OutsideServiceState | None) -> Levels:
+    cfg = get_settings()
+    low, very_low = Decimal(cfg.balance_low_inr), Decimal(cfg.balance_very_low_inr)
+    if service.key == "plivo":
+        low, very_low = Decimal(cfg.plivo_balance_warning), Decimal(cfg.plivo_balance_critical)
+    elif service.key == "bolna":
+        low = Decimal(cfg.bolna_low_wallet_usd) * usd_inr_rate_now().rate
+        very_low = low / 4
+    own = [] if held is None else [held.low_inr, held.very_low_inr]
+    days = [] if held is None else [held.low_days, held.very_low_days]
+    return Levels(
+        low if not own or own[0] is None else own[0],
+        very_low if not own or own[1] is None else own[1],
+        cfg.balance_low_days if not days or days[0] is None else days[0],
+        cfg.balance_very_low_days if not days or days[1] is None else days[1],
+        own=any(level is not None for level in (*own, *days)),
+    )
+
+
+# --- judging --------------------------------------------------------------------------------
+
+
+def _grade(left: Decimal | None, days: Decimal | None, levels: Levels) -> State:
+    def under(amount: Decimal, most_days: int) -> bool:
+        return (left is not None and bool(amount) and left < amount) or (
+            days is not None and bool(most_days) and days < most_days
+        )
+
+    if under(levels.very_low_inr, levels.very_low_days):
+        return "very_low"
+    return "low" if under(levels.low_inr, levels.low_days) else "fine"
+
+
+_RANK: Final[dict[str, int]] = {"fine": 0, "low": 1, "very_low": 2}
+
+
+def _settled(before: str, grade: Callable[[Levels], State], levels: Levels) -> State:
+    """A figure that hovers at a level must not be told of again and again: it leaves a level only
+    once it is clearly past it."""
+    now = grade(levels)
+    if _RANK.get(before, 0) > _RANK[now]:
+        strict = grade(levels.stricter())
+        return strict if _RANK[strict] <= _RANK[before] else now
+    return now
+
+
+def _days(left: Decimal, pace: Decimal | None) -> Decimal | None:
+    if pace is None or pace <= 0:
+        return None
+    return max(Decimal(0), left / pace).quantize(_TENTH, rounding=ROUND_DOWN)
+
+
+def _money(left: Left, levels: Levels, before: str) -> Judged:
+    assert left.left_inr is not None
+    held = left.left_inr
+    days = _days(held, left.pace)
+    text_ = exact_inr(held.quantize(_PAISA, rounding=ROUND_HALF_UP))
+    if left.known_by == "estimate":
+        whole = max(Decimal(0), held).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+        text_ = f"About {exact_inr(whole)}"
+    state: State
+    if left.known_by == "read" and held <= 0 and not left.billed_after:
+        return Judged("out", "credit", held, text_, left.pace, Decimal(0), left.as_of)
+    if held <= 0 and not left.billed_after:
+        state = "very_low"
+    else:
+        state = _settled(before, lambda use: _grade(held, days, use), levels)
+    return Judged(state, None, held, text_, left.pace, days, left.as_of)
+
+
+def _counted(left: Left, levels: Levels, before: str, unit: str, today: date) -> Judged:
+    allowance = left.allowance
+    assert allowance is not None
+    cfg = get_settings()
+    rest = max(Decimal(0), allowance.limit - allowance.used)
+    share = rest / allowance.limit * _HUNDRED if allowance.limit else Decimal(0)
+    days = _days(rest, left.pace)
+    until_reset = None if allowance.resets_on is None else (allowance.resets_on - today).days
+    if days is not None and until_reset is not None and days >= until_reset:
+        # It is filled again before it can run out at this pace.
+        days = None
+    about = "About " if left.known_by == "estimate" else ""
+    text_ = f"{about}{rest:,.0f} of {allowance.limit:,.0f} {unit} left"
+    if left.known_by == "read" and rest <= 0:
+        return Judged("out", "figure", None, text_, None, Decimal(0), left.as_of)
+
+    def grade(use: Levels) -> State:
+        wider = _CLEARLY if use is not levels else Decimal(1)
+        by_share = Levels(
+            cfg.balance_low_share_pct * wider,
+            cfg.balance_very_low_share_pct * wider,
+            use.low_days,
+            use.very_low_days,
+        )
+        return _grade(share, days, by_share)
+
+    return Judged(_settled(before, grade, levels), None, None, text_, None, days, left.as_of)
+
+
+def _dated(left: Left, levels: Levels, today: date) -> Judged:
+    assert left.until is not None
+    days = Decimal((left.until - today).days)
+    said = f"Until {left.until:%d %b %Y}".replace(" 0", " ")
+    if days < 0:
+        return Judged("out", "date_passed", None, said, None, Decimal(0), left.as_of)
+    return Judged(
+        _grade(None, days, levels),
+        None,
+        left_text=said,
+        days_left=days,
+        as_of=left.as_of,
+    )
+
+
+def judge(service: Service, left: Left, levels: Levels, *, before: str, now: datetime) -> Judged:
+    allowance = left.allowance
+    known = {
+        "known_by": left.known_by,
+        "allowance": None
+        if allowance is None
+        else {
+            "used": f"{allowance.used:.0f}",
+            "limit": f"{allowance.limit:.0f}",
+            "resets_on": allowance.resets_on and allowance.resets_on.isoformat(),
+        },
+        "date": left.until and left.until.isoformat(),
+    }
+    return replace(_judged(service, left, levels, before=before, now=now), known=known)
+
+
+def _rupees_a_day(service: Service, left: Left) -> Decimal | None:
+    return left.pace if service.kind == "money" else None
+
+
+def _judged(service: Service, left: Left, levels: Levels, *, before: str, now: datetime) -> Judged:
+    today = now.astimezone(IST).date()
+    if left.left_inr is not None:
+        return _money(left, levels, before)
+    if left.allowance is not None:
+        return _counted(left, levels, before, service.unit or "", today)
+    if left.until is not None:
+        return _dated(left, levels, today)
+    return Judged("not_known", pace_inr_per_day=_rupees_a_day(service, left), as_of=left.as_of)
+
+
+# --- what our own ledgers say ---------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Spent:
+    """What one account's calls and assists took of each service since an instant."""
+
+    gemini_inr: Decimal = Decimal(0)
+    brave_inr: Decimal = Decimal(0)
+    cartesia_chars: Decimal = Decimal(0)
+    minutes: Decimal = Decimal(0)
+    clear_minutes: Decimal = Decimal(0)
+    sarvam_inr: Decimal = Decimal(0)
+
+    def __add__(self, other: Spent) -> Spent:
+        return Spent(
+            *(getattr(self, name) + getattr(other, name) for name in self.__slots__)
+        )
+
+
+#: One pass over an account's rows. `unit_cost_paid` is our cost for one unit of `qty`.
+_USAGE: Final = text(
+    "SELECT unit_type, coalesce(meta->>'model', meta->>'llm_model', '') AS model, "
+    "coalesce(meta->>'engine_rate_key', '') AS rate_key, "
+    "coalesce(meta->>'engine', '') AS engine, "
+    "coalesce(sum(qty), 0) AS qty, coalesce(sum(qty * unit_cost_paid), 0) AS inr, "
+    "coalesce(sum(qty * unit_cost_paid) FILTER (WHERE meta->>'kind' = 'web'), 0) AS web_inr "
+    "FROM usage_events WHERE occurred_at >= :since AND occurred_at < :until "
+    "AND unit_type IN ('llm_ktok_in', 'llm_ktok_out', 'llm_10ktok_cached_in', "
+    "'ai_assist_ktok_in', 'ai_assist_ktok_out', 'ai_assist_10ktok_cached_in', 'ai_stt_min', "
+    "'tts_kchars', 'platform_min', 'public_lookup') GROUP BY 1, 2, 3, 4"
+)
+_OURS: Final = text(
+    "SELECT coalesce(meta->>'model', '') AS model, coalesce(sum(qty * unit_cost_paid), 0) AS inr "
+    "FROM platform_ai_usage WHERE occurred_at >= :since AND occurred_at < :until GROUP BY 1"
+)
+
+
+def _spent_of(rows: Sequence[Any]) -> Spent:
+    total = Spent()
+    for row in rows:
+        inr, qty = Decimal(row.inr), Decimal(row.qty)
+        if row.unit_type == "tts_kchars":
+            total += Spent(cartesia_chars=qty * 1000)
+        elif row.unit_type == "platform_min":
+            tier = client_voice_tier(row.engine, row.rate_key)
+            clear = tier is not None and tier != PREMIUM_VOICE_TIER
+            total += Spent(minutes=qty, clear_minutes=qty if clear else Decimal(0))
+        elif row.unit_type == "public_lookup":
+            total += Spent(brave_inr=Decimal(row.web_inr))
+        elif row.unit_type == "ai_stt_min" or row.model.startswith("sarvam"):
+            total += Spent(sarvam_inr=inr)
+        elif row.model.startswith("gemini"):
+            total += Spent(gemini_inr=inr)
+    return total
+
+
+async def spent(since: datetime, until: datetime) -> Spent:
+    """Over every account, deleted ones too: what they used was paid for."""
+    span = {"since": since, "until": until}
+    async with admin_session() as session:
+        tenants: list[UUID] = list(
+            (await session.execute(text("SELECT id FROM organizations ORDER BY id"))).scalars()
+        )
+    total = Spent()
+    for tenant_id in tenants:
+        async with tenant_session(tenant_id) as session:
+            total += _spent_of((await session.execute(_USAGE, span)).all())
+    async with untenanted_session() as session:
+        for row in (await session.execute(_OURS, span)).all():
+            if row.model.startswith("gemini"):
+                total += Spent(gemini_inr=Decimal(row.inr))
+    return total
+
+
+def _taken(service: Service, used: Spent, chars_per_minute: Decimal) -> Decimal:
+    """What `used` took out of one service: rupees with its tax, or units of its allowance."""
+    if service.key == "gemini":
+        taken = used.gemini_inr
+    elif service.key == "brave":
+        taken = used.brave_inr
+    elif service.key == "cartesia":
+        # "~1 credit per character" (docs.cartesia.ai/pricing, read 20 Dec 2026).
+        return used.cartesia_chars
+    else:
+        # Sarvam's published prices: the minute we attest holds the phone line too.
+        voice = max(SARVAM_SPEECH_INR_PER_KCHAR.values()) * chars_per_minute / 1000
+        taken = (
+            used.minutes * SARVAM_HEARING_INR_PER_MIN + used.clear_minutes * voice + used.sarvam_inr
+        )
+    return taken * (1 + service.tax_pct / _HUNDRED)
+
+
+# --- what was typed -------------------------------------------------------------------------
+
+
+async def entries_of(session: AsyncSession, key: str) -> list[OutsideServiceEntry]:
+    """Oldest first."""
+    return list(
+        (
+            await session.execute(
+                select(OutsideServiceEntry)
+                .where(OutsideServiceEntry.service_key == key)
+                .order_by(OutsideServiceEntry.at, OutsideServiceEntry.id)
+            )
+        ).scalars()
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Start:
+    """Where an estimate begins: what was there, and when."""
+
+    amount: Decimal
+    at: datetime
+
+
+def start_of(entries: Sequence[OutsideServiceEntry]) -> Start | None:
+    """The last balance typed and every top-up after it; with no balance, the first top-up, whose
+    own credit is then all we can know of."""
+    balances = [entry for entry in entries if entry.kind == "balance"]
+    top_ups = [entry for entry in entries if entry.kind == "top_up"]
+    if balances:
+        start = balances[-1]
+        # Typed on one day, the balance on their page already holds that day's top-up.
+        later = [entry for entry in top_ups if entry.at > start.at]
+    elif top_ups:
+        start, later = top_ups[0], top_ups[1:]
+    else:
+        return None
+    return Start(
+        sum((entry.amount_inr or Decimal(0) for entry in (start, *later)), Decimal(0)), start.at
+    )
+
+
+def month_after(day: date) -> date:
+    year, month = (day.year + 1, 1) if day.month == 12 else (day.year, day.month + 1)
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def _period(entry: OutsideServiceEntry, today: date) -> tuple[datetime, Decimal, date | None]:
+    """Since when an allowance is counted, what was used by then, and when it is filled again."""
+    resets, since, used = entry.on_date, entry.at, entry.used or Decimal(0)
+    while resets is not None and resets <= today:
+        since = datetime(resets.year, resets.month, resets.day, tzinfo=IST)
+        used, resets = Decimal(0), month_after(resets)
+    return since, used, resets
+
+
+async def _estimated(
+    service: Service, entries: Sequence[OutsideServiceEntry], now: datetime
+) -> Left:
+    async with untenanted_session() as session:
+        chars = (await fleet_speaking_rate(session)).basis().chars_per_call_minute
+    week = _taken(service, await spent(now - timedelta(days=PACE_DAYS), now), chars)
+    pace = week / PACE_DAYS
+    typed = [entry for entry in entries if entry.kind == "allowance"]
+    if service.kind == "allowance":
+        if not typed or not typed[-1].allowed:
+            return Left(pace=pace)
+        since, used, resets = _period(typed[-1], now.astimezone(IST).date())
+        used += _taken(service, await spent(since, now), chars)
+        return Left(
+            "estimate",
+            allowance=Allowance(used, typed[-1].allowed, resets),
+            pace=pace,
+            as_of=now,
+        )
+    start = start_of(entries)
+    if start is None:
+        return Left(pace=pace)
+    left = start.amount - _taken(service, await spent(start.at, now), chars)
+    return Left("estimate", left_inr=left, pace=pace, as_of=now)
+
+
+# --- what they tell us ----------------------------------------------------------------------
+
+
+async def _plivo(now: datetime) -> Left:
+    held = await kept_balance()
+    if held is None or held.read_at is None:
+        return NOT_KNOWN
+    read_at, rupees = datetime.fromtimestamp(held.read_at, tz=UTC), held.rupees()
+    if rupees is None or now - read_at > _READ_LASTS:
+        return Left(as_of=read_at)
+    return Left(
+        "read", left_inr=rupees, as_of=read_at, billed_after=held.billing_mode == "postpaid"
+    )
+
+
+async def _bolna(now: datetime) -> Left:
+    from apps.api.engine.own_stack import read_bolna_account
+
+    read = await read_bolna_account({})
+    if read is None or read[0] is None:
+        return NOT_KNOWN
+    return Left("read", left_inr=read[0] * usd_inr_rate_now().rate, as_of=now)
+
+
+#: The registry of .com and .net answers for free, without a key.
+_REGISTRIES: Final = {
+    "com": "https://rdap.verisign.com/com/v1/domain/",
+    "net": "https://rdap.verisign.com/net/v1/domain/",
+}
+
+
+async def _get(url: str, headers: dict[str, str] | None = None) -> httpx.Response:
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        return await client.get(url, headers=headers or {})
+
+
+async def _domain(now: datetime) -> Left:
+    host = urlsplit(get_settings().webhook_base_url).hostname or ""
+    name = ".".join(host.split(".")[-2:])
+    registry = _REGISTRIES.get(name.rpartition(".")[2])
+    if registry is None or "." not in name:
+        return NOT_KNOWN
+    answered = await _get(registry + name)
+    answered.raise_for_status()
+    for event in answered.json().get("events") or ():
+        if event.get("eventAction") == "expiration":
+            ends = datetime.fromisoformat(str(event["eventDate"]))
+            return Left("read", until=ends.astimezone(IST).date(), as_of=now)
+    return NOT_KNOWN
+
+
+#: The free plan, which alone has a daily count (resend.com/docs/api-reference/rate-limit and
+#: knowledge-base/account-quotas-and-limits, read 20 Dec 2026).
+_RESEND_FREE_A_DAY: Final = Decimal(100)
+_RESEND_FREE_A_MONTH: Final = Decimal(3000)
+
+
+async def _resend(now: datetime, entries: Sequence[OutsideServiceEntry]) -> Left:
+    """The counts come as headers on every answer, whatever was asked. What a paid plan allows is
+    not among them, so that is typed."""
+    key = (get_settings().resend_api_key or "").strip()
+    answered = await _get("https://api.resend.com/domains", {"Authorization": f"Bearer {key}"})
+    day = _number(answered.headers.get("x-resend-daily-quota"))
+    month = _number(answered.headers.get("x-resend-monthly-quota"))
+    typed = [entry for entry in entries if entry.kind == "allowance" and entry.allowed]
+    today = now.astimezone(IST).date()
+    first = month_after(now.astimezone(IST).date().replace(day=1))
+    limit = typed[-1].allowed if typed else (_RESEND_FREE_A_MONTH if day is not None else None)
+    found: list[Allowance] = []
+    if day is not None:
+        # Their day is UTC's.
+        found.append(Allowance(day, _RESEND_FREE_A_DAY, now.date() + timedelta(days=1)))
+    if month is not None and limit:
+        resets = _period(typed[-1], today)[2] if typed else first
+        found.append(Allowance(month, limit, resets or first))
+    if not found:
+        return NOT_KNOWN
+    nearest = min(found, key=lambda a: (a.limit - a.used) / a.limit)
+    return Left("read", allowance=nearest, as_of=now)
+
+
+def _number(said: str | None) -> Decimal | None:
+    return Decimal(said) if said and said.strip().isdecimal() else None
+
+
+_READ: Final[dict[str, Callable[[datetime], Awaitable[Left]]]] = {
+    "plivo": _plivo,
+    "bolna": _bolna,
+    "domain": _domain,
+}
+
+
+async def what_is_left(
+    service: Service, entries: Sequence[OutsideServiceEntry], *, now: datetime
+) -> Left:
+    """Never raises: what cannot be read is not known."""
+    try:
+        if service.known_by == "estimate":
+            return await _estimated(service, entries, now)
+        found = NOT_KNOWN
+        if service.key == "resend":
+            found = await _resend(now, entries)
+        elif (read := _READ.get(service.key)) is not None:
+            found = await read(now)
+        if found.known_by != "nothing":
+            return found
+    except Exception as exc:
+        log.warning("balance_not_read", extra={"service": service.key, "error": type(exc).__name__})
+    return _as_typed(entries, now)
+
+
+def _as_typed(entries: Sequence[OutsideServiceEntry], now: datetime) -> Left:
+    """What somebody typed, as it was typed: nothing of ours says what was spent since. A balance
+    older than the pace's week is no longer a fact."""
+    if not entries:
+        return NOT_KNOWN
+    last = entries[-1]
+    if last.kind == "date" and last.on_date is not None:
+        return Left("typed", until=last.on_date, as_of=last.created_at)
+    start = start_of(entries)
+    if start is None or now - max(e.at for e in entries) > timedelta(days=PACE_DAYS):
+        return Left(as_of=last.created_at)
+    return Left("typed", left_inr=start.amount, as_of=last.created_at)
+
+
+HOW: Final[dict[KnownBy | Literal["typed_old"], str]] = {
+    "read": "Read from the service itself.",
+    "estimate": "Our estimate: what you last typed, less what our own records say we used since.",
+    "typed": "What you typed. It does not change by itself.",
+    "nothing": "Nobody has told us. Type what its page shows.",
+    "typed_old": "What was typed is more than a week old. Type what its page shows now.",
+}
+
+
+def how(service: Service, left_known_by: KnownBy, *, typed: bool) -> str:
+    if left_known_by == "estimate" and service.tax_pct:
+        return f"{HOW['estimate']} Their {service.tax_pct}% tax is counted."
+    if left_known_by == "nothing":
+        if service.known_by == "read" and not service.can_type:
+            return "It could not be read. It is tried again by itself."
+        if typed and service.kind == "money" and service.known_by is None:
+            return HOW["typed_old"]
+        if service.type_what is not None:
+            what = service.type_what[0].lower() + service.type_what[1:]
+            return f"Nobody has told us. Type {what}"
+    return HOW[left_known_by]
+
+
+__all__ = [
+    "Allowance",
+    "Left",
+    "Levels",
+    "Spent",
+    "entries_of",
+    "how",
+    "judge",
+    "levels_for",
+    "month_after",
+    "spent",
+    "start_of",
+    "what_is_left",
+]

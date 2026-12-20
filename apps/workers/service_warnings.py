@@ -51,7 +51,6 @@ from apps.workers.whatsapp import Destination
 
 log = get_logger(__name__)
 
-JOB_NAME: Final = "send_service_warning"
 #: How long the first change waits, so that a key or a card failing everywhere is one message.
 GATHER: Final = timedelta(seconds=20)
 #: How far back an undelivered warning is still worth sending. The daily reminder takes over.
@@ -89,24 +88,42 @@ def _left(change: ServiceChange) -> str:
     return ", ".join(part for part in parts if part)
 
 
+def _recovered(change: ServiceChange) -> bool:
+    """It was out and now answers, though its figure may still be low or not known."""
+    return (
+        change.from_state == "out" and change.to_state not in {"out", "fine"} and not change.repeat
+    )
+
+
+def _is_trouble(change: ServiceChange) -> bool:
+    return change.to_state in {"out", "very_low", "low"}
+
+
+_LOW_WORDS: Final = {"very_low": "very low", "low": "low"}
+
+
 def _state_words(change: ServiceChange) -> str:
     if change.to_state == "out":
         if change.why == "key_refused":
             return "refuses our key"
         return "has ended" if change.why == "date_passed" else "has run out"
-    return {"very_low": "is very low", "low": "is running low"}.get(
-        change.to_state, "is fine again"
-    )
+    low = _LOW_WORDS.get(change.to_state)
+    if _recovered(change):
+        return f"answers again but is {low}" if low else "answers again"
+    return f"is {low}" if low else "is fine again"
 
 
 def _short_state(change: ServiceChange) -> str:
     if change.to_state == "out":
         return "key refused" if change.why == "key_refused" else "out"
-    return {"very_low": "very low", "low": "low"}.get(change.to_state, "fine")
+    low = _LOW_WORDS.get(change.to_state)
+    if _recovered(change):
+        return f"answers again, {low}" if low else "answers again"
+    return low or "fine"
 
 
 def _pay_at(change: ServiceChange) -> str:
-    return urlsplit(change.pay_url).netloc or "the balances page"
+    return urlsplit(change.pay_url or "").netloc or "where we bought it"
 
 
 def _worst_first(changes: Sequence[ServiceChange]) -> list[ServiceChange]:
@@ -128,10 +145,12 @@ def compose_email(changes: Sequence[ServiceChange]) -> Email:
     if len(ordered) == 1:
         heading = f"{worst.name} {_state_words(worst)}"
         facts = [("Left", _left(worst))]
-        if worst.to_state != "fine":
-            facts += [("What stops", worst.stops), ("Where to pay", worst.pay_url)]
+        if _is_trouble(worst):
+            facts.append(("What stops", worst.stops))
+            if worst.pay_url:
+                facts.append(("Where to pay", worst.pay_url))
     else:
-        trouble = [c for c in ordered if c.to_state != "fine"]
+        trouble = [c for c in ordered if _is_trouble(c)]
         heading = (
             f"{_and([c.name for c in ordered])} are fine again"
             if not trouble
@@ -143,7 +162,8 @@ def compose_email(changes: Sequence[ServiceChange]) -> Email:
             (
                 f"{c.name}: {_short_state(c)}",
                 _left(c)
-                + ("" if c.to_state == "fine" else f". What stops: {c.stops} Pay: {c.pay_url}"),
+                + (f". What stops: {c.stops}" if _is_trouble(c) else "")
+                + (f" Pay: {c.pay_url}" if _is_trouble(c) and c.pay_url else ""),
             )
             for c in ordered
         ]
@@ -151,10 +171,10 @@ def compose_email(changes: Sequence[ServiceChange]) -> Email:
         "No calls are placed until this is put right."
         if stopped
         else "Nothing more is needed from you now."
-        if worst.to_state == "fine"
-        else "Add money before it runs out."
-        if worst.to_state != "out"
+        if not _is_trouble(worst)
         else "Put this right now."
+        if worst.to_state == "out"
+        else "Pay before it runs out."
     )
     return product_email(
         subject=heading + (": calls have stopped" if stopped else ""),
@@ -173,8 +193,8 @@ def compose_whatsapp(
 ) -> list[tuple[TemplateKey, tuple[str, ...]]]:
     """The template messages for everything an admin is owed: trouble, then what is fine again."""
     ordered = _worst_first(changes)
-    trouble = [c for c in ordered if c.to_state != "fine"]
-    fine = [c for c in ordered if c.to_state == "fine"]
+    trouble = [c for c in ordered if _is_trouble(c)]
+    fine = [c for c in ordered if not _is_trouble(c)]
     messages: list[tuple[TemplateKey, tuple[str, ...]]] = []
     if trouble:
         several = len(trouble) > 1
@@ -329,7 +349,9 @@ async def _claim(session: AsyncSession) -> list[Owed]:
             )
         ).all()
     }
-    changes = [(warning_id, await read_change(session, warning_id)) for warning_id in ids]
+    read = [(warning_id, await read_change(session, warning_id)) for warning_id in ids]
+    # None: a service taken off the list since.
+    changes = [(warning_id, change) for warning_id, change in read if change is not None]
     owed = who_gets_what(
         await everybody(session),
         changes,
@@ -475,7 +497,6 @@ async def sweep_service_warnings(ctx: dict[str, Any]) -> str:
 __all__ = [
     "EMAIL_SERVICE",
     "GATHER",
-    "JOB_NAME",
     "WHATSAPP_SERVICE",
     "Owed",
     "compose_email",

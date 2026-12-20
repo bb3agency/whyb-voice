@@ -204,6 +204,7 @@ async def _balance_trouble() -> list[Trouble]:
 _FOLLOWED: Final[dict[str, str]] = {
     "pipecat_cloud_secret_not_synced": "the secret has not reached Pipecat Cloud",
     "pipecat_cloud_loop_not_restarted": "the secret is saved and the service was not restarted",
+    "service_ran_out": "a company our calls need is unpaid or refuses our key",
     "engine_dial_setup_refused": "the phone company refuses dials for our account",
     "carrier_lines_busy": "every line is in use; waiting calls go out as lines come free",
     "voice_loop_stood_in": "our own call server takes no calls; Pipecat Cloud answers in its place",

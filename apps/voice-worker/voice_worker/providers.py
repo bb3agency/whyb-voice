@@ -46,12 +46,13 @@ from pipecat.services.google.utils import GEMINI_API_VERSION, _thinking_default
 from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
+from pipecat.utils.errors import ErrorCategory
 from websockets.protocol import State
 from whyb_shared import gnani_speech, koyal_speech
 from whyb_shared.call_clock import booked_on_this_call, clock_line, with_clock
 from whyb_shared.voice_session import HearingConfig, SpeakingConfig, ToolRun, VoiceSession
 
-from voice_worker.gemini_turns import Asking, GeminiTurns, Plan
+from voice_worker.gemini_turns import Asking, GeminiTurns, Plan, why_it_failed
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
 from voice_worker.letters import ReplyLanguage, language_of
 from voice_worker.lines import stand_in_voice
@@ -376,6 +377,9 @@ class Thinking(GoogleLLMService):
 
     def create_client(self) -> None:
         self._client = _gemini(self._api_key, self._address)
+
+    def _classify_error(self, exception: Exception) -> ErrorCategory | None:
+        return why_it_failed(exception)
 
     async def _close_client(self) -> None:
         """The client outlives the call."""

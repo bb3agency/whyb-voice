@@ -40,7 +40,12 @@ from pipecat.processors.aggregators.llm_context import (
     LLMSpecificMessage,
 )
 from pipecat.services.google.utils import close_stream
-from pipecat.utils.errors import ErrorCategory, classify_http_exception
+from pipecat.utils.errors import (
+    ErrorCategory,
+    classify_http_exception,
+    extract_http_status_code,
+)
+from whyb_shared.provider_credit import out_of_credit
 
 #: After a 429 nothing is asked beside a slow request for this long, over the whole process.
 _BUSY_FOR_S: Final = 30.0
@@ -54,6 +59,18 @@ _SAVED_AT_FIRST: Final = 1.0
 _ANSWER: Final = "answer"
 #: For a dropped request to close its stream.
 _CLOSE_S: Final = 0.5
+
+
+#: Asking again, of this model or another on the same account, meets the same answer.
+_NO_USE_ASKING: Final = frozenset({ErrorCategory.QUOTA})
+
+
+def why_it_failed(failure: BaseException) -> ErrorCategory:
+    """Pipecat's, which goes by the status alone and so may call an empty account too many
+    requests."""
+    if out_of_credit(extract_http_status_code(failure), str(failure)):
+        return ErrorCategory.QUOTA
+    return classify_http_exception(failure)
 
 
 class GeminiTurns(GeminiLLMAdapter):
@@ -355,8 +372,12 @@ class Asking:
         return None
 
     def _failed(self, failure: BaseException) -> None:
-        category = classify_http_exception(failure)
-        busy = category in (ErrorCategory.RATE_LIMIT, ErrorCategory.QUOTA)
+        category = why_it_failed(failure)
+        if category in _NO_USE_ASKING:
+            # The account's, so whatever was asked beside it fails alike.
+            self._drop_the_rest()
+            raise failure
+        busy = category is ErrorCategory.RATE_LIMIT
         if busy:
             self._allowance.busy()
         if self._open:
@@ -366,9 +387,7 @@ class Asking:
         if self.asked_second or category.is_permanent:
             # A failure that may pass speaks for both: the other kind ends the call, and a second
             # model that refuses us says nothing of the agent's own.
-            raise next(
-                (f for f in self._failures if not classify_http_exception(f).is_permanent), failure
-            )
+            raise next((f for f in self._failures if not why_it_failed(f).is_permanent), failure)
         # Another model has a limit of its own; the same one is given a moment.
         wait = _BUSY_WAIT_S if busy and self._plan.second_model is None else 0.0
         self._start_second(category.value, wait)
@@ -383,5 +402,6 @@ __all__ = [
     "Plan",
     "has_begun",
     "one_model_turn",
+    "why_it_failed",
     "with_their_answers",
 ]

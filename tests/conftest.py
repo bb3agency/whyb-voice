@@ -759,6 +759,12 @@ def _own_dial_pace(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     yield
 
 
+@pytest.fixture(autouse=True)
+def _asks_no_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A dial asks no company for a word first. `tests/service_hold_test.py` turns it on."""
+    monkeypatch.setattr(get_settings(), "service_ask_every_minutes", 0)
+
+
 #: Credentials a library will silently find on the machine — botocore searches the
 #: environment and `~/.aws`, and pydantic reads `.env`. A test that needs one must SAY
 #: so; see `_no_ambient_credentials`.

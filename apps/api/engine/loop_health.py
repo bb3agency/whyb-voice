@@ -200,8 +200,11 @@ async def take_reading(cfg: Settings) -> LoopReading:
             and before.younger_than(ANSWER_READING_S)
         ):
             return before
+    # A loop that is well takes no call it cannot think or hear on.
+    from apps.api.ops.service_hold import calls_wait_for
+
     reading = LoopReading(
-        standing_of(health),
+        "down" if await calls_wait_for() else standing_of(health),
         calls=health.calls,
         max_calls=health.max_calls,
         taken_at=time.time(),

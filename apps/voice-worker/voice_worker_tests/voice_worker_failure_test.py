@@ -87,6 +87,52 @@ async def test_a_model_that_stays_down_ends_the_call(stand: Stand) -> None:
     assert said_by(report, "agent") == [OPENING, SAY_AGAIN, TROUBLE]
 
 
+#: As Google answers once the account's credit is used up, now and before September 2026.
+NO_CREDIT = (
+    "Your prepayment credits are depleted. Please go to AI Studio to manage your billing.",
+    "RESOURCE_EXHAUSTED",
+)
+
+
+@pytest.mark.parametrize("status", [402, 429])
+async def test_an_account_without_credit_is_owned_up_to_at_once(stand: Stand, status: int) -> None:
+    """Asked once, and never "I did not hear you": we heard."""
+    key, call = stand.call(
+        *[Reply(status=status, refusal=NO_CREDIT)] * 4, words=("are you open", "are you open")
+    )
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await asyncio.wait_for(phone.closed.wait(), 15)
+    report = await report_of(call)
+    assert len(call.asked) == 1
+    assert said_by(report, "agent") == [OPENING, TROUBLE]
+    assert (report["end_reason"], report["failed_provider"], report["failure_category"]) == (
+        "provider_failed",
+        "thinking",
+        "quota",
+    )
+    assert report["agent_spoke"] is False, "an opening nobody could be answered after is not a call"
+
+
+async def test_credit_that_ends_after_an_answer_leaves_a_call_the_agent_spoke_on(
+    stand: Stand,
+) -> None:
+    key, call = stand.call(
+        "We are open till six.",
+        Reply(status=402, refusal=NO_CREDIT),
+        words=("are you open", "and on sunday"),
+    )
+    phone = await stand.phone(key)
+    for _ in range(2):
+        await phone.until_agent_stops()
+        phone.say(0.6)
+    await asyncio.wait_for(phone.closed.wait(), 15)
+    report = await report_of(call)
+    assert said_by(report, "agent") == [OPENING, "We are open till six.", TROUBLE]
+    assert report["agent_spoke"] is True
+
+
 async def test_what_is_said_while_the_hearing_reconnects_is_heard(stand: Stand) -> None:
     key, call = stand.call("Nine to six.", words=("lost", "when are you open"))
     call.drop_hearing = 1

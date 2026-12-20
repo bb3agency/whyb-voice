@@ -218,20 +218,22 @@ function ServiceTable({
       width: "fit",
       card: "block",
       cell: (s) => (
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center gap-2">
           <button type="button" className={SECONDARY_BUTTON_SM} aria-label={`Details of ${s.name}`} onClick={() => onOpen(s.key)}>
             Details
           </button>
-          <a
-            href={s.pay_url}
-            target="_blank"
-            rel="noreferrer"
-            className={SECONDARY_BUTTON_SM}
-            aria-label={`${s.pay_label} (opens in a new tab)`}
-          >
-            Pay
-            <ExternalLink aria-hidden className="size-3.5" />
-          </a>
+          {s.pay_url ? (
+            <a
+              href={s.pay_url}
+              target="_blank"
+              rel="noreferrer"
+              className={SECONDARY_BUTTON_SM}
+              aria-label={`Pay. ${s.pay_label ?? s.name} (opens in a new tab)`}
+            >
+              Pay
+              <ExternalLink aria-hidden className="size-3.5" />
+            </a>
+          ) : null}
         </div>
       ),
     },

@@ -74,6 +74,8 @@ class Reply:
     wait_s: float = 0.05
     gap_s: float = 0.02
     status: int = 200
+    #: What a refusal says, and Google's word for it.
+    refusal: tuple[str, str] = ("no", "UNAVAILABLE")
     #: Gemini 3 signs an answer in the chunk after its last words, and the signature goes back.
     signature: str = ""
 
@@ -455,7 +457,7 @@ def build(world: World) -> FastAPI:
         call.acted = reply if reply.calls else None
         asked_at = time.monotonic()
         if reply.status != 200:
-            return _refusal(reply.status, "no", "UNAVAILABLE")
+            return _refusal(reply.status, *reply.refusal)
 
         def event(parts: list[dict[str, Any]], *, last: bool = False) -> str:
             world.sse_chunks += 1

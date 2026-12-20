@@ -14,69 +14,16 @@ import { livePoll } from "@/lib/live/liveStatus";
 import { adminSession } from "./admin";
 import { apiRequest } from "./client";
 
-export type BalanceState = "fine" | "low" | "very_low" | "out" | "not_known";
-export type BalanceEntryKind = "balance" | "top_up" | "allowance" | "date";
+import type { components } from "./schema";
 
-export interface BalanceLevels {
-  low_days: number;
-  very_low_days: number;
-  low_inr: string;
-  very_low_inr: string;
-}
+type Schemas = components["schemas"];
 
-export interface ServiceBalance {
-  key: string;
-  name: string;
-  kind: "money" | "allowance" | "date";
-  in_use: boolean;
-  needed_for_calls: boolean;
-  stops: string;
-  state: BalanceState;
-  state_since: string | null;
-  why: "credit" | "key_refused" | "date_passed" | "figure" | null;
-  known_by: "read" | "estimate" | "typed" | "nothing";
-  known_how: string;
-  as_of: string | null;
-  left_inr: string | null;
-  left_text: string | null;
-  allowance: { used: string; limit: string; unit: string; resets_on: string | null } | null;
-  date: string | null;
-  pace_inr_per_day: string | null;
-  days_left: string | null;
-  levels: BalanceLevels & { own: boolean };
-  pay_url: string;
-  pay_label: string;
-  can_type: BalanceEntryKind[];
-  typed: {
-    kind: BalanceEntryKind;
-    amount_inr: string | null;
-    limit: string | null;
-    used: string | null;
-    on: string | null;
-    note: string;
-    by: string | null;
-    at: string;
-  } | null;
-  warning: { id: string; acknowledged_at: string | null; acknowledged_by: string | null } | null;
-}
-
-export interface Balances {
-  calls_stopped: { since: string; services: string[] } | null;
-  counts: Record<BalanceState, number>;
-  levels: BalanceLevels;
-  services: ServiceBalance[];
-}
-
-export interface BalanceEntry {
-  kind: BalanceEntryKind;
-  amount_inr?: string;
-  limit?: string;
-  used?: string;
-  on?: string;
-  note?: string;
-}
-
-export type BalanceLevelsEntry = { [K in keyof BalanceLevels]: BalanceLevels[K] | null };
+export type Balances = Schemas["BalancesOut"];
+export type ServiceBalance = Schemas["OutsideServiceOut"];
+export type BalanceState = ServiceBalance["state"];
+export type BalanceEntry = Schemas["BalanceEntryIn"];
+export type BalanceEntryKind = BalanceEntry["kind"];
+export type BalanceLevelsEntry = Schemas["BalanceLevelsIn"];
 
 export const BALANCES_PATH = "/v1/ops/balances";
 export const BALANCES_QUERY_KEY = ["admin", "ops", "balances"] as const;

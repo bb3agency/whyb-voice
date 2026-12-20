@@ -95,6 +95,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
             Subsection("bolna", "Bolna"),
             Subsection("where-it-runs", "Where our call loop runs"),
             Subsection("carrier", "Phone carrier"),
+            Subsection("balances", "What is left at outside services"),
             Subsection("own-loop", "Our own call loop"),
             Subsection("stopped-mistakes", "Mistakes stopped on the call"),
             Subsection("hand-over", "Putting a caller through"),
@@ -1189,6 +1190,55 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Plivo cannot top up an Indian account by itself, so every call stops when the "
         "balance runs out. No alarm is raised until What Plivo's balance is counted in is set. "
         "Plivo's own balance emails are a second line: set them in its console too.",
+    ),
+    "balance_low_days": _m(
+        "voice-engine",
+        "balances",
+        "Low: days left at an outside service",
+        "Admins are told when what is left lasts fewer days than this. 0 turns it off.",
+        details="Days at the pace of the last week. A service can have its own figure on the "
+        "balances page.",
+    ),
+    "balance_very_low_days": _m(
+        "voice-engine",
+        "balances",
+        "Very low: days left at an outside service",
+        "Told again every day until somebody says they have seen it. 0 turns it off.",
+    ),
+    "balance_low_inr": _m(
+        "voice-engine",
+        "balances",
+        "Low: rupees left at an outside service",
+        "Whichever comes first, rupees or days. 0 turns it off.",
+        details="Plivo has its own two figures, under Phone carrier.",
+    ),
+    "balance_very_low_inr": _m(
+        "voice-engine",
+        "balances",
+        "Very low: rupees left at an outside service",
+        "Told again every day until somebody says they have seen it. 0 turns it off.",
+    ),
+    "balance_low_share_pct": _m(
+        "voice-engine",
+        "balances",
+        "Low: part of a monthly allowance left",
+        "For services sold as so many a month, like emails. 0 turns it off.",
+    ),
+    "balance_very_low_share_pct": _m(
+        "voice-engine",
+        "balances",
+        "Very low: part of a monthly allowance left",
+        "Told again every day until somebody says they have seen it. 0 turns it off.",
+    ),
+    "service_ask_every_minutes": _m(
+        "voice-engine",
+        "balances",
+        "Check that calls can be answered after this much quiet",
+        "Before a call is placed, the companies that hear and think for our agents are asked for "
+        "one word if nothing has worked for this long. 0 turns it off.",
+        _OWN_LOOP,
+        details="Without it, an account that ran out of credit overnight is found out by the first "
+        "person we ring. Each question costs under a paisa.",
     ),
     "plivo_balance_critical": _m(
         "voice-engine",
@@ -3391,6 +3441,13 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "plivo_tax_pct": ControlHint(unit="percent", help="0 to 100."),
     "plivo_balance_warning": ControlHint(unit="rupees"),
     "plivo_balance_critical": ControlHint(unit="rupees"),
+    "balance_low_days": ControlHint(unit="days"),
+    "balance_very_low_days": ControlHint(unit="days"),
+    "balance_low_inr": ControlHint(unit="rupees"),
+    "balance_very_low_inr": ControlHint(unit="rupees"),
+    "balance_low_share_pct": ControlHint(unit="percent"),
+    "balance_very_low_share_pct": ControlHint(unit="percent"),
+    "service_ask_every_minutes": ControlHint(unit="minutes"),
     "carrier_charge_tolerance_pct": ControlHint(unit="percent"),
     "provider_count_tolerance_pct": ControlHint(unit="percent"),
     "own_loop_places_per_business_pct": ControlHint(unit="percent"),

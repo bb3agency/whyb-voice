@@ -84,11 +84,13 @@ function Facts({ service: s, mayWrite }: { service: ServiceBalance; mayWrite: bo
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <a href={s.pay_url} target="_blank" rel="noreferrer" className={SECONDARY_BUTTON}>
-          {s.pay_label}
-          <ExternalLink aria-hidden className="size-4" />
-          <span className="sr-only">(opens in a new tab)</span>
-        </a>
+        {s.pay_url ? (
+          <a href={s.pay_url} target="_blank" rel="noreferrer" className={SECONDARY_BUTTON}>
+            {s.pay_label ?? "Pay"}
+            <ExternalLink aria-hidden className="size-4" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        ) : null}
         {mayWrite ? (
           <>
             <ActionButton variant="secondary" status={check.status} pendingLabel="Checking…" successLabel="Checked" onClick={() => check.run(undefined)}>
@@ -123,18 +125,18 @@ function Record({ service }: { service: ServiceBalance }) {
   const entry: BalanceEntry | null =
     kind === "balance"
       ? amount
-        ? { kind, amount_inr: amount }
+        ? { kind, amount_inr: amount, note: "" }
         : null
       : kind === "top_up"
         ? amount
-          ? { kind, amount_inr: amount, on: on ?? todayIST() }
+          ? { kind, amount_inr: amount, on: on ?? todayIST(), note: "" }
           : null
         : kind === "date"
           ? on
-            ? { kind, on }
+            ? { kind, on, note: "" }
             : null
-          : limit && usedSoFar
-            ? { kind, limit, used: usedSoFar }
+          : limit
+            ? { kind, limit, used: usedSoFar || "0", note: "" }
             : null;
 
   return (
@@ -171,7 +173,7 @@ function Record({ service }: { service: ServiceBalance }) {
           <DatePicker label="On" value={on ?? todayIST()} onChange={setOn} max={todayIST()} />
         </>
       ) : kind === "date" ? (
-        <DatePicker label="Runs out or renews on" value={on} onChange={setOn} />
+        <DatePicker label="Date" hint={service.type_what ?? undefined} value={on} onChange={setOn} />
       ) : (
         <div className="grid grid-cols-2 gap-3">
           <WholeNumber label="A month" value={limit} onChange={setLimit} />
@@ -212,7 +214,8 @@ function Levels({ service }: { service: ServiceBalance }) {
   const [veryLowDays, setVeryLowDays] = useState(String(levels.very_low_days));
   const [lowInr, setLowInr] = useState(levels.low_inr);
   const [veryLowInr, setVeryLowInr] = useState(levels.very_low_inr);
-  const money = service.kind === "money";
+  // Rupee levels of a balance read from its own account are set beside that account's settings.
+  const money = service.kind === "money" && service.can_type.length > 0;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

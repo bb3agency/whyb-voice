@@ -156,6 +156,18 @@ async def note_dial_failure() -> None:
         )
 
 
+async def hold_now() -> None:
+    """Hold dials at once, with no failure to count: a service every call needs refuses us, and its
+    own alarm says so (`ops/service_hold`). Asked again every minute while that lasts, so the hold
+    does not end by itself first."""
+    try:
+        redis, key = get_redis(), _key("hold")
+        if not await redis.set(key, str(int(time.time())), nx=True, px=int(HOLD_MAX_S * 1000)):
+            await redis.pexpire(key, int(HOLD_MAX_S * 1000))
+    except Exception as exc:
+        log.warning("engine_dial_hold_unavailable", extra={"error": type(exc).__name__})
+
+
 async def note_dial_success() -> None:
     """A dial the engine accepted ends the run of failures."""
     try:
@@ -220,7 +232,14 @@ async def dial_hold_refusal() -> ProblemError | None:
     """The refusal for a dial while the engine is held, or None when it may dial.
 
     Probes when the hold is on and no process has probed in the last `PROBE_INTERVAL_S`;
-    a probe that answers lifts the hold for this dial and every one after it."""
+    a probe that answers lifts the hold for this dial and every one after it. An engine that
+    answers is not enough where a service its calls need refuses us, which is asked first."""
+    # Imported here: it reads the engine in use from this package.
+    from apps.api.ops.service_hold import prove_before_a_dial
+
+    if await prove_before_a_dial():
+        await hold_now()
+        return outage_hold_error()
     try:
         redis = get_redis()
         if not await redis.exists(_key("hold")):
@@ -264,6 +283,7 @@ __all__ = [
     "counts_as_engine_down",
     "dial_hold_refusal",
     "hold_is_on",
+    "hold_now",
     "hold_started_at",
     "note_dial_failure",
     "note_dial_success",
