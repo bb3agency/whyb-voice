@@ -261,6 +261,8 @@ class ResendTransport:
         self._from = _from_header(sender, sender_name)
         self._reply_to = reply_to
         self._honour_suppressions = honour_suppressions
+        #: Resend's own id of the last email it took, which its delivery events carry.
+        self.message_id: str | None = None
 
     def send(
         self,
@@ -371,12 +373,13 @@ class ResendTransport:
                 # no id to quote. Never a failure — inventing one here would make a
                 # delivered message look lost and burn a retry ladder for nothing.
                 decoded = None
+            self.message_id = _message_id(decoded)
             log.info(
                 "email_sent",
                 extra={
                     "transport": self.name,
                     "recipient_domain": _domain(to),
-                    "provider_message_id": _message_id(decoded),
+                    "provider_message_id": self.message_id,
                 },
             )
             self._expect_a_report()

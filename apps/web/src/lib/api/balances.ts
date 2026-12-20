@@ -9,6 +9,7 @@
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
+import { formatDateShort } from "@/components/arc/ist-dates";
 import { livePoll } from "@/lib/live/liveStatus";
 
 import { adminSession } from "./admin";
@@ -93,6 +94,15 @@ export function daysLeft(service: Pick<ServiceBalance, "days_left">): string | n
   if (!Number.isFinite(whole)) return null;
   if (whole < 1) return "Less than a day";
   return whole === 1 ? "About 1 day" : `About ${whole} days`;
+}
+
+/** How long it lasts; for an allowance with no pace, when it fills up again. */
+export function lasts(service: ServiceBalance): string | null {
+  if (service.state === "out") return "None";
+  const days = daysLeft(service);
+  if (days) return days;
+  const resets = service.allowance?.resets_on;
+  return resets ? `Renews ${formatDateShort(resets)}` : null;
 }
 
 /** "Gemini has run out" and its siblings, for the one sentence that leads a screen. */

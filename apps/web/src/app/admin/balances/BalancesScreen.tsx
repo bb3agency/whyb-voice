@@ -23,9 +23,8 @@ import {
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatIST,
-  formatISTDate,
 } from "@/components/ui";
-import { callsAtRisk, daysLeft, inTrouble, stateSentence, useBalances, type Balances, type ServiceBalance } from "@/lib/api/balances";
+import { callsAtRisk, daysLeft, inTrouble, lasts, stateSentence, useBalances, type Balances, type ServiceBalance } from "@/lib/api/balances";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
@@ -47,15 +46,6 @@ function stoppedBy(data: Balances): string {
   const names = (data.calls_stopped?.services ?? []).map((key) => data.services.find((s) => s.key === key)?.name ?? key);
   if (names.length === 0) return "the service below is";
   return names.length === 1 ? `${names[0]} is` : `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are`;
-}
-
-/** How long it lasts; for an allowance with no pace, when it fills up again. */
-function lasts(service: ServiceBalance): string | null {
-  if (service.state === "out") return "None";
-  const days = daysLeft(service);
-  if (days) return days;
-  const resets = formatISTDate(service.allowance?.resets_on);
-  return resets ? `Renews ${resets}` : null;
 }
 
 /** The sentence over the page: is anything about to stop? */
@@ -185,10 +175,10 @@ function ServiceTable({
       card: "block",
       cell: (s) => (
         <div>
-          <p className="text-ink tabular-nums">
-            <span className={s.left_text ? "font-semibold" : "text-ink-muted"}>{s.left_text ?? "Not known"}</span>
-            {s.state !== "out" && lasts(s) ? <span className="sm:hidden">, {lasts(s)?.replace(/^./, (c) => c.toLowerCase())}</span> : null}
+          <p className={`tabular-nums ${s.left_text ? "font-semibold text-ink" : "text-ink-muted"}`}>
+            {s.left_text ?? "Not known"}
           </p>
+          {s.state !== "out" && lasts(s) ? <p className="text-ink tabular-nums 2xl:hidden">{lasts(s)}</p> : null}
           {s.known_by === "nothing" ? null : (
             <p className="text-meta text-ink-muted">
               {HOW_SURE[s.known_by]}
@@ -202,7 +192,7 @@ function ServiceTable({
       id: "lasts",
       header: "Lasts",
       width: "fit",
-      hideBelow: "sm",
+      hideBelow: "2xl",
       cell: (s) => <span className={lasts(s) ? "text-ink tabular-nums" : "text-ink-muted"}>{lasts(s) ?? "Not known"}</span>,
     },
     {

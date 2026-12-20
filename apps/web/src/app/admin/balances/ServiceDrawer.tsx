@@ -18,7 +18,7 @@ import { SegmentedControl } from "@/components/interior/segmented-control";
 import { FIELD, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, formatIST, formatISTDate } from "@/components/ui";
 import { formatINR } from "@/lib/numberDisplay";
 import {
-  daysLeft,
+  lasts,
   useBalanceLevels,
   useCheckBalance,
   useRecordBalance,
@@ -38,7 +38,7 @@ const KIND_WORD: Record<BalanceEntryKind, string> = {
 export function ServiceDrawer({ service, onClose }: { service: ServiceBalance; onClose: () => void }) {
   const manage = useAdminAccess("ops:manage", "change balances");
   return (
-    <Drawer open onClose={onClose} title={service.name} description={service.stops} initialFocus="container">
+    <Drawer open onClose={onClose} title={service.name} description={`If it runs out: ${service.stops}`} initialFocus="container">
       <div className="divide-y divide-line *:py-5 *:first:pt-0 *:last:pb-0">
         <Facts service={service} mayWrite={manage.allowed} />
         <RestrictionNote reason={manage.refused ? manage.reason : null} />
@@ -69,7 +69,7 @@ function Facts({ service: s, mayWrite }: { service: ServiceBalance; mayWrite: bo
           }
         />
         <SettingRow label="Left" value={s.left_text ?? "Not known"} />
-        <SettingRow label="Lasts" value={s.state === "out" ? "None" : (daysLeft(s) ?? "Not known")} />
+        <SettingRow label="Lasts" value={lasts(s) ?? "Not known"} />
         {s.pace_inr_per_day ? <SettingRow label="We spend" value={`${formatINR(s.pace_inr_per_day)} a day`} /> : null}
         {s.date ? <SettingRow label={s.kind === "date" ? "Ends" : "Renews"} value={formatISTDate(s.date)} /> : null}
         <SettingRow label="Last looked" value={s.as_of ? formatIST(s.as_of) : "Never"} />

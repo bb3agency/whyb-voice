@@ -80,16 +80,30 @@ def _raise_bouncing(outcome: Outcome, state: str) -> None:
     )
 
 
+async def _tell_warnings(kind: str, email_id: str | None) -> None:
+    """One of our warnings to an admin arrived, or did not and goes another way (D-1169). The
+    address's own record does not wait on it: one that fails here is logged and left as sent."""
+    if not email_id:
+        return
+    try:
+        from apps.workers.service_warnings import heard_from_resend
+
+        await heard_from_resend(kind, email_id)
+    except Exception as exc:
+        log.warning("service_warning_report_not_kept", extra={"error": type(exc).__name__})
+
+
 async def record_email_event(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     event = payload.get("event")
     if not isinstance(event, dict):
         return "malformed"
     inbox_id = payload.get("inbox_id")
     kind = str(event.get("type"))
+    data = event.get("data")
+    email_id = data.get("email_id") if isinstance(data, dict) else None
     if kind == "email.failed":
-        data = event.get("data")
-        email_id = data.get("email_id") if isinstance(data, dict) else None
         log.warning("email_failed_at_provider", extra={"provider_email_id": email_id})
+        await _tell_warnings(kind, email_id)
         await _close_inbox(inbox_id)
         return "noted"
     moved = outcomes(event, get_settings())
@@ -117,6 +131,7 @@ async def record_email_event(ctx: dict[str, Any], payload: dict[str, Any]) -> st
             event=kind,
         )
         return "abandoned"
+    await _tell_warnings(kind, email_id)
     await _close_inbox(inbox_id)
     for outcome, state in blocked:
         _raise_bouncing(outcome, state)

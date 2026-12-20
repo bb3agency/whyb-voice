@@ -15,6 +15,10 @@ warning about the email service is also sent by WhatsApp, and one about WhatsApp
 to an admin who has that way switched off. When calls have stopped and nobody at all would be
 told, everybody is emailed.
 
+**Sent is not arrived.** Resend's and Meta's webhooks say later what became of a message
+(`heard_from_resend`, `heard_from_meta`); one that was lost goes to the same admin the other way
+at once.
+
 **The operators' alarm address** (`Settings.alerts_email`) is emailed by `core/alerting` the
 moment something is out, with neither the database nor this queue in between, so an admin with that
 same address is not emailed that first change a second time.
@@ -41,13 +45,21 @@ from apps.api.core.console_links import admin_balances_link
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.core.settings import get_settings
-from apps.api.core.transport import EmailPurpose, get_transport
+from apps.api.core.transport import EmailPurpose, ResendTransport, get_transport
 from apps.api.db.base import uuid7
 from apps.api.db.session import untenanted_session
-from apps.api.ops.admin_warnings import Channels, TemplateKey, everybody, send_whatsapp
+from apps.api.ops.admin_warnings import (
+    Channels,
+    TemplateKey,
+    everybody,
+    forget_own_whatsapp,
+    send_whatsapp,
+)
 from apps.api.ops.service_changes import ServiceChange, read_change
+from apps.api.whatsapp.webhooks import WabaEvent
 from apps.workers.email_render import OPERATOR_REASON, Email, product_email
 from apps.workers.whatsapp import Destination
+from apps.workers.whatsapp_meta import UNMATCHED
 
 log = get_logger(__name__)
 
@@ -60,6 +72,8 @@ CLAIM: Final = timedelta(minutes=5)
 #: The wait after each failed try, doubled each time.
 FIRST_WAIT: Final = timedelta(minutes=4)
 LONGEST_WAIT: Final = timedelta(hours=2)
+#: Tries one way before it is left to the other way and the next daily reminder.
+MOST_TRIES: Final = 8
 #: Tries that reached nobody before the operators' alarm says so.
 TRIES_BEFORE_ALARM: Final = 3
 
@@ -243,6 +257,15 @@ def compose_test() -> tuple[Email, tuple[str, ...]]:
     return email, ("Test, nothing is wrong", "Everything is fine", "Nothing", "Nothing to pay")
 
 
+@dataclass(frozen=True, slots=True)
+class Sent:
+    """Whether the carrier took a message, why not, and the handle its later report carries."""
+
+    taken: bool
+    why: str | None = None
+    ref: str | None = None
+
+
 # --- who is owed what -----------------------------------------------------------------
 
 
@@ -267,6 +290,17 @@ def _ways(admin: Channels, change: ServiceChange, *, alarm_address: str | None) 
     return ways
 
 
+def _other(way: Way) -> Way:
+    return "whatsapp" if way == "email" else "email"
+
+
+def _could(admin: Channels, way: Way) -> bool:
+    """Whether the admin can be reached that way at all, switched on or not."""
+    if way == "email":
+        return bool(admin.email)
+    return admin.number is not None and admin.verified_at is not None
+
+
 def _alarm_told(admin: Channels, change: ServiceChange, *, alarm_address: str | None) -> bool:
     """`core/alerting` emailed this very change to this very address."""
     return (
@@ -283,9 +317,11 @@ def who_gets_what(
     *,
     settled: set[tuple[UUID, UUID, str]],
     alarm_address: str | None,
+    failed: frozenset[tuple[UUID, UUID, str]] = frozenset(),
 ) -> list[Owed]:
     """Every message still owed. `settled` holds (warning, admin, way) already sent, being sent
-    or waiting for its next try."""
+    or waiting for its next try; `failed` the ones that did not arrive, which go the other way
+    too, switched on or not."""
     owed: dict[tuple[UUID, Way], list[tuple[UUID, ServiceChange]]] = {}
     by_id = {admin.admin_id: admin for admin in admins}
     for warning_id, change in changes:
@@ -297,7 +333,13 @@ def who_gets_what(
             # Everybody has switched everything off: calls stopping is not theirs to miss.
             ways = {a.admin_id: {"email"} for a in admins if a.email}
         for admin_id, wanted in ways.items():
-            for way in wanted:
+            reachable: tuple[Way, ...] = ("email", "whatsapp")
+            instead = {
+                _other(way)
+                for way in reachable
+                if (warning_id, admin_id, way) in failed and _could(by_id[admin_id], _other(way))
+            }
+            for way in wanted | instead:
                 if (warning_id, admin_id, way) not in settled:
                     owed.setdefault((admin_id, way), []).append((warning_id, change))
     return [Owed(by_id[admin_id], way, tuple(items)) for (admin_id, way), items in owed.items()]
@@ -314,13 +356,19 @@ _SETTLED: Final = (
     "WHERE warning_id = ANY(:ids) AND (status IN ('sent', 'skipped') "
     "OR (status = 'pending' AND updated_at > now() - make_interval(secs => :claim)) "
     "OR (status = 'failed' AND updated_at > now() - make_interval(secs => "
-    "LEAST(:first * power(2, GREATEST(attempts - 1, 0)), :longest))))"
+    "LEAST(:first * power(2, GREATEST(attempts - 1, 0)), :longest))) "
+    "OR (status = 'failed' AND attempts >= :most AND detail <> 'waiting_for_meta'))"
+)
+_FAILED: Final = (
+    "SELECT warning_id, admin_user_id, channel FROM outside_service_deliveries "
+    "WHERE warning_id = ANY(:ids) AND status = 'failed'"
 )
 _CLAIM_SQL: Final = (
     "INSERT INTO outside_service_deliveries AS d (id, warning_id, admin_user_id, channel, "
     "status, attempts) VALUES (:id, :warning, :admin, :way, 'pending', 1) "
     "ON CONFLICT (warning_id, admin_user_id, channel) DO UPDATE SET status = 'pending', "
-    "attempts = d.attempts + 1, detail = NULL, updated_at = now()"
+    "attempts = d.attempts + 1, detail = NULL, provider_ref = NULL, arrived_at = NULL, "
+    "updated_at = now()"
 )
 
 
@@ -345,10 +393,15 @@ async def _claim(session: AsyncSession) -> list[Owed]:
                     "claim": CLAIM.total_seconds(),
                     "first": FIRST_WAIT.total_seconds(),
                     "longest": LONGEST_WAIT.total_seconds(),
+                    "most": MOST_TRIES,
                 },
             )
         ).all()
     }
+    failed = frozenset(
+        (UUID(str(r[0])), UUID(str(r[1])), str(r[2]))
+        for r in (await session.execute(text(_FAILED), {"ids": ids})).all()
+    )
     read = [(warning_id, await read_change(session, warning_id)) for warning_id in ids]
     # None: a service taken off the list since.
     changes = [(warning_id, change) for warning_id, change in read if change is not None]
@@ -357,6 +410,7 @@ async def _claim(session: AsyncSession) -> list[Owed]:
         changes,
         settled=settled,
         alarm_address=get_settings().alerts_email,
+        failed=failed,
     )
     for message in owed:
         for warning_id, _ in message.changes:
@@ -372,10 +426,10 @@ async def _claim(session: AsyncSession) -> list[Owed]:
     return owed
 
 
-async def send_email(address: str, message: Email, *, key: str | None = None) -> bool:
+async def send_email(address: str, message: Email, *, key: str | None = None) -> Sent:
     transport = get_transport(EmailPurpose.OPERATOR)
     # Off the event loop: the mail transports are synchronous (`comp_notices`' reason).
-    return await asyncio.to_thread(
+    taken = await asyncio.to_thread(
         lambda: transport.send(
             to=address,
             subject=message.subject,
@@ -384,39 +438,48 @@ async def send_email(address: str, message: Email, *, key: str | None = None) ->
             idempotency_key=key,
         )
     )
+    ref = transport.message_id if isinstance(transport, ResendTransport) else None
+    return Sent(taken, None if taken else "email_not_sent", ref)
 
 
-async def _send(message: Owed) -> tuple[bool, str | None]:
-    """(it arrived at the carrier, why not)."""
-    changes = [change for _, change in message.changes]
+async def _send(message: Owed) -> list[tuple[list[UUID], Sent]]:
+    """What became of each change. WhatsApp sends trouble and "fine again" apart, so one refused
+    does not send the other twice."""
     if message.way == "email":
         key = f"service-warning/{message.admin.admin_id}/" + "-".join(
             sorted(str(warning_id)[-12:] for warning_id, _ in message.changes)
         )
-        sent = await send_email(str(message.admin.email), compose_email(changes), key=key)
-        return sent, None if sent else "email_not_sent"
+        mail = compose_email([change for _, change in message.changes])
+        sent = await send_email(str(message.admin.email), mail, key=key)
+        return [([warning_id for warning_id, _ in message.changes], sent)]
     destination = Destination(
         to_e164=str(message.admin.number), opt_in_at=message.admin.verified_at
     )
-    for template, variables in compose_whatsapp(changes):
-        result = await send_whatsapp(destination, template, variables)
-        if not result.delivered:
-            return False, result.reason
-    return True, None
+    told: list[tuple[list[UUID], Sent]] = []
+    for part in (
+        [pair for pair in message.changes if _is_trouble(pair[1])],
+        [pair for pair in message.changes if not _is_trouble(pair[1])],
+    ):
+        for template, variables in compose_whatsapp([change for _, change in part]):
+            result = await send_whatsapp(destination, template, variables)
+            sent = Sent(result.delivered, result.reason or None, result.ref)
+            told.append(([warning_id for warning_id, _ in part], sent))
+    return told
 
 
-async def _settle(message: Owed, sent: bool, why: str | None) -> None:
+async def _settle(message: Owed, ids: list[UUID], sent: Sent) -> None:
     async with untenanted_session() as session:
         await session.execute(
             text(
                 "UPDATE outside_service_deliveries SET status = :status, detail = :why, "
-                "updated_at = now() WHERE warning_id = ANY(:ids) AND admin_user_id = :admin "
-                "AND channel = :way"
+                "provider_ref = :ref, updated_at = now() WHERE warning_id = ANY(:ids) "
+                "AND admin_user_id = :admin AND channel = :way"
             ),
             {
-                "status": "sent" if sent else "failed",
-                "why": why,
-                "ids": [warning_id for warning_id, _ in message.changes],
+                "status": "sent" if sent.taken else "failed",
+                "why": sent.why,
+                "ref": sent.ref,
+                "ids": ids,
                 "admin": message.admin.admin_id,
                 "way": message.way,
             },
@@ -430,20 +493,86 @@ async def deliver_owed() -> dict[str, int]:
     tally = {"sent": 0, "failed": 0}
     for message in owed:
         try:
-            sent, why = await _send(message)
+            told = await _send(message)
         except Exception as exc:
             log.warning(
                 "service_warning_send_failed",
                 extra={"way": message.way, "error": type(exc).__name__},
             )
-            sent, why = False, type(exc).__name__
-        await _settle(message, sent, why)
-        tally["sent" if sent else "failed"] += 1
+            told = [([wid for wid, _ in message.changes], Sent(False, type(exc).__name__))]
+        for ids, sent in told:
+            await _settle(message, ids, sent)
+            tally["sent" if sent.taken else "failed"] += 1
     if tally["failed"]:
         await _say_if_nobody_was_told()
     if owed:
         log.info("service_warnings_sent", extra=tally)
     return tally
+
+
+# --- what the carriers report afterwards ------------------------------------------------
+
+#: Resend's events that mean this email did not reach its reader.
+_EMAIL_LOST: Final = {
+    "email.bounced": "bounced",
+    "email.failed": "failed_at_provider",
+    "email.suppressed": "suppressed",
+}
+
+
+async def _report(way: Way, ref: str, *, lost: str | None) -> int:
+    """Record that the message `ref` arrived, or was `lost` and why. How many changes it carried."""
+    async with untenanted_session() as session:
+        rows = await session.execute(
+            text(
+                "UPDATE outside_service_deliveries SET updated_at = now(), arrived_at = now() "
+                "WHERE channel = :way AND provider_ref = :ref AND arrived_at IS NULL RETURNING id"
+                if lost is None
+                else "UPDATE outside_service_deliveries SET updated_at = now(), status = "
+                "'failed', detail = :why WHERE channel = :way AND provider_ref = :ref "
+                "AND status = 'sent' AND arrived_at IS NULL RETURNING id"
+            ),
+            {"way": way, "ref": ref, **({} if lost is None else {"why": lost})},
+        )
+        return len(rows.all())
+
+
+async def heard_from_resend(kind: str, email_id: str) -> str:
+    """One Resend event about one of our emails. A warning that was lost goes the other way now."""
+    if kind == "email.delivered":
+        return "arrived" if await _report("email", email_id, lost=None) else "not_a_warning"
+    why = _EMAIL_LOST.get(kind)
+    if why is None or not await _report("email", email_id, lost=why):
+        return "not_a_warning"
+    await deliver_owed()
+    return "lost"
+
+
+async def heard_from_meta(event: WabaEvent, *, last_try: bool = True) -> str:
+    """One Meta event about our own WhatsApp account."""
+    ref = event.detail.get("message_ref")
+    if event.kind == "send_failed" and ref:
+        if await _report("whatsapp", ref, lost=f"meta_{event.code or 'unknown'}"):
+            await deliver_owed()
+            return "lost"
+        # Meta can report before our own record of the send is committed.
+        return "not_a_warning" if last_try else UNMATCHED
+    if event.kind == "delivered" and ref:
+        return "arrived" if await _report("whatsapp", ref, lost=None) else "not_a_warning"
+    if event.kind in {"template_status", "account", "phone_name", "phone_quality"}:
+        # What we may send has changed: ask Meta afresh, and send what was waiting for it.
+        await forget_own_whatsapp()
+        async with untenanted_session() as session:
+            await session.execute(
+                text(
+                    "UPDATE outside_service_deliveries SET updated_at = now() - interval '1 day' "
+                    "WHERE status = 'failed' AND detail = 'waiting_for_meta' "
+                    "AND updated_at > now() - interval '1 day'"
+                )
+            )
+        await deliver_owed()
+        return "own_account_changed"
+    return "own_account"
 
 
 async def _say_if_nobody_was_told() -> None:
@@ -499,10 +628,13 @@ __all__ = [
     "GATHER",
     "WHATSAPP_SERVICE",
     "Owed",
+    "Sent",
     "compose_email",
     "compose_test",
     "compose_whatsapp",
     "deliver_owed",
+    "heard_from_meta",
+    "heard_from_resend",
     "send_email",
     "send_service_warning",
     "sweep_service_warnings",

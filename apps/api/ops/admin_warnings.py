@@ -358,6 +358,28 @@ async def mine(session: AsyncSession, admin_id: UUID) -> Channels:
     return _channels(row)
 
 
+@dataclass(frozen=True, slots=True)
+class LastTold:
+    """The last warning sent to an admin one way, and whether it got there. `sent` means the
+    carrier took it and has not yet said more."""
+
+    at: datetime
+    state: Literal["sending", "sent", "arrived", "failed"]
+
+
+async def last_told(session: AsyncSession, admin_id: UUID) -> dict[str, LastTold]:
+    rows = await session.execute(
+        text(
+            "SELECT DISTINCT ON (channel) channel, updated_at, CASE WHEN status = 'pending' "
+            "THEN 'sending' WHEN status = 'sent' AND arrived_at IS NOT NULL THEN 'arrived' "
+            "ELSE status END FROM outside_service_deliveries WHERE admin_user_id = :id "
+            "AND status <> 'skipped' ORDER BY channel, created_at DESC"
+        ),
+        {"id": admin_id},
+    )
+    return {str(r[0]): LastTold(at=r[1], state=r[2]) for r in rows.all()}
+
+
 async def _audit(
     session: AsyncSession, actor: Principal, *, ip: str | None, change: str, **facts: bool
 ) -> None:
@@ -387,12 +409,18 @@ async def set_switches(
             "Confirm your WhatsApp number first.",
             remediation="Add your number, then enter the code we send to it.",
         )
+    # Two statements: an upsert would check "WhatsApp on needs a proved number" against the new
+    # row, which holds no number, and refuse before it ever reached the one that does.
     await session.execute(
         text(
-            "INSERT INTO admin_warning_channels (admin_user_id, email_on, whatsapp_on) "
-            "VALUES (:id, :email, :whatsapp) ON CONFLICT (admin_user_id) DO UPDATE SET "
-            "email_on = EXCLUDED.email_on, whatsapp_on = EXCLUDED.whatsapp_on, "
-            "updated_at = now()"
+            "INSERT INTO admin_warning_channels (admin_user_id) VALUES (:id) ON CONFLICT DO NOTHING"
+        ),
+        {"id": admin_id},
+    )
+    await session.execute(
+        text(
+            "UPDATE admin_warning_channels SET email_on = :email, whatsapp_on = :whatsapp, "
+            "updated_at = now() WHERE admin_user_id = :id"
         ),
         {"id": admin_id, "email": email_on, "whatsapp": whatsapp_on},
     )
@@ -590,11 +618,13 @@ __all__ = [
     "REFUSED_WORDS",
     "TEMPLATE_KEYS",
     "Channels",
+    "LastTold",
     "OwnWhatsApp",
     "TemplateKey",
     "confirm_number",
     "everybody",
     "forget_own_whatsapp",
+    "last_told",
     "mine",
     "own_whatsapp",
     "refuse_code",

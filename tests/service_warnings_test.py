@@ -252,6 +252,12 @@ def test_what_was_sent_is_not_owed_again() -> None:
 # --- sending --------------------------------------------------------------------------
 
 
+_NO_NUMBERS = (
+    "UPDATE admin_warning_channels SET whatsapp_on = false, whatsapp_verified_at = NULL, "
+    "whatsapp_e164 = NULL"
+)
+
+
 class Post:
     """Both carriers, recording."""
 
@@ -287,15 +293,14 @@ async def post(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Post]:
         await session.execute(
             text("UPDATE outside_service_warnings SET created_at = now() - interval '3 days'")
         )
+        # Admins of other tests would be messaged by this one's warnings.
+        await session.execute(text(_NO_NUMBERS))
     await get_redis().delete(KEPT)
     found = Post()
     monkeypatch.setattr(sender, "get_transport", lambda _purpose: found)
     monkeypatch.setattr(warnings, "get_whatsapp_transport", lambda: Phone(found))
     monkeypatch.setattr(get_settings(), "alerts_email", None)
     yield found
-    async with untenanted_session() as session:
-        # These numbers would be messaged by the next test's warnings.
-        await session.execute(text("UPDATE admin_warning_channels SET whatsapp_on = false"))
     await get_redis().delete(KEPT)
 
 
@@ -457,6 +462,175 @@ async def test_whatsapp_waits_for_meta_and_email_goes_alone(
     await age(warning)
     await sender.deliver_owed()
     assert [m.template for m in post.whatsapps] == ["whyb_service_balance_v1"]
+
+
+# --- what the carriers report afterwards ----------------------------------------------
+
+
+async def refer(warning: UUID, way: str, ref: str) -> None:
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "UPDATE outside_service_deliveries SET provider_ref = :r "
+                "WHERE warning_id = :w AND channel = :c"
+            ),
+            {"w": warning, "c": way, "r": ref},
+        )
+
+
+async def test_an_email_that_bounces_goes_by_whatsapp_though_that_is_off(post: Post) -> None:
+    from apps.workers.email_events import record_email_event
+
+    me = await _make_operator()
+    await prove(me)
+    async with untenanted_session() as session:
+        await session.execute(
+            text("UPDATE admin_warning_channels SET whatsapp_on = false WHERE admin_user_id = :i"),
+            {"i": me},
+        )
+    warning = await owe("gemini")
+    await sender.deliver_owed()
+    assert post.whatsapps == []
+    ref = f"re_{uuid4().hex}"
+    await refer(warning, "email", ref)
+    event = {"type": "email.failed", "data": {"email_id": ref}}
+    assert await record_email_event({}, {"event": event}) == "noted"
+    assert len(post.whatsapps) == 1
+    found = await deliveries(warning, me)
+    assert found["email"] == ("failed", 1, "failed_at_provider")
+    assert found["whatsapp"][0] == "sent"
+
+
+async def test_an_email_that_arrives_is_marked_so_and_stays_so(post: Post) -> None:
+    me = await _make_operator()
+    warning = await owe("gemini")
+    await sender.deliver_owed()
+    ref = f"re_{uuid4().hex}"
+    await refer(warning, "email", ref)
+    assert await sender.heard_from_resend("email.delivered", ref) == "arrived"
+    assert await sender.heard_from_resend("email.bounced", ref) == "not_a_warning"
+    assert await sender.heard_from_resend("email.delivery_delayed", ref) == "not_a_warning"
+    async with untenanted_session() as session:
+        assert (await warnings.last_told(session, me))["email"].state == "arrived"
+
+
+async def test_a_report_that_cannot_be_kept_does_not_lose_the_addresss_own(
+    post: Post, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.workers.email_events import record_email_event
+
+    async def broken(*_: Any) -> str:
+        raise RuntimeError("no database")
+
+    monkeypatch.setattr(sender, "heard_from_resend", broken)
+    event = {"type": "email.failed", "data": {"email_id": "re_x"}}
+    assert await record_email_event({}, {"event": event}) == "noted"
+
+
+def status_update(word: str, message_id: str) -> dict[str, Any]:
+    """One message status as Meta posts it, for our own account."""
+    status: dict[str, Any] = {"id": message_id, "status": word, "timestamp": "1797766800"}
+    if word == "failed":
+        status["errors"] = [{"code": 131026}]
+    value = {"metadata": {"phone_number_id": "100000000000001"}, "statuses": [status]}
+    return {
+        "object": "whatsapp_business_account",
+        "entry": [{"id": "200000000000002", "changes": [{"field": "messages", "value": value}]}],
+    }
+
+
+async def test_a_whatsapp_that_is_not_delivered_goes_by_email_though_that_is_off(
+    post: Post, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.api.whatsapp.webhooks import extract_events, message_ref
+    from apps.workers.whatsapp_meta import ingest_whatsapp_event
+
+    meta(monkeypatch, {})
+    me = await _make_operator()
+    await prove(me)
+    async with untenanted_session() as session:
+        await warnings.set_switches(
+            session, actor(me), me, email_on=False, whatsapp_on=True, ip=None
+        )
+    wamid = f"wamid.{uuid4().hex}"
+    post.whatsapp_result = SendResult(SendStatus.DELIVERED, ref=message_ref(wamid))
+    warning = await owe("gemini")
+    await sender.deliver_owed()
+    address = await email_of(me)
+    assert post.to(address) == []
+
+    [lost] = extract_events(status_update("failed", wamid))
+    assert await ingest_whatsapp_event({}, {"event": lost.payload()}) == "lost"
+    assert len(post.to(address)) == 1
+    assert (await deliveries(warning, me))["whatsapp"] == ("failed", 1, "meta_131026")
+
+
+async def test_meta_reports_arrival_and_what_is_not_a_warning_is_left_alone(
+    post: Post, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.api.whatsapp.webhooks import extract_events, message_ref
+    from apps.workers.whatsapp_meta import ingest_whatsapp_event
+
+    meta(monkeypatch, {})
+    me = await _make_operator()
+    await prove(me)
+    wamid = f"wamid.{uuid4().hex}"
+    post.whatsapp_result = SendResult(SendStatus.DELIVERED, ref=message_ref(wamid))
+    await owe("gemini")
+    await sender.deliver_owed()
+    [read] = extract_events(status_update("read", wamid))
+    assert wamid not in json.dumps(read.payload())
+    assert await ingest_whatsapp_event({}, {"event": read.payload()}) == "arrived"
+    async with untenanted_session() as session:
+        assert (await warnings.last_told(session, me))["whatsapp"].state == "arrived"
+
+    [other] = extract_events(status_update("delivered", "wamid.other"))
+    assert await ingest_whatsapp_event({}, {"event": other.payload()}) == "not_a_warning"
+    [early] = extract_events(status_update("failed", "wamid.other"))
+    with pytest.raises(Retry):
+        await ingest_whatsapp_event({"job_try": 1}, {"event": early.payload()})
+    last = await ingest_whatsapp_event({"job_try": 3}, {"event": early.payload()})
+    assert last == "not_a_warning"
+
+
+async def test_metas_approval_sends_what_was_waiting_at_once(
+    post: Post, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.api.whatsapp.webhooks import extract_events
+
+    meta(monkeypatch, {"service_low": "PENDING"})
+    await prove(await _make_operator())
+    await owe("gemini")
+    await sender.deliver_owed()
+    assert post.whatsapps == []
+    meta(monkeypatch, {})
+    update = {"event": "APPROVED", "message_template_name": "whyb_service_balance_v1"}
+    change = {"field": "message_template_status_update", "value": update}
+    [approved] = extract_events(
+        {
+            "object": "whatsapp_business_account",
+            "entry": [{"id": "200000000000002", "changes": [change]}],
+        }
+    )
+    assert await sender.heard_from_meta(approved) == "own_account_changed"
+    assert len(post.whatsapps) == 1
+    assert await sender.heard_from_meta(replace(approved, kind="activity")) == "own_account"
+
+
+async def test_a_way_is_left_alone_after_its_last_try(post: Post) -> None:
+    me = await _make_operator()
+    warning = await owe("gemini")
+    post.email_works = False
+    await sender.deliver_owed()
+    async with untenanted_session() as session:
+        await session.execute(
+            text("UPDATE outside_service_deliveries SET attempts = :n WHERE warning_id = :w"),
+            {"n": sender.MOST_TRIES, "w": warning},
+        )
+    await age(warning, minutes=600)
+    post.emails.clear()
+    await sender.deliver_owed()
+    assert post.to(await email_of(me)) == []
 
 
 # --- our WhatsApp at Meta -------------------------------------------------------------

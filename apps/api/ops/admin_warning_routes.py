@@ -74,6 +74,15 @@ class OwnWhatsAppOut(BaseModel):
     messages: list[WarningMessageOut]
 
 
+class LastToldOut(BaseModel):
+    """The last warning sent to you one way. `sent`: taken by the carrier, not yet reported on."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    at: datetime
+    state: Literal["sending", "sent", "arrived", "failed"]
+
+
 class AdminWarningsOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -88,6 +97,8 @@ class AdminWarningsOut(BaseModel):
     #: How many admin accounts are told by each way now, this one included.
     told_by_email: int
     told_by_whatsapp: int
+    last_email: LastToldOut | None
+    last_whatsapp: LastToldOut | None
     whatsapp: OwnWhatsAppOut
 
 
@@ -161,10 +172,15 @@ def _own_out(own: warnings.OwnWhatsApp) -> OwnWhatsAppOut:
     )
 
 
+def _last_out(told: warnings.LastTold | None) -> LastToldOut | None:
+    return None if told is None else LastToldOut(at=told.at, state=told.state)
+
+
 async def _out(me: UUID, own: warnings.OwnWhatsApp) -> AdminWarningsOut:
     async with untenanted_session() as session:
         everybody = await warnings.everybody(session)
         mine = await warnings.mine(session, me)
+        last = await warnings.last_told(session, me)
     ready = own.can_send("service_low")
     return AdminWarningsOut(
         email=mine.email,
@@ -175,6 +191,8 @@ async def _out(me: UUID, own: warnings.OwnWhatsApp) -> AdminWarningsOut:
         code_waiting=mine.code_waiting,
         told_by_email=sum(1 for a in everybody if a.email and a.email_on),
         told_by_whatsapp=sum(1 for a in everybody if a.whatsapp_to) if ready else 0,
+        last_email=_last_out(last.get("email")),
+        last_whatsapp=_last_out(last.get("whatsapp")),
         whatsapp=_own_out(own),
     )
 
@@ -289,7 +307,7 @@ async def send_me_a_test(session: GlobalSession, principal: Writer) -> TestSentO
     email, variables = compose_test()
     by_email: Literal["sent", "failed", "off"] = "off"
     if mine.email and mine.email_on:
-        by_email = "sent" if await send_email(mine.email, email) else "failed"
+        by_email = "sent" if (await send_email(mine.email, email)).taken else "failed"
     by_whatsapp: Literal["sent", "failed", "off", "waiting_for_meta"] = "off"
     if mine.whatsapp_to:
         result = await warnings.send_whatsapp(
