@@ -494,6 +494,7 @@ from apps.workers.whatsapp_meta import (
     queue_missing_whatsapp_templates,
     seed_whatsapp_templates,
 )
+from apps.workers.whatsapp_wording import write_whatsapp_message
 
 log = get_logger(__name__)
 
@@ -589,6 +590,7 @@ FUNCTIONS: list[Any] = [
         # A campaign's WhatsApp follow-up, written by Pip on the owner's press (D-1041,
         # `follow_ups/campaign_whatsapp.set_up`), from the outbox.
         write_campaign_whatsapp_follow_up,
+        write_whatsapp_message,
         # The Improve tab's automatic moves for a campaign: a decided opening test, and the
         # best hours when Pip may (`campaigns/improve.queue_improve`, after its calls end).
         campaign_improve,

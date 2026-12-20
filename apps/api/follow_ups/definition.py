@@ -35,7 +35,7 @@ MAX_CAMPAIGNS: Final = 50
 #: `inbound.lines.MAX_LINES`, the most open lines an account keeps.
 MAX_INBOUND_LINES: Final = 50
 MAX_OUTCOMES: Final = 30
-MAX_VALUES: Final = 10
+MAX_VALUES: Final = 30
 MAX_WHY_CHARS: Final = 120
 MAX_TEXT_VALUE_CHARS: Final = 200
 #: The default for how long a run stays open (docs/FOLLOW-UPS.md, Settings). How far a run

@@ -23,7 +23,7 @@ from apps.api.actions.credentials import CredentialUnusableError, resolve_creden
 from apps.api.actions.execution import REQUEST_TIMEOUT_S, send_prepared
 from apps.api.actions.schema import PreparedRequest, WhatsAppConfig
 from apps.api.integrations.egress_guard import EgressRefusedError, egress_client
-from apps.api.whatsapp import sends
+from apps.api.whatsapp import sends, template_users
 
 #: The client's own WhatsApp connections a team alert may go through.
 PROVIDER_KINDS: Final = ("aisensy", "meta_cloud", "interakt")
@@ -95,6 +95,16 @@ async def send(
             config, api_key=cred.secret, recipient_e164=number_e164, body_values=body_values
         )
     elif cred.kind == "meta_cloud":
+        fitted = await template_users.values_for(
+            session,
+            credential_id=credential_id,
+            name=template,
+            language=language,
+            values=body_values,
+        )
+        if fitted is None:
+            return False
+        body_values = fitted
         connected = cred.non_secret.get("phone_number_id")
         request = wa.build_meta_cloud(
             config,
