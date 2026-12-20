@@ -21,7 +21,7 @@ import asyncio
 import math
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final, cast
+from typing import Any, Final, cast, get_args
 from uuid import UUID
 
 from sqlalchemy import text
@@ -69,6 +69,7 @@ from whyb_shared.events import (
     TranscriptTurn,
     TurnTiming,
 )
+from whyb_shared.line_quality import Fault, LineReport
 from whyb_shared.turn_checks import looks_something_up
 from whyb_shared.voice_lines import stand_in_voice
 from whyb_shared.voice_session import CallReport, CarrierName, EndReason, FirstWord
@@ -599,10 +600,32 @@ def _first_word(first: FirstWord | None, connect_s: int | None) -> dict[str, Any
     }
 
 
+def _line(line: LineReport | None) -> dict[str, Any]:
+    """The caller's line in the call's own numbers. Nothing when no speech was measured on it:
+    a zero there would read as a good line."""
+    if line is None or not (line.voice_ms or line.spells):
+        return {}
+    out: dict[str, Any] = {
+        "line_voice_db": line.voice_db,
+        "line_noise_db": line.noise_db,
+        "line_gaps": line.gaps,
+        "line_gap_ms": line.gap_ms,
+        "line_gaps_told": int(line.gaps_can_be_told),
+        "line_missing_ms": line.missing_ms,
+        "line_longest_wait_ms": line.longest_wait_ms,
+    }
+    for fault in get_args(Fault):
+        spells = [spell for spell in line.spells if spell.state == fault]
+        out[f"line_{fault}"] = len(spells)
+        out[f"line_{fault}_s"] = sum(spell.lasted_ms for spell in spells) / 1000
+    return out
+
+
 def report_quality(report: CallReport, *, connect_s: int | None = None) -> CallQuality | None:
     measured = report.timings or report.service_timings or report.first_word
     sounds = report.wordless_sounds or report.own_voice_heard or report.caller_loud_ms
-    if not (measured or report.interruptions or report.keypad_entries or sounds):
+    line = _line(report.line)
+    if not (measured or report.interruptions or report.keypad_entries or sounds or line):
         return None
     thinking = _provider(report, "thinking", "ttfb")
     speaking = _provider(report, "speaking", "ttfb")
@@ -641,6 +664,7 @@ def report_quality(report: CallReport, *, connect_s: int | None = None) -> CallQ
         own_voice_heard=report.own_voice_heard,
         caller_loud_s=None if report.caller_loud_ms is None else report.caller_loud_ms / 1000,
         **_first_word(report.first_word, connect_s),
+        **line,
     )
 
 

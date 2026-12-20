@@ -440,6 +440,31 @@ open sooner and loses nothing, the "hello?" an opening waits for included. Keys 
 deaf: sound arriving at the pace of speech is live whatever its stamp says. The report's `stale_audio_ms` is
 how much was left out, which is about how long the caller was on the line before anybody heard them.
 
+## The caller's line
+
+The loop measures the caller's sound where the carrier's stream comes in (`carrier.framing`,
+`whyb_shared.line_quality.CallerLine`), so what it says about the line is never the model's guess.
+`CallerLine.line_now()` is what is true right now and for how long; `CallReport.line` is the whole call.
+
+| State | How it is told | What it cannot show |
+|---|---|---|
+| `broken` | Pieces of exact digital silence, or the same 20 ms twice, inside loud speech: four in six seconds and 8% of the speech. Ends after 3 s of speech without one | Loss on the mobile network's radio side: the network's decoder repeats and fades the voice (3GPP TS 26.091 v18, 6.2.3), like the end of a word. A phone that silences its own pauses sounds the same, so there it is never said |
+| `quiet` | Two seconds of a voice over 45 dB under full scale, no words made of it, and no louder voice in the last minute | A distant television in a silent room measures the same, so it is reported and never spoken about |
+| `nothing` | No sound from the carrier for 3 s, on a call where it had been sending through quiet | Whether the caller's phone or the carrier stopped |
+
+- The agent's own sound, and 0.6 s after it, is left out: it can come back as an echo.
+- Plivo's page gives each piece a number and a time and says nothing of lost packets, silence or
+  jitter (audio-streaming-reference, read 20 Dec 2026), so a missing stamp changes no state. The report
+  counts it (`missing_ms`), which will show what Plivo does. Between Plivo and us is TCP: pieces come
+  late, never missing (`longest_wait_ms`).
+- Sarvam's realtime hearing gives no confidence for its words, and for a sound without words it sends
+  nothing Pipecat passes on (`pipecat/services/sarvam/stt.py`, 1.18.0). "A voice and no words" is
+  therefore counted (`wordless_sounds`) and is no state: a television is a voice.
+- It costs 0.12% of one core a call (`voice_worker/measure_line.py` measures it).
+- The thresholds are console settings (`own_loop_line_*`). Until **Let the agent say the line is bad**
+  is on, `may_say` is false and the agent says nothing about the line. An operator sees the figures on
+  the call's page, "How the call went".
+
 ## The report
 
 - Times are milliseconds from the moment the carrier's stream started, and the recording keeps the

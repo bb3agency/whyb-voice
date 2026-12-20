@@ -22308,6 +22308,7 @@ export interface components {
             keypad_entries?: number | null;
             /** Knowledge Turns */
             knowledge_turns?: number | null;
+            line?: components["schemas"]["CallerLineOut"] | null;
             /** Long Silences */
             long_silences?: number | null;
             /** Longest Silence S */
@@ -22912,6 +22913,37 @@ export interface components {
              * @enum {string}
              */
             state: "none" | "queued" | "running" | "done" | "failed" | "skipped";
+        };
+        /**
+         * CallerLineOut
+         * @description The caller's line as our call loop measured it from the sound (`events.CallQuality.line_*`).
+         *     Levels are decibels of full scale: a usual telephone voice is about -26.
+         */
+        CallerLineOut: {
+            /** Broken */
+            broken: number;
+            /** Broken S */
+            broken_s: number;
+            /** Gap Ms */
+            gap_ms: number;
+            /** Gaps */
+            gaps: number;
+            /** Gaps Told */
+            gaps_told: number;
+            /** Missing Ms */
+            missing_ms?: number | null;
+            /** Noise Db */
+            noise_db?: number | null;
+            /** Nothing */
+            nothing: number;
+            /** Nothing S */
+            nothing_s: number;
+            /** Quiet */
+            quiet: number;
+            /** Quiet S */
+            quiet_s: number;
+            /** Voice Db */
+            voice_db?: number | null;
         };
         /**
          * CallerMemoryIn

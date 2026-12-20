@@ -12466,6 +12466,16 @@
             ],
             "title": "Knowledge Turns"
           },
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallerLineOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "long_silences": {
             "anyOf": [
               {
@@ -14338,6 +14348,93 @@
           "checked_at"
         ],
         "title": "CallerHelpOut",
+        "type": "object"
+      },
+      "CallerLineOut": {
+        "description": "The caller's line as our call loop measured it from the sound (`events.CallQuality.line_*`).\nLevels are decibels of full scale: a usual telephone voice is about -26.",
+        "properties": {
+          "broken": {
+            "title": "Broken",
+            "type": "integer"
+          },
+          "broken_s": {
+            "title": "Broken S",
+            "type": "number"
+          },
+          "gap_ms": {
+            "title": "Gap Ms",
+            "type": "integer"
+          },
+          "gaps": {
+            "title": "Gaps",
+            "type": "integer"
+          },
+          "gaps_told": {
+            "title": "Gaps Told",
+            "type": "integer"
+          },
+          "missing_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Ms"
+          },
+          "noise_db": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noise Db"
+          },
+          "nothing": {
+            "title": "Nothing",
+            "type": "integer"
+          },
+          "nothing_s": {
+            "title": "Nothing S",
+            "type": "number"
+          },
+          "quiet": {
+            "title": "Quiet",
+            "type": "integer"
+          },
+          "quiet_s": {
+            "title": "Quiet S",
+            "type": "number"
+          },
+          "voice_db": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Db"
+          }
+        },
+        "required": [
+          "gaps",
+          "gap_ms",
+          "gaps_told",
+          "broken",
+          "broken_s",
+          "quiet",
+          "quiet_s",
+          "nothing",
+          "nothing_s"
+        ],
+        "title": "CallerLineOut",
         "type": "object"
       },
       "CallerMemoryIn": {
