@@ -50,7 +50,7 @@ from whyb_shared.engine import (
 )
 from whyb_shared.languages import LANGUAGES
 from whyb_shared.opening_notices import NONE_SAID
-from whyb_shared.spoken_style import WHY_PREFIX, opening_in, style_for, why_line_in
+from whyb_shared.spoken_style import WHY_PREFIX, CallWhy, opening_in, style_for, why_line_in
 
 pytestmark = pytest.mark.anyio
 
@@ -117,6 +117,30 @@ def test_a_line_opens_its_own_calls_with_its_own_line_and_the_notices() -> None:
     assert said is not None and "Is now a good time to talk?" in said
     assert "I am an AI assistant." in said and "This call is recorded." in said
     assert ASKED_AS_ANSWERED not in said
+
+
+OWN = "Hi, this is Asha from Pedal Works. Is now a good time to talk?"
+
+
+@pytest.mark.parametrize("why", [None, "asked", "cut_short"])
+@pytest.mark.parametrize(("ai", "recording"), [(0, 0), (0, 1), (1, 0), (1, 1)])
+@pytest.mark.parametrize("own", ["", OWN])
+@pytest.mark.parametrize("direction", ["inbound", "outbound", "both"])
+@pytest.mark.parametrize("language", ["en-IN", "te-IN", "hi-IN"])
+def test_each_notice_switched_on_is_said_once_and_no_other(
+    language: str, direction: str, own: str, ai: int, recording: int, why: CallWhy | None
+) -> None:
+    """A call back through an inbound line, whatever its line has for an opening and its reason."""
+    script = CallScript(opening_line=GREETING, outbound_opening_line=own)
+    row = _row(direction, language, script=script) | {
+        "ai_disclosure_enabled": bool(ai),
+        "recording_notice_enabled": bool(recording),
+    }
+    words = dial_first_words(row, test_call=False, call_is_recorded=True, through_line=True)
+    said = with_why(words or "", why_line_in(language, why))
+    assert said.count("I am an AI assistant.") == ai
+    assert said.count("This call is recorded.") == recording
+    assert said and ASKED_AS_ANSWERED not in said
 
 
 def test_an_agent_that_only_places_calls_keeps_its_own_opening() -> None:

@@ -124,7 +124,7 @@ def test_what_the_section_costs() -> None:
     # THIS CALL's "Said first", replace the quoted turn (+49). 27 Nov 2026 (founder's call):
     # what THIS CALL says is our list, never records the agent checked (+62).
     # D-1170 (founder, 20 Dec 2026): a call that follows another goes on from it, and why is not
-    # said a second time when the first words said it (+139).
+    # said a second time when the first words said it (+129).
     assert len(start) - len(spoken) < 1_280
 
 

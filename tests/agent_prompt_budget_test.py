@@ -7,6 +7,7 @@ our search tool.
 from __future__ import annotations
 
 from apps.api.agents.starters import starter_for
+from tests.opening_continues_test import _cfg as _places_calls
 from whyb_shared.call_script import (
     CallScript,
     CollectField,
@@ -183,6 +184,11 @@ def _starter(job: str) -> CallScript:
 #: loop stops by itself (a repeated sentence or question, brackets, a doubled polite word).
 PER_CALL_MAX = 7_849
 PER_CALL_ONE_LANGUAGE_MAX = 7_063
+#: The whole instructions of an agent that places calls, with its short script and opening and
+#: without `CALL_INSTRUCTIONS`. The two above have no opening, so they do not see START OF THE CALL
+#: or what a placed call is told grow. Pinned at its size when D-1170 added 129 to every placed
+#: call (one that follows another goes on from it).
+PLACED_CALL_PROMPT_MAX = 7_986
 
 
 def _platform_only(languages_extra: list[str]) -> AgentConfig:
@@ -207,3 +213,9 @@ def test_what_a_call_reads_of_ours_stays_small() -> None:
     print(f"per call turn: three languages {three} chars, one language {one} chars")
     assert three <= PER_CALL_MAX
     assert one <= PER_CALL_ONE_LANGUAGE_MAX
+
+
+def test_what_an_agent_that_places_calls_reads_stays_small() -> None:
+    whole = len(compose_engine_prompt(_places_calls("outbound")))
+    print(f"placed call: {whole} chars")
+    assert whole <= PLACED_CALL_PROMPT_MAX
