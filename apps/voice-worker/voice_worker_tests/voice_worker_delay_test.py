@@ -12,7 +12,7 @@ from pipecat.audio import g711
 from voice_worker.api_client import ApiClient
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by, worker_settings
-from voice_worker_tests.doubles import CallWorld, Reply, tone
+from voice_worker_tests.doubles import CallWorld, Reply, tone, was_sent
 from voice_worker_tests.fake_carrier import FakePhone
 
 
@@ -136,8 +136,7 @@ async def test_the_opening_is_played_as_it_was_made(stand: Stand, voice: str) ->
     assert said_by(report, "agent") == [OPENING, "We close at six."]
     assert report["first_word"]["made_ahead"] is True
     assert report["first_word"]["first_sound_ms"] < 800, "before the voice's socket was open"
-    asked = [(c["role"], c["parts"][0]["text"]) for c in call.asked[0]["contents"]]
-    assert asked == [("model", OPENING), ("user", "when do you close")]
+    assert was_sent(call.asked[0]) == [("model", OPENING), ("user", "when do you close")]
     if voice != "gnani":
         assert report["spend"]["spoken_characters"] == sum(map(len, call.spoken))
     assert OPENING not in " ".join(call.spoken)

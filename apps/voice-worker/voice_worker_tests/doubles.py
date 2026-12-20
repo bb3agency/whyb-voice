@@ -21,12 +21,12 @@ import sys
 import time
 import wave
 from collections import defaultdict, deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
 from email import message_from_bytes
 from email.policy import HTTP
-from typing import Any
+from typing import Any, Final
 
 from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -262,6 +262,20 @@ def _schema_fault(schema: dict[str, Any], where: str) -> str | None:
         if (found := _schema_fault(each, f"{where}.properties[{name}]")) is not None:
             return found
     return None
+
+
+#: How the line with the time now begins, which each request carries (`whyb_shared.call_clock`).
+CLOCK: Final = "For you only: now "
+
+
+def was_sent(request: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """The conversation the model was sent, who and what they said, without the time now."""
+    return [
+        (turn["role"], part["text"])
+        for turn in request["contents"]
+        for part in turn["parts"]
+        if not part["text"].startswith(CLOCK)
+    ]
 
 
 def refused_by_google(model: str, body: dict[str, Any]) -> str | None:

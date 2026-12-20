@@ -13,7 +13,7 @@ import pytest
 from whyb_shared.loop_places import shared_build
 
 from voice_worker_tests.conftest import OPENING, PROMPT, Stand, report_of, said_by
-from voice_worker_tests.doubles import Reply
+from voice_worker_tests.doubles import Reply, was_sent
 from voice_worker_tests.fake_carrier import claim_query, short_claim
 
 
@@ -53,8 +53,7 @@ async def test_a_call_from_hello_to_its_report(stand: Stand, carrier: str, voice
     # The model saw the opening as said, and only the conversation.
     asked = call.asked[0]
     assert asked["systemInstruction"]["parts"][0]["text"] == PROMPT
-    turns = [(c["role"], c["parts"][0]["text"]) for c in asked["contents"]]
-    assert turns == [("model", OPENING), ("user", "when are you open")]
+    assert was_sent(asked) == [("model", OPENING), ("user", "when are you open")]
     # Google reads either spelling of a field.
     assert set(asked["generationConfig"]["thinkingConfig"].values()) == {0}
 

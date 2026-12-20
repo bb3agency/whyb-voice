@@ -17,7 +17,7 @@ from whyb_shared.said_aloud import said_aloud
 from whyb_shared.voice_session import TurnTaking
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
-from voice_worker_tests.doubles import RATE, VOICE_CHARS_PER_S, CallWorld, Reply, tone
+from voice_worker_tests.doubles import RATE, VOICE_CHARS_PER_S, CallWorld, Reply, tone, was_sent
 from voice_worker_tests.fake_carrier import FakePhone
 
 WORDS = {
@@ -167,8 +167,7 @@ async def _one_turn(stand: Stand, early: bool) -> dict[str, int]:
     assert said_by(report, "agent") == [OPENING, "We close at six."]
     assert said_by(report, "caller") == ["when do you close"]
     assert len(call.asked) == 1
-    asked = [(c["role"], c["parts"][0]["text"]) for c in call.asked[0]["contents"]]
-    assert asked == [("model", OPENING), ("user", "when do you close")]
+    assert was_sent(call.asked[0]) == [("model", OPENING), ("user", "when do you close")]
     timing: dict[str, int] = report["timings"][0]
     return timing
 

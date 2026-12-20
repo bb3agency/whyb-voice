@@ -14,7 +14,7 @@ from voice_worker.lines import line_for
 from whyb_shared.voice_session import VoiceSession
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
-from voice_worker_tests.doubles import NOBODY_FREE, Reply
+from voice_worker_tests.doubles import CLOCK, NOBODY_FREE, Reply
 
 
 def booking(stand: Stand, key: str, **over: Any) -> list[dict[str, Any]]:
@@ -76,7 +76,7 @@ async def test_a_tool_runs_and_the_answer_is_spoken(stand: Stand) -> None:
         for content in call.asked[2]["contents"]
         for part in content["parts"]
     ]
-    shape = [said for said in shape if not said.startswith("For you only: now ")]
+    shape = [said for said in shape if not said.startswith(CLOCK)]
     assert shape[2] == "Let me check."
     assert shape[3] in ("functionCall", "function_call")
     assert shape[4] in ("functionResponse", "function_response")
@@ -293,7 +293,7 @@ async def test_a_caller_who_comes_back_is_spoken_to_where_the_call_was(stand: St
         "Okay, at five.",
     ]
     told = [part["text"] for c in call.asked[0]["contents"] for part in c["parts"]]
-    told = [said for said in told if not said.startswith("For you only: now ")]
+    told = [said for said in told if not said.startswith(CLOCK)]
     assert told[:2] == ["Namaste.", "Get me a person."] and note in told[-1]
     with wave.open(io.BytesIO(call.recording)) as whole:
         frames = whole.readframes(whole.getnframes())

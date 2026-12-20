@@ -56,7 +56,7 @@ from whyb_shared.calling_window import (
 from whyb_shared.engine import EXAMPLE_LED_GUIDANCE, VOICE_STYLE_GUIDANCE
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionOutput, build_extraction_prompt
-from whyb_shared.said_aloud import said_aloud
+from whyb_shared.said_aloud import Wording, said_aloud
 from whyb_shared.spoken_numbers import spoken_clock, twelve_hour
 from whyb_shared.turn_checks import tells_the_time, turn_problems
 from whyb_shared.worker_api import CallbackBookIn
@@ -505,6 +505,16 @@ def test_every_day_of_a_year_is_said_in_telugu_however_it_is_written() -> None:
             assert said_aloud(f"{written} కి.", "te-IN") == f"{said} కి.", written
         alone = said_aloud(f"{day:%A} రండి.", "te-IN")
         assert alone == f"{said.split(',')[0]} రండి."
+
+
+@pytest.mark.parametrize("others", [[], ["en-IN"]])
+def test_an_english_sentence_keeps_its_english_day_and_time(others: list[str]) -> None:
+    """One Telugu word in it is neither language. A day or time alone is the call's own."""
+    said = Wording("te-IN", others).reply
+    assert said("Yes, on Sunday.") == "Yes, on Sunday."
+    assert said("We are closed on 14 August 2026.") == "We are closed on 14 August 2026."
+    assert said("Can we call you at 16:10?") == "Can we call you at 4:10 PM?"
+    assert _telugu_only(said("Sunday?")) and _telugu_only(said("4:10 PM."))
 
 
 def test_near_days_are_named_and_later_ones_dated() -> None:

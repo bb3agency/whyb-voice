@@ -28,6 +28,7 @@ from typing import Any, Final
 
 from whyb_shared.calling_window import clock_words, ist_wall_clock
 from whyb_shared.indian_mobile import is_indian_mobile
+from whyb_shared.letters import LATIN, script_of
 from whyb_shared.spoken_style import SPOKEN_DATES_FALLBACK, spoken_dates, spoken_days, spoken_times
 from whyb_shared.spoken_times import SpokenDays, SpokenTimes
 
@@ -477,15 +478,22 @@ def figures_in_words(language: str) -> bool:
     return language.split("-")[0].lower() in _data()["languages"]
 
 
+def _when_said(text: str, language: str) -> str:
+    """`text` with its days and times as `language` says them. A sentence in English keeps the
+    English ones: one Telugu word in "We are closed on Sunday" is neither language. A day or a time
+    and nothing else is the call's own."""
+    days = days_in(language)
+    out = spoken_clock(text if days is None else days.in_text(text), language)
+    english = script_of(text) == LATIN and any(ch.isascii() and ch.isalpha() for ch in out)
+    return twelve_hour(text) if english else out
+
+
 def spoken_figures(text: str, language: str) -> str:
     """`text` with its days, times and amounts in words, where the language's are written, and its
     phone numbers and codes digit by digit in any language."""
-    days = days_in(language)
-    if days is not None:
-        text = days.in_text(text)
-    if not any(ch.isdigit() for ch in text):
-        return text
-    out = spoken_clock(text, language)
+    out = _when_said(text, language)
+    if not any(ch.isdigit() for ch in out):
+        return out
     if figures_in_words(language):
         out = _money().sub(_money_said, out)
         out = _measured().sub(_measured_said, out)

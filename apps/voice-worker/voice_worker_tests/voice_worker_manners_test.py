@@ -8,7 +8,7 @@ import time
 import pytest
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
-from voice_worker_tests.doubles import RATE, VOICE_CHARS_PER_S, Reply
+from voice_worker_tests.doubles import RATE, VOICE_CHARS_PER_S, Reply, was_sent
 
 LONG = (
     "We open at nine in the morning and close at six in the evening on every day of the week "
@@ -50,7 +50,7 @@ async def test_talking_over_the_agent_stops_it_and_both_remember_where(
     played_s = (phone.clears[turns] - reply_from) / (RATE * 2)
     assert abs(heard_s - played_s) < 1, "about as much as was played"
     # The model is told the same.
-    assert [c["parts"][0]["text"] for c in call.asked[1]["contents"]][2:] == [
+    assert [said for _, said in was_sent(call.asked[1])][2:] == [
         cut,
         "and on Saturday",
     ]
@@ -223,7 +223,7 @@ async def test_one_filler_for_a_slow_answer_and_the_answer_after_it(stand: Stand
     assert call.spoken.count("One moment. ") == 1
     assert report["spend"]["spoken_characters"] == sum(map(len, call.spoken))
     # It was never an answer, so the model is not shown it as one.
-    last = [c["parts"][0]["text"] for c in call.asked[1]["contents"]]
+    last = [said for _, said in was_sent(call.asked[1])]
     assert last == [OPENING, "how much", "It is five hundred rupees.", "cash"]
 
 

@@ -11,7 +11,7 @@ import pytest
 from voice_worker.stages import Ear
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
-from voice_worker_tests.doubles import CallWorld
+from voice_worker_tests.doubles import CallWorld, was_sent
 from voice_worker_tests.fake_carrier import FakePhone
 from voice_worker_tests.voice_worker_delay_test import opening_sound
 
@@ -32,8 +32,7 @@ async def _over(call: CallWorld, phone: FakePhone) -> dict[str, Any]:
 
 def _read(call: CallWorld, request: int = 0) -> list[tuple[str, str]]:
     """What the model was sent: who, and what they said."""
-    contents = call.asked[request]["contents"]
-    return [(turn["role"], part["text"]) for turn in contents for part in turn["parts"]]
+    return was_sent(call.asked[request])
 
 
 @pytest.mark.parametrize("interrupt_words", [1, 2, 5])

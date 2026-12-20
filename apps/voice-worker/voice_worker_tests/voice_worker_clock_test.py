@@ -8,9 +8,8 @@ import json
 from typing import Any
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
-from voice_worker_tests.doubles import Reply
+from voice_worker_tests.doubles import CLOCK, Reply
 
-CLOCK = "For you only: now "
 ENGLISH = {"language": "en-IN"}
 
 

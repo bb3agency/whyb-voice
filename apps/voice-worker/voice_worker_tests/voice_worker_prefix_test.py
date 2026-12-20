@@ -14,7 +14,7 @@ from pipecat.processors.aggregators.llm_context import LLMContext
 from voice_worker.gemini_turns import GeminiTurns
 
 from voice_worker_tests.conftest import Stand, report_of
-from voice_worker_tests.doubles import Reply
+from voice_worker_tests.doubles import CLOCK, Reply
 
 NOTE = "For this reply only:"
 #: As long as a real agent's, so the share printed below is a real call's.
@@ -43,9 +43,6 @@ def _pieces(body: dict[str, Any]) -> list[str]:
 def _shared(before: list[str], now: list[str]) -> int:
     pairs = zip(before, now, strict=False)
     return next((at for at, (a, b) in enumerate(pairs) if a != b), min(len(before), len(now)))
-
-
-CLOCK = "For you only: now "
 
 
 async def test_a_request_begins_with_all_of_the_one_before_it(stand: Stand) -> None:
