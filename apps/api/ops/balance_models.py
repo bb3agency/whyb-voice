@@ -18,6 +18,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     Text,
     UniqueConstraint,
@@ -33,7 +34,8 @@ STATES = ("fine", "low", "very_low", "out", "not_known")
 ENTRY_KINDS = ("balance", "top_up", "allowance", "date")
 WHYS = ("credit", "key_refused", "date_passed", "figure")
 CHANNELS = ("email", "whatsapp")
-DELIVERY_STATUSES = ("sent", "failed", "skipped")
+#: `pending`: claimed and being sent.
+DELIVERY_STATUSES = ("pending", "sent", "failed", "skipped")
 
 
 class OutsideServiceEntry(PKMixin, Base):
@@ -121,9 +123,20 @@ class OutsideServiceWarning(PKMixin, Base):
 
 
 class AdminWarningChannel(Base):
-    """How one admin is told. No row means email only."""
+    """How one admin is told. No row means email only. WhatsApp is on only for a number the admin
+    proved is theirs, with a code kept as a hash, for a while and for a few tries."""
 
     __tablename__ = "admin_warning_channels"
+    __table_args__ = (
+        CheckConstraint(
+            "NOT whatsapp_on OR whatsapp_verified_at IS NOT NULL", name="whatsapp_on_verified"
+        ),
+        CheckConstraint(
+            "whatsapp_verified_at IS NULL OR whatsapp_e164 IS NOT NULL", name="verified_number"
+        ),
+        CheckConstraint("code_hash IS NULL OR code_expires_at IS NOT NULL", name="code_expires"),
+        CheckConstraint("code_attempts >= 0", name="code_attempts_positive"),
+    )
 
     admin_user_id: Mapped[uuid.UUID] = mapped_column(
         PgUUID(as_uuid=True), ForeignKey("admin_users.id"), primary_key=True
@@ -131,6 +144,11 @@ class AdminWarningChannel(Base):
     email_on: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     whatsapp_on: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     whatsapp_e164: Mapped[str | None] = mapped_column(Text)
+    whatsapp_verified_at: Mapped[datetime | None] = mapped_column()
+    code_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    code_expires_at: Mapped[datetime | None] = mapped_column()
+    code_sent_at: Mapped[datetime | None] = mapped_column()
+    code_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 
 
@@ -159,6 +177,7 @@ class OutsideServiceDelivery(PKMixin, Base):
     channel: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False)
     detail: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 

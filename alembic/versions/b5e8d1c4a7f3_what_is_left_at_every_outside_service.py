@@ -130,7 +130,27 @@ def upgrade() -> None:
         sa.Column("email_on", sa.Boolean(), nullable=False, server_default=sa.text("true")),
         sa.Column("whatsapp_on", sa.Boolean(), nullable=False, server_default=sa.text("false")),
         sa.Column("whatsapp_e164", sa.Text()),
+        _when("whatsapp_verified_at"),
+        sa.Column("code_hash", sa.LargeBinary()),
+        _when("code_expires_at"),
+        _when("code_sent_at"),
+        sa.Column("code_attempts", sa.Integer(), nullable=False, server_default=sa.text("0")),
         _when("updated_at", now=True),
+        sa.CheckConstraint(
+            "NOT whatsapp_on OR whatsapp_verified_at IS NOT NULL",
+            name=op.f("ck_admin_warning_channels_whatsapp_on_verified"),
+        ),
+        sa.CheckConstraint(
+            "whatsapp_verified_at IS NULL OR whatsapp_e164 IS NOT NULL",
+            name=op.f("ck_admin_warning_channels_verified_number"),
+        ),
+        sa.CheckConstraint(
+            "code_hash IS NULL OR code_expires_at IS NOT NULL",
+            name=op.f("ck_admin_warning_channels_code_expires"),
+        ),
+        sa.CheckConstraint(
+            "code_attempts >= 0", name=op.f("ck_admin_warning_channels_code_attempts_positive")
+        ),
         _admin("admin_warning_channels", "admin_user_id"),
         sa.PrimaryKeyConstraint("admin_user_id", name="pk_admin_warning_channels"),
     )
@@ -142,6 +162,7 @@ def upgrade() -> None:
         sa.Column("channel", sa.Text(), nullable=False),
         sa.Column("status", sa.Text(), nullable=False),
         sa.Column("detail", sa.Text()),
+        sa.Column("attempts", sa.Integer(), nullable=False, server_default=sa.text("0")),
         _when("created_at", now=True),
         _when("updated_at", now=True),
         sa.CheckConstraint(
@@ -149,7 +170,7 @@ def upgrade() -> None:
             name=op.f("ck_outside_service_deliveries_channel_enum"),
         ),
         sa.CheckConstraint(
-            "status IN ('sent', 'failed', 'skipped')",
+            "status IN ('pending', 'sent', 'failed', 'skipped')",
             name=op.f("ck_outside_service_deliveries_status_enum"),
         ),
         sa.ForeignKeyConstraint(
