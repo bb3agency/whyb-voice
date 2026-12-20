@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
+import { STAYED_QUIET } from "@/components/rehearse/rehearseModel";
 import { FIELD, ProblemNotice, Skeleton } from "@/components/ui";
 import { useTestConversations } from "@/lib/api/script";
 import { useClientSession } from "@/lib/api/session";
@@ -72,7 +73,7 @@ export function TryChat({
             ...all,
             {
               from: "agent",
-              text: reply.reply + (reply.cut_short ? " …" : ""),
+              text: reply.stayed_quiet ? STAYED_QUIET : reply.reply + (reply.cut_short ? " …" : ""),
               lookedUp: reply.looked_up_knowledge,
             },
           ]);

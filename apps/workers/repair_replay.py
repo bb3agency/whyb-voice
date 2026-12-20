@@ -711,7 +711,7 @@ class Bench:
                 heard.append(self.kind in moment.shows(a.said, searched=searched, kind=self.kind))
         for answer, m, h in zip(answers, made, heard, strict=True):
             others = moment.shows(answer.said, searched=_searched(answer)) - {self.kind}
-            silent = not answer.said.strip() and not answer.tools
+            silent = not (answer.said.strip() or answer.tools or answer.stayed_quiet)
             into.add(made=m, heard=h, other=bool(others) or silent)
 
     async def measure_present(self) -> bool:

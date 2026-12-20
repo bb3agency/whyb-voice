@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { RehearseDock } from "@/app/c/[slug]/agents/[agentId]/script/RehearseDock";
-import { fixInstruction } from "@/components/rehearse/rehearseModel";
+import { fixInstruction, STAYED_QUIET } from "@/components/rehearse/rehearseModel";
 import type { Me } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
 
@@ -43,6 +43,7 @@ const TWO_TOOLS = {
   session: "s-1",
   reply: "Open the Play Store and then search for Rytu Khata.",
   cut_short: false,
+  stayed_quiet: false,
   runs: "saved",
   cost_note: "Nothing here calls anyone.",
   actions: [
@@ -79,6 +80,18 @@ describe("Rehearse", () => {
     );
     const sent = JSON.parse(calls.find((c) => c.path === "/v1/campaigns/camp-1/rehearse")?.body ?? "{}");
     expect(sent).toEqual({ message: "Hello?", session: null });
+  });
+
+  it("says that the agent stayed quiet where it would on a call", async () => {
+    await renderClientPage(<Dock onFix={vi.fn()} />, {
+      "/v1/me": ME,
+      "POST /v1/campaigns/camp-1/rehearse": { ...TWO_TOOLS, reply: "", stayed_quiet: true, actions: [], flags: [] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Rehearse" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("What the caller says"), { target: { value: "put it there" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(await within(dialog).findByText(STAYED_QUIET)).toBeTruthy();
   });
 
   it("keeps the conversation when closed and opened again, and goes on with its session", async () => {

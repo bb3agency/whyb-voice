@@ -58,6 +58,7 @@ class RehearseOut(Strict):
     session: str
     reply: str
     cut_short: bool
+    stayed_quiet: bool
     actions: list[RehearsedActionOut]
     flags: list[ReplyFlagOut]
     #: "saved": the saved script on its test setup; "live": what callers hear now.
@@ -91,6 +92,7 @@ async def _rehearse(
         session=done.session,
         reply=done.reply,
         cut_short=done.cut_short,
+        stayed_quiet=done.stayed_quiet,
         actions=[RehearsedActionOut(said=a.said, ran=a.ran) for a in done.actions],
         flags=[
             ReplyFlagOut(kind=f.kind, reason=f.reason, in_script=f.in_script) for f in done.flags
