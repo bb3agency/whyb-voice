@@ -184,15 +184,25 @@ Put in it (values from the password manager; never source the app's `.env`, see 
 `ALERTS_EMAIL`, the email transport production uses — `EMAIL_PROVIDER=resend` and
 `RESEND_API_KEY` (the same value the app's `.env` holds; `SMTP_*` only on a host that sends
 by SMTP) — `BACKUP_HEARTBEAT_URL`, plus the four `Settings` needs to start: `APP_ENV=prod`,
-`DATABASE_URL`, `REDIS_URL`, `OBJECT_STORE_ENDPOINT`, `OBJECT_STORE_BUCKET` (copied as
-strings; nothing connects to them). Then prove delivery:
+`DATABASE_URL`, `REDIS_URL`, `OBJECT_STORE_ENDPOINT`, `OBJECT_STORE_BUCKET`. Copy them from the
+app's `.env`, with one change: in `DATABASE_URL` write `127.0.0.1` where the app has
+`host.docker.internal`. That name exists only inside Docker, and each alarm is written to
+`platform_alerts` through this address: with the wrong one the mail arrives and the Alerts board
+shows nothing. Then prove delivery:
 
 ```sh
 sudo -u postgres bash -c 'set -a; . /etc/whyb/alerts.env; set +a; exec /var/www/whyb/scripts/backup/notify.sh probe "delivery test"'
 ```
 
-It must print `host_alert delivered`, and the mail must arrive. Remember: `RESEND_API_KEY`
-now lives in two places (the app's `.env` and this file) — rotate both together.
+It must print `host_alert delivered`, and the mail must arrive. Then prove it reached the board;
+`last_seen_ist` must be now (a second test within 15 minutes is held back as a repeat and changes
+neither):
+
+```sh
+sudo -u postgres psql -d whyb -c "SELECT code, stage, occurrences, last_seen_at AT TIME ZONE 'Asia/Kolkata' AS last_seen_ist FROM platform_alerts WHERE code = 'probe' ORDER BY last_seen_at DESC LIMIT 1;"
+```
+
+Remember: `RESEND_API_KEY` now lives in two places (the app's `.env` and this file) — rotate both together.
 
 ---
 

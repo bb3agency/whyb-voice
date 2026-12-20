@@ -225,13 +225,15 @@ backup did not run", and an alert that names the wrong stage lies about where to
   construction under D-26, and the thing to revisit if the database ever moves to its own
   box;
 - `Settings` is one class, so `DATABASE_URL`, `REDIS_URL` and the object-store keys must be
-  *readable* by `postgres`, and so must `SMTP_*` and `ALERTS_EMAIL` — this process opens no
-  database connection, so it cannot read a console-managed value. **`/etc/whyb/alerts.env`
+  *readable* by `postgres`, and so must `SMTP_*` and `ALERTS_EMAIL` — this process reads no
+  console-managed value. **`/etc/whyb/alerts.env`
   is the only shape**: a file owned by `root`, mode 0640, group-readable by `postgres`,
   carrying those keys and `BACKUP_HEARTBEAT_URL`, loaded by every unit here through
   `EnvironmentFile=-/etc/whyb/alerts.env`.
-  **Nothing here opens either connection** — that property is deliberate in `alerting` and is re-proved end to end in
-  `tests/backup_alert_relay_test.py` with both DSNs pointed at a closed port;
+  **The alarm is also written to `platform_alerts` through `DATABASE_URL`**
+  (`apps/api/core/alert_records.record`), so that address must work from the host: `127.0.0.1`, not
+  `host.docker.internal`. The mail does not depend on it: `tests/backup_alert_relay_test.py` proves
+  delivery end to end with both DSNs pointed at a closed port;
 
   > **The "simple shape" — put `SMTP_*` into the repo's `.env` and let `postgres` read it —
   > used to be offered here first, and it is withdrawn rather than demoted.** It cannot

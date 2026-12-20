@@ -657,7 +657,9 @@ until the call-loop keys under "Still open" are in.
   `calevate.tech`, and every alarm mail failed with `email_sender_rejected`. Its `RESEND_API_KEY`
   line was copied from `/var/www/whyb/.env`. Check: both files give the same key fingerprint, and
   a test alert arrived as "WHYB Voice Ops [whyb/prod/api]". **Whenever the Resend key changes,
-  change it in both files.**
+  change it in both files.** Its `DATABASE_URL` was not rewritten either (the commands above do that
+  for the app's `.env` only), found on 20 Dec 2026: backup alarms were mailed but missing from the board.
+  Its host must be `127.0.0.1` too (`backup-setup-vps.md`, Phase 7).
 - **Step 8a.** On `whybvoice.com`: proxied A records for `@`, `www`, `app`, `admin`, `api`, `hooks`
   and `voice`, all to the server. SSL Full (strict). The rule "Machine traffic - never challenge"
   covers `hooks.` and `voice.`, and on every host `/hooks/`, `/v1/worker/` and `/healthz` (its whole

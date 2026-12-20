@@ -37,11 +37,11 @@ The cost, stated because it is real and an operator pays it:
    voice path.
 3. **`Settings` requires `DATABASE_URL`, `REDIS_URL` and the object-store keys to be
    READABLE**, because it is one settings class — so the `postgres` user needs either
-   the repo's `.env` or a scoped `EnvironmentFile` (`infra/backup/README.md` §5). Note
-   what this does NOT cost: nothing here opens either connection. That property is
-   deliberate in `alerting` (it is why alerts do not ride the outbox) and
-   `tests/backup_alert_relay_test.py` re-proves it end to end with both DSNs pointed at
-   a closed port.
+   the repo's `.env` or a scoped `EnvironmentFile` (`infra/backup/README.md` §5). The
+   alarm is written to `platform_alerts` through `DATABASE_URL`
+   (`core/alert_records.record`), so it must be an address this host can reach. The mail
+   does not depend on it: `tests/backup_alert_relay_test.py` proves delivery end to end
+   with both DSNs pointed at a closed port.
 
 THE WINDOW IS ON DISK, AND THAT IS NOT A SECOND MECHANISM. `alert()` suppresses repeats
 of one fingerprint for `ALERT_REPEAT_INTERVAL_S` in process memory. This process lives
