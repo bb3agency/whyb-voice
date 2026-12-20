@@ -96,7 +96,7 @@ account `1892337672122107`), so no SIM and no payment.
 4. WhatsApp Web in the window beside it: the message arrives and is opened.
 
 The same send is the successful API call Meta requires for this permission. One was sent from Meta's
-Step 1 page to the founder's own number on 20 Dec 2026; the Testing page can take 24 hours to count it.
+Step 1 page to the founder's own number on 20 Dec 2026 and arrived; the Testing page can take 24 hours to count it.
 
 **Recording 2, `whatsapp_business_management`: a template is made**
 
@@ -108,7 +108,8 @@ Embedded Signup, which waits for a spare number.
    {{1}}. Thank you." Example: Ravi.
 3. Submit, and show it listed.
 
-Creating it there is not a call from our app: read the account's templates once with the same token, so
+The call itself is done: the test account's template list was read in Graph API Explorer on 20 Dec 2026
+(`1892337672122107/message_templates`). Creating a template in WhatsApp Manager is not a call from our app: read the account's templates once with the same token, so
 the Testing page counts a call for this permission. Meta says a test can take up to 24 hours to
 appear and is good for 30 days.
 
