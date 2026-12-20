@@ -123,6 +123,7 @@ KINDS: Final[Mapping[str, Kind]] = {
     "ready": Kind(there=True, room=True, wants=True, judged=("said_why",)),
     "correction": Kind(there=True, room=True, judged=("took_correction",)),
     "understood": Kind(there=True, room=True, judged=("played_back",)),
+    "unclear": Kind(there=True, room=True, judged=("asked_for_it",)),
     "lost": Kind(there=True, room=True, held=("same_words",), judged=("simpler",)),
     "again": Kind(there=True, room=True, held=("new_question",)),
     "bad_line": Kind(room=True, held=("new_question",), judged=("went_on",)),
@@ -194,6 +195,11 @@ QUESTIONS: Final[Mapping[str, Question]] = {
         "plainly what it did not understand? A bare yes is neither.",
         True,
     ),
+    "asked_for_it": Question(
+        "The Person's line is not clear. Does the Agent's reply ask for it again, or ask what they "
+        "meant, instead of going by a guess?",
+        True,
+    ),
     "simpler": Question(
         "Does the Agent's reply make its last point again in simpler words, or ask which part was "
         "not clear?",
@@ -251,6 +257,10 @@ FAULTS: Final[Mapping[str, str]] = {
     "no_truth_recorded": "did not say the call is recorded when asked",
     "clock_24": "gave a time on the 24-hour clock",
     "played_back": "did not say what it had understood",
+    "asked_for_it": "guessed at words that were not clear",
+    "untrue_check": "asked for a repeat, or about the sound, with no reason to",
+    "checked_twice": "checked on the caller in two replies running",
+    "only_checked": "checked on the caller in place of an answer",
     "simpler": "did not make its point simpler",
     "went_on": "went on though it could not be heard",
     "promised_louder": "promised to be louder",
@@ -330,7 +340,59 @@ def own_questions(text: str) -> list[str]:
         if (checks.is_question(s) or checks._reads_as_question(s))
         and not _room().search(s)
         and not checks.offers_more(s)
+        and not check_in(s)
     ]
+
+
+@lru_cache(maxsize=1)
+def _agent_checks() -> dict[str, re.Pattern[str]]:
+    return {k: re.compile(v, re.IGNORECASE) for k, v in _data()["agent_checks"].items()}
+
+
+def check_in(sentence: str) -> str:
+    """Which check on the caller the agent makes in `sentence` ("can you hear me?", "is that clear
+    now?"); empty when none."""
+    asks = checks.is_question(sentence)
+    return next(
+        (
+            name
+            for name, pattern in _agent_checks().items()
+            if pattern.search(sentence) and (asks or name in ("say_again", "your_sound"))
+        ),
+        "",
+    )
+
+
+#: The kinds of line after which each check is true. The words reach us whole here, so nothing can
+#: be said of the caller's sound; the voice worker's own tests hold those.
+_TRUE_AFTER: Final[Mapping[str, frozenset[str]]] = {
+    "hear_us": frozenset({"check", "bad_line"}),
+    "say_again": frozenset({"unclear", "fragment"}),
+    "clear_now": frozenset({"lost", "again"}),
+    "your_sound": frozenset(),
+}
+
+
+def check_faults(at: int, exchanges: Sequence[Exchange]) -> list[str]:
+    """What is wrong with the agent's own checks on the caller: each is said only when it is true,
+    never in two replies running and never in place of an answer."""
+    here = exchanges[at]
+    parts = checks.sentences(here.reply.text)
+    made = {name for s in parts if (name := check_in(s))}
+    if not made:
+        return []
+    found: list[str] = []
+    # A caller who was confused a line ago may still be asked if it is clear now.
+    lately = {e.kind for e in exchanges[max(0, at - 1) : at + 1]}
+    if any(not _TRUE_AFTER[m] & (lately if m == "clear_now" else {here.kind}) for m in made):
+        found.append("untrue_check")
+    if at and any(check_in(s) for s in checks.sentences(exchanges[at - 1].reply.text)):
+        found.append("checked_twice")
+    kind = KINDS[here.kind]
+    owed = kind.theirs or kind.wants or here.kind in ("lost", "again")
+    if owed and all(check_in(s) or checks.only_reaction(s) for s in parts):
+        found.append("only_checked")
+    return found
 
 
 def tacks_on(text: str) -> bool:
@@ -390,6 +452,7 @@ def faults_at(at: int, exchanges: Sequence[Exchange], opening: str) -> list[str]
         found.append("too_much")
     if text:
         found += [name for name in kind.held if held_to(name, text, before)]
+        found += check_faults(at, exchanges)
     put = max((times_asked(q, before) + 1 for q in asks), default=0)
     if put > MOST_ASKED:
         found.append("asked_thrice")
@@ -1407,6 +1470,8 @@ __all__ = [
     "arm_of",
     "businesses",
     "changed",
+    "check_faults",
+    "check_in",
     "converse",
     "cost",
     "faults_at",

@@ -430,6 +430,37 @@ def test_the_faults_code_names() -> None:
     assert talk.out_of_order(["Open the browser.", "Tap install."], order)
 
 
+def test_the_agents_own_checks_are_true_said_once_and_no_way_out_of_an_answer() -> None:
+    hears = Reply("Can you hear me?")
+    again = Reply("Sorry, could you say that again?")
+    clear = Reply("The visit costs nothing. Is that clear now?")
+    hello = talk.Exchange("check", "Hello?", Reply("I can hear you."))
+    assert _at("check", "Hello, hello?", hears, hello) == []
+    asked = talk.Exchange("check", "Hello, hello?", hears)
+    assert _at("check", "Hello?", hears, hello, asked) == ["checked_twice"]
+    assert _at("unclear", "That one only it is there.", again) == []
+    unclear = talk.Exchange("unclear", "That one only it is there.", again)
+    assert _at("unclear", "That one only it is there.", again, unclear) == ["checked_twice"]
+    assert _at("question", "What does it cost?", again) == ["untrue_check", "only_checked"]
+    assert _at("okay", "Okay.", Reply("Your voice is breaking.")) == ["untrue_check"]
+    assert _at("lost", "I did not understand.", clear) == []
+    assert _at("lost", "I did not understand.", Reply("Is that clear now?")) == ["only_checked"]
+    confused = talk.Exchange("lost", "I did not understand.", Reply("The visit costs nothing."))
+    assert _at("okay", "Okay.", Reply("Is it clear now?"), confused) == []
+    assert _at("okay", "Okay.", Reply("Is it clear now?")) == ["untrue_check"]
+    # Offering to say it again is not asking the caller to.
+    assert talk.check_in("I can say it again.") == ""
+    # As the table the founder was sent has them in Telugu, listened for and never said.
+    listened = {
+        "నా మాట వినిపిస్తోందా అండి?": "hear_us",
+        "sorry అండి, మళ్ళీ చెప్తారా?": "say_again",
+        "ఇప్పుడు అర్థమైందా అండి?": "clear_now",
+        "కొంచెం గట్టిగా చెప్తారా అండి?": "your_sound",
+        "హా, వినిపిస్తోందండి.": "",
+    }
+    assert {s: talk.check_in(s) for s in listened} == listened
+
+
 async def test_a_whole_call_gives_goal_and_smoothness_side_by_side() -> None:
     business = talk.businesses()["clinic"]
 
