@@ -19,6 +19,7 @@ HARD RULE 6: ids, kinds and outcome codes only.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any, Final
 from uuid import UUID
 
@@ -250,9 +251,13 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
     return ",".join(ran) or "none"
 
 
-#: How long an after-call action is remembered as done for its call: longer than the whole
-#: retry ladder, so a re-run of the job never repeats one that went out.
-AFTER_CALL_DONE_TTL_S: Final = 2 * 86_400
+def _after_call_done_ttl() -> timedelta:
+    """How long an after-call action is remembered as done for its call: past the last time the
+    call may be read again, which runs the job once more (`_reading_owed`), with a day for the
+    sweep and the retry ladder behind it."""
+    from apps.workers.extraction_reread import KEY_REFUSED_WINDOW, REREAD_WINDOW
+
+    return max(KEY_REFUSED_WINDOW, REREAD_WINDOW) + timedelta(days=1)
 
 
 def _after_call_done_key(call_id: UUID, tool_id: UUID) -> str:
@@ -272,7 +277,9 @@ async def _after_call_done(call_id: UUID, tool_id: UUID) -> bool:
 
 async def _mark_after_call_done(call_id: UUID, tool_id: UUID) -> bool:
     try:
-        await get_redis().set(_after_call_done_key(call_id, tool_id), "1", ex=AFTER_CALL_DONE_TTL_S)
+        await get_redis().set(
+            _after_call_done_key(call_id, tool_id), "1", ex=_after_call_done_ttl()
+        )
     except Exception as exc:
         log.warning("after_call_done_unsaved", extra={"error": type(exc).__name__})
         return False

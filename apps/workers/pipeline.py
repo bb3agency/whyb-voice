@@ -188,6 +188,7 @@ from apps.api.core.observability import set_span_attributes, span, tracing_enabl
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.crm.cut_short import cut_short_sql, was_cut_short
 from apps.api.crm.outcomes import CallFacts, derive_outcome, hint_of
 from apps.api.crm.service import emit_lead_created, emit_lead_updated
 from apps.api.crm.step_progress import StepProgress, holder_script, stored_progress
@@ -4024,7 +4025,8 @@ async def _advance_lead_status(
                 "AND (CAST(:target AS text) <> 'hot' OR last_call_id IS NULL "
                 "OR last_call_id = :cid OR NOT EXISTS (SELECT 1 FROM calls lc "
                 "WHERE lc.id = leads.last_call_id AND lc.goal_reached = 'no' "
-                "AND lc.outcome_tag IS DISTINCT FROM 'hung_up_early'))"
+                "AND lc.outcome_tag IS DISTINCT FROM 'hung_up_early' "
+                f"AND NOT {cut_short_sql('lc')}))"
             ),
             {"lid": lead_id, "target": target, "below": below, "cid": call_id},
         )
@@ -4598,9 +4600,10 @@ async def _upsert_lead(
                 and not created
                 and goal_reached == "no"
                 and outcome != "hung_up_early"
+                and not await was_cut_short(session, call_id)
             ):
                 # A caller who hung up within the first exchange said too little to undo a
-                # goal an earlier call reached.
+                # goal an earlier call reached, and one we cut off ourselves was not let finish.
                 told = (
                     await _withdraw_goal_stage(session, resolved_id, target, call_id=call_id)
                     or told

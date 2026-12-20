@@ -522,7 +522,8 @@ metering or `call.completed`); a changed outcome sends the client's CRM `call.up
 reading whose re-reads are spent leaves `postcall_pipeline_stalled` and is named by
 `extraction_reread_exhausted` instead (D-857). A reading our own key was refused for
 (`_model: KeyRefused`) spends no try and is read again for three days, whenever the key works
-(D-1150).
+(D-1150). Still refused after that, it ends as one whose tries are spent does: what waited for
+the reading is released and the same alarm names it.
 
 **The call's timeline is fetched separately (D-902, D-924).** For a call with answered
 turns the pipeline queues `fetch_call_timeline` (`workers/call_timeline.py`) a minute

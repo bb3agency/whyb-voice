@@ -108,7 +108,8 @@ async def answer_rate_by_hour(session: AsyncSession, campaign_id: UUID) -> list[
                 "AT TIME ZONE 'Asia/Kolkata')::int AS hour, "
                 f"bool_or({_PICKED_UP}) AS picked_up "
                 "FROM calls c WHERE c.campaign_id = :cid AND c.direction = 'outbound' "
-                "AND c.to_e164 IS NOT NULL GROUP BY 1, 2) tried "
+                # A dial that rang nobody says nothing of the hour.
+                "AND c.to_e164 IS NOT NULL AND c.not_placed_reason IS NULL GROUP BY 1, 2) tried "
                 "GROUP BY hour ORDER BY hour"
             ),
             {"cid": campaign_id},
@@ -323,7 +324,7 @@ async def list_size(session: AsyncSession, campaign_id: UUID) -> ListSize:
                 "SELECT (SELECT count(*) FROM campaign_contacts WHERE campaign_id = :cid "
                 "AND included AND status <> 'dnc_blocked') AS people, "
                 "(SELECT count(DISTINCT c.to_e164) FROM calls c WHERE c.campaign_id = :cid "
-                "AND c.direction = 'outbound') AS tried, "
+                "AND c.direction = 'outbound' AND c.not_placed_reason IS NULL) AS tried, "
                 "(SELECT count(DISTINCT c.to_e164) FROM calls c WHERE c.campaign_id = :cid "
                 f"AND c.direction = 'outbound' AND {_PICKED_UP}) AS reached"
             ),

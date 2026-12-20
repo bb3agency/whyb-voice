@@ -732,10 +732,14 @@ async def duplicate_campaign(
     contacts = (
         await session.execute(
             text(
-                # Someone left out of the old campaign is not someone it never reached.
-                "SELECT phone_e164, name, custom FROM campaign_contacts "
-                "WHERE campaign_id = :cid AND status = ANY(:unreached) AND left_out IS NULL "
-                "ORDER BY created_at, id"
+                # Someone left out of the old campaign is not someone it never reached, and
+                # "No need" on a call we cut short was the owner's answer (D-1149).
+                "SELECT cc.phone_e164, cc.name, cc.custom FROM campaign_contacts cc "
+                "WHERE cc.campaign_id = :cid AND cc.status = ANY(:unreached) "
+                "AND cc.left_out IS NULL AND NOT (cc.status = 'cut_short' AND EXISTS ("
+                "  SELECT 1 FROM calls k WHERE k.id = cc.last_call_id "
+                "  AND k.follow_up_state = 'resolved')) "
+                "ORDER BY cc.created_at, cc.id"
             ),
             {"cid": source_id, "unreached": list(unreached)},
         )
