@@ -59,7 +59,8 @@ def test_a_closed_day_refuses_any_time() -> None:
     assert within_booking_hours(config, _ist(13, 10), _ist(13, 11))  # Tuesday
     assert not within_booking_hours(config, _ist(18, 10), _ist(18, 11))  # Sunday
     assert booking_hours_text(config) == (
-        "from 09:00 to 18:00 India time, on Monday, Tuesday, Wednesday, Thursday, Friday, Saturday"
+        "from 9:00 AM to 6:00 PM India time, on Monday, Tuesday, Wednesday, Thursday, Friday, "
+        "Saturday"
     )
 
 
@@ -128,7 +129,7 @@ def test_each_day_keeps_its_own_hours_and_an_unlisted_day_takes_none() -> None:
     assert not within_booking_hours(config, _ist(14, 10), _ist(14, 11))  # Wednesday, unlisted
     assert not within_booking_hours(config, _ist(18, 10), _ist(18, 11))  # Sunday, closed
     assert booking_hours_text(config) == (
-        "Monday, Tuesday from 09:00 to 18:00; Saturday from 10:00 to 14:00, India time"
+        "Monday, Tuesday from 9:00 AM to 6:00 PM; Saturday from 10:00 AM to 2:00 PM, India time"
     )
 
 

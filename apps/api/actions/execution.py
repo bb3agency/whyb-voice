@@ -47,8 +47,9 @@ from weakref import WeakValueDictionary
 import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST
-from whyb_shared.spoken_style import SpokenDates, spoken_dates
+from whyb_shared.calling_window import IST, clock_words
+from whyb_shared.spoken_numbers import spoken_clock
+from whyb_shared.spoken_style import SPOKEN_DATES_FALLBACK, SpokenDates, spoken_dates
 
 from apps.api.actions import calendar as gcal
 from apps.api.actions import crm, oauth
@@ -937,7 +938,12 @@ def within_booking_hours(config: CalendarConfig, start: datetime, end: datetime)
     )
 
 
-def _per_day_text(config: CalendarConfig, words: SpokenDates) -> str:
+def _hour_text(stored: str, language: str | None) -> str:
+    """ "18:00", as an action keeps it, the way it is said."""
+    return spoken_clock(clock_words(clock.fromisoformat(stored)), language or SPOKEN_DATES_FALLBACK)
+
+
+def _per_day_text(config: CalendarConfig, words: SpokenDates, language: str | None) -> str:
     """Per-day hours, days that share a window said together in week order."""
     assert config.hours is not None
     groups: dict[tuple[str, str], list[str]] = {}
@@ -949,7 +955,10 @@ def _per_day_text(config: CalendarConfig, words: SpokenDates) -> str:
         words.say("day_all_day", days=words.list_separator.join(days))
         if opens == closes
         else words.say(
-            "day_hours", days=words.list_separator.join(days), opens=opens, closes=closes
+            "day_hours",
+            days=words.list_separator.join(days),
+            opens=_hour_text(opens, language),
+            closes=_hour_text(closes, language),
         )
         for (opens, closes), days in groups.items()
     ]
@@ -958,13 +967,17 @@ def _per_day_text(config: CalendarConfig, words: SpokenDates) -> str:
 
 def booking_hours_text(config: CalendarConfig, language: str | None = None) -> str:
     """The hours as the agent should say them, in the call's language where its words are
-    written (`spoken_style.spoken_dates`), else English: `from 09:00 to 18:00 India time, on
+    written (`spoken_style.spoken_dates`), else English: `from 9:00 AM to 6:00 PM India time, on
     Monday, ...`, or per day when the action keeps per-day hours."""
     words = spoken_dates(language)
     if config.hours is not None:
-        return _per_day_text(config, words)
+        return _per_day_text(config, words, language)
     hours = (
-        words.say("window", opens=config.opens, closes=config.closes)
+        words.say(
+            "window",
+            opens=_hour_text(config.opens, language),
+            closes=_hour_text(config.closes, language),
+        )
         if config.opens and config.closes
         else words.say("any_time")
     )
@@ -1009,6 +1022,7 @@ def spoken_time(at: datetime, language: str | None = None) -> str:
         hour=local.hour % 12 or 12,
         minute=f"{local.minute:02d}",
         meridiem=words.meridiem[local.hour >= 12],
+        time=spoken_clock(clock_words(local), language or SPOKEN_DATES_FALLBACK),
     )
 
 

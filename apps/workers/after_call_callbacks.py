@@ -57,7 +57,6 @@ from whyb_shared.call_clock import on_the_dial, read_when
 from whyb_shared.calling_window import (
     IST,
     MIN_LEAD,
-    PARTS_OF_DAY,
     Slot,
     SlotRefusal,
     resolve_slot,
@@ -77,6 +76,7 @@ from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.scheduling import first_dial_not_before
 from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.ingest.lead_policy import (
     DEFAULT_CALLBACK_POLICY,
@@ -319,7 +319,7 @@ def named_another_time(
     booked (`after_ms` on the transcript's clock). A model's reading alone does not move a time the
     caller agreed to."""
     was, now = (on_the_dial(at.hour, at.minute) for at in (_ist(booked), _ist(named)))
-    usual = set(PARTS_OF_DAY.values())
+    usual = set(get_settings().parts_of_day.values())
     said_new = False
     for turn in turns:
         said = read_when(turn.text)

@@ -26,6 +26,8 @@ from importlib import resources
 from typing import Any, Final
 
 from whyb_shared.indian_mobile import is_indian_mobile
+from whyb_shared.spoken_style import spoken_times
+from whyb_shared.spoken_times import SpokenTimes
 
 _LAKH: Final = 100_000
 _CRORE: Final = 10_000_000
@@ -422,6 +424,17 @@ def twelve_hour(text: str) -> str:
     return _hour_alone().sub(_hour_said, _CLOCK_TIME.sub(_clock_said, text))
 
 
+def spoken_clock(text: str, language: str) -> str:
+    """`text` with its clock times as `language` says them, or in 12-hour figures until that is
+    written (`spoken_style.json`, `spoken_times`)."""
+    out = twelve_hour(text)
+    block = spoken_times(language)
+    if block is None:
+        return out
+    after_noon = tuple(str(word) for word in _data()["after_noon_words"])
+    return SpokenTimes(block, whole_in_words).in_text(out, after_noon)
+
+
 # --- the whole line ------------------------------------------------------------------------------
 
 
@@ -434,7 +447,7 @@ def spoken_figures(text: str, language: str) -> str:
     phone numbers and codes digit by digit in any language."""
     if not any(ch.isdigit() for ch in text):
         return text
-    out = twelve_hour(text)
+    out = spoken_clock(text, language)
     if figures_in_words(language):
         out = _money().sub(_money_said, out)
         out = _measured().sub(_measured_said, out)
@@ -453,4 +466,11 @@ def goes_on(sentence: str) -> bool:
     return bool(words) and words[-1].casefold() in _data()["sentence_goes_on_after"]
 
 
-__all__ = ["figures_in_words", "goes_on", "spoken_figures", "twelve_hour", "whole_in_words"]
+__all__ = [
+    "figures_in_words",
+    "goes_on",
+    "spoken_clock",
+    "spoken_figures",
+    "twelve_hour",
+    "whole_in_words",
+]

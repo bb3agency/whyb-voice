@@ -31,14 +31,13 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Final
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_clock import on_the_dial, read_when
 from whyb_shared.calling_window import (
-    PARTS_OF_DAY,
     Slot,
     SlotRefusal,
     clock_words,
@@ -50,6 +49,7 @@ from whyb_shared.calling_window import (
     resolve_slot,
     slot_after,
 )
+from whyb_shared.spoken_style import has_spoken_dates
 from whyb_shared.turn_checks import names_an_hour
 from whyb_shared.worker_api import (
     CallbackBookIn,
@@ -63,6 +63,7 @@ from whyb_shared.worker_api import (
     OptOutToolOut,
 )
 
+from apps.api.actions.execution import spoken_time
 from apps.api.agents.handoff import HANDOFF_DEGRADED_SAY
 from apps.api.agents.transfer_providers import NOT_OUR_CARRIER_LEG
 from apps.api.callbacks import service as callbacks
@@ -79,6 +80,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.ingest.lead_policy import DEFAULT_PLAN, LeadCallPlan, load_plan, open_day
 from apps.api.ingest.service import normalize_phone
 from apps.workers.callbacks import CANCELLED_BY_CALLER_REASON
 from apps.workers.optout import tool_signal
@@ -272,6 +274,7 @@ async def callback_before_booking(
     """
     async with tenant_session(tenant_id) as session:
         on_trial = await restricting_trial(session, tenant_id=tenant_id) is not None
+        plan = DEFAULT_PLAN if on_trial else await load_plan(session)
     if on_trial:
         log.info("worker_tool_callback_trial", extra={"tenant_id": str(tenant_id)})
         return CallbackToolOut(
@@ -280,15 +283,11 @@ async def callback_before_booking(
     now = datetime.now(UTC)
     clock = (request.callback_time or "").strip()
     if request.wait_minutes is not None:
-        slot = slot_after(request.wait_minutes, now=now)
-    elif (part := PARTS_OF_DAY.get(clock.lower())) is not None:
-        day = parse_day(request.callback_date, now) if request.callback_date else None
-        return _offer(
-            offer_in_part(day, part, now=now, round_minutes=_round_minutes()),
-            "They gave a part of the day only.",
-        )
+        slot = slot_after(request.wait_minutes, now=now, round_minutes=_wait_round())
+    elif (part := get_settings().parts_of_day.get(clock.lower())) is not None:
+        return _offer_in_part(request, part, plan, now=now)
     elif request.callback_date and not clock:
-        return _offer_for_day(request.callback_date)
+        return _offer_for_day(request.callback_date, request.language)
     else:
         day_text = request.callback_date
         if not day_text and (at := parse_clock(clock)) is not None:
@@ -312,22 +311,53 @@ async def callback_before_booking(
             booked_for=slot.spoken,
             say=(
                 "Say this time to the caller once, here only, as a question whether it suits "
-                f"them: {slot.spoken}. If they agree, call this again with {_as_given(slot)} and "
-                "confirmed yes. If they want a different time, call this with theirs."
+                f"them: {_said(slot, request.language)}. If they agree, call this again with "
+                f"{_as_given(slot)} and confirmed yes. If they want a different time, "
+                "call this with theirs."
             ),
         )
     return slot
 
 
-def _offer_for_day(date_text: str) -> CallbackToolOut:
+def _said(slot: Slot, language: str | None) -> str:
+    """The slot as the agent is to say it: in the call's language once its words are written."""
+    return spoken_time(slot.at_utc, language) if has_spoken_dates(language) else slot.spoken
+
+
+def _offer_in_part(
+    request: CallbackBookIn, part: time, plan: LeadCallPlan, *, now: datetime
+) -> CallbackToolOut:
+    """One time in the part of the day they named, inside the business's own calling hours."""
+    day = parse_day(request.callback_date, now) if request.callback_date else None
+    offered = offer_in_part(
+        day,
+        part,
+        now=now,
+        round_minutes=_round_minutes(),
+        window=(plan.hours_start, plan.hours_end),
+        open_on=lambda on: open_day(plan, on),
+    )
+    gave = "They gave a part of the day only."
+    if isinstance(offered, Slot) and (
+        offered.at_ist.time() != part or (day is not None and offered.at_ist.date() != day)
+    ):
+        gave += " Tell them this is the nearest time to it that we can call."
+    return _offer(offered, gave, request.language)
+
+
+def _offer_for_day(date_text: str, language: str | None = None) -> CallbackToolOut:
     """A day with no time gets one concrete time to ask about (`calling_window.offer_on_day`),
     rather than another "what time?" (D-1088)."""
     offered = offer_on_day(date_text, now=datetime.now(UTC), round_minutes=_round_minutes())
-    return _offer(offered, "They gave a day only.")
+    return _offer(offered, "They gave a day only.", language)
 
 
 def _round_minutes() -> int:
     return get_settings().callback_offer_round_minutes
+
+
+def _wait_round() -> int:
+    return get_settings().callback_wait_round_minutes
 
 
 def _as_given(slot: Slot) -> str:
@@ -350,7 +380,7 @@ def _held_to_their_words(
     neither say nothing against it."""
     said = read_when(words)
     if said.wait is not None and not said.clocks and not names_an_hour(words):
-        meant = slot_after(said.wait, now=now)
+        meant = slot_after(said.wait, now=now, round_minutes=_wait_round())
         if not isinstance(meant, Slot):
             return meant
         near = isinstance(slot, Slot) and abs(slot.at_utc - meant.at_utc) <= _SAME_WAIT
@@ -371,14 +401,15 @@ def _held_to_their_words(
     return slot
 
 
-def _offer(offered: Slot | SlotRefusal, gave: str) -> CallbackToolOut:
+def _offer(offered: Slot | SlotRefusal, gave: str, language: str | None) -> CallbackToolOut:
     if isinstance(offered, SlotRefusal):
         return CallbackToolOut(status="not_booked", reason=offered.code, say=offered.say)
     return CallbackToolOut(
         status="needs_confirmation",
         booked_for=offered.spoken,
         say=(
-            f"{gave} Offer this time once, as a question: {offered.spoken}. "
+            f"{gave} Offer this time once, as a question: "
+            f"{_said(offered, language)}. "
             f"If they agree or do not object, call this again with {_as_given(offered)} and "
             "confirmed yes. If they name another time, use theirs. Never ask for a time "
             "again."

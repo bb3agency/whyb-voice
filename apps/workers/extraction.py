@@ -500,6 +500,7 @@ class SarvamExtractor:
             agent_name=setting.agent_name if setting else None,
             direction=setting.direction if setting else None,
             steps=setting.steps if setting else None,
+            parts_of_day=get_settings().parts_of_day,
         )
         schema = build_response_schema(
             spec, moments=moments is not None, outcomes=outcomes, unlisted=unlisted, goal=goal

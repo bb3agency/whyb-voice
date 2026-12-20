@@ -8,27 +8,31 @@ the reading after it left alone any call that had a booking.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
 import pytest
 from apps.api.agents import own_stack_chat
 from apps.api.callbacks import service as callbacks
+from apps.api.core.settings import get_settings
 from apps.api.crm import service as crm
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.ingest.lead_policy import DEFAULT_PLAN
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, definitions
 from apps.api.worker import engine_actions, in_call_tools
 from apps.workers import extraction as extraction_module
 from apps.workers.after_call_callbacks import book_requested_callback, named_another_time
 from sqlalchemy import text
 from tests import bolna_in_call_test
-from tests.after_call_quality_test import _Runner
+from tests.after_call_quality_test import SPEC, _Runner
 from tests.bolna_in_call_test import _on_the_line, _post, _published
 from tests.engine_subjects.bolna import BolnaDouble
 from tests.pipeline_audit_test import _completed_call, _run_pipeline
 from tests.pipeline_audit_test import _stub_storage as _stub_storage
+from whyb_shared import spoken_numbers, spoken_style, spoken_times
 from whyb_shared.call_clock import (
     booked_on_this_call,
     clock_line,
@@ -38,8 +42,8 @@ from whyb_shared.call_clock import (
     with_clock,
 )
 from whyb_shared.calling_window import (
+    DEFAULT_PARTS_OF_DAY,
     IST,
-    PARTS_OF_DAY,
     Slot,
     SlotRefusal,
     offer_in_part,
@@ -51,9 +55,9 @@ from whyb_shared.calling_window import (
 )
 from whyb_shared.engine import EXAMPLE_LED_GUIDANCE, VOICE_STYLE_GUIDANCE
 from whyb_shared.events import TranscriptTurn
-from whyb_shared.extraction import ExtractionOutput
+from whyb_shared.extraction import ExtractionOutput, build_extraction_prompt
 from whyb_shared.said_aloud import said_aloud
-from whyb_shared.spoken_numbers import twelve_hour
+from whyb_shared.spoken_numbers import spoken_clock, twelve_hour
 from whyb_shared.turn_checks import tells_the_time, turn_problems
 from whyb_shared.worker_api import CallbackBookIn
 
@@ -141,25 +145,28 @@ async def test_the_practice_chat_is_told_the_time_too(monkeypatch: pytest.Monkey
 
 
 def test_ten_minutes_from_1_56_is_2_10() -> None:
-    slot = slot_after(10, now=ASKED)
+    slot = slot_after(10, now=ASKED, round_minutes=5)
     assert isinstance(slot, Slot) and slot.spoken == "Sunday 20 December at 2:10 PM"
-    hour = slot_after(60, now=ASKED)
+    hour = slot_after(60, now=ASKED, round_minutes=5)
     assert isinstance(hour, Slot) and hour.at_ist == _at(15, 0)
-    six = slot_after(6, now=ASKED)
+    six = slot_after(6, now=ASKED, round_minutes=5)
     assert isinstance(six, Slot) and six.at_ist == _at(14, 4)
     later = resolve_slot("today", "2:04 PM", now=ASKED + timedelta(seconds=90))
     assert isinstance(later, Slot), "still bookable once it is read back and agreed to"
 
 
 def test_a_wait_that_cannot_be_kept_says_what_to_offer() -> None:
-    soon = slot_after(2, now=ASKED)
+    soon = slot_after(2, now=ASKED, round_minutes=5)
     assert isinstance(soon, SlotRefusal) and soon.code == "too_soon"
     assert soon.alternative is not None and soon.alternative.at_ist == _at(14, 5)
-    night = slot_after(600, now=ASKED)
+    night = slot_after(600, now=ASKED, round_minutes=5)
     assert isinstance(night, SlotRefusal) and night.alternative is not None
     assert night.alternative.spoken == "Monday 21 December at 9:00 AM"
     assert "between 9:00 AM and 9:00 PM" in night.say
-    far, none = slot_after(60 * 24 * 90, now=ASKED), slot_after(0, now=ASKED)
+    far, none = (
+        slot_after(60 * 24 * 90, now=ASKED, round_minutes=5),
+        slot_after(0, now=ASKED, round_minutes=5),
+    )
     assert isinstance(far, SlotRefusal) and far.code == "too_far_ahead"
     assert isinstance(none, SlotRefusal) and none.code == "too_soon"
 
@@ -186,7 +193,7 @@ def test_a_clock_time_is_read_as_people_say_it() -> None:
 
 def test_a_part_of_a_day_gets_one_time_to_offer() -> None:
     def offered(day: Any, part: str, now: datetime = ASKED) -> str:
-        slot = offer_in_part(day, PARTS_OF_DAY[part], now=now, round_minutes=30)
+        slot = offer_in_part(day, DEFAULT_PARTS_OF_DAY[part], now=now, round_minutes=30)
         assert isinstance(slot, Slot)
         return slot.spoken
 
@@ -195,11 +202,46 @@ def test_a_part_of_a_day_gets_one_time_to_offer() -> None:
     assert offered(today + timedelta(days=1), "morning") == "Monday 21 December at 10:00 AM"
     assert offered(None, "morning") == "Monday 21 December at 10:00 AM", "this morning has gone"
     assert offered(today, "evening", _at(18, 20)) == "Sunday 20 December at 6:30 PM"
-    assert offered(today, "evening", _at(20, 50)) == "Monday 21 December at 9:00 AM"
+    assert offered(today, "evening", _at(20, 50)) == "Monday 21 December at 6:00 PM"
     past = offer_in_part(
-        _at(0, 0).date() - timedelta(days=3), PARTS_OF_DAY["evening"], now=ASKED, round_minutes=30
+        _at(0, 0).date() - timedelta(days=3),
+        DEFAULT_PARTS_OF_DAY["evening"],
+        now=ASKED,
+        round_minutes=30,
     )
     assert isinstance(past, SlotRefusal)
+
+
+def test_a_part_of_a_day_stays_inside_the_businesss_hours() -> None:
+    def offered(part: str, opens: int, closes: int, day: Any = None, **kw: Any) -> datetime:
+        hours = (time(opens), time(closes))
+        part_at = DEFAULT_PARTS_OF_DAY[part]
+        slot = offer_in_part(day, part_at, now=ASKED, round_minutes=30, window=hours, **kw)
+        assert isinstance(slot, Slot)
+        return slot.at_ist
+
+    tomorrow = ASKED.date() + timedelta(days=1)
+    assert offered("evening", 10, 17) == _at(16, 30), "the last half hour they call in"
+    assert offered("morning", 11, 20, tomorrow).time() == time(11, 0)
+    shut = offered("morning", 9, 18, tomorrow, open_on=lambda day: day.weekday() > 0)
+    assert shut == _at(10, 0) + timedelta(days=2), "the next day they call on"
+
+
+def test_rounding_never_carries_a_wait_past_the_last_minute_we_may_ring() -> None:
+    late = slot_after(10, now=_at(20, 47), round_minutes=15)
+    assert isinstance(late, Slot) and late.at_ist == _at(20, 57)
+    to_ten = slot_after(30, now=ASKED, round_minutes=10)
+    assert isinstance(to_ten, Slot) and to_ten.at_ist == _at(14, 30)
+
+
+def test_the_hours_and_the_rounding_are_the_consoles() -> None:
+    cfg = get_settings().model_copy(
+        update={"callback_evening_hour": 19, "callback_morning_hour": 11}
+    )
+    assert cfg.parts_of_day["evening"] == time(19, 0)
+    assert get_settings().parts_of_day == DEFAULT_PARTS_OF_DAY
+    prompt = build_extraction_prompt(SPEC, "caller: later", parts_of_day=cfg.parts_of_day)
+    assert "morning 11:00, afternoon 15:00, evening 19:00." in " ".join(prompt.split())
 
 
 def test_what_the_agent_reads_of_a_time_is_never_24_hour() -> None:
@@ -229,7 +271,12 @@ def at_the_time(monkeypatch: pytest.MonkeyPatch) -> None:
         return None
 
     monkeypatch.setattr(in_call_tools, "datetime", Then)
+
+    async def ordinary(_session: Any) -> Any:
+        return DEFAULT_PLAN
+
     monkeypatch.setattr(in_call_tools, "restricting_trial", nobody)
+    monkeypatch.setattr(in_call_tools, "load_plan", ordinary)
 
 
 async def _checked(**given: Any) -> Any:
@@ -281,6 +328,20 @@ async def test_a_part_of_the_day_is_offered_as_one_time(at_the_time: None) -> No
     assert next_day.booked_for == "Monday 21 December at 10:00 AM"
 
 
+async def test_the_tool_says_when_a_part_of_the_day_is_outside_their_hours(
+    at_the_time: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def short_day(_session: Any) -> Any:
+        return replace(DEFAULT_PLAN, hours_start=time(10), hours_end=time(17))
+
+    monkeypatch.setattr(in_call_tools, "load_plan", short_day)
+    answer = await _checked(callback_time="evening")
+    assert answer.booked_for == "Sunday 20 December at 4:30 PM"
+    assert "this is the nearest time to it that we can call" in answer.say
+    inside = await _checked(callback_time="afternoon")
+    assert "nearest" not in inside.say
+
+
 def test_minutes_and_hours_are_read_as_a_model_writes_them() -> None:
     read = engine_actions._wait_minutes
     assert read({"in_minutes": "10"}) == 10 and read({"in_minutes": "10 minutes"}) == 10
@@ -324,6 +385,76 @@ def test_a_wait_is_told_from_a_time_of_day() -> None:
 def test_no_24_hour_time_reaches_the_voice(written: str, said: str, language: str) -> None:
     assert said_aloud(written, language) == said
     assert twelve_hour(said) == said
+
+
+#: A language written for the test alone: what the founder gives for a real one has this shape.
+MADE_UP: dict[str, Any] = {
+    "parts": {"04:00": "Dawn", "12:00": "Noon", "16:00": "Dusk", "20:00": "Dark"},
+    "hours": [f"h{n}" for n in range(1, 13)],
+    "minutes": [],
+    "hour": "{part} {hour} sharp",
+    "quarter_past": "{part} {hour} and-quarter",
+    "half_past": "{part} {hour}-half",
+    "quarter_to": "{part} quarter-to {next_hour}",
+    "other": "{part} {hour} {minute}",
+    "exceptions": {"1:30": "{part} special"},
+    "endings": {"ki": "ku"},
+}
+
+
+def test_a_languages_own_way_of_saying_a_time_is_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert spoken_times.problems(MADE_UP) == []
+    monkeypatch.setattr(spoken_numbers, "spoken_times", lambda _tag: MADE_UP)
+    said = {
+        "Come at 16:00 ki.": "Come at Dusk h4 sharpku.",
+        "Come at 2:15 PM.": "Come at Noon h2 and-quarter.",
+        "Come at 21:30.": "Come at Dark h9-half.",
+        "Come at 12:45 PM.": "Come at Noon quarter-to h1.",
+        "Come at 2:10 PM.": "Come at Noon h2 ten.",
+        "Come at 1:30 PM.": "Come at Noon special.",
+        "Come at 1:00 AM.": "Come at Dark h1 sharp.",
+        "Noon 14:10 it is.": "Noon h2 ten it is.",
+        "Maybe 2:10 then, 4 of us.": "Maybe h2 ten then, 4 of us.",
+    }
+    for written, words in said.items():
+        assert spoken_clock(written, "te-IN") == words, written
+
+
+def test_a_block_that_cannot_be_used_says_why() -> None:
+    for wrong in (
+        {"hours": ["h"]},
+        {"minutes": ["m"]},
+        {"parts": {"noon": "x"}},
+        {"other": "{part} {next_hour}"},
+        {"hour": "{part"},
+        {"exceptions": {"13:30": "x"}},
+    ):
+        assert len(spoken_times.problems({**MADE_UP, **wrong})) == 1, wrong
+
+
+def test_every_language_has_its_place_and_what_is_written_in_it_can_be_used() -> None:
+    for tag in spoken_style.languages():
+        row = spoken_style._raw()["languages"][tag]
+        block = row.get("spoken_times")
+        if tag == spoken_style.SPOKEN_DATES_FALLBACK:
+            assert block is None, "English keeps its figures"
+        elif not block.get("missing"):
+            assert spoken_times.problems(block) == [], tag
+        else:
+            assert spoken_style.spoken_times(tag) is None
+
+
+async def test_the_read_back_is_in_the_calls_language_once_it_is_written(
+    at_the_time: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(in_call_tools, "has_spoken_dates", lambda tag: tag == "te-IN")
+    monkeypatch.setattr(in_call_tools, "spoken_time", lambda at, tag: f"{tag} words")
+    ours = await _checked(wait_minutes=10, language="te-IN")
+    assert "whether it suits them: te-IN words. If" in ours.say
+    assert (
+        "as a question: te-IN words. If"
+        in (await _checked(callback_time="evening", language="te-IN")).say
+    )
 
 
 def test_the_practice_checker_names_a_24_hour_time() -> None:

@@ -874,6 +874,21 @@ def spoken_dates(tag: str | None) -> SpokenDates:
     return fallback
 
 
+def spoken_times(tag: str | None) -> Mapping[str, Any] | None:
+    """How a clock time is said in `tag`'s language (`whyb_shared.spoken_times`); None until the
+    founder has written it. File-only, like `spoken_dates`."""
+    language = find_language(tag) if tag else None
+    row = _raw()["languages"].get(language.bcp47 if language is not None else tag)
+    block = row.get("spoken_times") if isinstance(row, Mapping) else None
+    return block if isinstance(block, Mapping) and not block.get("missing") else None
+
+
+def has_spoken_dates(tag: str | None) -> bool:
+    """Whether this language's own day and month names are written."""
+    row = _raw()["languages"].get(tag) if tag else None
+    return isinstance(row, Mapping) and _spoken_dates_of(row.get("spoken_dates")) is not None
+
+
 #: How the example line names each side: the agent reading it is "you".
 _WHO: Final[dict[str, str]] = {"caller": "caller", "agent": "you"}
 
@@ -1135,6 +1150,7 @@ __all__ = [
     "english_in_own_letters",
     "example_exchange",
     "example_sentence",
+    "has_spoken_dates",
     "in_force",
     "install_published",
     "install_swaps",
@@ -1154,6 +1170,7 @@ __all__ = [
     "shipped_pack_choice",
     "spelled_address",
     "spoken_dates",
+    "spoken_times",
     "style_for",
     "thinking_lines",
     "trial_call_opening",

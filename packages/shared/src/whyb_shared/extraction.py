@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Collection, Sequence
-from datetime import date, datetime
+from collections.abc import Collection, Mapping, Sequence
+from datetime import date, datetime, time
 from difflib import SequenceMatcher
 from typing import Any, Final, Literal, cast
 
@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from whyb_shared import call_words
 from whyb_shared.business_outcomes import BusinessOutcome
-from whyb_shared.calling_window import ist_wall_clock, today_in_india
+from whyb_shared.calling_window import DEFAULT_PARTS_OF_DAY, ist_wall_clock, today_in_india
 from whyb_shared.indian_mobile import INDIA_E164_PREFIX, is_indian_mobile, is_indian_mobile_e164
 from whyb_shared.languages import Language, code_mix, find_language
 from whyb_shared.said_choice import catch_all, consonants, matching_choice
@@ -876,6 +876,7 @@ def build_extraction_prompt(
     agent_name: str | None = None,
     direction: str | None = None,
     steps: str | None = None,
+    parts_of_day: Mapping[str, time] = DEFAULT_PARTS_OF_DAY,
 ) -> str:
     """Generate the extraction instruction. Kept in `shared` so the regression harness
     scores the SAME prompt the pipeline uses (OPERATIONS §3).
@@ -1021,8 +1022,8 @@ Also include:
 - "requested_callback_date" and "requested_callback_time": when callback_requested is true
   and the caller named a day or a time for it, that day as YYYY-MM-DD worked out from the
   call's date, and that time as 24-hour HH:MM; null for whichever they did not say. A part
-  of the day with no hour stands for its usual hour: morning 10:00, afternoon 15:00,
-  evening 18:00. Never invent a day or a time the caller did not give. When the time changed
+  of the day with no hour stands for its usual hour: {_usual_hours(parts_of_day)}.
+  Never invent a day or a time the caller did not give. When the time changed
   during the call, the last one the caller asked for or agreed to, never one they turned down.
   A wait ("in ten minutes") counts from when they said it.
 - When callback_requested is true, next_step is "Call them back", with the day or time
@@ -1213,6 +1214,10 @@ def _catch_all_example(spec: ExtractionSchemaSpec) -> str:
             if catch_all(value):
                 return f'"{value}"'
     return '"Other"'
+
+
+def _usual_hours(parts: Mapping[str, time]) -> str:
+    return ", ".join(f"{name} {at:%H:%M}" for name, at in parts.items())
 
 
 def _call_day_line(called_at: datetime | None) -> str:
