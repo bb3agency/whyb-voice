@@ -168,20 +168,24 @@ function AllAnswers() {
     apply: noFill,
   });
 
-  if (profile.isPending || profile.isError)
+  // A later read that fails keeps the page, and with it everything typed and not saved.
+  if (!profile.data)
     return (
       <Panel>
-        {profile.isPending ? (
-          <Skeleton rows={8} />
-        ) : (
+        {profile.error ? (
           <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />
+        ) : (
+          <Skeleton rows={8} />
         )}
       </Panel>
     );
   return (
+    <>
+    {profile.error ? <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} /> : null}
     <Profile profile={profile.data} href={href} canWrite={write.allowed} reason={write.reason}>
       <BusinessCopySection session={session} canWrite={write.allowed} />
     </Profile>
+    </>
   );
 }
 

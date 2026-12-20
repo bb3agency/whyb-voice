@@ -25446,6 +25446,17 @@
             "title": "Agents",
             "type": "array"
           },
+          "caller_messages": {
+            "items": {
+              "enum": [
+                "missed_call",
+                "save_number"
+              ],
+              "type": "string"
+            },
+            "title": "Caller Messages",
+            "type": "array"
+          },
           "credential_id": {
             "format": "uuid",
             "title": "Credential Id",
@@ -25460,7 +25471,8 @@
           "credential_id",
           "agents",
           "actions",
-          "sheets"
+          "sheets",
+          "caller_messages"
         ],
         "title": "CredentialUsageOut",
         "type": "object"

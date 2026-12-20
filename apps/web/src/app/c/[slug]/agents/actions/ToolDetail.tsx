@@ -29,7 +29,7 @@ import { ActionForm } from "./ActionForm";
 import { AfterCallMove } from "./AfterCallMove";
 import { SharingRows } from "./SharingRows";
 import { namesOf, savedNote } from "./sharing";
-import { toolLogo, toolProblem, toolSummary, toolTitle } from "./jobs";
+import { needsAccount, toolLogo, toolProblem, toolSummary, toolTitle } from "./jobs";
 import { KINDS } from "./params";
 import { RunsPanel, TestPanel } from "./ToolRow";
 import { useSwitchOnWithheld } from "./viewAsWithheld";
@@ -125,8 +125,10 @@ export function ToolDetail({
                     {logo ? <ServiceLogo service={logo} className="h-5 w-5" /> : null}
                     {account.label}
                   </span>
-                ) : (
+                ) : needsAccount(tool) ? (
                   <span className="text-warn">Not connected</span>
+                ) : (
+                  <span className="text-ink-muted">No key</span>
                 )
               }
               action={change}

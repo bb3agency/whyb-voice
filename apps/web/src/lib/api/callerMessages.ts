@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 import { lookup } from "@/lib/lookup";
 
 import { accountAction, withAccountCode } from "./accountCode";
+import { actionKeys } from "./actions";
 import { attentionKey } from "./attention";
 import { apiRequest, type Session } from "./client";
 import { notificationKeys } from "./notifications";
@@ -79,10 +80,13 @@ export function useCallerMessages(session: Session): UseQueryResult<CallerMessag
 
 function useStoreMessage(session: Session) {
   const client = useQueryClient();
-  return (changed: CallerMessage) =>
+  return (changed: CallerMessage) => {
     client.setQueryData<CallerMessages>(callerMessageKeys.all(session.orgSlug), (held) =>
       held ? { messages: held.messages.map((m) => (m.message === changed.message ? changed : m)) } : held,
     );
+    // The account that carries it says so on its row and before a disconnect.
+    void client.invalidateQueries({ queryKey: actionKeys.credentials(session.orgSlug) });
+  };
 }
 
 export function useSwitchCallerMessage(session: Session, message: CallerMessageName) {

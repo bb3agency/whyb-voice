@@ -118,15 +118,16 @@ export function LeadDetailsScreen() {
     apply: noFill,
   });
 
-  if (fields.isPending || fields.isError)
+  // A later read that fails keeps each part, and with it what is typed there and not saved.
+  if (!fields.data)
     return (
       <PageStack>
         <PageTop summary={LEAD_DETAILS_LINE} />
         <Panel>
-          {fields.isPending ? (
-            <Skeleton rows={8} label={`Loading the ${nouns.lead} details`} />
-          ) : (
+          {fields.error ? (
             <ProblemNotice error={fields.error} onRetry={() => void fields.refetch()} />
+          ) : (
+            <Skeleton rows={8} label={`Loading the ${nouns.lead} details`} />
           )}
         </Panel>
       </PageStack>
@@ -148,6 +149,7 @@ export function LeadDetailsScreen() {
           </>
         }
       />
+      {fields.error ? <ProblemNotice error={fields.error} onRetry={() => void fields.refetch()} /> : null}
       <LeadDetailsView
         data={fields.data}
         audience="client"
@@ -157,12 +159,12 @@ export function LeadDetailsScreen() {
         source={CLIENT_JOB_NOTES}
         links={links}
         after={
-          outcomes.isPending || outcomes.isError ? (
+          !outcomes.data ? (
             <Panel>
-              {outcomes.isPending ? (
-                <Skeleton rows={4} label="Loading how calls end" />
-              ) : (
+              {outcomes.error ? (
                 <ProblemNotice error={outcomes.error} onRetry={() => void outcomes.refetch()} />
+              ) : (
+                <Skeleton rows={4} label="Loading how calls end" />
               )}
             </Panel>
           ) : (
@@ -180,12 +182,12 @@ export function LeadDetailsScreen() {
           )
         }
         side={
-          stages.isPending || stages.isError ? (
+          !stages.data ? (
             <Panel>
-              {stages.isPending ? (
-                <Skeleton rows={3} label="Loading the stage names" />
-              ) : (
+              {stages.error ? (
                 <ProblemNotice error={stages.error} onRetry={() => void stages.refetch()} />
+              ) : (
+                <Skeleton rows={3} label="Loading the stage names" />
               )}
             </Panel>
           ) : (

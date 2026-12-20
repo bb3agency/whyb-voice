@@ -1,4 +1,5 @@
 
+import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,7 +37,7 @@ import { answersBody, emptyAnswer } from "@/lib/firstRunQuestions";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
-import { DEFAULT_AGENT_LANGUAGES, NO_BUSINESS_COPY, problem, renderClientPage } from "./harness";
+import { DEFAULT_AGENT_LANGUAGES, NO_BUSINESS_COPY, problem, renderClientPage, type Routes } from "./harness";
 
 /** The brief typed in the 28 Nov trial run (docs/evidence/outpero-vs-calevate-2026-11-28). */
 const BRIEF_TEXT =
@@ -1335,6 +1336,33 @@ describe("meet your agent", () => {
     });
   });
 
+  it("shows the hours already given when the owner comes back, and never saves the usual ones over them", async () => {
+    const asked = run({
+      jobs: ["answer_calls"],
+      language_primary: "te-IN",
+      brief: "We sell flats in Kondapur.",
+      questions: {
+        status: "ready",
+        items: [{ id: "q1", kind: "hours", prompt: "When are you open?", hint: "", options: [], maps_to: "hours" }],
+        disclosure: null,
+      },
+    });
+    const { calls } = await renderClientPage(
+      page,
+      routes({ "/v1/first-run": asked, "POST /v1/first-run/answers": asked }),
+    );
+    fireEvent.change(await screen.findByLabelText("Closes"), { target: { value: "21:00" } });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await screen.findByRole("heading", { name: "Name your agent and pick its voice" });
+    fireEvent.click(screen.getByRole("button", { name: /Back/ }));
+    expect(await screen.findByText("Mon to Sat, 9am to 9pm")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await screen.findByRole("heading", { name: "Name your agent and pick its voice" });
+    const sent = calls.filter((call) => call.path === "/v1/first-run/answers");
+    expect(sent).toHaveLength(2);
+    expect(JSON.parse(sent[1]?.body ?? "{}").answers[0].hours.closes).toBe("21:00");
+  });
+
   it("reads the first call back in one column, with one next step", async () => {
     const CALL_ID = "0192f3a4-0000-7000-8000-00000000c001";
     const startedAt = new Date(Date.now() - 60_000).toISOString();
@@ -1429,6 +1457,41 @@ describe("meet your agent", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Skip for now" }));
     await waitFor(() => expect(nav.pushed).toEqual(["/c/acme"]));
     expect(calls.some((call) => call.method === "POST" && call.path === "/v1/first-run/dismiss")).toBe(true);
+  });
+});
+
+describe("a later read that fails (audit 20 Dec 2026)", () => {
+  it("keeps the number typed for the test call, and the call's own screen", async () => {
+    const table: Record<string, unknown> = routes({
+      "/v1/first-run": built(),
+      "/v1/agents": [agent({ published: true })],
+      [`/v1/calls?agent_id=${AGENT_ID}&limit=1`]: [],
+      "/v1/trial": TRIAL,
+      "/v1/legal/readiness": { ...READINESS, documents: [], outstanding_documents: 0 },
+      "/v1/compliance/outbound-pledge": { ...PLEDGE, is_current: true },
+      [`POST /v1/inbound-lines/${LINE_ID}/test-call`]: { status: "queued", call_handle: "h1", call_id: "c-1", blocked_reason: null, blocked_rule: null },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    await renderClientPage(page, table as Routes, "acme", client);
+    await screen.findByRole("button", { name: /Call me now/ });
+    fireEvent.change(screen.getByRole("textbox", { name: "Your mobile number" }), { target: { value: "98765 43210" } });
+    const down = problem(503, { title: "Service unavailable" });
+    const read = { trial: table["/v1/trial"], calls: table[`/v1/calls?agent_id=${AGENT_ID}&limit=1`] };
+    table["/v1/trial"] = down;
+    table[`/v1/calls?agent_id=${AGENT_ID}&limit=1`] = down;
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    expect((screen.getByRole("textbox", { name: "Your mobile number" }) as HTMLInputElement).value).toBe("98765 43210");
+
+    table["/v1/trial"] = read.trial;
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Call me now/ }));
+    expect(await screen.findByText("Dialling your phone")).toBeTruthy();
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    expect(screen.getByText("Dialling your phone")).toBeTruthy();
   });
 });
 

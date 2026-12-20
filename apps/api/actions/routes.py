@@ -179,6 +179,8 @@ class CredentialUsageOut(Strict):
     actions: list[str]
     #: Spreadsheets on Integrations that call results are sent to with it.
     sheets: int
+    #: The switched-on messages to callers that go out through it.
+    caller_messages: list[Literal["missed_call", "save_number"]]
 
 
 @router.get(
@@ -196,6 +198,7 @@ async def credentials_usage(
             agents=[AgentRef(id=i, name=n) for i, n in u.agents],
             actions=list(u.actions),
             sheets=u.sheets,
+            caller_messages=list(u.caller_messages),
         )
         for u in await setups.credential_usage(session)
     ]

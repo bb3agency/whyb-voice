@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -33,6 +33,9 @@ from apps.api.actions.models import PER_AGENT_KINDS
 from apps.api.actions.service import LoadedTool
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+
+if TYPE_CHECKING:
+    from apps.api.whatsapp.caller_messages import CallerMessage
 
 log = get_logger(__name__)
 
@@ -611,11 +614,17 @@ class CredentialUsage:
     agents: tuple[tuple[UUID, str], ...]
     actions: tuple[str, ...]
     sheets: int
+    caller_messages: tuple[CallerMessage, ...] = ()
 
 
 async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
     """What uses each connected account, for "Used by" and for the question before one is
-    removed. A payment link uses two: the payment account and the WhatsApp it goes out on."""
+    removed. A payment link uses two: the payment account and the WhatsApp it goes out on. The
+    messages to callers that go out on an account now are counted too: no agent has a part in
+    them, and they stop with it."""
+    # Here, because `whatsapp.caller_messages` reaches back into the actions package.
+    from apps.api.whatsapp.caller_messages import going_through
+
     rows = await session.execute(
         text(
             "SELECT c.id, a.id, a.name, t.name FROM integration_credentials c "
@@ -640,14 +649,16 @@ async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
             )
         )
     }
+    messages = await going_through(session)
     return [
         CredentialUsage(
             credential_id=c,
             agents=tuple(agents.get(c, {}).items()),
             actions=tuple(actions.get(c, {})),
             sheets=sheets.get(c, 0),
+            caller_messages=tuple(messages.get(c, ())),
         )
-        for c in {**dict.fromkeys(agents), **dict.fromkeys(sheets)}
+        for c in {**dict.fromkeys(agents), **dict.fromkeys(sheets), **dict.fromkeys(messages)}
     ]
 
 

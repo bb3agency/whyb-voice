@@ -438,7 +438,7 @@ describe("one inbound line", () => {
         [`PUT /v1/inbound-lines/${LINE_ID}/actions`]: line({ actions_off: ["send_price_list"] }),
       }),
     );
-    const toggle = await screen.findByRole("switch", { name: "send_price_list" });
+    const toggle = await screen.findByRole("switch", { name: "Send price list" });
     expect((toggle as HTMLInputElement).checked).toBe(true);
     fireEvent.click(toggle);
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
@@ -569,7 +569,7 @@ describe("one inbound line", () => {
     );
     expect(await screen.findByText("Live")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Put it live" })).toBeNull();
-    fireEvent.click(await screen.findByRole("switch", { name: "send_price_list" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Send price list" }));
     fireEvent.click(await screen.findByRole("button", { name: "Put it live" }));
     await waitFor(() => expect(writes(rendered.calls).map((c) => c.path)).toContain(`/v1/inbound-lines/${LINE_ID}/publish`));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Put it live" })).toBeNull());
@@ -601,7 +601,7 @@ describe("one inbound line", () => {
     fireEvent.change(await screen.findByLabelText("Agent"), { target: { value: OTHER_AGENT_ID } });
     expect(await screen.findByRole("button", { name: "Put it live" })).toBeTruthy();
     expect(screen.getByText("Not answered.")).toBeTruthy();
-    fireEvent.click(await screen.findByRole("switch", { name: "send_price_list" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Send price list" }));
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(2));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Put it live" })).toBeNull());
     expect(screen.queryByText("Not answered.")).toBeNull();

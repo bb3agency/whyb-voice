@@ -68,7 +68,8 @@ export function QuestionsToAnswer({
       </Section>
     );
   }
-  if (questions.error || !questions.data) {
+  // A later read that fails keeps the list, and with it an answer being typed.
+  if (!questions.data) {
     return (
       <Section panel title={title} headingLevel={headingLevel} className={className}>
         <ProblemNotice
@@ -95,6 +96,11 @@ export function QuestionsToAnswer({
         ) : undefined
       }
     >
+      {questions.error ? (
+        <div className="pb-3">
+          <ProblemNotice error={questions.error} onRetry={() => void questions.refetch()} />
+        </div>
+      ) : null}
       {write.reason ? (
         <div className="pb-3">
           <RestrictionNote reason={write.reason} />
@@ -155,6 +161,8 @@ export function QuestionRow({
   const session = useClientSession();
   const { href } = useClientRealm();
   const [open, setOpen] = useState(startOpen);
+  const [opened, setOpened] = useState(false);
+  if (canWrite && open && !opened) setOpened(true);
   const rowRef = useRef<HTMLLIElement>(null);
   const answerRef = useRef<HTMLButtonElement>(null);
   // Cancel unmounts the form that held focus; it goes back to the button that opened it.
@@ -214,10 +222,12 @@ export function QuestionRow({
           </button>
         ) : null}
       </div>
-      {canWrite && open ? (
+      {/* Opened, it stays through a moment when the permission could not be re-read. */}
+      {open && (canWrite || opened) ? (
         <div id={panelId}>
           <AnswerForm
             question={question}
+            canWrite={canWrite}
             focusOnOpen
             onClose={() => {
               setOpen(false);
@@ -232,10 +242,12 @@ export function QuestionRow({
 
 function AnswerForm({
   question,
+  canWrite,
   focusOnOpen,
   onClose,
 }: {
   question: TeachQuestion;
+  canWrite: boolean;
   focusOnOpen: boolean;
   onClose: () => void;
 }) {
@@ -327,7 +339,7 @@ function AnswerForm({
             variant="primary-sm"
             status={answerFeedback.status}
             successLabel="Saved"
-            disabled={busy}
+            disabled={busy || !canWrite}
           >
             {keepsDraft ? "Keep this answer" : "Save answer"}
           </ActionButton>
@@ -374,7 +386,7 @@ function AnswerForm({
               variant="secondary-sm"
               status={dismissFeedback.status}
               successLabel="Removed"
-              disabled={busy}
+              disabled={busy || !canWrite}
             >
               Remove from the list
             </ActionButton>

@@ -8,6 +8,7 @@
  */
 
 import Link from "next/link";
+import { useState } from "react";
 
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { QuestionRow } from "@/components/improvement/QuestionsToAnswer";
@@ -25,6 +26,7 @@ export function AnswersBeforeStart({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const questions = useTeachQuestions(session);
   const write = useWriteAccess(session, "kb:write", "answer these");
+  const [held, setHeld] = useState<readonly string[]>([]);
   // A later read that fails keeps the list, and with it an answer being typed.
   if (!questions.data) {
     return questions.isError ? (
@@ -34,7 +36,12 @@ export function AnswersBeforeStart({ slug }: { slug: string }) {
   // What set-up leaves open is the profile's to ask; these are what callers will ask.
   const asked = questions.data.items.filter((q) => q.why !== "setup");
   if (asked.length === 0) return null;
-  const shown = asked.slice(0, SHOWN);
+  // A question on the card stays until it is answered: the list is ordered by how many callers
+  // asked, so a call would otherwise push one off with its half-typed answer.
+  const open = new Map(asked.map((q) => [q.key, q]));
+  const keys = [...new Set([...held.filter((key) => open.has(key)), ...open.keys()])].slice(0, SHOWN);
+  if (keys.join("\n") !== held.join("\n")) setHeld(keys);
+  const shown = keys.flatMap((key) => open.get(key) ?? []);
   const total = questions.data.items.length;
   return (
     <FoldSection

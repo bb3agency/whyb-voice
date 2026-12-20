@@ -80,6 +80,7 @@ import { callResult } from "@/lib/resultTone";
 
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
+import { toolTitle } from "../agents/actions/jobs";
 import { ChecksUnread, ScriptNeedsFix } from "@/components/scriptChecks/ScriptNeedsFix";
 import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedElsewhere";
 import {
@@ -733,7 +734,7 @@ function ActionsSection({ line, canWrite, refusal, slug }: Props & { slug: strin
             {tools.map((tool) => (
               <li key={tool.id}>
                 <ToggleSwitch
-                  label={tool.name}
+                  label={toolTitle(tool)}
                   hint={tool.description || undefined}
                   checked={!line.actions_off.includes(tool.name)}
                   disabled={!canWrite || save.isPending}

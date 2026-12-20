@@ -88,7 +88,7 @@ export function ActionRow({
         disabled={switchDisabled}
         onChange={onToggle}
       />
-      {fix ? <span className="shrink-0 max-sm:order-last max-sm:basis-full max-sm:pl-13 sm:w-32 sm:[&>*]:w-full">{fix}</span> : null}
+      {fix ? <span className="shrink-0 max-sm:order-last max-sm:basis-full max-sm:pl-13 sm:w-32 sm:[&>:is(a,button)]:w-full">{fix}</span> : null}
       <button
         type="button"
         // On a phone the word is hidden and the chevron alone is the target, so it takes

@@ -237,6 +237,12 @@ export function toolSummary(tool: SetUpAction): string {
   return parts.filter((p): p is string => Boolean(p)).join(" · ");
 }
 
+/** Whether an action only works through a connected account. The owner's own address may ask for
+ * no key, so an action that calls one is whole without it. */
+export function needsAccount(tool: Pick<ActionTool, "kind" | "provider">): boolean {
+  return tool.kind !== "custom_api" && !(tool.kind === "caller_lookup" && tool.provider === "api");
+}
+
 /**
  * What is wrong with an action, in two or three words, or null when nothing is. A row shows
  * this as its only chip, so a healthy list carries no badges at all. `accounts` is the
@@ -249,8 +255,7 @@ export function toolProblem(
 ): string | null {
   const known = (id: string | null | undefined) =>
     Boolean(id) && (accounts === undefined || accounts.some((a) => a.id === id));
-  const needsAccount = tool.kind !== "custom_api";
-  if (needsAccount && !known(tool.credential_id)) return "Not connected";
+  if (needsAccount(tool) && !known(tool.credential_id)) return "Not connected";
   if (tool.kind === "whatsapp" && !str(tool.config, "template")) return "Needs a message";
   if (tool.kind === "payment_link") {
     const msg = nested(tool.config, "message");

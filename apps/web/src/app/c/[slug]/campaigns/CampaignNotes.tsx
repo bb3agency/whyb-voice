@@ -181,8 +181,7 @@ export function JobNotes(props: JobProps) {
       {!notes.data && notes.error == null && <Skeleton rows={2} label="Loading what it notes" />}
       {notes.data && (
         <NotesEditor
-          key={notes.data.digest}
-          data={notes.data}
+          latest={notes.data}
           source={source}
           suggestions={suggestions}
           onReload={() => void notes.refetch()}
@@ -283,7 +282,7 @@ function ImportMenu({
 }
 
 function NotesEditor({
-  data,
+  latest,
   source,
   suggestions,
   onReload,
@@ -293,13 +292,16 @@ function NotesEditor({
   refusal,
   takeEffect,
   offered,
-}: JobProps & { data: Notes; source: JobNotesSource; suggestions: LeadSuggestionsApi; onReload: () => void }) {
+}: JobProps & { latest: Notes; source: JobNotesSource; suggestions: LeadSuggestionsApi; onReload: () => void }) {
   const eg = source.useExamples();
   const save = source.useSave(kind, jobId);
   const fetchNotes = source.useFetch(kind);
   const alertsHref = source.useAlertsHref(kind, jobId);
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const valid = useFormValidation();
+  // The list these rows started from. One changed elsewhere is taken at once while nothing is
+  // being typed; over typed rows it waits, and the save is refused with a way to load it.
+  const [data, setData] = useState(latest);
   const [rows, setRows] = useState<DraftRow[]>(() => data.fields.map(toDraft));
   const [imported, setImported] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -309,6 +311,15 @@ function NotesEditor({
   const wire = toWireFields(rows);
   const dirty = canonical(wire) !== saved;
   useUnsavedGuard(dirty);
+  const takeLatest = () => {
+    setData(latest);
+    setRows(latest.fields.map(toDraft));
+    setImported(null);
+  };
+  if (latest !== data) {
+    if (latest.digest === data.digest) setData(latest);
+    else if (!dirty || canonical(latest.fields) === canonical(wire)) takeLatest();
+  }
   const clientError = clientValidationError(rows);
   const conflict = save.error instanceof ApiProblem && save.error.code === `${kind}_notes_changed_elsewhere`;
   const disabled = !canWrite || save.isPending;
@@ -358,6 +369,7 @@ function NotesEditor({
           className={`mt-2 ${SECONDARY_BUTTON}`}
           onClick={() => {
             save.reset();
+            takeLatest();
             onReload();
           }}
         >

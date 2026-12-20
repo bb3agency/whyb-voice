@@ -184,10 +184,11 @@ export function Actions({
     apply: noFill,
   });
 
-  if (actions.isPending || actions.isError) {
+  // A later read that fails keeps the page, and with it a form being filled in.
+  if (!actions.data) {
     return (
       <Panel>
-        {actions.isError ? (
+        {actions.error ? (
           <ProblemNotice error={actions.error} onRetry={() => void actions.refetch()} />
         ) : (
           <Skeleton rows={4} label="Loading actions…" />
@@ -200,7 +201,10 @@ export function Actions({
   const { check, book } = bookingParts(settings.tools);
   const hasBooking = check !== undefined || book !== undefined;
   const others = settings.tools.filter((t) => t.kind !== "calendar");
-  const back = () => setView({ at: "list" });
+  const back = () => {
+    setBookingNote(null);
+    setView({ at: "list" });
+  };
   // A tool removed (here or in another tab) while its view was open falls back to the overview.
   const view: View =
     requested.at === "tool" && !settings.tools.some((t) => t.id === requested.toolId)
@@ -221,6 +225,7 @@ export function Actions({
     const toBooking = view.at === "change-booking" && hasBooking;
     return (
       <fieldset disabled={!write.allowed} className="min-w-0 max-w-3xl space-y-3 pb-12">
+        {actions.error ? <ProblemNotice error={actions.error} onRetry={() => void actions.refetch()} /> : null}
         <button
           type="button"
           className={TEXT_ACTION}
@@ -348,6 +353,7 @@ export function Actions({
 
   return (
     <PageStack>
+      {actions.error ? <ProblemNotice error={actions.error} onRetry={() => void actions.refetch()} /> : null}
       {write.reason || onWithheld ? (
         <div className="space-y-3">
           <RestrictionNote reason={write.reason} />

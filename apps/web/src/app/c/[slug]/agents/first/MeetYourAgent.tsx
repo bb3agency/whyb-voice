@@ -50,7 +50,7 @@ import { AgentStep } from "./AgentStep";
 import { AgentTakingShape } from "./AgentTakingShape";
 import { BriefStep } from "./BriefStep";
 import { HearItStep } from "./HearItStep";
-import { QuestionsStep } from "./QuestionsStep";
+import { QuestionsStep, type GivenAnswers } from "./QuestionsStep";
 import { ResultStep, TeamStep } from "./ResultStep";
 import { StepRail } from "./shell";
 import { WorkStep, WritingStep } from "./WorkStep";
@@ -117,6 +117,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   // The brief typed or spoken but not yet saved: kept here because the brief step unmounts on
   // Back and on "Talk it through with Pip", and each spoken piece used a recording.
   const [briefDraft, setBriefDraft] = useState<string | null>(null);
+  const [given, setGiven] = useState<GivenAnswers | null>(null);
 
   const workLoaded = (lineId === null || line.data !== undefined) && (campaignId === null || campaign.data !== undefined);
   const loaded =
@@ -156,10 +157,12 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   // Every step brings its own panel; a refusal, a failure or the wait does not.
   const bare = (words: React.ReactNode) => <Panel>{words}</Panel>;
   if (!write.unknown && !write.allowed) body = bare(<RestrictionNote reason={write.reason} />);
-  else if (run.isError) body = bare(<ProblemNotice error={run.error} onRetry={() => void run.refetch()} />);
-  else if (agents.isError) body = bare(<ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />);
+  // Only while there is nothing to show: a later read that fails must not take away the step, with
+  // the answers typed in it or the test call that is ringing.
+  else if (run.isError && !run.data) body = bare(<ProblemNotice error={run.error} onRetry={() => void run.refetch()} />);
+  else if (agents.isError && !agents.data) body = bare(<ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />);
   // `loaded` waits on the agent's calls, so a failed read would otherwise hold the skeleton for good.
-  else if (agent !== null && calls.isError)
+  else if (agent !== null && calls.isError && !calls.data)
     body = bare(<ProblemNotice error={calls.error} onRetry={() => void calls.refetch()} />);
   else if (!loaded || stage === null || write.unknown || agentWaitsForProfile)
     body = bare(<Skeleton rows={6} label="Getting your agent ready…" />);
@@ -195,7 +198,15 @@ export function MeetYourAgent({ slug }: { slug: string }) {
         );
         break;
       case "questions":
-        body = <QuestionsStep run={data} onBack={() => setStage("brief")} onDone={() => setStage("agent")} />;
+        body = (
+          <QuestionsStep
+            run={data}
+            given={given}
+            onGiven={setGiven}
+            onBack={() => setStage("brief")}
+            onDone={() => setStage("agent")}
+          />
+        );
         break;
       case "agent":
         body = (

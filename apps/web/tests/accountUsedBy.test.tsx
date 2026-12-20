@@ -19,6 +19,7 @@ const use = (over: Partial<CredentialUsage> = {}): CredentialUsage => ({
   agents: agents("Varsha", "Kiran"),
   actions: ["send_whatsapp_message"],
   sheets: 0,
+  caller_messages: [],
   ...over,
 });
 
@@ -41,6 +42,11 @@ describe("who uses an account", () => {
     expect(screen.getByText("Call results stop going to a sheet.")).toBeTruthy();
     rerender(<WhatStops usage={[]} id="cred-meta" />);
     expect(screen.getByText("No agent uses it.")).toBeTruthy();
+    rerender(<WhatStops usage={[use({ agents: [], caller_messages: ["missed_call", "save_number"] })]} id="cred-meta" />);
+    expect(screen.getByText("“Missed your call” and “Save our number” stop going to your callers.")).toBeTruthy();
+    expect(screen.queryByText("No agent uses it.")).toBeNull();
+    rerender(<UsedBy usage={[use({ agents: [], caller_messages: ["missed_call"] })]} ids={["cred-meta"]} />);
+    expect(screen.getByText("Used by your “Missed your call” message")).toBeTruthy();
     rerender(<WhatStops usage={undefined} id="cred-meta" />);
     expect(screen.getByText("Actions that use it stop on your agents now.")).toBeTruthy();
   });

@@ -435,7 +435,7 @@ export function ConnectedAccounts({
           {pendingDelete.kind === "zoho_crm" || pendingDelete.kind === "hubspot" ? (
             <p>We also end our access in {wordsFor(PROVIDER_LABELS, pendingDelete.kind)}.</p>
           ) : null}
-          <p>Connect it again any time and choose it on those actions.</p>
+          <p>Connect it again any time, then choose it where it was used.</p>
           {KEY_KINDS.some((k) => k.kind === pendingDelete.kind) ? (
             <p>Only changing the key? Use Replace, and nothing stops.</p>
           ) : null}

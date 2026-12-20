@@ -301,6 +301,19 @@ async def readiness(session: AsyncSession, message: CallerMessage) -> Readiness:
     return Readiness("not_connected")
 
 
+async def going_through(session: AsyncSession) -> dict[UUID, list[CallerMessage]]:
+    """The messages that go out now, by the saved key or connection that carries them: what
+    stops when that one is disconnected."""
+    through: dict[UUID, list[CallerMessage]] = {}
+    for message in CALLER_MESSAGES:
+        if not await read_switch(session, message):
+            continue
+        ready = await readiness(session, message)
+        for credential_id in dict.fromkeys(route.credential_id for route in ready.routes):
+            through.setdefault(credential_id, []).append(message)
+    return through
+
+
 def choose(
     ready: Readiness,
     *,
