@@ -837,8 +837,8 @@ async def recheck_call_mistakes(tenant_id: UUID) -> int:
 #:   that waits for the owner, or a fix of the agent's own script from before D-1005 that is live,
 #:   put back, or undone by the owner.
 #: - `agent_*`: a rule in the agent's own call rules (D-1156): the next one being proved on a
-#:   replay, the replay that could not make it happen again, the rule in and its calls counted,
-#:   or held.
+#:   replay, the replay that could not make it happen again, the campaign or line of its calls
+#:   over, so that the next call decides, the rule in and its calls counted, or held.
 #: - `owner_question`: a caller asked what the agent's facts do not say; only the owner can answer.
 #: - `needs_pip`: a repair is proved on a model, which the owner has not allowed.
 #: - `with_team`: the tries are used up, so a person has it.
@@ -853,6 +853,7 @@ AgentState = Literal[
     "script_undone",
     "agent_testing",
     "agent_unseen",
+    "agent_waiting",
     "agent_watching",
     "agent_fixed",
     "owner_question",
@@ -870,18 +871,20 @@ _AGENT_ORDER: Final[dict[AgentState, int]] = {
     "script_fixing": 5,
     "agent_testing": 6,
     "agent_unseen": 7,
-    "agent_watching": 8,
-    "script_live": 9,
-    "script_undone": 10,
-    "script_fixed": 11,
-    "agent_fixed": 12,
-    "fixed": 13,
-    "earlier": 14,
+    "agent_waiting": 8,
+    "agent_watching": 9,
+    "script_live": 10,
+    "script_undone": 11,
+    "script_fixed": 12,
+    "agent_fixed": 13,
+    "fixed": 14,
+    "earlier": 15,
 }
 
 _HEALER_STATES: Final[dict[CaseState, AgentState]] = {
     "testing": "agent_testing",
     "unseen": "agent_unseen",
+    "waiting": "agent_waiting",
     "watching": "agent_watching",
     "fixed": "agent_fixed",
     "pip_off": "needs_pip",
@@ -917,6 +920,8 @@ _STATUS: Final[dict[AgentState, MistakeStatus]] = {
     "script_undone": "with_team",
     "agent_testing": "testing",
     "agent_unseen": "unseen",
+    # A list says "Watching calls" for both: the next calls decide.
+    "agent_waiting": "unseen",
     "agent_watching": "agent_repaired",
     "agent_fixed": "agent_repaired",
     "owner_question": "owner_question",

@@ -15,6 +15,7 @@
  *   POST /v1/ops/call-mistakes/{kind}/repair/accept       put the proposed rule in (admin, step-up)
  *   POST /v1/ops/call-mistakes/{kind}/repair/dismiss      leave it until callers hear it again (admin)
  *   POST /v1/ops/call-mistakes/{kind}/repair/take-back    take a rule every agent carries out again (admin, step-up)
+ *   POST /v1/ops/call-mistakes/speech-heals/{id}/take-back  take one rule out of one agent (admin, step-up)
  *
  * The state, whether Undo is offered and the order come from the server; this module only
  * words them.
@@ -140,6 +141,20 @@ export function useTakeBackRepair() {
   });
 }
 
+/** Takes one rule out of one agent, which is published again without it. */
+export function useTakeBackAgentRule() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (healId: string) =>
+      confirmedAdminRequest<RepairDecision>(
+        `${FLEET_SPEECH_HEALS_PATH}/${encodeURIComponent(healId)}/take-back`,
+        { method: "POST", confirmAction: `take_back_agent_rule:${healId}` },
+        "Taking this rule out of the agent.",
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: platformMistakesKey }),
+  });
+}
+
 /** Sends the proposal as it was read, so nobody accepts one that changed under them. */
 export function useDecideRepair() {
   const client = useQueryClient();
@@ -260,6 +275,8 @@ export function clientStateLine(
       return "Testing a fix";
     case "agent_unseen":
       return "Not seen when retested · watching calls";
+    case "agent_waiting":
+      return "That campaign or line has ended · watching new calls";
     case "agent_watching":
       return fixedOn ? `Fixed on ${fixedOn} · watching calls` : "Fixed · watching calls";
     case "agent_fixed":

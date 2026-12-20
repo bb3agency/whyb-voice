@@ -11,6 +11,7 @@
     POST /v1/ops/call-mistakes/{kind}/repair/accept    put the proposed rule in
     POST /v1/ops/call-mistakes/{kind}/repair/dismiss   leave it; begin again if it is heard again
     POST /v1/ops/call-mistakes/{kind}/repair/take-back take a rule every agent carries out again
+    POST /v1/ops/call-mistakes/speech-heals/{heal_id}/take-back take one rule out of one agent
 
 The words a caller said never leave the database here: a mistake is a kind, a count, a time
 and a call id (hard rule 6). The reasoning is in `agents/call_mistakes.py`, and the board's
@@ -54,7 +55,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import enter_tenant, tenant_session, untenanted_session
 from apps.api.healer import incidents, ledger
 
 router = APIRouter(tags=["agents"])
@@ -860,12 +861,14 @@ async def accept_repair(
                 summary={**accepted, "agents": changed},
             )
     else:
-        for case in ask.cases:
-            async with tenant_session(case.tenant_id) as own:
-                went_in = await repair_cases.accept_for_agent(own, case)
-                changed += went_in
+        # Every agent or none, each with its audit row.
+        async with untenanted_session() as each:
+            went_in = await repair_cases.accept_for_agents(each, ask.cases)
+            for case in ask.cases:
+                await enter_tenant(each, case.tenant_id)
+                changed += went_in[case.agent_id]
                 await _audit_decision(
-                    own,
+                    each,
                     request,
                     principal,
                     action=action,
@@ -874,7 +877,7 @@ async def accept_repair(
                     summary={
                         **accepted,
                         "agent_id": str(case.agent_id),
-                        "agents": int(went_in),
+                        "agents": int(went_in[case.agent_id]),
                     },
                 )
     await _decided(kind, why=f"a person accepted the proposed rule ({proposal.scope})")
@@ -909,6 +912,43 @@ async def take_back_repair(
         summary={"kind": kind},
     )
     return RepairDecisionOut(kind=kind, agents=0)
+
+
+def agent_take_back_confirmation(heal_id: UUID) -> str:
+    return f"take_back_agent_rule:{heal_id}"
+
+
+@ops_router.post(
+    "/speech-heals/{heal_id}/take-back",
+    response_model=RepairDecisionOut,
+    openapi_extra=permission_meta("ops:manage"),
+    summary="Take one rule out of one agent (D-1156)",
+)
+async def take_back_agent_rule(
+    heal_id: UUID,
+    session: AdminSession,
+    request: Request,
+    principal: Operator,
+    step_up: StepUpGate,
+    x_confirm_action: Annotated[str | None, Header()] = None,
+) -> RepairDecisionOut:
+    """A step-up: the agent is published again without it, and the healer does not put this rule
+    back. If callers hear the mistake again it tries another."""
+    step_up.require(x_confirm_action, agent_take_back_confirmation(heal_id))
+    rule = await repair_cases.find_rule(session, heal_id)
+    (kind,) = rule.kinds
+    async with tenant_session(rule.tenant_id) as own:
+        await repair_cases.take_back_from_agent(own, rule)
+        await _audit_decision(
+            own,
+            request,
+            principal,
+            action="ops.mistake_repair_taken_back",
+            kind=kind,
+            tenant_id=rule.tenant_id,
+            summary={"agent_id": str(rule.agent_id), "rule": rule.rule_key, "agents": 1},
+        )
+    return RepairDecisionOut(kind=kind, agents=1)
 
 
 @ops_router.post(

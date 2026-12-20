@@ -51,23 +51,23 @@ ALL = speech_heal.HABIT_KINDS
 def test_english_habits_are_read_off_the_agents_own_calls() -> None:
     first = _call(
         "Sure, we can start next Monday, is that okay with you?",
-        "Our designer can visit your home this week.",
+        "Can our designer visit your home this week?",
         "Hello sir, open the Gallery (Photos) app on your phone now please.",
         "Sure, the paint samples come with the designer.",
-        "Our designer can visit your home this week.",
+        "Can our designer visit your home this week?",
         names=["Ravi Kumar"],
     )
     second = _call(
         "Sure, the first visit costs nothing at all, is that okay with you?",
         "Hello sir, tap the Gallery (Photos) app and pick the room please.",
-        "Our designer can visit your home this week.",
+        "Can our designer visit your home this week?",
         "Ravi, the colours are ready for your hall, is that okay with you?",
         names=["Asha"],
     )
     found = habits_in([first, second], language="en-IN", kinds=ALL)
     assert found.openers[0] == Phrase("sure", 3)
     assert Phrase("okay with you", 3) in found.closers
-    assert found.lines == (Phrase("Our designer can visit your home this week", 1),)
+    assert found.lines == (Phrase("Can our designer visit your home this week", 1),)
     assert [p.text for p in found.brackets] == ["(Photos)"]
     assert found.greetings and found.greetings[0].text.lower().startswith("hello")
     # The name on a call's lead is never quoted, even as the words a reply opened with.
@@ -117,7 +117,7 @@ def test_telugu_openers_and_textbook_words() -> None:
     assert Swap(formal, spoken, 2) in found.words
 
 
-def test_hindi_openers_and_repeated_lines() -> None:
+def test_hindi_openers_and_a_statement_said_twice() -> None:
     calls = [
         _call(
             "ठीक है जी, हमारे शिक्षक कल आएंगे।",
@@ -129,7 +129,8 @@ def test_hindi_openers_and_repeated_lines() -> None:
     ]
     found = habits_in(calls, language="hi-IN", kinds=ALL)
     assert found.openers[0] == Phrase("ठीक है जी", 3)
-    assert found.lines == (Phrase("हमारे शिक्षक कल आपके घर आएंगे", 1),)
+    # A statement is a fact of the business, which a rule would go on saying after it changed.
+    assert found.lines == ()
 
 
 def test_only_the_kinds_asked_for_are_read() -> None:

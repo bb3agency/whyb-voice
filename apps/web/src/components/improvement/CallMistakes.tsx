@@ -39,6 +39,7 @@ const STATE_TONES: Record<MistakeState, NoticeTone> = {
   script_undone: "neutral",
   agent_testing: "neutral",
   agent_unseen: "neutral",
+  agent_waiting: "neutral",
   agent_watching: "ok",
   agent_fixed: "ok",
   owner_question: "warn",

@@ -109,6 +109,8 @@ _MISTAKE_STATES: Final[dict[str, str]] = {
     "this agent's call rules by itself once it is proved",
     "agent_unseen": "replayed as it happened, the agent did not do it again; the next calls will "
     "say",
+    "agent_waiting": "the campaign or line whose calls showed it has ended, so a fix can not be "
+    "tested on it; the next call that shows it starts the repair",
     "agent_watching": "a proved rule against it went into this agent's call rules on the date "
     "given; the next calls are being watched",
     "agent_fixed": "fixed by a rule in this agent's call rules, and it held on the calls since",

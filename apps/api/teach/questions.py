@@ -423,6 +423,39 @@ async def queue_likely(
     return True
 
 
+#: The campaigns and lines, newest change first, read for likely questions when an owner turns Pip
+#: on. Each is one request on the client's AI allowance.
+LIKELY_WHEN_PIP_IS_ON: Final = 10
+
+
+async def queue_likely_for_saved(session: AsyncSession, *, tenant_id: UUID) -> int:
+    """In the transaction that turned Pip on: what `queue_likely` passed over while it was off, for
+    the campaigns and lines that can still place or take a call. Returns how many were queued."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT kind, id, script FROM ("
+                "SELECT 'campaign' AS kind, id, script, updated_at FROM campaigns "
+                "WHERE tenant_id = :t AND archived_at IS NULL "
+                "AND status NOT IN ('completed', 'cancelled') AND script IS NOT NULL "
+                "UNION ALL SELECT 'line', id, script, updated_at FROM inbound_lines "
+                "WHERE tenant_id = :t AND archived_at IS NULL AND script IS NOT NULL) held "
+                "ORDER BY updated_at DESC, id LIMIT :n"
+            ),
+            {"t": tenant_id, "n": LIKELY_WHEN_PIP_IS_ON},
+        )
+    ).all()
+    queued = 0
+    for kind, holder_id, script in rows:
+        queued += await queue_likely(
+            session,
+            "campaign" if kind == "campaign" else "line",
+            holder_id,
+            CallScript.model_validate(script),
+        )
+    return queued
+
+
 async def store_likely(
     session: AsyncSession, *, tenant_id: UUID, holder_id: UUID, found: list[Likely]
 ) -> None:
@@ -902,6 +935,7 @@ __all__ = [
     "list_questions",
     "plain_question",
     "queue_likely",
+    "queue_likely_for_saved",
     "refuse_holding",
     "settled_questions",
     "store_likely",

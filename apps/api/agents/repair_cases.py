@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
@@ -35,6 +35,7 @@ from apps.api.agents.speech_heal import PLAYBOOK, FleetHeal, PlatformRule, Rule,
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
+from apps.api.db.session import enter_tenant
 from apps.api.engine.hosted_platform import runs_our_call_rules
 from apps.api.healer.playbooks import in_shadow, may_run
 
@@ -42,17 +43,25 @@ from apps.api.healer.playbooks import in_shadow, may_run
 #: - `script`: Pip is rewriting the script line that causes it, or just has.
 #: - `testing`: the next rule is being proved on a replay.
 #: - `unseen`: the replay could not make it happen again; the next calls decide.
+#: - `waiting`: the campaign or line whose calls showed it has ended, so nothing can be replayed;
+#:   the next call that shows it begins the repair.
 #: - `watching`: a proved rule is in, and its calls are being counted.
 #: - `fixed`: a rule of the healer's held, or enough calls went by without it.
 #: - `pip_off`: the owner has Pip off, and a repair is proved on a model.
 #: - `person`: the tries are used up, or only the opening causes it.
 #: - `off`: repairs are switched off in the console.
-CaseState = Literal["script", "testing", "unseen", "watching", "fixed", "pip_off", "person", "off"]
+CaseState = Literal[
+    "script", "testing", "unseen", "waiting", "watching", "fixed", "pip_off", "person", "off"
+]
 #: What a person is shown together: the healer is at work on these.
-AT_WORK: Final[frozenset[CaseState]] = frozenset({"script", "testing", "unseen", "watching"})
+AT_WORK: Final[frozenset[CaseState]] = frozenset(
+    {"script", "testing", "unseen", "waiting", "watching"}
+)
 
 #: Tries and script fixes read for the cases; each scan returns one row per try in the window.
 ROWS_READ: Final = 2000
+#: Rules in force read to find one by its id: every client's.
+IN_FORCE_READ: Final = 100_000
 
 
 def repairs_on() -> bool:
@@ -89,6 +98,8 @@ class Case:
     tries: tuple[FleetHeal, ...]
     #: Only the opening or a notice causes it, which no repair changes.
     only_opening: bool = False
+    #: The rules a person took out of this agent, which are not proposed for it again.
+    taken_out: frozenset[str] = frozenset()
 
     @property
     def last_at(self) -> datetime:
@@ -101,8 +112,8 @@ def healer_state(standing: speech_heal.Standing, *, pip_on: bool) -> CaseState:
         return "fixed"
     if standing == "spent":
         return "person"
-    if standing in ("watching", "unseen"):
-        return "watching" if standing == "watching" else "unseen"
+    if standing == "watching" or standing == "unseen" or standing == "waiting":
+        return standing
     if not repairs_on():
         return "off"
     return "testing" if pip_on else "pip_off"
@@ -179,6 +190,7 @@ async def read_cases(session: AsyncSession, *, now: datetime | None = None) -> l
             state="testing",
             calls=tuple(seen),
             tries=tuple(speech_heal.counted(own, kind, since=decided)),
+            taken_out=frozenset(h.rule for h in speech_heal.taken_out(own, kind) if h.rule),
         )
         standing = speech_heal.standing(
             kind,
@@ -348,8 +360,22 @@ def _for_agents(cases: Sequence[Case]) -> Proposal | None:
             before,
             after,
         )
-    ready = ready_rules(kind)
-    return Proposal("agents", ready[0], "ready:1", False, Counts(), Counts()) if ready else None
+    first = _first_ready(kind, {rule for case in cases for rule in case.taken_out})
+    if first is None:
+        return None
+    return Proposal("agents", first.text, first.key, False, Counts(), Counts())
+
+
+def _first_ready(kind: str, taken_out: Collection[str]) -> Rule | None:
+    """The first rule we have against `kind`, less the ones a person took out."""
+    return next(
+        (
+            Rule(rule, "ready", f"ready:{n}")
+            for n, rule in enumerate(ready_rules(kind), 1)
+            if rule not in taken_out
+        ),
+        None,
+    )
 
 
 def asks(
@@ -464,6 +490,36 @@ async def shared_rules(session: AsyncSession) -> list[SharedRule]:
     return [SharedRule(str(k), str(r), at, by) for k, r, at, by in rows]
 
 
+async def find_rule(session: AsyncSession, heal_id: UUID) -> FleetHeal:
+    """One try by its id, whichever client's. Called from an `admin_session()`."""
+    since = datetime.now(UTC)
+    heals = await speech_heal.fleet_heals(session, since=since, limit=IN_FORCE_READ)
+    found = next((h for h in heals if h.id == heal_id and h.engine is not None), None)
+    if found is None:
+        raise _not_in_force()
+    return found
+
+
+def _not_in_force() -> ProblemError:
+    return ProblemError.conflict(
+        "agent_rule_not_in_force",
+        "This rule is not on the agent's calls any more.",
+        remediation="Read the list again.",
+    )
+
+
+async def take_back_from_agent(session: AsyncSession, rule: FleetHeal) -> None:
+    """Take one rule out of one agent and republish it, in the client's own session. The healer
+    does not offer it this rule again (`speech_heal.taken_out`)."""
+    heals = await speech_heal.heals_of(session, rule.agent_id, since=datetime.now(UTC))
+    held = next((h for h in speech_heal.rules_in_force(heals) if h.id == rule.id), None)
+    if held is None or not await speech_heal.take_out(
+        session, held, state="retired", because="by_person"
+    ):
+        raise _not_in_force()
+    await speech_heal.republish(session, tenant_id=rule.tenant_id, agent_id=rule.agent_id)
+
+
 async def take_back_from_every_agent(session: AsyncSession, *, kind: str, admin_id: UUID) -> None:
     """Take a rule every agent carries out again, and republish them all."""
     gone = (
@@ -482,10 +538,11 @@ async def take_back_from_every_agent(session: AsyncSession, *, kind: str, admin_
     )
 
 
-async def accept_for_agent(session: AsyncSession, case: Case) -> bool:
-    """Put the best rule of a stuck case into its agent, in the client's own session: the one that
-    left the mistake least often, or the first we have where none could be replayed. It is watched
-    as any other, and its proof says what it did on the replay."""
+async def _rule_for(
+    session: AsyncSession, case: Case
+) -> tuple[Rule, Mapping[str, Any] | None] | None:
+    """The best rule of a stuck case, and its proof: the one that left the mistake least often, or
+    the first we have where none could be replayed."""
     best = best_try(case)
     if best is not None:
         stored = (
@@ -493,25 +550,67 @@ async def accept_for_agent(session: AsyncSession, case: Case) -> bool:
                 text("SELECT block, proof FROM agent_speech_heals WHERE id = :id"), {"id": best.id}
             )
         ).one()
-        rule, proof = Rule(str(stored[0]), "team", f"team:{best.rule_key}"), stored[1]
-    else:
-        ready = ready_rules(case.kind)
-        if not ready:
-            return False
-        rule, proof = Rule(ready[0], "team", "team:ready:1"), None
-    now = datetime.now(UTC)
-    heals = await speech_heal.heals_of(session, case.agent_id, since=now - timedelta(days=1))
+        return Rule(str(stored[0]), "team", f"team:{best.rule_key}"), stored[1]
+    first = _first_ready(case.kind, case.taken_out)
+    return None if first is None else (Rule(first.text, "team", f"team:{first.key}"), None)
+
+
+async def _room(session: AsyncSession, case: Case, rule: Rule) -> list[speech_heal.Heal]:
+    """The rules that make way for `rule` in the case's agent. Raises `ValueError` for none."""
+    heals = await speech_heal.heals_of(
+        session, case.agent_id, since=datetime.now(UTC) - timedelta(days=1)
+    )
     shared = [r.text for r in (await speech_heal.platform_rules(session)).values()]
+    return speech_heal.room_for(
+        rule.text, heals, shared, get_settings().speech_heal_block_max_chars
+    )
+
+
+def _no_room(names: Sequence[str]) -> ProblemError:
+    return ProblemError.conflict(
+        "mistake_repair_no_room",
+        f"Nothing was changed. The rules of {', '.join(names)} are full, and all of them are "
+        "still being watched.",
+        remediation="Try again in a few days, take a rule out under Rules tried, or raise the "
+        "longest an agent's rules may be.",
+    )
+
+
+async def accept_for_agents(session: AsyncSession, cases: Sequence[Case]) -> dict[UUID, bool]:
+    """Put each case's best rule into its agent, every agent or none, in one transaction of the
+    caller's `untenanted_session`, which it turns to each client in turn. Whether each went in,
+    by agent: False where a rule against the mistake is in already. Refused, naming every agent
+    without room, before any is changed."""
+    full: list[str] = []
+    for case in cases:
+        await enter_tenant(session, case.tenant_id)
+        chosen = await _rule_for(session, case)
+        if chosen is None:
+            continue
+        try:
+            await _room(session, case, chosen[0])
+        except ValueError:
+            full.append(f"{case.agent_name or 'an agent'} ({case.client_slug})")
+    if full:
+        raise _no_room(full)
+    went_in: dict[UUID, bool] = {}
+    for case in cases:
+        await enter_tenant(session, case.tenant_id)
+        went_in[case.agent_id] = await accept_for_agent(session, case)
+    return went_in
+
+
+async def accept_for_agent(session: AsyncSession, case: Case) -> bool:
+    """Put the best rule of a stuck case into its agent, in the client's own session. It is watched
+    as any other, and its proof says what it did on the replay."""
+    chosen = await _rule_for(session, case)
+    if chosen is None:
+        return False
+    rule, proof = chosen
     try:
-        making_room = speech_heal.room_for(
-            rule.text, heals, shared, get_settings().speech_heal_block_max_chars
-        )
+        making_room = await _room(session, case, rule)
     except ValueError:
-        raise ProblemError.conflict(
-            "mistake_repair_no_room",
-            f"{case.agent_name}'s rules are full, and all of them are still being watched.",
-            remediation="Try again in a few days, or raise the longest an agent's rules may be.",
-        ) from None
+        raise _no_room([case.agent_name or "this agent"]) from None
     heal_id = await speech_heal.put_in(
         session,
         tenant_id=case.tenant_id,
@@ -572,17 +671,20 @@ __all__ = [
     "Counts",
     "Proposal",
     "accept_for_agent",
+    "accept_for_agents",
     "accept_for_every_agent",
     "ask_for",
     "asked_questions",
     "asks",
     "best_try",
     "check_unchanged",
+    "find_rule",
     "healer_state",
     "measured",
     "read_asks",
     "read_cases",
     "repairs_on",
     "shared_rules",
+    "take_back_from_agent",
     "take_back_from_every_agent",
 ]

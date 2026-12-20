@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 from uuid import UUID, uuid4
 
 import httpx
@@ -73,6 +73,9 @@ from apps.api.engine.test_chat import (
 from apps.api.engine.voice_sessions import said_names, speech_rules
 from apps.workers.chat import ChatLeg, ChatMessage, ChatOutcome, ToolCall, complete
 from apps.workers.chat import replayed_tool_call as replayed
+
+if TYPE_CHECKING:
+    from apps.api.worker.in_call_knowledge import Payer
 
 log = get_logger(__name__)
 
@@ -229,8 +232,9 @@ def _function(name: str, description: str, params: dict[str, tuple[str, bool]]) 
 class OwnStackChat:
     """Typed test turns for an agent on an engine that runs our own keys."""
 
-    def __init__(self, engine: VoiceEngine) -> None:
+    def __init__(self, engine: VoiceEngine, *, searches_paid_by: Payer | None = None) -> None:
         self._engine = engine
+        self._searches_paid_by = searches_paid_by
         self._knowledge_tool = hosted_agent_limits(engine).knowledge_tool or OWN_KNOWLEDGE_TOOL
 
     async def _owner(self, ref: str) -> tuple[UUID, UUID] | None:
@@ -317,7 +321,12 @@ class OwnStackChat:
         owner = await self._owner(ref)
         if owner is None:
             return {"status": "nothing_found", "say": NOT_FOUND_SAY}
-        return await search_knowledge(tenant_id=owner[0], question=question, caller_words=said)
+        return await search_knowledge(
+            tenant_id=owner[0],
+            question=question,
+            caller_words=said,
+            paid_by=self._searches_paid_by,
+        )
 
     async def _answer(self, ref: str, call: ToolCall) -> tuple[str, TestChatTool]:
         if call.name == self._knowledge_tool:
@@ -416,9 +425,16 @@ class OwnStackChat:
         )
 
     async def _turn(
-        self, ref: str, state: dict[str, Any], messages: list[dict[str, Any]]
+        self,
+        ref: str,
+        state: dict[str, Any],
+        messages: list[dict[str, Any]],
+        *,
+        spent: list[ChatOutcome] | None = None,
     ) -> Answered:
-        """The agent's turn after the last line of `messages`, which it adds its own lines to."""
+        """The agent's turn after the last line of `messages`, which it adds its own lines to.
+        `spent` is given every answer the model gives as it comes, so a turn that fails part way
+        still says what it cost."""
         tools, model = state["tools"], state["model"]
         loop = _OnOurLoop.model_validate(state["loop"]) if state["loop"] else None
         used: list[TestChatTool] = []
@@ -435,6 +451,8 @@ class OwnStackChat:
                 messages, offered, model=model, loop=loop, told=note.text if note else None
             )
             outcomes.append(outcome)
+            if spent is not None:
+                spent.append(outcome)
             reply = outcome.content.strip()
             written += [reply] if reply else []
             if spoken is not None:
@@ -442,6 +460,8 @@ class OwnStackChat:
                 async def ask_again(why: str) -> ChatOutcome:
                     again = await self._ask(messages, [], model=model, loop=loop, told=why)
                     outcomes.append(again)
+                    if spent is not None:
+                        spent.append(again)
                     return again
 
                 reply = await spoken.said(outcome, ask_again, may_refuse=not refused)
@@ -491,15 +511,22 @@ class OwnStackChat:
         return await self._begin(ref)
 
     async def answer_at(
-        self, ref: EngineAgentRef, state: Mapping[str, Any], *, prompt: str, lines: Sequence[Spoken]
+        self,
+        ref: EngineAgentRef,
+        state: Mapping[str, Any],
+        *,
+        prompt: str,
+        lines: Sequence[Spoken],
+        spent: list[ChatOutcome] | None = None,
     ) -> Answered:
         """The agent's next turn after `lines`, on `prompt` in place of its instructions. Nothing
-        is kept, so one moment can be answered again and again (`workers/repair_replay`)."""
+        is kept, so one moment can be answered again and again (`workers/repair_replay`).
+        `spent`: as in `_turn`."""
         messages: list[dict[str, Any]] = [{"role": "system", "content": prompt}]
         for line in lines:
             role = "user" if line.speaker == "caller" else "assistant"
             messages.append({"role": role, "content": line.text})
-        return await self._turn(ref, dict(state), messages)
+        return await self._turn(ref, dict(state), messages, spent=spent)
 
 
 def _recent(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -512,11 +539,16 @@ def _recent(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [messages[0], *tail[start:]]
 
 
-def chat_engine(engine: VoiceEngine | None = None) -> OwnStackChat | None:
+def chat_engine(
+    engine: VoiceEngine | None = None, *, searches_paid_by: Payer | None = None
+) -> OwnStackChat | None:
     """What an agent on `engine` (the one in use by default) is tried on by typing: our own
-    model where the agent runs on it, None on an engine that runs no call (the fake)."""
+    model where the agent runs on it, None on an engine that runs no call (the fake). Its
+    knowledge searches are the client's, as on a call, unless `searches_paid_by` pays."""
     held = engine or get_engine()
-    return OwnStackChat(held) if held.name in OWN_KEY_ENGINES else None
+    if held.name not in OWN_KEY_ENGINES:
+        return None
+    return OwnStackChat(held, searches_paid_by=searches_paid_by)
 
 
 __all__ = ["OWN_KNOWLEDGE_TOOL", "Answered", "OwnStackChat", "chat_engine"]

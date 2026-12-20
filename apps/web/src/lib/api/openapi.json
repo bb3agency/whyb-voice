@@ -3759,6 +3759,7 @@
               "script_undone",
               "agent_testing",
               "agent_unseen",
+              "agent_waiting",
               "agent_watching",
               "agent_fixed",
               "owner_question",
@@ -54210,6 +54211,7 @@
                 "script",
                 "testing",
                 "unseen",
+                "waiting",
                 "watching",
                 "fixed",
                 "pip_off",
@@ -62129,6 +62131,7 @@
               "script",
               "testing",
               "unseen",
+              "waiting",
               "watching",
               "fixed",
               "pip_off",
@@ -125586,6 +125589,63 @@
           }
         },
         "summary": "Every agent's speech-habit fixes in its call rules (D-1089)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/call-mistakes/speech-heals/{heal_id}/take-back": {
+      "post": {
+        "description": "A step-up: the agent is published again without it, and the healer does not put this rule\nback. If callers hear the mistake again it tries another.",
+        "operationId": "take_back_agent_rule_v1_ops_call_mistakes_speech_heals__heal_id__take_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "heal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Heal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Take one rule out of one agent (D-1156)",
         "tags": [
           "ops"
         ],

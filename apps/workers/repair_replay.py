@@ -24,17 +24,20 @@ PRIVACY. Only redacted turns are read (`transcript_turns.text_redacted`), only f
 owner has Pip on (the caller checks), and no word of them is logged or stored: a proof is counts.
 
 MONEY. Every answer is our own cost, on the platform's ledger under the client it was for
-(`platform_ai_usage`, feature `repair_replay`), never on the client's allowance. `Purse` stops a
-replay before the request that would pass a day's ceiling; the answers already asked for together
-are the most it can be passed by.
+(`platform_ai_usage`, feature `repair_replay`), never on the client's allowance, and so is a
+knowledge search a replayed reply makes. `Purse` stops a replay before the request that would pass a
+day's ceiling; the answers already asked for together by the steps running then are the most it can
+be passed by. An answer is paid for when it comes, whatever becomes of the ones beside it.
 """
 
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import partial
 from math import comb
 from typing import Any, Final
 from uuid import UUID
@@ -51,17 +54,18 @@ from whyb_shared.engine import (
 from whyb_shared.events import Speaker
 from whyb_shared.opening_notices import denies_ai, says_ai, says_recorded
 from whyb_shared.speech_stops import Spoken
-from whyb_shared.turn_checks import looks_something_up
+from whyb_shared.turn_checks import looks_something_up, sentences
 
-from apps.api.agents import call_mistakes, speech_heal
+from apps.api.agents import call_mistakes, hot_facts, speech_heal
 from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.call_mistakes import LESSONS, CallContext, StoredTurn
 from apps.api.agents.call_rules import OwnerRule, owner_rules
 from apps.api.agents.mistake_states import live_handles
 from apps.api.agents.own_stack_chat import Answered, OwnStackChat
-from apps.api.agents.repair_map import REPAIRS, RULE_MAX_CHARS, rule_allowed
+from apps.api.agents.repair_map import REPAIRS, rule_allowed
+from apps.api.agents.speech_habits import CALL_NAMES_SQL, name_words
 from apps.api.agents.test_conversations import probe_scenario
-from apps.api.billing.ai_quota import new_assist_ref
+from apps.api.billing.ai_quota import assist_ledger_rows, new_assist_ref
 from apps.api.billing.platform_ai import record_platform_ai_usage, require_platform_ai
 from apps.api.campaigns.notes import CALL_CAMPAIGN_SQL
 from apps.api.core.errors import ProblemError
@@ -70,8 +74,10 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.step_progress import stored_progress
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.insights import detection
+from apps.api.retrieval.compiled_facts import tokens
+from apps.api.retrieval.embedding import EMBEDDING_MODEL, QuestionVector
 from apps.api.teach.pinned import list_pinned, pairs_of
-from apps.workers.chat import TokenUsage, sum_usage
+from apps.workers.chat import ChatOutcome, TokenUsage, sum_usage
 from apps.workers.extraction import SpentRefusalError
 from apps.workers.script_assist import ask_json
 
@@ -136,6 +142,10 @@ class Moment:
     covered: frozenset[str]
     #: The step the call left there, where a reading of the call says it did.
     step: str = ""
+    #: Each word of the names on the call's lead and list row.
+    names: frozenset[str] = frozenset()
+    #: What the business told us, each fact on a line of its own.
+    facts: str = ""
 
     @property
     def said(self) -> str:
@@ -184,15 +194,23 @@ class Moment:
         return frozenset(shown)
 
 
+#: The calls that showed a mistake, newest first, with the engine agent that answers today for what
+#: each ran on: its line's, its campaign's, or the agent's own for a call on neither or one that
+#: went through the agent's own. Never the agent's own for a line's or campaign's call: that is
+#: another script, and a rule proved on it says nothing about this one. NULL once the line or
+#: campaign has given its engine agent back.
 _CALLS: Final = (
-    "SELECT c.id, m.turn_idx, COALESCE("
-    "(SELECT l.engine_agent_ref FROM inbound_lines l WHERE l.id = c.inbound_line_id), "
-    f"(SELECT g.engine_agent_ref FROM campaigns g WHERE g.id = {CALL_CAMPAIGN_SQL}), "
-    "a.engine_agent_ref), a.language_primary "
+    "WITH seen AS (SELECT c.id, m.turn_idx, a.language_primary, m.call_started_at, m.id AS mid, "
+    "COALESCE((SELECT l.engine_agent_ref FROM inbound_lines l WHERE l.id = c.inbound_line_id "
+    "AND l.archived_at IS NULL), (SELECT g.engine_agent_ref FROM campaigns g "
+    f"WHERE g.id = {CALL_CAMPAIGN_SQL} AND g.archived_at IS NULL), "
+    f"CASE WHEN (c.inbound_line_id IS NULL AND {CALL_CAMPAIGN_SQL} IS NULL) "
+    "OR c.engine_agent_ref = a.engine_agent_ref THEN a.engine_agent_ref END) AS ref "
     "FROM call_mistakes m JOIN calls c ON c.id = m.call_id JOIN agents a ON a.id = c.agent_id "
     "WHERE m.agent_id = :a AND m.kind = :k AND c.engine_call_id ~ :handles "
-    "AND EXISTS (SELECT 1 FROM transcript_turns t WHERE t.call_id = c.id) "
-    "ORDER BY m.call_started_at DESC, m.id DESC LIMIT :n"
+    "AND EXISTS (SELECT 1 FROM transcript_turns t WHERE t.call_id = c.id)) "
+    "SELECT id, turn_idx, ref, language_primary FROM seen "
+    "ORDER BY (ref IS NULL), call_started_at DESC, mid DESC LIMIT :n"
 )
 
 
@@ -205,6 +223,7 @@ async def _moments_of(
     language: str,
     wanted: Sequence[int],
     rules: tuple[OwnerRule, ...],
+    facts: str,
 ) -> list[Moment]:
     """The agent replies of one call that begin at `wanted`, or every one for an empty `wanted`."""
     rows = (
@@ -219,6 +238,11 @@ async def _moments_of(
     turns = [StoredTurn(int(r[0]), str(r[1]), str(r[2])) for r in rows]
     unheard = frozenset(likely_cut_off_rows((int(r[0]), str(r[1]), len(r[2]), r[3]) for r in rows))
     context = await call_mistakes.call_context(session, call_id=call_id, agent_id=agent_id)
+    names = (
+        await session.execute(
+            text(f"SELECT {CALL_NAMES_SQL} FROM calls c WHERE c.id = :c"), {"c": call_id}
+        )
+    ).one()
     covered = detection.topics_in(context.known)
     progress = await stored_progress(session, call_id)
     left = (
@@ -256,23 +280,36 @@ async def _moments_of(
                 rules=rules,
                 covered=frozenset(covered),
                 step=next((left[t.idx] for t in turns[at:end] if t.idx in left), ""),
+                names=frozenset(name_words(str(n) for n in names if n)),
+                facts=facts,
             )
         )
     return found
+
+
+class CallsGoneError(Exception):
+    """The line or campaign of every call that showed the mistake has ended, so nothing holds the
+    script they ran on."""
 
 
 async def load_moments(
     tenant_id: UUID, agent_id: UUID, kind: str, *, limit: int
 ) -> tuple[list[Moment], list[Moment]]:
     """(the newest moments the agent made `kind`, moments of those calls it got right), on the
-    engine in use and on a line, campaign or agent the engine still holds."""
+    engine in use and on a line, campaign or agent the engine still holds. Raises
+    `CallsGoneError` when there are calls and it holds none of what they ran on."""
     async with tenant_session(tenant_id) as session:
         calls = (
             await session.execute(
                 text(_CALLS), {"a": agent_id, "k": kind, "handles": live_handles(), "n": limit}
             )
         ).all()
-        rules = owner_rules(pairs_of(await list_pinned(session)))
+        if calls and not any(ref for _id, _turn, ref, _language in calls):
+            raise CallsGoneError
+        pinned = pairs_of(await list_pinned(session))
+        rules = owner_rules(pinned)
+        known = await hot_facts.carried_texts(session, tenant_id=tenant_id, agent_id=agent_id)
+        facts = "\n".join([*(answer for _question, answer in pinned), *known])
         wrong: list[Moment] = []
         right: list[Moment] = []
         for call_id, turn_idx, ref, language in calls:
@@ -286,6 +323,7 @@ async def load_moments(
                 language=str(language or ""),
                 wanted=(),
                 rules=rules,
+                facts=facts,
             )
             at = next((m for m in reversed(every) if m.turn_idx <= int(turn_idx)), None)
             for moment in every:
@@ -361,6 +399,21 @@ class Purse:
         except ValueError as unpriced:
             raise CannotReplayError("model_not_priced") from unpriced
         self.spent += metered.cost_inr
+
+    async def pay_search(self, bought: QuestionVector) -> None:
+        """What finding the meaning of a question cost, where a replayed reply looked one up."""
+        if bought.tokens is not None:
+            await self.pay(
+                TokenUsage(prompt_tokens=bought.tokens, output_tokens=0), EMBEDDING_MODEL
+            )
+
+
+def refuse_unpriced(model: str) -> None:
+    """Before a model is asked: the ceilings cannot see what nobody has put a price on."""
+    try:
+        assist_ledger_rows(model=model, tokens_in=0, tokens_out=0, cached_tokens_in=None)
+    except ValueError as unpriced:
+        raise CannotReplayError("model_not_priced") from unpriced
 
 
 # --- the arithmetic ------------------------------------------------------------------------
@@ -567,16 +620,29 @@ class Bench:
 
     async def open(self) -> None:
         """Read each line's or campaign's agent from the engine, and leave out the moments whose
-        recorded reply the judge does not find the mistake in."""
+        recorded reply the judge does not find the mistake in. One whose agent cannot be read, or
+        still holds other rules (a test copy nobody has published again), is left out before
+        anything is paid for; with none left, why is raised."""
+        left_out: dict[str, str] = {}
         for moment in [*self.wrong, *self.right]:
-            if moment.ref in self.held:
+            if moment.ref in self.held or moment.ref in left_out:
                 continue
             try:
                 state = await self.chat.begin(moment.ref)
             except ProblemError as refused:
                 log.info("repair_replay_agent_unread", extra={"reason": refused.code})
+                left_out[moment.ref] = "agent_unread"
                 continue
-            self.held[moment.ref] = _Held(state, str(state["messages"][0]["content"]))
+            prompt = str(state["messages"][0]["content"])
+            try:
+                with_rules(prompt, self.published, "")
+            except CannotReplayError as stale:
+                if stale.reason != "not_published_yet":
+                    raise
+                left_out[moment.ref] = stale.reason
+                continue
+            self.held[moment.ref] = _Held(state, prompt)
+        reasons = [left_out[m.ref] for m in self.wrong if m.ref in left_out]
         usable: list[Moment] = []
         for moment in self.wrong:
             if moment.ref not in self.held:
@@ -588,8 +654,8 @@ class Bench:
             ) == [True]:
                 self.by_reading.add(moment.call_id)
                 usable.append(moment)
-        if (self.wrong or self.right) and not self.held:
-            raise CannotReplayError("agent_unread")
+        if not usable and reasons:
+            raise CannotReplayError(reasons[0])
         self.wrong = usable
         self.right = [m for m in self.right if m.ref in self.held]
 
@@ -599,17 +665,32 @@ class Bench:
         held = self.held[moment.ref]
         asked = moment.lines() if lines is None else lines
         prompt = with_rules(held.prompt, self.published, rules)
+        self.model = str(held.state["model"])
+        refuse_unpriced(self.model)
         answers: list[Answered] = []
         while len(answers) < times:
             await self.purse.check()
             together = min(AT_ONCE, times - len(answers))
-            done = await _together(
-                [lambda: self.chat.answer_at(moment.ref, held.state, prompt=prompt, lines=asked)]
-                * together
-            )
-            usage = sum_usage(o.usage for a in done for o in a.outcomes)
-            self.model = done[0].model
-            await self.purse.pay(usage, self.model)
+            spent: list[ChatOutcome] = []
+            try:
+                done = await _together(
+                    [
+                        partial(
+                            self.chat.answer_at,
+                            moment.ref,
+                            held.state,
+                            prompt=prompt,
+                            lines=asked,
+                            spent=spent,
+                        )
+                    ]
+                    * together
+                )
+            finally:
+                # Also when one of them failed or the step ran out of time: the rest came back,
+                # and the day's ceiling has to see them.
+                if spent:
+                    await self.purse.pay(sum_usage(o.usage for o in spent), self.model)
             answers += done
         return answers
 
@@ -739,8 +820,7 @@ def _searched(answer: Answered) -> bool:
 
 
 async def _together(asks: Sequence[Callable[[], Awaitable[Answered]]]) -> list[Answered]:
-    """Every answer, or `CannotReplayError` when the model would not give one: some may have been
-    given and paid for, and those are on the provider's bill whatever we do."""
+    """Every answer, or `CannotReplayError` when the model would not give one."""
     results = await asyncio.gather(*(ask() for ask in asks), return_exceptions=True)
     failed = [r for r in results if isinstance(r, BaseException)]
     if failed:
@@ -785,10 +865,37 @@ def _tried_line(heal: speech_heal.Heal) -> str | None:
     return f'- "{heal.rule}" (still in {after.get("made", 0)} of {after["replies"]} replies)'
 
 
+#: A capital inside a sentence of plain English is somebody's or something's name, or "I".
+_NAMED: Final = re.compile(r"(?<![.!?:;] )(?<!^)\b(?!I\b)[A-Z]")
+
+
+def names_the_call(rule: str, names: frozenset[str]) -> bool:
+    """Whether a rule holds a name: one on the call's lead or list row, or any other. The rule goes
+    on every call of the agent and stays after that caller's details are erased."""
+    words = {w.casefold() for w in re.findall(r"\w+", rule)}
+    return bool(words & names) or _NAMED.search(rule) is not None
+
+
+def restates_a_fact(rule: str, facts: str) -> bool:
+    """Whether half of what a rule says, and at least two of its words, is one thing the business
+    told us: the rule would go on saying it after they change it."""
+    said = tokens(rule)
+    return any(
+        len(shared := said & tokens(sentence)) >= 2 and len(shared) * 2 >= len(said)
+        for line in facts.splitlines()
+        for sentence in sentences(line)
+    )
+
+
 async def write_rule(
-    purse: Purse, moment: Moment, kind: str, tries: Sequence[speech_heal.Heal]
+    purse: Purse,
+    moment: Moment,
+    kind: str,
+    tries: Sequence[speech_heal.Heal],
+    refused: Sequence[speech_heal.Heal] = (),
 ) -> str | None:
-    """A rule the model writes for this mistake, or None when it wrote none we may use."""
+    """A rule the model writes for this mistake, or None when it wrote none we may use: none that
+    names anybody, states a fact of the business, or was tried or taken out (`refused`) before."""
     lesson = LESSONS[kind]
     tried = [line for heal in tries if (line := _tried_line(heal))]
     request = (
@@ -799,8 +906,13 @@ async def write_rule(
 
     def parse(raw: dict[str, Any]) -> str | None:
         rule = " ".join(str(raw.get("rule") or "").split())
-        fresh = rule not in {heal.rule for heal in tries}
-        return rule if len(rule) <= RULE_MAX_CHARS and fresh and rule_allowed(rule) else None
+        usable = (
+            rule_allowed(rule)
+            and rule not in {heal.rule for heal in (*tries, *refused)}
+            and not names_the_call(rule, moment.names)
+            and not restates_a_fact(rule, moment.facts)
+        )
+        return rule if usable else None
 
     try:
         return await _ask(
@@ -823,6 +935,7 @@ __all__ = [
     "FEATURE",
     "Arm",
     "Bench",
+    "CallsGoneError",
     "CannotReplayError",
     "Moment",
     "Proof",
@@ -833,7 +946,10 @@ __all__ = [
     "got_worse",
     "judge_request",
     "load_moments",
+    "names_the_call",
     "present_proof",
+    "refuse_unpriced",
+    "restates_a_fact",
     "spent_today",
     "with_rules",
     "write_rule",

@@ -621,6 +621,16 @@ async def joined_tenant_session(tenant_id: UUID) -> AsyncIterator[AsyncSession]:
         yield session
 
 
+async def enter_tenant(session: AsyncSession, tenant_id: UUID) -> None:
+    """Turn an `untenanted_session` to one client's rows, for a change to several clients that
+    must commit whole or not at all. Each statement still runs under the policy of the client
+    entered last, and the GUC is transaction-local, so nothing outlives the commit. Never on a
+    session somebody else opened: their next read would be this client's."""
+    await session.execute(
+        text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": str(tenant_id)}
+    )
+
+
 async def session_tenant(session: AsyncSession) -> UUID:
     """Which tenant this session is scoped to, read back from the GUC RLS keys on.
 

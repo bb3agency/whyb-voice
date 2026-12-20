@@ -14903,6 +14903,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/call-mistakes/speech-heals/{heal_id}/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take one rule out of one agent (D-1156)
+         * @description A step-up: the agent is published again without it, and the healer does not put this rule
+         *     back. If callers hear the mistake again it tries another.
+         */
+        post: operations["take_back_agent_rule_v1_ops_call_mistakes_speech_heals__heal_id__take_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/call-mistakes/{kind}/fixed": {
         parameters: {
             query?: never;
@@ -19397,7 +19418,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "fixed" | "earlier" | "script_fixing" | "script_proposed" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "agent_testing" | "agent_unseen" | "agent_watching" | "agent_fixed" | "owner_question" | "needs_pip" | "with_team";
+            state: "fixed" | "earlier" | "script_fixing" | "script_proposed" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "agent_testing" | "agent_unseen" | "agent_waiting" | "agent_watching" | "agent_fixed" | "owner_question" | "needs_pip" | "with_team";
         };
         /** AgentMistakesOut */
         AgentMistakesOut: {
@@ -40022,7 +40043,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "script" | "testing" | "unseen" | "watching" | "fixed" | "pip_off" | "person" | "off";
+            state: "script" | "testing" | "unseen" | "waiting" | "watching" | "fixed" | "pip_off" | "person" | "off";
             /** Tries */
             tries: components["schemas"]["RepairTryOut"][];
         };
@@ -76206,6 +76227,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FleetSpeechHealsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    take_back_agent_rule_v1_ops_call_mistakes_speech_heals__heal_id__take_back_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                heal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairDecisionOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

@@ -219,7 +219,9 @@ price or a fact, and it does nothing on an engine that does not run our call rul
 
 **When nothing changes**, the ledger says why once: `pip_off`, `client_ceiling`, `platform_ceiling`,
 `ai_paused`, `model_unavailable`, `model_not_priced` (attest the agent's model), `not_published_yet`,
-`no_room`, `watching`, `nothing_due`, `agent_gone`.
+`no_room` (its rules are full and all being watched: nothing is replayed or paid for until their calls
+decide), `calls_gone` (the campaign or line whose calls showed it has ended; the next call that shows it
+begins the repair), `agent_unread`, `watching`, `nothing_due`, `agent_gone`.
 
 **To see one agent's replays without changing anything**, with a rupee limit; it prints kinds and
 numbers, never a word of a call:
@@ -229,7 +231,8 @@ sudo -u whyb bash -lc 'cd /var/www/whyb && docker compose -p whyb -f compose.pro
   workers python -m scripts.replay_repairs --client <slug> --agent "<name or id>" --max-inr 25'
 ```
 
-Every try is on `/admin/ops/call-mistakes` under "Rules tried". Pause it with
+Every try is on `/admin/ops/call-mistakes` under "Rules tried". **Take it out** there (step-up) takes one
+rule out of one agent and publishes it again; the healer does not put that rule back. Pause it with
 `healer_paused_playbooks=speech_habit_fix`, or watch it without changes with
 `healer_shadow_playbooks=speech_habit_fix` (a dry run still pays for its replays, once per new call);
 rules already in stay in.
@@ -242,7 +245,8 @@ rules' fault. It raises `call_mistake_needs_you` once. The item's link is
 `/admin/ops/call-mistakes#<kind>`, where "Waiting for you" says what callers heard, what was tried, what
 each replay showed, and one proposed rule:
 
-- **Use this rule** (step-up) puts it into the agents named, or for one found on several agents into
+- **Use this rule** (step-up) puts it into the agents named, every one or none (a refusal names the agents
+  whose rules are full), or for one found on several agents into
   every client's agents, which are published again at once. Its calls are watched like any other's.
 - **Dismiss** changes no agent. If callers hear it again after that, the repairs start over.
 

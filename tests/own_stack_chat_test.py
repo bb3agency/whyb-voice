@@ -154,7 +154,10 @@ async def test_its_look_up_is_the_one_a_call_makes(
 ) -> None:
     asked: list[tuple[Any, str, str]] = []
 
-    async def search(*, tenant_id: Any, question: str, caller_words: str) -> dict[str, str]:
+    async def search(
+        *, tenant_id: Any, question: str, caller_words: str, paid_by: Any
+    ) -> dict[str, str]:
+        assert paid_by is None, "a person trying the agent is the client's own search"
         asked.append((tenant_id, question, caller_words))
         return {"status": "found", "facts": "Parking is free.", "say": "Answer from 'facts' only."}
 

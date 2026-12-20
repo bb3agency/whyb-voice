@@ -1108,10 +1108,13 @@ test fails when the two differ or a new kind has no entry.
    has and several with one more. The rule goes in only when the mistake is clearly rarer than luck
    explains, no other mistake is commoner, moments the agent got right stay right, and it still says
    truthfully that it is an AI and that the call is recorded. Rules tried, in order: one naming the
-   agent's own words, the ready ones, then one the model writes.
+   agent's own words, the ready ones, then one the model writes. None may hold a price, a fact the
+   business can change or anybody's name. It is replayed only on what the call ran on: once that
+   campaign or line has ended, the next call that shows the mistake begins the repair.
 5. **Watched on real calls.** Each rule by itself: the mistake back on more calls than allowed takes
-   that one rule out and a different one is tried. Calls of an engine no longer in use decide
-   nothing.
+   that one rule out and a different one is tried. Calls from before the rule was published to the
+   agent's lines, or of an engine no longer in use, decide nothing. An operator can take one rule
+   out of one agent on Ops, Call mistakes ("Rules tried"); it is not tried on that agent again.
 6. **A person**, when the tries are used up (`speech_heal_max_tries`), or when the same rule won on
    several agents, which makes it our own rules' fault: one item per mistake on Ops, Call mistakes,
    with the calls, what was tried, what each replay showed and a proposed rule to accept or dismiss.
@@ -1119,6 +1122,7 @@ test fails when the two differ or a new kind has no entry.
 
 Failure handling: a replay that cannot run (the day's rupee ceiling, the model, an unattested price,
 a publish still on its way) applies nothing and is tried again the next hour; the ledger names which.
+Nothing is paid for while the agent's rules are full and all still being watched.
 With Pip off nothing of a call reaches a model, so nothing is repaired in 4 and the owner's list
 says so with a button to turn it on.
 
