@@ -543,7 +543,8 @@ def test_simulate_injects_silence_and_answers_tool_calls() -> None:
 
 def test_a_last_line_said_with_the_hang_up_is_kept_and_answered() -> None:
     async def agent_ask(messages: Sequence[ChatMessage], _max: int, tools: Any) -> ChatOutcome:
-        if tools and "remove my number" in str(messages[-1].get("content", "")):
+        # The loop's own line about this turn may stand after the caller's words.
+        if tools and any("remove my number" in str(m.get("content", "")) for m in messages[-2:]):
             return _outcome(calls=(ToolCall("c1", "add_number_to_do_not_call", "{}"),))
         return _outcome("Done. Goodbye.")
 

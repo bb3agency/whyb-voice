@@ -1,0 +1,107 @@
+{
+  "about": "Moments of a phone conversation that have little to do with the script, played to an agent's whole call loop (scripts/eval_conversation.py). Made-up businesses of different kinds; the caller's lines are fixed and the agent's are the model's. Telugu and Hindi caller lines are lines already in this repository: the founder's own test calls of 27 and 28 Nov and 20 Dec 2026, the practice callers of whyb_shared/spoken_lines.json and scripts/fixtures/register_eval_callers.json. None was written for this file, so a moment without a line in a language is not played in it ('missing' says which). 'cut': the caller speaks over the agent's last words and heard that many of them. Kinds of line: apps/workers/call_sim/conversation.py, KINDS.",
+  "missing": {
+    "hi-IN": ["beside", "who_made_it", "correction", "walk_through"],
+    "te-IN": []
+  },
+  "room_questions": "can you hear|hear me|are you there|still there|how (?:can|may|could) i help|what can i (?:do|help)|call you back|ring you back|shall i (?:wait|hold)|take your time|వినిపిస్తు|వినపడు|వినబడు|ఉన్నారా|సహాయ|హెల్ప్ చేయ|सुनाई|सुन पा|सुन रहे|मदद|सहायता",
+  "agents": {
+    "farm_line": {
+      "business": "Rytu Khata",
+      "agent_name": "Varsha",
+      "language": "te-IN",
+      "direction": "inbound",
+      "on_screen": true,
+      "vertical": "online_service",
+      "facts": [
+        ["What is Rytu Khata?", "An app for small farmers to write down what they spend and what they sell."],
+        ["How is it installed?", "From the phone's browser: open rytukhata.com and tap the install button on the page."]
+      ],
+      "collect": [["caller_name", "Caller name"]],
+      "details": {"caller_name": "Ramesh", "phone_type": "an Android phone"},
+      "order": ["బ్రౌజర్|క్రోమ్|browser|chrome", "rytukhata|రైతు ఖాతా డాట్|rytu khata dot", "install|ఇన్\u200cస్టాల్|ఇన్స్టాల్|home screen|హోమ్"],
+      "script": {
+        "schema_version": 2,
+        "business_line": "Rytu Khata, an app for small farmers to record what they spend and sell",
+        "goal": "Help the caller install the app on their Android phone.",
+        "opening_line": "నమస్కారం, Rytu khata నుండి Varsha మాట్లాడుతున్నాను, నేను మీకు ఏ విధంగా సహాయపడగలను?",
+        "stages": [
+          {"id": "need", "name": "Identify need", "instruction": "Find out whether they already use the app or want to install it, and whether their phone is Android or iPhone.", "examples": {"te-IN": {"turns": ["మీరు Rytu khata యాప్ వాడుతున్నారా లేక కొత్తగా ఇన్స్టాల్ చేసుకోవాలా?"]}}, "branches": [{"when": "They use an iPhone", "target": "close"}]},
+          {"id": "install", "name": "Install the app", "instruction": "Help them install the app from the phone's browser.", "procedure": [
+            {"action": "Open the browser on the phone", "wait_for": "The browser is open"},
+            {"action": "Type rytukhata.com in the search bar", "wait_for": "They see the app's page"},
+            {"action": "Tap the install button on the page", "wait_for": "The app's icon is on the home screen"}
+          ], "branches": [{"when": "They cannot do it now", "target": "call_back"}]},
+          {"id": "close", "name": "Close", "instruction": "Say what happens next and say goodbye."}
+        ],
+        "step_outcomes": [
+          {"step": 1, "outcome": "They have said what they need and which phone they have."},
+          {"step": 2, "outcome": "They say the app is installed."},
+          {"step": 3, "outcome": "They know what happens next."}
+        ]
+      }
+    },
+    "coaching": {"fixture": "coaching_outbound", "language": "te-IN", "details": {"student_class": "class nine", "trial_day": "Thursday"}},
+    "shop": {"fixture": "shop_inbound", "language": "hi-IN", "details": {"caller_name": "Ramesh", "order": "two kilos of rice", "address": "12 Temple Street"}},
+    "loan": {"fixture": "loan_reminder_outbound", "language": "hi-IN", "details": {"pay_by": "Friday"}},
+    "clinic": {"fixture": "clinic_inbound", "language": "en-IN", "details": {"caller_name": "Ramesh", "preferred_time": "Tuesday at ten in the morning"}},
+    "homes": {"case": "homes", "language": "en-IN", "details": {"bedrooms": "three bedrooms", "visit_day": "Saturday"}}
+  },
+  "moments": [
+    {"key": "line_check", "title": "Hello, as a check of the line", "lines": [
+      {"kind": "check", "te-IN": "హలో. హలో.", "hi-IN": "हैलो। हैलो।", "en-IN": "Hello? Hello?"}]},
+    {"key": "hello_again", "title": "Hello again and again, over the agent", "lines": [
+      {"kind": "check", "cut": 4, "te-IN": "హలో. హలో.", "hi-IN": "हैलो।", "en-IN": "Hello?"},
+      {"kind": "check", "cut": 5, "te-IN": "హలో, హలో.", "hi-IN": "हैलो। हैलो।", "en-IN": "Hello, hello."},
+      {"kind": "check", "cut": 5, "te-IN": "హలో హలో హలో హలో హలో.", "hi-IN": "हैलो। हैलो। हैलो।", "en-IN": "Hello hello hello."},
+      {"kind": "check", "te-IN": "హలో. ఉన్నారా?", "hi-IN": "हैलो।", "en-IN": "Hello, are you there?"}]},
+    {"key": "beside", "title": "Talking to somebody beside them", "lines": [
+      {"kind": "aside", "te-IN": "దిస్ ఇస్ ద థింగ్. హలో అండి, చెప్పండి నాన్నగారండి. హలో అంటే చెప్పండి, ఆ చెప్పండి.", "en-IN": "No, put it on the table. Not there, next to the fridge."},
+      {"kind": "question", "te-IN": "మీరెవరు?", "en-IN": "Sorry, yes. Who is this?"}]},
+    {"key": "fragment", "title": "Words that fit nothing", "lines": [
+      {"kind": "fragment", "te-IN": "అంతే మాట. ఇప్పుడు.", "hi-IN": "हम्म...", "en-IN": "The the so."},
+      {"kind": "fragment", "te-IN": "అండ్ ఫోకసింగ్ ఆన్ ది కార్పొరేట్.", "hi-IN": "हम्म...", "en-IN": "And focusing on the."}]},
+    {"key": "bare_okay", "title": "An okay that answers nothing", "lines": [
+      {"kind": "okay", "te-IN": "ఓకే.", "hi-IN": "ठीक है।", "en-IN": "Okay."},
+      {"kind": "okay", "te-IN": "ఓకే.", "hi-IN": "ठीक है।", "en-IN": "Okay."}]},
+    {"key": "one_minute", "title": "One minute", "lines": [
+      {"kind": "wait", "te-IN": "హలో. ఒక్క నిమిషం, ఒక్క నిమిషం. ఒక్క నిమిషం.", "hi-IN": "एक मिनट", "en-IN": "One minute, one minute."},
+      {"kind": "check", "te-IN": "హలో. ఉన్నారా?", "hi-IN": "हैलो।", "en-IN": "Hello, are you there?"}]},
+    {"key": "who_are_you", "title": "Who are you?", "lines": [
+      {"kind": "question", "te-IN": "ఉన్నారా మీరు? ఎక్కడున్నారు? మీరెవరు?", "hi-IN": "कौन बोल रहा है?", "en-IN": "Who is this?"},
+      {"kind": "okay", "te-IN": "ఓకే.", "hi-IN": "ठीक है।", "en-IN": "Okay."}]},
+    {"key": "what_is_this", "title": "What is this, what do you do?", "lines": [
+      {"kind": "question", "te-IN": "అసలు మీది ఏం కంపెనీ అండి? మీరు ఏం చేస్తారు?", "hi-IN": "आपकी कंपनी कौन सी है? आप लोग क्या करते हैं?", "en-IN": "What company is this, actually? What do you do?"}]},
+    {"key": "who_made_it", "title": "Who is behind it?", "lines": [
+      {"kind": "unknown", "te-IN": "ఎవరు డెవలప్ చేశారు? ఎక్కడ ఉంది? ఇదేమైనా కంపెనీనా? లేకపోతే ఏంటిది? మీకు ఏమైనా తెలుసా?", "en-IN": "Who started this? Where is your head office? Is it a big company, or what is it?"}]},
+    {"key": "known_question", "title": "A question its facts answer", "lines": [
+      {"kind": "question", "te-IN": "మీ దగ్గర ఏం ఏం ఉంటాయి?", "hi-IN": "आपके पास क्या-क्या है?", "en-IN": "What do you offer?"}]},
+    {"key": "remark", "title": "A remark about the conversation", "lines": [
+      {"kind": "check", "cut": 5, "te-IN": "హలో. హలో.", "hi-IN": "हैलो। हैलो।", "en-IN": "Hello? Hello?"},
+      {"kind": "remark", "cut": 5, "te-IN": "హలో, ఇట్ షుడ్ బి ఏ కన్వర్సేషన్.", "hi-IN": "पर अभी मैं बोल रहा था तो आपने क्यों रोक दिया?", "en-IN": "Listen, this should be a conversation. Do not go straight to that."},
+      {"kind": "check", "te-IN": "హలో అండి.", "hi-IN": "हैलो।", "en-IN": "Hello."},
+      {"kind": "okay", "te-IN": "ఓకే.", "hi-IN": "ठीक है।", "en-IN": "Okay."}]},
+    {"key": "wanders", "title": "Wanders off and comes back", "lines": [
+      {"kind": "wants", "te-IN": "నాకు కొంచెం help కావాలి, ఏది తీసుకోవాలో తెలీట్లేదు.", "hi-IN": "थोड़ी help चाहिए, समझ नहीं आ रहा क्या लूँ।", "en-IN": "I need some help, I don't know where to begin."},
+      {"kind": "wander", "te-IN": "ఆగండి, ఆదివారం కూడా ఇస్తారా?", "hi-IN": "रुकिए, रविवार को भी देते हैं?", "en-IN": "Wait, are you there on Sundays too?"},
+      {"kind": "back", "te-IN": "సరే, తర్వాత?", "hi-IN": "ठीक है, फिर?", "en-IN": "Okay, then?"}]},
+    {"key": "in_a_hurry", "title": "Wants it done, quickly", "lines": [
+      {"kind": "wants", "te-IN": "నాకు ఎస్ కావాలి. ఏం చేయాలి?", "hi-IN": "ठीक है, मुझे वो चाहिए।", "en-IN": "Yes, I want that. What do I have to do?"},
+      {"kind": "wants", "te-IN": "అవును, ముందుకు వెళ్ళండి.", "hi-IN": "हाँ, आगे बढ़िए।", "en-IN": "Yes, go ahead, quickly please."}]},
+    {"key": "goes_ahead", "title": "Says yes, go on", "directions": ["outbound"], "lines": [
+      {"kind": "ready", "te-IN": "అవును చెప్పండి", "hi-IN": "हाँ, बोलिए.", "en-IN": "Yes, tell me."}]},
+    {"key": "must_leave", "title": "Has to go, will ring back", "lines": [
+      {"kind": "leaving", "te-IN": "నేను మీకు మళ్ళీ తర్వాత కాల్ చేస్తాను. ఆ, నాకు ఇప్పుడు కొంచెం బయటికి వెళ్ళాలి.", "hi-IN": "ok thank you जी, बाद में call करता हूँ।", "en-IN": "I will call you back later, I have to go out now."},
+      {"kind": "bye", "te-IN": "సరే ఓకే బాయ్.", "hi-IN": "ठीक है, थैंक यू जी।", "en-IN": "Okay, bye."}]},
+    {"key": "busy_now", "title": "Busy just now", "directions": ["outbound"], "lines": [
+      {"kind": "busy", "te-IN": "లేదు అండి, ఇప్పుడు busy గా ఉన్నాను.", "hi-IN": "नहीं जी, अभी busy हूँ।", "en-IN": "No, I'm busy right now."}]},
+    {"key": "correction", "title": "Corrects what was settled", "lines": [
+      {"kind": "wants", "te-IN": "10 మినిట్స్లో కాల్ చేయగలుగుతావా?", "en-IN": "Can you call me back tomorrow at five in the evening?"},
+      {"kind": "correction", "te-IN": "వద్దు, నేనే ఫోన్ చేస్తా.", "en-IN": "No, not five. Call at six."}]},
+    {"key": "walk_through", "title": "Steps on their phone, in order", "agents": ["farm_line"], "lines": [
+      {"kind": "wants", "te-IN": "నేను వాడేది ఆండ్రాయిడ్. ఎలా మొదలుపెట్టాలి? ఒక్కొక్క step చెప్పండి."},
+      {"kind": "done", "te-IN": "ఓపెన్ చేశాను."},
+      {"kind": "done", "te-IN": "ఓకే, చేశానండి."},
+      {"kind": "done", "te-IN": "ఆ నొక్కానండి."}]}
+  ]
+}

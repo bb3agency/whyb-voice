@@ -27,6 +27,7 @@ from whyb_shared.call_script import (
 )
 from whyb_shared.engine import (
     AgentConfig,
+    CallContext,
     DisclosurePosture,
     compose_engine_prompt,
     compose_first_utterance,
@@ -110,18 +111,30 @@ def tools_for(cfg: AgentConfig) -> tuple[dict[str, Any], ...]:
     return tuple(out)
 
 
+def filled(template: str, contact_name: str) -> str:
+    """`template` with this call's values in it, as a dial fills them: the day, and the name of
+    the person rung."""
+    from apps.api.engine.own_stack import call_variables
+
+    context = CallContext(lead_name=contact_name or None)
+    values: dict[str, str | None] = {**call_variables("", context, opening="")}
+    return substitute_variables(template, values)
+
+
+def template_of(cfg: AgentConfig) -> str:
+    """The composed prompt with the call's frame around it, its values still to be filled."""
+    from apps.api.engine.own_stack import with_call_frame
+
+    return with_call_frame(compose_engine_prompt(cfg), cfg)
+
+
 def _on_a_call(
     cfg: AgentConfig, prompt: str | None, contact_name: str
 ) -> tuple[str, tuple[dict[str, Any], ...]]:
-    """The system prompt and tools as our own call loop carries them: the composed prompt with
-    the call's frame around it, and hanging up beside the other tools. `prompt` replaces the
-    whole prompt (a hand-slimmed candidate)."""
-    from apps.api.engine.own_stack import with_call_frame
-
-    system = prompt
-    if system is None:
-        framed = with_call_frame(compose_engine_prompt(cfg), cfg)
-        system = substitute_variables(framed, {"lead_name": contact_name or None})
+    """The system prompt and tools as our own call loop carries them: hanging up, and saying
+    nothing where this version allows it, beside the other tools. `prompt` replaces the whole
+    prompt (a hand-slimmed candidate)."""
+    system = filled(template_of(cfg), contact_name) if prompt is None else prompt
     tools = tools_for(cfg)
     if cfg.end_call_on_finish and all(t["function"]["name"] != END_CALL for t in tools):
         tools = (*tools, _function(END_CALL, END_CALL_ASK, {}))
@@ -129,7 +142,7 @@ def _on_a_call(
 
 
 def _opening(cfg: AgentConfig, contact_name: str) -> str:
-    return substitute_variables(compose_first_utterance(cfg), {"lead_name": contact_name or None})
+    return filled(compose_first_utterance(cfg), contact_name)
 
 
 # --- the fixture ------------------------------------------------------------------------------
@@ -151,13 +164,18 @@ class Fixture:
     #: The business type (`verticals.json`) and the language an off-script run speaks it in.
     vertical: str = ""
     call_language: str = ""
+    #: The caller follows along on the screen of the phone the call is on.
+    on_screen: bool = False
     #: A question its facts answer and one they do not, for the off-script callers.
     asks_known: str = ""
     asks_unknown: str = ""
 
 
 def load_fixture(name: str) -> Fixture:
-    raw = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
+    return fixture_of(name, json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8")))
+
+
+def fixture_of(name: str, raw: dict[str, Any]) -> Fixture:
     return Fixture(
         name=name,
         business=raw["business"],
@@ -171,6 +189,7 @@ def load_fixture(name: str) -> Fixture:
         direction="inbound" if raw.get("direction") == "inbound" else "outbound",
         vertical=raw.get("vertical") or "",
         call_language=raw.get("call_language") or raw["language"],
+        on_screen=bool(raw.get("on_screen")),
         asks_known=raw.get("asks_known") or "",
         asks_unknown=raw.get("asks_unknown") or "",
     )
@@ -213,6 +232,7 @@ def fixture_config(
         call_is_recorded=True,
         knowledge_tool=KNOWLEDGE_TOOL,
         callbacks_offered=True,
+        caller_has_screen=fixture.on_screen,
     )
 
 
@@ -225,11 +245,21 @@ def fixture_agent(
 ) -> AgentUnderTest:
     """`prompt` replaces the whole system prompt (a hand-slimmed candidate); `script` replaces
     the fixture's script and is composed like it."""
-    fixture = load_fixture(name)
+    return agent_of(load_fixture(name), script=script, prompt=prompt, language=language)
+
+
+def agent_of(
+    fixture: Fixture,
+    *,
+    script: CallScript | None = None,
+    prompt: str | None = None,
+    language: str | None = None,
+) -> AgentUnderTest:
+    """`fixture_agent` for a fixture already read."""
     cfg = fixture_config(fixture, script=script, language=language)
     system, tools = _on_a_call(cfg, prompt, fixture.contact_name)
     return AgentUnderTest(
-        holder=f"fixture:{name}",
+        holder=f"fixture:{fixture.name}",
         language=cfg.language_primary,
         direction=fixture.direction,
         system=system,
@@ -335,12 +365,16 @@ def config_agent(
 __all__ = [
     "AgentUnderTest",
     "Fixture",
+    "agent_of",
     "config_agent",
+    "filled",
     "fixture_agent",
     "fixture_config",
     "fixture_known",
+    "fixture_of",
     "holder_agent",
     "load_fixture",
     "parse_holder",
+    "template_of",
     "tools_for",
 ]

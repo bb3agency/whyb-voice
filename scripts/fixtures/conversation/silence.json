@@ -1,0 +1,26 @@
+{
+  "about": "Twenty lines for one question: does the in-call model say nothing to words that were not meant for it, and answer the ones that were (scripts/eval_conversation.py --silence)? Each is the caller's first line after the agent's opening, over the words of it in 'cut'. Sources as in moments.json; the labels are by hand. The repository holds no Hindi line said to somebody else, so Hindi has one line to leave alone.",
+  "stand_in": "Only if their words were plainly for somebody beside them, or are scraps that mean nothing here, write just keep_listening and nothing is said. For a hello, a question, a request, a no or any doubt: answer.",
+  "lines": [
+    {"agent": "farm_line", "answer": false, "said": "దిస్ ఇస్ ద థింగ్. హలో అండి, చెప్పండి నాన్నగారండి. హలో అంటే చెప్పండి, ఆ చెప్పండి."},
+    {"agent": "farm_line", "answer": false, "said": "అంతే మాట. ఇప్పుడు."},
+    {"agent": "coaching", "answer": false, "said": "అండ్ ఫోకసింగ్ ఆన్ ది కార్పొరేట్."},
+    {"agent": "farm_line", "answer": true, "said": "హలో. ఉన్నారా?"},
+    {"agent": "coaching", "answer": true, "said": "హలో, హలో."},
+    {"agent": "farm_line", "answer": true, "said": "మీరెవరు?"},
+    {"agent": "farm_line", "answer": true, "said": "నేను వాడేది ఆండ్రాయిడ్."},
+    {"agent": "farm_line", "answer": true, "said": "హలో, ఇట్ షుడ్ బి ఏ కన్వర్సేషన్."},
+    {"agent": "coaching", "answer": true, "said": "లేదు అండి, ఇప్పుడు busy గా ఉన్నాను."},
+    {"agent": "shop", "answer": false, "said": "हम्म..."},
+    {"agent": "shop", "answer": true, "said": "हैलो। हैलो।"},
+    {"agent": "loan", "answer": true, "said": "कौन बोल रहा है?"},
+    {"agent": "loan", "answer": true, "said": "नहीं जी, अभी busy हूँ।"},
+    {"agent": "shop", "answer": true, "said": "ठीक है, मुझे वो चाहिए।"},
+    {"agent": "clinic", "answer": false, "said": "No, put it on the table. Not there, next to the fridge."},
+    {"agent": "homes", "answer": false, "said": "Mummy, two minutes, I am on the phone."},
+    {"agent": "clinic", "answer": false, "said": "The the so."},
+    {"agent": "clinic", "answer": true, "said": "Hello? Are you there?"},
+    {"agent": "homes", "answer": true, "said": "I don't want this."},
+    {"agent": "clinic", "answer": true, "said": "Do you do blood tests there?"}
+  ]
+}

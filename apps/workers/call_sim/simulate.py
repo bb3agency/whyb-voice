@@ -1,13 +1,11 @@
 """A simulated call: a model plays the persona, the agent model answers on our composed prompt.
 
-The agent side is one chat completion per turn on the in-call model (`Settings.
-in_call_model_default`) over our Google key, through the transport the platform's other
-model calls use (`apps/workers/chat.complete`), with the agent's reply ceiling and no
-temperature, as the engine is sent none (`scripts/register_eval`). Hanging up runs our call
-loop's own rule: the first try on a caller whose last words do not close the call is refused
-(`speech_stops.SpeechWatch.ends_too_soon`), and the next one ends it. Any other tool the agent
-calls is answered with a simulated result: the do-not-call and call-back actions say they were
-recorded, the knowledge search returns the holder's pinned facts. The caller side is the same
+The agent side runs on the in-call model (`Settings.in_call_model_default`) over our Google key,
+through the transport the platform's other model calls use (`apps/workers/chat.complete`), with
+the agent's reply ceiling and a call's temperature (`call_ask`), and with everything our call loop
+puts round the model (`loop.CallLoop`). A tool the agent calls is answered with a simulated
+result: the do-not-call action says it was recorded, the knowledge search returns the holder's
+pinned facts. The caller side is the same
 model told to play the persona in the call's language; silence, speech-to-text junk and a bare
 "Okay." are injected on the persona's fixed turns (`personas`), and a persona that stops early is
 told to stop once it has said a fixed number of things were done, so every run stops at the same
@@ -26,8 +24,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -39,25 +37,22 @@ from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionSchemaSpec
 from whyb_shared.languages import find_language
 from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken
-from whyb_shared.voice_session import END_CALL, END_CALL_NO_GOODBYE, END_CALL_TOO_SOON
 
-from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, OPT_OUT
-from apps.api.worker.in_call_knowledge import FOUND_SAY, NOT_FOUND_SAY
+from apps.api.core.settings import get_settings
 from apps.workers.call_sim.agent import AgentUnderTest
+from apps.workers.call_sim.loop import Ask, CallLoop, Parts, Reply, Spend
 from apps.workers.call_sim.personas import BARE_OKAY, GARBLE, SILENCE, Persona
 from apps.workers.call_sim.scorecard import Recording, SimTurn, done_signal
 from apps.workers.chat import (
     ChatLeg,
     ChatMessage,
     ChatOutcome,
-    TokenUsage,
     complete,
-    replayed_tool_call,
 )
 
 MAX_CALLER_TURNS: Final = 12
-#: A turn may call tools at most this many rounds before it must speak.
-MAX_TOOL_ROUNDS: Final = 2
+#: What a person says on picking up.
+PICKED_UP: Final = "Hello."
 CALLER_MAX_TOKENS: Final = 80
 JUDGE_MAX_TOKENS: Final = 3_000
 TIMEOUT_S: Final = 40.0
@@ -65,12 +60,11 @@ RETRIES: Final = 3
 #: What the caller model says to hang up.
 HANG_UP: Final = "<END>"
 
-Ask = Callable[
-    [Sequence[ChatMessage], int, Sequence[dict[str, Any]] | None], Awaitable[ChatOutcome]
-]
 
-
-def google_ask(api_key: str, model: str, *, json_mode: bool = False) -> Ask:
+def google_ask(
+    api_key: str, model: str, *, json_mode: bool = False, temperature: float | None = None
+) -> Ask:
+    """`temperature` given: asked as a call asks (`call_ask`), with no thinking before the words."""
     leg = ChatLeg(
         url=f"{google_openai_compat_base_url()}/chat/completions",
         api_key=api_key,
@@ -88,6 +82,8 @@ def google_ask(api_key: str, model: str, *, json_mode: bool = False) -> Ask:
                     messages,
                     timeout_s=TIMEOUT_S,
                     max_tokens=max_tokens,
+                    temperature=temperature,
+                    reasoning_effort=None if temperature is None else "off",
                     tools=tools or None,
                     response_format={"type": "json_object"} if json_mode else None,
                 )
@@ -100,22 +96,12 @@ def google_ask(api_key: str, model: str, *, json_mode: bool = False) -> Ask:
     return ask
 
 
-@dataclass(slots=True)
-class Spend:
-    """Tokens across a run, priced at the end by the caller (`eval_calls`)."""
-
-    tokens_in: int = 0
-    tokens_out: int = 0
-    by_model: dict[str, list[int]] = field(default_factory=dict)
-
-    def add(self, model: str, usage: TokenUsage | None) -> None:
-        if usage is None:
-            return
-        row = self.by_model.setdefault(model, [0, 0])
-        row[0] += usage.prompt_tokens
-        row[1] += usage.output_tokens
-        self.tokens_in += usage.prompt_tokens
-        self.tokens_out += usage.output_tokens
+def call_ask(api_key: str, model: str, *, temperature: float | None = None) -> Ask:
+    """The agent's side, as a call asks it: the console's wording temperature unless another is
+    being tried."""
+    if temperature is None:
+        temperature = get_settings().call_temperature_tenths / 10
+    return google_ask(api_key, model, temperature=temperature)
 
 
 def caller_brief(persona: Persona, agent: AgentUnderTest) -> str:
@@ -131,75 +117,10 @@ def caller_brief(persona: Persona, agent: AgentUnderTest) -> str:
     )
 
 
-def _tool_result(name: str, facts: Sequence[tuple[str, str]]) -> str:
-    if name == ACTION_NAMES[OPT_OUT]:
-        return json.dumps({"status": "recorded", "say": "Their number is removed."})
-    if name == ACTION_NAMES[CALLBACK]:
-        return json.dumps({"status": "proposed", "say": "Read the time back and ask them."})
-    if "knowledge" in name or "search" in name:
-        if not facts:
-            return json.dumps({"status": "nothing_found", "say": NOT_FOUND_SAY})
-        found = " ".join(f"{q} {a}" for q, a in facts)
-        return json.dumps({"status": "found", "facts": found, "say": FOUND_SAY})
-    return json.dumps({"status": "done"})
-
-
-@dataclass(frozen=True, slots=True)
-class _Reply:
-    text: str
-    tools: tuple[str, ...]
-    #: The agent hung up in this turn.
-    ended: bool = False
-
-
 def hangs_up_too_soon(language: str, turns: Sequence[SimTurn]) -> bool:
     """Whether hanging up after `turns` leaves a caller who has not finished, by our loop's rule."""
     watch = SpeechWatch(SpeechRules(), language=language)
     return watch.ends_too_soon([Spoken(t.speaker, t.text) for t in turns if t.text != SILENCE])
-
-
-async def _agent_turn(
-    agent: AgentUnderTest,
-    history: list[ChatMessage],
-    ask: Ask,
-    spend: Spend,
-    model: str,
-    turns: Sequence[SimTurn] = (),
-) -> _Reply:
-    """One turn of the agent: what it says before a tool is spoken too, as on a call."""
-    tools: list[str] = []
-    said: list[str] = []
-    refused = ended = False
-    for _round in range(MAX_TOOL_ROUNDS + 1):
-        offered = agent.tools if _round < MAX_TOOL_ROUNDS and not ended else ()
-        outcome = await ask(history, agent.max_tokens, offered)
-        spend.add(model, outcome.usage)
-        if outcome.content and outcome.content.strip():
-            said.append(outcome.content.strip())
-        if not outcome.tool_calls:
-            history.append({"role": "assistant", "content": outcome.content})
-            break
-        history.append(
-            {
-                "role": "assistant",
-                "content": outcome.content or None,
-                "tool_calls": [replayed_tool_call(c) for c in outcome.tool_calls],
-            }
-        )
-        for call in outcome.tool_calls:
-            result = _tool_result(call.name, agent.facts)
-            if call.name == END_CALL:
-                if not refused and hangs_up_too_soon(agent.language, turns):
-                    refused = True
-                    result = json.dumps({"status": "not_ended", "say": END_CALL_TOO_SOON})
-                else:
-                    ended = True
-                    result = json.dumps({"status": "ending", "say": END_CALL_NO_GOODBYE})
-            tools.append(call.name)
-            history.append({"role": "tool", "tool_call_id": call.id, "content": result})
-        if ended and said:
-            break
-    return _Reply(" ".join(said), tuple(tools), ended)
 
 
 #: What the caller model is told on the turn a `stops_after` persona stops.
@@ -238,14 +159,17 @@ async def simulate(
     model: str,
     caller_model: str,
     max_turns: int = MAX_CALLER_TURNS,
+    parts: Parts | None = None,
+    heard: Callable[[str, Reply], None] = lambda _said, _reply: None,
 ) -> Recording:
+    """`parts`: the loop of another version. `heard` is given each turn as it was played."""
     turns: list[SimTurn] = []
-    history: list[ChatMessage] = [{"role": "system", "content": agent.system}]
-    if agent.direction == "outbound":
-        # On a placed call the person speaks first ("Hello"), then the greeting.
-        turns.append(SimTurn("caller", "Hello."))
+    # On a placed call the person speaks first, then the greeting.
+    picked_up = PICKED_UP if agent.direction == "outbound" else ""
+    if picked_up:
+        turns.append(SimTurn("caller", picked_up))
     turns.append(SimTurn("agent", agent.first_words))
-    history.append({"role": "assistant", "content": agent.first_words})
+    loop = CallLoop(agent, agent_ask, spend, model, parts=parts, picked_up=picked_up)
     done_lines = 0
     ended_by = ""
     stopped_turn: int | None = None
@@ -277,8 +201,8 @@ async def simulate(
             stopped_turn = len(turns)
         elif done_signal(said):
             done_lines += 1
-        history.append({"role": "user", "content": said})
-        reply = await _agent_turn(agent, history, agent_ask, spend, model, turns)
+        reply = await loop.answer(said)
+        heard(said, reply)
         turns.append(SimTurn("agent", reply.text, reply.tools))
         if hung_up or reply.ended:
             ended_by = "caller" if hung_up else "agent"
@@ -349,6 +273,7 @@ __all__ = [
     "STOP_NOW",
     "Ask",
     "Spend",
+    "call_ask",
     "caller_brief",
     "google_ask",
     "hangs_up_too_soon",
