@@ -201,6 +201,8 @@ class WhatsAppMessage:
     template: str
     locale: str
     variables: tuple[str, ...]
+    #: A one-time-code template repeats its code in the copy button.
+    code_button: bool = False
 
 
 class SendStatus(StrEnum):

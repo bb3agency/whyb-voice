@@ -1,0 +1,31 @@
+{
+  "_about": "WHYB Voice's own WhatsApp messages to its admins about outside services running out (D-1169). 'Send to Meta' on the Balances page submits them word for word; each is used only once Meta approves it. The names are the console settings under 'setting'. No body names a client, an amount of ours or an account number, and none starts or ends with a blank, which Meta refuses.",
+  "service_low": {
+    "setting": "whatsapp_template_service_low",
+    "category": "UTILITY",
+    "header": "A service needs attention",
+    "body": "💳 *Service:* {{1}}\n📉 *Left:* {{2}}\n⛔ *What stops:* {{3}}\n👉 *Where to pay:* {{4}}\n\nOpen the balances page for details.",
+    "examples": [
+      "Google Gemini (very low)",
+      "About ₹312, about 2 days",
+      "Agents cannot think, so every call stops.",
+      "aistudio.google.com"
+    ],
+    "footer": "WHYB Voice system alert",
+    "button": { "text": "Open balances", "path": "/admin/balances" }
+  },
+  "service_fine": {
+    "setting": "whatsapp_template_service_fine",
+    "category": "UTILITY",
+    "header": "Service fine again",
+    "body": "✅ *Service:* {{1}}\n📈 *Left:* {{2}}\n\nNothing more is needed from you now.",
+    "examples": ["Google Gemini", "About ₹2,000, about 45 days"],
+    "footer": "WHYB Voice system alert",
+    "button": { "text": "Open balances", "path": "/admin/balances" }
+  },
+  "admin_code": {
+    "setting": "whatsapp_template_admin_code",
+    "category": "AUTHENTICATION",
+    "minutes": 10
+  }
+}

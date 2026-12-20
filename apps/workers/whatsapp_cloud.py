@@ -348,25 +348,24 @@ def _body(message: WhatsAppMessage) -> dict[str, Any]:
         "template": {
             "name": message.template,
             "language": {"code": message.locale},
-            # One `body` component. Our two templates have body variables only — no
-            # header, no buttons — which is also why they are trivial to get approved.
-            # An empty `parameters` list is omitted entirely rather than sent empty: a
-            # template with no variables takes no components at all.
-            "components": (
-                [
-                    {
-                        "type": "body",
-                        "parameters": [
-                            {"type": "text", "text": template_text(value)}
-                            for value in message.variables
-                        ],
-                    }
-                ]
-                if message.variables
-                else []
-            ),
+            "components": _components(message),
         },
     }
+
+
+def _components(message: WhatsAppMessage) -> list[dict[str, Any]]:
+    """The blanks. A header, a footer and a fixed link hold none, so only the body is sent; an
+    empty `parameters` list is omitted entirely, because a template with no variables takes no
+    components at all. A one-time-code template takes its code a second time in the button
+    (templates/authentication-templates/copy-code-button-authentication-templates, read
+    20 Dec 2026)."""
+    if not message.variables:
+        return []
+    blanks = [{"type": "text", "text": template_text(value)} for value in message.variables]
+    parts: list[dict[str, Any]] = [{"type": "body", "parameters": blanks}]
+    if message.code_button:
+        parts.append({"type": "button", "sub_type": "url", "index": "0", "parameters": blanks})
+    return parts
 
 
 def _accepted(response: httpx.Response) -> bool:
