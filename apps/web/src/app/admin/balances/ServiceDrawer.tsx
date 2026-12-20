@@ -3,9 +3,11 @@
 /** One service in full: how we know the figure, what a person can type, and when to warn. */
 
 import { useId, useState } from "react";
+import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { configHref } from "@/app/admin/ops/config/configSections";
 import { BalanceChip } from "@/components/admin/balances";
 import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -14,8 +16,9 @@ import { todayIST } from "@/components/arc/ist-dates";
 import { MoneyInput } from "@/components/arc/money-input";
 import { Drawer } from "@/components/console/drawer";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
+import { CopyButton } from "@/components/interior/copy-button";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { FIELD, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, formatIST, formatISTDate } from "@/components/ui";
+import { FIELD, FIELD_LABEL, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, formatIST, formatISTDate } from "@/components/ui";
 import { formatINR } from "@/lib/numberDisplay";
 import {
   lasts,
@@ -26,6 +29,7 @@ import {
   type BalanceEntry,
   type BalanceEntryKind,
   type ServiceBalance,
+  type ServiceSetup,
 } from "@/lib/api/balances";
 
 const KIND_WORD: Record<BalanceEntryKind, string> = {
@@ -40,12 +44,48 @@ export function ServiceDrawer({ service, onClose }: { service: ServiceBalance; o
   return (
     <Drawer open onClose={onClose} title={service.name} description={`If it runs out: ${service.stops}`} initialFocus="container">
       <div className="divide-y divide-line *:py-5 *:first:pt-0 *:last:pb-0">
+        {service.setup ? <SetUp name={service.name} setup={service.setup} /> : null}
         <Facts service={service} mayWrite={manage.allowed} />
         <RestrictionNote reason={manage.refused ? manage.reason : null} />
         {manage.allowed && service.can_type.length > 0 ? <Record service={service} /> : null}
         {manage.allowed ? <Levels service={service} /> : null}
       </div>
     </Drawer>
+  );
+}
+
+/** The steps, the one place its key is saved, and the address its webhook calls. */
+function SetUp({ name, setup }: { name: string; setup: ServiceSetup }) {
+  const place = setup.credential
+    ? { href: configHref("credentials", { credential: setup.credential }), label: "Open the field for its key" }
+    : setup.setting
+      ? { href: configHref("notifications", { setting: setup.setting }), label: "Open its setting" }
+      : null;
+  return (
+    <section aria-label={`Set up ${name}`} className="space-y-3">
+      <h3 className="text-heading text-ink">Set it up</h3>
+      <ol className="list-decimal space-y-1.5 pl-5 text-body text-ink">
+        {setup.steps.map((step) => (
+          <li key={step} className="[overflow-wrap:anywhere]">
+            {step}
+          </li>
+        ))}
+      </ol>
+      {setup.webhook_url ? (
+        <div>
+          <p className={FIELD_LABEL}>Webhook address</p>
+          <div className="mt-1 flex items-start justify-between gap-2 rounded-md border border-line px-3 py-2">
+            <span className="min-w-0 flex-1 text-body text-ink [overflow-wrap:anywhere]">{setup.webhook_url}</span>
+            <CopyButton value={setup.webhook_url} label="Copy webhook address" />
+          </div>
+        </div>
+      ) : null}
+      {place ? (
+        <Link href={place.href} className={SECONDARY_BUTTON}>
+          {place.label}
+        </Link>
+      ) : null}
+    </section>
   );
 }
 
@@ -72,7 +112,10 @@ function Facts({ service: s, mayWrite }: { service: ServiceBalance; mayWrite: bo
         <SettingRow label="Lasts" value={lasts(s) ?? "Not known"} />
         {s.pace_inr_per_day ? <SettingRow label="We spend" value={`${formatINR(s.pace_inr_per_day)} a day`} /> : null}
         {s.date ? <SettingRow label={s.kind === "date" ? "Ends" : "Renews"} value={formatISTDate(s.date)} /> : null}
-        <SettingRow label="Last looked" value={s.as_of ? formatIST(s.as_of) : "Never"} />
+        <SettingRow label="Figure from" value={s.as_of ? formatIST(s.as_of) : "Never"} />
+        {s.read_failed_at ? (
+          <SettingRow label="Could not be read" value={<span className="text-danger">{formatIST(s.read_failed_at)}</span>} />
+        ) : null}
       </SettingRows>
       <p className="text-meta text-ink-muted">{s.known_how}</p>
       {s.typed ? (

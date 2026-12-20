@@ -19,8 +19,18 @@ import type { components } from "./schema";
 
 type Schemas = components["schemas"];
 
-export type Balances = Schemas["BalancesOut"];
-export type ServiceBalance = Schemas["OutsideServiceOut"];
+export type Balances = Omit<Schemas["BalancesOut"], "services"> & { services: ServiceBalance[] };
+export type ServiceBalance = Omit<Schemas["OutsideServiceOut"], "known_by"> & {
+  known_by: Schemas["OutsideServiceOut"]["known_by"] | "told";
+  setup: ServiceSetup | null;
+  read_failed_at: string | null;
+};
+export interface ServiceSetup {
+  steps: string[];
+  credential: string | null;
+  setting: string | null;
+  webhook_url: string | null;
+}
 export type BalanceState = ServiceBalance["state"];
 export type BalanceEntry = Schemas["BalanceEntryIn"];
 export type BalanceEntryKind = BalanceEntry["kind"];

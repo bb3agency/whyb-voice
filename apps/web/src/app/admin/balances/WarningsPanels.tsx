@@ -22,6 +22,7 @@ import {
   SECONDARY_BUTTON_SM,
   Skeleton,
   ToggleSwitch,
+  formatIST,
   type NoticeTone,
 } from "@/components/ui";
 import {
@@ -104,7 +105,7 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
       <SettingRows className="[&>*:first-child]:pt-0">
         <SettingRow
           label="Email"
-          hint={data.email ?? "No address"}
+          hint={<Reached to={data.email ?? "No address"} last={data.last_email} />}
           action={
             <ToggleSwitch
               className={BARE_SWITCH}
@@ -118,11 +119,16 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
         <SettingRow
           label="WhatsApp"
           hint={
-            data.number_confirmed
-              ? data.number_masked
-              : data.number_masked
-                ? `${data.number_masked}, not confirmed`
-                : "No number yet"
+            <Reached
+              to={
+                data.number_confirmed && data.number_masked
+                  ? data.number_masked
+                  : data.number_masked
+                    ? `${data.number_masked}, not confirmed`
+                    : "No number yet"
+              }
+              last={data.last_whatsapp}
+            />
           }
           value={
             data.whatsapp.state === "ready" ? undefined : (
@@ -161,6 +167,22 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
         </p>
       </div>
     </Section>
+  );
+}
+
+/** What became of the last warning this way: taken is not the same as arrived. */
+const LAST_TOLD = { sending: "being sent", sent: "sent", arrived: "arrived", failed: "did not arrive" } as const;
+
+function Reached({ to, last }: { to: string; last: AdminWarnings["last_email"] }) {
+  return (
+    <>
+      <span className="block [overflow-wrap:anywhere]">{to}</span>
+      {last ? (
+        <span className={`block ${last.state === "failed" ? "text-danger" : ""}`}>
+          Last warning {LAST_TOLD[last.state]}, {formatIST(last.at)}
+        </span>
+      ) : null}
+    </>
   );
 }
 

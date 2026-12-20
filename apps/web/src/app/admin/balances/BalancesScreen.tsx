@@ -32,7 +32,8 @@ import { ServiceDrawer } from "./ServiceDrawer";
 import { WarningsPanels } from "./WarningsPanels";
 
 const HOW_SURE: Record<Exclude<ServiceBalance["known_by"], "nothing">, string> = {
-  read: "Exact",
+  read: "Read from them",
+  told: "Told by them",
   estimate: "Our estimate",
   typed: "Typed by us",
 };
@@ -135,7 +136,7 @@ export function BalancesScreen() {
           {opened ? <ServiceDrawer key={opened.key} service={opened} onClose={() => setOpenKey(null)} /> : null}
         </>
       )}
-      {access.refused || identityLoading ? null : <WarningsPanels />}
+      {identityLoading ? null : <WarningsPanels />}
     </PageStack>
   );
 }
@@ -179,7 +180,13 @@ function ServiceTable({
             {s.left_text ?? "Not known"}
           </p>
           {s.state !== "out" && lasts(s) ? <p className="text-ink tabular-nums 2xl:hidden">{lasts(s)}</p> : null}
-          {s.known_by === "nothing" ? null : (
+          {s.known_by === "nothing" ? null : s.read_failed_at ? (
+            // The last good figure stays, with its age: an empty box would hide what we do know.
+            <p className="text-meta text-ink-muted">
+              <span className="text-danger">Could not be read.</span>
+              {s.as_of ? ` From ${formatIST(s.as_of)}` : ""}
+            </p>
+          ) : (
             <p className="text-meta text-ink-muted">
               {HOW_SURE[s.known_by]}
               {s.as_of ? `, ${formatIST(s.as_of)}` : ""}
@@ -209,8 +216,14 @@ function ServiceTable({
       card: "block",
       cell: (s) => (
         <div className="flex items-center gap-2">
-          <button type="button" className={SECONDARY_BUTTON_SM} aria-label={`Details of ${s.name}`} onClick={() => onOpen(s.key)}>
-            Details
+          {/* One drawer either way: the set-up steps stand first in it while there are any. */}
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_SM}
+            aria-label={s.setup ? `Set up ${s.name}` : `Details of ${s.name}`}
+            onClick={() => onOpen(s.key)}
+          >
+            {s.setup ? "Set it up" : "Details"}
           </button>
           {s.pay_url ? (
             <a

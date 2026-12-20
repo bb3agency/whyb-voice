@@ -19218,6 +19218,8 @@ export interface components {
             email: string | null;
             /** Email On */
             email_on: boolean;
+            last_email: components["schemas"]["LastToldOut"] | null;
+            last_whatsapp: components["schemas"]["LastToldOut"] | null;
             /** Number Confirmed */
             number_confirmed: boolean;
             /** Number Masked */
@@ -33221,6 +33223,22 @@ export interface components {
              * Format: date-time
              */
             start_at: string;
+        };
+        /**
+         * LastToldOut
+         * @description The last warning sent to you one way. `sent`: taken by the carrier, not yet reported on.
+         */
+        LastToldOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "sending" | "sent" | "arrived" | "failed";
         };
         /**
          * LastWriteOut

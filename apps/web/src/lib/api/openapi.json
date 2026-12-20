@@ -2220,6 +2220,26 @@
             "title": "Email On",
             "type": "boolean"
           },
+          "last_email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastToldOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_whatsapp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastToldOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "number_confirmed": {
             "title": "Number Confirmed",
             "type": "boolean"
@@ -2260,6 +2280,8 @@
           "code_waiting",
           "told_by_email",
           "told_by_whatsapp",
+          "last_email",
+          "last_whatsapp",
           "whatsapp"
         ],
         "title": "AdminWarningsOut",
@@ -42299,6 +42321,33 @@
           "calls"
         ],
         "title": "LastHourSlotOut",
+        "type": "object"
+      },
+      "LastToldOut": {
+        "additionalProperties": false,
+        "description": "The last warning sent to you one way. `sent`: taken by the carrier, not yet reported on.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "sending",
+              "sent",
+              "arrived",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "state"
+        ],
+        "title": "LastToldOut",
         "type": "object"
       },
       "LastWriteOut": {
