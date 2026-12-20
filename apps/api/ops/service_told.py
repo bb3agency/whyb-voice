@@ -121,7 +121,9 @@ def still_holds(
         return now - at < _USAGE_TOLD_FOR
     if told.state == "out" and worked is not None and worked > at:
         return False
-    return at.astimezone(UTC).strftime("%Y-%m") == now.astimezone(UTC).strftime("%Y-%m")
+    # Their month, counted in UTC: not a client's billing month (`plans.ist_billing_month`).
+    then, today = at.astimezone(UTC), now.astimezone(UTC)
+    return (then.year, then.month) == (today.year, today.month)
 
 
 __all__ = [
