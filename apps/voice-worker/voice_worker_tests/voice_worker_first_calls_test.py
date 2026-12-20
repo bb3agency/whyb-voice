@@ -227,6 +227,33 @@ async def test_a_caller_who_will_ring_us_is_booked_no_call_back(stand: Stand) ->
     assert "not_booked" in str(call.asked[1]["contents"][-1])
 
 
+async def test_a_caller_who_will_take_our_call_is_booked_one(stand: Stand) -> None:
+    key, call = stand.call(
+        Reply(calls=[("arrange_return_call", {"date": "tomorrow"})]),
+        "సరే అండి, ఎప్పుడైనా కాల్ చేయండి.",
+        words=("Yes, I will take your call tomorrow at five.",),
+        **PLACED,
+    )
+    call.session["tools"] = [
+        {
+            "name": "arrange_return_call",
+            "description": "Book a call back.",
+            "properties": {"date": {"type": "string", "description": "The day"}},
+            "required": ["date"],
+            "url": f"{stand.doubles}/tools/{key}/arrange_return_call",
+            "headers": {},
+        }
+    ]
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_stops()
+    await phone.hang_up()
+    report = await report_of(call)
+    assert [run["name"] for run in report["tool_runs"]] == ["arrange_return_call"]
+    assert "not_booked" not in str(call.asked[1]["contents"][-1])
+
+
 # -- calls C and D: a person who picks up and says nothing -------------------------------------
 
 CHECKED: dict[str, Any] = {"leave_on_voicemail": True, "wait_to_open_ms": 2000}

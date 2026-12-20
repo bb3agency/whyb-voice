@@ -57,7 +57,7 @@ from whyb_shared.calling_window import (
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionOutput
 from whyb_shared.spoken_moves import offers_call_back
-from whyb_shared.turn_checks import asks_our_call, says_they_will_call
+from whyb_shared.turn_checks import asks_our_call, plainly_will_call_us, says_they_will_call
 
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.business_window import effective_hours_sql
@@ -194,15 +194,25 @@ def caller_slot(
 def caller_will_call(turns: Sequence[TranscriptTurn]) -> bool:
     """The last the caller said of another call is that THEY will make it. The reading is told so
     and still read "I will phone you again when I need to" as a call back asked for (19 Dec 2026),
-    so their words decide. One they then took when the agent offered it is theirs all the same."""
-    theirs, offered = False, False
+    so their words decide. One they then took when the agent offered it is theirs all the same.
+
+    A call back that stands (they asked for it, or the agent said it again after their answer) is
+    undone only by words that plainly mean us: "I'll ring my husband" is said of somebody else, and
+    a promised call that never comes costs more than one they did not need."""
+    theirs = stands = offered = answered_offer = False
     for turn in turns:
         if turn.speaker == "agent":
-            offered = theirs and (offered or offers_call_back(turn.text))
+            if offers_call_back(turn.text):
+                stands = stands or (answered_offer and not theirs)
+                offered = True
         elif turn.speaker == "caller" and turn.text.strip():
-            if offered or asks_our_call(turn.text):
-                theirs = offered = False
-            theirs = theirs or says_they_will_call(turn.text)
+            if asks_our_call(turn.text):
+                theirs, stands = False, True
+            elif plainly_will_call_us(turn.text) or (says_they_will_call(turn.text) and not stands):
+                theirs, stands = True, False
+            elif theirs and offered:
+                theirs, stands = False, True
+            answered_offer, offered = offered, False
     return theirs
 
 

@@ -1495,13 +1495,25 @@ def caller_signs_off(said: str) -> bool:
 
 
 #: The caller says they will ring us, and the caller asks us to ring them.
-_CALLS_US: Final = _LivePattern(lambda: _say("turn_checks._CALLS_US"), re.IGNORECASE)
+_CALLS_US_ENGLISH: Final = _LivePattern(
+    lambda: _say("turn_checks._CALLS_US.english"), re.IGNORECASE
+)
+_CALLS_US: Final = _LivePattern(
+    lambda: _extend(_say("turn_checks._CALLS_US.english"), "turn_checks._CALLS_US"), re.IGNORECASE
+)
 _ASKS_OUR_CALL: Final = _LivePattern(lambda: _say("turn_checks._ASKS_OUR_CALL"), re.IGNORECASE)
 
 
 def says_they_will_call(said: str) -> bool:
     """The caller will ring us, and does not also ask us to ring them."""
     return bool(_CALLS_US.search(said)) and not _ASKS_OUR_CALL.search(said)
+
+
+def plainly_will_call_us(said: str) -> bool:
+    """The same, said so that nobody else can be meant. Only the English is read that closely: it
+    names whom they will ring straight after the verb, where the other languages put it anywhere
+    before ("to my husband I will phone" has the words of "I will phone")."""
+    return says_they_will_call(said) and bool(_CALLS_US_ENGLISH.search(said))
 
 
 def asks_our_call(said: str) -> bool:
