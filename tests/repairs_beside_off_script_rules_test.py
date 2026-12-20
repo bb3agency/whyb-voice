@@ -223,3 +223,27 @@ async def test_a_doubt_said_as_a_statement_is_asked_of_the_owner_too(
     assert await _guessed(place, doubted, 2)
     assert await _asked(place, doubted) == ["You have put some fee on it."]
     assert not await _guessed(place, uuid7(), 2)
+
+
+@pytest.mark.rls
+async def test_a_second_guess_on_the_call_asks_the_owner_nothing_more(
+    carrier: Any,  # noqa: F811
+) -> None:
+    """One question a call: the same subject is the one already asked, and another waits for the
+    next call that raises it. The transcript opens on the caller, with a piece it heard no word
+    of."""
+    place = await make_place()
+    lines = [
+        ("caller", "Do you deliver on Sundays?"),
+        ("caller", ""),
+        ("agent", "Yes, Sunday delivery is free."),
+        ("caller", "How long does the delivery take?"),
+        ("agent", "Delivery takes one day."),
+        ("caller", "Is there a warranty on it?"),
+        ("agent", "Two years of warranty."),
+    ]
+    call_id = await _call(place, lines)
+    assert await _guessed(place, call_id, 2)
+    assert not await _guessed(place, call_id, 4), "the same subject"
+    assert not await _guessed(place, call_id, 6), "one question a call"
+    assert await _asked(place, call_id) == ["Do you deliver on Sundays?"]

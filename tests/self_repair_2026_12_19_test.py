@@ -21,6 +21,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.agents import (
+    call_mistake_routes,
     call_mistakes,
     own_stack_chat,
     repair_cases,
@@ -672,6 +673,51 @@ async def test_the_operators_page_shows_it_and_a_decision_needs_what_was_read(
             )
         ).scalar_one()
     assert closed == "by_person"
+
+
+async def _decisions(place: Place) -> list[str]:
+    async with tenant_session(place.tenant) as session:
+        rows = await session.execute(
+            text(
+                "SELECT action FROM audit_log WHERE tenant_id = :t "
+                "AND action LIKE 'ops.mistake_repair_%' ORDER BY at, id"
+            ),
+            {"t": place.tenant},
+        )
+    return [str(r[0]) for r in rows]
+
+
+@pytest.mark.rls
+@pytest.mark.parametrize("act", ["accept", "dismiss"])
+async def test_a_decision_and_its_audit_row_are_one(
+    loop: Brain, monkeypatch: pytest.MonkeyPatch, act: str
+) -> None:
+    monkeypatch.setattr(get_settings(), "speech_heal_max_tries", 1)
+    place = await _agent()
+    await _call(place, "several_actions")
+    await _heal(place)
+    _admin_id, admin = await _operator()
+    confirm = {**admin, "X-Confirm-Action": "accept_mistake_repair:several_actions"}
+    url = f"{BOARD}/several_actions/repair/{act}"
+    written = call_mistake_routes.write_audit
+
+    async def refused(*_a: Any, **_k: Any) -> None:
+        raise ProblemError.conflict("audit_refused", "The audit row could not be written.")
+
+    async with _http() as http:
+        (ask,) = (await http.get(f"{BOARD}/repairs", headers=admin)).json()["asks"]
+        offered = {k: ask["proposal"][k] for k in ("scope", "rule_key")}
+        before = await _rows(place)
+        monkeypatch.setattr(call_mistake_routes, "write_audit", refused)
+        failed = await http.post(url, headers=confirm, json=offered)
+        assert failed.status_code == 409
+        assert await _rows(place) == before and await _decisions(place) == []
+        monkeypatch.setattr(call_mistake_routes, "write_audit", written)
+        done = await http.post(url, headers=confirm, json=offered)
+    assert done.status_code == 200, done.text
+    assert await _rows(place) != before
+    named = {"accept": "accepted", "dismiss": "dismissed"}[act]
+    assert await _decisions(place) == [f"ops.mistake_repair_{named}"]
 
 
 @pytest.mark.rls
