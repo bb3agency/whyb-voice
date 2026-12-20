@@ -34,7 +34,9 @@ from whyb_shared.call_moments import (
     LINE_CHECKS,
     Moment,
     ask_for,
+    asks_who_or_why,
     is_confused,
+    lets_go,
     line_for,
     moment_of,
 )
@@ -234,6 +236,16 @@ _CONFUSED_NOTE: Final = (
     "They did not understand: say the same point in simpler words, then ask once, softly, if it is "
     "clear now."
 )
+#: A caller who asks who this is, why we called or what it is for has not asked for anything yet. On
+#: the call of 20 Dec 2026 (19:02) the answer came each time with a question or a task behind it.
+_ONLY_ANSWER: Final = (
+    "They asked who you are, why, or what it is for: answer just that in one or two short "
+    "sentences and stop. No question and nothing to do; the next move is theirs."
+)
+_ONLY_ANSWER_AGAIN: Final = (
+    "does not answer them. They asked who you are, why, or what it is for: answer just that, and "
+    "ask nothing."
+)
 #: What a second request is told of a question that is to be let be.
 _LEAVE_IT: Final = (
     "puts a question they have passed over already. Leave it. Answer what they just said, or say "
@@ -284,6 +296,8 @@ NOTE_LINES: Final = (
     *_SPOKEN_OVER,
     _LEAVE_IT,
     _CONFUSED_NOTE,
+    _ONLY_ANSWER,
+    _ONLY_ANSWER_AGAIN,
 )
 
 
@@ -355,6 +369,9 @@ def _unfinished(talk: _Talk) -> bool:
         return False
     if checks.caller_asks(said):
         return True
+    if lets_go(said):
+        # "Actually no, I am not interested, I do not need it" is a no however long it is.
+        return False
     if checks.offers_more(talk.previous) and len(_key(said)) > _CLOSING_WORDS:
         # "Anything else?" is answered with a worry as often as with a no.
         return not (checks._closes_call(said) or _negative(said) or checks.bare_line(said))
@@ -558,6 +575,8 @@ class SpeechWatch:
             at: str = "check" if moment in LINE_CHECKS else moment
             at = "hear_us" if self._cannot_hear_us(talk) else at
             return Note(f"{_NOTE_LEAD} {_AT_MOMENT[at]}", ())
+        if self.only_answers(talk):
+            return Note(f"{_NOTE_LEAD} {_ONLY_ANSWER}", ())
         lines: list[tuple[str, str]] = []
         if self.rules.steps:
             lines += self._step_lines(talk)
@@ -622,6 +641,11 @@ class SpeechWatch:
         picked_up = self._placed and not talk.previous and talk.moment in LINE_CHECKS
         answers = talk.moment == "back" and not talk.was_on_hold
         return None if picked_up or answers or not self.rules.repeats else talk.moment
+
+    def only_answers(self, talk: _Talk) -> bool:
+        """This turn holds the answer and nothing behind it. Not while a step is being done, where
+        "why?" is about the step and the next action is what they want."""
+        return self.rules.steps and self.open_step(talk) is None and asks_who_or_why(talk.said)
 
     def on_hold(self, spoken: Sequence[Spoken]) -> bool:
         """The caller asked for a minute and has not spoken since."""
@@ -870,6 +894,7 @@ class ReplyGate:
         owed = checks._asks_or_requests(said) or checks.bare_line(said)
         self._nothing_owed = self._moment is not None or not owed
         self._asks = checks.asks_question(said)
+        self._only_answer = watch.only_answers(talk)
         #: Nothing is stopped in an answer about being an AI or being recorded (hard rule 5).
         self._truthful = says_ai(said) or says_recorded(said)
 
@@ -943,9 +968,11 @@ class ReplyGate:
             return "You only reacted. Go on now with your next question or step, no new reaction."
         held = next(h for h in self._held if h.kind == kind)
         why = _AGAIN.get(kind, _AGAIN["said_again"])
+        if held.verdict == "leave":
+            why = _ONLY_ANSWER_AGAIN if self._only_answer else _LEAVE_IT
         return (
             f'You were about to say "{held.text[:_QUOTE_CHARS]}". It was not said, because it '
-            f"{_LEAVE_IT if held.verdict == 'leave' else why} One or two short sentences."
+            f"{why} One or two short sentences."
         )
 
     @property
@@ -1045,12 +1072,24 @@ class ReplyGate:
         if self._truthful or says_ai(text) or says_recorded(text):
             return _Judged("say", text)
         stopped = (
-            (rules.repeats and self._repeats_this_turn(text))
+            (self._only_answer and self._behind_the_answer(text))
+            or (rules.repeats and self._repeats_this_turn(text))
             or (rules.guesses and self._guesses(text))
             or (rules.steps and self._steps(text))
             or (rules.repeats and self._repeats_the_call(text))
         )
         return stopped or _Judged("say", text)
+
+    def _behind_the_answer(self, text: str) -> _Judged | None:
+        """A question or a task of the agent's in a turn that owes an answer alone. The one place
+        where something not yet said is held back, because it can be said when they want it. A
+        first sentence that gives a task is let through: it may be the answer. Held with nothing
+        else to say, it is said after all if a second answer brings nothing (`say_held`)."""
+        # "You can open it on any phone" says what it is. In English an order opens on its verb.
+        orders = english_steps(text) > 0 if text.isascii() else _gives_step(text)
+        if checks.is_question(text) or (self.substance and orders):
+            return _Judged("leave", text, "moved_on_unconfirmed")
+        return None
 
     def _repeats_this_turn(self, text: str) -> _Judged | None:
         key = _key(text)

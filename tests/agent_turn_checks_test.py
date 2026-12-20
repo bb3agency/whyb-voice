@@ -234,7 +234,7 @@ def test_the_prompt_says_the_turn_and_voice_rules() -> None:
     assert "one question a turn" in block and "brackets" in block
     assert "actions or notes" in block and "say times as" in block
     assert "never re-ask" in block
-    assert "One offer at most, then close." in WAYS_OUT_RULE
+    assert "One kind line, goodbye, no offers." in WAYS_OUT_RULE
     assert '"?" on every question' in block
     assert "dashes, slashes, ellipses" in block
     assert '"one twenty rupees"' in block and "never ₹ or digits" in block

@@ -103,6 +103,39 @@ def is_confused(said: str) -> bool:
     return _CONFUSED.search(said) is not None
 
 
+#: "Who are you?" and "why did you call?" are the checks' own words for it (`turn_checks`).
+_ASKS_WHY: Final = call_words.LivePattern(
+    lambda: call_words.extend(
+        call_words.say("call_moments.asks_why.english"), "call_moments.asks_why"
+    ),
+    re.IGNORECASE,
+)
+
+
+def asks_who_or_why(said: str) -> bool:
+    """The caller asks who is calling, why, what this is or what use it is to them, and asks or
+    requests nothing beside it. In English, Telugu and Hindi; never told in another language."""
+    parts = checks.sentences(said)
+    about = [bool(checks._ASKS_WHO.search(p) or _ASKS_WHY.search(p)) for p in parts]
+    beside = [p for p, is_it in zip(parts, about, strict=True) if not is_it]
+    return any(about) and not (
+        any(map(checks._asks_or_requests, beside)) or checks.says_stuck(said)
+    )
+
+
+_LETS_GO: Final = call_words.LivePattern(
+    lambda: call_words.extend(
+        call_words.say("call_moments.lets_go.english"), "call_moments.lets_go"
+    ),
+    re.IGNORECASE,
+)
+
+
+def lets_go(said: str) -> bool:
+    """The caller does not want what is offered, or wants the call cut."""
+    return _LETS_GO.search(said) is not None
+
+
 def ask_for(ask: Ask, language: str) -> str:
     """The founder's words for `ask` in `language`; empty where he wrote none."""
     by_ask = call_words.table("call_moments.asks").get(language.split("-")[0].lower(), {})
@@ -115,7 +148,9 @@ __all__ = [
     "Ask",
     "Moment",
     "ask_for",
+    "asks_who_or_why",
     "is_confused",
+    "lets_go",
     "line_for",
     "moment_of",
 ]

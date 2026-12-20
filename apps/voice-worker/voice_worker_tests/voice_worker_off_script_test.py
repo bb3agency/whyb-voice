@@ -159,7 +159,7 @@ async def test_what_no_step_lists_is_answered_and_the_call_goes_on(
     assert heard == f"{business.opening} {business.step} {answer}", "as the model wrote it"
     assert len(call.asked) == 2, "with no second request, so nobody waits longer"
     asked = str(call.asked[1])
-    assert "No step lists all they may say" in asked and "needs words that plainly mean it" in asked
+    assert "comes first, even as a remark" in asked and "needs words that plainly mean it" in asked
 
 
 @pytest.mark.parametrize(("business", "said", "answer"), OFF_SCRIPT)

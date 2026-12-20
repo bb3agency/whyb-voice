@@ -119,7 +119,7 @@ def test_the_name_is_asked_for_a_booking_call_back_hand_over_or_at_the_close() -
 
 def test_a_plain_no_closes_but_a_doubt_or_not_knowing_gets_help() -> None:
     prompt = compose_engine_prompt(_cfg())
-    assert "a doubt is not a no. A plain no? One offer at most, then close." in prompt
+    assert "a doubt is not a no. Not interested? One kind line, goodbye, no offers." in prompt
 
 
 # --- 9. no fixed call-back promise in a v1 FAQ ---------------------------------------------

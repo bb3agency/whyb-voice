@@ -182,8 +182,9 @@ def _starter(job: str) -> CallScript:
 #: D-1166 (founder's test call of 20 Dec 2026) CUT both to the measured sizes (7,849/7,063):
 #: HOW THE CALL GOES came, and what sent the agent on to its next step went, with what the call
 #: loop stops by itself (a repeated sentence or question, brackets, a doubled polite word).
-PER_CALL_MAX = 7_849
-PER_CALL_ONE_LANGUAGE_MAX = 7_063
+#: D-1171 CUT both by 2: an answer to who, why or what for is followed by no question and no task.
+PER_CALL_MAX = 7_847
+PER_CALL_ONE_LANGUAGE_MAX = 7_061
 #: The whole instructions of an agent that places calls, with its short script and opening and
 #: without `CALL_INSTRUCTIONS`. The two above have no opening, so they do not see START OF THE CALL
 #: or what a placed call is told grow. Pinned at its size when D-1170 added 129 to every placed

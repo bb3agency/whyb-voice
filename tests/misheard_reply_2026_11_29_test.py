@@ -17,7 +17,7 @@ from whyb_shared.engine import (
     compose_engine_prompt,
 )
 
-MISHEARD = 'A "no" or "why" that does not fit the step you just gave may be misheard'
+MISHEARD = 'A "no" that does not fit the step you just gave may be misheard'
 
 
 def test_an_out_of_place_no_after_a_step_is_checked_once_and_a_clear_no_honoured() -> None:

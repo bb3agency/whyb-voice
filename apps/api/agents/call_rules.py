@@ -321,7 +321,7 @@ CALL_RULES: Final[tuple[CallRule, ...]] = (
             "A hesitant caller may get one short offer; expect a polite close after their next "
             "no, not on their first word of doubt."
         ),
-        prompt_marker="One offer at most, then close",
+        prompt_marker="One kind line, goodbye, no offers",
     ),
     # The whole list is general on purpose: what callers of one business raise is in its facts,
     # its steps and its practice calls, never here.
