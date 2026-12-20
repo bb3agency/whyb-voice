@@ -1177,6 +1177,8 @@ class TestRedactionExposure:
             "PromptLayerOut.text",
             # The planner's sentence about a waiting approval, redacted before it leaves.
             "CopilotApprovalPreviewOut.summary",
+            # The words on a WhatsApp message's button, typed by the business (D-1162).
+            "MessageButton.text",
             # The business's own words, never a caller's: facts taught in the teach box
             # (D-719) and an agent script's sample dialogue (D-714).
             "FactOut.text",
