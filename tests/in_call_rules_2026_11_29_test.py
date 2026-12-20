@@ -33,7 +33,6 @@ _EXAMPLE_LED = (
 _PROCEDURE = f"[TASK FLOW]\nHelp them.\n{PROCEDURE_HEADER} {PROCEDURE_LEAD}\n1. Open it."
 
 OPEN_QUESTION = "question a turn"
-CHANGED_CHOICE = "A changed earlier choice? Redo it."
 SIGHT = 'Waiting on what they see? Only their description moves on, never "OK", "done" or "next".'
 ANYTHING_ELSE = '"Anything else?" only at the end, if the script allows.'
 
@@ -74,7 +73,7 @@ CONFIGS = [
 @pytest.mark.parametrize("cfg", CONFIGS)
 def test_every_conversation_rule_reaches_every_how_to_speak(cfg: AgentConfig) -> None:
     how = dict(engine_prompt_layers(cfg))["how_to_speak"]
-    for rule in (OPEN_QUESTION, CHANGED_CHOICE, ANYTHING_ELSE):
+    for rule in (OPEN_QUESTION, ANYTHING_ELSE):
         assert rule in how, rule
     # The reason they give is answered before the next step, with whatever else they raise.
     assert ANYTHING_SAID_RULE in compose_engine_prompt(cfg)

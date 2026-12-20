@@ -3155,7 +3155,6 @@ _REGISTER_BULLET: Final = (
 #: What a caller says that no step lists, and when a call ends, are not here: one rule after the
 #: script says both (`ANYTHING_SAID_RULE`, `WAYS_OUT_RULE`, D-1153). How many sentences a reply
 #: has is the call frame's (`TURN_START_REMINDER`), which every call and practice chat reads.
-_ADAPT_BULLET: Final = "- A changed earlier choice? Redo it.\n"
 _WRITTEN_FORM_BULLET: Final = f"- {WRITTEN_FORM_RULE}\n"
 #: The language `VOICE_STYLE_GUIDANCE`'s amounts bullet is written for, and the default of
 #: an `AgentConfig` built without one (every app path passes the agent's own). Not what a
@@ -3191,8 +3190,7 @@ _NUMBER_BULLETS: Final = (
 _UNCLEAR_BULLET: Final = (
     '- A bare "OK" to a question answers nothing: never guess, pick for them or count it done. '
     "Asked to repeat, "
-    '"what?" or cannot hear you? Say it shorter. '
-    "Never narrate a search or a wait.\n"
+    '"what?" or cannot hear you? Say it shorter.\n'
 )
 _ANYTHING_ELSE: Final = '"Anything else?" only at the end, if the script allows.\n'
 _STEPS_BULLET: Final = (
@@ -3240,7 +3238,7 @@ CALLER_LEADS: Final = (
     f"- {CALLER_LEADS_MARKER} The script is what you can help with, not what each reply must "
     "reach.\n"
     "- Answer what they said, then stop. Room left? Offer the one next thing that helps them. They "
-    "want it done? Do it, no detours.\n"
+    "want it done? Do it.\n"
     '- "Hello?" or "are you there?" asks if you hear them: say so, wait.\n'
     "- Meant for you but unclear? Ask once, never blaming the line. For somebody beside "
     "them? No question over it.\n"
@@ -3253,7 +3251,6 @@ VOICE_STYLE_GUIDANCE: Final = (
     "- Open with the point in one short sentence with no comma; one point a turn.\n"
     '- One question a turn at most, on one thing, last; choices for times ("morning or evening?"), '
     "never for counts or amounts, not even as examples. Never re-ask what they said.\n"
-    f"{_ADAPT_BULLET}"
     "- Half an answer? Offer your reading as a "
     "question with a way out; never finish it for them.\n"
     "- Too fast for them? No promise, go on shorter, in new words.\n"
@@ -3280,7 +3277,6 @@ VOICE_STYLE_GUIDANCE: Final = (
 EXAMPLE_LED_GUIDANCE: Final = (
     "--- HOW TO SPEAK ---\n"
     "- At most one action or question a turn, last.\n"
-    f"{_ADAPT_BULLET}"
     f"{_PUNCTUATION_BULLET}"
     f"{_NUMBER_BULLETS}"
     f"{_REGISTER_BULLET}"
@@ -4053,7 +4049,8 @@ ANYTHING_SAID_RULE: Final = (
 )
 WAYS_OUT_RULE: Final = (
     "- A step's way out needs words that plainly mean it; a doubt is not a no. A plain no? One "
-    "offer at most, then close. End only then, when asked or done, never while they talk."
+    "offer at most, then close. End only then, when asked or done, never while they talk.\n"
+    '- Wrong number, anger, "you keep asking"? Sorry once, offer to stop, no argument.'
 )
 
 
@@ -4708,7 +4705,7 @@ class AgentConfig(BaseModel):
     #: Milliseconds before an unanswered question of the agent's is asked again, 0 never
     #: (D-907), resolved like the settings above. Whole tenths, 1,500 to 10,000, or 0.
     #: Excluded from every dump for `detect_machines`' reason.
-    reask_after_ms: int = Field(default=5000, ge=0, le=10_000, multiple_of=100, exclude=True)
+    reask_after_ms: int = Field(default=10_000, ge=0, le=10_000, multiple_of=100, exclude=True)
     #: Lines the agent says while it looks something up; () leaves the engine's own (F3).
     filler_lines: tuple[str, ...] = Field(default=(), exclude=True)
     #: Background office sound: None (off), "office" or "office-quiet", at this volume in
