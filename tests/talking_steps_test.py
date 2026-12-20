@@ -36,6 +36,7 @@ from whyb_shared.call_script import (
     native_steps,
     ordered_steps,
 )
+from whyb_shared.engine import CALLER_LEADS_MARKER
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionSchemaSpec
 
@@ -257,6 +258,7 @@ def test_a_rule_we_no_longer_stand_by_leaves_the_calls_at_once() -> None:
 def test_every_reader_is_told_the_caller_leads() -> None:
     rule = next(r for r in CALL_RULES if r.key == "follows_caller")
     assert rule.judge and rule.writer and rule.expect
+    assert rule.prompt_marker == CALLER_LEADS_MARKER, "found by it in an agent's instructions"
     assert "left when they pass over it" in SCRIPT_FLOW_RULE
     assert "none is left over" not in SCRIPT_FLOW_RULE
 

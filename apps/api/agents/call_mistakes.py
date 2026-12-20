@@ -87,13 +87,12 @@ LESSONS: Final[dict[str, Lesson]] = {
     "said_again": Lesson(
         "Said the same line again",
         "Leave it and follow the caller; ask once more later, in other words, if it helps them.",
-        'HOW TO SPEAK: "Never re-ask what they said or repeat a sentence"; CANNOT HELP: two '
-        "tries to one question",
+        'HOW TO SPEAK: "Never re-ask what they said"; the call loop stops a repeated sentence',
     ),
     "asked_again": Lesson(
         "Asked the same question again, word for word",
         "Take up what they said; ask once more later, in new words, if it still helps them.",
-        'HOW TO SPEAK: "Unclear ... Ask what they meant, reworded"',
+        'HOW THE CALL GOES: "Meant for you but unclear? Ask once"',
     ),
     "reasked_name": Lesson(
         "Asked for a name the caller already gave",
@@ -108,7 +107,7 @@ LESSONS: Final[dict[str, Lesson]] = {
     "caller_line": Lesson(
         "Answered for the caller",
         "Ask, then wait for the caller's own answer.",
-        'HOW TO SPEAK: "Say only your own part, never the caller\'s"',
+        'HOW THE CALL GOES: "Answer what they said, then stop"',
     ),
     "goodbye_while_asking": Lesson(
         "Said goodbye while the caller was still asking",
@@ -132,13 +131,12 @@ LESSONS: Final[dict[str, Lesson]] = {
     "offered_more_too_soon": Lesson(
         "Asked “anything else?” more than once, or before the work was done",
         "Ask it once, at the end, if the script allows.",
-        'HOW TO SPEAK: "\\"Anything else?\\" once a call, at the end, if the script allows; '
-        '\\"that is all\\"? Close."',
+        "HOW TO SPEAK: “Anything else?” only at the end, if the script allows",
     ),
     "stalled": Lesson(
         "Stopped after a few words and left the caller to lead",
         "Answer or take up what they said, and say what comes next when they wait for it.",
-        'HOW TO SPEAK: "Never a reaction alone: add a question or next step, unless closing"',
+        'HOW THE CALL GOES: "Room left? Offer the one next thing that helps them"',
     ),
     # The founder's Rytu Khata call of 9 Nov 2026 (20:32): replies opening with the same
     # words and turns of four sentences, neither of which the call page named. English
@@ -147,7 +145,7 @@ LESSONS: Final[dict[str, Lesson]] = {
     "same_opening": Lesson(
         "Began reply after reply with the same words",
         "React only when it fits what was said, in new words, and often not at all.",
-        'HOW TO SPEAK: "no two replies start or end alike"',
+        'Call frame (TURN_START_REMINDER): "Start every reply with its point"',
     ),
     # The Telugu campaign call of 24 Nov 2026 (12:15): "log in. Have you logged in?" in one
     # turn, six times. Read off the reply alone, as in a practice run.
@@ -171,7 +169,7 @@ LESSONS: Final[dict[str, Lesson]] = {
     "same_closing": Lesson(
         "Ended reply after reply with the same words",
         "End each reply on its own point, in new words.",
-        'HOW TO SPEAK: "no two replies start or end alike"',
+        "The call loop's note about the next reply (speech_stops)",
     ),
     "too_long": Lesson(
         "Said too much in one turn",
@@ -418,7 +416,7 @@ async def call_lookup_figures(
 LESSONS["suggested_answer"] = Lesson(
     "Guessed the answer to its own question",
     "Ask the open question alone and wait for the caller's own answer.",
-    'HOW TO SPEAK: "One action or one question a turn, last"',
+    'HOW TO SPEAK: "One question a turn at most, on one thing, last"',
 )
 LESSONS["guessed_place"] = Lesson(
     "Said where a button is without knowing",
