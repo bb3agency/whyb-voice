@@ -25,6 +25,7 @@ from types import ModuleType
 from typing import Any, Final
 
 from whyb_shared import speech_stops, turn_checks, voice_session
+from whyb_shared.call_moments import ask_for
 from whyb_shared.said_aloud import Wording
 from whyb_shared.turn_checks import looks_something_up, says_they_will_call, sentences
 from whyb_shared.voice_session import CALLER_WILL_CALL, END_CALL
@@ -252,6 +253,13 @@ class CallLoop:
             return note, f"{told} {self._parts.stand_in}".strip(), True
         return note, told, bool(getattr(note, "may_listen", False))
 
+    def _not_understood(self, note: Any, words: str) -> str:
+        """The founder's way to ask for what was not understood, where the model calls for it."""
+        mark = getattr(self._parts.stops, "SAY_AGAIN_MARK", "")
+        if not mark or mark not in words.casefold() or not getattr(note, "may_say_again", False):
+            return ""
+        return ask_for("say_again", self._agent.language)
+
     async def answer(self, said: str) -> Reply:
         """The agent's turn after the caller said `said`."""
         self._hear(said)
@@ -285,6 +293,11 @@ class CallLoop:
             marked = bool(self._parts.mark) and self._parts.mark in words
             if marked and may and not outcome.tool_calls:
                 listens = True
+                break
+            asks = self._not_understood(note, words)
+            if asks and not outcome.tool_calls:
+                heard.append(asks)
+                self._say(asks)
                 break
             if (marked or not words) and not outcome.tool_calls:
                 # A turn lost to nothing sayable is asked for again, as on a call.

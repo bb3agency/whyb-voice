@@ -25,6 +25,7 @@ from apps.workers.call_sim.simulate import HANG_UP
 from apps.workers.chat import ChatMessage, ChatOutcome, TokenUsage, ToolCall
 from scripts import eval_conversation as command
 from whyb_shared import call_words, speech_stops
+from whyb_shared.call_moments import ask_for
 from whyb_shared.speech_stops import Spoken
 from whyb_shared.voice_session import END_CALL
 
@@ -231,6 +232,19 @@ async def test_a_loop_with_its_own_mark_line_and_memory_is_used_as_it_is() -> No
     # Not offered on this turn: the mark is not said, and the turn is a lost one.
     lost = await loop.answer("What does it cost?")
     assert (lost.quiet, lost.text, lost.asked, kept) == (False, "", 2, [True])
+
+
+async def test_the_mark_for_not_understood_is_said_in_the_founders_words() -> None:
+    answers = iter(["సైకిల్ ని షాప్ కి తీసుకురండి.", speech_stops.SAY_AGAIN_MARK])
+
+    async def ask(*_: Any) -> ChatOutcome:
+        return _say(next(answers))
+
+    agent = next(b.agent for b in talk.businesses().values() if b.agent.language == "te-IN")
+    loop = CallLoop(agent, ask, Spend(), "m")
+    await loop.answer("సైకిల్ శబ్దం చేస్తోంది")
+    unclear = await loop.answer("అది ఒకటే దాని మీద అక్కడ")
+    assert unclear.text == ask_for("say_again", "te-IN") and not unclear.quiet
 
 
 async def test_the_time_now_stands_before_the_callers_words_where_a_version_has_it() -> None:
