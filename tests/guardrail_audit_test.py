@@ -1226,6 +1226,8 @@ class TestRedactionExposure:
             # non-secret metadata, and the reply to an operator-run test invocation — all
             # free-form by necessity, none from a live call. See check_redaction_exposure.py.
             "ToolOut.config",
+            "ToolSavedOut.config",
+            "SetupOut.config",
             "CredentialOut.non_secret",
             "TestActionOut.payload",
             # D-694: an assistant action's canonical arguments, redacted on write.

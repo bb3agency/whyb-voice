@@ -58,7 +58,8 @@ export function AccountFixes({
     if (!fix) return null;
     const name = `${fix.label} the account for ${title}`;
     const { signInTo, replaces } = fix;
-    if (signInTo && status.data?.[signInTo] !== false) {
+    // Where the read failed, the sign-in is offered and the server answers for itself.
+    if (signInTo && (status.isError || status.data?.[signInTo] !== false)) {
       return (
         <ActionButton
           variant="secondary-sm"

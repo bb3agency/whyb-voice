@@ -127,7 +127,8 @@ async def _plan_settle(session: AsyncSession, actor: ToolActor, args: Mapping[st
     if holding_answer(answer):
         raise WriteRefusedError(
             "that only says somebody will explain, which the agents already say when they do "
-            "not know; ask the person for the real answer"
+            "not know; ask the person for the real answer",
+            plain="That only says somebody will explain later. Tell me the answer itself.",
         )
     return Plan(
         object_id=question.key,

@@ -10,13 +10,14 @@
  * 5 minutes. The PIN in the connect answer is shown once: WHYB Voice never stores it.
  */
 
-import { useMutation, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type Query, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { baseOf, languageLabel } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
 
 import { adminSession } from "./admin";
 import { apiRequest, apiUpload, type Session } from "./client";
+import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -298,7 +299,9 @@ export function useWhatsAppProfile(session: Session, accountId: string, enabled:
     queryKey: whatsappKeys.profile(session.orgSlug, accountId),
     enabled,
     // Meta being busy passes by itself, and nothing announces that it has.
-    refetchInterval: (query) => (query.state.data?.state === "unavailable" ? PROFILE_AGAIN_MS : false),
+    refetchInterval: untilRefused((query: Query<WhatsAppProfile>) =>
+      query.state.data?.state === "unavailable" ? PROFILE_AGAIN_MS : false,
+    ),
     queryFn: () =>
       apiRequest<WhatsAppProfile>(session, `${WHATSAPP_PATH}/accounts/${encodeURIComponent(accountId)}/profile`),
   });

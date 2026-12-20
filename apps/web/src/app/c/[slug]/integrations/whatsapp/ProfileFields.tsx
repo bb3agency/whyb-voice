@@ -8,9 +8,9 @@
 
 import { useId, useRef, type ReactNode } from "react";
 
-import { useAsyncAction } from "@/components/arc/feedback";
+import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
 import type { FormValidation } from "@/components/formValidation";
-import { FIELD, FIELD_HINT, FIELD_LABEL, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/ui";
 import type { WhatsAppProfileForm } from "@/lib/api/whatsapp";
 import { squarePicture } from "@/lib/squarePicture";
 
@@ -232,14 +232,16 @@ export function PictureButton({
   });
   return (
     <span className="inline-flex flex-col items-start gap-1">
-      <button
-        type="button"
-        className={SECONDARY_BUTTON_SM}
-        disabled={disabled || made.status === "pending"}
+      <ActionButton
+        variant="secondary-sm"
+        // The picture itself is the success, and its own words the failure.
+        status={made.status === "pending" ? "pending" : "idle"}
+        pendingLabel="Opening…"
+        disabled={disabled}
         onClick={() => input.current?.click()}
       >
         {label}
-      </button>
+      </ActionButton>
       <input
         ref={input}
         type="file"

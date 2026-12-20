@@ -53,6 +53,7 @@ import {
   whatsappConnectPath,
 } from "@/lib/api/whatsapp";
 import { capabilitiesOf, offerNoun } from "@/lib/businessCapabilities";
+import { lookup } from "@/lib/lookup";
 
 type Trouble = { tone: NoticeTone; words: string; action: "connect" | "reconnect" | "section" | "meta" | "again" | null; button: string };
 
@@ -338,7 +339,7 @@ function languageList(codes: readonly string[]): string {
 }
 
 function providerList(message: CallerMessage): string {
-  const names = [...new Set(message.keys.map((key) => PROVIDER_NAME[key.kind] ?? key.label))];
+  const names = [...new Set(message.keys.map((key) => lookup(PROVIDER_NAME, key.kind) ?? key.label))];
   return names.length === 1 ? names[0] : "your WhatsApp provider";
 }
 
@@ -406,7 +407,7 @@ function ProviderSetUp({
   const [numberId, setNumberId] = useState(held?.phone_number_id ?? "");
   const formId = useId();
   const key = message.keys.find((k) => k.id === keyId);
-  const guide = STEPS[key?.kind ?? "aisensy"];
+  const guide = lookup(STEPS, key?.kind) ?? STEPS.aisensy;
   const body = message.words.find((w) => w.language === language)?.body ?? "";
   const ownMeta = key?.kind === "meta_cloud";
   const ready = Boolean(key) && name.trim() !== "" && (!ownMeta || /^[0-9]+$/.test(numberId.trim()));
@@ -415,7 +416,7 @@ function ProviderSetUp({
       open
       onClose={onClose}
       title={title}
-      description={`Add it at ${PROVIDER_NAME[key?.kind ?? ""] ?? "your provider"}, then tell us its name.`}
+      description={`Add it at ${lookup(PROVIDER_NAME, key?.kind) ?? "your provider"}, then tell us its name.`}
       formId={formId}
       footer={
         <>
@@ -452,7 +453,7 @@ function ProviderSetUp({
             <select className={FIELD} value={keyId} onChange={(e) => setKeyId(e.target.value)}>
               {message.keys.map((k) => (
                 <option key={k.id} value={k.id}>
-                  {`${PROVIDER_NAME[k.kind] ?? k.kind}, ${k.label}`}
+                  {`${lookup(PROVIDER_NAME, k.kind) ?? k.kind}, ${k.label}`}
                 </option>
               ))}
             </select>

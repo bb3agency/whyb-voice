@@ -292,7 +292,7 @@ async def edit(
     agent_id: UUID,
     tool_id: UUID,
     scope: Scope | None,
-    impersonating: bool,
+    leave_off: bool,
     values: dict[str, Any],
 ) -> Edited:
     """Save a change made on one agent's page, for that agent or for every agent that uses the
@@ -321,7 +321,7 @@ async def edit(
 
     tool = await service.update_tool(session, tool_id=tool_id, **values)
     await _renamed(session, agent_id=agent_id, old=before.name, new=tool.name)
-    if impersonating and tool.enabled:
+    if leave_off and tool.enabled:
         await service.set_enabled(session, agent_id=agent_id, tool_id=tool_id, enabled=False)
         tool = replace(tool, enabled=False)
     if not for_all:
@@ -337,7 +337,7 @@ async def edit(
         session,
         setup,
         tool,
-        every_agent=setup.every_agent and spreads and not impersonating,
+        every_agent=setup.every_agent and spreads and not leave_off,
     )
     await _link(session, tool_id, setup_id=setup.id, own=())
     changed, kept, switched_off = [agent_id], list[str](), list[str]()
@@ -347,7 +347,7 @@ async def edit(
             continue
         # A deleted agent's copy follows too, in case it is restored; only live ones are told.
         outcome = await _follow(session, other, was=setup, now=stored)
-        off = other.enabled and outcome == "changed" and (impersonating or became_per_agent)
+        off = other.enabled and outcome == "changed" and (leave_off or became_per_agent)
         if off:
             await service.set_enabled(
                 session, agent_id=other.agent_id, tool_id=other.id, enabled=False
@@ -413,7 +413,7 @@ async def _follow(
 
 
 async def use_shared(
-    session: AsyncSession, *, agent_id: UUID, tool_id: UUID, impersonating: bool
+    session: AsyncSession, *, agent_id: UUID, tool_id: UUID, leave_off: bool
 ) -> LoadedTool:
     """ "Use the shared one": this agent drops the settings it kept for itself."""
     tool = await service.get_agent_tool(session, agent_id=agent_id, tool_id=tool_id)
@@ -426,7 +426,7 @@ async def use_shared(
         **_arguments(settings_of(setup), kind=setup.kind, name=tool.name),
     )
     await _link(session, tool_id, setup_id=setup.id, own=())
-    if impersonating and tool.enabled:
+    if leave_off and tool.enabled:
         await service.set_enabled(session, agent_id=agent_id, tool_id=tool_id, enabled=False)
     return await _reread(session, tool_id)
 

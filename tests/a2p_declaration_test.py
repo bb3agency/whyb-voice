@@ -490,15 +490,13 @@ async def test_inbound_is_untouched(monkeypatch: pytest.MonkeyPatch) -> None:
 # --- every outbound path goes through it ---------------------------------------------------
 
 
-_MESSAGING_CALLERS = {
-    "apps/api/actions/whatsapp.py",
-    "apps/workers/whatsapp.py",
-    "apps/workers/forwarding.py",
-}
+#: The one door of every WhatsApp to a caller: an agent's action, and the two messages of
+#: `workers/caller_messages` (`assert_recipient_may_be_messaged`).
+_MESSAGING_CALLERS = {"apps/api/actions/whatsapp.py"}
 
 
 def test_only_messaging_paths_skip_the_declaration() -> None:
-    """Every `check_dispatch` call site asks the declaration, except the three that send a
+    """Every `check_dispatch` call site asks the declaration, except the one that sends a
     WhatsApp message. Campaign dispatch, new-lead calls, call-backs, the CRM call button,
     the swipe and Pip's dial and test-call plans are all in the first set by construction."""
     root = Path(__file__).resolve().parents[1]

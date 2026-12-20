@@ -123,7 +123,7 @@ async def edit_action(
         agent_id=agent_id,
         tool_id=tool_id,
         scope=scope,
-        impersonating=impersonating,
+        leave_off=impersonating,
         values={
             "kind": kind,
             "provider": provider,
@@ -157,7 +157,7 @@ async def use_shared(
 ) -> service.LoadedTool:
     await assert_agent(session, agent_id)
     tool = await setups.use_shared(
-        session, agent_id=agent_id, tool_id=tool_id, impersonating=impersonating
+        session, agent_id=agent_id, tool_id=tool_id, leave_off=impersonating
     )
     await sync_agents(session, [agent_id])
     return tool

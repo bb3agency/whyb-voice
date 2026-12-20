@@ -22,6 +22,7 @@ export function WhatsAppRow({
   providerKeys: IntegrationCredential[];
 }) {
   const overview = useWhatsApp(session);
+  const unread = overview.isError || overview.data === undefined;
   const live = overview.data?.accounts.filter((a) => a.status !== "disconnected") ?? [];
   // Nothing is claimed while the state is unknown, unless a pasted key already answers it.
   const state: { text: string; tone: NoticeTone } | null = live[0]
@@ -62,7 +63,7 @@ export function WhatsAppRow({
           </div>
         ) : null}
         <a href={`#${WHATSAPP_ANCHOR}`} className={SECONDARY_BUTTON_SM}>
-          {names.length > 0 ? "Manage WhatsApp" : "Connect WhatsApp"}
+          {names.length > 0 ? "Manage WhatsApp" : unread ? "See WhatsApp" : "Connect WhatsApp"}
         </a>
       </div>
     </li>
