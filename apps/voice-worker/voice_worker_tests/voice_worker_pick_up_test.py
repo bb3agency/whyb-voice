@@ -75,6 +75,56 @@ async def test_one_word_at_pick_up_cuts_nothing_and_the_model_is_shown_it(
     assert _read(call) == [("user", word), ("model", OPENING), ("user", "who is this")]
 
 
+@pytest.mark.parametrize(("words", "answered"), [(WHO, True), ("hello", False)])
+async def test_what_is_said_at_pick_up_in_a_noisy_place_is_not_lost(
+    stand: Stand, words: str, answered: bool
+) -> None:
+    """The final words come only once the noise ends, which may be never."""
+    key, call = stand.call(ANSWER, words=(words,))
+    call.noisy, call.speech_open_wait_s = True, VOICE_LATE_S
+    phone = await stand.phone(key)
+    phone.say(0.25)
+    await phone.until_agent_stops(quiet_s=2.5)
+    report = await _over(call, phone)
+    assert " ".join(said_by(report, "agent")) == (f"{OPENING} {ANSWER}" if answered else OPENING)
+    assert said_by(report, "caller") == [words]
+    assert len(call.asked) == answered
+
+
+@pytest.mark.parametrize("hearing_late_s", [1.5, 2.5])
+async def test_a_hello_before_the_opening_never_cuts_it_however_late_the_hearing_opens(
+    stand: Stand, hearing_late_s: float
+) -> None:
+    key, call = stand.call(
+        ANSWER,
+        words=(WHO,),
+        direction="outbound",
+        manners={"wait_to_open_ms": 500},
+        opening=opening_sound(4.0),
+    )
+    call.hearing_open_wait_s = hearing_late_s
+    phone = await stand.phone(key)
+    phone.say(0.8)
+    await phone.until_agent_stops(quiet_s=1.5)
+    report = await _over(call, phone)
+    assert " ".join(said_by(report, "agent")) == f"{OPENING} {ANSWER}"
+    assert report["interruptions"] == 0
+
+
+async def test_what_is_said_into_the_opening_cuts_it_also_where_the_hearing_opened_late(
+    stand: Stand,
+) -> None:
+    key, call = stand.call(ANSWER, words=("who is this please",), opening=opening_sound(4.0))
+    call.hearing_open_wait_s = 1.5
+    phone = await stand.phone(key)
+    await phone.until_agent_speaks()
+    await asyncio.sleep(0.4)
+    phone.say(0.8)
+    await phone.until_agent_stops()
+    report = await _over(call, phone)
+    assert report["interruptions"] == 1
+
+
 STOPS = {"stop": ["stop"]}
 
 
@@ -146,6 +196,47 @@ async def test_somebody_explaining_is_heard_out_and_then_hears_the_opening_from_
     assert said_by(report, "caller") == [EXPLAINS]
     assert _read(call)[-2:] == [("model", OPENING), ("user", EXPLAINS)]
     assert len(call.asked) == 1 and report["end_reason"] == "caller_hung_up"
+
+
+LONG = (
+    "We open at nine in the morning and close at six in the evening on every day of the week "
+    "except the second Sunday of the month."
+)
+
+
+@pytest.mark.parametrize(
+    "over_the_reply",
+    ["no wait", "no wait I want to ask about the price of the blue one"],
+    ids=["two words", "an explanation"],
+)
+async def test_after_the_opening_a_noise_from_pick_up_leaves_the_caller_free_to_cut_in(
+    stand: Stand, over_the_reply: str
+) -> None:
+    """The noise makes one piece of speech, in the recogniser's eyes, of all the caller says."""
+    question = "when do you open"
+    key, call = stand.call(
+        LONG, ANSWER, words=(f"{question} {over_the_reply}",), turn_taking={"noise_wait_ms": 700}
+    )
+    call.noisy, call.speech_open_wait_s, call.partial_words = True, VOICE_LATE_S, " "
+    phone = await stand.phone(key)
+    phone.say(0.1)
+    await phone.until_agent_stops()
+    call.partial_words = question
+    phone.say(1.1)
+    await phone.until_agent_speaks()
+    await asyncio.sleep(1.5)
+    cuts = len(phone.clears)
+    call.partial_words = f"{question} {over_the_reply}"
+    phone.say(0.3 * len(over_the_reply.split()))
+    async with asyncio.timeout(4):
+        while len(phone.clears) == cuts:  # noqa: ASYNC110 - the phone counts, it does not signal
+            await asyncio.sleep(0.01)
+    await phone.until_agent_stops(quiet_s=1.5)
+    report = await _over(call, phone)
+    opening, cut, *rest = said_by(report, "agent")
+    assert opening == OPENING
+    assert LONG.startswith(cut) and cut != LONG
+    assert " ".join(rest) == ANSWER, "and the opening is not said again"
 
 
 @pytest.mark.parametrize(

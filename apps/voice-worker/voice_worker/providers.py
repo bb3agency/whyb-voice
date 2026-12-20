@@ -261,6 +261,8 @@ class Hearing(_OwnSocket, SarvamRealtimeSTTService):  # type: ignore[misc]
                 del self._audio_buffer[:-_OUTAGE_AUDIO_BYTES]
             yield None
             return
+        if self._ledger.hearing_from_ms is None:
+            self._ledger.hearing_from_ms = self._ledger.now_ms()
         async for frame in super().run_stt(audio):
             yield frame
 

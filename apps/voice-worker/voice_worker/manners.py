@@ -187,6 +187,8 @@ class Conductor:
         self._opened = False
         self._opening_heard = False
         self._opening_began: float | None = None
+        #: It is being said now. What was begun at pick-up is held for it and for no later line.
+        self._opening_sounds = False
         #: The opening gave way to somebody who was already talking, and is said again whole.
         self._opens_again = False
         #: The opening has been answered, or the caller has come back to a call where it was.
@@ -299,6 +301,10 @@ class Conductor:
         return self._now() - ago_s < self._opening_began
 
     @property
+    def opening_sounds(self) -> bool:
+        return self._opening_sounds
+
+    @property
     def opens_again(self) -> bool:
         return self._opens_again
 
@@ -307,7 +313,7 @@ class Conductor:
         return (
             not self._opens_again
             and self._opening_began is not None
-            and self._agent_speaking
+            and self._opening_sounds
             and self._now() - self._opening_began >= _GIVES_WAY_S
         )
 
@@ -315,7 +321,7 @@ class Conductor:
         """The opening was stopped for somebody explaining something. It is owed whole, notices and
         all, once they have finished."""
         self._opens_again = True
-        self._opened = self._opening_heard = False
+        self._opened = self._opening_heard = self._opening_sounds = False
         self._opening_began = None
 
     @property
@@ -360,12 +366,12 @@ class Conductor:
     def agent_started(self) -> None:
         self._agent_speaking = True
         if not self._opening_heard:
-            self._opening_began = self._now()
+            self._opening_began, self._opening_sounds = self._now(), True
         self._opening_heard = True
         self._speech_lost = 0
 
     def agent_stopped(self) -> None:
-        self._agent_speaking = False
+        self._agent_speaking = self._opening_sounds = False
         self._agent_stopped_at = self._last_sound = self._now()
         if self._nudging:
             self._nudging, self._nudged_at = False, self._last_sound

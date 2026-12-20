@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import asyncio
 import time
+from typing import Any
 
 import numpy as np
 import pytest
 from voice_worker.ambience import Ambience, office
 from voice_worker.letters import in_the_letters_of, language_of
 from voice_worker.providers import _without_lead_in
+from voice_worker.stages import answered_words
 from voice_worker.turn_taking import CallerWords
 from whyb_shared.said_aloud import said_aloud
 from whyb_shared.voice_session import TurnTaking
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
 from voice_worker_tests.doubles import RATE, VOICE_CHARS_PER_S, CallWorld, Reply, tone
+from voice_worker_tests.fake_carrier import FakePhone
 
 WORDS = {
     "listening": ["haan", "haan ji", "హా", "అవును", "okay", "hmm"],
@@ -141,6 +144,11 @@ async def test_the_office_is_under_the_voice_and_has_no_seam() -> None:
 
 
 # -- on whole calls ----------------------------------------------------------------------------
+
+
+async def _over(call: CallWorld, phone: FakePhone) -> dict[str, Any]:
+    await phone.hang_up()
+    return await report_of(call)
 
 
 async def _one_turn(stand: Stand, early: bool) -> dict[str, int]:
@@ -391,6 +399,110 @@ async def test_a_noise_that_goes_on_does_not_hold_the_answer_back(stand: Stand) 
     await phone.hang_up()
     report = await report_of(call)
     assert said_by(report, "caller") == ["are you open"], "once, though the final words came later"
+    assert len(call.asked) == 1
+
+
+@pytest.mark.parametrize(
+    ("partial", "final", "left"),
+    [
+        ("are you open", "Are you open?", ""),
+        ("book twentyfive", "book twenty five", ""),
+        ("book twenty five", "book twentyfive please", "please"),
+        ("ఇరవై ఐదు కావాలి", "ఇరవైఐదు కావాలి", ""),
+        ("are you open", "are you open on Sunday", "on Sunday"),
+        ("are you open today", "are you", ""),
+        ("", "are you open", "are you open"),
+    ],
+)
+def test_what_was_answered_is_told_from_what_came_after_it(
+    partial: str, final: str, left: str
+) -> None:
+    words = final.split()
+    assert " ".join(words[answered_words(words, partial) :]) == left
+
+
+async def test_words_written_otherwise_in_the_end_are_not_answered_twice(stand: Stand) -> None:
+    key, call = stand.call(
+        "Kept.", words=("keep twenty five",), turn_taking={**WORDS, "noise_wait_ms": 700}
+    )
+    call.noisy, call.partial_words = True, "keep twentyfive"
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.5)
+    await phone.until_agent_stops()
+    call.noisy = False
+    await asyncio.sleep(1.5)
+    report = await _over(call, phone)
+    assert said_by(report, "caller") == ["keep twentyfive"]
+    assert len(call.asked) == 1
+
+
+CHOICE = "We have a place in the morning and one later on. Morning or evening?"
+
+
+@pytest.mark.parametrize("word", ["evening", "haan"])
+async def test_a_word_over_the_end_of_a_question_is_answered_through_a_noise(
+    stand: Stand, word: str
+) -> None:
+    key, call = stand.call(
+        CHOICE,
+        "Done.",
+        words=("book me in", word),
+        turn_taking=WORDS,
+        manners={"nudge_after_s": 3, "nudge_count": 1, "nudge_phrase": "Are you there?"},
+    )
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.8)
+    await phone.until_agent_speaks()
+    await asyncio.sleep(len(CHOICE) / VOICE_CHARS_PER_S - 1.2)
+    call.noisy = True
+    phone.say(0.4)
+    await phone.until_agent_stops()
+    stopped = time.monotonic()
+    await phone.until_agent_speaks(3.0)
+    assert time.monotonic() - stopped < 2.0
+    await phone.until_agent_stops()
+    call.noisy = False
+    await asyncio.sleep(0.8)
+    report = await _over(call, phone)
+    assert said_by(report, "agent")[1:] == [CHOICE, "Done."], "and nobody asks if they are there"
+    assert said_by(report, "caller") == ["book me in", word], "once, though it came twice"
+    assert len(call.asked) == 2
+
+
+async def test_nobody_is_asked_if_they_are_there_while_their_words_wait(stand: Stand) -> None:
+    key, call = stand.call(
+        "Yes.",
+        words=("are you open",),
+        turn_taking={**WORDS, "noise_wait_ms": 5000},
+        manners={"nudge_after_s": 3, "nudge_count": 1, "nudge_phrase": "Are you there?"},
+    )
+    call.noisy = True
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.8)
+    await phone.until_agent_stops(quiet_s=1.0)
+    report = await _over(call, phone)
+    assert said_by(report, "agent") == [OPENING, "Yes."]
+
+
+async def test_a_word_in_the_middle_of_a_line_is_not_answered_through_a_noise(
+    stand: Stand,
+) -> None:
+    key, call = stand.call(
+        LONG, words=("your hours", "okay"), turn_taking={**WORDS, "noise_wait_ms": 700}
+    )
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_speaks()
+    call.noisy = True
+    phone.say(0.4)
+    await phone.until_agent_stops(quiet_s=1.5)
+    report = await _over(call, phone)
+    assert said_by(report, "agent") == [OPENING, LONG]
+    assert said_by(report, "caller") == ["your hours", "okay"]
     assert len(call.asked) == 1
 
 

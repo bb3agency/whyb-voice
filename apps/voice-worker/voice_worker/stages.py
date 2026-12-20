@@ -14,6 +14,7 @@ from the sound really played.
 from __future__ import annotations
 
 import asyncio
+from difflib import SequenceMatcher
 from typing import Final
 
 import numpy as np
@@ -50,7 +51,7 @@ from voice_worker.ledger import CallLedger
 from voice_worker.manners import Conductor
 from voice_worker.providers import told
 from voice_worker.recorder import Recorder
-from voice_worker.turn_taking import CallerWords
+from voice_worker.turn_taking import CallerWords, plain_words
 
 #: A short answer spoken over the agent's last words is answered if it came this late in them.
 #: "Yes" said as a question ends is the answer to it; the same word earlier was listening.
@@ -67,8 +68,31 @@ _LOUD: Final = 1000
 _BETWEEN_WORDS_MS: Final = 300
 #: So many words begun at pick-up and still coming are an explanation and not a hello. ESTIMATE.
 _EXPLAINS_WORDS: Final = 6
+#: How many words more or fewer the recogniser may make of the same speech. ESTIMATE.
+_SPLIT_OTHERWISE: Final = 3
 #: Milliseconds a turn's words may take to be written into the conversation once it is over.
 _WRITTEN_STEPS: Final = 200
+
+
+def answered_words(words: list[str], answered: str) -> int:
+    """How many of `words` say what `answered` does. The recogniser may write its last words apart
+    or together where it did not before ("twentyfive"), so counting them would answer a word twice
+    or lose one."""
+    count = len(answered.split())
+    if not count or words[:count] == answered.split():
+        return min(count, len(words))
+    said = "".join(plain_words(answered))
+    near = range(max(0, count - _SPLIT_OTHERWISE), min(len(words), count + _SPLIT_OTHERWISE) + 1)
+    return max(
+        near,
+        key=lambda upto: (
+            SequenceMatcher(
+                None, said, "".join(plain_words(" ".join(words[:upto]))), autojunk=False
+            ).ratio(),
+            upto,
+        ),
+        default=len(words),
+    )
 
 
 class Ear(FrameProcessor):
@@ -117,6 +141,8 @@ class Ear(FrameProcessor):
         self._start_told = False
         #: Since when, and until when, the caller's line has been loud, on the call's clock.
         self._loud_from_ms = self._loud_to_ms = -_ECHO_LATE_MS
+        #: Since when it was last loud before there was a recogniser to hear it.
+        self._waiting_from_ms: int | None = None
         self._cut = False
         self._speaking = False
         #: They began to speak while the agent was speaking.
@@ -127,8 +153,17 @@ class Ear(FrameProcessor):
         self._partial = ""
         self._partial_at = 0
         self._let_by = False
-        #: How many of them were answered already, because a noise went on after them.
-        self._answered = 0
+        #: They came before the opening was over, or they were only listening while the agent was
+        #: quiet.
+        self._partial_early = self._partial_listening = False
+        #: What is held was taken from a noise, so the agent may have stopped before it was.
+        self._held_in_noise = False
+        #: The agent speaks, and when it last stopped, as told here: the conductor is told a moment
+        #: before or after.
+        self._agent_on = False
+        self._agent_stopped_ms = 0
+        #: Those of them that were answered already, because a noise went on after them.
+        self._answered = ""
         #: The caller's last sound, on the call's clock: Sarvam says so only after the quiet
         #: that ends a turn, so that quiet is taken off.
         self.stopped_ms = 0
@@ -141,7 +176,7 @@ class Ear(FrameProcessor):
                 self._cut = True
             elif isinstance(frame, BotStartedSpeakingFrame):
                 # A turn taken while the agent was quiet cut nothing.
-                self._cut = False
+                self._cut, self._agent_on = False, True
             elif isinstance(frame, BotStoppedSpeakingFrame):
                 await self._agent_stopped()
             return
@@ -162,8 +197,11 @@ class Ear(FrameProcessor):
             return
         if isinstance(frame, ProposedUserStartedSpeakingFrame):
             self._speaking, self._over_agent = True, self._conductor.agent_speaking
-            self._from_pick_up = self._conductor.began_before_opening(self._began_ago_s())
-            self._partial, self._let_by, self._answered = "", False, 0
+            ago_s = self._waited_s()
+            self._from_pick_up = self._conductor.began_before_opening(
+                self._began_ago_s() if ago_s is None else ago_s
+            )
+            self._partial, self._let_by, self._answered = "", False, ""
             self._asked, self._loudest = "", 0
             self._began_at = self._ledger.now_ms()
             self._ledger.caller_started()
@@ -195,6 +233,18 @@ class Ear(FrameProcessor):
         if now - self._loud_to_ms > _BETWEEN_WORDS_MS:
             self._loud_from_ms = now
         self._loud_to_ms = now
+        if self._ledger.hearing_from_ms is None:
+            self._waiting_from_ms = self._loud_from_ms
+
+    def _waited_s(self) -> float | None:
+        """How long ago speech began that waited for the recogniser's socket, which opens beside
+        the call and may take seconds. It is given that sound all at once and first says speech
+        began just after, by when the line may long be quiet. None for any other speech."""
+        began, self._waiting_from_ms = self._waiting_from_ms, None
+        given, now = self._ledger.hearing_from_ms, self._ledger.now_ms()
+        if began is None or given is None or now - given > _ECHO_LATE_MS:
+            return None
+        return (now - began) / 1000
 
     def _began_ago_s(self) -> float:
         """How long ago what the recogniser has just called speech began. It says so late and gives
@@ -207,18 +257,25 @@ class Ear(FrameProcessor):
 
     def _new(self, text: str) -> str:
         """`text` without the words answered already."""
-        return " ".join(text.split()[self._answered :])
+        words = text.split()
+        return " ".join(words[answered_words(words, self._answered) :])
 
     def _only_listening(self, text: str) -> bool:
         """Said over the agent or while its answer is on its way, and no reason for another."""
         busy = self._conductor.agent_speaking or self._conductor.reply_coming
         return busy and self._rules.only_listening(text)
 
+    def _over_the_opening(self) -> bool:
+        """What is being said was begun at pick-up, and the opening is not over. Noise can keep the
+        recogniser on one piece of speech for minutes, in which the caller also answers and
+        interrupts."""
+        return self._from_pick_up and self._conductor.opening_sounds
+
     def _kept_back(self, text: str) -> bool:
         """Said over the agent and not enough to stop it."""
         if not self._conductor.agent_speaking:
             return False
-        if self._from_pick_up:
+        if self._over_the_opening():
             return True
         if self._rules.asks_to_stop(text):
             return False
@@ -235,10 +292,14 @@ class Ear(FrameProcessor):
         self._conductor.caller_heard()
         if text != self._partial:
             self._partial, self._partial_at = text, self._ledger.now_ms()
+            unheard = self._conductor.opening_unheard
+            self._partial_early = unheard or self._over_the_opening()
+            speaking = self._conductor.agent_speaking
+            self._partial_listening = not speaking and self._only_listening(text)
         if self._conductor.opening_unheard:
             return
         if (
-            self._from_pick_up
+            self._over_the_opening()
             and count_spoken_words(text) >= _EXPLAINS_WORDS
             and self._conductor.may_open_again()
         ):
@@ -308,35 +369,52 @@ class Ear(FrameProcessor):
 
     async def _mind_the_noise(self) -> None:
         """A fan, a road or a television can keep the recogniser hearing speech after the caller
-        has finished, and it gives its final words only once that ends."""
-        if not (self._speaking and self._let_by and self._partial):
+        has finished, and it gives its final words only once that ends. Words that have not changed
+        for the console's `own_loop_noise_wait_ms` are taken as the last ones, whether they have
+        taken the turn or were held back because the agent was speaking."""
+        speaks = self._agent_on or self._conductor.agent_speaking
+        if self._held_in_noise and not (speaks or self._conductor.opening_unheard):
+            await self._answer_held()
+        if not (self._speaking and self._partial):
             return
         if self._ledger.now_ms() - self._partial_at < self._noise_wait_ms:
+            # Nobody is asked if they are there while their words wait, however long that is set.
+            self._conductor.caller_heard()
             return
-        text = self._partial
+        text, let_by = self._partial, self._let_by
         logger.info("caller_taken_as_finished")
         self.stopped_ms = self._partial_at
-        self._answered += len(text.split())
+        self._answered = f"{self._answered} {text}".strip()
         self._partial, self._let_by = "", False
         self._conductor.caller_stopped()
-        await self.push_frame(ProposedUserStoppedSpeakingFrame())
+        if let_by or self._start_told:
+            await self.push_frame(ProposedUserStoppedSpeakingFrame())
         self._ledger.words_in()
-        await self._heard(text)
+        if let_by:
+            await self._heard(text)
+        elif self._is_echo(text):
+            self._own_voice()
+        else:
+            await self._heard(text, held_back=True)
 
     async def _said(self, frame: TranscriptionFrame) -> None:
         text = self._new(frame.text)
-        self._answered = 0
+        self._answered = ""
         if not text:
             return
         if self._is_echo(text):
-            # Not the caller's, so in no record of what they said.
-            self._ledger.own_voice()
-            logger.info("own_voice_heard")
+            self._own_voice()
             return
         await self._heard(text, kept=not frame.interruptible)
 
-    async def _heard(self, text: str, *, kept: bool = False) -> None:
-        """`kept`: the words must outlast the interruption their own turn makes (`keypad`)."""
+    def _own_voice(self) -> None:
+        """Not the caller's, so in no record of what they said."""
+        self._ledger.own_voice()
+        logger.info("own_voice_heard")
+
+    async def _heard(self, text: str, *, kept: bool = False, held_back: bool = False) -> None:
+        """`kept`: the words must outlast the interruption their own turn makes (`keypad`).
+        `held_back`: they were said over the agent, which may have stopped since."""
         self._ledger.caller_said(text, self.stopped_ms or self._ledger.now_ms())
         self._conductor.caller_said()
         if self._conductor.opens_again and self._conductor.waiting_to_open:
@@ -348,6 +426,11 @@ class Ear(FrameProcessor):
             self._ledger.context.add_message({"role": "user", "content": text})
             self._conductor.person_spoke_first()
             return
+        if held_back:
+            if not self._partial_listening:
+                self._hold(text, at=self._partial_at, early=self._partial_early)
+                self._held_in_noise = True
+            return
         if self._conductor.opening_unheard or self._kept_back(text):
             self._hold(text)
             return
@@ -356,11 +439,12 @@ class Ear(FrameProcessor):
         # Words held earlier in the same breath belong in front of these.
         await self._pass_on(" ".join([*self._held, text]), kept=kept)
 
-    def _hold(self, text: str) -> None:
-        early = self._from_pick_up or self._conductor.opening_unheard
+    def _hold(self, text: str, *, at: int | None = None, early: bool | None = None) -> None:
+        if early is None:
+            early = self._over_the_opening() or self._conductor.opening_unheard
         self._held_from_pick_up = early and (self._held_from_pick_up or not self._held)
         self._held.append(text)
-        self._held_at = self._ledger.now_ms()
+        self._held_at = self._ledger.now_ms() if at is None else at
 
     async def _pass_on(self, text: str, *, kept: bool = False) -> None:
         self._held.clear()
@@ -370,14 +454,25 @@ class Ear(FrameProcessor):
 
     async def _agent_stopped(self) -> None:
         cut, self._cut = self._cut, False
+        self._agent_on, self._agent_stopped_ms = False, self._ledger.now_ms()
+        if cut:
+            self._held_in_noise = False
+            if self._conductor.on_a_machine:
+                self._held.clear()
+            return
+        await self._answer_held()
+
+    async def _answer_held(self) -> None:
+        """The agent is quiet: what was said over it is answered if it calls for an answer."""
+        self._held_in_noise = False
         if self._conductor.on_a_machine:
             # A mailbox's greeting, heard before it was known for one, is not answered.
             self._held.clear()
-        if cut or not self._held:
+        if not self._held:
             return
         text = " ".join(self._held)
         early = self._held_from_pick_up
-        late = not early and self._ledger.now_ms() - self._held_at <= _STILL_AN_ANSWER_MS
+        late = not early and self._agent_stopped_ms - self._held_at <= _STILL_AN_ANSWER_MS
         # How many words may stop the agent says nothing of how many are worth an answer.
         enough = count_spoken_words(text) >= (2 if early else max(self._words, 2))
         if late or (enough and not self._rules.only_listening(text)):
@@ -503,4 +598,4 @@ class Mouth(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
-__all__ = ["Ear", "Mouth", "Turns"]
+__all__ = ["Ear", "Mouth", "Turns", "answered_words"]

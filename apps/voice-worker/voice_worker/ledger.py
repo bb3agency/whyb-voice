@@ -119,6 +119,9 @@ class CallLedger:
     own_voice_heard: int = 0
     caller_loud_ms: float = 0.0
     _wordless: int = 0
+    #: When the recogniser was first given the line's sound, what had waited for it included; None
+    #: until then.
+    hearing_from_ms: int | None = None
 
     def now_ms(self) -> int:
         return int((time.monotonic() - self._began) * 1000)
