@@ -266,6 +266,21 @@ PROBES: Mapping[str, Probe] = {
         inconclusive_detail="402 means the Gnani account is out of credit, and 429 that it is at "
         "its limit. Try again in a moment.",
     ),
+    # One real search, the least Brave sells (about half a rupee): it documents no read a key opens.
+    # Open-Meteo has no entry: its key travels in the address, which a probe builds from saved
+    # settings and not from the candidate.
+    "brave_search_api_key": Probe(
+        method="POST",
+        url="https://api.search.brave.com/res/v1/llm/context",
+        headers=lambda value: {"X-Subscription-Token": value, "Accept": "application/json"},
+        body={"q": "India", "maximum_number_of_tokens": 1024, "maximum_number_of_urls": 1},
+        source="Brave Search API (POST /res/v1/llm/context), read 20 Dec 2026",
+        verified=False,
+        # A request with no key at all is answered 422.
+        refusal_statuses=(401, 403, 422),
+        inconclusive_detail="402 means the Brave account has no credit left, and 429 that it is at "
+        "its limit.",
+    ),
     # The speech sub-account, by the list of its voices, which costs nothing. An accepted answer
     # also proves that a sub-account's own pair opens Plivo's speech API, which their page says in
     # words.

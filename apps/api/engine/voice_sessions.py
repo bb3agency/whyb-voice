@@ -13,6 +13,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
+from uuid import UUID
 
 from pydantic import SecretStr
 from whyb_shared import call_words, voice_lines
@@ -40,6 +41,7 @@ from whyb_shared.spoken_style import style_for
 from whyb_shared.voice_session import (
     EDITED_WORDS_MAX,
     LINE_TOOLS,
+    LOOK_UP_PUBLIC,
     NAMES_MAX,
     SWAPS_MAX,
     CallManners,
@@ -77,6 +79,7 @@ from apps.api.engine.own_stack import (
     with_call_frame,
 )
 from apps.api.engine.voice_records import HeldAgent
+from apps.api.public_lookup.offer import offered_to
 
 log = get_logger(__name__)
 
@@ -370,6 +373,8 @@ def session_tools(agent: HeldAgent, *, secret: str | None, call_ref: str) -> lis
         )
         for tool in agent.tools
         if tool["enabled"]
+        # An operator's switch, a key or a price taken away reaches the next call with no publish.
+        and (tool["name"] != LOOK_UP_PUBLIC or offered_to(UUID(agent.config.tenant_id)))
     ][:20]
 
 

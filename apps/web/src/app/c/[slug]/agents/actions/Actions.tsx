@@ -48,6 +48,7 @@ import { ActionForm } from "./ActionForm";
 import { ActionHeader, ActionRow } from "./ActionRow";
 import { BookingJob } from "./BookingJob";
 import { BookingSetup } from "./BookingSetup";
+import { PublicLookups } from "./PublicLookups";
 import { ReadyList } from "./ReadyList";
 import { namesOf, readyJobs, savedNote, shareLabel, sharedWith, type ReadyJob } from "./sharing";
 import { ToolDetail } from "./ToolDetail";
@@ -455,6 +456,7 @@ export function Actions({
               </PanelSections>
             </Section>
           ) : null}
+          <PublicLookups agentId={agentId} session={session} onWithheld={onWithheld} />
           <ReadyList
             jobs={ready}
             agentId={agentId}

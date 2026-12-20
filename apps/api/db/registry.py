@@ -1100,6 +1100,14 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "the equivalence with platform_settings that this registry did not honour until "
         "now. Holds a month key and NUMERIC totals: no prompt, no answer text, no PII."
     ),
+    "platform_public_lookups": (
+        "platform-scoped, admin realm only (D-1164). How many public facts every client's agents "
+        "looked up on calls in one IST month and what that cost us: `platform_ai_spend`'s shape "
+        "and reason, because the limit on it is one figure for all clients and no tenant session "
+        "can add up another's rows. Holds a month, two counts and a total: no question, no answer, "
+        "no tenant and no PII. NOT append-only: every figure is re-derivable from the "
+        "`public_lookup` rows of `usage_events`."
+    ),
     "platform_speaking_rate": (
         "platform-scoped, admin realm only. How many CHARACTERS the fleet's agents spoke "
         "per minute of call (D-557) — three totals a month, from every tenant's calls, "

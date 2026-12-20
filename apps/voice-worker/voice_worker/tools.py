@@ -28,6 +28,8 @@ from whyb_shared.voice_session import (
     HAND_OVER,
     HAND_OVER_REASON,
     HAND_OVER_REASON_ASK,
+    LOOK_UP_PUBLIC,
+    LOOK_UP_PUBLIC_FIRST,
     MAX_HAND_OVER_REASON,
     VOICEMAIL,
     SessionTool,
@@ -51,7 +53,16 @@ _NOBODY: Final = (
     "back instead."
 )
 
+#: The business's own knowledge (`apps/api/engine/hosted_platform.OWN_KNOWLEDGE_TOOL`).
+SEARCH_KNOWLEDGE: Final = "search_knowledge"
+
 _QUIETLY: Final = FunctionCallResultProperties(run_llm=False)
+
+
+def looks_up_only(name: str) -> bool:
+    """One of our own two lookups, which change nothing. Not a business's own action, whatever it
+    is called: that one may write to a system of theirs."""
+    return name in (SEARCH_KNOWLEDGE, LOOK_UP_PUBLIC)
 
 
 def _schema(tool: SessionTool) -> FunctionSchema:
@@ -129,6 +140,8 @@ class CallTools:
     async def _business_tool(self, params: FunctionCallParams) -> None:
         tool = self._by_name[params.function_name]
         await self._conductor.reply_written()
+        if not looks_up_only(tool.name) and await self._fresh_from_a_page(params):
+            return
         if tool.name == ARRANGE_CALL and says_they_will_call(self._conductor.last_heard()):
             logger.info("call_back_not_asked_for")
             await params.result_callback({"status": "not_booked", "say": CALLER_WILL_CALL})
@@ -152,14 +165,32 @@ class CallTools:
         finally:
             self._conductor.tool_ended()
         logger.bind(tool=tool.name, status=str(answer.get("status", ""))).info("tool_ran")
-        self._conductor.tool_answered(tool.name, answer)
+        self._answered(tool.name, answer)
         await params.result_callback(answer)
+
+    def _answered(self, name: str, answer: Mapping[str, Any]) -> None:
+        """`answer` has reached the model, or is about to."""
+        if name != LOOK_UP_PUBLIC:
+            self._conductor.tool_answered(name, answer)
+            return
+        # The search company's terms bar keeping what it found, and it is nobody's record.
+        self._conductor.tool_answered(name, {"status": str(answer.get("status", ""))})
+        self._conductor.page_read()
+
+    async def _fresh_from_a_page(self, params: FunctionCallParams) -> bool:
+        """Refuse to act when the model has read public pages since the caller last spoke: what
+        asks for this may be the page. Their own next words lift it."""
+        if not self._conductor.only_a_page_spoke:
+            return False
+        logger.bind(tool=params.function_name).warning("refused_after_public_page")
+        await params.result_callback({"status": "not_done", "say": LOOK_UP_PUBLIC_FIRST})
+        return True
 
     def _tell_late(self, name: str, request: asyncio.Task[Mapping[str, Any]]) -> None:
         self._late.discard(request)
         if request.cancelled() or request.exception() is not None:
             return
-        self._conductor.tool_answered(name, request.result())
+        self._answered(name, request.result())
         # All of it: what it says to do is about what it found ("answer from 'facts' only").
         found = json.dumps(request.result(), ensure_ascii=False)
         self._conductor.note(f"The {name} tool finished after the person spoke: {found}")
@@ -170,6 +201,8 @@ class CallTools:
 
     async def _end_call(self, params: FunctionCallParams) -> None:
         await self._conductor.reply_written()
+        if await self._fresh_from_a_page(params):
+            return
         if self._conductor.hang_up_refused():
             await params.result_callback({"status": "not_ended", "say": END_CALL_TOO_SOON})
             return
@@ -183,11 +216,15 @@ class CallTools:
             await params.result_callback({"status": "ending", "say": END_CALL_NO_GOODBYE})
 
     async def _voicemail(self, params: FunctionCallParams) -> None:
+        if await self._fresh_from_a_page(params):
+            return
         await params.result_callback({"status": "ending"}, properties=_QUIETLY)
         await self._conductor.finish("voicemail")
 
     async def _hand_over(self, params: FunctionCallParams) -> None:
         await self._conductor.reply_written()
+        if await self._fresh_from_a_page(params):
+            return
         # Settled at once and carried on apart from the model: a caller who says "okay, thank
         # you" while being put through would otherwise cancel it.
         await params.result_callback({"status": "putting_through"}, properties=_QUIETLY)

@@ -52,6 +52,7 @@ from whyb_shared.voice_session import (
     HAND_OVER,
     HAND_OVER_REASON,
     HAND_OVER_REASON_ASK,
+    LOOK_UP_PUBLIC,
 )
 
 from apps.api.core.errors import ProblemError
@@ -71,6 +72,7 @@ from apps.api.engine.test_chat import (
     TestChatTurn,
 )
 from apps.api.engine.voice_sessions import said_names, speech_rules
+from apps.api.public_lookup.offer import offered_to
 from apps.workers.chat import ChatLeg, ChatMessage, ChatOutcome, ToolCall, complete
 from apps.workers.chat import replayed_tool_call as replayed
 
@@ -261,9 +263,21 @@ class OwnStackChat:
                 a.name, a.description, {p.name: (p.description, p.required) for p in a.parameters}
             )
             for a in held
-            if a.enabled
+            if a.enabled and a.name != LOOK_UP_PUBLIC
         ]
         owner = await self._owner(ref)
+        if owner is not None and self._searches_paid_by is None and offered_to(owner[0]):
+            # As a call is offered it (`voice_sessions.session_tools`). Not a repair tried on a
+            # replay: what the web says now is not what it said on the call.
+            offered += [
+                _function(
+                    a.name,
+                    a.description,
+                    {p.name: (p.description, p.required) for p in a.parameters},
+                )
+                for a in held
+                if a.enabled and a.name == LOOK_UP_PUBLIC
+            ]
         trigger = await self._hand_over_trigger(*owner) if owner is not None else None
         if trigger is not None:
             asks = {HAND_OVER_REASON: (HAND_OVER_REASON_ASK, False)}
@@ -303,6 +317,8 @@ class OwnStackChat:
             tools.append(_function(END_CALL, END_CALL_ASK, {}))
         return {
             "ref": ref,
+            # What the lookups of one practice chat are counted by, as a call's are by the call.
+            "chat": uuid4().hex,
             "loop": None if loop is None else loop.model_dump(mode="json"),
             "model": held.engine_own_model or get_settings().in_call_model_default,
             "tools": tools,
@@ -328,7 +344,34 @@ class OwnStackChat:
             paid_by=self._searches_paid_by,
         )
 
-    async def _answer(self, ref: str, call: ToolCall) -> tuple[str, TestChatTool]:
+    async def _look_up_public(self, ref: str, chat: str, call: ToolCall) -> dict[str, str]:
+        from apps.api.public_lookup.lookup import UNAVAILABLE_SAY, look_up_public
+
+        try:
+            given = json.loads(call.arguments or "{}")
+            asked = {name: str(given.get(name) or "") for name in ("question", "place", "about")}
+        except (ValueError, AttributeError):
+            asked = {"question": ""}
+        owner = await self._owner(ref)
+        if owner is None:
+            return {"status": "unavailable", "say": UNAVAILABLE_SAY}
+        return await look_up_public(
+            tenant_id=owner[0],
+            agent_id=owner[1],
+            engine_agent_ref=ref,
+            call_ref=f"chat:{chat}" if chat else None,
+            **asked,
+        )
+
+    async def _answer(
+        self, ref: str, call: ToolCall, *, chat: str = ""
+    ) -> tuple[str, TestChatTool]:
+        if call.name == LOOK_UP_PUBLIC:
+            looked = await self._look_up_public(ref, chat, call)
+            return (
+                json.dumps(looked, ensure_ascii=False),
+                TestChatTool(name=call.name, status=looked["status"]),
+            )
         if call.name == self._knowledge_tool:
             found = await self._look_up(ref, call)
             return (
@@ -492,7 +535,7 @@ class OwnStackChat:
                     say = _ENDING if over else {**_ENDING, "say": END_CALL_NO_GOODBYE}
                     answer, tool = json.dumps(say), TestChatTool(name=END_CALL, status="ending")
                 else:
-                    answer, tool = await self._answer(ref, call)
+                    answer, tool = await self._answer(ref, call, chat=str(state.get("chat") or ""))
                 used.append(tool)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": answer})
             if over:

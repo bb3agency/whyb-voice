@@ -55,6 +55,8 @@ are comma-separated keys; aliases are comma-separated words that would identify 
 | Cashfree | DigiLocker verification of a client business owner's Aadhaar or PAN (D-692); configured, not enabled until its keys are set | identity-verification | no | Cashfree |
 | Supermemory | Knowledge store and search outside the call (configured, not selected) | knowledge-search | no | Supermemory |
 | Cohere | Text embeddings (contingency) | knowledge-search | no | Cohere |
+| Brave | Web search for a public fact a caller asks an agent for (D-1164); configured, not enabled until clients have been told | knowledge-search | no | Brave |
+| Open-Meteo | The weather for a place a caller asks about (D-1164); configured, not enabled until clients have been told | knowledge-search | no | Open-Meteo, OpenMeteo |
 | Meta | WhatsApp Business messages | messaging | yes | Meta |
 | AiSensy | WhatsApp Business Solution Provider, client-enabled | messaging | yes | AiSensy |
 | Interakt | WhatsApp Business Solution Provider, client-enabled | messaging | yes | Interakt |
@@ -253,6 +255,17 @@ category rows say the same facts without the names. Evidence classes follow hard
   been told (`gnani_disclosed`), because the DPA promises 30 days' notice.
   Accounts of ours, or ones that agreed, may be named to test it before that (`gnani_test_tenant_ids`). The public page does not
   mention it yet.
+
+### Brave and Open-Meteo (public facts on a call, D-1164)
+
+- Brave receives one question in plain English and a town or district, written by the agent. Open-Meteo
+  receives the place. Neither is sent the caller's name or number, the business's name, the transcript or any
+  audio: a question that holds personal data we can recognise is refused before it leaves.
+- Brave is in the U.S. and keeps queries up to 90 days; zero retention is for its Enterprise plan
+  (api-dashboard.search.brave.com/documentation/resources/privacy-notice, updated 3 Nov 2026, read 20 Dec 2026).
+  Open-Meteo's retention and location: NOT READ.
+- Status: configured, not enabled. The switch needs `public_lookup_disclosed`. The public page's
+  knowledge-search row does not describe this use yet; it must before the switch goes on.
 
 ### Microsoft — Azure OpenAI (language models)
 

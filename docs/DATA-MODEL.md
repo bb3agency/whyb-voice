@@ -1111,7 +1111,8 @@ teach_questions(id, tenant_id, question_key, inputs_hash NULL, draft_status NULL
 usage_events(id, tenant_id, call_id NULL, unit_type ENUM[telephony_s,stt_s,stt_min,
   tts_chars,tts_kchars,llm_tok_in,llm_tok_out,llm_ktok_in,llm_ktok_out,platform_min,
   number_rental,other,ai_assist_ktok_in,ai_assist_ktok_out,ai_stt_min,
-  forwarding_test_min,whatsapp_msg,ai_assist_10ktok_cached_in,llm_10ktok_cached_in], qty NUMERIC,
+  forwarding_test_min,whatsapp_msg,ai_assist_10ktok_cached_in,public_lookup,
+  llm_10ktok_cached_in], qty NUMERIC,
   unit_cost_paid NUMERIC, occurred_at, meta JSONB)  -- INSERT-only; no UPDATE/DELETE grants
 -- `ai_assist_10ktok_cached_in` (D-816, migration b4d2e9c71a58) — the share of an assist's
 --   input the provider served from its prompt cache, per TEN thousand tokens at the attested
@@ -2156,7 +2157,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `agents/models.py` | `agent_engine_retirements`, `agent_test_labels`, `agent_test_runs`, `agent_voice_moves`, `agent_voice_notes`, `call_mistakes`, `call_variant_assignments`, `company_training_materials`, `company_trainings`, `handoff_attempts`, `inbound_line_sources`, `live_apply_runs`, `platform_mistake_fixes`, `prompt_experiment_variants`, `prompt_experiments` |
 | `api_keys/models.py` | `api_keys` |
 | `authn/models.py` | `auth_identities` |
-| `billing/models.py` | `monthly_fee_charges`, `monthly_fee_payments`, `platform_ai_spend`, `platform_ai_usage`, `platform_list_rate_cancellations`, `platform_list_rates`, `platform_speaking_rate`, `platform_tts_volume` |
+| `billing/models.py` | `monthly_fee_charges`, `monthly_fee_payments`, `platform_ai_spend`, `platform_ai_usage`, `platform_list_rate_cancellations`, `platform_list_rates`, `platform_public_lookups`, `platform_speaking_rate`, `platform_tts_volume` |
 | `billing/payment_models.py` | `auto_recharge_charges`, `auto_recharge_settings`, `payment_disputes`, `razorpay_object_routes` |
 | `campaigns/models.py` | `campaign_materials`, `campaign_sources`, `script_versions`, `weekly_summaries` |
 | `compliance/carrier_complaint_models.py` | `carrier_complaints` |

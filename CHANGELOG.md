@@ -80,6 +80,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   look-up can be one for every agent, new ones too; a WhatsApp or a payment link is always switched on
   agent by agent. If an account stops working, every agent it stops is named and one reconnect mends all.
   The action's own row then says Reconnect, or Connect where there is no account, and starts it.
+- **An agent can check live information for a caller**: the weather, a festival date, a market rate (D-1164).
+  One switch on the agent's Actions tab, at no charge to the client, off until we switch it on for everyone.
+  It never answers about the business from the web, and says so when it cannot check.
 - **A WhatsApp on a call needs no template names**: connect WhatsApp, pick the message, see how it will
   look, and say what goes in each blank. A new WhatsApp action could not be saved before without
   renaming it; now it can.

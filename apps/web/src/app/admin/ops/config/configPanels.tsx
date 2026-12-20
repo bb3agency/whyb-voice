@@ -8,6 +8,7 @@ import { FxRatePanel } from "@/app/admin/ops/FxRatePanel";
 import { InCallDataUsePanel } from "@/app/admin/ops/InCallDataUsePanel";
 import { ModelPricingPanel } from "@/app/admin/ops/ModelPricingPanel";
 import { NumberPricePanel } from "@/app/admin/ops/NumberPricePanel";
+import { PublicLookupsPanel } from "@/app/admin/ops/PublicLookupsPanel";
 import { RateCardPanel } from "@/app/admin/ops/RateCardPanel";
 import { TtsPlanFeePanel } from "@/app/admin/ops/TtsPlanFeePanel";
 import { WithheldPanel } from "@/app/admin/withheld";
@@ -43,6 +44,8 @@ const PANELS: Record<string, (access: Access, config: ConfigList) => ReactNode> 
   // Our own model is switched on only once caller speech is attested for its provider.
   in_call_data_use: (access) => <InCallDataUsePanel access={access} />,
   dashboard_data_use: (access) => <DashboardDataUsePanel access={access} />,
+  // Use and cost of agents looking public facts up, above the settings that limit them (D-1164).
+  public_lookups: (access) => <PublicLookupsPanel access={access} />,
   server_only_keys: (_access, config) => <EnvOnlyKeys keys={config.bootstrap} />,
 };
 

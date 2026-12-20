@@ -376,6 +376,16 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read per search (`worker/in_call_knowledge`).
     "in_call_knowledge_passages": AppliesRule(LIVE),
     "in_call_knowledge_chars": AppliesRule(LIVE),
+    # Read as each call opens, and at each lookup (`public_lookup`).
+    "public_lookup_enabled": AppliesRule(LIVE),
+    "public_lookup_disclosed": AppliesRule(LIVE),
+    "public_lookup_test_tenant_ids": AppliesRule(LIVE),
+    "public_lookup_web_inr": AppliesRule(LIVE),
+    "public_lookup_weather_inr_per_month": AppliesRule(LIVE),
+    "public_lookup_per_call": AppliesRule(LIVE),
+    "public_lookup_client_month_max": AppliesRule(LIVE),
+    "public_lookup_time_allowed_ms": AppliesRule(LIVE),
+    "public_lookup_month_cap_inr": AppliesRule(LIVE),
     # Stamped on every agent of our own loop at publish.
     "own_loop_turn_detection": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent on our own call loop onto it{_NOW}"
@@ -980,6 +990,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "cartesia_api_key": AppliesRule(LIVE),
     "sarvam_voice_api_key": AppliesRule(LIVE),
     "gnani_api_key": AppliesRule(LIVE),
+    "brave_search_api_key": AppliesRule(LIVE),
+    "open_meteo_api_key": AppliesRule(LIVE),
     "plivo_speech_auth_token": AppliesRule(LIVE),
     # `sentry_sdk.init` runs once at boot (from `init_observability`) with this DSN;
     # nothing reconfigures it afterwards.

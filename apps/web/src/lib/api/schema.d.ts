@@ -5081,6 +5081,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents/{agent_id}/public-lookups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether this agent looks public facts up on a call */
+        get: operations["read_public_lookups_v1_agents__agent_id__public_lookups_get"];
+        /** Let this agent look public facts up, or stop it */
+        put: operations["set_public_lookups_v1_agents__agent_id__public_lookups_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agents/{agent_id}/readiness": {
         parameters: {
             query?: never;
@@ -16324,6 +16342,23 @@ export interface paths {
          * @description WHYB Voice's own half of SEC-COMP §3's first bullet. While this is not `active`, NO tenant can launch an outbound campaign, however complete their own Principal Entity registration is. Inbound answering is unaffected.
          */
         post: operations["set_tm_registration_route_v1_ops_platform_tm_registration_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/public-lookups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public facts looked up on calls: what is ready, and this month's use and cost */
+        get: operations["read_public_lookups_state_v1_ops_public_lookups_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -38560,6 +38595,57 @@ export interface components {
              */
             updated_at: string;
         };
+        /** PublicLookupsIn */
+        PublicLookupsIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** PublicLookupsOut */
+        PublicLookupsOut: {
+            /** Available */
+            available: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Per Call */
+            per_call: number;
+            /** Per Month */
+            per_month: number;
+            /** Used This Month */
+            used_this_month: number;
+            /** Weather */
+            weather: boolean;
+            /** Web */
+            web: boolean;
+        };
+        /** PublicLookupsStateOut */
+        PublicLookupsStateOut: {
+            /** Cap Reached */
+            cap_reached: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Engine Offers It */
+            engine_offers_it: boolean;
+            /** Missing */
+            missing: string[];
+            /** Month */
+            month: string;
+            /** Month Cap Inr */
+            month_cap_inr: string;
+            /** Test Accounts */
+            test_accounts: number;
+            /** Weather Lookups */
+            weather_lookups: number;
+            /** Weather Plan Inr */
+            weather_plan_inr: string | null;
+            /** Weather Ready */
+            weather_ready: boolean;
+            /** Web Cost Inr */
+            web_cost_inr: string;
+            /** Web Lookups */
+            web_lookups: number;
+            /** Web Ready */
+            web_ready: boolean;
+        };
         /** PublicMeOut */
         PublicMeOut: {
             account: components["schemas"]["PublicAccountOut"];
@@ -57960,6 +58046,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentLifecycleOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_public_lookups_v1_agents__agent_id__public_lookups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicLookupsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_public_lookups_v1_agents__agent_id__public_lookups_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicLookupsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicLookupsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -78907,6 +79059,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TmRegistrationOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_public_lookups_state_v1_ops_public_lookups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicLookupsStateOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

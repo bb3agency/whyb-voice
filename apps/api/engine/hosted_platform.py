@@ -62,6 +62,11 @@ NO_HOSTED_LIMITS: Final = HostedAgentLimits(call_opening_required=False)
 #: One name on every engine, so a prompt, a practice test and a call record say one thing.
 OWN_KNOWLEDGE_TOOL: Final = "search_knowledge"
 
+#: Engines whose agents may look public facts up (D-1164). Only our own loop can keep an agent that
+#: has just read a web page from acting on it (`voice_worker/tools.py`); a hosted platform runs the
+#: next tool by itself.
+PUBLIC_LOOKUP_ENGINES: Final = frozenset({"pipecat"})
+
 #: Bolna and our own call loop: the opening line spoken exactly as we send it, and knowledge
 #: answered by us.
 OWN_KEYS_LIMITS: Final = HostedAgentLimits(
@@ -235,6 +240,7 @@ __all__ = [
     "NO_HOSTED_LIMITS",
     "OWN_KEYS_LIMITS",
     "OWN_KNOWLEDGE_TOOL",
+    "PUBLIC_LOOKUP_ENGINES",
     "CallSetting",
     "HostedAgentLimits",
     "bolna_lookup_values",

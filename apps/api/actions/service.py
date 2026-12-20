@@ -53,6 +53,7 @@ _NAME_RE = re.compile(r"^[a-z][a-z0-9_]{2,39}$")
 RESERVED_ACTION_NAMES: frozenset[str] = frozenset(
     {
         "search_knowledge",
+        "look_up_public",
         "capture_lead",
         "escalate_to_human",
         "schedule_callback",

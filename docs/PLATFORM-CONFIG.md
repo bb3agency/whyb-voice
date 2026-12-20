@@ -366,7 +366,13 @@ counts for a dollar; all live, each confirmed by an operator with its source as 
 figure is shown as stated and never alarmed on or compared (D-1138).
 `in_call_knowledge_passages` (4, 1 to 10) and `in_call_knowledge_chars` (2,400, 500 to 8,000) bound
 what one search of a business's knowledge gives an agent during a call, on every engine that
-searches through us. `bolna_backup_stt_model` (`gemini-3.5-transcribe-live`) and
+searches through us. D-1164, agents looking public facts up on a call, all live: the keys
+`brave_search_api_key` and `open_meteo_api_key`; what each costs us, `public_lookup_web_inr` and
+`public_lookup_weather_inr_per_month` (unset, the source is not asked); `public_lookup_enabled`, refused
+until a source is ready and `public_lookup_disclosed` is on; `public_lookup_test_tenant_ids`, the accounts
+that may use it before; and the limits `public_lookup_per_call` (2, 1 to 10),
+`public_lookup_client_month_max` (300), `public_lookup_time_allowed_ms` (1,500, 500 to 5,000) and
+`public_lookup_month_cap_inr` (1,000). `runbooks/live-facts.md` is the order to do them in. `bolna_backup_stt_model` (`gemini-3.5-transcribe-live`) and
 `bolna_backup_llm_model` (`sarvam-105b-conversations`) are the models that take over on Bolna when
 the one that hears or answers fails; saving one republishes every live agent on Bolna.
 D-987 (13 Nov 2026) adds, all live, read per healer tick or scored window:

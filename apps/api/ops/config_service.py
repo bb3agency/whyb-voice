@@ -770,6 +770,10 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
         assert_default_name_usable(stored)
         stored = stored.strip()
     await _refuse_clear_company(session, key, stored)
+    if key in ("public_lookup_enabled", "public_lookup_test_tenant_ids"):
+        from apps.api.public_lookup.offer import assert_may_be_offered
+
+        assert_may_be_offered(stored, everyone=key == "public_lookup_enabled")
     if key == "plivo_speech_auth_id" and isinstance(stored, str):
         # It goes into an address and a login as it is stored.
         stored = stored.strip()

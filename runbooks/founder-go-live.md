@@ -25,6 +25,7 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
 - [ ] **6e. Hear Koyal (Pavan) on your own phone.** In Plivo, Account, Subaccounts: make one called `whyb-speech`, with no
       number in it. Then the Koyal card of the Voices page, in order (`voice-worker.md`, "Koyal voices").
 - [ ] **6d. Then, if you want it for everyone**: email clients 30 days before, with the wording waiting for you to approve.
+- [ ] **6f. Live information on calls**, if you want agents to check the weather and the web: `live-facts.md`, in order.
 - [ ] **7. Prices**, as Plivo's Pricing tab showed on 19 Dec 2026: line minute `carrier` ₹0.376; number rent
       `carrier_number_month` ₹200. Then the Clear minute, from Sarvam's own price page. Leave **Currency of Plivo's
       price list** unset until the price screen's figures are compared with Plivo's console: the same means
