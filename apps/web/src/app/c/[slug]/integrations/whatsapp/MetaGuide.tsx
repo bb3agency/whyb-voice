@@ -5,9 +5,10 @@
  * it. The owner reads it before pressing Connect, or turns its pages while the window is open.
  *
  * Drawn after Meta's own pictures of Embedded Signup v4 (developers.facebook.com/documentation/
- * business-messaging/whatsapp/embedded-signup/default-flow, updated 4 Dec 2026) and, for the last
- * page, the Billing & payments page of a real account (20 Dec 2026). Meta changes these screens:
- * redraw a page when its wording moves.
+ * business-messaging/whatsapp/embedded-signup/default-flow, updated 4 Dec 2026). Start, Add your
+ * number and Choose your business were corrected against the real window, and the last page is the
+ * Billing & payments page of a real account (both 20 Dec 2026). Meta changes these screens: redraw
+ * a page when its wording moves.
  *
  * It must not be taken for the real window: nothing in a drawing can be pressed, each is
  * captioned as an example, it carries no Meta or Facebook logo, and the Facebook sign-in page is
@@ -86,7 +87,8 @@ function Screen({
   at,
   press,
   mark,
-  back = true,
+  other = "Back",
+  terms,
   scrolls = false,
   children,
 }: {
@@ -96,7 +98,10 @@ function Screen({
   at?: 0 | 1 | 2;
   press: string;
   mark: number;
-  back?: boolean;
+  /** The button beside it. Meta's last screen has none. */
+  other?: string | null;
+  /** What pressing on agrees to, where Meta says so on the screen. */
+  terms?: { text: string; mark: number };
   /** Longer than Meta's window: cut off above the buttons, as Meta's own is until scrolled. */
   scrolls?: boolean;
   children?: ReactNode;
@@ -127,8 +132,14 @@ function Screen({
             {sub && <p className="text-ink-muted">{sub}</p>}
           </div>
           {scrolls ? <div className="min-h-0 flex-1 overflow-hidden">{children}</div> : children}
-          <div className={`mt-auto flex items-center justify-end gap-1.5 ${scrolls ? "-mx-3 border-t border-line px-3 pt-3" : "pt-1"}`}>
-            {back && <span className="rounded-md border border-line px-2.5 py-1 font-semibold">Back</span>}
+          {terms && (
+            <div className="mt-auto flex items-center gap-1.5 border-t border-line pt-2">
+              <p className="min-w-0 flex-1 text-ink-muted">{terms.text}</p>
+              <Mark n={terms.mark} />
+            </div>
+          )}
+          <div className={`${terms ? "" : "mt-auto"} flex items-center justify-end gap-1.5 ${scrolls ? "-mx-3 border-t border-line px-3 pt-3" : "pt-1"}`}>
+            {other && <span className="rounded-md border border-line px-2.5 py-1 font-semibold">{other}</span>}
             <span className="rounded-md bg-info px-2.5 py-1 font-semibold text-surface">{press}</span>
             <Mark n={mark} />
           </div>
@@ -142,23 +153,41 @@ const PAGES: Page[] = [
   {
     id: "allow",
     title: "Start",
-    todo: ["Press Continue."],
+    todo: ["Read Meta's terms.", "Press Continue to agree."],
     draw: () => (
-      <Screen title="Seamlessly connect your account to WHYB Voice" press="Continue" mark={1} back={false}>
+      <Screen
+        title="Seamlessly connect your account to WHYB Voice"
+        sub="This onboarding process will walk you through registering and connecting your business account to your partner."
+        press="Continue"
+        mark={2}
+        other="Cancel"
+        terms={{
+          text: "By continuing, you agree to the WhatsApp Business Platform Cloud API Terms and the Meta Terms for WhatsApp Business Platform.",
+          mark: 1,
+        }}
+      >
         <p className="font-semibold">You&rsquo;ll be able to:</p>
-        <Row icon={<MessagesSquare />} title="Communicate with customers" sub="Send and receive messages" />
+        <Row icon={<MessagesSquare />} title="Communicate with customers at scale" sub="Send and receive messages" />
       </Screen>
     ),
   },
   {
     id: "number",
     title: "Add your number",
-    todo: ["Choose India, then type your number.", "Choose Text message.", "Press Next."],
+    todo: ["Leave this list as it is.", "Choose IN +91, then type your number.", "Choose Text message.", "Press Next."],
     note: "The number must not be on WhatsApp yet.",
     draw: () => (
-      <Screen title="Add your WhatsApp phone number" at={0} press="Next" mark={3}>
-        <div className="space-y-1">
-          <p className="font-semibold">Phone number</p>
+      <Screen
+        title="Add your WhatsApp phone number"
+        sub="Choose how you want to be identified when sending messages."
+        at={0}
+        press="Next"
+        mark={4}
+      >
+        <div className="space-y-1.5">
+          <Field label="Phone number" list mark={1}>
+            You don&rsquo;t have any existing phone numbers. Create a new one.
+          </Field>
           <div className="flex items-center gap-1.5">
             <div className="flex h-7 min-w-0 flex-1 items-center rounded-md border border-line">
               <span className="flex items-center gap-1 border-r border-line px-2">
@@ -166,14 +195,14 @@ const PAGES: Page[] = [
               </span>
               <span className="truncate px-2 tabular-nums">98765 43210</span>
             </div>
-            <Mark n={1} />
+            <Mark n={2} />
           </div>
         </div>
         <div className="space-y-1.5">
-          <p className="font-semibold">How to verify your number</p>
+          <p className="font-semibold">Choose how you would like to verify your number</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Radio on>Text message</Radio>
-            <Mark n={2} />
+            <Mark n={3} />
             <Radio>Phone call</Radio>
           </div>
         </div>
@@ -214,12 +243,22 @@ const PAGES: Page[] = [
   {
     id: "business",
     title: "Choose your business",
-    todo: ["New to Meta? Leave both lists on Create.", "Press Next."],
+    todo: ["New to Meta? Leave both lists on Create.", "Read Meta's terms.", "Press Next."],
     note: "Already have a business on Meta? Pick it here.",
     draw: () => (
-      <Screen title="Select the business assets to share with WHYB Voice" at={1} press="Next" mark={2}>
+      <Screen
+        title="Select the business assets to share with WHYB Voice"
+        sub="You can use existing assets or create new ones."
+        at={1}
+        press="Next"
+        mark={3}
+        terms={{
+          text: "By creating a new WhatsApp account and Business portfolio, you agree to the Meta Terms for WhatsApp Business Platform, the Meta Commercial Terms, and the Meta Terms of Service.",
+          mark: 2,
+        }}
+      >
         <Field label="Business portfolio" list mark={1}>
-          Create a Business portfolio
+          Create a business portfolio
         </Field>
         <Field label="WhatsApp account" list mark={1}>
           Create a WhatsApp account
@@ -281,7 +320,7 @@ const PAGES: Page[] = [
         title="Your account is connected to WHYB Voice"
         press="Continue to feature setup"
         mark={1}
-        back={false}
+        other={null}
       >
         <p className="font-semibold">Assets successfully created</p>
         <Row icon={<Briefcase />} title={name || "Your business name"} sub="Business" />
@@ -346,7 +385,7 @@ export function MetaGuide({ business }: { business: GuideBusiness }) {
           <figure>
             <div
               aria-hidden
-              className="flex h-[22rem] select-none flex-col overflow-hidden rounded-card border border-line bg-surface text-[12px] leading-snug text-ink"
+              className="flex h-[24rem] select-none flex-col overflow-hidden rounded-card border border-line bg-surface text-[12px] leading-snug text-ink"
             >
               {page.draw(business)}
             </div>

@@ -39,12 +39,12 @@ live only in our console.
 | Embedded Signup configuration | ID `3363034750548253`, from Meta's "WhatsApp Embedded Signup Configuration With 60 Expiration Token" template, the one Meta's v4 implementation page names. The exchanged token's lifetime is UNKNOWN from Meta's docs: Facebook Login for Business says business integration system user tokens "Defaults to never expire", and no page explains the template's "60" (both read 18 Dec 2026). The code does not guess: at every connect it asks Meta (`debug_token`) and stores the expiry Meta states; the owner is asked to reconnect `whatsapp_reconnect_warning_days` before it, and any refusal of the token (error 190, HTTP 401, our app removed) asks for a Reconnect at once. Gate W-4 records what Meta stated for the first connection |
 | Business verification (gate W-1) | Submitted 18 Dec 2026 as a registered sole proprietorship, India: UDYAM-AP-04-0159986, WHYB VOICE (trade name WHYB Voice), the address, phone and email exactly as on the Udyam certificate, https://whybvoice.com, Udyam certificate uploaded. **Verified**, seen 20 Dec 2026; the WhatsApp account is Approved too |
 | WHYB Voice's own WhatsApp number (gate H-1) | +91 7901506751, phone number ID `1506989345833166`, WhatsApp account `2769232016923494`, added 19 Dec 2026, Pending (seen 20 Dec 2026). +91 8331003628 could not be used: it is held by a portfolio nobody can open |
-| Developer account | 20 Dec 2026: Meta shows "Account confirmation needed: we've noticed unusual activity on this developer account" on every developers.facebook.com app page, and the sign-up window answers "Facebook Login is currently unavailable for this app". Only the founder can confirm it. Open the sign-up window again afterwards: while it says this, no client can connect |
+| Developer account | Open since 20 Dec 2026, and the sign-up window opens. Earlier that day every developers.facebook.com app page said "Account confirmation needed" and the window answered "Facebook Login is currently unavailable for this app". If either returns, only the founder can press Confirm Account, and no client can connect until then. The app is still Unpublished, so a client's own login is not proven to work |
 
 Still to do:
 
 1. Founder: drag `whyb-logo/whyb-app-icon-square.png` (1024 x 1024) into App settings > Basic > App icon.
-2. Founder: confirm the developer account (the row above), then register the number.
+2. Founder: register the number.
 3. Founder: in the admin console, the values of step 7 below (app ID and configuration ID above;
    app secret and verify token typed by the founder).
 4. Then: webhook (step 6), templates (OPERATIONS H-1, F-8; `docs/rebrand/MANUAL-TASKS.md` B9),
