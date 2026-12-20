@@ -474,8 +474,11 @@ async def set_levels(
     openapi_extra=permission_meta("ops:manage"),
     summary="Look at one service again now; calls start again if it answers",
 )
-async def check_now(key: ServiceKey, _: Operator) -> OutsideServiceOut:
+async def check_now(key: ServiceKey, request: Request, operator: Operator) -> OutsideServiceOut:
     service = _known(key)
+    # What it answers may stop every client's calls, or start them again.
+    async with untenanted_session() as session:
+        await _audit(request, session, operator, "platform.balance_checked", key, {})
     if can_ask(key) and service.set_up(get_settings(), typed=False):
         await ask_now(key)
     elif key == "plivo":

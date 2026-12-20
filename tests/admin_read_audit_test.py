@@ -436,6 +436,10 @@ _NOT_AN_AUDITED_MUTATION: dict[str, str] = {
         "operator); it changes no client's or platform state, and the answer it cut short "
         "was never acted on"
     ),
+    "POST /v1/ops/warnings/test": (
+        "sends the operator's OWN address and number a test of their warnings, at most once a "
+        "minute: it saves no setting and reaches nobody else"
+    ),
     "POST /v1/ops/speaking/{language}/hear": (
         "plays one of the platform's own lines (D-1137): it saves no setting and reaches no "
         "agent, client or call, and the characters spoken are in the log"
