@@ -1333,6 +1333,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Only for agents that remember callers. Each is the call's short summary, read on "
         "every turn.",
     ),
+    "caller_rang_recently_hours": _m(
+        "voice-engine",
+        "own-keys",
+        "Tell the agent we rang them",
+        "For this long after we ring somebody, an agent they ring back knows that we did.",
+        _OWN_KEYS,
+        details="It knows when, whether they took the call and what it was about, and says so only "
+        "when they bring it up. What was said on a call still needs caller memory.",
+    ),
     "in_call_knowledge_passages": _m(
         "voice-engine",
         "own-keys",
@@ -3382,6 +3391,9 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "speech_heal_worse_per_100_calls": ControlHint(unit="per 100 calls", help="0 to 1,000."),
     "speech_heal_block_max_chars": ControlHint(unit="characters", help="200 to 1,500."),
     "caller_memory_calls_recalled": ControlHint(unit="calls", help="1 to 10."),
+    "caller_rang_recently_hours": ControlHint(
+        kind="duration", unit="hours", help="1 to 720 (30 days)."
+    ),
     "speech_heal_calls_read": ControlHint(unit="calls", help="2 to 100."),
     "speech_heal_max_tries": ControlHint(unit="repairs", help="1 to 10."),
     "speech_heal_replay_moments": ControlHint(unit="moments", help="1 to 10."),

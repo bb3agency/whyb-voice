@@ -41,6 +41,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any, Final, Literal, Protocol
 
 from whyb_shared.call_words import Live, words
+from whyb_shared.ends_call import asks_another_call, asks_to_end_call
 from whyb_shared.extraction import (
     MAX_CALL_MOMENTS,
     MOMENT_KINDS,
@@ -456,6 +457,8 @@ def model_moments(
             # What the caller said or felt, pinned on the agent's line, is the agent's own
             # offer or question read as the caller's answer.
             continue
+        if candidate.kind == "callback_agreed" and only_ends_the_call(turn.speaker, turn.text):
+            continue
         if candidate.kind == "field_captured" and candidate.field:
             label = _field_label(candidate.field, field_labels)
             redacted = label
@@ -480,6 +483,12 @@ def model_moments(
     caller_turns = {t.idx for t in line_turns if t.speaker == "caller"}
     backed: list[dict[str, Any]] = field_backed(out, captured=captured, caller_turns=caller_turns)
     return backed
+
+
+def only_ends_the_call(speaker: str, said: str) -> bool:
+    """A caller line that asks for this call to be ended and for no other: no call back was asked
+    for on it, whatever the model read ("cut the call", 20 Dec 2026)."""
+    return speaker == "caller" and asks_to_end_call(said) and not asks_another_call(said)
 
 
 def _unique_turns(turns: Iterable[Turn]) -> list[Turn]:
@@ -563,6 +572,9 @@ def field_backed(
     a caller line whose words were not the details' (27 Nov 2026), and "Language captured" on
     "Hello." (28 Nov 2026). Either missing skips this check.
 
+    A call back marked on a caller line that only asks for the call to be ended goes the same way
+    (`only_ends_the_call`), and needs both `caller_turns` and `turn_texts`.
+
     Applied where markers are written AND where they are read, so rows stored before this
     rule stop showing without a backfill. Anything that is not a list is returned as it is,
     for `_moments_out` to judge.
@@ -571,6 +583,16 @@ def field_backed(
         return stored
     kept: list[Any] = []
     for item in stored:
+        if (
+            isinstance(item, dict)
+            and item.get("kind") == "callback_agreed"
+            and isinstance(at := item.get("turn_idx"), int)
+            and turn_texts is not None
+            and caller_turns is not None
+            and at in caller_turns
+            and only_ends_the_call("caller", turn_texts.get(at, ""))
+        ):
+            continue
         if isinstance(item, dict) and item.get("kind") == "field_captured":
             if item.get("field") not in captured:
                 continue

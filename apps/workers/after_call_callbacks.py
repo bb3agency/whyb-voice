@@ -61,8 +61,14 @@ from whyb_shared.calling_window import (
     SlotRefusal,
     resolve_slot,
 )
+from whyb_shared.ends_call import asks_another_call, asks_to_end_call
 from whyb_shared.events import TranscriptTurn
-from whyb_shared.extraction import ExtractionOutput
+from whyb_shared.extraction import (
+    ExtractionOutput,
+    NextStepBy,
+    said_no,
+    speaks_of_another_call,
+)
 from whyb_shared.spoken_moves import offers_call_back
 from whyb_shared.turn_checks import (
     asks_our_call,
@@ -74,6 +80,7 @@ from whyb_shared.turn_checks import (
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.scheduling import first_dial_not_before
+from apps.api.compliance.optout import detect_opt_out
 from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -232,17 +239,48 @@ def caller_will_call(turns: Sequence[TranscriptTurn]) -> bool:
 def as_the_caller_said(
     extraction: ExtractionOutput, turns: Sequence[TranscriptTurn]
 ) -> ExtractionOutput:
-    """The reading without a call back nobody asked for: what is left is the caller's to do."""
-    if not extraction.callback_requested or not caller_will_call(turns):
-        return extraction
+    """The reading without a call back nobody asked for: what is left is the caller's to do, or
+    nobody's."""
+    if not extraction.callback_requested:
+        # "Call them back" beside a no, with no call back asked for, is nobody's to do.
+        ringing = said_no(extraction.refusal_reason) and speaks_of_another_call(
+            extraction.next_step
+        )
+        return _without_call_back(extraction, step="", owner="nobody") if ringing else extraction
+    if caller_will_call(turns):
+        return _without_call_back(extraction, step=CALLER_WILL_CALL_STEP, owner="caller")
+    if refused_another_call(extraction, turns):
+        return _without_call_back(extraction, step="", owner="nobody")
+    return extraction
+
+
+def _without_call_back(
+    extraction: ExtractionOutput, *, step: str, owner: NextStepBy
+) -> ExtractionOutput:
     return extraction.model_copy(
         update={
             "callback_requested": False,
             "requested_callback_date": None,
             "requested_callback_time": None,
-            "next_step": CALLER_WILL_CALL_STEP,
-            "next_step_by": "caller",
+            "next_step": step,
+            "next_step_by": owner,
         }
+    )
+
+
+def refused_another_call(extraction: ExtractionOutput, turns: Sequence[TranscriptTurn]) -> bool:
+    """The reading says a call back was asked for, and the caller said no, or asked for the call to
+    be ended, and never asked to be rung (D-1172). "Not now, call me tomorrow" asked, and so did
+    anybody the reading took a day or a time from. Putting it off (`busy_now`) is no refusal."""
+    said = [turn for turn in turns if turn.speaker == "caller" and turn.text.strip()]
+    if extraction.requested_callback_date or extraction.requested_callback_time:
+        return False
+    if any(asks_another_call(turn.text) and detect_opt_out([turn]) is None for turn in said):
+        return False
+    if said_no(extraction.refusal_reason):
+        return True
+    return extraction.refusal_reason != "busy_now" and any(
+        asks_to_end_call(turn.text) for turn in said
     )
 
 

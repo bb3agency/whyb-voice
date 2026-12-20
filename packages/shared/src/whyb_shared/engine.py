@@ -3674,9 +3674,7 @@ def call_instructions(cfg: AgentConfig) -> str:
 #: among the details to collect cannot bring the question back. "For call backs too" (D-910):
 #: asked for a person, an agent offering the call back asked "your name and phone number?",
 #: reading the call back as a reason to collect one.
-CALL_NUMBER_RULE: Final = (
-    "- You have their number, for call backs too: ask only whether this one suits."
-)
+CALL_NUMBER_RULE: Final = "- You have their number, for call backs too: ask only if it suits."
 
 #: All three Sri Estates calls of 25 Oct 2026 ended with the name "Not mentioned" (D-888).
 #: Reads `NAME_LINE`, so a caller we know is never asked, and comes after the client script so
@@ -3884,7 +3882,13 @@ EARLIER_CALLS_LINE: Final = f"Earlier calls, newest first: {{{{{EARLIER_CALLS_VA
 #: When this caller is already promised a call back (`crm/caller_lookup.booked_call_back`), so a
 #: person ringing before it is not booked a second one as if they were new.
 CALL_BACK_VARIABLE: Final = "booked_call_back"
-CALL_BACK_LINE: Final = f"Call back already booked: {{{{{CALL_BACK_VARIABLE}}}}}"
+CALL_BACK_LINE: Final = f"Call back booked: {{{{{CALL_BACK_VARIABLE}}}}}"
+
+#: When this business last rang the caller, whether they took it and what it was about
+#: (`crm/caller_lookup`, D-1172), so "you rang me" is answered with yes and why. On the founder's
+#: call of 20 Dec 2026 the agent did not know, and said nothing to it.
+WE_RANG_VARIABLE: Final = "rang"
+WE_RANG_LINE: Final = f"We rang: {{{{{WE_RANG_VARIABLE}}}}}"
 
 #: What a placed call actually opened with (D-1026). One engine agent serves every dial of a
 #: campaign or line, and its START OF THE CALL quotes one greeting, while a dial may open with
@@ -3919,6 +3923,7 @@ PLATFORM_CALL_VARIABLES: Final = frozenset(
         SAID_FIRST_MORE_VARIABLE,
         EARLIER_CALLS_VARIABLE,
         CALL_BACK_VARIABLE,
+        WE_RANG_VARIABLE,
     }
 )
 
@@ -4030,7 +4035,7 @@ def _this_call_section(cfg: AgentConfig) -> str:
         NAME_LINE,
         *([PHONE_LINE, DETAILS_LINE, REASON_LINE, SAID_FIRST_LINE] if places_calls(cfg) else []),
         *([CALLER_HIDDEN_LINE] if cfg.forwarded_line else []),
-        *([CALL_BACK_LINE] if cfg.direction != "outbound" else []),
+        *([CALL_BACK_LINE, WE_RANG_LINE] if cfg.direction != "outbound" else []),
         *([EARLIER_CALLS_LINE] if _recalls_our_calls(cfg) else []),
     ]
     return "\n".join([THIS_CALL_HEADER, *lines])
@@ -7179,6 +7184,8 @@ __all__ = [
     "UNCONFIRMED_ENGINE_CALL_PREFIX",
     "VOICE_STYLE_GUIDANCE",
     "WEBHOOK_AUTH_BY_ENGINE",
+    "WE_RANG_LINE",
+    "WE_RANG_VARIABLE",
     "ActionParamType",
     "ActionToolParam",
     "ActionToolSpec",

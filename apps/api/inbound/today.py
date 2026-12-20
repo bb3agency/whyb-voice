@@ -15,7 +15,7 @@ WHO IS STILL OWED A CALL (`waiting`, and the list behind it). One row per person
 caller's number, or the call-back number a hidden-caller forward gave, D-746) whose latest
 call to the line in the last `OWED_WINDOW_DAYS` was missed, a hang-up (`hung_up_early`) or
 a request, unless a later call with that number, either way, connected to a conversation,
-or the call was marked handled.
+or the call was marked handled. Somebody who said no is owed nothing, however short the call.
 
 WHAT "MISSED" CANNOT SEE. Whether the engine reports a caller who rang off before the agent
 answered as a call at all is not documented, so such a caller may be absent; the screen says
@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
 
 from apps.api.crm.lens import CALL_AT, CALL_STATUS_GROUPS, day_start
+from apps.api.crm.outcomes import said_no_sql
 
 #: The `calls.status` values of a call that never connected: the call log's "missed".
 NOT_REACHED: Final = CALL_STATUS_GROUPS["missed"]
@@ -78,7 +79,7 @@ def _owed_sql(*, one_line: bool) -> str:
 WITH line_calls AS (
     SELECT c.id, c.inbound_line_id, {CALL_AT} AS called_at, c.status, c.outcome_tag,
            c.follow_up_state, {_PERSON} AS phone, l.name AS lead_name,
-           c.callback_requested
+           c.callback_requested, {said_no_sql("c")} AS said_no
     FROM calls c LEFT JOIN leads l ON l.id = c.lead_id
     WHERE {line} AND {_REAL_INBOUND} AND {CALL_AT} >= :since
       AND c.status NOT IN ('queued', 'ringing', 'in_progress')
@@ -93,10 +94,12 @@ SELECT o.id, o.called_at, o.status, o.outcome_tag, o.phone, o.lead_name, o.tries
 FROM latest o
 WHERE o.follow_up_state IS DISTINCT FROM 'resolved'
   AND (o.status = ANY(:not_reached) OR o.outcome_tag = ANY(:owed_outcomes))
+  AND NOT (o.outcome_tag = '{HUNG_UP}' AND o.said_no)
   AND NOT EXISTS (
       SELECT 1 FROM calls k
       WHERE k.created_at >= :since AND COALESCE(k.started_at, k.created_at) > o.called_at
-        AND k.status = 'completed' AND k.outcome_tag IS DISTINCT FROM '{HUNG_UP}'
+        AND k.status = 'completed'
+        AND (k.outcome_tag IS DISTINCT FROM '{HUNG_UP}' OR {said_no_sql("k")})
         AND NOT k.trial_call AND NOT k.paid_test_call
         AND ((k.direction = 'inbound' AND k.from_e164 = o.phone)
              OR (k.direction = 'outbound' AND k.to_e164 = o.phone)))
