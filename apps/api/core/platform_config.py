@@ -510,6 +510,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     ),
     # Read as each call starts.
     "caller_memory_calls_recalled": AppliesRule(LIVE),
+    "caller_rang_recently_hours": AppliesRule(LIVE),
     # Read by the voice listing and the Clear cost floor.
     "own_stack_clear_tts_model": AppliesRule(LIVE),
     # ---- live: read through get_settings() at the point of use ---------------------

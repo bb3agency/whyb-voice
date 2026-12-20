@@ -87,6 +87,16 @@ REFUSAL_REASONS: tuple[RefusalReason, ...] = (
     "other",
 )
 
+#: The reasons that are a no. `busy_now` puts the call off and `wants_person` asks for somebody:
+#: both are still owed something (D-1172).
+SAID_NO: Final[frozenset[RefusalReason]] = frozenset(REFUSAL_REASONS) - {"busy_now", "wants_person"}
+
+
+def said_no(reason: RefusalReason | None) -> bool:
+    """The person refused what the call was for."""
+    return reason in SAID_NO
+
+
 #: The speaker labels the pipeline actually writes — `TranscriptTurn.speaker` is
 #: `Literal["agent", "caller"]` and `_persist_transcript` renders `f"{speaker}: {text}"`.
 #: A model copying the transcript's own formatting into a value is a real failure mode,
@@ -1001,8 +1011,10 @@ Also include:
                    when the caller only said they would get in touch if they need help;
     transferred    the call was handed over to a person and the caller was connected;
     hung_up_early  the conversation never really started: silence, a wrong number, an
-                   answering machine, or the caller hung up within the first exchange;
-    answered       the agent dealt with what the caller wanted and nothing is left open.
+                   answering machine, or the caller hung up within the first exchange.
+                   Never when the caller said no to what the call was for;
+    answered       the agent dealt with what the caller wanted and nothing is left open,
+                   a caller who said no and wants nothing more included.
 - "refusal_reason": when the caller said no to what the call was for, or put it off, the ONE
   reason their own words give, else null. One of:
     price           the cost, the fee or the price;
@@ -1018,7 +1030,8 @@ Also include:
 - "callback_requested": true only when the caller asked the BUSINESS to call them: they
   asked to be called back, in any language or script, or said they are busy and to call
   later. False when the caller will call or get in touch themselves ("I'll call you"), when
-  they only said they would talk again some time, and when they need nothing more.
+  they only said they would talk again some time, when they need nothing more, and when
+  they ask to end, cut or hang up THIS call ("cut the call").
 - "requested_callback_date" and "requested_callback_time": when callback_requested is true
   and the caller named a day or a time for it, that day as YYYY-MM-DD worked out from the
   call's date, and that time as 24-hour HH:MM; null for whichever they did not say. A part
@@ -1876,7 +1889,8 @@ _MOMENT_KIND_MEANING: dict[str, str] = {
     "field_captured": 'the caller gave one of the fields listed above (set "field")',
     "booking_agreed": "the caller agreed a booking, order or visit (an offer alone is not)",
     "callback_agreed": (
-        "the caller asked for or agreed to another call, or said to talk again later"
+        "the caller asked for or agreed to another call, or said to talk again later. Never "
+        "for asking to end, cut or hang up this call"
     ),
     "price_quoted": "the agent told the caller a price",
     "asked_for_person": "the caller asked to speak to a person",
@@ -1907,6 +1921,12 @@ _CALL_AGAIN_LABEL_RE: Final = call_words.LivePattern(
 )
 
 
+#: A model label saying the caller wanted this call to end.
+_ENDS_CALL_LABEL_RE: Final = call_words.LivePattern(
+    lambda: call_words.say("extraction._ENDS_CALL_LABEL_RE"), re.IGNORECASE
+)
+
+
 def corrected_moment_kind(kind: str, label: str) -> str | None:
     """The kind a model moment should carry, given its own label; None to drop it.
 
@@ -1916,12 +1936,27 @@ def corrected_moment_kind(kind: str, label: str) -> str | None:
     what they exclude; this catches the answers that still disagree with their own words,
     on new readings and on stored ones, so a past call reads right without a backfill.
     """
+    if kind == "callback_agreed":
+        # The label says this call was to end and nothing of another one (20 Dec 2026).
+        return None if _ENDS_CALL_LABEL_RE.search(label) and not _more_to_come(label) else kind
     if kind not in BUYING_MOMENT_KINDS or not _CALL_AGAIN_LABEL_RE.search(label):
         return kind
-    lowered = label.lower()
-    if any(word in lowered for word in ("back", "again", "later")):
-        return "callback_agreed"
-    return None
+    return "callback_agreed" if _more_to_come(label) else None
+
+
+def speaks_of_another_call(text: str) -> bool:
+    """Our own English sentence says somebody is to be called again."""
+    return _CALL_AGAIN_LABEL_RE.search(text) is not None and _more_to_come(text)
+
+
+#: What says there is to be another call, in our own English.
+_MORE_TO_COME_RE: Final = call_words.LivePattern(
+    lambda: call_words.say("extraction._MORE_TO_COME_RE"), re.IGNORECASE
+)
+
+
+def _more_to_come(label: str) -> bool:
+    return _MORE_TO_COME_RE.search(label) is not None
 
 
 __all__ = [
@@ -1947,6 +1982,7 @@ __all__ = [
     "PHONE_NEEDS_REVIEW",
     "PHONE_UNHEARD_REVIEW",
     "REFUSAL_REASONS",
+    "SAID_NO",
     "UNLISTED_MAX",
     "ExtractionField",
     "ExtractionOutput",
@@ -1989,7 +2025,9 @@ __all__ = [
     "numbered_lines",
     "owner_step",
     "refusal_reason_of",
+    "said_no",
     "settled_next_step",
+    "speaks_of_another_call",
     "spell_business_name",
     "validate_extraction",
     "whole_call_detail",

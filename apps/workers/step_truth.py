@@ -418,6 +418,9 @@ def where_it_got_to(facts: StepFacts) -> str | None:
         facts.reached,
         facts.missed,
         judged=facts.progress is not None,
+        unclear={s.step for s in facts.progress.steps if s.state == "unclear"}
+        if facts.progress is not None
+        else frozenset(),
     )
 
 

@@ -83,6 +83,7 @@ from apps.api.crm.lens import (
 from apps.api.crm.live_calls import LIVE_STATE_SQL, RUNNING_SQL, live_state_params
 from apps.api.crm.notes import OWNER_NOTE_KIND, note_bodies
 from apps.api.crm.outcomes import normalise as normalise_outcome
+from apps.api.crm.outcomes import said_no_sql
 from apps.api.crm.performance import IST_HOUR_SQL, IST_TODAY_SQL, IST_ZONE
 from apps.api.crm.review_words import stored_field_said, summary_where
 from apps.api.crm.schemas import (
@@ -3645,7 +3646,8 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
                 "SELECT c.lead_id, c.agent_id, c.status, c.outcome_tag, c.summary, "
                 "  (c.trial_call OR c.paid_test_call), "
                 "  c.created_at, c.callback_of_call_id, l.phone_e164, l.name, a.direction, "
-                f"  {cut_short_sql('c')}, c.direction, c.next_step, c.next_step_by "
+                f"  {cut_short_sql('c')}, c.direction, c.next_step, c.next_step_by, "
+                f"  {said_no_sql('c')} "
                 "FROM calls c "
                 "LEFT JOIN leads l ON l.id = c.lead_id "
                 "JOIN agents a ON a.id = c.agent_id "
@@ -3672,6 +3674,7 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         call_direction,
         next_step,
         next_step_by,
+        refused,
     ) = row
 
     # The owner ringing their own agent: there is nobody to follow up, and the dial gate's
@@ -3696,6 +3699,11 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
             remediation="Wait for the call to end, then try again.",
         )
     current = normalise_outcome(outcome)
+    if refused and current == "hung_up_early" and not owed:
+        # Read before D-1172: they said no, so there is nothing to pick up.
+        raise ProblemError.business_rule(
+            "callback_not_needed", "They said no on this call, so no call-back is due."
+        )
     if (
         status == "completed"
         and not owed

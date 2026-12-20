@@ -11,21 +11,29 @@ derived here, AFTER extraction, from things the platform holds:
                                                    made to a caller outranks every reading)
 3. a hand-over reached a person                 -> `transferred`
 4. a hand-over was tried and reached nobody     -> `needs_you`
-5. a connected call too short to be a talk      -> `hung_up_early`
-6. the caller asked for a call back nobody
+5. the caller said no to what the call was for,
+   and neither asked for a call back nor left
+   the business something to do                 -> `answered`: dealt with, nothing is owed
+6. a connected call too short to be a talk      -> `hung_up_early`
+7. the caller asked for a call back nobody
    booked, or asked about something the agent
    could not handle, or the model read a need
    nobody met and did not put the next step on
    the caller or on nobody                      -> `needs_you`
-7. the model read `answered` but wrote a next
+8. the model read `answered` but wrote a next
    step that the BUSINESS must take              -> `needs_you`
-8. the model read the conversation              -> its own hint
-9. otherwise                                    -> None (unknown)
+9. the model read the conversation              -> its own hint
+10. otherwise                                   -> None (unknown)
 
 Unknown happens when no model reading was stored: the provider failed (`errors._model`, which
 `workers/extraction_reread` reads again up to three times within a day of the call, D-841)
 or its answer named no hint. What the call came to for the BUSINESS is a separate reading
 (`calls.business_outcome`, D-836) and does not depend on this one.
+
+A NO IS A CONVERSATION (D-1172). On the founder's call of 20 Dec 2026 the caller said they did not
+want it, and the call read "hung up before saying what they wanted", which is on the list of people
+owed a call. The refusal is the reading's own fact (`calls.refusal_reason`), so it is used in place
+of the hint. A call too short for a talk in which they said no is one too.
 
 "Very short" is a proxy: the engines report HOW a call ended, never WHICH PARTY hung up, so
 `hung_up_early` is a connected call under `HUNG_UP_EARLY_S` in which the caller said at most
@@ -41,6 +49,7 @@ from typing import Final, get_args
 
 from whyb_shared.extraction import (
     OUTCOME_HINTS,
+    SAID_NO,
     NextStepBy,
     OutcomeHint,
     OutcomeTag,
@@ -92,6 +101,8 @@ class CallFacts:
     #: Who acts on that step (`calls.next_step_by`); None for a reading from before it was
     #: asked, which keeps the older rule that any written step is the business's.
     next_step_by: NextStepBy | None = None
+    #: The caller refused what the call was for (`whyb_shared.extraction.said_no`).
+    refused: bool = False
 
 
 #: "Needs you" means a person in the business must act. A step that waits on the caller
@@ -111,6 +122,11 @@ def derive_outcome(facts: CallFacts) -> OutcomeTag | None:
         return "transferred"
     if facts.handoff_outcome is not None:
         return "needs_you"
+    if facts.refused and facts.caller_turns and not facts.callback_requested:
+        # A step the business must take was raised by the call itself (`settled_next_step`): they
+        # may want nothing more of the offer and still be owed an answer about something else.
+        owed = facts.next_step_due and facts.next_step_by == "business"
+        return "needs_you" if owed else "answered"
     short = facts.duration_s is not None and facts.duration_s < HUNG_UP_EARLY_S
     if short and facts.caller_turns <= 1:
         return "hung_up_early"
@@ -132,6 +148,19 @@ def derive_outcome(facts: CallFacts) -> OutcomeTag | None:
     if facts.hint == "answered" and _business_must_act(facts):
         return "needs_you"
     return facts.hint
+
+
+#: `SAID_NO` as SQL, typed out so only our own text reaches the string (`scripts/check_raw_sql`);
+#: the check keeps the two spellings one fact.
+_SAID_NO_SQL: Final = "('already_has', 'no_trust', 'not_interested', 'other', 'price')"
+if "(" + ", ".join(f"'{reason}'" for reason in sorted(SAID_NO)) + ")" != _SAID_NO_SQL:
+    raise RuntimeError("_SAID_NO_SQL no longer spells SAID_NO")
+
+
+def said_no_sql(alias: str) -> str:
+    """True or false, never NULL, for a `calls` row `alias` whose caller said no. For the readers
+    that ring people: a call read before D-1172 still carries `hung_up_early` beside its refusal."""
+    return f"(COALESCE({alias}.refusal_reason, '') IN {_SAID_NO_SQL})"
 
 
 def normalise(stored: str | None) -> OutcomeTag | None:
@@ -168,4 +197,5 @@ __all__ = [
     "derive_outcome",
     "hint_of",
     "normalise",
+    "said_no_sql",
 ]

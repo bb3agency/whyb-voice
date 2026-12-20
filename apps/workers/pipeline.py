@@ -72,6 +72,7 @@ from whyb_shared.extraction import (
     next_step_owner,
     owner_step,
     refusal_reason_of,
+    said_no,
     spell_business_name,
     withheld_moment_kinds,
     without_feelings,
@@ -3777,7 +3778,7 @@ _OUTCOME_FACTS_SQL = (
     "  (SELECT h.outcome FROM handoff_attempts h WHERE h.source_call_id = c.id "
     "     ORDER BY h.started_at DESC LIMIT 1), "
     "  ce.outcome_hint, ce.out_of_scope, c.callback_requested, c.status, "
-    "  COALESCE(btrim(c.next_step), '') <> '', c.next_step_by, "
+    "  COALESCE(btrim(c.next_step), '') <> '', c.next_step_by, c.refusal_reason, "
     f"  {CALLED_OFF_SQL} "
     "FROM calls c "
     "LEFT JOIN call_extractions ce ON ce.call_id = c.id AND ce.tenant_id = c.tenant_id "
@@ -3813,6 +3814,7 @@ async def _record_outcome(
             row_status,
             next_step_due,
             next_step_by,
+            refusal,
             called_off,
         ) = row
         # Called off after the call: the request is settled, so it is not what the call
@@ -3835,6 +3837,7 @@ async def _record_outcome(
                 # Written by STEP 3d (`_record_reading`), which runs first on every path.
                 next_step_due=bool(next_step_due),
                 next_step_by="nobody" if called_off and not next_step_due else owner,
+                refused=said_no(refusal_reason_of(refusal)),
             )
         )
         await session.execute(

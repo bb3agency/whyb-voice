@@ -923,6 +923,9 @@ class Settings(BaseSettings):
     #: keeps no memory of its own (`crm/caller_lookup.earlier_calls`, D-1098). Each is read on
     #: every turn of the call.
     caller_memory_calls_recalled: int = Field(default=3, ge=1, le=10)
+    #: How long after we ring somebody an agent they ring back is told that we did
+    #: (`crm/caller_lookup`, D-1172). Three days: past it "you rang me" is seldom about that call.
+    caller_rang_recently_hours: int = Field(default=72, ge=1, le=720)
     #: The model of our Google key an agent answers calls with when it names none of its own.
     #: Saving it is refused unless `agents/llm_models.own_model_offerable_models` offers it:
     #: key installed, price attested, and no Google access limit (`IN_CALL_MODEL_DEFAULT`,

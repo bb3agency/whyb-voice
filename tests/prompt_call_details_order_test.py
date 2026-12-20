@@ -33,6 +33,8 @@ from whyb_shared.engine import (
     TODAY_LINE,
     TODAY_VARIABLE,
     TRUTHFUL_ANSWER_MARKER,
+    WE_RANG_LINE,
+    WE_RANG_VARIABLE,
     AgentConfig,
     compose_engine_prompt,
     engine_prompt_layers,
@@ -90,7 +92,7 @@ def test_the_per_call_values_come_after_every_fixed_line() -> None:
     assert prompt.index(FORWARDED_LINE_RULE) < prompt.index(CONFIDENTIALITY_MARKER)
     assert text == (
         f"{THIS_CALL_HEADER}\n{TODAY_LINE}\n{NAME_LINE}\n{CALLER_HIDDEN_LINE}\n"
-        f"{CALL_BACK_LINE}\n{EARLIER_CALLS_LINE}"
+        f"{CALL_BACK_LINE}\n{WE_RANG_LINE}\n{EARLIER_CALLS_LINE}"
     )
 
 
@@ -108,6 +110,7 @@ def test_on_bolna_the_memory_is_our_calls_and_every_value_is_one_we_fill() -> No
             NAME_VARIABLE,
             CALLER_HIDDEN_VARIABLE,
             CALL_BACK_VARIABLE,
+            WE_RANG_VARIABLE,
             EARLIER_CALLS_VARIABLE,
         )
     ]
@@ -125,7 +128,8 @@ def test_an_agent_without_a_forwarded_line_reads_no_hidden_number() -> None:
     assert layers[-2][0] == "truthful_answers"
     assert layers[-1] == (
         "this_call",
-        f"{THIS_CALL_HEADER}\n{TODAY_LINE}\n{NAME_LINE}\n{CALL_BACK_LINE}\n{EARLIER_CALLS_LINE}",
+        f"{THIS_CALL_HEADER}\n{TODAY_LINE}\n{NAME_LINE}\n{CALL_BACK_LINE}\n"
+        f"{WE_RANG_LINE}\n{EARLIER_CALLS_LINE}",
     )
     assert CALLER_HIDDEN_VARIABLE not in compose_engine_prompt(cfg)
 

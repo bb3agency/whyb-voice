@@ -16,6 +16,11 @@ no longer read. One comes back as a key here together with the `{{key}}` that us
 `booked_call_back`, the day and time of a call back this person is already promised, so an agent
 does not book a second one as if they were new (D-1142). It says when, never what about.
 
+`rang`, when this business last rang this number, whether it was taken and what the call was
+about (D-1172). Our own act and our own reason, never what was said on it: that is what the owner's
+memory switch and statement are about ("a short note of what they ask about"), so this is told with
+memory off and `earlier_calls` is not.
+
 `earlier_calls`, on an engine that keeps no caller memory and for an agent whose owner switched
 memory on and accepted its statement (D-1098): what our own calls with this person said.
 
@@ -38,8 +43,13 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST
-from whyb_shared.engine import CALL_BACK_VARIABLE, EARLIER_CALLS_VARIABLE, call_variable_value
+from whyb_shared.calling_window import IST, clock_words
+from whyb_shared.engine import (
+    CALL_BACK_VARIABLE,
+    EARLIER_CALLS_VARIABLE,
+    WE_RANG_VARIABLE,
+    call_variable_value,
+)
 
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL
 from apps.api.compliance.retention_defaults import CALLER_MEMORY_DAYS
@@ -117,10 +127,58 @@ async def earlier_calls(session: AsyncSession, *, agent_id: UUID, phone_e164: st
     return "; ".join(told)
 
 
-async def booked_call_back(session: AsyncSession, *, phone_e164: str) -> str:
-    """When this person is next promised a call back, in Indian time; empty when they are not."""
-    # Imported here: both reach this package. Our own calls that wait, a Follow-up's and a new
-    # lead's with its retries, are nothing this person was told of.
+#: The next call back this person was promised and the last time we rang them, in one read: the
+#: caller hears ringing until it is back. `rang.missed`: they had rung us in the day before it and
+#: nobody answered, which is why a Follow-up rang them.
+_OUR_SIDE_SQL: Final = text(
+    "SELECT (SELECT min(requested_at) FROM scheduled_callbacks "
+    "  WHERE phone_e164 = :p AND status = 'scheduled' AND requested_at > now() "
+    "  AND NOT source_execution_id LIKE ANY(CAST(:ours AS text[]))) AS booked, "
+    "rang.* FROM (SELECT 1) one LEFT JOIN LATERAL ("
+    "  SELECT c.created_at AS at, c.status, g.purpose, "
+    "    c.callback_of_call_id IS NOT NULL AS follows, "
+    "    (SELECT s.source_execution_id FROM scheduled_callbacks s WHERE s.last_call_id = c.id "
+    "     LIMIT 1) AS source, "
+    "    EXISTS (SELECT 1 FROM calls m WHERE m.from_e164 = :p AND m.direction = 'inbound' "
+    "      AND m.status <> 'completed' AND m.created_at < c.created_at "
+    "      AND m.created_at > c.created_at - interval '1 day') AS missed "
+    "  FROM calls c LEFT JOIN campaigns g ON g.id = c.campaign_id "
+    "  WHERE c.direction = 'outbound' AND c.to_e164 = :p AND c.not_placed_reason IS NULL "
+    "    AND c.status NOT IN ('queued', 'failed') "
+    "    AND c.created_at > now() - make_interval(hours => :hours) "
+    "  ORDER BY c.created_at DESC, c.id DESC LIMIT 1) rang ON true"
+)
+
+#: How the agent is told a call of ours ended, by `calls.status`.
+_TAKEN: Final = {"completed": "they answered", "ringing": "just now", "in_progress": "just now"}
+#: Said with the fact, so an agent with nothing to tell reads no rule about it.
+WHEN_TO_SAY_IT: Final = "Say so only if they bring it up"
+
+
+def _why_we_rang(rang: Any) -> str:
+    """What our call was about, from what placed it; empty when nothing says."""
+    # Imported here: all of these reach this package.
+    from apps.api.callbacks.service import CLIENT_SCHEDULE_PREFIX
+    from apps.api.follow_ups.runner import CALLBACK_PREFIX
+    from apps.api.ingest.lead_policy import new_lead_attempt
+
+    source = rang.source or ""
+    if source.startswith(CALLBACK_PREFIX) and rang.missed:
+        return "because they had rung us"
+    if new_lead_attempt(source) is not None:
+        return "about the enquiry they sent"
+    if source and not source.startswith((CALLBACK_PREFIX, CLIENT_SCHEDULE_PREFIX)):
+        return "as they had asked"
+    if rang.purpose:
+        return f"about: {str(rang.purpose).strip().rstrip('.')}"
+    return "to follow up an earlier call" if rang.follows else ""
+
+
+async def _our_side(session: AsyncSession, *, phone_e164: str) -> tuple[str, str]:
+    """(when this person is next promised a call back, how we last rang them), each empty when
+    there is nothing to tell."""
+    # Our own calls that wait, a Follow-up's and a new lead's with its retries, are nothing this
+    # person was told of. Imported here: both reach this package.
     from apps.api.follow_ups.runner import CALLBACK_PREFIX
     from apps.api.ingest.lead_policy import (
         LEAD_INGEST_PREFIX,
@@ -129,17 +187,38 @@ async def booked_call_back(session: AsyncSession, *, phone_e164: str) -> str:
     )
 
     ours = (CALLBACK_PREFIX, LEAD_INGEST_PREFIX, LEAD_RELEASE_PREFIX, LEAD_RETRY_PREFIX)
-    at = (
+    row = (
         await session.execute(
-            text(
-                "SELECT min(requested_at) FROM scheduled_callbacks "
-                "WHERE phone_e164 = :p AND status = 'scheduled' AND requested_at > now() "
-                "AND NOT source_execution_id LIKE ANY(CAST(:ours AS text[]))"
-            ),
-            {"p": phone_e164, "ours": [f"{prefix}%" for prefix in ours]},
+            _OUR_SIDE_SQL,
+            {
+                "p": phone_e164,
+                "ours": [f"{prefix}%" for prefix in ours],
+                "hours": get_settings().caller_rang_recently_hours,
+            },
         )
-    ).scalar()
-    return "" if at is None else f"{at.astimezone(IST):%a %d %b, %I:%M %p}"
+    ).one()
+    booked = "" if row.booked is None else f"{row.booked.astimezone(IST):%a %d %b, %I:%M %p}"
+    if row.at is None:
+        return booked, ""
+    at = row.at.astimezone(IST)
+    end = f". {WHEN_TO_SAY_IT}"
+    told = ", ".join(
+        filter(
+            None,
+            (
+                f"{at:%a %d %b}",
+                clock_words(at),
+                _TAKEN.get(row.status, "not answered"),
+                _why_we_rang(row),
+            ),
+        )
+    )
+    return booked, call_variable_value(told, MAX_VALUE_CHARS - len(end)) + end
+
+
+async def booked_call_back(session: AsyncSession, *, phone_e164: str) -> str:
+    """When this person is next promised a call back, in Indian time; empty when they are not."""
+    return (await _our_side(session, phone_e164=phone_e164))[0]
 
 
 async def caller_variables(
@@ -149,9 +228,11 @@ async def caller_variables(
     session's tenant (RLS scopes the read). `recall`: the engine keeps no caller memory, so an
     agent that remembers its callers is told here (`earlier_calls`)."""
     known = await _known_caller(session, agent_id=agent_id, phone_e164=phone_e164)
-    booked = await booked_call_back(session, phone_e164=phone_e164)
+    booked, rang = await _our_side(session, phone_e164=phone_e164)
     if booked:
         known[CALL_BACK_VARIABLE] = booked
+    if rang:
+        known[WE_RANG_VARIABLE] = rang
     if recall:
         told = await earlier_calls(session, agent_id=agent_id, phone_e164=phone_e164)
         if told:

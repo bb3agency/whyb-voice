@@ -15,7 +15,7 @@ stopped at step 2 of 7, where Dashboard was the seventh).
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence, Set
 from typing import Final
 
 from whyb_shared.call_words import LivePattern, say
@@ -61,16 +61,18 @@ def where_sentence(
     missed: Collection[int],
     *,
     judged: bool,
+    unclear: Set[int] = frozenset(),
 ) -> str | None:
     """One sentence saying where the call stopped in its script's main steps, or None when
     there is nothing the code can say.
 
     From a reading (`judged`): every main step reached; else the furthest step reached, which
-    is where the call stopped; else, with none reached, the first step when the reading says
-    it was not reached, and otherwise only that no step was clearly done, because a step
-    judged not reached later in the script ("Dashboard", the seventh) is not where a call
-    with steps 1 to 6 unclear stopped. From the words alone, a step the agent raised and the
-    caller never answered is where the call ended."""
+    is where the call stopped, with the steps before it that were not done; else, with none
+    reached, the first step when the reading says it was not reached, and otherwise only that no
+    step was clearly done, because a step judged not reached later in the script ("Dashboard",
+    the seventh) is not where a call with steps 1 to 6 unclear stopped. From the words alone, a
+    step the agent raised and the caller never answered is where the call ended. `unclear` steps
+    are not shown done on the call page, so a call with one did not go through every step."""
     order = sorted(main)
     if not order:
         return None
@@ -78,10 +80,18 @@ def where_sentence(
         ended = next((n for n in order if n in missed), None)
         return f"The call ended on {step_phrase(ended, order, names)}." if ended else None
     done = [n for n in order if n in reached]
-    if len(done) == len(order):
+    if len(done) == len(order) and not unclear & set(order):
         return "The call went through every step of the script."
     if done:
-        return f"The call got as far as {step_phrase(done[-1], order, names)}."
+        passed = [str(n) for n in order if n < done[-1] and n in missed]
+        without = (
+            ""
+            if not passed
+            else f", without step {passed[0]}"
+            if len(passed) == 1
+            else f", without steps {', '.join(passed[:-1])} and {passed[-1]}"
+        )
+        return f"The call got as far as {step_phrase(done[-1], order, names)}{without}."
     if order[0] in missed:
         first = _plain(names.get(order[0], ""))
         return f"The call stopped before its first step{f', {first}' if first else ''}."
@@ -103,25 +113,34 @@ def with_where_sentence(summary: str, sentence: str | None) -> str:
     return f"{prose}{end} {sentence}"
 
 
-def summary_where(summary: str | None, progress: StepProgress | None) -> str | None:
-    """A stored summary as the owner reads it: an earlier release's quoted-step sentence
-    (`OLD_WHERE`) replaced by this module's, built from the call's stored step reading, or
-    dropped when the call has none. Every other summary is returned as stored, so a summary
-    the worker wrote with this module is never rebuilt on read.
-
-    Built from the reading alone: a side step the call never went into is `not_needed`, and
-    a step named for an absence (`workers/step_truth`) cannot be told apart without the
-    script, which a read does not load; such a step only ever shows as reached or unclear."""
-    if not summary or not OLD_WHERE.search(summary):
-        return summary
-    if progress is None:
-        return without_where(summary) or None
+def progress_sentence(progress: StepProgress) -> str | None:
+    """Where the call got to, from the step list the call page draws (`StepProgress.steps`). The
+    one source of both, so the sentence and the list cannot disagree."""
     names = {s.step: s.name for s in progress.steps}
     main = sorted(s.step for s in progress.steps if s.state != "not_needed")
     reached = {n for n in main if progress.shows_reached(n)}
-    missed = {s.step for s in progress.steps if s.state == "not_reached"} - reached
-    sentence = where_sentence(names, main, reached, missed, judged=True)
-    return with_where_sentence(summary, sentence) or None
+    return where_sentence(
+        names,
+        main,
+        reached,
+        {s.step for s in progress.steps if s.state == "not_reached"},
+        judged=True,
+        unclear={s.step for s in progress.steps if s.state == "unclear"},
+    )
+
+
+def summary_where(summary: str | None, progress: StepProgress | None) -> str | None:
+    """A stored summary as the owner reads it: a where-the-call-got-to sentence, whichever release
+    wrote it, replaced by the one the step list beside it gives (`progress_sentence`). With no
+    reading, an earlier release's quoted-step sentence (`OLD_WHERE`) goes and the rest is as
+    stored. A summary with no such sentence is never given one."""
+    if not summary:
+        return summary
+    if progress is None:
+        return (without_where(summary) or None) if OLD_WHERE.search(summary) else summary
+    if not (OLD_WHERE.search(summary) or _NEW_WHERE.search(summary)):
+        return summary
+    return with_where_sentence(summary, progress_sentence(progress)) or None
 
 
 def _lower_first(text: str) -> str:
@@ -161,6 +180,7 @@ def stored_field_said(stored: str, label: str | None, field_type: str | None) ->
 __all__ = [
     "OLD_WHERE",
     "field_said",
+    "progress_sentence",
     "step_phrase",
     "stored_field_said",
     "summary_where",

@@ -91,10 +91,11 @@ class StepProgress:
         return next((s.state for s in self.steps if s.step == step), None)
 
     def shows_reached(self, step: int) -> bool:
-        """Reached itself, or at or before the furthest step reached; never a side step the
-        call did not go into."""
+        """Reached itself, or unclear at or before the furthest step reached. Never a side step the
+        call did not go into, nor a step read as not reached: the call page shows that one "Not
+        done", and a call that closed without it did not do it (20 Dec 2026)."""
         state, furthest = self.state_of(step), self.furthest
-        if state == "not_needed":
+        if state in ("not_needed", "not_reached"):
             return False
         return state == "reached" or (furthest is not None and step <= furthest)
 

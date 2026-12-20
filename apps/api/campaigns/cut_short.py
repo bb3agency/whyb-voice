@@ -27,6 +27,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
+from apps.api.crm.outcomes import said_no_sql
 from apps.api.db.result import rowcount_of
 
 #: The most people one read names; the total says how many there are.
@@ -43,7 +44,8 @@ _PARTY: Final = (
 )
 #: `k` was a conversation: somebody stayed on it, and we did not break it too.
 _SPOKE: Final = (
-    "k.status = 'completed' AND k.outcome_tag IS DISTINCT FROM 'hung_up_early' "
+    f"k.status = 'completed' AND (k.outcome_tag IS DISTINCT FROM 'hung_up_early' "
+    f"OR {said_no_sql('k')}) "
     f"AND NOT k.trial_call AND NOT k.paid_test_call AND NOT {cut_short_sql('k')}"
 )
 
