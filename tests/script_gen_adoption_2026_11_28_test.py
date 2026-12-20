@@ -527,7 +527,7 @@ def test_a_telugu_turn_giving_two_boxes_under_one_verb_is_found() -> None:
 def test_every_step_before_the_last_gets_a_later_way_out(call_backs: bool) -> None:
     script = CallScript(
         schema_version=2,
-        stages=[_stage(f"s{n}", n) for n in range(1, 5)],
+        stages=[_stage(f"s{n}", n, procedure=[ProcedureStep(action="Do it")]) for n in range(1, 5)],
         step_outcomes=[StepOutcome(step=n, outcome=f"Step {n} is done.") for n in range(1, 5)],
     )
     manifest = CapabilityManifest(direction="outbound", call_backs=call_backs)

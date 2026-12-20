@@ -246,7 +246,7 @@ def test_the_prompt_says_the_turn_and_voice_rules() -> None:
 
 
 def test_a_step_that_collects_several_details_asks_for_one_per_turn() -> None:
-    def script(collect: list[str], instruction: str = "Ask what they need.") -> CallScript:
+    def script(collect: list[str], instruction: str = "Help them fill in the form.") -> CallScript:
         return CallScript(
             schema_version=2,
             stages=[ConversationStage(id="a", name="A", instruction=instruction, collect=collect)],

@@ -199,14 +199,17 @@ _CASES: list[tuple[str, CallScript, str, CallScript]] = [
     # Step outcomes (founder, 24 Nov 2026): a step with an outcome and no way out.
     (
         "moved_on_unconfirmed",
-        _script(_stage("s1", "Is the app open?"), _stage("s2", "Thank you.")).model_copy(
-            update={"step_outcomes": [StepOutcome(step=1, outcome="The app is open.")]}
-        ),
+        # A step the person does: one that is only talk may be left (D-1165).
+        _script(
+            _stage("s1", "Is the app open?", instruction="Help them open the app."),
+            _stage("s2", "Thank you."),
+        ).model_copy(update={"step_outcomes": [StepOutcome(step=1, outcome="The app is open.")]}),
         "stages.0.instruction",
         _script(
             _stage(
                 "s1",
                 "Is the app open?",
+                instruction="Help them open the app.",
                 branches=[{"when": "They cannot open it now", "target": "s2"}],
             ),
             _stage("s2", "Thank you."),

@@ -380,7 +380,8 @@ class TestScorecardItemOut(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    #: `reason_given` · `qualified` · `value_line` · `close_offered` · `read_back`.
+    #: `followed_caller` · `reason_given` · `qualified` · `value_line` · `close_offered` ·
+    #: `read_back`.
     item: str
     #: `yes` · `no` · `n/a`.
     mark: str

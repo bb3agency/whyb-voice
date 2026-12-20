@@ -223,6 +223,13 @@ sentences and the call carries on (the model cannot change the voice's speed, wh
 agent's own setting, D-884). The test loop notes `same_opening` when one short reaction opens
 three or more replies.
 
+**Two kinds of step (D-1165, 20 Dec 2026).** A step the person DOES (install, restart, pay) holds
+its actions in its step-by-step list and is compiled with a gate: "Go on only when: ...". A step
+that is TALKED about (what they need, which day suits them, an offer) is compiled as "Settled when:
+..." and "Listen for: ...": raised when it helps the caller, and left when they pass over it. So
+write what is worth knowing and why it helps them, not a question to get answered, and put actions
+in the list, where their order is kept. "Stick to the steps: Closely" makes every step a gate.
+
 **What the 28 Oct practice run showed (D-910).** Four platform faults on Sri Estates: four
 digits read back and confirmed (above); "your name and phone number?" to a caller who asked for
 a person (the call's number is now kept "for call backs too"); "which area, and what budget?"

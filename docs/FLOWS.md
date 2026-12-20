@@ -1165,5 +1165,6 @@ this call", every row saying who has it now; admin: `/admin/ops/call-mistakes`, 
 | `ignored_change` | noted | agent | checks |
 | `picked_for_them` | noted | agent | checks |
 | `repeated_turn` | dropped | agent | checks |
+| `asked_too_often` | dropped, retried | agent | checks |
 | `guessed_place` | noted | owner, then agent | checks |
 | `unbacked_claim` | noted | owner, then agent | checks |

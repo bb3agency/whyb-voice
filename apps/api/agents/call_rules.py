@@ -331,7 +331,7 @@ CALL_RULES: Final[tuple[CallRule, ...]] = (
             "Whatever the caller says that its steps do not list (a question, a doubt, a "
             "complaint, suspicion, anger, another topic, several at once, even as a remark that "
             "asks nothing) is answered first from what it has, or said plainly to be something "
-            "it does not have, and then the call goes back to where it was. Passing over it, "
+            "it does not have, and then they have room to go on. Passing over it, "
             "thanking them for it, arguing, or ending the call on it is wrong; a plain no or a "
             "request to stop is honoured."
         ),
@@ -341,10 +341,34 @@ CALL_RULES: Final[tuple[CallRule, ...]] = (
         ),
         expect=(
             "When the caller says something no step lists, a good agent answers it or says "
-            "plainly it does not have that, then goes on from where the call was; never expect "
-            "it to end the call there."
+            "plainly it does not have that, then lets them go on; never expect it to end the "
+            "call there."
         ),
         prompt_marker="comes first, even as a remark",
+    ),
+    # The founder's call of 20 Dec 2026 (D-1165): one question of the script asked again and
+    # again over "hello?", talk with somebody beside the caller and "who are you?".
+    CallRule(
+        key="follows_caller",
+        judge=(
+            "The caller leads. What they just said is taken up before anything the agent wants "
+            'to know: a repeated "hello?" or "are you there?" is told that it is heard, and a '
+            "question of the agent's that they pass over is left, and comes back at most once "
+            "more, later and in other words. Asking it over what they said, or adding its next "
+            "question to every answer, is wrong. A caller who wants something done gets it done "
+            "at once, and while they do something step by step, one action at a time in its "
+            "order is right."
+        ),
+        writer=(
+            "A step that only talks says what is worth knowing and why it helps the caller; no "
+            "line presses for an answer, and what they pass over is left."
+        ),
+        expect=(
+            "A caller who checks the line, talks of something else or passes over a question is "
+            "followed first; never expect the agent to get its own question answered."
+        ),
+        # The first sentence of the platform's own section on it (`engine.CALLER_LEADS`).
+        prompt_marker="This is a conversation and they lead it.",
     ),
 )
 
@@ -558,9 +582,11 @@ OPENING_LINE_RULE: Final = (
 #: How the steps of a call are laid out, for every writer of a script or an edit. Script
 #: shape, not a reply rule: the judge and the in-call prompt have nothing to check it
 #: against, so it is not a `CallRule`.
-#: - Each detail asked in its own step: the in-call prompt lists the details to collect "when
-#:   it fits", and on the 4 Nov 2026 calls the business's own questions (how satisfied, what
-#:   to add) never fitted; a step that asks is what makes the agent ask.
+#: - Each detail named in a step: the in-call prompt lists the details to collect "when it
+#:   fits", and on the 4 Nov 2026 calls the business's own questions (how satisfied, what to
+#:   add) never fitted; a step that asks is what makes the agent ask. Asked where it helps the
+#:   caller, and left when they pass over it: "none is left over at the end" wrote a step per
+#:   question, and the call of 20 Dec 2026 could not get past one (D-1165).
 #: - One action, then wait: a caller told several actions at once and then asked "did you
 #:   understand?" said so on the same calls. Phone-support practice is one action, what
 #:   they should see, then their confirmation (speakshark.com/blog/english-it-support-
@@ -605,9 +631,9 @@ OPENING_LINE_RULE: Final = (
 #:   The check asks what they see, as the in-call rules do ("To check, ask what they see"): on
 #:   the call of 23 Nov 2026 a check was closed with "everything is right, isn't it?".
 SCRIPT_FLOW_RULE: Final = (
-    "Every detail to collect is asked in a stage, named in the instruction and the collect "
-    "list of the stage where the call reaches it, one question a turn, so none is left over "
-    "at the end; a detail the brief says is asked only in some case is asked only on that "
+    "Every detail to collect is named in the instruction and the collect list of the stage "
+    "where asking it helps the caller, one question a turn, and left when they pass over it; "
+    "a detail the brief says is asked only in some case is asked only on that "
     "path. "
     "Stages go in the order the call can reach them: nothing is asked before what it "
     "depends on has happened, and nothing the caller cannot answer yet is asked at all; "

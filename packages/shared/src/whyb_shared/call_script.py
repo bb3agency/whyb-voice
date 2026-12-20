@@ -1072,7 +1072,8 @@ class CallScript(BaseModel):
     #: The example was drafted by AI (a starter or the script assistant) and no native
     #: speaker has read it yet. The builder says so; editing the example clears it.
     example_needs_review: bool = False
-    #: How closely the agent follows the sections (founder: two options only).
+    #: How closely the agent follows the sections (founder: two options only). "strict" makes
+    #: every step one done in order (`ordered_stages`).
     adherence: Literal["flexible", "strict"] = "flexible"
 
     @field_validator("end_call_extra_rules")
@@ -1252,8 +1253,8 @@ DONE_WHEN_LEAD: Final = "Done when:"
 #: when" to end it) brought those back; the rules win over it.
 EXAMPLE_LEAD: Final = "The style only, never its facts, lines or how turns open or end."
 ADHERENCE_SENTENCES: Final[dict[str, str]] = {
-    "flexible": "Sections in order as a guide. Follow the caller if they jump ahead; do not "
-    "repeat a section that is done.",
+    "flexible": "What this call can help with: take up a step when it helps them. One "
+    "answered, done or not wanted is over.",
     "strict": "Go through the sections in this order and say the quoted lines as written.",
 }
 
@@ -1375,6 +1376,76 @@ def examples_pointer(name: str, *, actions: bool = False) -> str:
 ONE_DETAIL_PER_TURN: Final = "Ask for one of these details per turn."
 
 
+# --- two kinds of step (D-1165) ------------------------------------------------------------
+#: Read from an instruction, so English: the clauses that only ask or listen, by the verb they
+#: open with; the words that say the agent leads the person through something; and the agent's
+#: own things ("search your knowledge"), which the person does nothing with.
+_ASKS: Final = LivePattern(lambda: rf"^(?:{say('call_script._ASKS')})\b", re.IGNORECASE)
+_GUIDES: Final = LivePattern(lambda: say("call_script._GUIDES"), re.IGNORECASE)
+_AGENTS_OWN: Final = LivePattern(
+    lambda: rf"\b(?:{say('call_script._AGENTS_OWN')})\b", re.IGNORECASE
+)
+_SENTENCE: Final = re.compile(r"[.!?;:\n]+")
+
+
+def in_order(stage: ConversationStage, *, lists_actions: bool = False) -> bool:
+    """Whether `stage` is done in order, one thing after another, rather than talked about.
+
+    On the founder's call of 20 Dec 2026 "which phone do you have?" was compiled as a gate the
+    call could not pass without an answer, so it was asked six times over "hello?" and "who are
+    you?". The gate is for a step the person DOES: it has a list of actions, its line is said
+    word for word, or its own words give actions, lead the person through something or have
+    them use their device. A clause that only asks ("ask whether they use the app or need to
+    install it") does nothing on a device whatever it names. Anything else that names one keeps
+    the gate: a set-up written before action lists must not lose its order, and a question
+    gated by mistake is the smaller harm. Not in a script that lists its actions elsewhere
+    (`lists_actions`): there a step without a list that only names a device explains something
+    ("the install differs by phone").
+
+    Read from structure and the English instruction, so it holds in every call language. Not a
+    stored field: `ConversationStage` forbids unknown ones, so a release before it could not
+    load a script saved with it."""
+    if stage.procedure or says_scenario_line(stage) or says_instruction(stage):
+        return True
+    # Imported here: `spoken_moves` reads `spoken_guard`, which imports this module.
+    from whyb_shared.spoken_moves import english_clauses, english_steps
+
+    text = f"{stage.instruction}. {stage.sounds_like}"
+    if _GUIDES.search(text):
+        return True
+    for sentence in _SENTENCE.split(text):
+        # The rest of a question is in it ("ask whether they use it, or need to install it")
+        # until a clause opens with an action's verb.
+        asking = False
+        for clause in english_clauses(sentence):
+            if _AGENTS_OWN.search(clause):
+                continue
+            if english_steps(clause):
+                return True
+            asking = asking or bool(_ASKS.search(clause))
+            if not asking and not lists_actions and depends_on_device(clause):
+                return True
+    return False
+
+
+def ordered_stages(script: CallScript) -> list[bool]:
+    """`in_order` for each stage, in list order. A script its owner set to "strict" is all in
+    order, and compiles as it did before there were two kinds."""
+    strict = script.adherence == "strict"
+    lists = any(stage.procedure for stage in script.stages)
+    return [strict or in_order(stage, lists_actions=lists) for stage in script.stages]
+
+
+def ordered_steps(script: CallScript) -> frozenset[int]:
+    """The steps (`stage_steps`) with a stage done in order: the only ones leaving early is a
+    mistake on."""
+    return frozenset(
+        step
+        for step, ordered in zip(stage_steps(script.stages), ordered_stages(script), strict=True)
+        if ordered
+    )
+
+
 #: "The user confirms ..." at the head of a small step's "Done when". Written that way the
 #: criterion reads as a confirmation to ask for ("User confirms the expense is saved" stood
 #: before the Save action whose turn asked "will you tell me whether it saved?", 28 Nov 2026).
@@ -1466,9 +1537,10 @@ class _StepText:
     outcome_inline: bool
 
 
-def _step_text(stage: ConversationStage, outcome: str = "") -> _StepText:
-    """`_stage_detail`, plus `ONE_DETAIL_PER_TURN` when the step collects several details,
-    and its step's outcome (`OUTCOME_IN_STEP`), each while it still fits the engine's step.
+def _step_text(stage: ConversationStage, outcome: str = "", *, ordered: bool = True) -> _StepText:
+    """`_stage_detail`, plus `ONE_DETAIL_PER_TURN` when an ordered step collects several details,
+    and its step's outcome (`OUTCOME_IN_STEP`, or `SETTLED_IN_STEP` for a step that is talked
+    about, not done in order), each while it still fits the engine's step.
     The editor's 600 counter reads `_stage_detail`, so the owner's budget is not spent on
     these. A stage with examples carries its actions here too, when they fit (`_with_actions`).
 
@@ -1477,19 +1549,21 @@ def _step_text(stage: ConversationStage, outcome: str = "") -> _StepText:
     base = _stage_detail(stage)
     detail = _with_actions(stage, base)
     actions_inline = detail != base
-    if len(stage.collect) > 1 and len(detail) + 1 + len(ONE_DETAIL_PER_TURN) <= STAGE_DETAIL_MAX:
+    several = ordered and len(stage.collect) > 1
+    if several and len(detail) + 1 + len(ONE_DETAIL_PER_TURN) <= STAGE_DETAIL_MAX:
         detail = f"{detail} {ONE_DETAIL_PER_TURN}"
     outcome_inline = False
     if outcome:
-        said = OUTCOME_IN_STEP.format(outcome=outcome.rstrip("."))
+        lead = OUTCOME_IN_STEP if ordered else SETTLED_IN_STEP
+        said = lead.format(outcome=outcome.rstrip("."))
         if len(detail) + 1 + len(said) <= STAGE_DETAIL_MAX:
             detail = f"{detail} {said}"
             outcome_inline = True
     return _StepText(detail, actions_inline, outcome_inline)
 
 
-def _step_detail(stage: ConversationStage, outcome: str = "") -> str:
-    return _step_text(stage, outcome).detail
+def _step_detail(stage: ConversationStage, outcome: str = "", *, ordered: bool = True) -> str:
+    return _step_text(stage, outcome, ordered=ordered).detail
 
 
 def actions_in_step(stage: ConversationStage) -> bool:
@@ -1544,6 +1618,17 @@ OUTCOMES_LEAD: Final = (
     "If it clearly cannot be reached (they refuse, cannot do it now, or are not "
     "the right person), take the step's way out for that, else its Otherwise. " + STOPPED_EARLY_RULE
 )
+#: `OUTCOMES_LEAD` for a script with both kinds of step (D-1165): one half per kind it has. The
+#: gate half is the same rule, said of ordered steps only. How often a question is asked, and
+#: what comes first when they say something else, are the platform's (`engine.CALLER_LEADS`) and
+#: are not said again here.
+TALK_OUTCOMES_LEAD: Final = '"Settled when" is what a step is for.'
+ORDERED_OUTCOMES_LEAD: Final = (
+    '"Go on only when" is a gate: go on once what they say shows it, never '
+    "assumed or said for them. If it needs them to look or do something, say that and stop; "
+    f"{CHECK_WHAT_THEY_SEE} If it clearly cannot be reached, take the step's way out for that, "
+    "else its Otherwise. " + STOPPED_EARLY_RULE
+)
 #: The same two checks for a script whose steps carry no outcome (an account with Pip off
 #: gets none filled in, `campaigns/step_outcomes`): said after the step list, since there is
 #: no outcome section to hold them, and only there, so a script never reads them twice.
@@ -1554,6 +1639,10 @@ STEPS_LEAD: Final = (
 )
 #: The outcome as a step carries it, when there is room.
 OUTCOME_IN_STEP: Final = "Go on only when: {outcome}."
+SETTLED_IN_STEP: Final = "Settled when: {outcome}."
+#: What a step is there to learn, where it is talked about and where it is done in order.
+_LISTEN_FOR: Final = "Listen for"
+_IN_HAND: Final = "Have in hand first"
 
 
 def walks_through(script: CallScript) -> bool:
@@ -1599,6 +1688,27 @@ def outcomes_by_stage(script: CallScript) -> list[str]:
     return outcomes
 
 
+def _outcomes_said(script: CallScript) -> list[str]:
+    """`outcomes_by_stage` as the call reads them: none on a closing step that is only talk.
+    "Settled when: they have been thanked" is nothing to learn, and it read as one more thing
+    to get before the caller may go."""
+    closing = {stage.id for stage in _closing_stages(script.stages)}
+    return [
+        "" if not ordered and stage.id in closing and not stage.collect else outcome
+        for stage, outcome, ordered in zip(
+            script.stages, outcomes_by_stage(script), ordered_stages(script), strict=True
+        )
+    ]
+
+
+def _outcomes_lead(ordered: Sequence[bool], *, strict: bool) -> str:
+    if strict:
+        return OUTCOMES_LEAD
+    halves = [TALK_OUTCOMES_LEAD] if not all(ordered) else []
+    halves += [ORDERED_OUTCOMES_LEAD] if any(ordered) else []
+    return " ".join(halves)
+
+
 def _unplaced_outcome_lines(script: CallScript) -> str:
     """`Scenario, scenario: outcome` for each outcome some step had no room to carry, in step
     order; "" when every step carries its own. Paired as `native_steps` pairs them, so the
@@ -1606,8 +1716,12 @@ def _unplaced_outcome_lines(script: CallScript) -> str:
     by position, so a side step makes a script's step number disagree with it ("Step 6 (My
     Farms)" beside a list showing "7. My Farms")."""
     missing: dict[str, list[str]] = {}
-    for stage, outcome in zip(script.stages, outcomes_by_stage(script), strict=True):
-        if stage.instruction.strip() and outcome and not _step_text(stage, outcome).outcome_inline:
+    for stage, outcome, ordered in zip(
+        script.stages, _outcomes_said(script), ordered_stages(script), strict=True
+    ):
+        if not stage.instruction.strip() or not outcome:
+            continue
+        if not _step_text(stage, outcome, ordered=ordered).outcome_inline:
             missing.setdefault(outcome, []).append(stage.name.strip())
     return "\n".join(f"{', '.join(names)}: {outcome}" for outcome, names in missing.items())
 
@@ -1649,11 +1763,13 @@ def _stage_exits(
     return exits
 
 
-def _stage_line(stage: ConversationStage, names: dict[str, str], outcome: str = "") -> str:
+def _stage_line(
+    stage: ConversationStage, names: dict[str, str], outcome: str = "", *, ordered: bool = True
+) -> str:
     """The stage as the text outline holds it: what its engine step would hold, in words."""
-    line = f"{stage.name.strip()}: {_step_detail(stage, outcome)}"
+    line = f"{stage.name.strip()}: {_step_detail(stage, outcome, ordered=ordered)}"
     if stage.collect:
-        line += f" Have in hand first: {', '.join(stage.collect)}."
+        line += f" {_IN_HAND if ordered else _LISTEN_FOR}: {', '.join(stage.collect)}."
     for when, action in _stage_exits(stage, names, Capabilities()):
         line += f" {when}: {action}." if when == "Otherwise" else f" When {when}: {action}."
     return line
@@ -1789,11 +1905,13 @@ def native_steps(
         return tuple(
             NativeStep(
                 title=stage.name.strip(),
-                detail=_step_detail(stage, outcome),
+                detail=_step_detail(stage, outcome, ordered=ordered),
                 branches=tuple(_stage_exits(stage, names, can)),
                 collect=tuple(stage.collect),
             )
-            for stage, outcome in zip(script.stages, outcomes_by_stage(script), strict=True)
+            for stage, outcome, ordered in zip(
+                script.stages, _outcomes_said(script), ordered_stages(script), strict=True
+            )
             if stage.instruction.strip()
         )
     steps = [s.instruction.strip() for s in script.steps if s.instruction.strip()]
@@ -1884,31 +2002,35 @@ def _compile_v2(
     add(STYLE_HEADER, "\n".join(style_lines))
 
     paired = [
-        (stage, outcome)
-        for stage, outcome in zip(script.stages, outcomes_by_stage(script), strict=True)
+        (stage, outcome, ordered)
+        for stage, outcome, ordered in zip(
+            script.stages, _outcomes_said(script), ordered_stages(script), strict=True
+        )
         if stage.instruction.strip()
     ]
-    stages = [stage for stage, _ in paired]
+    stages = [stage for stage, _, _ in paired]
+    in_turn = [ordered for _, _, ordered in paired]
     if stages:
         names = {st.id: st.name for st in stages}
         add(
             f"{CONVERSATION_HEADER} {ADHERENCE_SENTENCES[script.adherence]}",
             "\n".join(
-                f"{i}. {_stage_line(stage, names, outcome)}"
-                for i, (stage, outcome) in enumerate(paired, 1)
+                f"{i}. {_stage_line(stage, names, outcome, ordered=ordered)}"
+                for i, (stage, outcome, ordered) in enumerate(paired, 1)
             ),
         )
 
     if script.step_outcomes and stages:
-        # The lead is the one rule for every step; each outcome is in its own step.
-        outcomes = [f"{OUTCOMES_HEADER} {OUTCOMES_LEAD}", _unplaced_outcome_lines(script)]
+        # The lead is the one rule for each kind of step; each outcome is in its own step.
+        lead = _outcomes_lead(in_turn, strict=script.adherence == "strict")
+        outcomes = [f"{OUTCOMES_HEADER} {lead}", _unplaced_outcome_lines(script)]
         sections.append("\n".join(part for part in outcomes if part))
     elif len(stages) > 1 and walks_through(script):
         sections.append(f"{OUTCOMES_HEADER} {STEPS_LEAD}")
 
     seed = script_seed(script)
     example_led = is_example_led(script)
-    if example_led and (blocks := _step_blocks(stages, languages, seed)):
+    if example_led and (blocks := _step_blocks(stages, languages, seed, in_turn)):
         # Example turns alone are how a step sounds; the action rules are for a walk-through.
         lead = f" {PROCEDURE_LEAD}" if walks_through(script) else ""
         add(f"{PROCEDURE_HEADER}{lead}", blocks)
@@ -2023,12 +2145,18 @@ def _example_tags(stage: ConversationStage, languages: Sequence[str]) -> list[st
 
 
 def _example_lines(
-    stage: ConversationStage, languages: Sequence[str], seed: str, *, first_step: bool
+    stage: ConversationStage,
+    languages: Sequence[str],
+    seed: str,
+    *,
+    first_step: bool,
+    ordered: bool = True,
 ) -> list[str]:
     """`stage`'s example turns in the call's languages (`_example_tags`), each labelled with
     its language and, for the hard moments, the moment. A busy turn is the first step's only:
     later in the call the person has already given their time, and the platform's own way-out
-    rules answer a "later"."""
+    rules answer a "later". A step that is talked about shows no "stuck" turn: nobody is doing
+    anything there to be stuck on, and the turn was one more wording of its question."""
     names = {lang.bcp47: lang.english_name for lang in built_languages()}
     tags = _example_tags(stage, languages)
     lines: list[str] = []
@@ -2038,7 +2166,9 @@ def _example_lines(
         lines += [f"{name}: {_quote(t)}" for t in _rotated(turns, f"{seed}{stage.id}")]
         for field, label in _MOMENT_LABELS:
             text = getattr(said, field)
-            if text and (field != "busy" or first_step) and not _textbook(text, tag):
+            if (field == "busy" and not first_step) or (field == "stuck" and not ordered):
+                continue
+            if text and not _textbook(text, tag):
                 lines.append(f"{name}, {label}: {_quote(text)}")
     return lines
 
@@ -2060,17 +2190,22 @@ def _spoken_turns(turns: Sequence[str], tag: str) -> list[str]:
     return clean or list(turns)
 
 
-def _step_blocks(stages: Sequence[ConversationStage], languages: Sequence[str], seed: str) -> str:
+def _step_blocks(
+    stages: Sequence[ConversationStage],
+    languages: Sequence[str],
+    seed: str,
+    in_turn: Sequence[bool],
+) -> str:
     """Under each stage's name, what its step points here for and nothing it says itself:
     the actions its step had no room for (`_with_actions`), then its example turns.
     `STEP_EXAMPLES_LEAD` is said once, above the blocks, when any turns are shown."""
     blocks: list[str] = []
     shown = False
-    for stage, step in zip(stages, stage_steps(stages), strict=True):
+    for stage, step, ordered in zip(stages, stage_steps(stages), in_turn, strict=True):
         lines: list[str] = []
         if stage.procedure and not _step_text(stage).actions_inline:
             lines += [_action_line(i, action) for i, action in enumerate(stage.procedure, 1)]
-        examples = _example_lines(stage, languages, seed, first_step=step == 1)
+        examples = _example_lines(stage, languages, seed, first_step=step == 1, ordered=ordered)
         shown = shown or bool(examples)
         lines += examples
         if lines:
@@ -2381,6 +2516,7 @@ __all__ = [
     "NO_CALL_BACKS_POLICY",
     "OBJECTIONS_LEAD",
     "OPENING_HEADER",
+    "ORDERED_OUTCOMES_LEAD",
     "OUTBOUND_OPENING_HEADER",
     "OUTCOMES_HEADER",
     "OUTCOMES_LEAD",
@@ -2397,6 +2533,7 @@ __all__ = [
     "SAY_EXACT_LINES",
     "SAY_EXACT_STEP",
     "SCRIPT_SCHEMA_VERSION",
+    "SETTLED_IN_STEP",
     "SOUNDS_LIKE_LEAD",
     "SOUNDS_LIKE_TONE_LEAD",
     "SPECIAL_TARGETS",
@@ -2409,6 +2546,7 @@ __all__ = [
     "STEP_OUTCOME_MAX",
     "STOPPED_EARLY_RULE",
     "STYLE_HEADER",
+    "TALK_OUTCOMES_LEAD",
     "V1_FAQ_HEADER",
     "V1_ONLY_FIELDS",
     "CallScript",
@@ -2447,10 +2585,13 @@ __all__ = [
     "fill_spoken_line",
     "fixed_ending",
     "has_checkpoints",
+    "in_order",
     "is_example_led",
     "mark_variables",
     "native_steps",
     "opening_line_of",
+    "ordered_stages",
+    "ordered_steps",
     "outbound_opening_of",
     "outcomes_by_stage",
     "per_call_sections_last",

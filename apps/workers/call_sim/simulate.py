@@ -31,6 +31,7 @@ from decimal import Decimal
 from typing import Any, Final
 
 import httpx
+from whyb_shared.call_script import ordered_steps
 from whyb_shared.calling_window import IST
 from whyb_shared.engine import google_openai_compat_base_url
 from whyb_shared.events import TranscriptTurn
@@ -254,6 +255,7 @@ async def read_steps(
         lines=lines,
         spec=spec,
         scenarios=judge.step_scenarios(agent.script),
+        ordered=ordered_steps(agent.script),
     )
     return replace(rec, progress=progress)
 

@@ -12,6 +12,7 @@ from sqlalchemy import text
 from tests.dispatch_budget_test import _tenant
 from tests.step_outcomes_test import _campaign, _script
 from whyb_shared.call_script import (
+    ORDERED_OUTCOMES_LEAD,
     OUTCOMES_HEADER,
     OUTCOMES_LEAD,
     StepOutcome,
@@ -23,11 +24,14 @@ from whyb_shared.call_script import (
 def test_the_instructions_forbid_leaving_a_step_before_its_outcome() -> None:
     """FAILS IF: the outcomes section only says to go on once reached, without forbidding
     going on before, which a model reads as a suggestion."""
+    assert "go on once what they say shows it" in ORDERED_OUTCOMES_LEAD
+    script = _script([StepOutcome(step=n, outcome=f"Step {n} is done.") for n in (1, 2, 3)])
+    body = compile_call_script(script)
+    assert ORDERED_OUTCOMES_LEAD in body
+    # A script the owner set to be followed closely holds every step to it, word for word as ever.
+    strict = compile_call_script(script.model_copy(update={"adherence": "strict"}))
     assert "then go on to the next step, and never before." in OUTCOMES_LEAD
-    body = compile_call_script(
-        _script([StepOutcome(step=n, outcome=f"Step {n} is done.") for n in (1, 2, 3)])
-    )
-    assert f"{OUTCOMES_HEADER} {OUTCOMES_LEAD}" in body
+    assert f"{OUTCOMES_HEADER} {OUTCOMES_LEAD}" in strict
     # Each step says its own outcome in the outline, as its engine step does.
     assert body.count("Go on only when: Step 2 is done.") == 2
 

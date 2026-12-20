@@ -1,11 +1,11 @@
 {
   "said_again": [
     "Before you speak, check your earlier lines: never say one of them again; say the next thing.",
-    "If they did not answer your line, ask one short new question instead of saying it again."
+    "If they did not answer your line, leave it and take up what they said instead."
   ],
   "asked_again": [
-    "Ask each question once; if the answer was unclear, ask in different words what they meant.",
-    "Never ask the question you just asked: take whatever they said as the answer and go on."
+    "Ask a question once; if they say something else, answer that and leave your question.",
+    "Never ask the question you just asked: reply to what they said, and ask it later only if it helps them."
   ],
   "reasked_name": [
     "Once they have said their name, use it and never ask for it again.",
@@ -36,12 +36,12 @@
     "Every sentence is said to the person on the line, never about them."
   ],
   "offered_more_too_soon": [
-    "Ask if they need anything else at most once, after the work is done; before that, give the next step.",
+    "Ask if they need anything else at most once, after the work is done.",
     "Do not offer more help while a step or question is open; if they say that is all, close."
   ],
   "stalled": [
-    "Never reply with only a reaction: add your next question or step in the same turn.",
-    "End each reply with one question or one step, unless they are closing the call."
+    "Never reply with only a reaction: answer what they said, or say what happens next.",
+    "If they are waiting for you, say the one thing that helps them now."
   ],
   "same_opening": [
     "Start most replies with the point itself, with no reaction word before it.",
@@ -80,8 +80,8 @@
     "Give the reason for the call without mentioning any earlier contact."
   ],
   "moved_on_unconfirmed": [
-    "Stay on a step until their own words show its result; a bare okay is not a result, so ask what they see.",
-    "Before the next step, check what they last said: if it does not show this step worked, ask what they see now."
+    "While they are doing something step by step, go on only when their own words show the last action worked.",
+    "In a walk-through, a bare okay does not show an action worked: ask what they see before the next one."
   ],
   "claimed_complete": [
     "Never say the work is finished while a step is left; say what is left and offer to finish it later.",
@@ -112,11 +112,11 @@
     "Never separate a name into letters unless they ask you to spell it."
   ],
   "asked_answered": [
-    "Take their last line as the answer to your question and go on from it.",
+    "Take their answer as it is: never ask the same thing again in other words.",
     "Before asking, check whether they already answered; if they did, do not ask."
   ],
   "restated": [
-    "Say a point once; after they reply, go on to the next thing.",
+    "Say a point once; after they reply, take up what they said.",
     "Never open with a summary of your last turn: start from what they just said."
   ],
   "invented_label": [
@@ -134,6 +134,10 @@
   "picked_for_them": [
     "Never choose for them: if their answer names none of the choices, ask which one.",
     "For a day, a time or an option, use only the one they said; with none said, ask."
+  ],
+  "asked_too_often": [
+    "Put a question at most twice on a call; passed over, leave it and follow what they want.",
+    "Before you ask, look back: if you asked it earlier and they spoke of something else, do not ask."
   ],
   "repeated_turn": [
     "Say each thing once in a reply, with one goodbye at most.",

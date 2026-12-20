@@ -252,6 +252,11 @@ _STEP_JOIN: Final = re.compile(r",|\band then\b|\bthen\b|\band\b", re.IGNORECASE
 _TWO_FIELDS: Final = _LivePattern(lambda: _say_entry("script_lint._TWO_FIELDS.english"), re.I)
 
 
+def english_clauses(sentence: str) -> list[str]:
+    """One English sentence of an instruction, a clause at a time."""
+    return [part.strip() for part in _STEP_JOIN.split(sentence)]
+
+
 def english_steps(text: str) -> int:
     """How many things an English line tells the person to do: each clause that opens with
     an instruction's verb, and two for one verb given two boxes or choices. The 27 Nov 2026

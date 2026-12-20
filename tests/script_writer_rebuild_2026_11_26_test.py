@@ -247,7 +247,7 @@ def test_one_step_request_is_small_and_holds_only_what_that_step_needs() -> None
         sources=context.grounding,
     )
     text = step_request(ask)
-    assert len(text) + len(step_writer.STEP_INSTRUCTION) < 5_000
+    assert len(text) + len(step_writer.STEP_INSTRUCTION) < 5_400
     assert 'THIS STEP: "Login"' in text and "already said" in text
     assert 'The step before: "Install"' in text
     # The step after is named so this one leaves its job to it (27 Nov 2026: the

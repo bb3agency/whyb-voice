@@ -132,6 +132,7 @@ async def test_a_real_call_is_checked_and_the_owner_sees_what_went_wrong(
     # Sorted: two kinds first appear on turn 9, and ORDER BY turn_idx leaves ties unordered.
     assert sorted(tuple(r) for r in rows) == [
         ("asked_again", 11),
+        ("asked_too_often", 11),
         ("false_history", 3),
         ("said_again", 9),
         # Three replies in a row opening with a reaction (real-call lessons of 9 and 26 Nov).
@@ -146,6 +147,7 @@ async def test_a_real_call_is_checked_and_the_owner_sees_what_went_wrong(
     # Sorted: "said_again" and "same_opening" both first appear on turn 9.
     assert sorted(m["kind"] for m in detail["mistakes"]) == [
         "asked_again",
+        "asked_too_often",
         "false_history",
         "said_again",
         "same_opening",
@@ -153,7 +155,14 @@ async def test_a_real_call_is_checked_and_the_owner_sees_what_went_wrong(
     labels = {m["kind"]: m["label"] for m in detail["mistakes"]}
     assert labels["said_again"] == call_mistakes.LESSONS["said_again"].label
     # On no line or campaign, so no script was repaired: our team has each one.
-    assert {m["fix"] for m in detail["mistakes"]} == {"repairing"}
+    # The question put too often is how the agent talks, no line of a script (`repair_map`).
+    assert {m["kind"]: m["fix"] for m in detail["mistakes"]} == {
+        "asked_again": "repairing",
+        "asked_too_often": "with_team",
+        "false_history": "repairing",
+        "said_again": "repairing",
+        "same_opening": "repairing",
+    }
     assert listed.status_code == 200, listed.text
     body = listed.json()
     assert body["window_days"] == call_mistakes.WINDOW_DAYS
@@ -161,10 +170,12 @@ async def test_a_real_call_is_checked_and_the_owner_sees_what_went_wrong(
         ("false_history", 1),
         ("said_again", 1),
         ("asked_again", 1),
+        ("asked_too_often", 1),
         ("same_opening", 1),
     }
     # Each kind is being fixed in the agent's own script (D-985), which the owner reads first.
-    assert {m["state"] for m in body["items"]} == {"script_fixing"}
+    in_script = [m for m in body["items"] if m["kind"] != "asked_too_often"]
+    assert {m["state"] for m in in_script} == {"script_fixing"}
     assert body["items"][0]["last_call_id"] == str(call_id)
     assert missing.status_code == 404
 
