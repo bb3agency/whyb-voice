@@ -101,6 +101,9 @@ we use v4 only.
 
 ## 4. App review: two permissions, two recordings (gate W-2)
 
+**Use `meta-app-review.md`**: the answers and recording steps as Meta's form asked for them on 20 Dec
+2026. Where the two differ, that file is newer (Meta wants captions, not a voice).
+
 App Dashboard > **App review > Permissions and features**. Request **advanced access** for:
 
 - `whatsapp_business_messaging` — "required to send messages on behalf of your clients";
@@ -165,7 +168,10 @@ quality rating, and receive account and template webhooks."*
 recording that does not show the message arriving in WhatsApp, or a privacy policy URL that
 does not load. Fix exactly that and resubmit the one permission.
 
-## 5. Access verification (gate W-3)
+## 5. Access verification (gate W-3): RETIRED BY META
+
+Meta's page now opens with "Access Verification is no longer required" (updated 23 Oct 2026, read
+20 Dec 2026). Nothing to do here; the text below is the old process.
 
 App Dashboard > **Basics > Verifications > Access verification**
 (`https://developers.facebook.com/documentation/development/release/access-verification.md`).
