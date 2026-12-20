@@ -56,7 +56,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST
+from whyb_shared.calling_window import IST, clock_words
 
 from apps.api.agents.models import CALL_CAP_MAX_S
 from apps.api.callbacks import on_call
@@ -272,7 +272,8 @@ def context_note(requested_at: datetime, note: str | None, *, source: str | None
     caller said, and it reaches the agent's instructions as a call variable.
     """
     note = redact(note).text if note else note
-    when = requested_at.astimezone(IST).strftime("%d %b at %H:%M")
+    at = requested_at.astimezone(IST)
+    when = f"{at:%d %b} at {clock_words(at)}"
     if source is not None and source.startswith(CLIENT_SCHEDULE_PREFIX):
         opening = f"The business arranged this follow-up call for {when}."
         return f"{opening} What it is about: {note}" if note else opening

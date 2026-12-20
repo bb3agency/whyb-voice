@@ -9,8 +9,9 @@ for Telugu is the English way.
 
 A figure is written out only where what it is cannot be mistaken: a rupee mark, a scale, a unit, a
 percent sign, a label in front of a code, the shape of an Indian phone number. Everything else,
-dates and clock times among it, is left as it was written, because a wrong reading is worse than
-the vendor's. The words are data (`spoken_numbers.json`).
+dates among it, is left as it was written, because a wrong reading is worse than the vendor's. A
+clock time stays in figures too, and a 24-hour one becomes a 12-hour one in every language: nobody
+says "16:10" on the phone (D-1163). The words are data (`spoken_numbers.json`).
 """
 
 from __future__ import annotations
@@ -362,6 +363,65 @@ def _code_said(found: re.Match[str]) -> str:
     return found["label"] + _joined(found, _by_digit(*groups))
 
 
+# --- clock times -------------------------------------------------------------------------------
+
+#: How many words from a time may say which half of the day it is.
+_NEAR_WORDS: Final = 2
+_CLOCK_TIME: Final = re.compile(
+    r"(?<![\w.,/:₹])(?P<hour>[01]?\d|2[0-4]):(?P<minute>[0-5]\d)(?::[0-5]\d)?(?![\d:])"
+    r"(?P<half>\s*[ap]\.?\s?m\b\.?)?",
+    re.IGNORECASE,
+)
+
+
+@cache
+def _hour_alone() -> re.Pattern[str]:
+    """ "16 o'clock" in the languages whose word for it is on file."""
+    return re.compile(
+        rf"(?<![\w.,/:₹\-])(?P<hour>1[3-9]|2[0-3])\s*(?P<word>{_any_of(_data()['hour_words'])})",
+        re.IGNORECASE,
+    )
+
+
+def _half_is_said(found: re.Match[str]) -> bool:
+    """A word beside the time already says it is after noon."""
+    near = [
+        *found.string[: found.start()].split()[-_NEAR_WORDS:],
+        *found.string[found.end() :].split()[:_NEAR_WORDS],
+    ]
+    return any(word in part.casefold() for part in near for word in _data()["after_noon_words"])
+
+
+def _clock_said(found: re.Match[str]) -> str:
+    """ "16:10" as "4:10 PM", and as "4:10" beside a word for the afternoon. One that is a 12-hour
+    time as it stands is left."""
+    hour, minute = int(found["hour"]), found["minute"]
+    if 1 <= hour <= 12 and not found["hour"].startswith("0"):
+        return found[0]
+    said = f"{hour % 12 or 12}:{minute}"
+    if found["half"]:
+        return f"{said}{found['half']}"
+    if 1 <= hour <= 12 or (hour > 12 and hour < 24 and _half_is_said(found)):
+        return _joined(found, said)
+    return _joined(found, f"{said} {_data()['am_pm'][12 <= hour < 24]}")
+
+
+def _hour_said(found: re.Match[str]) -> str:
+    hour = int(found["hour"]) - 12
+    if _half_is_said(found):
+        return f"{hour} {found['word']}"
+    return (
+        f"{hour} {_data()['am_pm'][1]} {_data()['hour_words'][found['word'].casefold()]}".rstrip()
+    )
+
+
+def twelve_hour(text: str) -> str:
+    """`text` with no 24-hour clock time in it."""
+    if not any(ch.isdigit() for ch in text):
+        return text
+    return _hour_alone().sub(_hour_said, _CLOCK_TIME.sub(_clock_said, text))
+
+
 # --- the whole line ------------------------------------------------------------------------------
 
 
@@ -374,7 +434,7 @@ def spoken_figures(text: str, language: str) -> str:
     phone numbers and codes digit by digit in any language."""
     if not any(ch.isdigit() for ch in text):
         return text
-    out = text
+    out = twelve_hour(text)
     if figures_in_words(language):
         out = _money().sub(_money_said, out)
         out = _measured().sub(_measured_said, out)
@@ -393,4 +453,4 @@ def goes_on(sentence: str) -> bool:
     return bool(words) and words[-1].casefold() in _data()["sentence_goes_on_after"]
 
 
-__all__ = ["figures_in_words", "goes_on", "spoken_figures", "whole_in_words"]
+__all__ = ["figures_in_words", "goes_on", "spoken_figures", "twelve_hour", "whole_in_words"]

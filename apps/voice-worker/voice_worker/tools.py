@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import Any, Final
 
 from loguru import logger
@@ -17,6 +18,7 @@ from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.frames.frames import FunctionCallResultProperties
 from pipecat.services.llm_service import FunctionCallParams
+from whyb_shared.call_clock import told_at
 from whyb_shared.turn_checks import looks_something_up, says_they_will_call
 from whyb_shared.voice_session import (
     ARRANGE_CALL,
@@ -153,7 +155,7 @@ class CallTools:
             self._conductor.tool_ended()
         logger.bind(tool=tool.name, status=str(answer.get("status", ""))).info("tool_ran")
         self._conductor.tool_answered(tool.name, answer)
-        await params.result_callback(answer)
+        await params.result_callback(told_at(answer, datetime.now(UTC)))
 
     def _tell_late(self, name: str, request: asyncio.Task[Mapping[str, Any]]) -> None:
         self._late.discard(request)

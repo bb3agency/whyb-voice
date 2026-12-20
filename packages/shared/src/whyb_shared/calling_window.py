@@ -31,8 +31,9 @@ comparison written the obvious way here would put the boundary back one function
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Final
 from zoneinfo import ZoneInfo
 
@@ -61,6 +62,10 @@ CALLING_HOURS_RULE = "calling_hours"
 #: that the tick and the engine have room and short enough that "call me in ten minutes"
 #: still books.
 MIN_LEAD = timedelta(minutes=5)
+
+#: The read-back and the caller's yes, between a time being worked out and it being booked. Without
+#: it "in five minutes" is too soon by the time they have agreed to it.
+SAYING_IT = timedelta(minutes=2)
 
 #: How far ahead a caller may book. The bound is `campaigns.scheduling.MAX_HORIZON`'s
 #: argument in miniature — the failure it catches is a year typo — sized much shorter
@@ -148,11 +153,54 @@ SLOT_REFUSALS: frozenset[str] = frozenset(
 )
 
 
+def clock_words(at: datetime | time) -> str:
+    """ "4:10 PM". The only form of a clock time an agent is given: shown "16:10", it said "16:10"
+    to the caller (20 Dec 2026, D-1163)."""
+    # `%-I` is platform-dependent; the arithmetic is not.
+    return f"{at.hour % 12 or 12}:{at.minute:02d} {'AM' if at.hour < 12 else 'PM'}"
+
+
 def _spoken(at_ist: datetime) -> str:
-    hour = at_ist.hour % 12 or 12
-    meridiem = "AM" if at_ist.hour < 12 else "PM"
-    # `%-d`/`%-I` are platform-dependent; the arithmetic above is not.
-    return f"{at_ist:%A} {at_ist.day} {at_ist:%B} at {hour}:{at_ist:%M} {meridiem}"
+    return f"{at_ist:%A} {at_ist.day} {at_ist:%B} at {clock_words(at_ist)}"
+
+
+def _slot(at_ist: datetime) -> Slot:
+    return Slot(at_utc=at_ist.astimezone(UTC), at_ist=at_ist, spoken=_spoken(at_ist))
+
+
+_CLOCK: Final = re.compile(
+    r"(?P<hour>\d{1,2})(?:[:.](?P<minute>[0-5]\d))?\s*(?:(?P<half>[ap])\.?\s?m\.?)?", re.IGNORECASE
+)
+
+
+def parse_clock(text: str) -> time | None:
+    """ "4:10 PM", "4 pm" or "16:10" as a time of day; None for anything else.
+
+    "2:10" with nothing to say which half is the afternoon: 2:10 in the morning is a time we may
+    never ring, so there is one reading of it. "02:10" is a 24-hour clock and stays the night."""
+    found = _CLOCK.fullmatch(text.strip())
+    if found is None or (found["minute"] is None and found["half"] is None):
+        return None
+    hour, minute = int(found["hour"]), int(found["minute"] or 0)
+    half = (found["half"] or "").lower()
+    if half and 1 <= hour <= 12:
+        hour = hour % 12 + (12 if half == "p" else 0)
+    elif not half and len(found["hour"]) == 1 and 1 <= hour < DEFAULT_WINDOW[0].hour:
+        hour += 12
+    return time(hour, minute) if hour < 24 else None
+
+
+def parse_day(text: str, now: datetime) -> date | None:
+    """ "2026-12-20", "today" or "tomorrow" as a day in India."""
+    said = " ".join(text.lower().split())
+    today = ist_wall_clock(now).date()
+    ahead = {"today": 0, "tomorrow": 1, "day after tomorrow": 2}.get(said)
+    if ahead is not None:
+        return today + timedelta(days=ahead)
+    try:
+        return datetime.strptime(said, "%Y-%m-%d").date()
+    except ValueError:
+        return None
 
 
 def today_in_india(now: datetime) -> str:
@@ -163,7 +211,7 @@ def today_in_india(now: datetime) -> str:
     """
     at = ist_wall_clock(now)
     return (
-        f"Today is {at:%A} {at.day} {at:%B} {at.year} and it is {at:%H:%M} in India, so "
+        f"Today is {at:%A} {at.day} {at:%B} {at.year} and it is {clock_words(at)} in India, so "
         f"today's date is {at:%Y-%m-%d}."
     )
 
@@ -180,7 +228,7 @@ def resolve_slot(
     **IT REFUSES; IT NEVER GUESSES.** "Tuesday at 4" is ambiguous in two directions — which
     Tuesday, and which four — and both are resolved by the MODEL, in conversation with the
     caller, before this function is reached: the agent's function description requires a
-    full calendar date and a 24-hour clock time, which is the established shape for
+    calendar date and a clock time, which is the established shape for
     handing a natural-language datetime to a machine (an absolute value with no relative
     words left in it). What arrives here is therefore already a decision, and this
     function's job is to refuse the decisions we may not act on rather than to repair them.
@@ -205,24 +253,46 @@ def resolve_slot(
                 f"suits them, then try again with the full date. {today_in_india(now)}"
             ),
         )
-    try:
-        day = datetime.strptime(date_text.strip(), "%Y-%m-%d").date()
-        clock = datetime.strptime(time_text.strip(), "%H:%M").time()
-    except ValueError:
+    day, clock = parse_day(date_text, now), parse_clock(time_text)
+    if day is None or clock is None:
         return SlotRefusal(
             code="unreadable_time",
             say=(
                 "I could not read that day and time. Give the date as YYYY-MM-DD and the time "
-                "as HH:MM, 24-hour. Ask the caller again if you are unsure, and be clear "
+                "like 4:10 PM. Ask the caller again if you are unsure, and be clear "
                 f"whether they mean morning or evening. {today_in_india(now)}"
             ),
         )
 
-    at_ist = datetime.combine(day, clock, tzinfo=IST)
+    return _bookable(datetime.combine(day, clock, tzinfo=IST), now=now, window=window)
+
+
+def _soonest(now: datetime, window: tuple[time, time]) -> Slot:
+    return _slot(next_window_opening(_rounded_up(now + MIN_LEAD + SAYING_IT, 5), window))
+
+
+def _rounded_up(moment: datetime, minutes: int) -> datetime:
+    """`moment` in IST at the next whole `minutes` of the clock."""
+    at = ist_wall_clock(moment)
+    floor = at.replace(minute=at.minute - at.minute % minutes, second=0, microsecond=0)
+    return floor if floor == at else floor + timedelta(minutes=minutes)
+
+
+def _bookable(at_ist: datetime, *, now: datetime, window: tuple[time, time]) -> Slot | SlotRefusal:
     at_utc = at_ist.astimezone(UTC)
     now_utc = now.astimezone(UTC)
 
-    if at_utc < now_utc + MIN_LEAD:
+    if now_utc < at_utc < now_utc + MIN_LEAD:
+        soonest = _soonest(now, window)
+        return SlotRefusal(
+            code="too_soon",
+            say=(
+                f"That is too soon to set up. Offer the caller {soonest.spoken}, the soonest we "
+                f"can call, or offer to keep talking now. {today_in_india(now)}"
+            ),
+            alternative=soonest,
+        )
+    if at_utc <= now_utc:
         return SlotRefusal(
             code="too_soon",
             say=(
@@ -240,20 +310,70 @@ def resolve_slot(
         )
     if not within_window(at_ist, window):
         opens_ist = next_window_opening(at_ist, window)
-        alternative = Slot(
-            at_utc=opens_ist.astimezone(UTC), at_ist=opens_ist, spoken=_spoken(opens_ist)
-        )
+        alternative = _slot(opens_ist)
         start, end = window
         return SlotRefusal(
             code="outside_calling_hours",
             say=(
-                f"We are only allowed to ring people between {start:%H:%M} and {end:%H:%M}. "
+                f"We are only allowed to ring people between {clock_words(start)} and "
+                f"{clock_words(end)}. "
                 f"Offer the caller {alternative.spoken} instead, or ask for another time "
                 "inside those hours."
             ),
             alternative=alternative,
         )
-    return Slot(at_utc=at_utc, at_ist=at_ist, spoken=_spoken(at_ist))
+    return _slot(at_ist)
+
+
+def slot_after(
+    minutes: float, *, now: datetime, window: tuple[time, time] = DEFAULT_WINDOW
+) -> Slot | SlotRefusal:
+    """The time `minutes` from now, for a caller who said how long and not when ("in ten minutes").
+    Ours to work out: a model with no clock turned ten minutes at 1:57 PM into 4:10 PM.
+
+    Rounded up to five minutes, as a person would say it; a shorter wait than ten to the minute."""
+    if not 0 < minutes <= MAX_AHEAD.total_seconds() / 60 + 1:
+        return _bookable(
+            ist_wall_clock(now) + (MAX_AHEAD + timedelta(days=1) if minutes > 0 else timedelta()),
+            now=now,
+            window=window,
+        )
+    at = _rounded_up(now + timedelta(minutes=minutes), 5 if minutes >= 10 else 1)
+    if timedelta(minutes=minutes) >= MIN_LEAD:
+        at = max(at, _rounded_up(now + MIN_LEAD + SAYING_IT, 1))
+    return _bookable(at, now=now, window=window)
+
+
+#: The usual hour of a part of the day a caller named without one.
+PARTS_OF_DAY: Final = {"morning": time(10, 0), "afternoon": time(15, 0), "evening": time(18, 0)}
+
+
+def next_day_at(clock: time, now: datetime) -> date:
+    """The day of the next `clock`, for a time given with no day."""
+    today = ist_wall_clock(now).date()
+    gone = datetime.combine(today, clock, tzinfo=IST) <= now
+    return today + timedelta(days=1) if gone else today
+
+
+def offer_in_part(
+    day: date | None,
+    part: time,
+    *,
+    now: datetime,
+    round_minutes: int,
+    window: tuple[time, time] = DEFAULT_WINDOW,
+) -> Slot | SlotRefusal:
+    """The time to offer for a part of a day (`PARTS_OF_DAY`): its usual hour, or on a day when that
+    hour has gone the next round time from now. With no day, the next such part of a day."""
+    today = ist_wall_clock(now).date()
+    at = datetime.combine(day or today, part, tzinfo=IST)
+    soonest = _rounded_up(now + MIN_LEAD, max(1, round_minutes))
+    if at < soonest and at.date() == today:
+        at = soonest if day is not None else at + timedelta(days=1)
+    slot = _bookable(at, now=now, window=window)
+    if isinstance(slot, SlotRefusal) and slot.alternative is not None:
+        return slot.alternative
+    return slot
 
 
 def offer_on_day(
@@ -290,13 +410,21 @@ __all__ = [
     "IST",
     "MAX_AHEAD",
     "MIN_LEAD",
+    "PARTS_OF_DAY",
+    "SAYING_IT",
     "SLOT_REFUSALS",
     "Slot",
     "SlotRefusal",
+    "clock_words",
     "ist_wall_clock",
+    "next_day_at",
     "next_window_opening",
+    "offer_in_part",
     "offer_on_day",
+    "parse_clock",
+    "parse_day",
     "resolve_slot",
+    "slot_after",
     "today_in_india",
     "within_window",
 ]

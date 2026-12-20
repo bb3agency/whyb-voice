@@ -55,7 +55,9 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+import re
 import secrets
+import time
 from dataclasses import dataclass, replace
 from typing import Annotated, Any, Final, cast
 from uuid import UUID
@@ -64,6 +66,7 @@ from fastapi import APIRouter, Path, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_clock import read_when
 from whyb_shared.config import EngineName, source_addresses
 from whyb_shared.worker_api import (
     MAX_IDENTIFIER,
@@ -230,10 +233,23 @@ def _yes(value: str | None) -> bool:
     return (value or "").strip().lower() in {"yes", "true"}
 
 
+def _number(value: str | None) -> float | None:
+    """A count as a model writes one: "10", "1.5", "10 minutes"."""
+    found = re.match(r"\s*(\d{1,6}(?:\.\d{1,2})?)", value or "")
+    return float(found.group(1)) if found else None
+
+
+def _wait_minutes(args: dict[str, str]) -> float | None:
+    minutes, hours = _number(args.get("in_minutes")), _number(args.get("in_hours"))
+    return (minutes or 0) + (hours or 0) * 60 or None
+
+
 def _callback_request(args: dict[str, str], caller: CallerIdentityIn) -> CallbackBookIn:
     return CallbackBookIn(
         callback_date=_clip(args.get("callback_date"), MAX_IDENTIFIER),
         callback_time=_clip(args.get("callback_time"), MAX_IDENTIFIER),
+        wait_minutes=_wait_minutes(args),
+        said_when=_clip(args.get("said_when"), MAX_TOOL_TEXT),
         confirmed=_yes(args.get("confirmed")),
         note=_clip(args.get("note"), MAX_TOOL_TEXT),
         language=_clip(args.get("language"), 8),
@@ -457,13 +473,39 @@ def _answer(status: str, say: str, **extra: str | None) -> JSONResponse:
 
 #: The arguments that make two calls of one platform tool on one call different requests.
 #: The wording of a reason or a note is not one of them: a backup model re-running the turn
-#: writes it again in its own words. A call-back for another time is another request.
+#: writes it again in its own words. A call-back for another time is another request, and so is
+#: "in ten minutes" said again later (`_once_args`).
 MEANINGFUL_ARGUMENTS: Final[dict[str, tuple[str, ...]]] = {
     OPT_OUT: (),
-    CALLBACK: ("callback_date", "callback_time", "confirmed"),
+    CALLBACK: (
+        "callback_date",
+        "callback_time",
+        "in_minutes",
+        "in_hours",
+        "now",
+        "named",
+        "confirmed",
+    ),
     CALLBACK_CANCEL: (),
     HANDOFF: (),
 }
+
+#: A backup model runs a turn again within seconds; a caller who repeats a wait does so later.
+_SAME_WAIT_S: Final = 60
+
+
+def _once_args(tool: str, args: dict[str, str]) -> dict[str, str]:
+    """What tells one request from another, for `once_per_call`."""
+    asked = dict(args)
+    if tool == CALLBACK:
+        # What the caller named and not how it was put: a time refused as not theirs is asked for
+        # again once they do say it.
+        said = read_when(args.get("said_when") or "")
+        asked["named"] = f"{said.wait} {sorted(said.clocks)}"
+        if _wait_minutes(args) is not None or said.wait is not None:
+            asked["now"] = str(int(time.time() // _SAME_WAIT_S))
+    return {key: asked.get(key) or "" for key in MEANINGFUL_ARGUMENTS[tool]}
+
 
 #: Booking and cancelling act on one promise per call, so an answer kept for one of them
 #: stops being true once another has changed it: booked for four, moved to five, then four
@@ -622,7 +664,7 @@ async def engine_action(
     answer = await once_per_call(
         call_ref=live.engine_call_id,
         action=tool,
-        args={key: args.get(key) or "" for key in MEANINGFUL_ARGUMENTS[tool]},
+        args=_once_args(tool, args),
         run=_run,
         family=CALLBACK_FAMILY if tool in (CALLBACK, CALLBACK_CANCEL) else None,
     )

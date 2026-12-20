@@ -36,7 +36,7 @@ class TestChatTool:
 #: The parameters of our own actions a test turn reports back (`TestChatTool.arguments`):
 #: the call-back's day and time (`reliability/engine_actions.definitions`,
 #: `arrange_return_call`), which the rehearsal says as "Would book a call-back for 5 PM".
-OUR_ARGUMENTS: Final = frozenset({"callback_date", "callback_time"})
+OUR_ARGUMENTS: Final = frozenset({"callback_date", "callback_time", "in_minutes", "in_hours"})
 
 
 @dataclass(frozen=True, slots=True)

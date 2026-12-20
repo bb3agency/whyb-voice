@@ -31,12 +31,26 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Final
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import Slot, SlotRefusal, offer_on_day, resolve_slot
+from whyb_shared.call_clock import on_the_dial, read_when
+from whyb_shared.calling_window import (
+    PARTS_OF_DAY,
+    Slot,
+    SlotRefusal,
+    clock_words,
+    next_day_at,
+    offer_in_part,
+    offer_on_day,
+    parse_clock,
+    parse_day,
+    resolve_slot,
+    slot_after,
+)
+from whyb_shared.turn_checks import names_an_hour
 from whyb_shared.worker_api import (
     CallbackBookIn,
     CallbackCancelIn,
@@ -249,6 +263,9 @@ async def callback_before_booking(
     `resolve_slot` runs before any write and why an unbookable time is a 200 with
     `not_booked`. A time outside 09:00-21:00 IST is unlawful to dial (TCCCPR; SEC-COMP §3).
 
+    A WAIT IS WORKED OUT HERE ("in ten minutes"), from our clock, and the time the model gives is
+    held against the caller's own words (`_held_to_their_words`).
+
     CONFIRM-BEFORE-COMMIT IS A SERVER-SIDE CONTROL, NOT A LINE IN A PROMPT. We cannot see
     the conversation in which the model resolved "Tuesday at four", so the tool refuses to
     book without `confirmed` and hands back the unambiguous spoken form to read out.
@@ -260,9 +277,28 @@ async def callback_before_booking(
         return CallbackToolOut(
             status="not_booked", reason=TRIAL_CALLBACK_RULE, say=TRIAL_CALLBACK_SAY
         )
-    if request.callback_date and not (request.callback_time or "").strip():
+    now = datetime.now(UTC)
+    clock = (request.callback_time or "").strip()
+    if request.wait_minutes is not None:
+        slot = slot_after(request.wait_minutes, now=now)
+    elif (part := PARTS_OF_DAY.get(clock.lower())) is not None:
+        day = parse_day(request.callback_date, now) if request.callback_date else None
+        return _offer(
+            offer_in_part(day, part, now=now, round_minutes=_round_minutes()),
+            "They gave a part of the day only.",
+        )
+    elif request.callback_date and not clock:
         return _offer_for_day(request.callback_date)
-    slot = resolve_slot(request.callback_date, request.callback_time, now=datetime.now(UTC))
+    else:
+        day_text = request.callback_date
+        if not day_text and (at := parse_clock(clock)) is not None:
+            day_text = next_day_at(at, now).isoformat()
+        slot = resolve_slot(day_text, clock, now=now)
+    held = _held_to_their_words(slot, request.said_when or "", now=now)
+    if isinstance(held, CallbackToolOut):
+        return held
+    agreed = request.confirmed and held is slot
+    slot = held
     if isinstance(slot, SlotRefusal):
         return CallbackToolOut(
             status="not_booked",
@@ -270,14 +306,14 @@ async def callback_before_booking(
             say=slot.say,
             booked_for=slot.alternative.spoken if slot.alternative else "",
         )
-    if not request.confirmed:
+    if not agreed:
         return CallbackToolOut(
             status="needs_confirmation",
             booked_for=slot.spoken,
             say=(
                 "Say this time to the caller once, here only, as a question whether it suits "
-                f"them: {slot.spoken}. If they agree, call this again with the confirmation "
-                "set. If they want a different time, ask for it and start again."
+                f"them: {slot.spoken}. If they agree, call this again with {_as_given(slot)} and "
+                "confirmed yes. If they want a different time, call this with theirs."
             ),
         )
     return slot
@@ -286,21 +322,65 @@ async def callback_before_booking(
 def _offer_for_day(date_text: str) -> CallbackToolOut:
     """A day with no time gets one concrete time to ask about (`calling_window.offer_on_day`),
     rather than another "what time?" (D-1088)."""
-    offered = offer_on_day(
-        date_text,
-        now=datetime.now(UTC),
-        round_minutes=get_settings().callback_offer_round_minutes,
-    )
+    offered = offer_on_day(date_text, now=datetime.now(UTC), round_minutes=_round_minutes())
+    return _offer(offered, "They gave a day only.")
+
+
+def _round_minutes() -> int:
+    return get_settings().callback_offer_round_minutes
+
+
+def _as_given(slot: Slot) -> str:
+    """`slot` as this tool takes it back."""
+    return f"callback_date {slot.at_ist:%Y-%m-%d}, callback_time {clock_words(slot.at_ist)}"
+
+
+#: How far a time may be from the wait the caller named before it is another time: the turn that
+#: asks, the read-back and the rounding.
+_SAME_WAIT: Final = timedelta(minutes=15)
+#: The time given is not the one in the caller's words.
+CALLBACK_NOT_WHAT_THEY_SAID: Final = "not_what_they_said"
+
+
+def _held_to_their_words(
+    slot: Slot | SlotRefusal, words: str, *, now: datetime
+) -> Slot | SlotRefusal | CallbackToolOut:
+    """`slot`, unless the caller's words name another time. A wait they gave replaces it, and is
+    then read back like any other; a clock time it disagrees with is refused. Words that name
+    neither say nothing against it."""
+    said = read_when(words)
+    if said.wait is not None and not said.clocks and not names_an_hour(words):
+        meant = slot_after(said.wait, now=now)
+        if not isinstance(meant, Slot):
+            return meant
+        near = isinstance(slot, Slot) and abs(slot.at_utc - meant.at_utc) <= _SAME_WAIT
+        return slot if near else meant
+    if (
+        isinstance(slot, Slot)
+        and said.clocks
+        and on_the_dial(slot.at_ist.hour, slot.at_ist.minute) not in said.clocks
+    ):
+        return CallbackToolOut(
+            status="not_booked",
+            reason=CALLBACK_NOT_WHAT_THEY_SAID,
+            say=(
+                "Nothing was booked or changed: the time you gave is not the one they said. Call "
+                "this again with the time they said; if you are unsure, ask them which time once."
+            ),
+        )
+    return slot
+
+
+def _offer(offered: Slot | SlotRefusal, gave: str) -> CallbackToolOut:
     if isinstance(offered, SlotRefusal):
         return CallbackToolOut(status="not_booked", reason=offered.code, say=offered.say)
-    clock = f"{offered.at_ist:%H:%M}"
     return CallbackToolOut(
         status="needs_confirmation",
         booked_for=offered.spoken,
         say=(
-            f"They gave a day only. Offer this time once, as a question: {offered.spoken}. "
-            f"If they agree or do not object, call this again with time {clock} and the "
-            "confirmation set. If they name another time, use theirs. Never ask for a time "
+            f"{gave} Offer this time once, as a question: {offered.spoken}. "
+            f"If they agree or do not object, call this again with {_as_given(offered)} and "
+            "confirmed yes. If they name another time, use theirs. Never ask for a time "
             "again."
         ),
     )
@@ -311,11 +391,13 @@ def callback_booked_say(slot: Slot) -> str:
 
     The caller heard the time at the read-back, so the answer does not carry it again: a
     time in the answer was said back, so the close repeated the booked time two and three
-    times (29 Nov 2026, 08:25 and 13:31 calls).
+    times (29 Nov 2026, 08:25 and 13:31 calls). Told only that, an agent corrected by the caller
+    agreed aloud and booked nothing new (20 Dec 2026, D-1163).
     """
     del slot
     return (
-        "It is booked. Never say the day or time again. If the call goes on, go on; if it is "
+        "It is booked. Never say the day or time again. If they want another time, call this again "
+        "with it before you agree, or the old time stands. If the call goes on, go on; if it is "
         "done, thank them and say goodbye once, in one short sentence, and say nothing after."
     )
 
@@ -526,6 +608,7 @@ async def request_handoff_unplaced(
 __all__ = [
     "CALLBACK_NOT_BOOKABLE_RULE",
     "CALLBACK_NOT_BOOKABLE_SAY",
+    "CALLBACK_NOT_WHAT_THEY_SAID",
     "ENGINE_CANNOT_TRANSFER",
     "OPTOUT_DONE_SAY",
     "CallLocator",

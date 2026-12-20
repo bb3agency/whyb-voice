@@ -45,9 +45,12 @@ def _shared(before: list[str], now: list[str]) -> int:
     return next((at for at, (a, b) in enumerate(pairs) if a != b), min(len(before), len(now)))
 
 
+CLOCK = "For you only: now "
+
+
 async def test_a_request_begins_with_all_of_the_one_before_it(stand: Stand) -> None:
     """Through two actions, two interruptions and the notes about single turns, only a turn's own
-    note is not read again."""
+    note is not read again, and the time with the one line it stands in front of (D-1163)."""
     replies = [
         *(_answer(name) for name in "ab"),
         Reply(
@@ -95,7 +98,8 @@ async def test_a_request_begins_with_all_of_the_one_before_it(stand: Stand) -> N
     lost = []
     for before, now in itertools.pairwise(requests):
         left = before[_shared(before, now) :]
-        lost += [piece for piece in left if NOTE not in piece]
+        left = [piece for piece in left if NOTE not in piece]
+        lost += left[2:] if left and CLOCK in left[0] else left
     assert lost == []
     whole = sum(len("".join(each)) for each in requests[1:])
     read_again = sum(

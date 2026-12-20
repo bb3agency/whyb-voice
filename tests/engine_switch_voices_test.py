@@ -471,7 +471,9 @@ async def test_an_agent_on_our_own_keys_answers_from_its_own_prompt_and_runs_no_
 
     second = await chat.test_chat(ref, "Sure?", session=first.session)
     assert second.session == first.session and second.reply == "Yes, at five."
-    assert [m["role"] for m in asked[-1]].count("user") == 2, "the conversation was not kept"
+    told = [m["content"] for m in asked[-1] if m["role"] == "user"]
+    kept = [line for line in told if not line.startswith("For you only: now ")]
+    assert len(kept) == 2 and len(told) == 3, "the conversation was not kept, or the clock was"
     # A session of another agent starts its own conversation.
     other = await engine.create_agent(_config(tenant_id, uuid.uuid4()))
     answers = iter([ChatOutcome(content="Hello.")])

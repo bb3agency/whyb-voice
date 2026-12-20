@@ -233,7 +233,7 @@ def test_the_prompt_says_the_turn_and_voice_rules() -> None:
     assert "answer just that" in ANYTHING_SAID_RULE and "a reaction only if it fits" in block
     assert "one question a turn" in block and "brackets" in block
     assert "never the caller's" in block
-    assert "actions or notes" in block and "say the time" in block
+    assert "actions or notes" in block and "say times as" in block
     assert "never re-ask" in block
     assert "One offer at most, then close." in WAYS_OUT_RULE
     assert '"?" on every question' in block

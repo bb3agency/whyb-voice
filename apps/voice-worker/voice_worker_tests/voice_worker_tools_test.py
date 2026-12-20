@@ -76,6 +76,7 @@ async def test_a_tool_runs_and_the_answer_is_spoken(stand: Stand) -> None:
         for content in call.asked[2]["contents"]
         for part in content["parts"]
     ]
+    shape = [said for said in shape if not said.startswith("For you only: now ")]
     assert shape[2] == "Let me check."
     assert shape[3] in ("functionCall", "function_call")
     assert shape[4] in ("functionResponse", "function_response")
@@ -292,6 +293,7 @@ async def test_a_caller_who_comes_back_is_spoken_to_where_the_call_was(stand: St
         "Okay, at five.",
     ]
     told = [part["text"] for c in call.asked[0]["contents"] for part in c["parts"]]
+    told = [said for said in told if not said.startswith("For you only: now ")]
     assert told[:2] == ["Namaste.", "Get me a person."] and note in told[-1]
     with wave.open(io.BytesIO(call.recording)) as whole:
         frames = whole.readframes(whole.getnframes())

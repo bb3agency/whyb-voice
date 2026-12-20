@@ -3170,12 +3170,16 @@ DEFAULT_PRIMARY_LANGUAGE: Final = "te-IN"
 _NEUTRAL_AMOUNTS: Final = "- Amounts in words as people say them, never ₹ or digits."
 _DEFAULT_AMOUNTS: Final = amounts_rule(DEFAULT_PRIMARY_LANGUAGE) or _NEUTRAL_AMOUNTS
 
+#: When to say what time it is now is not here but beside the time itself, where each engine gives
+#: it (`call_clock.CLOCK_RULE`; `apps/api/engine/bolna`). "Never say the time now" stood here for a
+#: platform whose added time was read out (D-739), and it made an agent asked the time say it could
+#: not tell (20 Dec 2026, D-1163).
 #: The HOW TO SPEAK bullets both forms carry (`VOICE_STYLE_GUIDANCE`, `EXAMPLE_LED_GUIDANCE`).
 _PUNCTUATION_BULLET: Final = (
     '- Sentences of ten words or fewer, full stops between; "?" on every question. '
     "No markdown, "
-    "emoji, brackets, dashes, slashes, ellipses, lists, links, actions or notes; never say the "
-    "time now.\n"
+    "emoji, brackets, dashes, slashes, ellipses, lists, links, actions or notes; "
+    'say times as "4:10 pm".\n'
 )
 _NUMBER_BULLETS: Final = (
     f"{_WRITTEN_FORM_BULLET}"
@@ -3307,7 +3311,7 @@ _SCREEN_NO_REPEAT: Final = (
     "Never re-ask what they said or repeat a sentence; a step they could not do, say again, "
     "shorter."
 )
-_SCREEN_ANCHOR: Final = "never say the time now.\n"
+_SCREEN_ANCHOR: Final = 'say times as "4:10 pm".\n'
 #: Where a button sits is a fact like any other: on the Rytu Khata call of 29 Nov 2026 the
 #: agent said a plus button was at the top, then, when it was not, at the bottom. What the
 #: caller describes is the only map the agent has, so it guides from that. Platform text, so it

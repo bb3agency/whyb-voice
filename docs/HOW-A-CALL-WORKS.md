@@ -79,6 +79,10 @@ Afterwards: if our side failed before the agent spoke, the client is not charged
 the minutes are charged. The operator's call page says why under "How it ended". A copy that died without
 reporting has its call closed after about 15 minutes with what we had.
 
+**The time, and call backs.** The agent always knows the time in India and tells it when asked. "Call me in
+ten minutes" is worked out by our own clock. If the caller changes the time, the same call back moves; if the
+agent agreed and forgot to move it, the reading after the call moves it to the time they last asked for.
+
 **Campaign calls we cut short.** When a fault of ours ends the talk before it had come to an outcome, that
 person does not count as reached. They are listed on the campaign's page and in Needs attention, with two
 buttons: **Call again** and **No need**. Nothing rings them by itself, because being rung twice annoys people.

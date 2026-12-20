@@ -25,12 +25,14 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final, cast
 from uuid import UUID, uuid4
 
 import httpx
 from pydantic import BaseModel
 from sqlalchemy import text
+from whyb_shared.call_clock import clock_line, told_at, with_clock
 from whyb_shared.call_script import substitute_variables
 from whyb_shared.config import OWN_KEY_ENGINES, EngineName
 from whyb_shared.engine import (
@@ -332,7 +334,7 @@ class OwnStackChat:
         if call.name == self._knowledge_tool:
             found = await self._look_up(ref, call)
             return (
-                json.dumps(found, ensure_ascii=False),
+                json.dumps(told_at(found, datetime.now(UTC)), ensure_ascii=False),
                 TestChatTool(name=call.name, status=found["status"]),
             )
         try:
@@ -359,6 +361,8 @@ class OwnStackChat:
         told: str | None = None,
     ) -> ChatOutcome:
         """`told`: a line for the model about this reply alone, which is kept nowhere."""
+        clock = {"role": "user", "content": clock_line(datetime.now(UTC))}
+        messages = with_clock(messages, clock)
         if told is not None:
             messages = [*messages, {"role": "user", "content": told}]
         cfg = get_settings()

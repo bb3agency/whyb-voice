@@ -354,7 +354,13 @@ _VOICE_BUFFER: Final = 150
 #: variables"), and the prompt's last line, which is where the model reads the id every tool
 #: asks for (`bolna_actions`). Ours alone, so it comes off again when the prompt is read back.
 EXECUTION_VARIABLE: Final = "execution_id"
-_CALL_ID_LINE: Final = f"\nCall id, for tools only, never said: {{{EXECUTION_VARIABLE}}}"
+#: The line before it: Bolna adds the date and time to every prompt itself ("System variables") and
+#: takes nothing of ours on a later turn. The page does not say the time is kept current through a
+#: call, so the agent is told to treat it as the time the call began.
+_CALL_ID_LINE: Final = (
+    "\nThe clock time you are given is when this call began. Only if asked the time, say about "
+    f"what it is now.\nCall id, for tools only, never said: {{{EXECUTION_VARIABLE}}}"
+)
 #: The names Bolna fills on every call itself (`prompting/using-context.md`, "System
 #: variables"). A list column of a client's with one of these names is not sent: which value
 #: a call would then read is not documented, and `execution_id` is what every tool asks for.

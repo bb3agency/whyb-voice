@@ -26,12 +26,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import date
 from typing import Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import parse_clock
 from whyb_shared.voice_session import HAND_OVER
 
 from apps.api.agents.own_stack_chat import OWN_KNOWLEDGE_TOOL, chat_engine
@@ -230,13 +231,20 @@ class Rehearsed:
 
 
 def _spoken_time(raw: str) -> str | None:
-    """ "16:00" as "4 PM", "09:30" as "9:30 AM"; None for anything else."""
-    try:
-        at = time.fromisoformat(raw.strip())
-    except ValueError:
+    """ "16:00" as "4 PM", "9:30 am" as "9:30 AM"; None for anything else."""
+    at = parse_clock(raw)
+    if at is None:
         return None
     clock = f"{at.hour % 12 or 12}" + (f":{at.minute:02d}" if at.minute else "")
     return f"{clock} {'AM' if at.hour < 12 else 'PM'}"
+
+
+def _spoken_wait(given: dict[str, str]) -> str | None:
+    """ "in 10 minutes", for a caller who said how long and no time."""
+    for key, unit in (("in_hours", "hour"), ("in_minutes", "minute")):
+        if (count := given.get(key, "").strip()).replace(".", "", 1).isdigit():
+            return f"in {count} {unit}" + ("" if count == "1" else "s")
+    return None
 
 
 def _spoken_day(raw: str) -> str | None:
@@ -254,6 +262,8 @@ def action_words(tool: TestChatTool, *, knowledge_tool: str | None) -> Rehearsed
         return RehearsedAction("Looked up what you taught it", ran=True)
     if tool.name == ACTION_NAMES[CALLBACK]:
         given = dict(tool.arguments)
+        if wait := _spoken_wait(given):
+            return RehearsedAction(f"Would book a call-back {wait}")
         when = " on ".join(
             part
             for part in (

@@ -151,7 +151,7 @@ def test_the_style_layer_answers_the_founders_calls_of_27_oct_2026() -> None:
     assert "never read back, confirm, act or end on part of one" in partial
     assert lines.index(partial) < lines.index(bullet("- Read back"))
     # "Never say the time" is about the clock, so it cannot read as "never say a time".
-    assert "never say the time now." in VOICE_STYLE_GUIDANCE
+    assert 'say times as "4:10 pm".' in VOICE_STYLE_GUIDANCE
 
 
 def test_the_founders_fixes_reach_every_prompt_and_the_floor_stays_last() -> None:

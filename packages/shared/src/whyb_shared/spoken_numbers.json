@@ -47,5 +47,8 @@
   "code_labels": ["OTP", "PIN", "PIN code", "pincode", "code", "ID"],
   "not_a_range_after": ["no", "nos", "number", "flat", "plot", "door", "house", "block", "ward", "sector", "road", "street", "survey", "room", "section", "version", "score"],
   "money_words_left_alone": ["రూపా", "లక్ష", "కోట్", "కోటి", "వేల", "వంద", "रुप", "रूप", "लाख", "करोड", "हज़ार", "हजार"],
-  "sentence_goes_on_after": ["sq."]
+  "sentence_goes_on_after": ["sq."],
+  "am_pm": ["AM", "PM"],
+  "after_noon_words": ["afternoon", "evening", "night", "tonight", "మధ్యాహ్నం", "సాయంత్రం", "రాత్రి", "दोपहर", "शाम", "रात", "மாலை", "இரவு", "ಸಂಜೆ", "ರಾತ್ರಿ", "വൈകുന്നേരം", "രാത്രി", "संध्याकाळी", "रात्री", "দুপুর", "বিকেল", "সন্ধ্যা", "রাত", "સાંજ", "રાત", "ਸ਼ਾਮ", "ਰਾਤ"],
+  "hour_words": {"గంటలకు": "కి", "बजे": "", "o'clock": ""}
 }

@@ -147,6 +147,10 @@ class CallbackBookIn(BaseModel):
 
     callback_date: str | None = Field(default=None, max_length=MAX_IDENTIFIER)
     callback_time: str | None = Field(default=None, max_length=MAX_IDENTIFIER)
+    #: How long from now, for a caller who said that and no time. Our clock works out the time.
+    wait_minutes: float | None = None
+    #: The caller's own words for when, which the time is held against (`call_clock.read_when`).
+    said_when: str | None = Field(default=None, max_length=MAX_TOOL_TEXT)
     confirmed: bool = False
     note: str | None = Field(default=None, max_length=MAX_TOOL_TEXT)
     language: str | None = Field(default=None, max_length=8)

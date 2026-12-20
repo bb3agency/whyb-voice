@@ -2668,7 +2668,10 @@
       "cancel",
       "canceled",
       "cancelled"
-    ]
+    ],
+    "call_clock._ASKS_TIME": "\\btime\\b|o'?clock|టైం|టైమ్|టయిమ్|సమయం|ఎన్ని\\s*గంట|ఎంత\\s*అయ్యింది|टाइम|समय|कितने\\s*बजे|\\bentha\\s*ayy?indi|\\bkitne\\s*baje|நேரம்|மணி|ಸಮಯ|ಟೈಮ್|ಗಂಟೆ|സമയം|മണി|वेळ|সময়|কটা\\s*বাজে|સમય|ਸਮਾਂ|ਟਾਈਮ|ସମୟ",
+    "call_clock._MINUTES": "min(?:ute)?s?\\b|నిమిష|మినిట్|మినట్|మినిట్స్|मिनट|मिनिट|நிமிட|ನಿಮಿಷ|മിനിറ്റ|মিনিট|મિનિટ|ਮਿੰਟ|ମିନିଟ|nimish|minat",
+    "call_clock._HOURS": "hours?\\b|hrs?\\b|గంటలో|గంటల్లో|గంటల?\\s*(?:తర్వాత|తరువాత)|అవర్|ఆవర్|घंट|घण्ट|घन्ट|ghant"
   },
   "notes": {
     "turn_checks._LETTER_NAMES": "The English letters as they are said in Telugu and Hindi letters ('బీ' for B, 'एच' for H). Four or more in a row in one reply is a word spelled letter by letter (apps/api/agents/turn_checks.py spelled_out, D-1088): on the call of 1 Dec 2026 the agent spelled a web address that way before the caller asked. A single English letter in English letters counts too, in code. Emptying it leaves only the English letters. NEEDS NATIVE REVIEW.",
@@ -3051,6 +3054,9 @@
     "call_script._ENDS": "Verbs of ending a sentence a certain way.",
     "extraction._NUMBER": "The word \"number\" and its short forms.",
     "fix_guard._CALL_BACK": "Words of calling the person back.",
-    "carrier_routes._LEG_OVER": "The call statuses our phone carrier sends when one leg of a warm hand-over is over (Plivo's CallStatus, both spellings of a cancel), compared in lower case (apps/voice-runtime/carrier_routes.py). When the person's leg ends before they join, the caller's room is closed rather than left waiting. Emptying it leaves the caller on hold until the hand-over's deadline."
+    "carrier_routes._LEG_OVER": "The call statuses our phone carrier sends when one leg of a warm hand-over is over (Plivo's CallStatus, both spellings of a cancel), compared in lower case (apps/voice-runtime/carrier_routes.py). When the person's leg ends before they join, the caller's room is closed rather than left waiting. Emptying it leaves the caller on hold until the hand-over's deadline.",
+    "call_clock._ASKS_TIME": "A caller speaking of the time. An agent that tells the time unasked is stopped; when the caller's last words hold one of these it was asked. Emptying it stops an agent ever telling the time.",
+    "call_clock._MINUTES": "Minutes, after a figure, in a caller's words for when to call back (\"10 minutes\"). What they said is worked out by our own clock. Emptying it leaves it to the agent. NEEDS NATIVE REVIEW.",
+    "call_clock._HOURS": "Hours as a wait (\"in 2 hours\"), never as a time of day: the Telugu for \"at 2 o'clock\" must not match. NEEDS NATIVE REVIEW."
   }
 }

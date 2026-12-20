@@ -1022,7 +1022,9 @@ Also include:
   and the caller named a day or a time for it, that day as YYYY-MM-DD worked out from the
   call's date, and that time as 24-hour HH:MM; null for whichever they did not say. A part
   of the day with no hour stands for its usual hour: morning 10:00, afternoon 15:00,
-  evening 18:00. Never invent a day or a time the caller did not give.
+  evening 18:00. Never invent a day or a time the caller did not give. When the time changed
+  during the call, the last one the caller asked for or agreed to, never one they turned down.
+  A wait ("in ten minutes") counts from when they said it.
 - When callback_requested is true, next_step is "Call them back", with the day or time
   they gave, and next_step_by is business.
 {_unlisted_section(spec) if unlisted else ""}

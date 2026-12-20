@@ -295,9 +295,9 @@ async def test_the_agents_context_note_says_what_the_call_is_for_in_ist() -> Non
     person in India is about to hear it."""
     when = datetime(2026, 9, 8, 10, 30, tzinfo=UTC)  # 16:00 IST
     note = callbacks.context_note(when, "wants the Gachibowli listing")
-    assert "16:00" in note
+    assert "4:00 PM" in note
     assert "wants the Gachibowli listing" in note
-    assert callbacks.context_note(when, None).endswith("asked for on 08 Sep at 16:00.")
+    assert callbacks.context_note(when, None).endswith("asked for on 08 Sep at 4:00 PM.")
 
 
 async def test_a_dpdp_erasure_stops_a_promise_and_forgets_the_number() -> None:
