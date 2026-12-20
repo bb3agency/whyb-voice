@@ -588,6 +588,11 @@ class Settings(BaseSettings):
     #: The rupees Plivo itself counts for one dollar, for its dollar figures only: our own costs
     #: never convert at it. None until an operator has worked it out from Plivo's console.
     plivo_inr_per_usd: Decimal | None = Field(default=None, gt=1, le=1000)
+    #: The tax Plivo adds to its own prices, in percent, which its API figures and price list leave
+    #: out. What we attest for its line and its rent is our cost with that tax in it, so the two
+    #: daily checks take it off before comparing. 0: the attested figures hold no tax. Our cost
+    #: only: no client is ever charged or shown it.
+    plivo_tax_pct: Decimal = Field(default=Decimal(0), ge=0, le=100)
     #: How far Plivo's published India rate or rent may sit from what an operator attested, in
     #: percent of the attested figure, before the daily check alarms.
     plivo_price_drift_pct: int = Field(default=10, ge=1, le=100)

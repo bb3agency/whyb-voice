@@ -29,6 +29,11 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
       `carrier_number_month` ₹200. Then the Clear minute, from Sarvam's own price page. Leave **Currency of Plivo's
       price list** unset until the price screen's figures are compared with Plivo's console: the same means
       rupees, about eighty times smaller means dollars.
+- [ ] **7-tax. Our real cost of a number and of the phone line** (Plivo adds 18% tax to all our spend: its support's
+      word of 19 Dec 2026, no page or invoice read). All in one sitting, in this order: Platform configuration > Voice
+      engine > Phone carrier, **Tax Plivo adds to its prices** = 18; then on the prices screen number rent
+      `carrier_number_month` ₹236 and line minute `carrier` ₹0.4437. The next morning may raise one
+      `carrier_charge_variance` for calls made before the change. Clients pay and see nothing of this.
 - [ ] **7a. Right after the deploy: what Plivo counts in.** Platform configuration > Voice engine > Phone carrier:
       **What Plivo's balance is counted in** = US dollars, and **Plivo's rupees for one dollar** = 80. Reason for both:
       "Plivo's API said 12.5 where its console showed ₹1,000 on 19 Dec 2026". Then **What Plivo's number rents are

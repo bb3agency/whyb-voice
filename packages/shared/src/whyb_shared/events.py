@@ -198,8 +198,9 @@ class CallEnding(BaseModel):
 
     @property
     def unserved(self) -> bool:
-        """A provider or our own code ended the call and the agent never spoke."""
-        return self.how == "provider_failed" and self.agent_spoke is False
+        """A fault of ours, whichever it was, ended the call and the agent never spoke. A person who
+        hung up is not one, and neither is a call where nobody can say whether the agent spoke."""
+        return self.agent_spoke is False and (self.how == "provider_failed" or self.cut_short)
 
 
 #: What a turn's first sound was: the answer itself, a `filler` (a thinking line or an

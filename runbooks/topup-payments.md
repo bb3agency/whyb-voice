@@ -237,7 +237,9 @@ attempt goes out under a NEW idempotency key, so Razorpay cannot answer it with 
 one), or pay by bank transfer and record it. A refusal from Razorpay (4xx) fails the attempt
 the same way. A 409, a timeout or a 5xx (`refund_in_progress`, `refund_outcome_unknown`)
 means the refund may exist: the claim and its key are kept, and retrying the SAME amount is
-the safe retry. Unused credit is NOT refunded on closure (Refund Policy §2.2): the closure
+the safe retry. Do not refund it on the Razorpay dashboard instead. Every refund still open is
+read at Razorpay each morning at 09:28 IST, whenever it was asked for, and its outcome applied;
+one that does not settle raises `razorpay_refund_unsettled`. Unused credit is NOT refunded on closure (Refund Policy §2.2): the closure
 screen shows the forfeited amount before you confirm.
 
 A payment with an OPEN dispute cannot be refunded (`refund_payment_disputed`): a refund beside

@@ -145,6 +145,28 @@ def _int(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def _refund_rows(items: list[Any]) -> list[ProviderRefundRow]:
+    """The refund entities of a listing; one we cannot read is left out."""
+    rows: list[ProviderRefundRow] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        rid, pid, amount = item.get("id"), item.get("payment_id"), _int(item.get("amount"))
+        if not isinstance(rid, str) or not isinstance(pid, str) or amount is None:
+            continue
+        rows.append(
+            ProviderRefundRow(
+                refund_id=rid,
+                payment_id=pid,
+                amount_paise=amount,
+                currency=str(item.get("currency") or "").upper(),
+                status=str(item.get("status") or ""),
+                notes=_notes(item.get("notes")),
+            )
+        )
+    return rows
+
+
 def normalize_payment(entity: Any) -> ProviderPayment | None:
     """A payment entity → `ProviderPayment`, or None when it is not one we can read."""
     if not isinstance(entity, dict):
@@ -431,24 +453,13 @@ class RazorpayApi(RazorpayOrders):
 
     async def list_refunds(self, *, since: int, until: int) -> list[ProviderRefundRow]:
         """`GET /v1/refunds?from&to&count&skip` (`api/refunds/fetch-all.md`)."""
-        rows: list[ProviderRefundRow] = []
-        for item in await self._list("/refunds", since, until):
-            if not isinstance(item, dict):
-                continue
-            rid, pid, amount = item.get("id"), item.get("payment_id"), _int(item.get("amount"))
-            if not isinstance(rid, str) or not isinstance(pid, str) or amount is None:
-                continue
-            rows.append(
-                ProviderRefundRow(
-                    refund_id=rid,
-                    payment_id=pid,
-                    amount_paise=amount,
-                    currency=str(item.get("currency") or "").upper(),
-                    status=str(item.get("status") or ""),
-                    notes=_notes(item.get("notes")),
-                )
-            )
-        return rows
+        return _refund_rows(await self._list("/refunds", since, until))
+
+    async def payment_refunds(self, payment_id: str) -> list[ProviderRefundRow]:
+        """`GET /v1/payments/:id/refunds?count&skip` (https://razorpay.com/docs/build/llm-docs/
+        api/refunds/fetch-multiple-refund-payment.md, read 20 Dec 2026): every refund of one
+        payment, whenever it was made. Asked without `from` and `to`, which are optional."""
+        return _refund_rows(await self._list(f"/payments/{payment_id}/refunds"))
 
     async def list_settlements(self, *, since: int, until: int) -> list[ProviderSettlement]:
         """`GET /v1/settlements?from&to&count&skip` (`api/settlements/fetch-all.md`).
@@ -477,15 +488,21 @@ class RazorpayApi(RazorpayOrders):
         ]
 
     async def _list(
-        self, path: str, since: int, until: int, *, items_optional: bool = False
+        self,
+        path: str,
+        since: int | None = None,
+        until: int | None = None,
+        *,
+        items_optional: bool = False,
     ) -> list[Any]:
         items: list[Any] = []
+        window = {} if since is None or until is None else {"from": since, "to": until}
         skip = 0
         while True:
             body = await self._send(
                 "GET",
                 path,
-                params={"from": since, "to": until, "count": LIST_PAGE, "skip": skip},
+                params={**window, "count": LIST_PAGE, "skip": skip},
             )
             page = body.get("items") if isinstance(body, dict) else None
             if page is None and items_optional and isinstance(body, dict) and "entity" in body:

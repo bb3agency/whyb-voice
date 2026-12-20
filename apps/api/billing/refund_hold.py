@@ -64,7 +64,8 @@ _RELEASE_PREFIX: Final = "refund_hold_release:"
 #: Holds of a tenant not yet settled or released, newest first. The release row's ref is
 #: the hold's key under `_RELEASE_PREFIX`, read from the hold's own `meta.hold_key`.
 OPEN_HOLDS_SQL: Final = (
-    "SELECT -h.delta AS amount, h.occurred_at, h.meta->>'hold_key' AS hold_key "
+    "SELECT -h.delta AS amount, h.occurred_at, h.meta->>'hold_key' AS hold_key, "
+    "h.meta->>'payment_ref' AS payment_ref "
     "FROM credit_ledger h WHERE h.tenant_id = :tid AND h.reason = 'adjustment' "
     f"AND h.meta->>'kind' = '{REFUND_HOLD_KIND}' "
     "AND NOT EXISTS (SELECT 1 FROM credit_ledger r WHERE r.tenant_id = :tid "

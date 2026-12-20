@@ -336,6 +336,21 @@ async def test_refund_rows_skip_what_they_cannot_read() -> None:
     assert wire.requests[0].url.path == "/v1/refunds"
 
 
+async def test_the_refunds_of_one_payment_are_read_whenever_they_were_made() -> None:
+    """Without `from` and `to`, and past the ten the endpoint answers by default."""
+    page = [{"id": f"rfnd_{n}", "payment_id": "pay_1", "amount": 100} for n in range(LIST_PAGE)]
+    last = [{"id": "rfnd_last", "payment_id": "pay_1", "amount": 100, "status": "processed"}]
+    wire = Wire(
+        lambda request: httpx.Response(
+            200, json={"items": last if request.url.params["skip"] != "0" else page}
+        )
+    )
+    rows = await wire.api().payment_refunds("pay_1")
+    assert len(rows) == LIST_PAGE + 1 and rows[-1].refund_id == "rfnd_last"
+    assert {r.url.path for r in wire.requests} == {"/v1/payments/pay_1/refunds"}
+    assert dict(wire.requests[0].url.params) == {"count": str(LIST_PAGE), "skip": "0"}
+
+
 async def test_disputes_are_read_and_a_listing_with_none_omits_its_items() -> None:
     rows = [{"id": "disp_1", "payment_id": "pay_1", "status": "open"}, "junk"]
     listed = Wire(lambda _: httpx.Response(200, json={"entity": "collection", "items": rows}))

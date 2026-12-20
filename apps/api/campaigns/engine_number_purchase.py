@@ -19,6 +19,9 @@ ONE NUMBER PER CLICK. The request is keyed by the caller's idempotency key and c
 `renting` BEFORE the vendor is asked, so a double-click, a retry or a lost response finds the
 same row: a finished one answers the same number, a refused one the same refusal, and an
 unfinished one is resolved by reading the number back from the vendor, never by buying again.
+A press with a new key for a number this client has already asked for and never heard about (the
+window was closed, the page reloaded) is that same request, so it finishes the same row
+(`unfinished_purchase` is what its screen reads to offer it).
 """
 
 from __future__ import annotations
@@ -26,7 +29,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
-from typing import Final, Literal
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -191,6 +194,56 @@ _PURCHASE_ROW: Final = (
 )
 
 
+#: The client's purchases whose number was asked for and whose outcome nobody heard.
+_UNFINISHED: Final = (
+    "FROM engine_number_purchases p WHERE p.tenant_id = :tid AND p.engine = :engine "
+    "AND p.status = 'renting' AND p.buy_sent_at IS NOT NULL "
+)
+
+
+async def unfinished_purchase(session: AsyncSession, *, tenant_id: UUID) -> str | None:
+    """The number of this client's latest purchase that was asked for and never confirmed, as
+    digits: it may be rented already, so it is in no search. None when there is none, or where
+    no number is sold."""
+    number: str | None = await session.scalar(
+        text(
+            f"SELECT p.vendor_number {_UNFINISHED}"
+            # Recorded since by another door (an operator gave it from our account).
+            "AND NOT EXISTS (SELECT 1 FROM phone_numbers n WHERE n.tenant_id = :tid "
+            "AND n.released_at IS NULL AND n.e164 = '+' || p.vendor_number) "
+            "ORDER BY p.buy_sent_at DESC LIMIT 1"
+        ),
+        {"tid": tenant_id, "engine": clients_buy_on()},
+    )
+    return number
+
+
+async def _taken_up_again(
+    session: AsyncSession, *, tenant_id: UUID, on: EngineName, number: str, key: str
+) -> Any:
+    """This client's unfinished purchase of `number`, now under `key`, or None. The row moves to
+    the new key, so a repeat of this press finds it finished."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT p.id, p.status, p.number_id, p.refusal_code, p.vendor_number, p.engine "
+                f"{_UNFINISHED}AND p.vendor_number = :num ORDER BY p.buy_sent_at DESC LIMIT 1 "
+                "FOR UPDATE"
+            ),
+            {"tid": tenant_id, "engine": on, "num": number},
+        )
+    ).first()
+    if row is not None:
+        await session.execute(
+            text(
+                "UPDATE engine_number_purchases SET idempotency_key = :key, updated_at = now() "
+                "WHERE id = :id"
+            ),
+            {"key": key, "id": row[0]},
+        )
+    return row
+
+
 async def _assert_agent_can_take_it(session: AsyncSession, *, agent_id: UUID | None) -> None:
     """Refuse BEFORE buying a number for an agent it could not answer for: one of another
     client (RLS hides it) or an archived one. After the purchase it would be a number we pay
@@ -205,6 +258,14 @@ async def _assert_agent_can_take_it(session: AsyncSession, *, agent_id: UUID | N
     ).first()
     if row is None or row[0] == "archived":
         raise ProblemError.not_found("Agent")
+
+
+async def _require_quoted(session: AsyncSession, quoted: Decimal | None) -> Decimal:
+    """The price to charge, refused unless it is the one the buyer was shown."""
+    price = (await require_attested_price_inr(session)).inr_per_month
+    if quoted is not None and to_paise(quoted) != to_paise(price):
+        raise _price_changed(price)
+    return price
 
 
 async def _settle(
@@ -247,6 +308,13 @@ async def purchase_engine_number(
         row = (
             await session.execute(text(_PURCHASE_ROW), {"tid": tenant_id, "key": idempotency_key})
         ).first()
+        if row is None and on is not None:
+            row = await _taken_up_again(
+                session, tenant_id=tenant_id, on=on, number=wanted, key=idempotency_key
+            )
+            if row is not None:
+                await _assert_agent_can_take_it(session, agent_id=agent_id)
+                await _require_quoted(session, quoted_inr_per_month)
         if row is not None:
             purchase_id, status, number_id, refusal = UUID(str(row[0])), row[1], row[2], row[3]
             if status == "recorded" and number_id is not None:
@@ -285,12 +353,8 @@ async def purchase_engine_number(
             if readiness.blocker is not None or on is None:
                 raise _refuse(readiness.blocker or "number_purchase_not_offered")
             await _assert_agent_can_take_it(session, agent_id=agent_id)
-            price = await require_attested_price_inr(session)
-            if quoted_inr_per_month is not None and to_paise(quoted_inr_per_month) != to_paise(
-                price.inr_per_month
-            ):
-                raise _price_changed(price.inr_per_month)
-            await assert_can_afford(session, tenant_id=tenant_id, amount=price.inr_per_month)
+            price_inr = await _require_quoted(session, quoted_inr_per_month)
+            await assert_can_afford(session, tenant_id=tenant_id, amount=price_inr)
             purchase_id = uuid7()
             # Two first presses of one key both find no row above. ON CONFLICT makes the
             # second wait for the first's row and insert nothing, instead of a unique
@@ -472,4 +536,5 @@ __all__ = [
     "purchase_readiness",
     "refresh_own_application",
     "release_engine_number",
+    "unfinished_purchase",
 ]

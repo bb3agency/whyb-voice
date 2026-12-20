@@ -22,6 +22,8 @@ most 100 items a page), and for each:
   through `disputes.apply_dispute_event`, the webhook's own writer: a lost
   `payment.dispute.created` would otherwise run out its respond-by date with nobody told.
 
+A refund still open is also read by its payment, whatever its age (`settle_open_refunds`).
+
 Anything unexplained raises `razorpay_reconciliation_unexplained` with the ids. Settlements
 (`GET /v1/settlements`) are counted and summed for the report and never acted on.
 
@@ -49,11 +51,13 @@ from apps.api.billing.payments import (
     SUPPORTED_CURRENCY,
     CapturedPayment,
     RefundEvent,
+    RefundInFlight,
     claim_of_failed_refund,
     credit_refund,
     hold_dashboard_refund,
     note,
     paise_to_inr,
+    refunds_in_flight,
     release_dashboard_refund_hold,
     release_refund_claim,
 )
@@ -80,6 +84,14 @@ DISPUTE_LOOKBACK: Final = timedelta(days=120)
 #: The webhook event whose effect each listed status stands for; any other state carries its
 #: own name (`webhooks/disputes.md`).
 _DISPUTE_EVENT: Final = {"open": "payment.dispute.created"}
+#: The refund states acted on (razorpay.com/docs/payments/refunds, read 20 Dec 2026).
+_REFUND_STATES: Final = ("processed", "failed", "pending")
+#: A request of ours that Razorpay never answered, and lists no refund for, after this long.
+REFUND_UNANSWERED_AFTER: Final = timedelta(days=1)
+#: "5-7 working days" for a normal refund (the same page), with two weekends and bank holidays.
+REFUND_OVERDUE_AFTER: Final = timedelta(days=14)
+#: At most this many open refunds of one client in a pass; the client's own list shows fewer.
+OPEN_REFUNDS_READ: Final = 200
 #: At most this many ids in one alarm.
 _ID_LIMIT: Final = 10
 
@@ -239,66 +251,25 @@ async def reconcile(*, now: datetime | None = None) -> ReconciliationReport:
     report.payments_seen = len(payments)
     by_id = {p.payment_id: p for p in payments}
     for payment in payments:
-        await _check_payment(payment, report, at=at)
+        try:
+            await _check_payment(payment, report, at=at)
+        except Exception as exc:
+            _unread(report, "payment", payment.payment_id, exc)
 
     refunds = await api.list_refunds(since=since, until=until)
     report.refunds_seen = len(refunds)
     for refund in refunds:
-        if (
-            refund.status not in ("processed", "failed", "pending")
-            or refund.currency != SUPPORTED_CURRENCY
-        ):
-            continue
-        if refund.status == "pending" and _tenant_of_notes(refund.notes) is not None:
-            # Ours: its credit was set aside when it was claimed.
-            continue
-        tenant_id = _tenant_of_notes(refund.notes)
-        if tenant_id is None:
-            # A refund made on the dashboard names no account; its payment does. A refund is
-            # usually days after its payment, so the payment is fetched when the window
-            # above did not list it.
-            original = by_id.get(refund.payment_id)
-            if original is None:
-                try:
-                    original = await api.fetch_payment(refund.payment_id)
-                except ProblemError:
-                    if refund.status == "processed":
-                        report.unexplained.append(f"refund:{refund.refund_id}")
-                    continue
-            tenant_id = await _tenant_of(original)
-        if tenant_id is None:
-            if refund.status == "processed":
-                report.unexplained.append(f"refund:{refund.refund_id}")
-            continue
-        if refund.status == "failed":
-            await _release_failed_refund(refund, tenant_id=tenant_id, report=report)
-            continue
-        if refund.status == "pending":
-            await _hold_pending_refund(refund, tenant_id=tenant_id, report=report)
-            continue
-        async with tenant_session(tenant_id) as session:
-            if await find_entry_by_ref(
-                session, tenant_id=tenant_id, reason="refund", ref=refund.refund_id
-            ):
-                continue
-            if await find_topup(session, tenant_id=tenant_id, ref=refund.payment_id) is None:
-                report.unexplained.append(f"refund:{refund.refund_id}")
-                continue
-            await credit_refund(
-                session,
-                refund=RefundEvent(
-                    refund_id=refund.refund_id,
-                    payment_id=refund.payment_id,
-                    tenant_id=tenant_id,
-                    amount_inr=paise_to_inr(refund.amount_paise),
-                    currency=SUPPORTED_CURRENCY,
-                ),
-            )
-        report.refunds_recorded_late.append(refund.refund_id)
+        try:
+            await _place_refund(refund, report, api=api, by_id=by_id)
+        except Exception as exc:
+            _unread(report, "refund", refund.refund_id, exc)
 
     disputes_since = int((at - DISPUTE_LOOKBACK).timestamp())
     for entity in await api.list_disputes(since=disputes_since, until=until):
-        await _check_dispute(entity, report, api=api, recent=since)
+        try:
+            await _check_dispute(entity, report, api=api, recent=since)
+        except Exception as exc:
+            _unread(report, "dispute", str(entity.get("id"))[:40], exc)
 
     settlements = await api.list_settlements(since=since, until=until)
     report.settlements = len(settlements)
@@ -318,6 +289,164 @@ async def reconcile(*, now: datetime | None = None) -> ReconciliationReport:
             "settled_inr": str(report.settled_inr),
         },
     )
+    return report
+
+
+def _unread(report: ReconciliationReport, kind: str, ref: str, exc: Exception) -> None:
+    """One row that could not be applied is reported and the pass goes on: raised, it would end
+    here, with the rows after it unread and what was already recorded never said."""
+    log.warning(
+        "razorpay_reconciliation_row_failed",
+        extra={"kind": kind, "ref": ref, "error": type(exc).__name__},
+    )
+    report.unexplained.append(f"{kind}_unread:{ref}")
+
+
+async def _place_refund(
+    refund: ProviderRefundRow,
+    report: ReconciliationReport,
+    *,
+    api: RazorpayApi,
+    by_id: dict[str, ProviderPayment],
+) -> None:
+    """One refund of the window's listing: find whose it is, then apply it."""
+    if refund.status not in _REFUND_STATES or refund.currency != SUPPORTED_CURRENCY:
+        return
+    tenant_id = _tenant_of_notes(refund.notes)
+    if refund.status == "pending" and tenant_id is not None:
+        # Ours: its credit was set aside when it was claimed.
+        return
+    if tenant_id is None:
+        # A refund made on the dashboard names no account; its payment does. A refund is
+        # usually days after its payment, so the payment is fetched when the window
+        # above did not list it.
+        original = by_id.get(refund.payment_id)
+        if original is None:
+            try:
+                original = await api.fetch_payment(refund.payment_id)
+            except ProblemError:
+                if refund.status == "processed":
+                    report.unexplained.append(f"refund:{refund.refund_id}")
+                return
+        tenant_id = await _tenant_of(original)
+    if tenant_id is None:
+        if refund.status == "processed":
+            report.unexplained.append(f"refund:{refund.refund_id}")
+        return
+    await _apply_refund(refund, tenant_id=tenant_id, report=report)
+
+
+async def _apply_refund(
+    refund: ProviderRefundRow, *, tenant_id: UUID, report: ReconciliationReport
+) -> None:
+    if refund.status == "failed":
+        await _release_failed_refund(refund, tenant_id=tenant_id, report=report)
+        return
+    if refund.status == "pending":
+        if _tenant_of_notes(refund.notes) is None:
+            await _hold_pending_refund(refund, tenant_id=tenant_id, report=report)
+        return
+    async with tenant_session(tenant_id) as session:
+        if await find_entry_by_ref(
+            session, tenant_id=tenant_id, reason="refund", ref=refund.refund_id
+        ):
+            return
+        if await find_topup(session, tenant_id=tenant_id, ref=refund.payment_id) is None:
+            report.unexplained.append(f"refund:{refund.refund_id}")
+            return
+        await credit_refund(
+            session,
+            refund=RefundEvent(
+                refund_id=refund.refund_id,
+                payment_id=refund.payment_id,
+                tenant_id=tenant_id,
+                amount_inr=paise_to_inr(refund.amount_paise),
+                currency=SUPPORTED_CURRENCY,
+            ),
+        )
+    report.refunds_recorded_late.append(refund.refund_id)
+
+
+async def _open_refunds(tenant_id: UUID) -> list[RefundInFlight]:
+    async with tenant_session(tenant_id) as session:
+        return await refunds_in_flight(session, tenant_id=tenant_id, limit=OPEN_REFUNDS_READ)
+
+
+def _unsettled(
+    item: RefundInFlight, listed: list[ProviderRefundRow] | None, *, tenant_id: UUID, at: datetime
+) -> bool:
+    """Has this refund waited longer than one that is on its way can? `listed` is what Razorpay
+    holds for its payment, None when that could not be read."""
+    waited = at - item.requested_at
+    if waited >= REFUND_OVERDUE_AFTER:
+        return True
+    if listed is None:
+        return False
+    on_its_way = item.refund_id is not None or any(
+        row.status == "pending"
+        and _tenant_of_notes(row.notes) == tenant_id
+        and paise_to_inr(row.amount_paise) == item.amount_inr
+        for row in listed
+    )
+    return not on_its_way and waited >= REFUND_UNANSWERED_AFTER
+
+
+async def settle_open_refunds(
+    tenant_id: UUID, *, now: datetime | None = None
+) -> ReconciliationReport | None:
+    """Read at Razorpay every refund this client is still waiting for, and apply what came of it.
+
+    `reconcile` lists refunds by the day they were created, over a window shorter than a refund
+    may take, so one whose last webhook was lost leaves that listing before it is settled. This
+    asks for the refunds of each payment that has one open, whenever it was made. A request of
+    ours that was never answered is looked for in the same list and never sent again from here.
+    One that stays open too long is alarmed. None when the client has none open. A payment that
+    could not be read does not stop the client's others; the first such error is raised last."""
+    at = now or datetime.now(UTC)
+    waiting = await _open_refunds(tenant_id)
+    if not waiting:
+        return None
+    api = razorpay_api()
+    report = ReconciliationReport(window_days=0)
+    listed: dict[str, list[ProviderRefundRow]] = {}
+    broke: Exception | None = None
+    for payment_id in sorted({item.payment_id for item in waiting}):
+        try:
+            rows = [
+                row
+                for row in await api.payment_refunds(payment_id)
+                if row.payment_id == payment_id
+                and row.currency == SUPPORTED_CURRENCY
+                and row.status in _REFUND_STATES
+            ]
+            listed[payment_id] = rows
+            report.refunds_seen += len(rows)
+            for row in rows:
+                await _apply_refund(row, tenant_id=tenant_id, report=report)
+        except Exception as exc:
+            broke = broke or exc
+    _raise_alarms(report)
+    stuck = [
+        item
+        for item in await _open_refunds(tenant_id)
+        if _unsettled(item, listed.get(item.payment_id), tenant_id=tenant_id, at=at)
+    ]
+    if stuck:
+        alert(
+            "WORKER_DELIVERY",
+            "razorpay_refund_unsettled",
+            detail=(
+                f"{len(stuck)} refund(s) of one client are still open past the time a refund "
+                "takes, and their amount is held off the client's credit. Open each payment in "
+                "Razorpay. If it shows no refund, press Refund again on the client's credits "
+                "page for the same amount. If it shows one, ask Razorpay about it "
+                "(runbooks/topup-payments.md B4)."
+            ),
+            tenant_id=str(tenant_id),
+            payments=",".join(sorted({item.payment_id for item in stuck})[:_ID_LIMIT]),
+        )
+    if broke is not None:
+        raise broke
     return report
 
 
@@ -397,4 +526,11 @@ def _raise_alarms(report: ReconciliationReport) -> None:
         )
 
 
-__all__ = ["UNCAPTURED_AFTER", "ReconciliationReport", "reconcile"]
+__all__ = [
+    "REFUND_OVERDUE_AFTER",
+    "REFUND_UNANSWERED_AFTER",
+    "UNCAPTURED_AFTER",
+    "ReconciliationReport",
+    "reconcile",
+    "settle_open_refunds",
+]

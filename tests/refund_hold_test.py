@@ -9,9 +9,10 @@ gives it back, and redelivered or out-of-order events change nothing further."""
 from __future__ import annotations
 
 import copy
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -591,3 +592,295 @@ async def test_the_spend_summary_counts_the_refund_once_and_never_as_a_correctio
     assert drawdown.refunded_inr == Decimal("1000.00")
     assert drawdown.adjustments_inr == Decimal("0")
     assert drawdown.added_inr == Decimal("2500.00")
+
+
+# --- a refund whose outcome never reached us --------------------------------------------------
+
+
+async def _unanswered(monkeypatch: pytest.MonkeyPatch, *, tag: str) -> tuple[UUID, str]:
+    """A ₹1,000 refund of a ₹2,500 top-up that Razorpay never answered: claimed and held."""
+    tenant_id, pid = await _tenant(), _payment_id(tag)
+    await _fund(tenant_id, payment_id=pid, amount_inr="2500.00")
+    _install_refund(monkeypatch, lambda _request: httpx.Response(502))
+    with pytest.raises(ProblemError) as unknown:
+        await issue_tenant_refund(
+            tenant_id,
+            RefundIn(payment_id=pid, amount_inr=Decimal("1000.00"), reason="client asked"),
+            _request(),
+            _admin(),
+        )
+    assert unknown.value.code == "refund_outcome_unknown"
+    await _assert_wallet(tenant_id, "1500.00")
+    return tenant_id, pid
+
+
+@pytest.mark.parametrize("ours_went_through_too", [False, True])
+async def test_a_dashboard_refund_after_an_unanswered_one_takes_the_credit_once_each(
+    monkeypatch: pytest.MonkeyPatch, ours_went_through_too: bool
+) -> None:
+    """The operator, told nothing of ours, refunds it on Razorpay's dashboard. That refund settles
+    the unanswered claim, so the credit set aside for it under its own id goes back."""
+    tenant_id, pid = await _unanswered(monkeypatch, tag="TWICE")
+    rid, order = _refund_id("TWICE"), await _order_of(tenant_id)
+    await _post(_dashboard("refund.created", refund_id=rid, payment_id=pid, order_id=order))
+    await _post(_dashboard("refund.processed", refund_id=rid, payment_id=pid, order_id=order))
+    await _assert_wallet(tenant_id, "1500.00")
+    expected = [Decimal("-1000.0000")]
+    if ours_went_through_too:
+        await _post(
+            _ours(
+                "refund.processed",
+                refund_id=_refund_id("TWICEOURS"),
+                payment_id=pid,
+                tenant_id=tenant_id,
+            )
+        )
+        await _assert_wallet(tenant_id, "500.00")
+        expected *= 2
+    assert await _refund_rows(tenant_id) == expected
+    async with tenant_session(tenant_id) as session:
+        assert await payments.refunds_in_flight(session, tenant_id=tenant_id, limit=10) == []
+
+
+class _ByPayment(FakeApi):
+    """Razorpay when the refund is older than the daily listing: only its payment still lists it."""
+
+    async def payment_refunds(self, payment_id: str) -> list[ProviderRefundRow]:
+        return [row for row in self.refunds if row.payment_id == payment_id]
+
+
+def _read_by_payment(
+    monkeypatch: pytest.MonkeyPatch, rows: list[ProviderRefundRow]
+) -> list[tuple[str, dict[str, Any]]]:
+    from apps.api.billing import reconciliation
+
+    raised: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(reconciliation, "razorpay_api", lambda: _ByPayment(refunds=rows))
+    monkeypatch.setattr(reconciliation, "alert", lambda _s, code, **kw: raised.append((code, kw)))
+    return raised
+
+
+@pytest.mark.parametrize(
+    ("status", "left", "rows", "alarm"),
+    [
+        ("failed", "2500.00", [], "razorpay_refund_failed"),
+        ("processed", "1500.00", [Decimal("-1000.0000")], "razorpay_reconciliation_credited"),
+    ],
+)
+async def test_an_open_refund_past_the_daily_window_is_settled_by_its_payment(
+    monkeypatch: pytest.MonkeyPatch, status: str, left: str, rows: list[Decimal], alarm: str
+) -> None:
+    from apps.api.billing.reconciliation import settle_open_refunds
+
+    tenant_id, pid, rid = await _pending_refund(monkeypatch, tag="AGED")
+    notes = {payments.NOTES_TENANT_KEY: str(tenant_id)}
+    raised = _read_by_payment(monkeypatch, [_row(rid, pid, status, notes)])
+    late = datetime.now(UTC) + timedelta(days=20)
+    assert await settle_open_refunds(tenant_id, now=late) is not None
+    await _assert_wallet(tenant_id, left)
+    assert await _refund_rows(tenant_id) == rows
+    assert [code for code, _ in raised] == [alarm]
+    assert await settle_open_refunds(tenant_id, now=late) is None, "nothing is open any more"
+
+
+async def test_a_request_never_answered_is_found_at_razorpay_and_never_sent_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.billing.reconciliation import settle_open_refunds
+
+    tenant_id, pid = await _unanswered(monkeypatch, tag="FOUND")
+    sent = _install_refund(monkeypatch, _refund_ok())
+    notes = {payments.NOTES_TENANT_KEY: str(tenant_id)}
+    rid = _refund_id("FOUND")
+    raised = _read_by_payment(monkeypatch, [_row(rid, pid, "pending", notes)])
+    await settle_open_refunds(tenant_id, now=datetime.now(UTC) + timedelta(days=2))
+    assert raised == [], "it exists and is on its way"
+    raised = _read_by_payment(monkeypatch, [_row(rid, pid, "processed", notes)])
+    await settle_open_refunds(tenant_id, now=datetime.now(UTC) + timedelta(days=2))
+    await _assert_wallet(tenant_id, "1500.00")
+    assert await _refund_rows(tenant_id) == [Decimal("-1000.0000")]
+    assert sent == []
+
+
+async def test_a_refund_nobody_can_account_for_keeps_its_credit_held_and_tells_an_operator(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.billing.reconciliation import settle_open_refunds
+
+    tenant_id, pid = await _unanswered(monkeypatch, tag="STUCK")
+    raised = _read_by_payment(monkeypatch, [])
+    now = datetime.now(UTC)
+    await settle_open_refunds(tenant_id, now=now + timedelta(hours=1))
+    assert raised == [], "too soon to say"
+    await settle_open_refunds(tenant_id, now=now + timedelta(days=2))
+    [(code, said)] = raised
+    assert (code, said["tenant_id"], said["payments"]) == (
+        "razorpay_refund_unsettled",
+        str(tenant_id),
+        pid,
+    )
+    await _assert_wallet(tenant_id, "1500.00")
+
+
+async def test_a_refund_still_pending_is_alarmed_once_it_is_overdue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.billing.reconciliation import settle_open_refunds
+
+    tenant_id, pid, rid, order = await _dashboard_tenant("SLOW")
+    await _post(_dashboard("refund.created", refund_id=rid, payment_id=pid, order_id=order))
+    raised = _read_by_payment(monkeypatch, [_row(rid, pid, "pending", {})])
+    now = datetime.now(UTC)
+    await settle_open_refunds(tenant_id, now=now + timedelta(days=9))
+    assert raised == []
+    await settle_open_refunds(tenant_id, now=now + timedelta(days=14))
+    assert [code for code, _ in raised] == ["razorpay_refund_unsettled"]
+    await _assert_wallet(tenant_id, "1500.00")
+
+
+async def test_one_payment_that_cannot_be_read_does_not_hide_the_clients_other_refund(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.billing import reconciliation
+
+    tenant_id, pid, rid = await _pending_refund(monkeypatch, tag="ZREAD")
+    down = _payment_id("ADOWN")
+    await _fund(tenant_id, payment_id=down, amount_inr="2500.00")
+    _install_refund(monkeypatch, _refund_ok(refund_id=_refund_id("ADOWN"), status="pending"))
+    await issue_tenant_refund(
+        tenant_id, RefundIn(payment_id=down, reason="client asked"), _request(), _admin()
+    )
+    notes = {payments.NOTES_TENANT_KEY: str(tenant_id)}
+
+    class _OneDown(_ByPayment):
+        async def payment_refunds(self, payment_id: str) -> list[ProviderRefundRow]:
+            if payment_id == down:
+                raise ProblemError.business_rule("payment_provider_rejected", "x", remediation="x")
+            return await super().payment_refunds(payment_id)
+
+    fake = _OneDown(refunds=[_row(rid, pid, "processed", notes)])
+    raised: list[str] = []
+    monkeypatch.setattr(reconciliation, "razorpay_api", lambda: fake)
+    monkeypatch.setattr(reconciliation, "alert", lambda _s, code, **_k: raised.append(code))
+    with pytest.raises(ProblemError):
+        await reconciliation.settle_open_refunds(
+            tenant_id, now=datetime.now(UTC) + timedelta(days=15)
+        )
+    assert await _refund_rows(tenant_id) == [Decimal("-1000.0000")]
+    assert raised == ["razorpay_reconciliation_credited", "razorpay_refund_unsettled"]
+
+
+async def test_the_daily_job_reads_each_client_and_says_when_one_could_not_be_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.workers import razorpay_jobs
+    from arq import Retry
+
+    good, bad = uuid4(), uuid4()
+    asked: list[UUID] = []
+    alarms: list[str] = []
+
+    async def settle(tenant_id: UUID) -> object | None:
+        asked.append(tenant_id)
+        if tenant_id == bad:
+            raise RuntimeError("x")
+        return object() if tenant_id == good else None
+
+    async def these(_walk: str, _items: Any, _budget: Any) -> Any:
+        for tenant_id in (bad, good):
+            yield tenant_id
+
+    monkeypatch.setattr(razorpay_jobs, "settle_open_refunds", settle)
+    monkeypatch.setattr(razorpay_jobs, "resumed_walk", these)
+    monkeypatch.setattr(razorpay_jobs, "alert", lambda _s, code, **_k: alarms.append(code))
+    with pytest.raises(Retry):
+        await razorpay_jobs.settle_waiting_refunds({"job_try": 1})
+    assert alarms == []
+    done = await razorpay_jobs.settle_waiting_refunds({"job_try": 3})
+    assert (done["waiting"], done["failed"]) == (1, 1)
+    assert asked == [bad, good, bad, good]
+    assert alarms == ["razorpay_reconciliation_failed"]
+
+    class _Off:
+        creates_orders = False
+
+    monkeypatch.setattr(razorpay_jobs, "payment_capability", _Off)
+    assert await razorpay_jobs.settle_waiting_refunds({}) == {"skipped": 1}
+
+
+# --- one bad row ------------------------------------------------------------------------------
+
+
+async def test_a_dispute_that_cannot_be_recorded_does_not_end_the_reconciliation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A state Razorpay adds is refused by our table's own check. Raised, it ended the pass with
+    the next dispute unread and nothing said."""
+    from apps.api.billing import reconciliation
+
+    tenant_id = await _tenant()
+    pid = _payment_id("DISP")
+    await _fund(tenant_id, payment_id=pid, amount_inr="2500.00")
+    notes = {payments.NOTES_TENANT_KEY: str(tenant_id)}
+
+    def dispute(did: str, status: str) -> dict[str, Any]:
+        return {
+            "id": did,
+            "payment_id": pid,
+            "amount": 100000,
+            "currency": "INR",
+            "status": status,
+            "phase": "chargeback",
+            "reason_code": "goods_not_received",
+            "created_at": int(datetime.now(UTC).timestamp()),
+        }
+
+    unheard, opened = f"disp_{uuid4().hex[:12]}", f"disp_{uuid4().hex[:12]}"
+
+    class _Disputes(FakeApi):
+        async def fetch_payment(self, payment_id: str) -> ProviderPayment:
+            return _paid(payment_id, notes)
+
+        async def list_disputes(self, **_: Any) -> list[dict[str, Any]]:
+            return [dispute(unheard, "state_of_tomorrow"), dispute(opened, "open")]
+
+    raised: list[str] = []
+    monkeypatch.setattr(reconciliation, "razorpay_api", lambda: _Disputes())
+    monkeypatch.setattr(reconciliation, "alert", lambda _s, code, **_k: raised.append(code))
+    report = await reconciliation.reconcile()
+    assert report.unexplained == [f"dispute_unread:{unheard}"]
+    assert report.disputes_recorded_late == [opened]
+    assert raised == ["razorpay_reconciliation_credited", "razorpay_reconciliation_unexplained"]
+
+
+async def test_a_payment_or_refund_that_cannot_be_applied_is_reported_and_passed_over(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.billing import reconciliation
+
+    tenant_id = await _tenant()
+    pid, bad, good = _payment_id("ROWS"), _refund_id("ROWSBAD"), _refund_id("ROWSGOOD")
+    await _fund(tenant_id, payment_id=pid, amount_inr="2500.00")
+    notes = {payments.NOTES_TENANT_KEY: str(tenant_id)}
+    write = reconciliation.credit_refund
+
+    async def credit(session: Any, *, refund: Any) -> Any:
+        if refund.refund_id == bad:
+            raise RuntimeError("x")
+        return await write(session, refund=refund)
+
+    async def broken(*_: Any, **__: Any) -> None:
+        raise RuntimeError("x")
+
+    fake = FakeApi(
+        payments=[_paid(pid, notes)],
+        refunds=[_row(bad, pid, "processed", notes), _row(good, pid, "processed", notes)],
+    )
+    monkeypatch.setattr(reconciliation, "razorpay_api", lambda: fake)
+    monkeypatch.setattr(reconciliation, "alert", lambda *a, **k: None)
+    monkeypatch.setattr(reconciliation, "credit_refund", credit)
+    monkeypatch.setattr(reconciliation, "_check_payment", broken)
+    report = await reconciliation.reconcile()
+    assert report.unexplained == [f"payment_unread:{pid}", f"refund_unread:{bad}"]
+    assert report.refunds_recorded_late == [good]
+    await _assert_wallet(tenant_id, "1500.00")

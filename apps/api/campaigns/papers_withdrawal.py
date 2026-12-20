@@ -46,8 +46,10 @@ _LIVE_PAPERS: Final = (
 )
 _LIVE_NUMBERS: Final = "SELECT count(*) FROM phone_numbers WHERE released_at IS NULL"
 _MARK: Final = (
-    "UPDATE number_applications SET status = 'expired', note = :note, checked_at = now(), "
-    "updated_at = now() WHERE id = :id"
+    # Its id goes with it: lapsed with no id reads as not filed (`papers_by_itself`), so an account
+    # opened again has its papers filed again by itself.
+    "UPDATE number_applications SET status = 'expired', vendor_ref = NULL, note = :note, "
+    "checked_at = now(), updated_at = now() WHERE id = :id"
 )
 
 Withdrawal = Literal["nothing", "open", "numbers_left", "withdrawn", "failed"]
@@ -76,7 +78,11 @@ async def withdraw_closed_account_papers(tenant_id: UUID) -> Withdrawal:
                 tenant_id=tenant_id,
                 object_type="number_application",
                 object_id=str(row.id),
-                summary={"account": "plivo", "status_before": str(row.status)},
+                summary={
+                    "account": "plivo",
+                    "status_before": str(row.status),
+                    "application": str(row.vendor_ref),
+                },
             )
     except ProblemError as exc:
         alert(

@@ -36,6 +36,7 @@ from apps.api.campaigns.engine_number_purchase import (
     purchase_readiness,
     refresh_own_application,
     release_engine_number,
+    unfinished_purchase,
 )
 from apps.api.campaigns.number_catalog import NumberDirection
 from apps.api.campaigns.own_numbers import ReviewTakes
@@ -123,6 +124,9 @@ class OwnNumbersStatusOut(BaseModel):
     business_review_takes: ReviewTakes | None = None
     #: What a number costs this account each month, in rupees, when numbers are on sale.
     inr_per_month: str | None
+    #: A number this account pressed Buy on whose purchase was never confirmed. Pressing Buy on
+    #: it again finishes that purchase and never buys a second number. Null when there is none.
+    unconfirmed_number: str | None = None
 
 
 @router.get(
@@ -153,6 +157,7 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
         tenant_id=principal.tenant_id,
         application_read=await refresh_own_application(principal.tenant_id),
     )
+    unconfirmed = await unfinished_purchase(session, tenant_id=principal.tenant_id)
     return OwnNumbersStatusOut(
         available=True,
         paid=paid,
@@ -169,6 +174,7 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
             if readiness.client_inr_per_month is not None
             else None
         ),
+        unconfirmed_number=None if unconfirmed is None else f"+{unconfirmed}",
     )
 
 

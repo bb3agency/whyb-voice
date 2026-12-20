@@ -872,6 +872,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Money at Razorpay the ledger cannot explain.
     "razorpay_reconciliation_unexplained": "page",
     "razorpay_reconciliation_failed": "attention",
+    # One client's credit is held for a refund that is not arriving; nothing else will end it.
+    "razorpay_refund_unsettled": "page",
     # One client's auto-recharge switched itself off after repeated failures; they are told.
     "auto_recharge_disabled": "attention",
     # Our code raised for some wallets in a sweep tick; it runs again in five minutes.
@@ -1087,6 +1089,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "number_papers_not_taken": "attention",
     "number_papers_not_sent": "attention",
     "number_rented_not_usable": "attention",
+    "number_standing_unknown": "attention",
     # Plivo refused a dial for our set-up there (`engine/carrier_refusals`): every dial from that
     # number fails the same way until an operator acts. A suspension is UCC complaints against
     # the business, whose second strike is a year's blacklisting, so it pages.

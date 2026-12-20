@@ -413,6 +413,20 @@ async def test_dollar_prices_are_compared_in_rupees_at_plivos_own_rate(
     assert kept is not None and kept.number_month == "3.1", "kept as Plivo stated it"
 
 
+async def test_attested_costs_with_plivos_tax_in_them_are_compared_without_it(
+    monkeypatch: pytest.MonkeyPatch, raised: list[Any], attested: Any
+) -> None:
+    await attested("0.4437", "236")
+    monkeypatch.setattr(get_settings(), "plivo_price_list_currency", "INR")
+    _held(monkeypatch, _prices("0.376", "0.376", "200"))
+    assert await jobs.check_carrier_prices({}) == "drift"
+    monkeypatch.setattr(get_settings(), "plivo_tax_pct", Decimal("18"))
+    assert await jobs.check_carrier_prices({}) == "same"
+    _held(monkeypatch, _prices("0.376", "0.376", "240"))
+    assert await jobs.check_carrier_prices({}) == "drift"
+    assert "number rent ₹240 against ₹200.0000 attested before tax" in raised[-1][1]
+
+
 async def test_prices_recorded_as_rupees_that_look_like_dollars_ask_first(
     monkeypatch: pytest.MonkeyPatch, raised: list[Any], attested: Any
 ) -> None:

@@ -1024,8 +1024,8 @@ def _refund_outcome_unknown(payment_id: str) -> ProblemError:
         title="The payment provider did not confirm this refund",
         detail="The refund may or may not have started.",
         remediation=(
-            "Check the payment on the provider's dashboard, or retry with the same amount: "
-            "the provider treats it as the same refund request."
+            "Retry here with the same amount: the provider treats it as the same refund "
+            "request. Do not refund it on the provider's dashboard as well."
         ),
     )
 
@@ -1631,6 +1631,9 @@ _UNCLAIMED_REFUNDS_SQL: Final = (
 class RefundInFlight:
     """A refund whose money has not reached the ledger yet."""
 
+    payment_id: str
+    #: The provider's id of it; None while a claim of ours was never answered.
+    refund_id: str | None
     amount_inr: Decimal
     requested_at: datetime
     #: Whether its credit is held off the balance (`refund_hold`). False only for a claim
@@ -1650,12 +1653,14 @@ async def refunds_in_flight(
             text(
                 "SELECT ri.amount_inr, ri.created_at, EXISTS (SELECT 1 FROM credit_ledger h "
                 "WHERE h.tenant_id = :tid AND h.reason = 'adjustment' "
-                "AND h.ref = :claim_prefix || ri.refund_key) "
+                "AND h.ref = :claim_prefix || ri.refund_key), ri.payment_ref, ri.refund_ref "
                 "FROM refund_intents ri "
                 "WHERE ri.tenant_id = :tid AND ri.failed_at IS NULL "
                 "AND NOT EXISTS (SELECT 1 FROM credit_ledger cl WHERE cl.tenant_id = :tid "
                 "AND cl.reason = 'refund' AND cl.ref = ri.refund_ref) "
-                f"UNION ALL SELECT o.amount, o.occurred_at, TRUE FROM ({OPEN_HOLDS_SQL}) o "
+                "UNION ALL SELECT o.amount, o.occurred_at, TRUE, o.payment_ref, "
+                "substr(o.hold_key, length(:dashboard_key) + 1) "
+                f"FROM ({OPEN_HOLDS_SQL}) o "
                 "WHERE o.hold_key LIKE :dashboard_prefix "
                 "ORDER BY 2 DESC LIMIT :limit"
             ),
@@ -1663,12 +1668,19 @@ async def refunds_in_flight(
                 "tid": tenant_id,
                 "limit": limit,
                 "claim_prefix": CLAIM_HOLD_REF_PREFIX,
+                "dashboard_key": dashboard_hold_key(""),
                 "dashboard_prefix": dashboard_hold_key("") + "%",
             },
         )
     ).all()
     return [
-        RefundInFlight(amount_inr=Decimal(str(r[0])), requested_at=r[1], set_aside=bool(r[2]))
+        RefundInFlight(
+            payment_id=str(r[3]),
+            refund_id=None if r[4] is None else str(r[4]),
+            amount_inr=Decimal(str(r[0])),
+            requested_at=r[1],
+            set_aside=bool(r[2]),
+        )
         for r in rows
     ]
 
@@ -2281,6 +2293,17 @@ async def credit_refund(
         if hold.lots:
             refund_meta["lots"] = hold.lots
         overdraft_inr = hold.overdraft_inr
+        own_key = dashboard_hold_key(refund.refund_id)
+        if hold_key != own_key:
+            # It settled a claim whose answer we never had. Made on the provider's dashboard
+            # instead, it was also set aside under its own id; nothing else would give that back.
+            await release_refund_hold(
+                session,
+                tenant_id=refund.tenant_id,
+                key=own_key,
+                payment_id=refund.payment_id,
+                source=PROVIDER,
+            )
         paired_with_inr = hold.amount_inr
     else:
         # The lot this refund reverses is the one THIS PAYMENT opened, found through its
