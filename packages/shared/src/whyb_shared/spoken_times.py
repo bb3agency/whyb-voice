@@ -1,19 +1,27 @@
-"""A clock time in the words people of a language say it in, from `spoken_style.json`.
+"""A clock time and a date in the words people of a language say it in, from `spoken_style.json`.
 
 A language's `spoken_times` is filled by the founder, and nobody else makes up a word of it. A time
 that needs one he has not given stays in figures ("2:50 PM", `spoken_numbers`). What it holds:
 
 - `parts`: the word for a part of the day, by the time that part begins ("12:00"). `other_parts`:
   words that say one too, so that none is added beside them.
-- `hours`: the twelve hours, one first. `halves`: half past each of them. `hours_before_minutes`:
-  the hours as they are said in front of minutes, where that is another way than `hours`.
+- `hours`: the twelve hours, one first. `halves`: half past each of them.
+  `hours_before_minutes`: the hours as they are said in front of minutes, where that is another
+  way than `hours`.
 - `minutes`: the 59 minutes, one first; left out where they are said in English.
+- `whole_at`, `whole_told`: a whole hour as it stands, where putting it together would not do.
+  `whole_joined`: the same in front of one of `joined_words` ("from", "until").
 - `hour`, `half_past`, `quarter_past`, `quarter_to`, `other`: how each is put together, from
-  `{part}`, `{hour}`, `{half}`, `{next_hour}` and `{minute}`. One of the middle three that is left
-  out is said as `other`. Each has two forms: `at` ("at two ten") and `told` ("it is two ten").
+  `{part}`, `{hour}`, `{whole}`, `{half}`, `{next_hour}` and `{minute}`. One of the middle three
+  that is left out is said as `other`. Each has two forms: `at` ("at two
+  ten") and `told` ("it is two ten").
 - `at_words`: what stands after a time in figures when something happens AT it. The `at` form takes
   its place. `at_words_of_an_hour`: those of them that also say "o'clock".
 An empty word is one still to come.
+
+`spoken_days` holds its days: `weekdays` (Monday first), `months`, `near` (today, tomorrow, the day
+after), and how a `date`, a `month_day` and either with a time (`near_at`, `date_at`) are put
+together.
 """
 
 from __future__ import annotations
@@ -22,12 +30,13 @@ import re
 import string
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import date
 from functools import cached_property
 from typing import Any, Final
 
 #: Each pattern and the fields it may hold.
 PATTERNS: Final[Mapping[str, frozenset[str]]] = {
-    "hour": frozenset({"part", "hour"}),
+    "hour": frozenset({"part", "hour", "whole"}),
     "quarter_past": frozenset({"part", "hour"}),
     "half_past": frozenset({"part", "hour", "half"}),
     "quarter_to": frozenset({"part", "next_hour"}),
@@ -38,6 +47,9 @@ _NEEDED: Final = ("hour", "other")
 _LISTS: Final[Mapping[str, int]] = {
     "hours": 12,
     "halves": 12,
+    "whole_at": 12,
+    "whole_told": 12,
+    "whole_joined": 12,
     "hours_before_minutes": 12,
     "minutes": 59,
 }
@@ -100,7 +112,9 @@ class SpokenTimes:
         # Before the first part of the day it is still the last one's.
         return str(self.block["parts"][max((b for b in begins if b <= at), default=begins[-1])])
 
-    def say(self, hour: int, minute: int, *, at: bool, part: str = "") -> str | None:
+    def say(
+        self, hour: int, minute: int, *, at: bool, part: str = "", joined: bool = False
+    ) -> str | None:
         """`hour` of twelve or of 24. `part` already in words, or empty to leave it out. None where
         a word it needs is still to come."""
         block, place = self.block, (hour - 1) % 12
@@ -110,8 +124,10 @@ class SpokenTimes:
         if name == "other":
             hours = block.get("hours_before_minutes") or hours
         minutes = block.get("minutes")
+        whole = "whole_at" if at else "whole_joined" if joined else "whole_told"
         words = {
             "hour": hours[place],
+            "whole": (block.get(whole) or [""] * 12)[place],
             "half": (block.get("halves") or [""] * 12)[place],
             "next_hour": hours[(place + 1) % 12],
             "minute": (minutes[minute - 1] if minutes else self.in_words(minute)) if minute else "",
@@ -120,6 +136,13 @@ class SpokenTimes:
         if not pattern or not all(words[field] for field in _fields(pattern) - {"part"}):
             return None
         return " ".join(pattern.format(part=part, **words).split())
+
+    def count(self, number: int) -> str:
+        """A day of the month, said as minutes are but for the "oh" in front of a single figure."""
+        if number < 10:
+            return str((self.block.get("hours_before_minutes") or self.block["hours"])[number - 1])
+        minutes = self.block.get("minutes")
+        return str(minutes[number - 1]) if minutes else self.in_words(number)
 
     def at(self, hour: int, minute: int) -> str | None:
         """When something happens, with its part of the day: `hour` is of 24."""
@@ -148,7 +171,9 @@ class SpokenTimes:
             part = ""
             if found["half"] and not known:
                 part = self.part_of(hour + (12 if found["half"].lower() == "p" else 0), minute)
-            words = self.say(hour, minute, at=found["at"] is not None, part=part)
+            follows = text[found.end() :].split(maxsplit=1)[:1]
+            joined = any(word in (self.block.get("joined_words") or ()) for word in follows)
+            words = self.say(hour, minute, at=found["at"] is not None, part=part, joined=joined)
             return found[0] if words is None else words
 
         return re.sub(_TIME + after, said, text, flags=re.IGNORECASE)
@@ -165,7 +190,7 @@ class SpokenTimes:
     @cached_property
     def _part_of_a_time(self) -> re.Pattern[str]:
         """A part of the day in front of a time in words."""
-        lists = ("hours", "halves", "hours_before_minutes")
+        lists = ("hours", "halves", "whole_at", "whole_told", "hours_before_minutes")
         begins = _any_of([str(word) for name in lists for word in self.block.get(name) or ()])
         return re.compile(rf"(?P<part>{_any_of(list(self._parts))})(?=\s+(?:{begins}))")
 
@@ -182,4 +207,102 @@ class SpokenTimes:
         return text
 
 
-__all__ = ["PATTERNS", "SpokenTimes", "problems"]
+@dataclass(frozen=True)
+class SpokenDays:
+    """One language's way of saying a day."""
+
+    block: Mapping[str, Any]
+    #: A day of the month in words.
+    count: Callable[[int], str]
+    #: The English names, as a model writes them: Monday first, January first.
+    english_weekdays: tuple[str, ...]
+    english_months: tuple[str, ...]
+
+    def dated(self, day: date) -> str:
+        return str(self.block["date"]).format(
+            weekday=self.block["weekdays"][day.weekday()],
+            month=self.block["months"][day.month - 1],
+            day=self.count(day.day),
+        )
+
+    def at(self, day: date, time: str, *, today: date) -> str:
+        """`day` with a `time` already in words: the near days by name, the others by date."""
+        near, ahead = self.block["near"], (day - today).days
+        if 0 <= ahead < len(near):
+            return str(self.block["near_at"]).format(day=near[ahead], time=time)
+        return str(self.block["date_at"]).format(day=self.dated(day), time=time)
+
+    def in_text(self, text: str) -> str:
+        """`text` with its dates and English day names in this language's words. Always by date and
+        never "tomorrow": the sentence around it may be the answer to what day it is."""
+        out = self._iso.sub(self._iso_said, text)
+        out = self._dated.sub(self._date_said, out)
+        return self._weekday_alone.sub(
+            lambda found: self._weekday(found[0]) + self._apart(found), out
+        )
+
+    @staticmethod
+    def _apart(found: re.Match[str]) -> str:
+        """An ending written against an English word stands apart from ours."""
+        after = found.string[found.end() : found.end() + 1]
+        return " " if after and not after.isascii() else ""
+
+    def _weekday(self, written: str) -> str:
+        begins = written[:3].casefold()
+        place = next(i for i, d in enumerate(self.english_weekdays) if d[:3].casefold() == begins)
+        return str(self.block["weekdays"][place])
+
+    def _month(self, written: str) -> int:
+        if written in self.block["months"]:
+            return int(self.block["months"].index(written))
+        begins = written[:3].casefold()
+        return next(i for i, m in enumerate(self.english_months) if m[:3].casefold() == begins)
+
+    def _iso_said(self, found: re.Match[str]) -> str:
+        try:
+            return self.dated(date.fromisoformat(found[0])) + self._apart(found)
+        except ValueError:
+            return found[0]
+
+    def _date_said(self, found: re.Match[str]) -> str:
+        number = int(found["day"] or found["day_after"])
+        if not 1 <= number <= 31:
+            return found[0]
+        said = {
+            "month": self.block["months"][self._month(found["month"] or found["month_first"])],
+            "day": self.count(number),
+        }
+        if not found["weekday"]:
+            return str(self.block["month_day"]).format(**said) + self._apart(found)
+        weekday = found["weekday"]
+        if weekday not in self.block["weekdays"]:
+            weekday = self._weekday(weekday)
+        return str(self.block["date"]).format(weekday=weekday, **said) + self._apart(found)
+
+    _iso = re.compile(r"(?<![\w-])\d{4}-\d{2}-\d{2}(?![\d-]|T\d)")
+
+    @cached_property
+    def _weekday_alone(self) -> re.Pattern[str]:
+        return re.compile(
+            rf"(?<![A-Za-z])(?:{_any_of(list(self.english_weekdays))})(?![A-Za-z])", re.IGNORECASE
+        )
+
+    @cached_property
+    def _dated(self) -> re.Pattern[str]:
+        days = [*self.english_weekdays, *(d[:3] for d in self.english_weekdays)]
+        months = [*self.english_months, *(m[:3] for m in self.english_months), "Sept"]
+        weekday = _any_of([*days, *self.block["weekdays"]])
+        month = _any_of([*months, *self.block["months"]])
+        # Not inside a word of either script: a vowel sign is no letter to a pattern.
+        begins = r"(?<![^\s,;(\"'])"
+        suffix = r"(?:st|nd|rd|th)?(?![A-Za-z])"
+        return re.compile(
+            rf"(?:{begins}(?P<weekday>{weekday})\.?,?\s+)?"
+            rf"(?:(?<![\w:.,/₹])(?P<day>\d{{1,2}}){suffix}\s+(?:of\s+)?"
+            rf"(?P<month>{month})(?![A-Za-z])"
+            rf"|{begins}(?P<month_first>{month})\s+(?P<day_after>\d{{1,2}})(?![\d:]){suffix})",
+            re.IGNORECASE,
+        )
+
+
+__all__ = ["PATTERNS", "SpokenDays", "SpokenTimes", "problems"]

@@ -1,5 +1,5 @@
 {
-  "about": "Spoken-register guidance for voice agents, per call language and business type. AI-drafted 10 Oct 2026 and expanded 11 Oct 2026 (founder decisions 3, 10 Oct, and the 11 Oct spoken-style rules). EVERY entry here is needs_native_review except prompt_examples (founder approved 14 Oct 2026, see its note): the founder reviews them on the admin screen Ops > How agents speak, whose published edits are stored in the database and layered over this file (whyb_shared.spoken_style.install_published). What each part is for: register is the one-line description of how the language is spoken; word_swaps pairs a formal or written form (left) with what people actually say (right), and the ones named in prompt_swaps go into every agent's prompt in that language, while the whole list guides the script writer, the test callers and the test checks; fillers are the spoken tags and light fillers people use; number_rules and punctuation say how numbers and sentences are written for a voice; examples are example exchanges per business type that show HOW to speak, never facts (no price, time, address or stock level, so an agent cannot repeat a made-up fact); openings are a starter's greeting; spelled_address is how an agent whose caller follows along on a screen spells a web address (D-906): each letter by its English name in the language's letters, a comma between, so a spelled letter is not heard as a word of the language. SCRIPT (founder, 23 Oct 2026, D-861, reversing the 11 Oct English-letters rule): every spoken line is written wholly in the language's own letters, English words and amounts too (కాల్, డెలివరీ, వన్ ట్వంటీ రూపీస్; कॉल, डिलीवरी), after the founder heard a competitor's agent written that way as very human-sounding on Cartesia; every line rewritten to that rule is needs_native_review. Telugu went back on 20 Nov 2026 (founder, after a Varsha call where call and app were misread): Telugu words in Telugu letters, English words and amounts in English letters; Hindi is unchanged. Register sources for te-IN: Telugu has a literary register (grandhika) and a spoken standard (vyavaharika, the sishta vyavaharika of educated everyday speech), the latter championed by Gidugu Venkata Ramamurthy (https://en.wikipedia.org/wiki/Gidugu_Venkata_Ramamurthy; https://www.deccanchronicle.com/lifestyle/culture-and-society/telugu-language-day-commemorates-gidugu-revolutionary-behind-simple-telugu-usage-1983163). Telugu-English code-mixing ('Tenglish') is extensively used in Hyderabad (Dutta and Rajeswari, Texas Linguistics Forum 2015, https://asol.ling.utexas.edu/salsa/proceedings/2015/Dutta.pdf); Standard and Telangana Telugu differences and code-mixing in speech are studied in Sravani, Kameswari and Mamidi 2021 (https://aclanthology.org/2021.calcs-1.1). Voice facts (Cartesia, read 11 Oct 2026): sonic-3.6 lists Telugu (te); it varies pacing and intonation to the transcript without SSML, pause length adapts to the sentence, and disfluencies such as 'uhm' give a thinking pace (https://docs.cartesia.ai/build-with-cartesia/tts-models/latest); full, punctuated sentences ending in . ? or ! give the best pacing (https://docs.cartesia.ai/build-with-cartesia/sonic-3-5/prompting-tips). Code-switching is documented only for Hindi written in Latin script; Telugu-English mixing is UNVERIFIED in the vendor docs and confirmed only by the founder's ear test (\"whole chilli\", \"call\", \"kg\" spoken naturally). The number style (prices, quantities and times in English words as shop people say them) is the founder's decision of 11 Oct 2026; Cartesia's own guidance would let the model normalise digits, which the founder's ear test overrode for Telugu calls. written_form (F-5, 5 Nov 2026) is one short line the founder writes in the language's own letters the way native speakers write it, suffixes and question particles joined to their word; the in-call written-form rule quotes it, and it stays empty until he writes it. spoken_dates holds how a booked or offered time is said on a call in the language (weekday and month names and fill-in templates, file-only); a language whose block says missing is spoken in English until the founder writes it. spoken_times holds how a clock time itself is said, as one pattern each for the whole hour, quarter past, half past, quarter to and any other minute (D-1163, file-only); moment in spoken_dates may hold {time} for it. english_in_own_letters (true on a language row) marks a language whose spoken lines write English words in its own letters too, so a line with English letters in it is refused (D-861; Hindi only since Telugu went back on 20 Nov 2026); absent means English words may stay in English letters.",
+  "about": "Spoken-register guidance for voice agents, per call language and business type. AI-drafted 10 Oct 2026 and expanded 11 Oct 2026 (founder decisions 3, 10 Oct, and the 11 Oct spoken-style rules). EVERY entry here is needs_native_review except prompt_examples (founder approved 14 Oct 2026, see its note): the founder reviews them on the admin screen Ops > How agents speak, whose published edits are stored in the database and layered over this file (whyb_shared.spoken_style.install_published). What each part is for: register is the one-line description of how the language is spoken; word_swaps pairs a formal or written form (left) with what people actually say (right), and the ones named in prompt_swaps go into every agent's prompt in that language, while the whole list guides the script writer, the test callers and the test checks; fillers are the spoken tags and light fillers people use; number_rules and punctuation say how numbers and sentences are written for a voice; examples are example exchanges per business type that show HOW to speak, never facts (no price, time, address or stock level, so an agent cannot repeat a made-up fact); openings are a starter's greeting; spelled_address is how an agent whose caller follows along on a screen spells a web address (D-906): each letter by its English name in the language's letters, a comma between, so a spelled letter is not heard as a word of the language. SCRIPT (founder, 23 Oct 2026, D-861, reversing the 11 Oct English-letters rule): every spoken line is written wholly in the language's own letters, English words and amounts too (కాల్, డెలివరీ, వన్ ట్వంటీ రూపీస్; कॉल, डिलीवरी), after the founder heard a competitor's agent written that way as very human-sounding on Cartesia; every line rewritten to that rule is needs_native_review. Telugu went back on 20 Nov 2026 (founder, after a Varsha call where call and app were misread): Telugu words in Telugu letters, English words and amounts in English letters; Hindi is unchanged. Register sources for te-IN: Telugu has a literary register (grandhika) and a spoken standard (vyavaharika, the sishta vyavaharika of educated everyday speech), the latter championed by Gidugu Venkata Ramamurthy (https://en.wikipedia.org/wiki/Gidugu_Venkata_Ramamurthy; https://www.deccanchronicle.com/lifestyle/culture-and-society/telugu-language-day-commemorates-gidugu-revolutionary-behind-simple-telugu-usage-1983163). Telugu-English code-mixing ('Tenglish') is extensively used in Hyderabad (Dutta and Rajeswari, Texas Linguistics Forum 2015, https://asol.ling.utexas.edu/salsa/proceedings/2015/Dutta.pdf); Standard and Telangana Telugu differences and code-mixing in speech are studied in Sravani, Kameswari and Mamidi 2021 (https://aclanthology.org/2021.calcs-1.1). Voice facts (Cartesia, read 11 Oct 2026): sonic-3.6 lists Telugu (te); it varies pacing and intonation to the transcript without SSML, pause length adapts to the sentence, and disfluencies such as 'uhm' give a thinking pace (https://docs.cartesia.ai/build-with-cartesia/tts-models/latest); full, punctuated sentences ending in . ? or ! give the best pacing (https://docs.cartesia.ai/build-with-cartesia/sonic-3-5/prompting-tips). Code-switching is documented only for Hindi written in Latin script; Telugu-English mixing is UNVERIFIED in the vendor docs and confirmed only by the founder's ear test (\"whole chilli\", \"call\", \"kg\" spoken naturally). The number style (prices, quantities and times in English words as shop people say them) is the founder's decision of 11 Oct 2026; Cartesia's own guidance would let the model normalise digits, which the founder's ear test overrode for Telugu calls. written_form (F-5, 5 Nov 2026) is one short line the founder writes in the language's own letters the way native speakers write it, suffixes and question particles joined to their word; the in-call written-form rule quotes it, and it stays empty until he writes it. spoken_dates holds how a booked or offered time is said on a call in the language (weekday and month names and fill-in templates, file-only); a language whose block says missing is spoken in English until the founder writes it. spoken_times holds how a clock time itself is said, as one pattern each for the whole hour, quarter past, half past, quarter to and any other minute (D-1163, file-only); moment in spoken_dates may hold {time} for it. spoken_days holds the day names, months, near days and how a date is put together (whyb_shared/spoken_times.py); it is used before spoken_dates, whose whole sentences may still be missing. english_in_own_letters (true on a language row) marks a language whose spoken lines write English words in its own letters too, so a line with English letters in it is refused (D-861; Hindi only since Telugu went back on 20 Nov 2026); absent means English words may stay in English letters.",
   "languages": {
     "te-IN": {
       "review": "needs_native_review",
@@ -8,7 +8,7 @@
         "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
       },
       "spoken_times": {
-        "note": "Founder, 20 Dec 2026: a mix, whole and half hours the Telugu way and every other minute the English way in Telugu letters, the part of the day first (D-1163). An empty word is one he has not given yet; a time that needs it is said in figures.",
+        "note": "Founder, 20 Dec 2026: a mix, whole and half hours the Telugu way and every other minute the English way in Telugu letters, the part of the day first (D-1163). He left the last words to us the same day.",
         "parts": {
           "04:00": "ఉదయం",
           "12:00": "మధ్యాహ్నం",
@@ -19,7 +19,7 @@
           "పొద్దున"
         ],
         "hours": [
-          "",
+          "ఒకటి",
           "రెండు",
           "మూడు",
           "నాలుగు",
@@ -29,22 +29,22 @@
           "ఎనిమిది",
           "తొమ్మిది",
           "పది",
-          "",
+          "పదకొండు",
           "పన్నెండు"
         ],
         "halves": [
           "ఒకటిన్నర",
           "రెండున్నర",
-          "",
-          "",
+          "మూడున్నర",
+          "నాలుగున్నర",
           "ఐదున్నర",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          ""
+          "ఆరున్నర",
+          "ఏడున్నర",
+          "ఎనిమిదిన్నర",
+          "తొమ్మిదిన్నర",
+          "పదిన్నర",
+          "పదకొండున్నర",
+          "పన్నెండున్నర"
         ],
         "hours_before_minutes": [
           "వన్",
@@ -57,8 +57,8 @@
           "ఎయిట్",
           "నైన్",
           "టెన్",
-          "",
-          ""
+          "ఎలెవెన్",
+          "ట్వెల్వ్"
         ],
         "minutes": [
           "ఓ వన్",
@@ -71,15 +71,15 @@
           "ఓ ఎయిట్",
           "ఓ నైన్",
           "టెన్",
-          "",
-          "",
-          "",
-          "",
+          "ఎలెవెన్",
+          "ట్వెల్వ్",
+          "థర్టీన్",
+          "ఫోర్టీన్",
           "ఫిఫ్టీన్",
-          "",
-          "",
-          "",
-          "",
+          "సిక్స్‌టీన్",
+          "సెవెన్‌టీన్",
+          "ఎయిటీన్",
+          "నైన్‌టీన్",
           "ట్వంటీ",
           "ట్వంటీ వన్",
           "ట్వంటీ టూ",
@@ -90,16 +90,16 @@
           "ట్వంటీ సెవెన్",
           "ట్వంటీ ఎయిట్",
           "ట్వంటీ నైన్",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
+          "థర్టీ",
+          "థర్టీ వన్",
+          "థర్టీ టూ",
+          "థర్టీ త్రీ",
+          "థర్టీ ఫోర్",
+          "థర్టీ ఫైవ్",
+          "థర్టీ సిక్స్",
+          "థర్టీ సెవెన్",
+          "థర్టీ ఎయిట్",
+          "థర్టీ నైన్",
           "ఫార్టీ",
           "ఫార్టీ వన్",
           "ఫార్టీ టూ",
@@ -110,20 +110,44 @@
           "ఫార్టీ సెవెన్",
           "ఫార్టీ ఎయిట్",
           "ఫార్టీ నైన్",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          ""
+          "ఫిఫ్టీ",
+          "ఫిఫ్టీ వన్",
+          "ఫిఫ్టీ టూ",
+          "ఫిఫ్టీ త్రీ",
+          "ఫిఫ్టీ ఫోర్",
+          "ఫిఫ్టీ ఫైవ్",
+          "ఫిఫ్టీ సిక్స్",
+          "ఫిఫ్టీ సెవెన్",
+          "ఫిఫ్టీ ఎయిట్",
+          "ఫిఫ్టీ నైన్"
+        ],
+        "whole_joined": [
+          "ఒంటి గంట",
+          "రెండు గంటల",
+          "మూడు గంటల",
+          "నాలుగు గంటల",
+          "ఐదు గంటల",
+          "ఆరు గంటల",
+          "ఏడు గంటల",
+          "ఎనిమిది గంటల",
+          "తొమ్మిది గంటల",
+          "పది గంటల",
+          "పదకొండు గంటల",
+          "పన్నెండు గంటల"
+        ],
+        "joined_words": [
+          "నుండి",
+          "నుంచి",
+          "వరకు",
+          "వరకూ",
+          "తర్వాత",
+          "తరువాత",
+          "లోపు",
+          "ముందు"
         ],
         "hour": {
-          "at": "{part} {hour} గంటలకి",
-          "told": ""
+          "at": "{part} {whole}",
+          "told": "{part} {whole}"
         },
         "half_past": {
           "at": "{part} {half}కి",
@@ -136,13 +160,80 @@
         "at_words": [
           "గంటలకి",
           "గంటలకు",
+          "గంటకి",
+          "గంటకు",
           "కి",
           "కు"
         ],
         "at_words_of_an_hour": [
           "గంటలకి",
-          "గంటలకు"
+          "గంటలకు",
+          "గంటకి",
+          "గంటకు"
+        ],
+        "whole_at": [
+          "ఒంటి గంటకి",
+          "రెండు గంటలకి",
+          "మూడు గంటలకి",
+          "నాలుగు గంటలకి",
+          "ఐదు గంటలకి",
+          "ఆరు గంటలకి",
+          "ఏడు గంటలకి",
+          "ఎనిమిది గంటలకి",
+          "తొమ్మిది గంటలకి",
+          "పది గంటలకి",
+          "పదకొండు గంటలకి",
+          "పన్నెండు గంటలకి"
+        ],
+        "whole_told": [
+          "ఒంటి గంట",
+          "రెండు గంటలు",
+          "మూడు గంటలు",
+          "నాలుగు గంటలు",
+          "ఐదు గంటలు",
+          "ఆరు గంటలు",
+          "ఏడు గంటలు",
+          "ఎనిమిది గంటలు",
+          "తొమ్మిది గంటలు",
+          "పది గంటలు",
+          "పదకొండు గంటలు",
+          "పన్నెండు గంటలు"
         ]
+      },
+      "spoken_days": {
+        "note": "Chosen on the founder's word, 20 Dec 2026 (D-1163): Telugu day names, English months, the day of the month as the minutes are said. near is today, tomorrow and the day after.",
+        "weekdays": [
+          "సోమవారం",
+          "మంగళవారం",
+          "బుధవారం",
+          "గురువారం",
+          "శుక్రవారం",
+          "శనివారం",
+          "ఆదివారం"
+        ],
+        "months": [
+          "జనవరి",
+          "ఫిబ్రవరి",
+          "మార్చి",
+          "ఏప్రిల్",
+          "మే",
+          "జూన్",
+          "జూలై",
+          "ఆగస్టు",
+          "సెప్టెంబర్",
+          "అక్టోబర్",
+          "నవంబర్",
+          "డిసెంబర్"
+        ],
+        "near": [
+          "ఈ రోజు",
+          "రేపు",
+          "ఎల్లుండి"
+        ],
+        "date": "{weekday}, {month} {day}",
+        "month_day": "{month} {day}",
+        "near_at": "{day} {time}",
+        "date_at": "{day}, {time}"
       },
       "written_form": "",
       "register_name": "Neutral spoken Telugu",
@@ -946,7 +1037,7 @@
         },
         {
           "id": "days",
-          "text": "రేపు, ఎల్లుండి and ఈరోజు as they are; weekdays in English as people say them: \"Monday\", \"Saturday\"."
+          "text": "రేపు, ఎల్లుండి and ఈరోజు as they are; day names in Telugu, months and dates the English way: \"సోమవారం, డిసెంబర్ ట్వంటీ వన్\"."
         },
         {
           "id": "digits",

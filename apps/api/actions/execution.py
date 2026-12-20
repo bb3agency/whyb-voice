@@ -48,8 +48,8 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, clock_words
-from whyb_shared.spoken_numbers import said_at, spoken_clock
-from whyb_shared.spoken_style import SPOKEN_DATES_FALLBACK, SpokenDates, spoken_dates
+from whyb_shared.spoken_numbers import said_at, said_when, spoken_clock
+from whyb_shared.spoken_style import SpokenDates, has_spoken_dates, spoken_dates
 
 from apps.api.actions import calendar as gcal
 from apps.api.actions import crm, oauth
@@ -939,8 +939,9 @@ def within_booking_hours(config: CalendarConfig, start: datetime, end: datetime)
 
 
 def _hour_text(stored: str, language: str | None) -> str:
-    """ "18:00", as an action keeps it, the way it is said."""
-    return spoken_clock(clock_words(clock.fromisoformat(stored)), language or SPOKEN_DATES_FALLBACK)
+    """ "18:00", as an action keeps it, the way it is said in the language of the sentence."""
+    said = clock_words(clock.fromisoformat(stored))
+    return spoken_clock(said, language) if language and has_spoken_dates(language) else said
 
 
 def _per_day_text(config: CalendarConfig, words: SpokenDates, language: str | None) -> str:
@@ -1010,8 +1011,12 @@ def free_slots(
 
 def spoken_time(at: datetime, language: str | None = None) -> str:
     """`Tuesday 14 October, 4:00 PM` in India time, in the call's language where its words
-    are written (`spoken_style.spoken_dates`), else English — read aloud exactly as written.
+    are written (`spoken_style`, `spoken_days` or `spoken_dates`), else English. Read aloud
+    exactly as written.
     Names come from the data, not `strftime`, whose words are the process locale's."""
+    written = said_when(at, language, now=datetime.now(UTC))
+    if written is not None:
+        return written
     local = at.astimezone(IST)
     words = spoken_dates(language)
     return words.say(

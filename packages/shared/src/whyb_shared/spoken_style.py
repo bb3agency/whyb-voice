@@ -883,6 +883,14 @@ def spoken_times(tag: str | None) -> Mapping[str, Any] | None:
     return block if isinstance(block, Mapping) and not block.get("missing") else None
 
 
+def spoken_days(tag: str | None) -> Mapping[str, Any] | None:
+    """How a day is said in `tag`'s language (`whyb_shared.spoken_times`), or None."""
+    language = find_language(tag) if tag else None
+    row = _raw()["languages"].get(language.bcp47 if language is not None else tag)
+    block = row.get("spoken_days") if isinstance(row, Mapping) else None
+    return block if isinstance(block, Mapping) else None
+
+
 def has_spoken_dates(tag: str | None) -> bool:
     """Whether this language's own day and month names are written."""
     row = _raw()["languages"].get(tag) if tag else None
@@ -1170,6 +1178,7 @@ __all__ = [
     "shipped_pack_choice",
     "spelled_address",
     "spoken_dates",
+    "spoken_days",
     "spoken_times",
     "style_for",
     "thinking_lines",

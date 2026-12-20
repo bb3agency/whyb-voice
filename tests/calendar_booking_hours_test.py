@@ -177,7 +177,7 @@ def test_times_are_said_in_english_until_the_language_is_written() -> None:
     at = _ist(13, 16)
     english = spoken_time(at)
     assert english == "Tuesday 13 October, 4:00 PM"
-    assert spoken_time(at, "te-IN") == english
+    assert spoken_time(at, "te-IN") == "మంగళవారం, అక్టోబర్ థర్టీన్, సాయంత్రం నాలుగు గంటలకి"
     assert spoken_time(at, "hi-IN") == english
     assert spoken_time(at, None) == english
     assert spoken_time(_ist(13, 0, 5)) == "Tuesday 13 October, 12:05 AM"

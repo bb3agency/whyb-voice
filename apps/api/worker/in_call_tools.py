@@ -49,7 +49,7 @@ from whyb_shared.calling_window import (
     resolve_slot,
     slot_after,
 )
-from whyb_shared.spoken_numbers import said_at
+from whyb_shared.spoken_numbers import said_at, said_when
 from whyb_shared.spoken_style import has_spoken_dates
 from whyb_shared.turn_checks import names_an_hour
 from whyb_shared.worker_api import (
@@ -322,6 +322,8 @@ async def callback_before_booking(
 
 def _said(slot: Slot, language: str | None) -> str:
     """The slot as the agent is to say it: in the call's language once its words are written."""
+    if (written := said_when(slot.at_utc, language, now=datetime.now(UTC))) is not None:
+        return written
     if has_spoken_dates(language):
         return spoken_time(slot.at_utc, language)
     at = slot.at_ist
