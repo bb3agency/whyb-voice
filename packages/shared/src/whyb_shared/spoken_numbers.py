@@ -26,10 +26,10 @@ from functools import cache
 from importlib import resources
 from typing import Any, Final
 
-from whyb_shared.calling_window import clock_words
+from whyb_shared.calling_window import clock_words, ist_wall_clock
 from whyb_shared.indian_mobile import is_indian_mobile
-from whyb_shared.spoken_style import spoken_times
-from whyb_shared.spoken_times import SpokenTimes
+from whyb_shared.spoken_style import SPOKEN_DATES_FALLBACK, spoken_dates, spoken_days, spoken_times
+from whyb_shared.spoken_times import SpokenDays, SpokenTimes
 
 _LAKH: Final = 100_000
 _CRORE: Final = 10_000_000
@@ -449,6 +449,27 @@ def said_at(at: datetime, language: str | None) -> str:
     return (times.at(at.hour, at.minute) if times else None) or clock_words(at)
 
 
+@cache
+def days_in(language: str) -> SpokenDays | None:
+    """How `language` says a day, once it is written. A day of the month needs its numbers."""
+    block, times = spoken_days(language), times_in(language)
+    if block is None or times is None:
+        return None
+    english = spoken_dates(SPOKEN_DATES_FALLBACK)
+    return SpokenDays(block, times.count, english.weekdays, english.months)
+
+
+def said_when(at: datetime, language: str | None, *, now: datetime) -> str | None:
+    """A moment to come as this language says it, its day counted from today in India ("రేపు" for
+    tomorrow); None where its days are not written."""
+    days = days_in(language) if language else None
+    if days is None:
+        return None
+    local = ist_wall_clock(at)
+    today = ist_wall_clock(now).date()
+    return days.at(local.date(), said_at(local, language), today=today)
+
+
 # --- the whole line ------------------------------------------------------------------------------
 
 
@@ -457,8 +478,11 @@ def figures_in_words(language: str) -> bool:
 
 
 def spoken_figures(text: str, language: str) -> str:
-    """`text` with its amounts in words, where the language says amounts the English way, and its
+    """`text` with its days, times and amounts in words, where the language's are written, and its
     phone numbers and codes digit by digit in any language."""
+    days = days_in(language)
+    if days is not None:
+        text = days.in_text(text)
     if not any(ch.isdigit() for ch in text):
         return text
     out = spoken_clock(text, language)
@@ -481,9 +505,11 @@ def goes_on(sentence: str) -> bool:
 
 
 __all__ = [
+    "days_in",
     "figures_in_words",
     "goes_on",
     "said_at",
+    "said_when",
     "spoken_clock",
     "spoken_figures",
     "times_in",

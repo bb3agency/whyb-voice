@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import replace
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -370,7 +370,7 @@ def test_a_wait_is_told_from_a_time_of_day() -> None:
         ("ఈ రోజు మధ్యాహ్నం 16:10 కి కాల్ చేయమంటారా అండి?", "ఈ రోజు మధ్యాహ్నం ఫోర్ టెన్ కి కాల్ చేయమంటారా అండి?", "te-IN"),
         ("14:10 కి కాల్ చేస్తాను.", "మధ్యాహ్నం టూ టెన్ కి కాల్ చేస్తాను.", "te-IN"),
         ("14:10కి కాల్ చేస్తాను.", "మధ్యాహ్నం టూ టెన్ కి కాల్ చేస్తాను.", "te-IN"),
-        ("మేము 10:00 నుండి 18:30 వరకు ఉంటాం.", "మేము 10:00 నుండి 6:30 PM వరకు ఉంటాం.", "te-IN"),
+        ("మేము 10:00 నుండి 18:30 వరకు ఉంటాం.", "మేము పది గంటల నుండి సాయంత్రం ఆరున్నర వరకు ఉంటాం.", "te-IN"),
         ("16 గంటలకు వస్తాం.", "సాయంత్రం నాలుగు గంటలకి వస్తాం.", "te-IN"),
         ("शाम 18 बजे फोन करेंगे.", "शाम 6 बजे फोन करेंगे.", "hi-IN"),
         ("18 बजे फोन करेंगे.", "6 PM फोन करेंगे.", "hi-IN"),
@@ -379,7 +379,7 @@ def test_a_wait_is_told_from_a_time_of_day() -> None:
         ("It closes at 00:15.", "It closes at 12:15 AM.", "en-IN"),
         ("See you at 14:10 PM.", "See you at 2:10 PM.", "en-IN"),
         ("See you at 4:10 PM.", "See you at 4:10 PM.", "en-IN"),
-        ("మధ్యాహ్నం 12:30 కి.", "మధ్యాహ్నం 12:30 కి.", "te-IN"),
+        ("మధ్యాహ్నం 12:30 కి.", "మధ్యాహ్నం పన్నెండున్నరకి.", "te-IN"),
     ],
 )
 def test_no_24_hour_time_reaches_the_voice(written: str, said: str, language: str) -> None:
@@ -457,10 +457,10 @@ async def test_a_time_is_the_same_wherever_it_is_said(at_the_time: None) -> None
         ):
             assert said_aloud(f"{written} కాల్ చేస్తాం.", "te-IN") == f"{words} కాల్ చేస్తాం.", written
     answer = await _checked(wait_minutes=10, language="te-IN")
-    assert answer.booked_for == "Sunday 20 December, మధ్యాహ్నం టూ టెన్ కి"
+    assert answer.booked_for == "ఈ రోజు మధ్యాహ్నం టూ టెన్ కి"
     assert answer.booked_for in answer.say and "callback_time 2:10 PM" in answer.say
     offered = await _checked(callback_time="afternoon", language="te-IN")
-    assert offered.booked_for == "Sunday 20 December, మధ్యాహ్నం మూడు గంటలకి"
+    assert offered.booked_for == "ఈ రోజు మధ్యాహ్నం మూడు గంటలకి"
     assert said_aloud("మధ్యాహ్నం 16:00 గంటలకు", "te-IN") == "మధ్యాహ్నం నాలుగు గంటలకి"
 
 
@@ -469,10 +469,68 @@ def test_the_time_now_is_told_without_the_ending_of_a_time_to_come() -> None:
     assert said_aloud("ఇప్పుడు 2:30 PM.", "te-IN") == "ఇప్పుడు మధ్యాహ్నం రెండున్నర."
 
 
-def test_a_word_he_has_not_given_is_not_made_up() -> None:
-    for hour, minute in ((13, 0), (15, 30), (11, 10), (14, 50)):
+def _telugu_only(said: str) -> bool:
+    return not any(ch.isdigit() or (ch.isascii() and ch.isalpha()) for ch in said)
+
+
+def test_every_minute_of_a_day_is_said_in_telugu_and_one_way() -> None:
+    for minute_of_day in range(24 * 60):
+        hour, minute = divmod(minute_of_day, 60)
+        at = spoken_numbers.said_at(_at(hour, minute), "te-IN")
+        assert _telugu_only(at), (hour, minute, at)
         figures = f"{hour % 12 or 12}:{minute:02d} {'AM' if hour < 12 else 'PM'}"
-        assert spoken_numbers.said_at(_at(hour, minute), "te-IN") == figures
+        told = said_aloud(f"ఇప్పుడు {figures}.", "te-IN")
+        assert _telugu_only(told) and told != f"ఇప్పుడు {at}.", told
+        day_clock = f"{hour:02d}:{minute:02d}"
+        for written in (figures, at, *((day_clock,) if not 1 <= hour <= 12 else ())):
+            ending = "" if written == at else " కి"
+            assert said_aloud(f"{written}{ending}.", "te-IN") == f"{at}.", written
+        assert _telugu_only(said_aloud(f"{day_clock} కి.", "te-IN"))
+
+
+def test_every_day_of_a_year_is_said_in_telugu_however_it_is_written() -> None:
+    days = spoken_numbers.days_in("te-IN")
+    assert days is not None
+    for n in range(366):
+        day = date(2028, 1, 1) + timedelta(days=n)
+        said = days.dated(day)
+        assert _telugu_only(said)
+        for written in (
+            f"{day:%A} {day.day} {day:%B}",
+            f"{day:%A}, {day:%B} {day.day}th",
+            f"{day:%a} {day.day} {day:%b}",
+            day.isoformat(),
+            said,
+        ):
+            assert said_aloud(f"{written} కి.", "te-IN") == f"{said} కి.", written
+        alone = said_aloud(f"{day:%A} రండి.", "te-IN")
+        assert alone == f"{said.split(',')[0]} రండి."
+
+
+def test_near_days_are_named_and_later_ones_dated() -> None:
+    def said(ahead: int, now: datetime = ASKED) -> str | None:
+        return spoken_numbers.said_when(
+            _at(14, 10) + timedelta(days=ahead), "te-IN", now=now.astimezone(UTC)
+        )
+
+    time_said = "మధ్యాహ్నం టూ టెన్ కి"
+    assert [said(n) for n in range(4)] == [
+        f"ఈ రోజు {time_said}",
+        f"రేపు {time_said}",
+        f"ఎల్లుండి {time_said}",
+        f"బుధవారం, డిసెంబర్ ట్వంటీ త్రీ, {time_said}",
+    ]
+    # 12:30 in the night in India is the evening before in UTC.
+    assert said(1, _at(0, 30) + timedelta(days=1)) == f"ఈ రోజు {time_said}"
+    assert spoken_numbers.said_when(ASKED, "hi-IN", now=ASKED) is None
+
+
+def test_a_number_beside_no_month_is_no_date() -> None:
+    for left in ("మే నెలలో రండి.", "December 2026 లో.", "మాకు 2 May ఐదు."):
+        assert "ఆదివారం" not in said_aloud(left, "te-IN")
+    assert said_aloud("December 2026", "te-IN") == "December 2026"
+    assert said_aloud("See you on Monday 21 December.", "en-IN") == "See you on Monday 21 December."
+    assert said_aloud("40 May", "te-IN") == "40 May"
 
 
 def test_every_language_has_its_place_and_what_is_written_in_it_can_be_used() -> None:
@@ -490,6 +548,7 @@ def test_every_language_has_its_place_and_what_is_written_in_it_can_be_used() ->
 async def test_the_read_back_is_in_the_calls_language_once_it_is_written(
     at_the_time: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(in_call_tools, "said_when", lambda *_args, **_kw: None)
     monkeypatch.setattr(in_call_tools, "has_spoken_dates", lambda tag: tag == "te-IN")
     monkeypatch.setattr(in_call_tools, "spoken_time", lambda at, tag: f"{tag} words")
     ours = await _checked(wait_minutes=10, language="te-IN")
