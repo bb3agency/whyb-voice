@@ -1807,8 +1807,8 @@
     },
     "call_moments.confused.english": "\\b(?:don'?t|do not|didn'?t|did not|can'?t|cannot) (?:understand|follow|get (?:it|that|you))\\b|\\bconfus(?:ed|ing)\\b",
     "call_moments.confused": "అర్థం కాలేదు|అర్థం కావట్లేదు|ఏమీ అర్థం కాలేదు",
-    "call_moments.asks_why.english": "\\bwhat(?: is|'?s) the (?:use|point|benefit)\\b|\\bwhat(?: is|'?s) (?:it|this|that)(?: all)?(?: about| for)?\\W*$|\\bwhat for\\b|\\bwhy (?:should|would|do|must) (?:i|we)\\b|\\bwhat (?:would|will|do|can) i (?:do with|get|gain)\\b|\\bhow (?:does|will|would) (?:it|this|that) help (?:me|us)\\b|\\bwhy (?:me|us)\\b",
-    "call_moments.asks_why": "(?:ఎ|ె)ందుక(?:ు|ండి|ు\\s+అండి)?\\W*$|(?:నేనేం|నేను ఏం|నేనేమి) చేస్తాను|(?:ఏం|ఏమి|నాకేం) (?:లాభం|ఉపయోగం)|(?:ఇదేంటి|ఇది ఏంటి|ఏంటిది)|(?:किसलिए|किस लिए)|क्यों\\W*$|क्या (?:फ़ायदा|फायदा)|मैं क्या कर(?:ूँ|ूं)|(?:यह|ये) क्या है",
+    "call_moments.asks_why.english": "\\bwhat(?: is|'?s) the (?:use|point|benefit)\\b|\\bwhat(?: is|'?s) (?:it|this|that)(?: all)?(?: about| for)?\\W*$|\\bwhat for\\b|\\bwhy (?:should|would|must) (?:i|we)\\b|\\bwhy do (?:i|we) need\\b|\\bwhat (?:would|will|do|can) i (?:do with|get|gain)\\b|\\bhow (?:does|will|would) (?:it|this|that) help (?:me|us)\\b|\\bwhy (?:me|us)\\b",
+    "call_moments.asks_why": "(?:ఎ|ె)ందుక(?:ు|ండి|ు\\s+అండి)?\\W*$|(?:నేనేం|నేను ఏం|నేనేమి) చేస్తాను|(?:ఏం|ఏమి|నాకేం) (?:లాభం|ఉపయోగం)|(?:ఇదేంటి|ఇది ఏంటి|ఏంటిది)|(?:किसलिए|किस लिए)|क्यों\\W*$|क्या (?:फ़ायदा|फायदा)|(?:इसका|इस का) (?:मैं )?क्या कर(?:ूँ|ूं)|(?:यह|ये) क्या है",
     "call_moments.lets_go.english": "\\bnot (?:at all )?interested\\b|\\bno interest\\b|\\b(?:don'?t|do not) (?:need|want) (?:it|this|that|any|anything)\\b|\\bno need\\b|\\b(?:cut|end|disconnect) (?:the |this )?(?:call|phone)\\b|\\bhang up\\b",
     "call_moments.lets_go": "(?:ఇంట్రెస్ట్|ఆసక్తి|అవసరం) లేద(?:ు|ండి)|(?:కాల్|ఫోన్) కట్ చే|కట్ (?:చేయండి|చెయ్యండి|చేసేయండి)|(?:इंटरेस्ट|दिलचस्पी|ज़रूरत|जरूरत) नहीं|नहीं चाहिए|(?:कॉल|फ़ोन|फोन) (?:काट|रख|बंद)",
     "turn_taking.listening": {

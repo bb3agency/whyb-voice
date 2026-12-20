@@ -82,3 +82,13 @@ def test_a_walk_through_begins_only_when_it_is_wanted() -> None:
         )
         assert begins in call_instructions(cfg)
     assert begins not in _told("inbound"), "an agent that walks nobody through anything"
+
+
+def test_a_caller_who_wants_help_is_not_read_as_asking_what_for() -> None:
+    """What do I do now? That wants a step, which a who or why turn holds back (D-1171)."""
+    from whyb_shared.call_moments import asks_who_or_why
+
+    for what_for in ("What would I do with it?", "Why do I need this?", "मैं इसका क्या करूँ?"):
+        assert asks_who_or_why(what_for), what_for
+    for wants_help in ("Why do I get an error when I open it?", "मैं क्या करूँ?", "నేనేం చేయాలి?"):
+        assert not asks_who_or_why(wants_help), wants_help
