@@ -10,11 +10,12 @@ one list a new table has to join.
 
 HOW A NOTE REACHES THE COMMIT, and why it can never go out for work that rolled back:
 
-1. `after_begin` (Session) hands the connection a set owned by that session.
+1. `after_begin` (Session) hands the connection that session's `info`.
 2. `after_cursor_execute` (Engine) adds the topic of each INSERT/UPDATE/DELETE target
-   that touched at least one row. A compare-and-swap that lost (rowcount 0) adds nothing.
-3. `after_commit` (Session) takes the set and schedules the publish. A rollback discards
-   it (`after_soft_rollback` on the outermost transaction).
+   that touched at least one row, under the tenant the session is on at that statement. A
+   compare-and-swap that lost (rowcount 0) adds nothing.
+3. `after_commit` (Session) takes them and schedules one publish per tenant. A rollback
+   discards them (`after_soft_rollback` on the outermost transaction).
 
 The connection's reference is dropped on its own commit/rollback and again on pool
 check-in, because `Connection.info` belongs to the pooled DBAPI connection and outlives
@@ -25,7 +26,8 @@ and writes `webhook_deliveries` on its 500 ms ack path; it must not gain a Redis
 per webhook (hard rule 3), and nothing it commits is a change a person is waiting to see
 before the worker that ingests it commits one.
 
-The tenant is the one `db.session.tenant_session` recorded on the session. A write with
+The tenant is the one `db.session.tenant_session` or `enter_tenant` recorded on the session, so
+a transaction that turns to several clients tells each of its own changes only. A write with
 no tenant (an untenanted or admin session) can only reach platform tables, so it goes to
 the operator stream alone.
 """
@@ -46,7 +48,7 @@ from sqlalchemy.orm import Session, SessionTransaction
 from apps.api.db.session import LIVE_TENANT_INFO_KEY
 from apps.api.live.topics import TABLE_TOPICS, Topic
 
-#: Set on `Session.info` by `db.session.tenant_session`.
+#: Set on `Session.info` by `db.session.tenant_session` and `db.session.enter_tenant`.
 TENANT_INFO_KEY: Final = LIVE_TENANT_INFO_KEY
 _PENDING: Final = "whyb_live_pending"
 _SINK: Final = "whyb_live_sink"
@@ -83,7 +85,7 @@ def _after_begin(
 ) -> None:
     if not getattr(connection.engine, _INSTALLED, False):
         return
-    connection.info[_SINK] = session.info.setdefault(_PENDING, set())
+    connection.info[_SINK] = session.info
 
 
 def _after_cursor_execute(
@@ -102,7 +104,7 @@ def _after_cursor_execute(
         return
     if getattr(cursor, "rowcount", -1) == 0:
         return
-    sink.update(topics)
+    sink.setdefault(_PENDING, {}).setdefault(sink.get(TENANT_INFO_KEY), set()).update(topics)
 
 
 def _drop_sink(conn: Connection) -> None:
@@ -114,11 +116,9 @@ def _drop_sink_on_checkin(_dbapi_connection: Any, record: Any) -> None:
 
 
 def _after_commit(session: Session) -> None:
-    pending: set[Topic] | None = session.info.pop(_PENDING, None)
-    if not pending:
-        return
-    tenant = session.info.get(TENANT_INFO_KEY)
-    schedule_publish(tenant if isinstance(tenant, UUID) else None, frozenset(pending))
+    pending: dict[UUID | None, set[Topic]] = session.info.pop(_PENDING, {})
+    for tenant_id, topics in pending.items():
+        schedule_publish(tenant_id, frozenset(topics))
 
 
 def _after_soft_rollback(session: Session, previous: SessionTransaction) -> None:

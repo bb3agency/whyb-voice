@@ -51,6 +51,11 @@ log = get_logger(__name__)
 
 CallerMessage = Literal["missed_call", "save_number"]
 CALLER_MESSAGES: Final[tuple[CallerMessage, ...]] = get_args(CallerMessage)
+#: What the owner's screens call them (`components/whatsapp/CallerMessages`).
+MESSAGE_NAMES: Final[dict[CallerMessage, str]] = {
+    "missed_call": "Missed your call",
+    "save_number": "Save our number",
+}
 #: `lead_events.payload.kind` of a missed-call message, the name its rows have always had.
 MISSED_CALL_KIND: Final = "campaign_escalation"
 

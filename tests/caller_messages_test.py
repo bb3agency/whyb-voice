@@ -12,6 +12,8 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.actions import credentials, setups
+from apps.api.copilot.actions import ToolActor
+from apps.api.copilot.coverage_actions import CONNECTION_DISCONNECT
 from apps.api.core.errors import ProblemError
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.db.session import tenant_session
@@ -260,6 +262,21 @@ async def test_a_key_that_carries_a_message_says_so_before_it_is_disconnected() 
     assert usage.credential_id == route.credential_id
     assert usage.caller_messages == ("save_number",)
     assert usage.agents == ()
+
+
+async def test_pip_names_the_messages_that_stop_before_it_disconnects_a_key() -> None:
+    tenant_id = await _tenant()
+    route = await _through(tenant_id, "interakt")
+    asked = {"connection_id": str(route.credential_id)}
+    actor = ToolActor(tenant_id=tenant_id, user_id=uuid.uuid4(), role="owner", impersonating=False)
+    async with tenant_session(tenant_id) as session:
+        await cm.write_switch(session, "save_number", tenant_id=tenant_id, enabled=False)
+        unused = await CONNECTION_DISCONNECT.plan(session, actor, asked)
+        assert unused.summary.endswith("No agent uses it.")
+        await cm.write_switch(session, "save_number", tenant_id=tenant_id, enabled=True)
+        one = await CONNECTION_DISCONNECT.plan(session, actor, asked)
+    assert one.summary.endswith("“Save our number” stops going to your callers.")
+    assert "No agent uses it" not in one.summary
 
 
 async def test_deleting_the_key_takes_the_choice_with_it() -> None:

@@ -35,9 +35,12 @@ from apps.api.core.settings import get_settings
 _engine: AsyncEngine | None = None
 _sessionmaker: async_sessionmaker[AsyncSession] | None = None
 
-#: `Session.info` key naming the tenant a `tenant_session` runs under, read by the live
-#: change capture (`apps/api/live/capture.py`, D-774) to address a committed change.
+#: `Session.info` key naming the tenant a `tenant_session` runs under, or the one `enter_tenant`
+#: turned to last, read by the live change capture (`apps/api/live/capture.py`, D-774) to address
+#: a committed change.
 LIVE_TENANT_INFO_KEY = "whyb_tenant_id"
+#: `Session.info` key of a session `enter_tenant` turns from client to client.
+_TURNING_INFO_KEY = "whyb_turning"
 
 # How long a caller may wait for a pooled connection before being told there is none.
 #
@@ -622,13 +625,22 @@ async def joined_tenant_session(tenant_id: UUID) -> AsyncIterator[AsyncSession]:
 
 
 async def enter_tenant(session: AsyncSession, tenant_id: UUID) -> None:
-    """Turn an `untenanted_session` to one client's rows, for a change to several clients that
-    must commit whole or not at all. Each statement still runs under the policy of the client
-    entered last, and the GUC is transaction-local, so nothing outlives the commit. Never on a
-    session somebody else opened: their next read would be this client's."""
+    """Turn an `untenanted_session` to one client's rows, for an operator's change to several
+    clients that must commit whole or not at all. Each statement still runs under the policy of the
+    client entered last, and the GUC is transaction-local, so nothing outlives the commit.
+
+    What the ORM holds is written under the client it belongs to and then forgotten, because
+    `Session.get` answers from memory, where no policy is asked. A session that is one client's
+    already is refused: whoever opened it would read the next client's rows as theirs."""
+    if LIVE_TENANT_INFO_KEY in session.info and _TURNING_INFO_KEY not in session.info:
+        raise RuntimeError("enter_tenant turns an untenanted_session; this one is a client's")
+    await session.flush()
+    session.expunge_all()
     await session.execute(
         text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": str(tenant_id)}
     )
+    session.info[_TURNING_INFO_KEY] = True
+    session.info[LIVE_TENANT_INFO_KEY] = tenant_id
 
 
 async def session_tenant(session: AsyncSession) -> UUID:

@@ -58,7 +58,7 @@ from apps.api.copilot.sanitize import strip_invisible
 from apps.api.copilot.tools import ReadTool, ToolContext
 from apps.api.core.errors import ProblemError
 from apps.api.kb.proposals import CURATE_PERMISSION
-from apps.api.whatsapp.caller_messages import CallerMessage
+from apps.api.whatsapp.caller_messages import MESSAGE_NAMES, CallerMessage
 from apps.workers.redaction import redact
 
 
@@ -692,17 +692,21 @@ async def _plan_disconnect(
         ),
         None,
     )
-    stops = (
-        "No agent uses it."
-        if used is None or not used.agents
-        else f"It stops on {', '.join(name for _, name in used.agents)}; callers are told it "
-        "cannot help right now."
-    )
+    stops = []
+    if used is not None and used.agents:
+        stops.append(
+            f"It stops on {', '.join(name for _, name in used.agents)}; callers are told it "
+            "cannot help right now."
+        )
+    if used is not None and used.caller_messages:
+        names = " and ".join(f"“{MESSAGE_NAMES[m]}”" for m in used.caller_messages)
+        verb = "stops" if len(used.caller_messages) == 1 else "stop"
+        stops.append(f"{names} {verb} going to your callers.")
     label = strip_invisible(str(found.label))
     return Plan(
         object_id=str(parsed.connection_id),
         title="Disconnect an account",
-        summary=f"“{label}” is disconnected. {stops}",
+        summary=f"“{label}” is disconnected. {' '.join(stops) or 'No agent uses it.'}",
         current=f"{label} ({found.kind}), connected",
         proposed="disconnected",
         cost=None,

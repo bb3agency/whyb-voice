@@ -1284,17 +1284,13 @@ _WHATSAPP_STOPPED: Final[dict[str, tuple[str, str, str]]] = {
     "removed": ("“{message}” is not going out", "It was removed at Meta.", "caller-messages"),
     "unsent": ("“{message}” is not going out", "Meta did not get it.", "caller-messages"),
 }
-#: The two messages' names on that screen (`components/whatsapp/CallerMessages`).
-_CALLER_MESSAGE_NAMES: Final[dict[str, str]] = {
-    "missed_call": "Missed your call",
-    "save_number": "Save our number",
-}
 
 
 async def whatsapp_stopped(session: AsyncSession) -> AttentionSource:
     """The client's WhatsApp, or a message switched on in it, that has stopped sending."""
     # Imported here: `whatsapp` reads this package.
     from apps.api.whatsapp import stopped_notice
+    from apps.api.whatsapp.caller_messages import MESSAGE_NAMES
 
     found = await stopped_notice.read(session)
     if any(one.because == "reconnect" for one in found):
@@ -1309,7 +1305,7 @@ async def whatsapp_stopped(session: AsyncSession) -> AttentionSource:
                 kind="whatsapp_stopped",
                 id=f"whatsapp-{one.because}-{one.message or 'account'}",
                 title=title.format(
-                    message=_CALLER_MESSAGE_NAMES.get(one.message or "", ""),
+                    message=MESSAGE_NAMES[one.message] if one.message else "",
                     ends=f"{one.ends.astimezone(IST):%d %b}" if one.ends else "",
                 ),
                 detail=detail,

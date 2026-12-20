@@ -32,7 +32,13 @@ from apps.api.authn.sessions import (
 )
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
-from apps.api.db.session import credential_session, get_engine, tenant_session, untenanted_session
+from apps.api.db.session import (
+    credential_session,
+    enter_tenant,
+    get_engine,
+    tenant_session,
+    untenanted_session,
+)
 from apps.api.live import capture, hub, publish, routes
 from apps.api.live.schemas import LiveChange
 from apps.api.live.topics import (
@@ -248,6 +254,38 @@ async def test_a_write_with_no_tenant_goes_to_operators_only(captured: list[Any]
         await session.execute(text("INSERT INTO reserved_slugs (slug) VALUES (:s)"), {"s": slug})
         await session.execute(text("DELETE FROM reserved_slugs WHERE slug = :s"), {"s": slug})
     assert captured == [(None, frozenset({"platform"}))]
+
+
+async def test_each_client_of_one_change_hears_its_own_part_only(captured: list[Any]) -> None:
+    """One transaction that turns to each client in turn (`enter_tenant`): a client hears what
+    changed under it, and one that was only read hears nothing."""
+    one, two, read = [(await _tenant())[0] for _ in range(3)]
+    captured.clear()
+    async with untenanted_session() as session:
+        await enter_tenant(session, one)
+        await session.execute(text("UPDATE agents SET updated_at = now()"))
+        await enter_tenant(session, two)
+        await session.execute(text("UPDATE organizations SET updated_at = now()"))
+        await enter_tenant(session, read)
+        await session.execute(text("SELECT count(*) FROM agents"))
+        assert captured == []
+    assert sorted(captured, key=str) == sorted(
+        [(one, frozenset({"agents"})), (two, frozenset({"account"}))], key=str
+    )
+
+
+async def test_a_rolled_back_change_to_several_clients_is_announced_to_none(
+    captured: list[Any],
+) -> None:
+    tenants = [(await _tenant())[0] for _ in range(2)]
+    captured.clear()
+    with pytest.raises(RuntimeError, match="deliberate"):
+        async with untenanted_session() as session:
+            for tenant_id in tenants:
+                await enter_tenant(session, tenant_id)
+                await session.execute(text("UPDATE agents SET updated_at = now()"))
+            raise RuntimeError("deliberate")
+    assert captured == []
 
 
 async def test_a_publish_that_fails_never_fails_the_write(
