@@ -2171,6 +2171,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `insights/models.py` | `knowledge_gap_occurrences`, `knowledge_gaps` |
 | `integrations/models.py` | `integration_event_cursors`, `integration_events` |
 | `legal/models.py` | `legal_acceptances` |
+| `ops/balance_models.py` | `admin_warning_channels`, `outside_service_deliveries`, `outside_service_entries`, `outside_service_states`, `outside_service_warnings` |
 | `ops/models.py` | `call_word_revisions`, `engine_switch_runs`, `fx_rate_observations`, `platform_alerts`, `platform_config_version`, `platform_engine_health`, `platform_engine_minute_prices`, `platform_engine_model_bands`, `platform_engine_state`, `platform_inr_llm_prices`, `platform_maintenance_windows`, `platform_secrets`, `platform_settings`, `platform_tts_plan_fees`, `platform_voice_comparison_rounds`, `platform_voice_comparison_trials`, `spoken_style_publications`, `spoken_style_revisions` |
 | `public_api/models.py` | `api_requests` |
 | `quality/models.py` | `qa_call_samples`, `qa_reports` |

@@ -150,10 +150,10 @@ export function platformLabels(bounds: CallHandlingBounds): {
   };
 }
 
-/** `reask_after_ms` 0: an unanswered question is not asked again (D-907). */
+/** `reask_after_ms` 0: nobody is asked if they are there after an unanswered question (D-907). */
 export const REASK_NEVER = 0;
 
-/** "After 5 s", "After 2.5 s", or "Never": when an unanswered question is asked again. */
+/** "After 5 s", "After 2.5 s", or "Never": when the caller is asked if they are there after a question. */
 export function reaskLabel(ms: number): string {
   return ms === REASK_NEVER ? "Never" : `After ${formatPause(ms)}`;
 }
@@ -651,7 +651,7 @@ const DEFAULTS_ROW_NAMES: Record<DefaultsRow, string> = {
   pause: "pause before replying",
   "hang-up": "hang up when finished",
   silence: "if the caller goes quiet",
-  reask: "ask an unanswered question again",
+  reask: "check after an unanswered question",
   filler: "lines while looking something up",
   sound: "background sound",
   "opening-wait": "wait for hello",

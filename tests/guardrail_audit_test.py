@@ -601,6 +601,13 @@ class TestRlsCoverage:
             "platform_ai_spend",
             # D-1164: the month's lookups of public facts over every client, for the same reason.
             "platform_public_lookups",
+            # D-1168: what is left at each outside service we pay for, and how our own operators
+            # are warned. Our accounts and our staff, never a client's.
+            "outside_service_entries",
+            "outside_service_states",
+            "outside_service_warnings",
+            "outside_service_deliveries",
+            "admin_warning_channels",
             # D-499: the ADMIN copilot's own AI spend, and the operator memories that go
             # with it. Platform state for `platform_ai_spend`'s reason with one extra turn
             # of the screw — the payer is WHYB VOICE, never a client, so there is not merely

@@ -242,6 +242,11 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "heal_fallback_phones": "healer",
     # operator alarms
     "platform_alerts": "alerts",
+    "outside_service_entries": "alerts",
+    "outside_service_states": "alerts",
+    "outside_service_warnings": "alerts",
+    "outside_service_deliveries": "alerts",
+    "admin_warning_channels": "alerts",
     # the platform's own settings and price books
     "admin_users": "platform",
     "plans": "platform",

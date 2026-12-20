@@ -19,7 +19,6 @@ from apps.api.agents.script_lint import (
 from whyb_shared.call_script import CallScript, ConversationStage
 from whyb_shared.engine import (
     OPENING_CONTINUES_RULE,
-    VOICE_STYLE_GUIDANCE,
     AgentConfig,
     compose_engine_prompt,
     screen_steps_bullet,
@@ -61,8 +60,9 @@ def test_a_step_starting_after_the_opening_passes() -> None:
 
 
 def test_the_in_call_rule_beats_a_step_that_says_to_introduce() -> None:
-    assert "A step says to greet, say who you are, ask if now suits or offer help? Done" in (
-        OPENING_CONTINUES_RULE
+    assert (
+        "A step says to greet, say who you are, ask if now suits or offer help? Already done"
+        in (OPENING_CONTINUES_RULE)
     )
     cfg = AgentConfig(
         tenant_id="t",
@@ -124,10 +124,6 @@ def test_step_lines_opening_with_the_same_reaction_are_found() -> None:
         "stages.1.sounds_like: opens with the same words as step 1's line; the agent copies "
         "how lines open, so its replies would all begin alike. Open it with its own point."
     ]
-
-
-def test_the_reaction_rule_holds_for_the_whole_call() -> None:
-    assert "no two replies start or end alike." in VOICE_STYLE_GUIDANCE
 
 
 def test_a_real_call_names_the_same_opening_and_a_long_turn() -> None:

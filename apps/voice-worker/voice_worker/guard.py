@@ -39,7 +39,14 @@ from whyb_shared.engine import (
     THIS_CALL_HEADER,
 )
 from whyb_shared.said_aloud import Wording
-from whyb_shared.speech_stops import NOTE_LINES, Note, ReplyGate, SpeechWatch
+from whyb_shared.speech_stops import (
+    LISTEN_MARK,
+    NOTE_LINES,
+    SAY_AGAIN_MARK,
+    Note,
+    ReplyGate,
+    SpeechWatch,
+)
 from whyb_shared.turn_checks import tells_the_time
 from whyb_shared.voice_session import END_CALL
 
@@ -142,6 +149,8 @@ class SpokenGuard(FrameProcessor):
         on_start: Callable[[], int],
         on_speech: Callable[[int], None],
         on_end: Callable[[int, bool, bool], Awaitable[None]],
+        on_listening: Callable[[int], None],
+        not_understood: Callable[[], str],
         closing: Callable[[], bool],
         refuse_to_hang_up: Callable[[], bool],
     ) -> None:
@@ -163,6 +172,13 @@ class SpokenGuard(FrameProcessor):
         self._on_start = on_start
         self._on_speech = on_speech
         self._on_end = on_end
+        self._on_listening = on_listening
+        #: The model was told this turn that it may say nothing, and whether it chose to, or all it
+        #: had was a question that is let be.
+        self._may_listen = self._listens = False
+        #: The founder's words for what was not understood, and whether the model may call for them.
+        self._not_understood = not_understood
+        self._may_say_again = False
         self._closing = closing
         self._sentences = Sentences(language)
         self._reply: int | None = None
@@ -211,6 +227,11 @@ class SpokenGuard(FrameProcessor):
             self._settle_hang_up()
             reply, self._reply, self._gate = self._reply, None, None
             await self.push_frame(frame, direction)
+            if reply is not None and self._listens and not (self._spoke or self._called):
+                logger.info("kept_listening")
+                self._watch.keeps_listening()
+                self._on_listening(reply)
+                return
             if reply is not None:
                 await self._on_end(reply, self._spoke, self._called)
             if gate is not None:
@@ -230,6 +251,8 @@ class SpokenGuard(FrameProcessor):
         self._anchor = self._ledger.anchor()
         self._spoke = self._called = self._silenced = self._refused = False
         note = self._note_sent()
+        self._may_listen, self._listens = note is not None and note.may_listen, False
+        self._may_say_again = note is not None and note.may_say_again
         if note is not None:
             self._watch.note_used(note)
         self._gate = None
@@ -238,6 +261,10 @@ class SpokenGuard(FrameProcessor):
                 self._gate = self._watch.reply(self._ledger.conversation())
 
     async def _release(self, written: str) -> None:
+        if SAY_AGAIN_MARK in written.casefold():
+            if self._may_say_again and not self._spoke and not self._closing():
+                await self._say(self._not_understood())
+            return
         text = await self._fit_to_say(written)
         if not text:
             return
@@ -260,6 +287,10 @@ class SpokenGuard(FrameProcessor):
     async def _fit_to_say(self, written: str) -> str:
         """`written` as the voice should have it; empty when it must not or need not be said."""
         if self._reply is None or self._silenced or self._refused or self._closing():
+            return ""
+        if LISTEN_MARK in written.casefold():
+            # Never said, and silence only where it was offered: else the reply counts as lost.
+            self._listens = self._listens or self._may_listen
             return ""
         if self._leak.recites(written):
             logger.bind(words=len(written.split())).warning("reply_recited_rules")
@@ -328,8 +359,21 @@ class SpokenGuard(FrameProcessor):
             if answer is not None:
                 return answer
         if not (self._closing() or self._silenced):
+            self._listens = self._listens or gate.let_be
             await self._say_all(gate.close())
+            await self._ask_if_clear(gate)
         return gate
+
+    async def _ask_if_clear(self, gate: ReplyGate) -> None:
+        line = ""
+        if not self._called:
+            with never_costs_a_reply("clear_now"):
+                language = self._ledger.language or self._language
+                line = self._watch.ask_if_clear(
+                    self._ledger.conversation(), gate.reply_so_far, language
+                )
+        if line:
+            await self._say(line)
 
     async def _say_second(self, second: SecondAnswer, gate: ReplyGate) -> ReplyGate | None:
         """The second answer's gate when any of it was said."""

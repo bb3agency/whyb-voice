@@ -67,7 +67,7 @@ def test_off_composes_exactly_what_every_agent_had() -> None:
     off = _cfg()
     # A walk-through with the switch off keeps the ordinary speaking rules, not the screen's.
     assert screen_steps_bullet("te-IN") not in _how_to_speak(off)
-    assert "Never re-ask what they said or repeat a sentence." in _how_to_speak(off)
+    assert "Never re-ask what they said." in _how_to_speak(off)
     assert compose_engine_prompt(off) == compose_engine_prompt(_cfg(caller_has_screen=False))
     assert call_instructions(off) == f"{CALL_INSTRUCTIONS}{WALK_THROUGH_REMINDER}"
     assert "caller_has_screen" not in off.model_dump()
@@ -88,9 +88,7 @@ def test_on_names_labels_one_step_at_a_time_and_waits_for_done() -> None:
 
 def test_on_lets_a_failed_step_be_said_again_shorter() -> None:
     on = _how_to_speak(_cfg(caller_has_screen=True))
-    assert "Never re-ask what they said or repeat a sentence." not in on
-    assert "a step they could not do, say again, shorter." in on
-    assert "Never re-ask what they said" in on
+    assert '"what?" or cannot hear you? Say it shorter.' in on
 
 
 @pytest.mark.parametrize(

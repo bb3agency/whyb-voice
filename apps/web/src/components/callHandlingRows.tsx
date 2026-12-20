@@ -604,11 +604,11 @@ export function OpeningWaitsRow({
 type ReaskPick = "after" | "never";
 
 const REASK_INFO =
-  "No answer? It asks once more after this wait. Short helps when a reply was too soft to " +
-  "hear. Longer, or never, suits callers busy on their phone.";
+  "No answer to a question? After this wait it asks if they are still there. It does not ask " +
+  "the question again. Longer, or never, suits callers busy on their phone.";
 
 /**
- * How long before an unanswered question is asked again (D-907): never, or a wait on whole
+ * How long after an unanswered question the caller is asked if they are there (D-907, D-1166): never, or a wait on whole
  * tenths of a second between the server's bounds. Inherits like the pause.
  */
 export function ReaskRow({
@@ -662,7 +662,7 @@ export function ReaskRow({
   return (
     <div>
       <SettingRow
-        label="Ask an unanswered question again"
+        label="Check after an unanswered question"
         hint={sourceHint ?? sourceLabel(source)}
         info={<p>{REASK_INFO}</p>}
         value={reaskLabel(effective)}
@@ -700,7 +700,7 @@ export function ReaskRow({
             {!form.useDefault && (
               <div>
                 <SegmentedControl
-                  label="Ask again"
+                  label="Check"
                   options={[
                     { value: "after", label: "After a wait" },
                     { value: "never", label: "Never" },
@@ -709,14 +709,14 @@ export function ReaskRow({
                   onValueChange={(value) => setForm((f) => ({ ...f, pick: value as ReaskPick }))}
                 />
                 {form.pick === "never" && (
-                  <p className={FIELD_HINT}>The agent waits for the answer without asking again.</p>
+                  <p className={FIELD_HINT}>The agent waits for the answer without checking.</p>
                 )}
               </div>
             )}
             {!form.useDefault && form.pick === "after" && (
               <SliderField
                 id={`${id}-ms`}
-                label="Wait before asking again"
+                label="Wait before checking"
                 value={form.ms}
                 valueText={formatPause(form.ms)}
                 min={minMs}

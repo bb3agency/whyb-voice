@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict
+from whyb_shared.line_quality import one_line
 from whyb_shared.speech_stops import summed
 from whyb_shared.voice_session import CallReport, CallSpend, ServiceTiming
 
@@ -60,7 +61,10 @@ def on_the_calls_clock(report: CallReport, began_ms: int) -> CallReport:
         for timing in report.timings
     ]
     runs = [run.model_copy(update={"at_ms": run.at_ms + began_ms}) for run in report.tool_runs]
-    return report.model_copy(update={"turns": turns, "tool_runs": runs, "timings": timings})
+    line = None if report.line is None else one_line([(began_ms, report.line)])
+    return report.model_copy(
+        update={"turns": turns, "tool_runs": runs, "timings": timings, "line": line}
+    )
 
 
 def _summed(spends: Sequence[CallSpend]) -> CallSpend:
@@ -167,6 +171,7 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
             ),
             "wordless_sounds": _total([report.wordless_sounds for report in ordered]),
             "own_voice_heard": _total([report.own_voice_heard for report in ordered]),
+            "line": one_line([(0, report.line) for report in ordered if report.line]),
             "caller_loud_ms": _total([report.caller_loud_ms for report in ordered]),
             "fillers": list(dict.fromkeys(f for report in ordered for f in report.fillers))[:20],
         }

@@ -126,19 +126,19 @@ def test_the_name_said_back_is_answered_once() -> None:
     assert OPENING_CONTINUES_RULE in compose_engine_prompt(_anjali())
 
 
-def test_no_clear_reply_twice_ends_on_what_the_account_allows_after_the_script() -> None:
+def test_no_answer_ends_on_what_the_account_allows_after_the_script() -> None:
     trial = compose_engine_prompt(_anjali())
     rule = (
-        'No answer after searching ("the team will share that"), or no clear reply twice to '
-        "one question? Say so, say the business will get back to them. Never offer or "
+        "No answer after searching? Say so, never that there is none "
+        '("the team will share that"), say the business will get back to them. Never offer or '
         "book a call back."
     )
     assert rule in trial
     assert trial.index(CLIENT_SCRIPT_CLOSE) < trial.index(rule)
     paying = compose_engine_prompt(_anjali(callbacks_offered=True))
-    assert "or no clear reply twice to one question? Say so, offer a call back" in paying
-    assert "Ask what they meant, reworded; never guess, pick for them or count it done." in paying
-    assert "Never re-ask what they said or repeat a sentence." in paying
+    assert '("the team will share that"), offer a call back' in paying
+    assert "Meant for you but unclear? Ask once, never blaming the line." in paying
+    assert "Never re-ask what they said." in paying
 
 
 # --- the spoken name ----------------------------------------------------------------------

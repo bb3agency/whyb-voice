@@ -693,6 +693,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Only until the opening is answered. After that the agent's own silence settings "
         "hold, such as the extra time for a caller who is following steps on their phone.",
     ),
+    "own_loop_listen_answer_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Answer after all when nobody goes on",
+        "Words the agent took to be for somebody else are answered after this much silence.",
+        _OWN_LOOP,
+        details="While a voice goes on, the agent keeps listening.",
+    ),
     "own_loop_unanswered_asks": _m(
         "voice-engine",
         "own-loop",
@@ -941,6 +949,59 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         _OWN_LOOP,
         details="Shorter hides a slow moment sooner and changes the voice more often. Once a call "
         "has changed voice it stays with the stand-in.",
+    ),
+    "own_loop_line_speak": _m(
+        "voice-engine",
+        "own-loop",
+        "Let the agent say the line is bad",
+        "Off, a bad line is only measured and shown on the call.",
+        _OWN_LOOP,
+        details="Turn it on only after scripts.line_quality agreed with what you hear on our own "
+        "test calls (runbooks/voice-worker.md). It covers a voice breaking up and a line gone "
+        "dead, never a soft voice: a television in a silent room measures the same.",
+    ),
+    "own_loop_line_broken_gaps": _m(
+        "voice-engine",
+        "own-loop",
+        "Gaps that make a breaking voice",
+        "This many pieces missing within six seconds of speech.",
+        _OWN_LOOP,
+    ),
+    "own_loop_line_broken_share_pct": _m(
+        "voice-engine",
+        "own-loop",
+        "Share of speech missing in a breaking voice",
+        "And at least this much of the speech missing.",
+        _OWN_LOOP,
+    ),
+    "own_loop_line_quiet_level_db": _m(
+        "voice-engine",
+        "own-loop",
+        "A soft voice is under",
+        "Decibels below the loudest a line carries. A usual voice is about 26.",
+        _OWN_LOOP,
+        details="Higher calls fewer voices soft.",
+    ),
+    "own_loop_line_quiet_voice_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Soft speech before it counts",
+        "Soft speech with no words made of it, added up.",
+        _OWN_LOOP,
+    ),
+    "own_loop_line_nothing_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "A dead line after",
+        "Nothing at all arriving from the phone company for this long.",
+        _OWN_LOOP,
+    ),
+    "own_loop_line_clear_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Good speech that clears a breaking voice",
+        "Speech without a gap for this long ends it.",
+        _OWN_LOOP,
     ),
     "gnani_voices_enabled": _m(
         "voice-engine",
@@ -1381,11 +1442,11 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     "call_reask_after_ms": _m(
         "voice-engine",
         "call-settings",
-        "Wait before asking an unanswered question again",
-        "Wait for an answer before asking again.",
+        "Wait after a question before asking if they are there",
+        "Wait for an answer before asking if the caller is there.",
         _NOT_BOLNA,
         details="An agent or account can set its own. An agent or account may choose never; the "
-        "platform level always asks again.",
+        "platform level always asks.",
     ),
     "call_acknowledgements": _m(
         "voice-engine",
@@ -3359,6 +3420,9 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         kind="duration", unit="seconds", help="3 to 30."
     ),
     "own_loop_unanswered_asks": ControlHint(unit="times", help="1 to 5."),
+    "own_loop_listen_answer_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="1,000 to 10,000."
+    ),
     "own_loop_wrap_up_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 120."),
     "stopped_agent_call_seconds": ControlHint(kind="duration", unit="seconds", help="30 to 300."),
     "stopped_agent_silence_seconds": ControlHint(kind="duration", unit="seconds", help="3 to 30."),
@@ -3408,6 +3472,18 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     ),
     "own_loop_speculation_timeout_ms": ControlHint(
         kind="duration", unit="milliseconds", help="500 to 30,000."
+    ),
+    "own_loop_line_broken_gaps": ControlHint(unit="gaps", help="2 to 50."),
+    "own_loop_line_broken_share_pct": ControlHint(unit="percent", help="1 to 90."),
+    "own_loop_line_quiet_level_db": ControlHint(unit="decibels", help="30 to 60."),
+    "own_loop_line_quiet_voice_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="500 to 20,000."
+    ),
+    "own_loop_line_nothing_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="1,000 to 20,000."
+    ),
+    "own_loop_line_clear_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="500 to 20,000."
     ),
     "own_loop_ask_again_limit_ms": ControlHint(
         kind="duration", unit="milliseconds", help="500 to 6,000."

@@ -20,11 +20,12 @@ from urllib.parse import parse_qsl
 
 from fastapi import WebSocket, WebSocketDisconnect
 from loguru import logger
-from pipecat.frames.frames import Frame
+from pipecat.frames.frames import AudioRawFrame, Frame, InputAudioRawFrame
 from pipecat.serializers.base_serializer import FrameSerializer
 from pipecat.serializers.exotel import ExotelFrameSerializer
 from pipecat.serializers.plivo import PlivoFrameSerializer
 from pydantic import ValidationError
+from whyb_shared.line_quality import CallerLine
 from whyb_shared.loop_places import shared_build
 from whyb_shared.voice_session import (
     CarrierName,
@@ -252,8 +253,11 @@ class _Plivo(PlivoFrameSerializer):
     (`plivo/voice-agents_audio-streaming_xml_stream.md`, "Keep Call Alive"), so the loop holds
     no carrier credential."""
 
-    def __init__(self, stream: CarrierStream, late: LateAudio) -> None:
+    def __init__(
+        self, stream: CarrierStream, late: LateAudio, line: CallerLine | None = None
+    ) -> None:
         self._late = late
+        self._line = line
         super().__init__(
             stream_id=stream.stream_id,
             call_id=stream.call_id,
@@ -261,22 +265,33 @@ class _Plivo(PlivoFrameSerializer):
         )
 
     async def deserialize(self, data: str | bytes) -> Frame | None:
-        # Parsed twice only until the caller is heard live.
-        if not self._late.over:
+        stamp: object = None
+        # Parsed a second time for the stamp, which Pipecat leaves out: about 3 microseconds.
+        if self._line is not None or not self._late.over:
             with suppress(ValueError, AttributeError, TypeError):
                 message = json.loads(data)
                 if message.get("event") == "media":
                     media = message["media"] if isinstance(message.get("media"), dict) else {}
+                    stamp = media.get("timestamp")
                     seconds = len(str(media.get("payload") or "")) * 3 / 4 / SAMPLE_RATE
-                    if self._late.is_old(media.get("timestamp"), seconds):
+                    if self._late.is_old(stamp, seconds):
                         return None
-        return await super().deserialize(data)
+        frame = await super().deserialize(data)
+        _from_caller(self._line, frame, stamp)
+        return frame
+
+    async def serialize(self, frame: Frame) -> str | bytes | None:
+        _from_agent(self._line, frame)
+        return await super().serialize(frame)
 
 
 class _Exotel(ExotelFrameSerializer):
     """Exotel's framing. It says `stop` when the call is over and may leave the socket open."""
 
-    def __init__(self, stream: CarrierStream, on_stop: OnStop) -> None:
+    def __init__(
+        self, stream: CarrierStream, on_stop: OnStop, line: CallerLine | None = None
+    ) -> None:
+        self._line = line
         super().__init__(stream_sid=stream.stream_id, call_sid=stream.call_id)
         self._on_stop = on_stop
 
@@ -287,11 +302,35 @@ class _Exotel(ExotelFrameSerializer):
                 if json.loads(data).get("event") == "stop":
                     await self._on_stop()
                     return None
-        return await super().deserialize(data)
+        frame = await super().deserialize(data)
+        # Its stamps are left alone: its pages give 10 for the second message in one place and 200
+        # in another, and never say of what.
+        _from_caller(self._line, frame, None)
+        return frame
+
+    async def serialize(self, frame: Frame) -> str | bytes | None:
+        _from_agent(self._line, frame)
+        return await super().serialize(frame)
 
 
-def framing(stream: CarrierStream, on_stop: OnStop, late: LateAudio) -> FrameSerializer:
-    return _Plivo(stream, late) if stream.carrier == "plivo" else _Exotel(stream, on_stop)
+def _from_caller(line: CallerLine | None, frame: Frame | None, stamp: object) -> None:
+    if line is not None and isinstance(frame, InputAudioRawFrame):
+        line.caller(frame.audio, stamp)
+
+
+def _from_agent(line: CallerLine | None, frame: Frame) -> None:
+    if line is not None and isinstance(frame, AudioRawFrame):
+        line.agent(frame.audio)
+
+
+def framing(
+    stream: CarrierStream, on_stop: OnStop, late: LateAudio, line: CallerLine | None = None
+) -> FrameSerializer:
+    """`line` is told of every sound either way: the caller's to be measured, the agent's so that
+    its echo is not."""
+    if stream.carrier == "plivo":
+        return _Plivo(stream, late, line)
+    return _Exotel(stream, on_stop, line)
 
 
 __all__ = [
