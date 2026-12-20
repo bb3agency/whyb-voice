@@ -66,7 +66,7 @@ RECONCILE_MINUTE: Final = 25
 
 #: The open refunds' slot, once the reconciliation has read the last days' listing.
 OPEN_REFUNDS_HOUR_IST: Final = 9
-OPEN_REFUNDS_MINUTE: Final = 27
+OPEN_REFUNDS_MINUTE: Final = 28
 
 _RETRY_S: Final = (60.0, 300.0, 900.0)
 
