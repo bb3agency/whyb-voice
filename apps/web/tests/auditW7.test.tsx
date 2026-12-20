@@ -77,7 +77,7 @@ describe("a template Meta turned down", () => {
     fireEvent.click(within(rejected).getByRole("button", { name: /^Read / }));
     expect(
       within(rejected).getByText(
-        "Put words before the first blank and after the last, and number the blanks 1, 2, 3.",
+        "Start and end with your own words, and check each detail.",
       ),
     ).toBeTruthy();
     expect(container.textContent).not.toContain("INVALID_FORMAT");

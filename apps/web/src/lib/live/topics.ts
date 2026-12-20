@@ -573,6 +573,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
 export const STATIC_FAMILIES: Record<string, string> = {
   "whatsapp-profile":
     "the number's WhatsApp profile as Meta holds it, read from Meta; each save puts its answer into this cache, and nothing announces a change made in WhatsApp Manager",
+  "whatsapp-wording":
+    "one answer AI is writing for the open editor; asked every second or so until it arrives, then dropped",
   "words-so-far": "every read is written to the audit log, so it reads on its own clock while opened",
   "email-health":
     "addresses our email service stopped delivering to; its reports are kept per address, across accounts, so no account is in scope to announce it",

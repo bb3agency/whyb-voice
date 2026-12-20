@@ -20,12 +20,12 @@ import { ServiceLogo } from "@/components/console/serviceLogo";
 import { TEXT_ACTION } from "@/components/console/section";
 import type { FormValidation } from "@/components/formValidation";
 import { FIELD, FIELD_HINT, FIELD_LABEL, PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
+import { MessagePreview } from "@/components/whatsapp/MessagePreview";
 import type { Session } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
 import {
   PURPOSE_LABELS,
   SENT_BY_ITSELF,
-  fillTemplate,
   templateLanguageLabel,
   templateNameFrom,
   useWhatsAppTemplates,
@@ -34,6 +34,7 @@ import {
 } from "@/lib/api/whatsapp";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
+import { detailsOf, draftOf, placesInUse } from "@/lib/whatsappMessage";
 
 import type { KindDraft } from "./KindFields";
 import { LEAD_FIELD_PREFIX, newParam, type CapturedField, type DraftParam } from "./params";
@@ -70,14 +71,19 @@ export function blanksOf(params: readonly DraftParam[]): DraftParam[] {
   return params.filter((p) => p !== recipient);
 }
 
+/** The details standing in a message: one the owner took out is filled by nobody. */
+function inMessage(t: Pick<WhatsAppTemplate, "variables" | "body">): WhatsAppTemplate["variables"] {
+  return placesInUse(t.body, t.variables.length).map((place) => t.variables[place]);
+}
+
 /**
  * The parameters a chosen message needs. A blank about the business itself ("Your phone
  * number") starts as always the same, with the example Meta was given, which for our own
  * messages is the business's real one; any other is filled from the call.
  */
-export function paramsFor(template: Pick<WhatsAppTemplate, "variables">): DraftParam[] {
+export function paramsFor(template: Pick<WhatsAppTemplate, "variables" | "body">): DraftParam[] {
   const taken = new Set(["recipient"]);
-  const blanks = template.variables.map((variable, i): DraftParam => {
+  const blanks = inMessage(template).map((variable, i): DraftParam => {
     const label = variable.label || `Blank ${i + 1}`;
     const slug = templateNameFrom(label).slice(0, 40).replace(/_+$/, "");
     let name = /^[a-z]/.test(slug) ? slug : `blank_${i + 1}`;
@@ -141,6 +147,11 @@ export function WhatsAppMessage({
   const chosen = approved.find((t) => t.name === draft.template && t.language === draft.language);
   const gone = Boolean(draft.template) && !chosen;
   const blanks = blanksOf(params);
+  const places = chosen ? placesInUse(chosen.body, chosen.variables.length) : [];
+  const shown = (chosen ? detailsOf(chosen) : []).map((detail, place) => {
+    const filler = blanks[places.indexOf(place)];
+    return filler?.source === "static" && filler.value ? { ...detail, example: filler.value } : detail;
+  });
   const setBlank = (index: number, change: Partial<DraftParam>) => {
     const target = blanks[index];
     onParams(params.map((p) => (p === target ? { ...p, ...change } : p)));
@@ -193,18 +204,9 @@ export function WhatsAppMessage({
       </div>
 
       {chosen ? (
-        <figure>
-          <figcaption className={FIELD_LABEL}>How it will look</figcaption>
-          <p className="mt-1 max-w-md rounded-2xl rounded-tl-sm bg-brand/10 px-4 py-3 text-body whitespace-pre-line text-ink [overflow-wrap:anywhere]">
-            {fillTemplate(
-              chosen.body,
-              chosen.variables.map((v, i) => {
-                const p = blanks[i];
-                return (p?.source === "static" ? p.value : "") || v.example || v.label || "";
-              }),
-            )}
-          </p>
-        </figure>
+        <div className="max-w-md">
+          <MessagePreview draft={draftOf(chosen, shown)} details={shown} label="How it will look" />
+        </div>
       ) : null}
 
       <div>
@@ -225,10 +227,10 @@ export function WhatsAppMessage({
         <p className={FIELD_HINT}>It always asks the caller first.</p>
       </div>
 
-      {chosen && chosen.variables.length > 0 ? (
+      {chosen && places.length > 0 ? (
         <fieldset className="space-y-3">
           <legend className="text-body font-semibold text-ink">What goes in the message</legend>
-          {chosen.variables.map((variable, i) => {
+          {inMessage(chosen).map((variable, i) => {
             const param = blanks[i];
             if (!param) return null;
             const label = variable.label || `Blank ${i + 1}`;

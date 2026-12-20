@@ -29,7 +29,7 @@ from apps.api.agents.call_outcomes import outcomes_in_use
 from apps.api.campaigns.notes import account_fields
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups.models import MAX_NAME_CHARS
-from apps.api.whatsapp import templates
+from apps.api.whatsapp import template_users, templates
 
 NIL: Final = UUID(int=0)
 #: The platform outcome of a call that never connected (`crm/outcomes`, rule 1).
@@ -82,7 +82,7 @@ class _Account:
 #: ones (its own wording is written for its own follow-ups); in the starter agent's language,
 #: then English; then by name so the choice is stable.
 _TEMPLATE_SQL: Final = (
-    "SELECT id, variables FROM whatsapp_templates WHERE status = 'approved' "
+    "SELECT id, variables, body FROM whatsapp_templates WHERE status = 'approved' "
     "ORDER BY origin = 'whyb', "
     "split_part(language, '_', 1) <> split_part(CAST(:lang AS text), '-', 1), "
     "split_part(language, '_', 1) <> 'en', name, language LIMIT 1"
@@ -90,7 +90,10 @@ _TEMPLATE_SQL: Final = (
 
 
 def _template_values(
-    variables: list[dict[str, Any]], fields: tuple[DateField, ...], phone: str | None
+    variables: list[dict[str, Any]],
+    body: str,
+    fields: tuple[DateField, ...],
+    phone: str | None,
 ) -> tuple[dict[str, str], ...]:
     """One value per blank, read from what each blank is labelled: the business's name, its
     number, a captured detail of the same label, or the person's name. A blank none of these
@@ -98,9 +101,13 @@ def _template_values(
     blank is ever filled with a guess."""
     by_label = {f.label.casefold(): f.key for f in fields}
     out: list[dict[str, str]] = []
-    for variable in variables:
+    used = template_users.in_use(body)
+    for place, variable in enumerate(variables, start=1):
         label = " ".join(str(variable.get("label") or "").split())
-        if label == templates.BUSINESS_NAME_VARIABLE:
+        if place not in used:
+            # Taken out of the message: keeps its place and is never sent.
+            out.append({"source": "business_name"})
+        elif label == templates.BUSINESS_NAME_VARIABLE:
             out.append({"source": "business_name"})
         elif label == templates.BUSINESS_PHONE_VARIABLE:
             out.append({"source": "text", "text": phone or ""})
@@ -166,7 +173,7 @@ async def _account(session: AsyncSession) -> _Account:
         date_fields=date_fields,
         template=UUID(str(template[0])) if template is not None else None,
         template_values=(
-            _template_values(list(template[1] or []), date_fields, phone)
+            _template_values(list(template[1] or []), str(template[2]), date_fields, phone)
             if template is not None
             else ()
         ),

@@ -9,7 +9,7 @@ PIN is returned once, by the request that set it, and is never stored.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
@@ -28,7 +28,17 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.db.session import tenant_session
-from apps.api.whatsapp import accounts, graph, history, profile, sends, signup, templates
+from apps.api.whatsapp import (
+    accounts,
+    graph,
+    history,
+    profile,
+    sends,
+    signup,
+    template_edit,
+    templates,
+    wording,
+)
 from apps.api.whatsapp.signup import CONNECTED_ACTION, RECONNECTED_ACTION
 
 router = APIRouter(prefix="/v1/whatsapp", tags=["whatsapp"])
@@ -209,7 +219,7 @@ class WhatsAppTemplateVariableIn(Strict):
     example: str = Field(min_length=1, max_length=200)
 
 
-class WhatsAppTemplateIn(Strict):
+class WhatsAppTemplateIn(template_edit.MessageExtras):
     account_id: UUID
     name: str = Field(min_length=1, max_length=512)
     language: str = Field(min_length=2, max_length=16)
@@ -218,13 +228,26 @@ class WhatsAppTemplateIn(Strict):
     variables: list[WhatsAppTemplateVariableIn] = Field(default_factory=list, max_length=10)
 
 
+class WhatsAppTemplateWordsOut(Strict):
+    """The words Meta last approved, kept while an edit of them is refused or waiting."""
+
+    header: str | None = None
+    body: str
+    footer: str | None = None
+    button: template_edit.MessageButton | None = None
+    variables: list[template_edit.MessageDetail] = Field(default_factory=list)
+
+
 class WhatsAppTemplateOut(Strict):
     id: UUID
     account_id: UUID
     name: str
     language: str
     category: str
+    header: str | None
     body: str
+    footer: str | None
+    button: template_edit.MessageButton | None
     variables: list[dict[str, str]]
     origin: str
     purpose: str | None
@@ -233,6 +256,9 @@ class WhatsAppTemplateOut(Strict):
     category_changed_to: str | None
     submitted_at: datetime | None
     decided_at: datetime | None
+    previous: WhatsAppTemplateWordsOut | None
+    #: When Meta next lets this approved message be changed; null when it does now.
+    edit_from: datetime | None
 
 
 def _account_out(a: accounts.Account, messages: accounts.StandardMessages) -> WhatsAppAccountOut:
@@ -725,7 +751,8 @@ async def sent_history(
 
 _TEMPLATE_COLUMNS: Final = (
     "id, account_id, name, language, category, body, variables, origin, purpose, status, "
-    "rejection_code, category_changed_to, submitted_at, decided_at"
+    "rejection_code, category_changed_to, submitted_at, decided_at, header, footer, button, "
+    "previous, approved_edits"
 )
 
 
@@ -749,6 +776,13 @@ def _template_out(r: Any) -> WhatsAppTemplateOut:
         category_changed_to=r[11],
         submitted_at=r[12],
         decided_at=r[13],
+        header=r[14],
+        footer=r[15],
+        button=r[16],
+        previous=r[17],
+        edit_from=template_edit.next_edit_at(r[18], now=datetime.now(UTC))
+        if r[9] == "approved"
+        else None,
     )
 
 
@@ -802,6 +836,7 @@ async def create_template(
         body=payload.body,
         examples=examples,
     )
+    button = template_edit.check_extras(payload)
     count = (
         await session.execute(
             text("SELECT count(*) FROM whatsapp_templates WHERE account_id = :a"),
@@ -828,6 +863,9 @@ async def create_template(
         language=payload.language,
         category=payload.category,
         body=payload.body.strip(),
+        header=payload.header,
+        footer=payload.footer,
+        button=button,
         variables=[v.model_dump() for v in payload.variables],
         origin="client",
         purpose=None,
@@ -850,6 +888,10 @@ async def create_template(
         ip=client_request_ip(request),
         summary={"category": payload.category, "language": payload.language},
     )
+    return await _template(session, template_id)
+
+
+async def _template(session: AsyncSession, template_id: UUID) -> WhatsAppTemplateOut:
     row = (
         await session.execute(
             text(f"SELECT {_TEMPLATE_COLUMNS} FROM whatsapp_templates WHERE id = :id"),
@@ -857,6 +899,69 @@ async def create_template(
         )
     ).one()
     return _template_out(row)
+
+
+@router.patch(
+    "/templates/{template_id}",
+    response_model=WhatsAppTemplateOut,
+    openapi_extra=permission_meta(templates.TEMPLATE_PERMISSION),
+    summary="Change a message's words and send them to Meta to check",
+)
+async def edit_template(
+    template_id: UUID,
+    payload: template_edit.TemplateEditIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires(templates.TEMPLATE_PERMISSION)),
+) -> WhatsAppTemplateOut:
+    tenant_id, _ = _owner(principal)
+    edited = await template_edit.edit(
+        session, tenant_id=tenant_id, template_id=template_id, change=payload
+    )
+    await resync_agents(session, edited.agents)
+    await write_audit(
+        session,
+        action="whatsapp.template_edited",
+        actor=principal,
+        tenant_id=tenant_id,
+        object_type="whatsapp_template",
+        object_id=str(template_id),
+        ip=client_request_ip(request),
+        summary={"status": edited.status, "agents": str(len(edited.agents))},
+    )
+    return await _template(session, template_id)
+
+
+@router.post(
+    "/wording",
+    response_model=wording.WordingOut,
+    status_code=202,
+    openapi_extra=permission_meta(templates.TEMPLATE_PERMISSION),
+    summary="Ask AI to put a message right, or to write it for this business",
+)
+async def ask_for_wording(
+    payload: wording.WordingIn,
+    session: Session,
+    principal: Principal = Depends(requires(templates.TEMPLATE_PERMISSION)),
+) -> wording.WordingOut:
+    """The answer comes back to the editor; nothing is sent to Meta until the owner sends it."""
+    tenant_id, _ = _owner(principal)
+    return await wording.request(session, tenant_id=tenant_id, ask=payload)
+
+
+@router.get(
+    "/accounts/{account_id}/wording/{wording_id}",
+    response_model=wording.WordingOut,
+    openapi_extra=permission_meta(templates.TEMPLATE_PERMISSION),
+    summary="The message the AI is writing, once it is ready",
+)
+async def read_wording(
+    account_id: UUID,
+    wording_id: UUID,
+    session: Session,
+    _: Principal = Depends(requires(templates.TEMPLATE_PERMISSION)),
+) -> wording.WordingOut:
+    return await wording.read(session, account_id=account_id, wording_id=wording_id)
 
 
 __all__ = ["PAYMENT_METHOD_URL", "PRICING_URL", "extras_for", "router"]

@@ -757,7 +757,7 @@ async def _send_template(
 ) -> ExecutionResult:
     """The one WhatsApp send: the dispatch gate and the caller's messaging consent, then the
     provider's template request. Used by WhatsApp actions and by payment links."""
-    from apps.api.whatsapp import graph
+    from apps.api.whatsapp import graph, template_users
 
     gate = await _messaging_gate(
         session, tool=tool, recipient=recipient, test_recipient=test_recipient, spoken=spoken
@@ -779,6 +779,16 @@ async def _send_template(
             recipient_name=await _recipient_name(session, tool=tool, phone_e164=normalized),
         )
     elif provider == "meta_cloud":
+        fitted = await template_users.values_for(
+            session,
+            credential_id=credential_id,
+            name=config.template,
+            language=config.language,
+            values=body_values,
+        )
+        if fitted is None:
+            return _refused("misconfigured")
+        body_values = fitted
         connected = cred.non_secret.get("phone_number_id")
         request = wa.build_meta_cloud(
             config,

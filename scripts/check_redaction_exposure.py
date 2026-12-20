@@ -256,6 +256,11 @@ KNOWN_SAFE_FIELDS: dict[str, str] = {
         "one blank of a Follow-up's WhatsApp step (D-940), never a caller's words; "
         "tenant-scoped by RLS (tests/follow_ups_runs_test.py)"
     ),
+    "MessageButton.text": (
+        "the words on the one button of a WhatsApp message, typed by the BUSINESS for its "
+        "customers (D-1162), never a caller's words; tenant-scoped by RLS "
+        "(tests/whatsapp_message_editor_test.py)"
+    ),
     "FactOut.text": (
         "a fact the BUSINESS wrote about itself (the teach box or the Knowledge screen, "
         "`kb_facts`), never transcript text; tenant-scoped by RLS (tests/teach_loop_test.py)"

@@ -562,6 +562,34 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
             row_id = uuid.uuid4()
             await s.execute(text(sql), {"i": row_id, "t": tenant_id, **extra})
             ids[key] = str(row_id)
+        # D-1162: a message of that account, and the words AI wrote for it.
+        ids["template_id"], ids["wording_id"] = str(uuid.uuid4()), str(uuid.uuid4())
+        await s.execute(
+            text(
+                "INSERT INTO whatsapp_templates (id, tenant_id, account_id, name, language, "
+                "category, body, origin, status) VALUES (:i, :t, :a, 'visit_fixed', 'en', "
+                "'UTILITY', 'See you soon.', 'client', 'rejected')"
+            ),
+            {
+                "i": uuid.UUID(ids["template_id"]),
+                "t": tenant_id,
+                "a": uuid.UUID(ids["account_id"]),
+            },
+        )
+        await s.execute(
+            text("UPDATE whatsapp_accounts SET wording = CAST(:w AS jsonb) WHERE id = :a"),
+            {
+                "a": uuid.UUID(ids["account_id"]),
+                "w": json.dumps(
+                    {
+                        "id": ids["wording_id"],
+                        "state": "ready",
+                        "at": datetime.now(UTC).isoformat(),
+                        "message": "See you soon.",
+                    }
+                ),
+            },
+        )
         # D-936/D-934: a Pip note and a pinned card, each the account's own.
         for key, sql in (
             (
@@ -1365,6 +1393,8 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("PATCH", "/v1/whatsapp/accounts/{account_id}/profile", {"about": "Open"}, {}),
     ("POST", "/v1/whatsapp/accounts/{account_id}/picture", {}, {}),
     ("GET", "/v1/whatsapp/accounts/{account_id}/history", {}, {}),
+    ("GET", "/v1/whatsapp/accounts/{account_id}/wording/{wording_id}", {}, {}),
+    ("PATCH", "/v1/whatsapp/templates/{template_id}", {"body": "Not yours.", "details": []}, {}),
     ("GET", "/v1/forwarding/lines/{line_id}/tests", {}, {}),
     (
         "POST",
@@ -1701,6 +1731,13 @@ _BODY_REFERENCE_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str],
             "category": "UTILITY",
             "body": "Hello",
         },
+        {},
+        "WhatsApp account",
+    ),
+    (
+        "POST",
+        "/v1/whatsapp/wording",
+        {"account_id": "{account_id}", "ask": "write", "language": "en", "purpose": "Hello"},
         {},
         "WhatsApp account",
     ),

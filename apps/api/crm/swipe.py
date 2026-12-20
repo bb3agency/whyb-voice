@@ -50,7 +50,7 @@ from apps.api.crm.models import CallFollowUpState
 from apps.api.crm.service import lead_phone
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
-from apps.api.whatsapp import accounts, graph, sends, templates
+from apps.api.whatsapp import accounts, graph, sends, template_users, templates
 from apps.api.whatsapp.webhooks import message_ref
 
 log = get_logger(__name__)
@@ -469,7 +469,7 @@ class WhatsAppSendIn(BaseModel):
     template_id: UUID
     #: One value per blank, in order. Plain text the business writes; never sent anywhere
     #: but into this one message.
-    values: list[str] = Field(default_factory=list, max_length=templates.MAX_VARIABLES)
+    values: list[str] = Field(default_factory=list, max_length=templates.MAX_PLACES)
     #: The agent the gate asks as; left out, the same choice as a scheduled call-back
     #: (`contact_agent`).
     agent_id: UUID | None = None
@@ -519,6 +519,17 @@ async def _approved(session: AsyncSession, account_id: UUID) -> list[WhatsAppTem
     ]
 
 
+def _to_fill(choice: WhatsAppTemplateChoiceOut) -> WhatsAppTemplateChoiceOut:
+    """The message as a person fills it by hand: the details standing in it, and no other."""
+    used = template_users.in_use(choice.body)
+    return choice.model_copy(
+        update={
+            "body": template_users.closed_up(choice.body),
+            "variables": [choice.variables[n - 1] for n in used if n <= len(choice.variables)],
+        }
+    )
+
+
 _NOT_CONNECTED: Final = (
     "whatsapp_not_connected",
     "Connect your WhatsApp in Settings to send messages to leads.",
@@ -561,7 +572,7 @@ async def whatsapp_options(
         return WhatsAppOptionsOut(
             available=False, rule=_NOT_CONNECTED[0], reason=_NOT_CONNECTED[1], templates=[]
         )
-    choices = await _approved(session, account.id)
+    choices = [_to_fill(c) for c in await _approved(session, account.id)]
     gate = await _gate(session, tenant_id=tenant_id, lead_id=lead_id, agent_id=agent_id)
     if isinstance(gate, tuple):
         return WhatsAppOptionsOut(available=False, rule=gate[0], reason=gate[1], templates=choices)
@@ -663,14 +674,18 @@ async def send_whatsapp_follow_up(
             None,
             None,
         )
-    wanted = len(set(templates.blanks(chosen.body)))
-    values = [v.strip() for v in payload.values]
-    if len(values) != wanted or any(not v for v in values):
+    wanted = len(template_users.in_use(chosen.body))
+    values = template_users.fit(
+        chosen.body, len(chosen.variables), [v.strip() for v in payload.values]
+    )
+    if values is None or any(not v for v in values):
         raise ProblemError(
             kind="validation",
             code="whatsapp_values_mismatch",
             title="Fill in every blank",
-            detail=f"This message has {wanted} blank(s) and {len(values)} value(s) were sent.",
+            detail=(
+                f"This message has {wanted} blank(s) and {len(payload.values)} value(s) were sent."
+            ),
             remediation="Send one value for each blank, in order.",
         )
     gate = await _gate(session, tenant_id=tenant_id, lead_id=lead_id, agent_id=payload.agent_id)

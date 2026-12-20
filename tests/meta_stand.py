@@ -149,6 +149,14 @@ class Stand:
             if held["id"] == parts[0] and method == "GET":
                 self.asked.append("template_status")
                 return JSONResponse({"id": held["id"], "status": held["status"]})
+            if held["id"] == parts[0] and method == "POST":
+                if failed := await self.fault("template_edit"):
+                    return failed
+                if held["status"] not in ("APPROVED", "REJECTED", "PAUSED"):
+                    return refusal(400, 100, said="This template is in review.")
+                held["components"] = (await request.json())["components"]
+                held["status"] = "PENDING"
+                return JSONResponse({"success": True})
         self.strangers.append(f"{method} {request.url.path}")
         return refusal(404, 803)
 
@@ -238,7 +246,7 @@ class Stand:
         held = account.templates.get(f"{name}:{language}")
         if held is None or held["status"] != "APPROVED":
             return refusal(400, 132001)
-        blanks = held["components"][0]["text"].count("{{")
+        blanks = next(c["text"] for c in held["components"] if c["type"] == "BODY").count("{{")
         if blanks != len(values):
             return refusal(400, 132000)
         made = {**asked, "id": f"wamid.walk{self.made_id()}"}
