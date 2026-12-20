@@ -11,6 +11,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient, type Query, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { baseOf, languageLabel } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
@@ -29,6 +30,9 @@ export type WhatsAppConnectInput = Schemas["WhatsAppConnectIn"];
 export type WhatsAppConnected = Schemas["WhatsAppConnectOut"];
 export type WhatsAppTemplate = Schemas["WhatsAppTemplateOut"];
 export type WhatsAppTemplateInput = Schemas["WhatsAppTemplateIn"];
+export type WhatsAppTemplateEdit = Schemas["TemplateEditIn"];
+export type WordingRequest = Schemas["WordingIn"];
+export type Wording = Schemas["WordingOut"];
 export type AdminWhatsApp = Schemas["AdminWhatsAppOut"];
 export type WhatsAppProfile = Schemas["WhatsAppProfileOut"];
 export type WhatsAppProfileForm = Schemas["WhatsAppProfileFormOut"];
@@ -97,7 +101,7 @@ export const SENT_BY_ITSELF: readonly string[] = ["missed_call", "save_number"];
  * rather than the raw code.
  */
 export const REJECTION_REASONS: Record<string, string> = {
-  INVALID_FORMAT: "Put words before the first blank and after the last, and number the blanks 1, 2, 3.",
+  INVALID_FORMAT: "Start and end with your own words, and check each detail.",
   TAG_CONTENT_MISMATCH: "The type or language does not match the message. Pick the right one.",
   INCORRECT_CATEGORY: "Meta says the type is wrong. If it sells something, pick Marketing.",
   PROMOTIONAL: "Meta read it as an advert. Pick Marketing, or take out the offer.",
@@ -421,6 +425,63 @@ export function useCreateTemplate(session: Session) {
       apiRequest<WhatsAppTemplate>(session, `${WHATSAPP_PATH}/templates`, { method: "POST", body }),
     onSuccess: () => client.invalidateQueries({ queryKey: whatsappKeys.templates(session.orgSlug) }),
   });
+}
+
+export function useEditTemplate(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, change }: { id: string; change: WhatsAppTemplateEdit }) =>
+      apiRequest<WhatsAppTemplate>(session, `${WHATSAPP_PATH}/templates/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: change,
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: whatsappKeys.templates(session.orgSlug) });
+      // A message to callers waits while Meta checks its new words.
+      void client.invalidateQueries({ queryKey: ["whatsapp-callers", session.orgSlug] });
+    },
+  });
+}
+
+/** How often a message the AI is writing is asked after. It takes a few seconds. */
+const WORDING_POLL_MS = 1_500;
+
+/**
+ * One piece of AI writing: asked for, waited for, read once. `answer` is the finished piece or
+ * the failed one; it belongs to this box only, so nothing is cached past it.
+ */
+export function useAskForWording(session: Session) {
+  const [asked, setAsked] = useState<{ accountId: string; id: string } | null>(null);
+  const start = useMutation({
+    mutationFn: (body: WordingRequest) =>
+      apiRequest<Wording>(session, `${WHATSAPP_PATH}/wording`, { method: "POST", body }),
+    onSuccess: (piece, body) => setAsked({ accountId: body.account_id, id: piece.id }),
+  });
+  const piece = useQuery({
+    queryKey: ["whatsapp-wording", session.orgSlug, asked?.id],
+    enabled: asked !== null,
+    queryFn: () =>
+      apiRequest<Wording>(session, `${WHATSAPP_PATH}/accounts/${asked!.accountId}/wording/${asked!.id}`),
+    refetchInterval: untilRefused((query: Query<Wording>) =>
+      !query.state.data || query.state.data.state === "writing" ? WORDING_POLL_MS : false,
+    ),
+    gcTime: 0,
+  });
+  const answer = piece.data && piece.data.state !== "writing" ? piece.data : null;
+  const error = start.error ?? (piece.data ? null : piece.error);
+  return {
+    ask: (body: WordingRequest) => {
+      setAsked(null);
+      start.mutate(body);
+    },
+    clear: () => {
+      setAsked(null);
+      start.reset();
+    },
+    waiting: start.isPending || (asked !== null && answer === null && error == null),
+    answer,
+    error,
+  };
 }
 
 export function useAdminWhatsApp(enabled = true): UseQueryResult<AdminWhatsApp> {

@@ -187,7 +187,12 @@ def test_a_starters_whatsapp_fills_each_blank_from_what_it_is_labelled() -> None
         {"label": "Customer name"},
         {"label": "Anything else"},
     ]
-    values = starters._template_values(variables, (visit,), "+919000000001")
+    values = starters._template_values(
+        variables,
+        " ".join(f"{{{{{n}}}}}" for n in range(1, len(variables) + 1)),
+        (visit,),
+        "+919000000001",
+    )
     assert values == (
         {"source": "business_name"},
         {"source": "lead_field", "key": "visit_on"},

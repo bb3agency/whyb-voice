@@ -43,7 +43,7 @@ from apps.api.crm.swipe import NOT_DELIVERED_RULE, connected_account, sent_messa
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.integrations.egress_guard import EgressRefusedError, egress_client
-from apps.api.whatsapp import accounts, graph, sends, signup, templates
+from apps.api.whatsapp import accounts, graph, sends, signup, template_users, templates
 from apps.api.whatsapp.caller_locale import ENGLISH, caller_locale
 from apps.api.whatsapp.webhooks import message_ref
 
@@ -490,6 +490,16 @@ async def prepare(
             header_value=None,
             body_values=values,
         )
+    fitted = await template_users.values_for(
+        session,
+        credential_id=route.credential_id,
+        name=route.template,
+        language=route.language,
+        values=values,
+    )
+    if fitted is None:
+        raise CannotSendError(TEMPLATE_REFUSED)
+    values = fitted
     return wa.build_meta_cloud(
         config,
         access_token=cred.secret,

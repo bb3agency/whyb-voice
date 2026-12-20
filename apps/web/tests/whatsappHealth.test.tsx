@@ -149,7 +149,7 @@ describe("Integrations > WhatsApp, connected", () => {
         "/v1/whatsapp/templates": [...TEMPLATES, paused],
       }),
     );
-    expect(await screen.findByText(/Put words before the first blank/)).toBeTruthy();
+    expect(await screen.findByText(/Start and end with your own words/)).toBeTruthy();
     expect(screen.getByText("Customers blocked or reported it, so Meta paused it for now.")).toBeTruthy();
   });
 

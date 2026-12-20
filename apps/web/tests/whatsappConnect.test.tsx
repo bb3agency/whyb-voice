@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import WhatsAppAdminPage from "@/app/admin/ops/whatsapp/page";
 import IntegrationsPage from "@/app/c/[slug]/integrations/page";
-import { blankAtEdge, blanksInOrder, halfBlank } from "@/app/c/[slug]/integrations/whatsapp/Templates";
 import { WHATSAPP_ANCHOR, fillTemplate, templateNameFrom, whatsappConnectPath } from "@/lib/api/whatsapp";
 import { isMetaOrigin, readSessionMessage } from "@/lib/facebookSignup";
 
@@ -97,22 +96,7 @@ describe("Meta's window messages", () => {
   });
 });
 
-describe("template rules the owner can fix before Meta sees them", () => {
-  it("refuses a blank at either end and blanks out of order", () => {
-    expect(blankAtEdge("{{1}}, your order is ready.")).toBe(true);
-    expect(blankAtEdge("Your order is ready, {{1}}.")).toBe(true);
-    expect(blankAtEdge("Your order is ready, {{1}}. Thank you.")).toBe(false);
-    expect(blanksInOrder("Hi {{1}}, it is {{2}}.")).toBe(true);
-    expect(blanksInOrder("Hi {{2}}.")).toBe(false);
-  });
-
-  it("refuses a blank missing a bracket, which Meta returns as malformed", () => {
-    for (const body of ["Hi {1}, thanks.", "Hi {{1}, thanks.", "Hi {1}}, thanks."]) {
-      expect(halfBlank(body)).toBe(true);
-    }
-    expect(halfBlank("Hi {{1}}, your {{2}} is ready.")).toBe(false);
-  });
-
+describe("a template's name and preview", () => {
   it("names the template the way Meta accepts and previews it with the examples", () => {
     expect(templateNameFrom("Order ready!")).toBe("order_ready");
     expect(fillTemplate("Hi {{1}}, thank you.", ["Ravi"])).toBe("Hi Ravi, thank you.");
@@ -350,7 +334,10 @@ describe("Integrations > WhatsApp", () => {
       name: "order_ready",
       language: "en",
       category: "UTILITY",
+      header: null,
       body: own.body,
+      footer: null,
+      button: null,
       variables: own.variables,
     });
   });
@@ -374,7 +361,7 @@ describe("Integrations > WhatsApp", () => {
       <IntegrationsPage />,
       routes({ "/v1/whatsapp": WHATSAPP_CONNECTED, "/v1/whatsapp/templates": TEMPLATES }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Add a template" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add a message" }));
     fireEvent.change(screen.getByLabelText(/What is this message for/), { target: { value: "ఆర్డర్ సిద్ధం" } });
     expect(screen.getByText("Use English letters. The message can be in any language.")).toBeTruthy();
   });

@@ -24,7 +24,8 @@ The Telugu and Hindi wording below is ours and has not been read by a native spe
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
@@ -39,7 +40,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 from apps.api.tenancy.business_copy import Capabilities, capabilities_for
-from apps.api.whatsapp import graph, token_health
+from apps.api.whatsapp import graph, template_users, token_health
 from apps.api.whatsapp.models import TEMPLATE_CATEGORIES
 from apps.api.whatsapp.webhooks import UNPAUSED
 
@@ -65,6 +66,8 @@ def client_template_languages(tenant_id: UUID | None = None) -> tuple[str, ...]:
 #: How many blanks one template may have. Meta states no number; ten keeps a voice agent's
 #: message short and well inside "too many variable parameters relative to the length".
 MAX_VARIABLES: Final = 10
+#: Every detail one message may have had (`template_users`), in use or taken out.
+MAX_PLACES: Final = 30
 MAX_TEMPLATES_PER_ACCOUNT: Final = 100
 #: The job that asks Meta for a submitted template's verdict once review should be over
 #: (`workers/whatsapp_meta.check_whatsapp_template`).
@@ -300,6 +303,9 @@ async def insert_template(
     variables: list[dict[str, str]],
     origin: str,
     purpose: str | None,
+    header: str | None = None,
+    footer: str | None = None,
+    button: dict[str, str] | None = None,
     revive_deleted: bool = True,
 ) -> UUID | None:
     """One draft row. None when this account already has the name in this language.
@@ -313,11 +319,14 @@ async def insert_template(
         await session.execute(
             text(
                 "INSERT INTO whatsapp_templates (id, tenant_id, account_id, name, language, "
-                "category, body, variables, origin, purpose, status, created_at, updated_at) "
-                "VALUES (:id, :tid, :aid, :name, :lang, :cat, :body, CAST(:vars AS jsonb), "
+                "category, body, header, footer, button, variables, origin, purpose, status, "
+                "created_at, updated_at) "
+                "VALUES (:id, :tid, :aid, :name, :lang, :cat, :body, :header, :footer, "
+                "CAST(:button AS jsonb), CAST(:vars AS jsonb), "
                 ":origin, :purpose, 'draft', now(), now()) "
                 "ON CONFLICT (account_id, name, language) DO UPDATE SET "
-                "category = EXCLUDED.category, body = EXCLUDED.body, "
+                "category = EXCLUDED.category, body = EXCLUDED.body, header = EXCLUDED.header, "
+                "footer = EXCLUDED.footer, button = EXCLUDED.button, "
                 "variables = EXCLUDED.variables, status = 'draft', rejection_code = NULL, "
                 "meta_status = NULL, meta_template_id = NULL, decided_at = NULL, "
                 "category_changed_to = NULL, updated_at = now() "
@@ -332,6 +341,9 @@ async def insert_template(
                 "lang": language,
                 "cat": category,
                 "body": body,
+                "header": header,
+                "footer": footer,
+                "button": None if button is None else graph.dumps(button),
                 "vars": graph.dumps(variables),
                 "origin": origin,
                 "purpose": purpose,
@@ -347,14 +359,21 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
     row = (
         await session.execute(
             text(
-                "SELECT name, language, category, body, variables, tenant_id, account_id "
-                "FROM whatsapp_templates WHERE id = :id"
+                "SELECT name, language, category, body, variables, tenant_id, account_id, "
+                "header, footer, button FROM whatsapp_templates WHERE id = :id"
             ),
             {"id": template_id},
         )
     ).one()
     variables: list[dict[str, Any]] = list(row[4] or [])
-    examples = [str(v.get("example") or "") for v in variables]
+    parts = graph.MessageParts(
+        body=str(row[3]),
+        examples=tuple(str(v.get("example") or "") for v in variables),
+        header=row[7],
+        footer=row[8],
+        button=row[9],
+    )
+    sent = template_users.for_meta(parts)
     try:
         meta_id, meta_status = await graph.create_template(
             waba_id=waba_id,
@@ -362,17 +381,20 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
             name=str(row[0]),
             language=str(row[1]),
             category=str(row[2]),
-            body=str(row[3]),
-            examples=examples,
+            parts=sent,
         )
     except graph.GraphError as exc:
         if exc.meta_subcode == graph.TEMPLATE_EXISTS_SUBCODE:
             held = await _held_by_meta(
-                waba_id=waba_id, token=token, name=str(row[0]), language=str(row[1]), ours=row[3]
+                waba_id=waba_id, token=token, name=str(row[0]), language=str(row[1]), ours=sent.body
             )
             if held is not None:
-                return await _adopt(
-                    session, template_id=template_id, tenant_id=UUID(str(row[5])), held=held
+                return await adopt(
+                    session,
+                    template_id=template_id,
+                    tenant_id=UUID(str(row[5])),
+                    held=held,
+                    places=template_users.in_use(parts.body),
                 )
         if exc.token_dead:
             await token_health.mark_token_invalid(
@@ -386,7 +408,7 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
             {"id": template_id, "code": f"meta_{exc.meta_code}" if exc.meta_code else exc.code},
         )
         return "submit_failed"
-    return await _with_meta(
+    return await with_meta(
         session,
         template_id=template_id,
         tenant_id=UUID(str(row[5])),
@@ -406,20 +428,24 @@ async def _held_by_meta(
         held = await graph.find_template(waba_id=waba_id, token=token, name=name, language=language)
     except graph.GraphError:
         return None
-    if held is None or held.body is None or blanks(held.body) != blanks(ours):
+    if held is None or held.parts is None or set(blanks(held.parts.body)) != set(blanks(ours)):
         return None
     return held
 
 
-async def _adopt(
-    session: AsyncSession, *, template_id: UUID, tenant_id: UUID, held: graph.HeldTemplate
+async def adopt(
+    session: AsyncSession,
+    *,
+    template_id: UUID,
+    tenant_id: UUID,
+    held: graph.HeldTemplate,
+    places: list[int],
 ) -> str:
     # Meta's words are what will be sent, so they are what we show.
-    await session.execute(
-        text("UPDATE whatsapp_templates SET body = :b WHERE id = :id"),
-        {"id": template_id, "b": held.body},
-    )
-    return await _with_meta(
+    if held.parts is not None:
+        own = replace(held.parts, body=template_users.opened_out(held.parts.body, places))
+        await store_parts(session, template_id=template_id, parts=own)
+    return await with_meta(
         session,
         template_id=template_id,
         tenant_id=tenant_id,
@@ -428,7 +454,25 @@ async def _adopt(
     )
 
 
-async def _with_meta(
+async def store_parts(
+    session: AsyncSession, *, template_id: UUID, parts: graph.MessageParts
+) -> None:
+    await session.execute(
+        text(
+            "UPDATE whatsapp_templates SET body = :b, header = :h, footer = :f, "
+            "button = CAST(:btn AS jsonb), updated_at = now() WHERE id = :id"
+        ),
+        {
+            "id": template_id,
+            "b": parts.body,
+            "h": parts.header,
+            "f": parts.footer,
+            "btn": None if parts.button is None else graph.dumps(parts.button),
+        },
+    )
+
+
+async def with_meta(
     session: AsyncSession,
     *,
     template_id: UUID,
@@ -554,10 +598,35 @@ async def _unsent_names(session: AsyncSession, *, account_id: UUID) -> set[tuple
     return {(str(r[0]), str(r[1])) for r in rows}
 
 
+#: A ready-made message's words for one business: (title or None, body), by (purpose, language).
+Tailored = Mapping[tuple[str, str], tuple[str | None, str]]
+
+
+async def standard_owed(
+    session: AsyncSession, *, tenant_id: UUID, account_id: UUID
+) -> list[tuple[StandardTemplate, str]]:
+    """Each standard template and language `seed_standard` would submit now."""
+    unsent = await _unsent_names(session, account_id=account_id)
+    held = await _held_standard(session, account_id=account_id)
+    return [
+        (template, language)
+        for template in standard_for(await capabilities_for(session, tenant_id))
+        for language in languages_for(template, tenant_id)
+        if (template.purpose, language) not in held or (template.name, language) in unsent
+    ]
+
+
 async def seed_standard(
-    session: AsyncSession, *, tenant_id: UUID, account_id: UUID, waba_id: str, token: str
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    account_id: UUID,
+    waba_id: str,
+    token: str,
+    tailored: Tailored | None = None,
 ) -> dict[str, int]:
-    """Store and submit every standard template this business needs and has never had. One the
+    """Store and submit every standard template this business needs and has never had, in the
+    words written for it (`workers/whatsapp_wording.tailor`) where there are any. One the
     owner deleted at Meta is not sent again (`send_standard_again` is for that)."""
     counts = {"submitted": 0, "failed": 0, "already": 0}
     business_name, phone = await _own_details(session, tenant_id=tenant_id, account_id=account_id)
@@ -569,6 +638,9 @@ async def seed_standard(
             if (template.purpose, language) in held and (template.name, language) not in unsent:
                 counts["already"] += 1
                 continue
+            title, words = (tailored or {}).get(
+                (template.purpose, language), (None, template.bodies[language])
+            )
             new_id = await insert_template(
                 session,
                 tenant_id=tenant_id,
@@ -576,7 +648,8 @@ async def seed_standard(
                 name=template.name,
                 language=language,
                 category="UTILITY",
-                body=template.bodies[language],
+                header=title,
+                body=words,
                 variables=_variables(template, examples),
                 origin="whyb",
                 purpose=template.purpose,
@@ -629,7 +702,8 @@ async def send_standard_again(
     rows = (
         await session.execute(
             text(
-                "SELECT id, name, language, status FROM whatsapp_templates WHERE account_id = :a "
+                "SELECT id, name, language, status FROM whatsapp_templates "
+                "WHERE account_id = :a "
                 "AND origin = 'whyb' AND purpose = :p ORDER BY language FOR UPDATE"
             ),
             {"a": account_id, "p": template.purpose},
@@ -646,10 +720,11 @@ async def send_standard_again(
         template, *await _own_details(session, tenant_id=tenant_id, account_id=account_id)
     )
 
+    # In the words it had: the owner may have rewritten them.
     async def send(row: Any, name: str) -> str | None:
         await session.execute(
             text(
-                "UPDATE whatsapp_templates SET name = :n, body = :b, variables = "
+                "UPDATE whatsapp_templates SET name = :n, variables = "
                 "CAST(:v AS jsonb), status = 'draft', rejection_code = NULL, meta_status = NULL, "
                 "meta_template_id = NULL, decided_at = NULL, category_changed_to = NULL, "
                 "updated_at = now() WHERE id = :id"
@@ -657,7 +732,6 @@ async def send_standard_again(
             {
                 "id": row.id,
                 "n": name,
-                "b": template.bodies[str(row.language)],
                 "v": graph.dumps(_variables(template, examples)),
             },
         )
@@ -787,6 +861,7 @@ __all__ = [
     "BUSINESS_PHONE_VARIABLE",
     "ENGLISH_VARIANTS",
     "FALLBACK_LANGUAGE",
+    "MAX_PLACES",
     "MAX_TEMPLATES_PER_ACCOUNT",
     "MAX_VARIABLES",
     "META_STATUS",
@@ -797,6 +872,8 @@ __all__ = [
     "TEMPLATE_CHECK_JOB",
     "StandardTemplate",
     "StatusUpdate",
+    "Tailored",
+    "adopt",
     "apply_status_update",
     "blanks",
     "check_template",
@@ -809,6 +886,10 @@ __all__ = [
     "send_standard_again",
     "standard_for",
     "standard_missing",
+    "standard_owed",
+    "store_parts",
     "submit",
+    "template_refusal",
     "watch_pause",
+    "with_meta",
 ]

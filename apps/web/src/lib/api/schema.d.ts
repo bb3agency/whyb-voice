@@ -18078,6 +18078,23 @@ export interface paths {
         patch: operations["save_profile_v1_whatsapp_accounts__account_id__profile_patch"];
         trace?: never;
     };
+    "/v1/whatsapp/accounts/{account_id}/wording/{wording_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The message the AI is writing, once it is ready */
+        get: operations["read_wording_v1_whatsapp_accounts__account_id__wording__wording_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/whatsapp/caller-messages": {
         parameters: {
             query?: never;
@@ -18226,6 +18243,43 @@ export interface paths {
         put?: never;
         /** Write a message template and send it to Meta for review */
         post: operations["create_template_v1_whatsapp_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/whatsapp/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a message's words and send them to Meta to check */
+        patch: operations["edit_template_v1_whatsapp_templates__template_id__patch"];
+        trace?: never;
+    };
+    "/v1/whatsapp/wording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask AI to put a message right, or to write it for this business
+         * @description The answer comes back to the editor; nothing is sent to Meta until the owner sends it.
+         */
+        post: operations["ask_for_wording_v1_whatsapp_wording_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -34884,6 +34938,28 @@ export interface components {
             role: "owner" | "staff";
         };
         /**
+         * MessageButton
+         * @description One tap for the customer: call the business, or open its page.
+         */
+        MessageButton: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "call" | "link";
+            /** Text */
+            text: string;
+            /** Value */
+            value: string;
+        };
+        /** MessageDetail */
+        MessageDetail: {
+            /** Example */
+            example: string;
+            /** Label */
+            label: string;
+        };
+        /**
          * MessagingConsentOut
          * @description Never the number. `status: "none"` means nobody has ever asked this person,
          *     which is a 200 and the normal state of the world, not a 404.
@@ -43944,6 +44020,18 @@ export interface components {
             /** Why */
             why: string;
         };
+        /** TemplateEditIn */
+        TemplateEditIn: {
+            /** Body */
+            body: string;
+            button?: components["schemas"]["MessageButton"] | null;
+            /** Details */
+            details?: components["schemas"]["MessageDetail"][];
+            /** Footer */
+            footer?: string | null;
+            /** Header */
+            header?: string | null;
+        };
         /** TemplateOut */
         TemplateOut: {
             /** Body */
@@ -48233,11 +48321,16 @@ export interface components {
             account_id: string;
             /** Body */
             body: string;
+            button?: components["schemas"]["MessageButton"] | null;
             /**
              * Category
              * @enum {string}
              */
             category: "UTILITY" | "MARKETING";
+            /** Footer */
+            footer?: string | null;
+            /** Header */
+            header?: string | null;
             /** Language */
             language: string;
             /** Name */
@@ -48254,12 +48347,19 @@ export interface components {
             account_id: string;
             /** Body */
             body: string;
+            button: components["schemas"]["MessageButton"] | null;
             /** Category */
             category: string;
             /** Category Changed To */
             category_changed_to: string | null;
             /** Decided At */
             decided_at: string | null;
+            /** Edit From */
+            edit_from: string | null;
+            /** Footer */
+            footer: string | null;
+            /** Header */
+            header: string | null;
             /**
              * Id
              * Format: uuid
@@ -48271,6 +48371,7 @@ export interface components {
             name: string;
             /** Origin */
             origin: string;
+            previous: components["schemas"]["WhatsAppTemplateWordsOut"] | null;
             /** Purpose */
             purpose: string | null;
             /** Rejection Code */
@@ -48291,6 +48392,21 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * WhatsAppTemplateWordsOut
+         * @description The words Meta last approved, kept while an edit of them is refused or waiting.
+         */
+        WhatsAppTemplateWordsOut: {
+            /** Body */
+            body: string;
+            button?: components["schemas"]["MessageButton"] | null;
+            /** Footer */
+            footer?: string | null;
+            /** Header */
+            header?: string | null;
+            /** Variables */
+            variables?: components["schemas"]["MessageDetail"][];
+        };
         /** WhybNumberOut */
         WhybNumberOut: {
             /** Answering */
@@ -48309,6 +48425,81 @@ export interface components {
             end: string;
             /** Start */
             start: string;
+        };
+        /** WordingIn */
+        WordingIn: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Ask
+             * @enum {string}
+             */
+            ask: "write" | "tidy" | "fix";
+            /**
+             * Category
+             * @default UTILITY
+             * @enum {string}
+             */
+            category: "UTILITY" | "MARKETING";
+            /**
+             * Footer
+             * @default
+             */
+            footer: string;
+            /** Keep */
+            keep?: string[];
+            /** Language */
+            language: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Offer */
+            offer?: string[];
+            /**
+             * Problem
+             * @default
+             */
+            problem: string;
+            /** Purpose */
+            purpose: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Wish
+             * @default
+             */
+            wish: string;
+        };
+        /** WordingOut */
+        WordingOut: {
+            /** Check */
+            check?: string[];
+            /** Failure */
+            failure?: ("allowance" | "not_written" | "unavailable") | null;
+            /** Footer */
+            footer?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message */
+            message?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "writing" | "ready" | "failed";
+            /** Title */
+            title?: string | null;
         };
         /**
          * WorkIn
@@ -82183,6 +82374,38 @@ export interface operations {
             };
         };
     };
+    read_wording_v1_whatsapp_accounts__account_id__wording__wording_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+                wording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordingOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_caller_messages_v1_whatsapp_caller_messages_get: {
         parameters: {
             query?: never;
@@ -82486,6 +82709,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhatsAppTemplateOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    edit_template_v1_whatsapp_templates__template_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppTemplateOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    ask_for_wording_v1_whatsapp_wording_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordingOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

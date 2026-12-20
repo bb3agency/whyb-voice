@@ -126,6 +126,8 @@ class WhatsAppAccount(PKMixin, TimestampMixin, Base):
     profile_pending: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     #: Our code for why the last try to save them failed, or NULL.
     profile_error: Mapped[str | None] = mapped_column(String(64))
+    #: The piece of writing the AI is doing for the owner (`wording.Wording`), or NULL.
+    wording: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     #: Meta's reason code for a declined display name (`NAME_FORMAT_UNACCEPTABLE`, …).
     name_rejection: Mapped[str | None] = mapped_column(String(48))
     #: When Meta approved or declined the display name, from its webhook.
@@ -170,6 +172,11 @@ class WhatsAppTemplate(PKMixin, TimestampMixin, Base):
     category: Mapped[str] = mapped_column(String(16), nullable=False)
     #: The business's own template text with `{{1}}`-style blanks. Never a caller's words.
     body: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The bold title above the body and the small line under it. Neither holds a blank.
+    header: Mapped[str | None] = mapped_column(String(60))
+    footer: Mapped[str | None] = mapped_column(String(60))
+    #: `{kind: call | link, text, value}`: one tap to call the business or open its page.
+    button: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     #: One `{label, example}` per blank, in order.
     variables: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
@@ -186,6 +193,12 @@ class WhatsAppTemplate(PKMixin, TimestampMixin, Base):
     category_changed_to: Mapped[str | None] = mapped_column(String(32))
     submitted_at: Mapped[datetime | None] = mapped_column()
     decided_at: Mapped[datetime | None] = mapped_column()
+    #: The words Meta last approved, kept when an edit replaced them.
+    previous: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    #: When this message was edited while approved: Meta counts those (`template_edit`).
+    approved_edits: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
 
 
 class CallerMessageProvider(PKMixin, TimestampMixin, Base):

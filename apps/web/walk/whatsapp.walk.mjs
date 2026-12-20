@@ -438,6 +438,88 @@ const PARTS = {
     ok("all approved, some told twice and one out of order; the header says Connected");
   },
 
+  /** The owner's own words for a ready-made message, checked by Meta again and then sent. */
+  async words({ one }) {
+    const key = "whyb_missed_call:en";
+    const before = (await held(FIRST)).templates[key].components;
+    await one.press("Edit Missed your call");
+    const editor = one.page.getByRole("dialog", { name: "Missed your call" });
+    const english = await editor.getByLabel("Language").locator("option", { hasText: "English" }).getAttribute("value");
+    await editor.getByLabel("Language").selectOption(english);
+    const words = editor.getByLabel("The message");
+    const send = editor.getByRole("button", { name: "Send to Meta" });
+    await one.shot("9-editor", editor);
+
+    await words.fill("sory we misd you pls call us bak.");
+    await editor.getByText("Taken out: Your business name. You can put it back any time.").waitFor();
+    must(!(await send.isDisabled()), "a message without a detail could not be sent");
+    await one.shot("9-editor-detail-out", editor);
+    // No model answers in here: the request, the job and the answer are what is walked.
+    await editor.getByLabel("Ask AI").fill("Keep it short and polite");
+    await editor.getByRole("button", { name: "Tidy it up" }).click();
+    await editor.getByText("AI did not answer. Try again in a minute.").waitFor({ timeout: 60_000 });
+    ok("a detail may be taken out; AI that cannot answer says so and changes nothing");
+
+    // A written answer stands in for the model's, to see how one is offered and taken.
+    const answers = /\/wording\/[0-9a-f-]+$/;
+    const written = "Hello from [Your business name].\n\nSorry we missed your call. Please call us back when it suits you.";
+    await one.page.route(answers, async (route) => {
+      const response = await route.fetch();
+      const json = { ...(await response.json()), state: "ready", failure: null, title: "We missed you", message: written, check: [] };
+      await route.fulfill({ response, json });
+    });
+    await editor.getByRole("button", { name: "Tidy it up" }).click();
+    await editor.getByText("AI suggests").waitFor();
+    must((await words.inputValue()) === "sory we misd you pls call us bak.", "AI changed the words before the owner took them");
+    await one.shot("9-editor-ai", editor);
+    await editor.getByRole("button", { name: "Use this" }).click();
+    must((await words.inputValue()) === written, await words.inputValue());
+    await one.page.unroute(answers);
+    ok("an AI answer is shown beside the owner's words and used only when they take it");
+
+    await words.fill("Hello from ! We rang and missed you.\nPlease call *us back* when it suits you.");
+    await words.evaluate((el) => el.setSelectionRange(11, 11));
+    await editor.getByRole("button", { name: "Your business name" }).click();
+    must((await words.inputValue()).startsWith("Hello from [Your business name]!"), await words.inputValue());
+    await editor.getByLabel("Title (optional)").fill("We missed you");
+    await editor.locator("select").last().selectOption("call");
+    await one.shot("9-editor-changed", editor);
+    await send.click();
+    await editor.waitFor({ state: "detached" });
+    const now = (await held(FIRST)).templates[key];
+    must(now.status === "PENDING", "Meta was not asked to check the new words");
+    must(JSON.stringify(now.components) !== JSON.stringify(before), "Meta still has the old words");
+    const body = now.components.find((c) => c.type === "BODY");
+    must(body.text === "Hello from {{1}}! We rang and missed you.\nPlease call *us back* when it suits you.", body.text);
+    must(now.components.some((c) => c.type === "HEADER" && c.text === "We missed you"), "the title was lost");
+    must(now.components.some((c) => c.type === "BUTTONS"), "the button was lost");
+    ok("the new words, title and button are at Meta, the detail on its own number");
+
+    await one.sees("1 of 2 approved");
+    await control("set", { waba: FIRST.waba, templates: { [key]: "APPROVED" } });
+    await verdict(FIRST, "whyb_missed_call", "en", "APPROVED", { at: 60 });
+    await one.gone("1 of 2 approved", 40_000);
+    await one.press("Edit Missed your call");
+    await editor.getByLabel("Language").selectOption(english);
+    await editor.getByText(/Meta allows one change a day/).waitFor();
+    await one.shot("9-editor-tomorrow", editor);
+    await one.page.keyboard.press("Escape");
+    await editor.waitFor({ state: "detached" });
+    ok("approved again; Meta's one change a day is said, not refused later");
+
+    await one.press("Add a message");
+    const fresh = one.page.getByRole("dialog", { name: "New message" });
+    await fresh.getByLabel("What is this message for?").fill("Order ready");
+    await fresh.getByLabel("The message").fill("Your order is ready. Please collect it today. Thank you.");
+    await one.shot("9-editor-new", fresh);
+    await fresh.getByRole("button", { name: "Send to Meta" }).click();
+    await fresh.waitFor({ state: "detached" });
+    must((await held(FIRST)).templates["order_ready:en"], "the owner's own message did not reach Meta");
+    await control("set", { waba: FIRST.waba, templates: { "order_ready:en": "APPROVED" } });
+    await verdict(FIRST, "order_ready", "en", "APPROVED", { at: 60 });
+    ok("a message of the owner's own is at Meta");
+  },
+
   /** The two messages, from the client's own number, once each. */
   async callers({ one }) {
     await one.sees("Not confirmed");
@@ -734,8 +816,10 @@ const PARTS = {
     const now = (await held(FIRST)).pin;
     must(now !== before, "the PIN was not replaced");
     await one.sees(now);
-    const total = Object.keys((await held(FIRST)).templates).length;
+    // The count is of the ready-made ones; the owner's own message is back under its name.
+    const total = Object.keys((await held(FIRST)).templates).filter((key) => key.startsWith("whyb_")).length;
     await one.sees(new RegExp(`of ${total} approved`), 60_000);
+    await one.sees("order ready");
     await one.gone("Not sent to Meta");
     ok("connected again: a new PIN over the old one, and last time's messages taken up");
   },

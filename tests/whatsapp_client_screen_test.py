@@ -258,7 +258,11 @@ async def test_a_template_meta_still_holds_is_taken_up_not_failed(
 ) -> None:
     tenant_id = await _client()
     account_id, waba = await _connected(tenant_id)
-    held = {"now": graph.HeldTemplate("99", "APPROVED", "Order {{1}} is ready. Thank you.")}
+    held = {
+        "now": graph.HeldTemplate(
+            "99", "APPROVED", graph.MessageParts("Order {{1}} is ready. Thank you.")
+        )
+    }
 
     async def exists(**_kw: Any) -> Any:
         raise graph.GraphError(
@@ -299,7 +303,9 @@ async def test_a_template_meta_still_holds_is_taken_up_not_failed(
 
     # Meta's own words are the ones that will be sent, so they are the ones shown.
     assert await submit("order_ready") == ("approved", "Order {{1}} is ready. Thank you.")
-    held["now"] = graph.HeldTemplate("98", "APPROVED", "Order {{1}} for {{2}} is ready. Thanks.")
+    held["now"] = graph.HeldTemplate(
+        "98", "APPROVED", graph.MessageParts("Order {{1}} for {{2}} is ready. Thanks.")
+    )
     assert (await submit("order_two"))[0] == "submit_failed"
 
 
