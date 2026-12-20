@@ -1,7 +1,7 @@
 # Meta App Review: the answers, the recordings, the reviewer's way in
 
-Draft of 20 Dec 2026, read from our app's own review form (submission `2421620421784092`, not
-submitted) and from Meta's pages that day: `whatsapp/solution-providers/app-review` (16 Jun 2026),
+Approved by the founder on 20 Dec 2026 and typed into our app's own review form the same day
+(submission `2421620421784092`, a draft, NOT submitted). Read from that form and from Meta's pages that day: `whatsapp/solution-providers/app-review` (16 Jun 2026),
 `resp-plat-initiatives/appreview/tutorial` (30 Jun 2026), `development/release/access-verification`
 (23 Oct 2026). Set-up around it: `whatsapp-tech-provider.md`.
 
@@ -11,9 +11,9 @@ submitted) and from Meta's pages that day: `whatsapp/solution-providers/app-revi
 |---|---|
 | Verification | Done |
 | App settings | Done |
-| Allowed usage | Empty: for each WhatsApp permission a one-line business description, a written explanation, a recording, one successful API call, and an agreement. `public_profile` needs the agreement only |
-| Data handling | Empty: five questions |
-| Reviewer instructions | Shut until a platform is added: App settings > Basic > Add platform > Website, `https://app.whybvoice.com/` |
+| Allowed usage | Both explanations are in. Still missing: the recordings, the test calls and the agreements. For each WhatsApp permission a one-line business description, a written explanation, a recording, one successful API call, and an agreement. `public_profile` needs the agreement only |
+| Data handling | Done |
+| Reviewer instructions | Text in, Facebook Login answered Yes. Still missing: the demo login. The Website platform `https://app.whybvoice.com/` was added in App settings > Basic to open this section |
 | Data protection | Meta shows this only to some apps. Not shown to ours so far |
 
 Three facts that shape the plan:
@@ -63,11 +63,18 @@ Three facts that shape the plan:
 | Processors with access to Platform Data? | **Yes**: Hostinger (server and database), Cloudflare (network in front of the app, storage of database backups), Google (the in-dashboard assistant, when the business asks it about its WhatsApp) | `docs/DEPLOYMENT.md`; `/legal/subprocessors`. Access tokens are sealed with our own key before they are stored |
 | Who is responsible? | **WHYB VOICE** | The name on the Udyam certificate and on the Meta verification |
 | Country | **India** | As above |
-| Personal data given to public authorities for national security, last 12 months? | **No**, once the founder confirms it | Only the founder can know |
-| Policies for such requests | All four boxes, **only after the founder adopts section 5**. Before that the true answer is "None of the above" | No such policy exists in this repository today |
+| Personal data given to public authorities for national security, last 12 months? | **No** | Confirmed by the founder, 20 Dec 2026 |
+| Policies for such requests | All four boxes | Section 5, in force since 20 Dec 2026 |
 
-Check before submitting: whether the nightly off-site copy is switched on, and with which company. It
-is encrypted before it leaves our server, but that company would be added to the first answer.
+The form also asks each company's service (all three: IT solutions and services) and countries. Entered:
+
+| Company | Countries | Source, read 20 Dec 2026 |
+|---|---|---|
+| Hostinger International Ltd. | India, Cyprus, Luxembourg, United Kingdom | Our server is in India. The other three are the contracting companies in its data processing addendum, which names no processing countries |
+| Cloudflare, Inc. | USA, UK, Singapore, Australia, Germany, Portugal, France, Japan, Canada, Netherlands, UAE, India, South Korea, Mexico, Malaysia, Sweden, Switzerland | Its sub-processor page, Cloudflare group companies (1 Oct 2025) |
+| Google LLC | USA, Ireland, Netherlands, Denmark, Finland, Belgium, Germany, Norway, UK, Taiwan, Japan, Singapore, Malaysia, Chile, India | Its Gemini API terms say "any country in which Google or its agents maintain facilities"; these are the running sites on its data centre page, plus India |
+
+No other company holds a copy: there is no off-site backup (D-927). Add one here if that changes.
 
 ## 3. Recordings
 
@@ -126,11 +133,12 @@ The founder types the password into Meta's form; it is never written here or in 
 > To see whatsapp_business_management: once a WhatsApp account is connected, Integrations shows Message
 > templates, where "Add a template" sends a new template to Meta for review and shows its status.
 
-The demo account must hold no calling credit and no real customer data, and stay open until Meta has decided.
+The demo account must hold no calling credit and no real customer data. Meta asks that the login work
+for one year after submission.
 
-## 5. Requests from public authorities (a policy for the founder to adopt)
+## 5. Requests from public authorities: our policy
 
-NOT IN FORCE until the founder adopts it; then write the date here and tick Meta's four boxes.
+In force since 20 Dec 2026, adopted by the founder.
 
 1. Every request for a person's data goes to the founder. Nobody else answers one.
 2. We check that it is in writing, names the law it relies on, and comes from an authority with that
@@ -142,8 +150,8 @@ NOT IN FORCE until the founder adopts it; then write the date here and tick Meta
 
 ## Order of work
 
-1. Founder: approve sections 1, 2, 4 and 5.
-2. Add the Website platform; type the approved answers into the draft.
+1. Done 20 Dec 2026: sections 1, 2, 4 and 5 approved.
+2. Done 20 Dec 2026: Website platform added, approved answers typed into the draft.
 3. Demo account, test number, token. Record both clips. Wait for both calls on the Testing page.
 4. Read everything once more with the founder. The founder agrees to the ticks; then Submit.
 5. Meta says about 24 hours on average. After approval: publish the app, then one real client connection.
