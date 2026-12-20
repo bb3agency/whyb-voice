@@ -22,7 +22,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Annotated, Final, Literal
+from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
@@ -789,6 +789,30 @@ def take_back_confirmation(kind: str) -> str:
     return f"take_back_mistake_repair:{kind}"
 
 
+async def _audit_decision(
+    session: AsyncSession,
+    request: Request,
+    principal: Principal,
+    *,
+    action: str,
+    kind: str,
+    summary: dict[str, Any],
+    tenant_id: UUID | None = None,
+) -> None:
+    """Written on the session that makes the change, as its last statement, so neither commits
+    without the other. A rule for agents is one row per client, each in that client's own."""
+    await write_audit(
+        session,
+        action=action,
+        actor=principal,
+        tenant_id=tenant_id,
+        object_type="call_mistake_kind",
+        object_id=kind,
+        ip=client_request_ip(request),
+        summary={"kind": kind, **summary},
+    )
+
+
 async def _decided(kind: str, *, why: str) -> None:
     """Close the mistake's healer item: a person decided."""
     async with untenanted_session() as session:
@@ -819,31 +843,40 @@ async def accept_repair(
     ask = repair_cases.ask_for(asks, kind)
     proposal = repair_cases.check_unchanged(ask, scope=payload.scope, rule_key=payload.rule_key)
     changed = 0
+    accepted = {"scope": proposal.scope, "rule": proposal.rule_key}
+    action = "ops.mistake_repair_accepted"
     if proposal.scope == "everyone":
         async with untenanted_session() as platform:
             await repair_cases.accept_for_every_agent(
                 platform, kind=kind, proposal=proposal, admin_id=principal.user_id
             )
-        changed = len(ask.cases)
+            changed = len(ask.cases)
+            await _audit_decision(
+                platform,
+                request,
+                principal,
+                action=action,
+                kind=kind,
+                summary={**accepted, "agents": changed},
+            )
     else:
         for case in ask.cases:
             async with tenant_session(case.tenant_id) as own:
-                changed += await repair_cases.accept_for_agent(own, case)
-    async with untenanted_session() as platform:
-        await write_audit(
-            platform,
-            action="ops.mistake_repair_accepted",
-            actor=principal,
-            object_type="call_mistake_kind",
-            object_id=kind,
-            ip=client_request_ip(request),
-            summary={
-                "kind": kind,
-                "scope": proposal.scope,
-                "rule": proposal.rule_key,
-                "agents": changed,
-            },
-        )
+                went_in = await repair_cases.accept_for_agent(own, case)
+                changed += went_in
+                await _audit_decision(
+                    own,
+                    request,
+                    principal,
+                    action=action,
+                    kind=kind,
+                    tenant_id=case.tenant_id,
+                    summary={
+                        **accepted,
+                        "agent_id": str(case.agent_id),
+                        "agents": int(went_in),
+                    },
+                )
     await _decided(kind, why=f"a person accepted the proposed rule ({proposal.scope})")
     return RepairDecisionOut(kind=kind, agents=changed)
 
@@ -897,16 +930,15 @@ async def dismiss_repair(
             await speech_heal.close_tries(
                 own, tenant_id=case.tenant_id, agent_id=case.agent_id, kind=kind, engine=engine
             )
-    async with untenanted_session() as platform:
-        await write_audit(
-            platform,
-            action="ops.mistake_repair_dismissed",
-            actor=principal,
-            object_type="call_mistake_kind",
-            object_id=kind,
-            ip=client_request_ip(request),
-            summary={"kind": kind, "agents": len(ask.cases)},
-        )
+            await _audit_decision(
+                own,
+                request,
+                principal,
+                action="ops.mistake_repair_dismissed",
+                kind=kind,
+                tenant_id=case.tenant_id,
+                summary={"agent_id": str(case.agent_id)},
+            )
     await _decided(kind, why="a person dismissed it; calls after this begin it again")
     return RepairDecisionOut(kind=kind, agents=len(ask.cases))
 
