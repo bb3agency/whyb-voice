@@ -207,8 +207,8 @@ below**, jq, `systemd-timesyncd`
 >   is the same shape the deploy already uses for `scripts.seed`:
 >
 >   ```sh
->   docker compose -p whyb -f compose.prod.yml run --rm --no-deps \
->     --entrypoint python api -m scripts.bootstrap_admin --email you@example.com --role superadmin
+>   docker compose -p whyb -f compose.prod.yml exec -T \
+>     api python -m scripts.bootstrap_admin --email you@example.com --role superadmin
 >   ```
 >
 > So: **the host needs Python 3.12 and `uv sync --all-packages` in the deploy root IF the
@@ -1477,9 +1477,12 @@ What is in the repo, and where:
   two rules prune them: that script keeps its newest 10 each time it writes one (the disk
   ceiling, so a burst of deploys holds at most 10 even when all are under 14 days old), and
   `scripts/backup/prune-predeploy-dumps.sh`, run by `basebackup.sh` after a successful push,
-  deletes any outside the newest 5 that is older than 14 days. A dump is therefore kept while
-  it is among the newest 10 AND (among the newest 5 OR under 14 days old); where the nightly
-  base backup is not installed only the first rule runs. Both select by that exact name and
+  deletes any outside the newest 5 that is older than 14 days, and any older than 35 days, the
+  figure the privacy notice gives; only the newest dump of all is kept past it. Where the nightly
+  base backup is not installed only the first rule runs. The dumps from before the 18 Dec 2026
+  rename are in `/var/backups/calevate`, which nothing prunes until a person adds
+  `PREDEPLOY_DUMP_OLD_DIR=/var/backups/calevate` to `/etc/whyb/alerts.env`; the script's header has
+  the dry run to read first. Both select by that exact name and
   nothing else, so a dump made by hand under any other name (`move.dump`, the older hand
   deploy's `pre-<sha>-<date>.dump`) is never deleted by either: it holds every client's data,
   so whoever made it deletes it once it has served its purpose.
@@ -1884,10 +1887,10 @@ deployment with no way in. After the first `vps-deploy.sh` run, once per host:
 ```sh
 # ON THE VPS: through the IMAGE, because §2 puts no Python and no uv on the host and the
 # `uv run` form this block used to carry therefore could not run there at all (D-188).
-# `--no-deps` so this never starts redis; `--rm` so it leaves nothing behind. Verified end
-# to end against a scratch database, including the no-mail-provider path below.
-docker compose -p whyb -f compose.prod.yml run --rm --no-deps \
-  --entrypoint python api -m scripts.bootstrap_admin \
+# In the api container that deploy started: a `run` without the deploy's WHYB_IMAGE_TAG would
+# build the image again first.
+docker compose -p whyb -f compose.prod.yml exec -T \
+  api python -m scripts.bootstrap_admin \
   --email ops@yourdomain.example --role superadmin --name "…"
 
 # ON A DEV BOX, where the venv exists:

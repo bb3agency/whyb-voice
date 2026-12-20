@@ -143,9 +143,13 @@ So the safe default is: **leave the database where it is, fix the migration, dep
 again.** The forward path is the supported one.
 
 ```
-docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic api current
-docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic api history -r-5:
+cd /var/www/whyb
+sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git -C /var/www/whyb rev-parse HEAD | cut -c1-12)" docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic api current
+sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git -C /var/www/whyb rev-parse HEAD | cut -c1-12)" docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic api history -r-5:
 ```
+
+`WHYB_IMAGE_TAG` names the image this deploy built. Without it Compose looks for `whyb/app:local`,
+which no deploy makes, and builds the whole image first.
 
 Downgrade only if the applied revisions are themselves the problem, and only having
 answered this out loud: **has anything written data through the new schema yet?** If the
@@ -277,8 +281,11 @@ release rather than at a dependency):
 ```
 tail -5 /var/www/whyb/.deploy-state/history            # what was live, and its image
 git -C /var/www/whyb log --oneline -5
-/var/www/whyb/scripts/vps-deploy.sh --checkout <previous-sha> --all
+sudo -iu whyb env ROOT_DOMAIN=whybvoice.com TLS_LIVE_DIR=/etc/ssl/whyb/live ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key /var/www/whyb/scripts/vps-deploy.sh --checkout <previous-sha> --all
 ```
+
+As `whyb`, the account the checkout belongs to. The four names are what `--all` needs for nginx,
+and without them it refuses before changing anything.
 
 `--checkout` fetches, moves the checkout to that exact commit and leaves it DETACHED — it
 is the whole rollback, and it replaced the two-command form (`git checkout` then

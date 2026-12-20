@@ -551,7 +551,7 @@ docker ps; pgrep -u whyb -a
 
 ```sh
 sudo cat /root/pre-whyb/alembic-head; sudo -u postgres psql -d whyb -Atc "SELECT version_num FROM alembic_version"
-cd /var/www/whyb && sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git rev-parse HEAD | cut -c1-12)" docker compose -p whyb -f compose.prod.yml run --rm --no-deps --no-build --entrypoint alembic migrate downgrade "$(sudo cat /root/pre-whyb/alembic-head)"
+cd /var/www/whyb && sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git rev-parse HEAD | cut -c1-12)" docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic migrate downgrade "$(sudo cat /root/pre-whyb/alembic-head)"
 sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER DATABASE whyb RENAME TO calevate" -c "ALTER ROLE whyb RENAME TO calevate" -c "ALTER ROLE whyb_app RENAME TO calevate_app"
 sudo sed -i 's/"PGDATABASE": *"whyb"/"PGDATABASE": "calevate"/' /etc/wal-g/walg.json && sudo grep -n PGDATABASE /etc/wal-g/walg.json
 ```
@@ -623,7 +623,10 @@ Look at each before removing it: the `/var/www/calevate` link, `/etc/calevate`,
 old `calevate/app` images, the `calevate_redis-data` volume, `/home/whyb/actions-runner-calevate`.
 If step 3 found files in the `calevate-voice_recordings-a` or `-b` volume, Claude reads which calls
 they belong to and whether those calls have a recording, before either volume is removed.
-Keep `/var/backups/calevate` and `/root/pre-whyb`. The Worker of step 11a stays for as long as
+Keep `/root/pre-whyb`. `/var/backups/calevate` holds full copies of every client's data, and the
+privacy notice says no copy outlives an erasure by more than 35 days, so by 22 Jan 2027 it must be
+empty: its `pre-deploy-*` dumps go by themselves once `PREDEPLOY_DUMP_OLD_DIR` is set (DEPLOYMENT
+§7), and the `pre-whyb-*` ones here and in `/var/backups/whyb` are deleted by hand. The Worker of step 11a stays for as long as
 `calevate.tech` is renewed (`MANUAL-TASKS.md` A3).
 
 ## Record of the 18 Dec 2026 run

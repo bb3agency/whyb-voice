@@ -1,4 +1,5 @@
-"""Pre-deploy pg_dumps are pruned to the newest 5 or the last 14 days, never fewer.
+"""Pre-deploy pg_dumps are pruned to the newest 5 or the last 14 days, and none but the newest
+outlives the 35 days clients are told.
 
 Only the names `whyb-predeploy-backup` writes are pruned; a dump made by hand in the same
 directory survives every rule.
@@ -13,6 +14,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from apps.api.compliance.deletion import BACKUP_WINDOW_DAYS
 from tests.platform_support import requires_posix_shell
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -44,7 +46,7 @@ def _dumps(directory: Path, ages_days: list[int]) -> list[Path]:
     ]
 
 
-def _prune(directory: Path, **env: str) -> subprocess.CompletedProcess[str]:
+def _prune(directory: Path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
     bin_dir = directory.parent / "bin"
     bin_dir.mkdir(exist_ok=True)
     (bin_dir / "logger").write_text("#!/bin/sh\nexit 0\n")
@@ -56,7 +58,7 @@ def _prune(directory: Path, **env: str) -> subprocess.CompletedProcess[str]:
         **env,
     }
     return subprocess.run(
-        ["bash", str(PRUNE)], capture_output=True, text=True, env=full_env, timeout=60
+        ["bash", str(PRUNE), *args], capture_output=True, text=True, env=full_env, timeout=60
     )
 
 
@@ -86,7 +88,7 @@ def test_recent_dumps_are_kept_even_beyond_five(tmp_path: Path) -> None:
 def test_a_quiet_fortnight_never_leaves_fewer_than_five(tmp_path: Path) -> None:
     folder = tmp_path / "dumps"
     folder.mkdir()
-    _dumps(folder, [30, 31, 32, 33, 34, 35])
+    _dumps(folder, [29, 30, 31, 32, 33, 34])
     proc = _prune(folder)
     assert proc.returncode == 0, proc.stderr
     assert len(list(folder.iterdir())) == 5
@@ -127,7 +129,7 @@ def test_a_leading_zero_is_read_as_decimal_not_octal(tmp_path: Path) -> None:
     # every dump past the age cutoff went, the newest included.
     folder = tmp_path / "dumps"
     folder.mkdir()
-    _dumps(folder, [30, 31, 32, 33, 34, 35, 36, 37, 38, 39])
+    _dumps(folder, [20, 21, 22, 23, 24, 25, 26, 27, 28, 29])
     proc = _prune(folder, PREDEPLOY_DUMP_KEEP_LAST="08", PREDEPLOY_DUMP_KEEP_DAYS="09")
     assert proc.returncode == 0, proc.stderr
     assert "value too great" not in proc.stderr
@@ -147,8 +149,76 @@ def test_a_hand_made_dump_is_never_pruned(tmp_path: Path) -> None:
     proc = _prune(folder, PREDEPLOY_DUMP_KEEP_LAST="0", PREDEPLOY_DUMP_KEEP_DAYS="0")
     assert proc.returncode == 0, proc.stderr
     assert all(path.exists() for path in hand_made)
-    assert not any(path.exists() for path in own)
-    assert "deleted=7" in proc.stdout
+    assert [path.exists() for path in own] == [True] + [False] * 6
+    assert "deleted=6" in proc.stdout
+
+
+@requires_posix_shell
+def test_no_dump_but_the_newest_outlives_what_clients_are_told(tmp_path: Path) -> None:
+    folder = tmp_path / "dumps"
+    folder.mkdir()
+    paths = _dumps(folder, [BACKUP_WINDOW_DAYS - 1, BACKUP_WINDOW_DAYS + 1, 60])
+    assert _prune(folder).returncode == 0
+    assert [path.exists() for path in paths] == [True, False, False]
+
+
+@requires_posix_shell
+def test_the_newest_good_dump_is_kept_at_any_age(tmp_path: Path) -> None:
+    folder = tmp_path / "dumps"
+    folder.mkdir()
+    empty, newest, older = _dumps(folder, [80, 90, 100])
+    empty.write_bytes(b"")
+    os.utime(empty, (time.time() - 80 * DAY, time.time() - 80 * DAY))
+    assert _prune(folder).returncode == 0
+    assert [path.exists() for path in (empty, newest, older)] == [False, True, False]
+
+
+def _two_folders(tmp_path: Path) -> tuple[Path, Path, list[Path], list[Path]]:
+    folder, old = tmp_path / "whyb", tmp_path / "calevate"
+    folder.mkdir()
+    old.mkdir()
+    return folder, old, _dumps(folder, [1, 2]), _dumps(old, [34, 36, 40])
+
+
+@requires_posix_shell
+def test_the_folder_from_before_the_rename_waits_for_the_setting(tmp_path: Path) -> None:
+    folder, old, ours, before = _two_folders(tmp_path)
+    proc = _prune(folder)
+    assert proc.returncode == 0, proc.stderr
+    assert all(path.exists() for path in [*ours, *before])
+
+    proc = _prune(folder, PREDEPLOY_DUMP_OLD_DIR=str(old))
+    assert proc.returncode == 0, proc.stderr
+    assert all(path.exists() for path in ours)
+    # The newest dump of all is in the first folder, so nothing in the old one is kept for it.
+    assert [path.exists() for path in before] == [True, False, False]
+
+
+@requires_posix_shell
+def test_a_dry_run_names_what_would_go_and_deletes_nothing(tmp_path: Path) -> None:
+    folder, old, ours, before = _two_folders(tmp_path)
+    by_hand = _aged(old / "pre-whyb-20261218-0900.dump", 50)
+    proc = _prune(folder, "--dry-run", PREDEPLOY_DUMP_OLD_DIR=str(old))
+    assert proc.returncode == 0, proc.stderr
+    assert all(path.exists() for path in [*ours, *before, by_hand])
+    said = proc.stdout.splitlines()
+    assert said[:2] == [f"would delete: {path}" for path in before[1:]]
+    assert f"not ours to delete, past the limit: {by_hand}" in said
+    assert "2 would be deleted" in said[-1]
+
+
+@requires_posix_shell
+def test_an_unknown_option_is_refused(tmp_path: Path) -> None:
+    folder = tmp_path / "dumps"
+    folder.mkdir()
+    (kept, gone) = _dumps(folder, [40, 41])
+    assert _prune(folder, "--dryrun").returncode == 2
+    assert kept.exists()
+    assert gone.exists()
+
+
+def test_the_limit_is_the_figure_clients_are_told() -> None:
+    assert f"PREDEPLOY_DUMP_MAX_DAYS:-{BACKUP_WINDOW_DAYS}}}" in PRUNE.read_text()
 
 
 def test_both_retention_rules_match_the_same_names() -> None:

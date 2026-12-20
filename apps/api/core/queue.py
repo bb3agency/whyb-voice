@@ -79,6 +79,8 @@ QUEUES: Final = (DEFAULT_QUEUE, BULK_QUEUE)
 #: person has just asked for (lead fields, outcomes, a script proposal, a teach answer),
 #: "meet your agent", translations, payments, DNC and erasure pushes stay on the default
 #: queue: two bulk slots behind a long OCR would make a person wait minutes for them.
+#: Repairs and the translation backfill stay there too, one at a time between them
+#: (`workers/background_turn`): here they would hold the one slot an upload waits for.
 #:
 #: Names, not functions: producers in api and voice-runtime may not import `apps.workers`.
 #: `apps.workers.settings` refuses to import if a name here is not a registered job.

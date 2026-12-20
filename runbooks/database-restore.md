@@ -111,7 +111,7 @@ below.
 Confirm the target is inside the retained window before you start:
 
 ```sh
-sudo -u postgres wal-g backup-list --pretty
+sudo -u postgres wal-g --config /etc/wal-g/walg.json backup-list --pretty
 ```
 
 If the oldest base backup is *after* your target, the target is unreachable — retention is
@@ -143,7 +143,7 @@ make space for its own replacement is how a recoverable incident becomes a perma
 ## 4. Fetch the base backup
 
 ```sh
-sudo -u postgres wal-g backup-fetch /var/lib/postgresql/16/main LATEST
+sudo -u postgres wal-g --config /etc/wal-g/walg.json backup-fetch /var/lib/postgresql/16/main LATEST
 ```
 
 `LATEST` is right when the target is after the newest base backup, which is the usual
@@ -355,7 +355,9 @@ Then:
 ```sh
 # Point the application at the restored cluster and bring it back.
 cd /var/www/whyb
-docker compose -p whyb -f compose.prod.yml up -d api workers workers-bulk voice-runtime
+# `start`, not `up -d`: §1 stopped these containers, so each comes back on the image it had. `up`
+# without the deploy's WHYB_IMAGE_TAG asks for `whyb/app:local` and recreates them from that.
+docker compose -p whyb -f compose.prod.yml start api workers workers-bulk voice-runtime
 # `start` by NAME works because §1 stopped it rather than deleting it, so pm2 still holds
 # the definition. If pm2's list is empty (a host reboot without a prior `pm2 save`):
 #   pm2 start apps/web/ecosystem.config.cjs && pm2 save
@@ -418,7 +420,7 @@ platform's personal data.
 
 - **Take a new base backup immediately.** Recovery started a new timeline; the archive now
   contains one history you restored from and one you are living in.
-  `sudo -u postgres systemctl start whyb-basebackup.service` and watch it succeed.
+  `sudo systemctl start whyb-basebackup.service` and watch it succeed.
 - **Confirm archiving resumed**: `SELECT * FROM pg_stat_archiver;` — `archived_count`
   moving, `last_failed_time` not after `last_archived_time`. Or just
   `sudo -u postgres /var/www/whyb/scripts/backup/backup-health.sh` and expect exit 0.

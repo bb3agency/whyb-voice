@@ -115,11 +115,11 @@ until E3.
       |---|---|
       | Zoho CRM OAuth client ID | `1000.3IXCEPZ10DS4DNAM653HOSP7PCFI9R` |
       | Zoho CRM OAuth client secret | copy from Zoho API console > WHYB Voice > Client Secret |
-      | Zoho CRM OAuth redirect URL | `https://app.calevate.tech/oauth/callback/zoho` (the whybvoice.com one on rename day) |
+      | Zoho CRM OAuth redirect URL | `https://app.whybvoice.com/oauth/callback/zoho` (in the console since 18 Dec 2026) |
       | Zoho accounts server | `https://accounts.zoho.in` |
       | HubSpot OAuth client ID | `a985fd5b-2aed-43ac-8b41-73b7d6fb5d81` |
       | HubSpot OAuth client secret | copy from HubSpot > Development > Projects > whyb-voice > WHYB Voice > Auth |
-      | HubSpot OAuth redirect URL | `https://app.calevate.tech/oauth/callback/hubspot` (the whybvoice.com one on rename day) |
+      | HubSpot OAuth redirect URL | `https://app.whybvoice.com/oauth/callback/hubspot` (in the console since 18 Dec 2026) |
 
       Then connect a test Zoho and a test HubSpot account once from a client's Integrations screen.
       OPERATIONS gate A-3 (which HubSpot token address the app answers on) is checked by that test.
@@ -244,7 +244,7 @@ deploy, the checks and the way back. Claude reads each output before the next bl
 - [ ] **E5. Anything printed or posted**: cards, invoices, decks, social profiles, email signatures.
 - [x] **E6. GitHub repository name**: renamed `calevate-site` to `bb3agency/whyb-voice` on 19 Dec 2026;
       this PC's `origin` points at it and the runner `whyb-vps` stayed attached. Left: on the server,
-      `cd /var/www/whyb && sudo -u whyb git remote set-url origin <the same address with whyb-voice>`.
+      the third command of `runbooks/founder-go-live.md`, step 10.
       GitHub redirects the old address until then.
 - [ ] **E7. This PC**: `docs/DEV-SETUP.md` §2, "Moving a machine to the WHYB Voice names". The folder
       `D:\Agency\calevate` can keep its name: nobody sees it, and moving it breaks every worktree.
