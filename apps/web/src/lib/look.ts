@@ -112,6 +112,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/calling-numbers" },
   { path: "/admin/announcements" },
   { path: "/admin/ops/alerts" },
+  { path: "/admin/balances" },
   { path: "/admin/ops/pip-quality" },
   { path: "/admin/ops/voice-comparison" },
   { path: "/admin/ops/whatsapp" },

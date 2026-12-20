@@ -523,6 +523,36 @@ async def create_template(
     )
 
 
+async def create_code_template(
+    *, waba_id: str, token: str, name: str, language: str, minutes: int
+) -> str | None:
+    """Submit a one-time-code template and return Meta's status word. Meta writes the words; we
+    ask for the warning line, the expiry and a copy button (templates/authentication-templates/
+    copy-code-button-authentication-templates, read 20 Dec 2026). Codes may go in no other kind
+    of template: "you must use an authentication template" (same section)."""
+    answer = await _call(
+        "template_create",
+        "POST",
+        f"/{waba_id}/message_templates",
+        token=token,
+        body={
+            "name": name,
+            "language": language,
+            "category": "AUTHENTICATION",
+            "components": [
+                {"type": "BODY", "add_security_recommendation": True},
+                {"type": "FOOTER", "code_expiration_minutes": minutes},
+                {
+                    "type": "BUTTONS",
+                    "buttons": [{"type": "OTP", "otp_type": "COPY_CODE", "text": "Copy code"}],
+                },
+            ],
+        },
+    )
+    status = answer.get("status") if isinstance(answer, dict) else None
+    return status if isinstance(status, str) else None
+
+
 @dataclass(frozen=True, slots=True)
 class HeldTemplate:
     """A template Meta already holds under a name and language."""
@@ -640,6 +670,7 @@ __all__ = [
     "TokenInfo",
     "business_profile",
     "components",
+    "create_code_template",
     "create_template",
     "dumps",
     "edit_template",

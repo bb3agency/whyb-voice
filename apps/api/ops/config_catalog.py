@@ -2595,6 +2595,31 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "WhatsApp sending number ID",
         "The sending number's id from the Meta console.",
     ),
+    "whatsapp_cloud_account_id": _m(
+        "notifications",
+        "whatsapp",
+        "WhatsApp business account ID",
+        "Our own account's id from WhatsApp Manager.",
+        details="Lets Balances send its messages to Meta for approval and see the answer.",
+    ),
+    "whatsapp_template_service_low": _m(
+        "notifications",
+        "whatsapp",
+        "Service running out template name",
+        "Template telling admins a service is running out.",
+    ),
+    "whatsapp_template_service_fine": _m(
+        "notifications",
+        "whatsapp",
+        "Service fine again template name",
+        "Template telling admins a service is fine again.",
+    ),
+    "whatsapp_template_admin_code": _m(
+        "notifications",
+        "whatsapp",
+        "Admin number code template name",
+        "Template that sends the code confirming an admin's number.",
+    ),
     "whatsapp_cloud_graph_version": _m(
         "notifications",
         "whatsapp",

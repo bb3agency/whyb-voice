@@ -448,7 +448,7 @@ from apps.workers.retired_line_strip import strip_retired_example_lines
 from apps.workers.script_heal import SWEEP_MINUTE as SCRIPT_HEAL_SWEEP_MINUTE
 from apps.workers.script_heal import repair_holder_script, sweep_script_heal
 from apps.workers.script_sim_gate import try_script_draft
-from apps.workers.service_warnings import send_service_warning
+from apps.workers.service_warnings import send_service_warning, sweep_service_warnings
 from apps.workers.speech_heal import heal_agent_speech, heal_speech_habits
 from apps.workers.starter_steps import write_starter_steps
 from apps.workers.step_outcomes import SWEEP_MINUTE as STEP_OUTCOMES_SWEEP_MINUTE
@@ -1978,6 +1978,15 @@ CRON_JOBS = [
     # promise of a side effect, and pruning promises before the sweep that may still be
     # making them is an ordering nobody would be able to reason about at 08:00.
     # `max_tries` EXPLICIT for the reason its neighbour above spells out at length.
+    # Warnings about an outside service running out that did not arrive, or whose job was lost
+    # (D-1169). Each is due only after its own wait, so most runs send nothing.
+    _cron(
+        traced_job(sweep_service_warnings),
+        walk=bounded("one day's newest change per outside service, for every admin account"),
+        minute=set(range(1, 60, 5)),
+        second={35},
+        max_tries=WORKER_MAX_TRIES,
+    ),
     # THE ALARM EPISODE CLOSER (D-591). Ten-minutely, because a clear notice an hour late
     # is a clear notice nobody connects to the incident it ends — and because the episode
     # has to be CLOSED before the same condition recurring can mail again, so the lag here

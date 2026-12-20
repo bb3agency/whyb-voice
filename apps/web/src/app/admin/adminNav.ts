@@ -29,6 +29,7 @@ import {
   Stethoscope,
   ThumbsUp,
   UserPlus,
+  Wallet,
 } from "lucide-react";
 
 /**
@@ -185,6 +186,15 @@ export const ADMIN_NAV: NavGroup[] = [
         icon: Coins,
         permission: "billing:read",
         action: "open the fleet money board",
+      },
+      {
+        // What is left at every outside service, and who is warned (D-1169). In the group every
+        // admin opens: the figures are `ops:manage`, but each admin sets their own warnings here.
+        href: "/admin/balances",
+        label: "Balances",
+        icon: Wallet,
+        permission: "org:read",
+        action: "see what is left at each service",
       },
       {
         href: "/admin/assistant",

@@ -1924,6 +1924,11 @@ class Settings(BaseSettings):
     # The next step of a client's new number (D-1117). Empty until Meta has approved the draft in
     # `notifications/owner_whatsapp_templates.json`: the email and the bell carry it meanwhile.
     whatsapp_template_new_number: str | None = Field(default=None, max_length=128)
+    # The admins' own warnings that an outside service is running out (D-1169). Their wording is
+    # `ops/admin_whatsapp_templates.json`; each is sent only once Meta answers that it approved it.
+    whatsapp_template_service_low: str = Field(default="whyb_service_balance_v1", max_length=128)
+    whatsapp_template_service_fine: str = Field(default="whyb_service_fine_v1", max_length=128)
+    whatsapp_template_admin_code: str = Field(default="whyb_admin_code_v1", max_length=128)
 
     # ---- Auto-healer (D-701) --------------------------------------------------------
     # The global kill switch. Off stops every automatic repair, every line hold and every
@@ -2122,6 +2127,11 @@ class Settings(BaseSettings):
     # against the console. Meta's ids are numeric strings; the bound is generous because
     # the failure it guards is a paste of the wrong thing entirely, not a length.
     whatsapp_cloud_phone_number_id: str | None = Field(default=None, max_length=64)
+    # Our own WhatsApp Business account, which holds the templates above. It is how their approval
+    # is read and how they are submitted (D-1169).
+    whatsapp_cloud_account_id: str | None = Field(
+        default=None, max_length=32, pattern=r"^[0-9]{5,32}$"
+    )
     # Which Graph API version to call. PINNED, never floating: Meta versions the Graph
     # API, unversioned calls are not a supported form, and a floating version changes
     # behaviour under us on their release schedule.

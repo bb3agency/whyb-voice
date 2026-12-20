@@ -22,6 +22,7 @@ import hashlib
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Final
 
+from apps.api.core.settings import get_settings
 from apps.api.ingest.meta import MAX_OBJECT_ID_LEN
 from apps.api.whatsapp import graph
 
@@ -182,6 +183,11 @@ NAME_DECISIONS: Final[dict[str, str]] = {
 def _id(value: Any) -> str | None:
     found = _s(value, MAX_OBJECT_ID_LEN)
     return found if found is not None and found.isdigit() else None
+
+
+def own_waba_id() -> str | None:
+    """WHYB Voice's own WhatsApp account, beside the clients' on this one callback."""
+    return (get_settings().whatsapp_cloud_account_id or "").strip() or None
 
 
 def message_ref(message_id: str) -> str:
@@ -366,14 +372,21 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
             # billed `sent` counts as paid for and not as delivered.
             if word in DELIVERED_STATUSES or (word == "sent" and counted):
                 # Only that a message from the number reached someone, and whether Meta bills
-                # it: no id, no recipient.
+                # it: no recipient, and no id but for our own account, whose warnings to
+                # admins are followed until they arrive (`workers/service_warnings`).
+                arrived = _s(status.get("id"), 256) if word in DELIVERED_STATUSES else None
+                ours = waba_id == own_waba_id()
                 events.append(
                     WabaEvent(
                         waba_id,
                         "delivered" if word in DELIVERED_STATUSES else "charged",
                         name,
                         word,
-                        _detail(number_id=number_id, counted="yes" if counted else None),
+                        _detail(
+                            number_id=number_id,
+                            counted="yes" if counted else None,
+                            message_ref=message_ref(arrived) if ours and arrived else None,
+                        ),
                         _s(status.get("timestamp"), 32),
                     )
                 )

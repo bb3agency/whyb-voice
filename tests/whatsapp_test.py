@@ -262,7 +262,7 @@ def test_the_message_type_cannot_carry_free_text() -> None:
     """The template gate, encoded rather than described: business-initiated WhatsApp
     needs an approved template, so a type with no body field cannot send prose."""
     names = {f.name for f in fields(WhatsAppMessage)}
-    assert names == {"to_e164", "template", "locale", "variables"}
+    assert names == {"to_e164", "template", "locale", "variables", "code_button"}
     assert "body" not in names
 
 

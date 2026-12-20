@@ -201,6 +201,8 @@ class WhatsAppMessage:
     template: str
     locale: str
     variables: tuple[str, ...]
+    #: A one-time-code template repeats its code in the copy button.
+    code_button: bool = False
 
 
 class SendStatus(StrEnum):
@@ -219,6 +221,9 @@ class SendResult:
     # An authored code (`template_not_approved`), never vendor prose — a provider error
     # string is untrusted text that may quote the payload we just sent it.
     reason: str = ""
+    #: The digest of Meta's message id (`whatsapp/webhooks.message_ref`), which pairs Meta's later
+    #: delivery report with this send. Never the id itself: it holds the number.
+    ref: str | None = None
 
     @property
     def retryable(self) -> bool:

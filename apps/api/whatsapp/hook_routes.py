@@ -171,7 +171,7 @@ async def whatsapp_events(request: Request) -> WhatsAppHookAckOut:
     unqueued: UUID | None = None
     try:
         for event in events:
-            if event.kind in BUCKETED_KINDS:
+            if event.kind in BUCKETED_KINDS and "message_ref" not in event.detail:
                 # Each only moves a "last heard" time: one job per account and bucket is
                 # the whole of it, so no inbox row per message status.
                 await enqueue(

@@ -2198,6 +2198,95 @@
         "title": "AdminReplaceIn",
         "type": "object"
       },
+      "AdminWarningsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code_waiting": {
+            "title": "Code Waiting",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_on": {
+            "title": "Email On",
+            "type": "boolean"
+          },
+          "last_email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastToldOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_whatsapp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastToldOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "number_confirmed": {
+            "title": "Number Confirmed",
+            "type": "boolean"
+          },
+          "number_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number Masked"
+          },
+          "told_by_email": {
+            "title": "Told By Email",
+            "type": "integer"
+          },
+          "told_by_whatsapp": {
+            "title": "Told By Whatsapp",
+            "type": "integer"
+          },
+          "whatsapp": {
+            "$ref": "#/components/schemas/OwnWhatsAppOut"
+          },
+          "whatsapp_on": {
+            "title": "Whatsapp On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email",
+          "email_on",
+          "whatsapp_on",
+          "number_masked",
+          "number_confirmed",
+          "code_waiting",
+          "told_by_email",
+          "told_by_whatsapp",
+          "last_email",
+          "last_whatsapp",
+          "whatsapp"
+        ],
+        "title": "AdminWarningsOut",
+        "type": "object"
+      },
       "AdminWhatsAppAccountOut": {
         "additionalProperties": false,
         "properties": {
@@ -20278,6 +20367,22 @@
           "forfeited_credit_inr"
         ],
         "title": "ClosureOut",
+        "type": "object"
+      },
+      "CodeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 12,
+            "minLength": 4,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "CodeIn",
         "type": "object"
       },
       "CodeOut": {
@@ -42272,6 +42377,33 @@
         "title": "LastHourSlotOut",
         "type": "object"
       },
+      "LastToldOut": {
+        "additionalProperties": false,
+        "description": "The last warning sent to you one way. `sent`: taken by the carrier, not yet reported on.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "sending",
+              "sent",
+              "arrived",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "state"
+        ],
+        "title": "LastToldOut",
+        "type": "object"
+      },
       "LastWriteOut": {
         "additionalProperties": false,
         "description": "Pip's last saved write.",
@@ -49564,6 +49696,22 @@
         "title": "NumberHealthOut",
         "type": "object"
       },
+      "NumberIn": {
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "maxLength": 32,
+            "minLength": 3,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "NumberIn",
+        "type": "object"
+      },
       "NumberOut": {
         "additionalProperties": false,
         "description": "One number this account may dial from, or be answered on.\n\n**`supplied_by_us` IS WHAT THE CLIENT-FACING SENTENCE HANGS OFF (D-537).** A number we\nbought for them is one they FORWARD their published number to \u2014 \"point your existing\nphone at this number\" \u2014 and their own connection is one they already publish. Those\nare opposite instructions, and a screen that cannot tell them apart gives the wrong\none to somebody about to reconfigure their clinic's phone.\n\nNO COST FIELD, deliberately. What a number costs WHYB VOICE is on the admin-realm view\n(`/v1/admin/numbers/tenants/{tenant_id}`); whether that cost is absorbed, passed\nthrough or an add-on is a pricing decision nobody has taken (OPERATIONS \u00a72 gate 26),\nand publishing our cost on a client's screen would take it for them.\n\n`inr_per_month` IS NOT THAT, AND THE DISTINCTION IS THE WHOLE REASON IT MAY BE HERE.\nIt is what THIS client agreed to pay for THIS number, frozen on the row at purchase\n(`phone_numbers.client_inr_per_month`) so a later change to the attested rate cannot\nsilently re-price a number somebody already bought. Showing someone the price they\nagreed to is not publishing our margin, and a recurring charge a client cannot see on\nthe thing it is charged for is the defect the other direction.",
@@ -52120,6 +52268,67 @@
           "speaks_on_own_voice"
         ],
         "title": "OwnVoiceKeyOut",
+        "type": "object"
+      },
+      "OwnWhatsAppOut": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/WarningMessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "number_connected": {
+            "title": "Number Connected",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "not_set_up",
+              "number_waiting",
+              "not_sent",
+              "waiting",
+              "refused",
+              "ready"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "missing",
+          "number_connected",
+          "unread",
+          "checked_at",
+          "messages"
+        ],
+        "title": "OwnWhatsAppOut",
         "type": "object"
       },
       "OwnerIn": {
@@ -72952,6 +73161,25 @@
         "title": "SwitchRunOut",
         "type": "object"
       },
+      "SwitchesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email_on": {
+            "title": "Email On",
+            "type": "boolean"
+          },
+          "whatsapp_on": {
+            "title": "Whatsapp On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email_on",
+          "whatsapp_on"
+        ],
+        "title": "SwitchesIn",
+        "type": "object"
+      },
       "TeachItemIO": {
         "additionalProperties": false,
         "properties": {
@@ -76375,6 +76603,37 @@
           "mark"
         ],
         "title": "TestScorecardItemOut",
+        "type": "object"
+      },
+      "TestSentOut": {
+        "additionalProperties": false,
+        "description": "What became of the test, per way. `off`: that way is switched off for you.",
+        "properties": {
+          "email": {
+            "enum": [
+              "sent",
+              "failed",
+              "off"
+            ],
+            "title": "Email",
+            "type": "string"
+          },
+          "whatsapp": {
+            "enum": [
+              "sent",
+              "failed",
+              "off",
+              "waiting_for_meta"
+            ],
+            "title": "Whatsapp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "whatsapp"
+        ],
+        "title": "TestSentOut",
         "type": "object"
       },
       "TestSettingOut": {
@@ -83984,6 +84243,91 @@
           "on_file"
         ],
         "title": "WantedPaperOut",
+        "type": "object"
+      },
+      "WarningMessageOut": {
+        "additionalProperties": false,
+        "description": "One of our messages as Meta is asked to approve it.",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "button": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Button"
+          },
+          "footer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footer"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header"
+          },
+          "key": {
+            "enum": [
+              "service_low",
+              "service_fine",
+              "admin_code"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "not_sent",
+              "waiting",
+              "approved",
+              "refused",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "header",
+          "body",
+          "footer",
+          "button",
+          "status"
+        ],
+        "title": "WarningMessageOut",
         "type": "object"
       },
       "WebhookAck": {
@@ -134265,6 +134609,228 @@
           "ops"
         ],
         "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/warnings": {
+      "get": {
+        "operationId": "read_my_warnings_v1_ops_warnings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWarningsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "How you are warned when an outside service is running out",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "org:read"
+      },
+      "put": {
+        "operationId": "set_my_warnings_v1_ops_warnings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWarningsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Switch your own warnings on or off",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
+    "/v1/ops/warnings/number": {
+      "delete": {
+        "operationId": "remove_my_number_v1_ops_warnings_number_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWarningsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Forget your WhatsApp number",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      },
+      "post": {
+        "operationId": "add_my_number_v1_ops_warnings_number_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumberIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWarningsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add or change your WhatsApp number, and send it a code",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
+    "/v1/ops/warnings/number/confirm": {
+      "post": {
+        "operationId": "confirm_my_number_v1_ops_warnings_number_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWarningsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Confirm your WhatsApp number with the code",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
+    "/v1/ops/warnings/templates": {
+      "post": {
+        "operationId": "submit_warning_templates_v1_ops_warnings_templates_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnWhatsAppOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send our warning messages to Meta for approval",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/warnings/test": {
+      "post": {
+        "operationId": "send_me_a_test_v1_ops_warnings_test_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestSentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send yourself a test by every way you have on",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "admin:tenants"
       }
     },
     "/v1/ops/webhooks": {

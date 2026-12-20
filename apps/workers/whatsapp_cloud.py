@@ -155,6 +155,7 @@ from apps.api.core.logging import get_logger
 from apps.api.integrations.egress_guard import egress_client
 from apps.api.reliability.service_refusals import doubt
 from apps.api.whatsapp.sends import PAYMENT_ERROR_CODE
+from apps.api.whatsapp.webhooks import message_ref
 from apps.workers.whatsapp import SendResult, SendStatus, WhatsAppMessage
 
 # The import above goes ONE way: this module depends on the seam, never the reverse at
@@ -302,17 +303,16 @@ class CloudApiWhatsAppTransport:
                 await http.aclose()
 
         if response.status_code == 200:
-            # `messages[0].id` is the provider's own id for the message. It is NOT stored
-            # (the delivery record in `whatsapp.py` is keyed on our ids and a vendor id
-            # would be a column nothing reads — the half-wired defect CLAUDE.md names),
-            # and it is not logged either: it is an identifier for a message TO a person,
-            # so it is recipient-adjacent. Its presence is checked because a 200 without
-            # it is not a send, whatever the status line says.
-            if not _accepted(response):
+            # `messages[0].id` is the provider's own id for the message. Only its digest
+            # leaves here, and the id is never logged: it holds the recipient's number. Its
+            # presence is checked because a 200 without it is not a send, whatever the
+            # status line says.
+            message_id = _accepted(response)
+            if message_id is None:
                 log.warning("whatsapp_cloud_ok_without_message_id")
                 return SendResult(SendStatus.TRANSPORT_FAILED, reason=MALFORMED_RESPONSE_REASON)
             log.info("whatsapp_cloud_sent", extra={"template": message.template})
-            return SendResult(SendStatus.DELIVERED)
+            return SendResult(SendStatus.DELIVERED, ref=message_ref(message_id))
 
         result = _classify(response.status_code, _error_code(response))
         if _error_code(response) == PAYMENT_ERROR_CODE:
@@ -352,29 +352,28 @@ def _body(message: WhatsAppMessage) -> dict[str, Any]:
         "template": {
             "name": message.template,
             "language": {"code": message.locale},
-            # One `body` component. Our two templates have body variables only — no
-            # header, no buttons — which is also why they are trivial to get approved.
-            # An empty `parameters` list is omitted entirely rather than sent empty: a
-            # template with no variables takes no components at all.
-            "components": (
-                [
-                    {
-                        "type": "body",
-                        "parameters": [
-                            {"type": "text", "text": template_text(value)}
-                            for value in message.variables
-                        ],
-                    }
-                ]
-                if message.variables
-                else []
-            ),
+            "components": _components(message),
         },
     }
 
 
-def _accepted(response: httpx.Response) -> bool:
-    """Did a 200 actually carry a message id?
+def _components(message: WhatsAppMessage) -> list[dict[str, Any]]:
+    """The blanks. A header, a footer and a fixed link hold none, so only the body is sent; an
+    empty `parameters` list is omitted entirely, because a template with no variables takes no
+    components at all. A one-time-code template takes its code a second time in the button
+    (templates/authentication-templates/copy-code-button-authentication-templates, read
+    20 Dec 2026)."""
+    if not message.variables:
+        return []
+    blanks = [{"type": "text", "text": template_text(value)} for value in message.variables]
+    parts: list[dict[str, Any]] = [{"type": "body", "parameters": blanks}]
+    if message.code_button:
+        parts.append({"type": "button", "sub_type": "url", "index": "0", "parameters": blanks})
+    return parts
+
+
+def _accepted(response: httpx.Response) -> str | None:
+    """The message id a 200 carried, or None when it carried none.
 
     A 200 with no `messages[0].id` is not something Meta is documented to return — which
     is exactly why it is checked. Reporting DELIVERED on a body we did not understand is
@@ -391,9 +390,10 @@ def _accepted(response: httpx.Response) -> bool:
     """
     try:
         messages = response.json().get("messages") or []
-        return bool(messages) and bool(messages[0].get("id"))
+        found = messages[0].get("id") if messages else None
     except (ValueError, AttributeError, TypeError):
-        return False
+        return None
+    return str(found) if found else None
 
 
 def _error_code(response: httpx.Response) -> int | None:

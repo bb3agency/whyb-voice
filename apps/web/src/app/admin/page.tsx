@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 
 import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
+import { BalancesHomeCard } from "@/components/admin/balances";
 import { CreditLeft } from "@/components/admin/credit";
 import {
   HAIRLINE_LIST,
@@ -302,6 +303,11 @@ export default function AdminClientsPage() {
       />
 
       <RestrictionNote reason={create.reason} />
+
+      {/* First: a service that runs out stops every client's calls at once (D-1169). */}
+      <PanelBoundary title="Balances">
+        <BalancesHomeCard />
+      </PanelBoundary>
 
       {/* Each in a boundary of its own: one chart that cannot be drawn must not take the list of
           clients down with it. */}

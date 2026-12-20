@@ -572,6 +572,11 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "whatsapp_template_line_notice": AppliesRule(LIVE),
     "whatsapp_template_owner_digest": AppliesRule(LIVE),
     "whatsapp_template_new_number": AppliesRule(LIVE),
+    # `ops/admin_warnings` reads the four through `get_settings()` on every check or send (D-1169).
+    "whatsapp_template_service_low": AppliesRule(LIVE),
+    "whatsapp_template_service_fine": AppliesRule(LIVE),
+    "whatsapp_template_admin_code": AppliesRule(LIVE),
+    "whatsapp_cloud_account_id": AppliesRule(LIVE),
     "whatsapp_template_line_restored": AppliesRule(LIVE),
     "healer_enabled": AppliesRule(LIVE),
     "healer_paused_playbooks": AppliesRule(LIVE),

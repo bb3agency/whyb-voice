@@ -167,6 +167,14 @@ def accept_invitation_link(token: str) -> str:
     return _link(CONSOLE_BASE, CLIENT_ACCEPT_INVITE_PATH, token)
 
 
+#: What is left at every outside service (D-1169).
+ADMIN_BALANCES_PATH = "/admin/balances"
+
+
+def admin_balances_link() -> str:
+    return f"{ADMIN_CONSOLE_BASE}{ADMIN_BALANCES_PATH}"
+
+
 def ops_alerts_link() -> str:
     """Ops > Alerts on the operator console. Carries no token: the page needs a session."""
     return f"{ADMIN_CONSOLE_BASE}{ADMIN_OPS_ALERTS_PATH}"
@@ -188,6 +196,7 @@ def admin_call_lines_link(tenant_id: object) -> str:
 
 __all__ = [
     "ADMIN_AUTH_PREFIX",
+    "ADMIN_BALANCES_PATH",
     "ADMIN_BOOTSTRAP_PATH",
     "ADMIN_CONSOLE_BASE",
     "ADMIN_OPS_ALERTS_PATH",
@@ -202,6 +211,7 @@ __all__ = [
     "TOKEN_PARAM",
     "VIEW_AS_HANDOFF_PATHS",
     "accept_invitation_link",
+    "admin_balances_link",
     "admin_bootstrap_link",
     "admin_call_lines_link",
     "admin_call_lines_path",

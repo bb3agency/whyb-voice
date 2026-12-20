@@ -518,6 +518,15 @@ async def revoke_operator(
             subject_id=operator_id,
             now=at,
         )
+        # Their WhatsApp number was kept only to warn them (D-1169).
+        await session.execute(
+            text(
+                "UPDATE admin_warning_channels SET whatsapp_on = false, whatsapp_e164 = NULL, "
+                "whatsapp_verified_at = NULL, code_hash = NULL, code_expires_at = NULL, "
+                "updated_at = now() WHERE admin_user_id = :id"
+            ),
+            {"id": operator_id},
+        )
         await write_audit(
             session,
             action="admin.operator_revoked",
