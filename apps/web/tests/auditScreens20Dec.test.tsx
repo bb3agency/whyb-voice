@@ -8,6 +8,8 @@ import { AnswersBeforeStart } from "@/app/c/[slug]/campaigns/AnswersBeforeStart"
 import { JobNotes } from "@/app/c/[slug]/campaigns/CampaignNotes";
 import { AddToProfile } from "@/app/c/[slug]/knowledge/ProfileKnowledge";
 import { BusinessProfileScreen } from "@/app/c/[slug]/settings/business/BusinessProfileScreen";
+import { TeamList } from "@/app/c/[slug]/settings/alerts/TeamList";
+import { LeadDetailsScreen } from "@/app/c/[slug]/settings/lead-details/LeadDetailsScreen";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
 import type { ActionTool, ActionsSettings } from "@/lib/api/actions";
 import { useClientSession } from "@/lib/api/session";
@@ -165,6 +167,7 @@ describe("a background read that fails keeps what is being typed", () => {
     const table: Record<string, unknown> = { "/v1/me": OWNER, "/v1/business-profile": PROFILE };
     const client = oneClient();
     const { unmount } = await renderClientPage(<AddToProfile kind="question" allowed />, table as Routes, "acme", client);
+    fireEvent.click(await screen.findByRole("button", { name: "Rename stages" }));
     const box = (await screen.findAllByRole("textbox"))[0]!;
     fireEvent.change(box, { target: { value: "Do you deliver?" } });
     await failLater(client, table, "/v1/business-profile");
@@ -179,6 +182,57 @@ describe("a background read that fails keeps what is being typed", () => {
     await failLater(other, table, "/v1/business-profile");
     expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("heading")[0]!.textContent).toBe(heading);
+  });
+});
+
+describe("settings that keep their forms through a failed read", () => {
+  it("keeps an address being added to the team's alerts", async () => {
+    const PATH = "/v1/team-alerts/contacts";
+    const table: Record<string, unknown> = {
+      "/v1/me": OWNER,
+      [PATH]: { contacts: [], max_contacts: 10, whatsapp_accounts: [] },
+    };
+    const client = oneClient();
+    await renderClientPage(
+      <ul>
+        <TeamList canWrite reason={null} />
+      </ul>,
+      table as Routes,
+      "acme",
+      client,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Add/ }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "desk@example.in" } });
+    await failLater(client, table, PATH);
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("desk@example.in");
+  });
+
+  it("keeps a stage name being typed on Lead details", async () => {
+    const table: Record<string, unknown> = {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": { max_outcomes: 8, agents: [] },
+      "/v1/lead-fields": {
+        business_type: "custom",
+        business_type_label: "Something else",
+        core_fields: [],
+        core_default_labels: {},
+        need_key: "need",
+        standard_fields: [],
+        has_standard_set: false,
+        starting_fields: [],
+        draft: null,
+        can_draft: false,
+        jobs: [],
+      },
+    };
+    const client = oneClient();
+    await renderClientPage(<LeadDetailsScreen />, table as Routes, "acme", client);
+    await screen.findByRole("heading", { name: "Always captured" });
+    const box = (await screen.findAllByRole("textbox"))[0]!;
+    fireEvent.change(box, { target: { value: "Came to the shop" } });
+    table["/v1/lead-stages"] = DOWN;
+    await failLater(client, table, "/v1/lead-fields");
+    expect(screen.getByDisplayValue("Came to the shop")).toBeTruthy();
   });
 });
 
