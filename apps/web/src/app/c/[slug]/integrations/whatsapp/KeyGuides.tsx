@@ -15,9 +15,9 @@
  *   `whatsapp_business_messaging` (developers.facebook.com/documentation/business-messaging/
  *   whatsapp/access-tokens.md, as quoted in docs/evidence/whatsapp-onboarding-2026-10.md).
  *
- * The "illustration" of each step is the menu path drawn as the clicks a person makes, never
- * a picture of the provider's screen: their screens change, and a fake screenshot would be a
- * claim about someone else's product.
+ * The "illustration" of each step is the menu path drawn as the clicks a person makes. Only
+ * Meta's own sign-up window is drawn screen by screen (`MetaGuide`), because it is where most
+ * owners go and it opens from here; these providers' screens we have not seen.
  */
 
 import { ChevronRight } from "lucide-react";

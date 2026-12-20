@@ -37,15 +37,14 @@ live only in our console.
 | Facebook Login for Business > Settings | Client OAuth, Web OAuth, Enforce HTTPS, Strict mode, Embedded browser OAuth and Login with the JavaScript SDK on. Redirect URIs and JS SDK allowed domains: `https://app.whybvoice.com/`, `https://app.calevate.tech/` (drop the second once the old address is retired) |
 | Tech Provider | Onboarding started as Independent Tech Provider (step 1 of this runbook) |
 | Embedded Signup configuration | ID `3363034750548253`, from Meta's "WhatsApp Embedded Signup Configuration With 60 Expiration Token" template, the one Meta's v4 implementation page names. The exchanged token's lifetime is UNKNOWN from Meta's docs: Facebook Login for Business says business integration system user tokens "Defaults to never expire", and no page explains the template's "60" (both read 18 Dec 2026). The code does not guess: at every connect it asks Meta (`debug_token`) and stores the expiry Meta states; the owner is asked to reconnect `whatsapp_reconnect_warning_days` before it, and any refusal of the token (error 190, HTTP 401, our app removed) asks for a Reconnect at once. Gate W-4 records what Meta stated for the first connection |
-| Business verification (gate W-1) | Submitted 18 Dec 2026 as a registered sole proprietorship, India: UDYAM-AP-04-0159986, WHYB VOICE (trade name WHYB Voice), the address, phone and email exactly as on the Udyam certificate, https://whybvoice.com, Udyam certificate uploaded. Meta: "about two working days". Status: In review |
-| WHYB Voice's own WhatsApp number (gate H-1) | +91 8331003628, chosen by the founder 18 Dec 2026, being added under Production setup |
+| Business verification (gate W-1) | Submitted 18 Dec 2026 as a registered sole proprietorship, India: UDYAM-AP-04-0159986, WHYB VOICE (trade name WHYB Voice), the address, phone and email exactly as on the Udyam certificate, https://whybvoice.com, Udyam certificate uploaded. **Verified**, seen 20 Dec 2026; the WhatsApp account is Approved too |
+| WHYB Voice's own WhatsApp number (gate H-1) | +91 7901506751, phone number ID `1506989345833166`, WhatsApp account `2769232016923494`, added 19 Dec 2026, Pending (seen 20 Dec 2026). +91 8331003628 could not be used: it is held by a portfolio nobody can open |
+| Developer account | Open since 20 Dec 2026, and the sign-up window opens. Earlier that day every developers.facebook.com app page said "Account confirmation needed" and the window answered "Facebook Login is currently unavailable for this app". If either returns, only the founder can press Confirm Account, and no client can connect until then. The app is still Unpublished, so a client's own login is not proven to work |
 
 Still to do:
 
 1. Founder: drag `whyb-logo/whyb-app-icon-square.png` (1024 x 1024) into App settings > Basic > App icon.
-2. Founder: press Continue on Use cases > Customize > Production setup (it accepts Meta's WhatsApp terms), then add
-   +91 8331003628 with display name WHYB Voice and type the code Meta sends. The number must not
-   be registered on WhatsApp or WhatsApp Business, or that account must be deleted first.
+2. Founder: register the number.
 3. Founder: in the admin console, the values of step 7 below (app ID and configuration ID above;
    app secret and verify token typed by the founder).
 4. Then: webhook (step 6), templates (OPERATIONS H-1, F-8; `docs/rebrand/MANUAL-TASKS.md` B9),
@@ -279,7 +278,7 @@ Record the date in OPERATIONS §2 W-4.
 
 | What you see | What it means | What to do |
 |---|---|---|
-| `whatsapp_account_restricted` | Meta removed our app, restricted the account, or rejected the client's business verification. | The client fixes it in Meta Business Suite; if our app was removed, they reconnect. |
+| `whatsapp_account_restricted` | Meta removed our app, restricted or banned the account, warned about a violation, or rejected the client's business verification. | The client fixes it in Meta Business Suite; if our app was removed, they reconnect. A warning stops nothing. A restriction ends by itself within the hour after Meta's own end, or once Meta shows the number clear. |
 | `whatsapp_message_not_delivered` | Meta reported a message from the client's number failed, with Meta's error code. | Look the code up in Meta's error-code list. If the client never added a payment method (step 8.4), that is the first thing to check: Meta requires one before a client is "fully onboarded". |
 | `whatsapp_template_not_usable` | Meta rejected or paused a template. | Reword and resubmit from the client's WhatsApp screen. |
 | `whatsapp_onboarding_limit_near` | 80% of this week's new connections used. | Finish step 5, then raise the limit. |

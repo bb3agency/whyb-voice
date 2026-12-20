@@ -573,7 +573,7 @@ async def test_google_connected_again_writes_to_the_sheets_it_wrote_to(
             )
 
     def _google(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"refresh_token": "again", "scope": "drive.file"})
+        return httpx.Response(200, json={"refresh_token": "again", "scope": oauth.GOOGLE_SHEETS_SCOPES[0]})
 
     monkeypatch.setattr(
         action_routes,

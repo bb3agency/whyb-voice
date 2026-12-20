@@ -580,7 +580,7 @@ _UNANSWERED_REASON: Final = "WhatsApp did not answer. Check the chat before send
 
 
 _PAYMENT_REASON: Final = (
-    "Meta could not take payment for this message. Open Integrations to fix the card in Meta."
+    "Meta could not take payment for this message. Open Integrations to fix payment in Meta."
 )
 
 #: The longest message id we keep. Meta's ids are `wamid.` plus base64, well under this.

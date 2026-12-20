@@ -87,6 +87,7 @@ NOTHING_SENT: Final = frozenset(
         "trial_payment_links",
         "no_credential",
         "credential_unusable",
+        "auth_failed",
         "misconfigured",
         "link_not_created",
     }

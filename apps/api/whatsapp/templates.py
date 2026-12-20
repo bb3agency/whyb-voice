@@ -37,10 +37,11 @@ from apps.api.agents.languages import client_language_tags
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
-from apps.api.reliability.service import enqueue_outbox
+from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 from apps.api.tenancy.business_copy import Capabilities, capabilities_for
 from apps.api.whatsapp import graph, token_health
 from apps.api.whatsapp.models import TEMPLATE_CATEGORIES
+from apps.api.whatsapp.webhooks import UNPAUSED
 
 log = get_logger(__name__)
 
@@ -160,6 +161,7 @@ STANDARD: Final[tuple[StandardTemplate, ...]] = (
 META_STATUS: Final[dict[str, str]] = {
     "APPROVED": "approved",
     "REINSTATED": "approved",
+    UNPAUSED: "approved",
     "UNARCHIVED": "approved",
     "FLAGGED": "approved",
     "PENDING": "pending",
@@ -689,6 +691,42 @@ class StatusUpdate:
     at: datetime | None = None
 
 
+async def watch_pause(
+    session: AsyncSession, *, tenant_id: UUID, account_id: UUID, update: StatusUpdate
+) -> None:
+    """Queue the check that asks Meta whether a pause is over ("A template will unpause on its own",
+    templates/template-pausing, read 20 Dec 2026), so a lost report cannot leave it paused here."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT id, decided_at FROM whatsapp_templates WHERE account_id = :aid "
+                "AND status = 'paused' AND meta_template_id IS NOT NULL "
+                "AND (meta_template_id = :mid OR (name = :name AND language = :lang))"
+            ),
+            {
+                "aid": account_id,
+                "mid": update.meta_template_id,
+                "name": update.name,
+                "lang": update.language,
+            },
+        )
+    ).first()
+    if row is None or row[1] is None:
+        return
+    paused_at = row[1].isoformat()
+    await enqueue_outbox_once(
+        session,
+        job=TEMPLATE_CHECK_JOB,
+        payload={
+            "tenant_id": str(tenant_id),
+            "template_id": str(row[0]),
+            "check": 0,
+            "paused_at": paused_at,
+        },
+        dedupe_key=f"whatsapp-template-pause:{row[0]}:{paused_at}",
+    )
+
+
 async def apply_status_update(
     session: AsyncSession, *, account_id: UUID, update: StatusUpdate
 ) -> str | None:
@@ -772,4 +810,5 @@ __all__ = [
     "standard_for",
     "standard_missing",
     "submit",
+    "watch_pause",
 ]

@@ -2936,7 +2936,7 @@ _NOT_SENT_WORDS: Final[dict[bool, dict[str, str]]] = {
         "whatsapp_template_removed": "The message was removed at Meta.",
         "too_late": "A day had passed since the call.",
         "switched_off": "You switched this message off.",
-        "whatsapp_payment_problem": "Meta could not charge your card.",
+        "whatsapp_payment_problem": "Meta could not take payment.",
         "whatsapp_key_refused": "Your WhatsApp provider refused your key.",
         "whatsapp_unanswered": "WhatsApp did not answer. Check the chat before writing again.",
         "whatsapp_not_delivered": "WhatsApp could not deliver it to this person.",

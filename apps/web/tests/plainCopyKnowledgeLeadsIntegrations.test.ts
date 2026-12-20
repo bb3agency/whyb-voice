@@ -43,6 +43,21 @@ const ALLOWED: { file: string; startsWith: string; why: string }[] = [
     startsWith: "Generate a token with business management",
     why: "names the three exact permissions Meta lists",
   },
+  {
+    file: "integrations/whatsapp/MetaGuide.tsx",
+    startsWith: "This onboarding process will walk you",
+    why: "Meta's own sentence, in a drawing of Meta's window",
+  },
+  {
+    file: "integrations/whatsapp/MetaGuide.tsx",
+    startsWith: "By continuing, you agree to the WhatsApp",
+    why: "the Meta terms that button accepts, as Meta names them",
+  },
+  {
+    file: "integrations/whatsapp/MetaGuide.tsx",
+    startsWith: "By creating a new WhatsApp account",
+    why: "the Meta terms that button accepts, as Meta names them",
+  },
 ];
 
 describe("default copy on the knowledge, lead-sources and integrations screens", () => {

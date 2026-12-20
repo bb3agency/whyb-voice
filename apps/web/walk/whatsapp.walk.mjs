@@ -345,6 +345,21 @@ const PARTS = {
     await one.shot("1-before-connecting");
     await one.shot("9-accounts-before", one.accounts);
     await one.press("Continue");
+    const guide = one.page.getByRole("region", { name: "What Meta asks you" });
+    for (let page = 1; ; page += 1) {
+      await one.shot(`1-guide-${page}`, page === 1 ? undefined : guide);
+      // A drawing is cut off at its own edge, so one that has grown too tall loses its button.
+      const [held, needs] = await guide.locator("figure > [aria-hidden]").evaluate((el) => [el.clientHeight, el.scrollHeight]);
+      must(needs <= held, `page ${page} of the guide is ${needs - held}px taller than its frame`);
+      const next = guide.getByRole("button", { name: "Next step" });
+      if (await next.isDisabled()) {
+        must(page === 8, `the guide ended at page ${page}`);
+        break;
+      }
+      await next.click();
+    }
+    must((await one.page.getByLabel("Business name").count()) === 0, "the details came back");
+    ok("the guide shows each of Meta's screens");
     one.will(FIRST, "CANCEL");
     await one.press("Connect WhatsApp");
     await one.sees("Nothing was connected.");
@@ -486,7 +501,7 @@ const PARTS = {
 
     await control("fail", { send: [[400, 131042]] });
     await missed(world[0], uma);
-    await one.says("Meta could not charge your card.");
+    await one.says("Meta could not take payment.");
     must((await one.panel.getByRole("link", { name: "Fix payment in Meta" }).count()) === 1, "not one way to pay");
     await one.sees("Payment problem");
     await one.shot("8-callers-payment", one.panel);
@@ -596,6 +611,16 @@ const PARTS = {
     await status(FIRST, "delivered", 35);
     await one.gone("Meta says this number can't send yet");
     ok("blocked: nothing is sent or charged; a message delivered since clears it by itself");
+    const ends = Math.floor(Date.now() / 1000) + 3 * 86_400;
+    await event(FIRST, "account_update", {
+      event: "ACCOUNT_RESTRICTION",
+      restriction_info: [{ restriction_type: "RESTRICTED_BIZ_INITIATED_MESSAGING", expiration: ends }],
+    }, { at: 36 });
+    await one.sees("Meta has stopped your number starting chats for now.");
+    await one.says("Your WhatsApp number can't send yet.");
+    await one.press("Check now");
+    await one.gone("Meta has stopped your number starting chats for now.");
+    ok("a restriction stops the number, and it sends again once Meta shows it clear");
   },
 
   async payment({ one }) {
@@ -614,7 +639,11 @@ const PARTS = {
     await one.shot("4-problem-payment");
     await status(FIRST, "delivered", 70, BILLED);
     await one.gone("Payment problem");
-    ok("working again after the next billed message");
+    await status(FIRST, "failed", 80, UNPAID);
+    await one.sees("Payment problem");
+    await status(FIRST, "sent", 90, BILLED);
+    await one.gone("Payment problem");
+    ok("working again after the next billed message, whichever report carries the price");
   },
 
   async profile({ one }) {

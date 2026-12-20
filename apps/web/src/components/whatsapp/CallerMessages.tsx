@@ -63,7 +63,7 @@ const ACCOUNT_TROUBLE: Partial<Record<CallerMessageState, Trouble>> = {
   not_connected: { tone: "neutral", words: "Connect your WhatsApp to switch these on.", action: "connect", button: "Connect WhatsApp" },
   reconnect: { tone: "stop", words: "Your WhatsApp has to be connected again.", action: "reconnect", button: "Reconnect WhatsApp" },
   account_problem: { tone: "warn", words: "Your WhatsApp number can't send yet.", action: "section", button: "See what's wrong" },
-  payment: { tone: "stop", words: "Meta could not charge your card.", action: "meta", button: "Fix payment in Meta" },
+  payment: { tone: "stop", words: "Meta could not take payment.", action: "meta", button: "Fix payment in Meta" },
 };
 
 const MESSAGE_TROUBLE: Partial<Record<CallerMessageState, Trouble>> = {
@@ -74,6 +74,7 @@ const MESSAGE_TROUBLE: Partial<Record<CallerMessageState, Trouble>> = {
     button: "",
   },
   unsent: { tone: "warn", words: "This message did not reach Meta.", action: "again", button: "Send it again" },
+  paused: { tone: "warn", words: "Meta paused this message for a few hours. It starts by itself.", action: null, button: "" },
   refused: { tone: "stop", words: "Meta did not approve this message.", action: "meta", button: "Fix it in Meta" },
   removed: { tone: "warn", words: "This message was removed at Meta.", action: "again", button: "Send it again" },
 };
@@ -81,6 +82,7 @@ const MESSAGE_TROUBLE: Partial<Record<CallerMessageState, Trouble>> = {
 const ENGLISH_WORDS: Partial<Record<CallerMessageState, string>> = {
   waiting: "English callers get nothing yet. Meta is checking the English message.",
   unsent: "English callers get nothing. The English message did not reach Meta.",
+  paused: "English callers get nothing for a few hours. Meta paused the English message.",
   refused: "English callers get nothing. Meta did not approve the English message.",
   removed: "English callers get nothing. The English message was removed at Meta.",
 };
@@ -124,11 +126,11 @@ export function CallerMessagesPanel({
       panel
       title={title}
       description="Sent from your own WhatsApp number."
-      info="Only people who agreed to messages get one, and never a number on your do-not-call list. Meta charges your card for each."
+      info="Only people who agreed to messages get one, and never a number on your do-not-call list. Meta charges you for each."
     >
       {messages.isLoading ? (
         <Skeleton rows={only ? 1 : 2} label="Loading the messages" />
-      ) : messages.error || !messages.data ? (
+      ) : !messages.data ? (
         <ProblemNotice
           what="These messages did not load."
           error={messages.error ?? new Error("These messages did not load.")}
@@ -136,6 +138,14 @@ export function CallerMessagesPanel({
         />
       ) : (
         <div className="space-y-4">
+          {/* Above the switches, never instead of them: a set-up being typed is inside one. */}
+          {messages.error && (
+            <ProblemNotice
+              what="These messages did not load again."
+              error={messages.error}
+              onRetry={() => void messages.refetch()}
+            />
+          )}
           {account && <AccountTrouble session={session} trouble={ACCOUNT_TROUBLE[account]!} />}
           <ul className="divide-y divide-line">
             {shown.map((message) => (
@@ -278,7 +288,7 @@ function MessageSwitch({
             </button>
           </div>
         )}
-        {stuck && message.state !== "waiting" && (
+        {stuck && message.state !== "waiting" && message.state !== "paused" && (
           <p className="text-meta font-medium text-ink">On, but nothing is sent until this is fixed.</p>
         )}
         {message.sends && (

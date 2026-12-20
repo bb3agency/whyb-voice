@@ -147,9 +147,14 @@ export function Templates({
           )}
         </div>
       )}
+      {templates.error && templates.data && (
+        <div className="mb-3">
+          <ProblemNotice error={templates.error} onRetry={() => void templates.refetch()} />
+        </div>
+      )}
       {templates.isPending ? (
         <Skeleton rows={4} />
-      ) : templates.error || !templates.data ? (
+      ) : !templates.data ? (
         <ProblemNotice
           error={templates.error ?? new Error("We could not load your message templates.")}
           onRetry={() => void templates.refetch()}

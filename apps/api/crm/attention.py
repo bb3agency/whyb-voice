@@ -28,7 +28,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, NamedTuple
+from typing import Any, Final, NamedTuple
 from uuid import UUID
 
 from sqlalchemy import text
@@ -1240,7 +1240,7 @@ async def save_number_message(session: AsyncSession) -> AttentionSource:
         kind = "save_number_charged"
         title = "Meta charges you for “Save our number”"
         detail = (
-            "This WhatsApp to callers now goes from your own number, so Meta charges your card "
+            "This WhatsApp to callers now goes from your own number, so Meta charges you "
             "for each one. You can switch it off."
         )
         href = "/integrations#caller-messages"
@@ -1270,6 +1270,55 @@ async def save_number_message(session: AsyncSession) -> AttentionSource:
         href=href,
     )
     return AttentionSource(kind=kind, items=[item], total=1)
+
+
+#: What stops a client's WhatsApp (`whatsapp/stopped_notice.Because`): the title, one line, and the
+#: part of the Integrations screen that mends it. "{message}" is the message's name there.
+_WHATSAPP_STOPPED: Final[dict[str, tuple[str, str, str]]] = {
+    "reconnect": ("WhatsApp is not sending", "Connect it again to start it.", "whatsapp"),
+    "expiring": ("WhatsApp stops on {ends}", "Connect it again before then.", "whatsapp"),
+    "payment": ("Meta could not take payment", "WhatsApp waits until you fix it.", "whatsapp"),
+    "setup": ("WhatsApp is not sending", "One set-up step did not finish.", "whatsapp"),
+    "stopped": ("WhatsApp is not sending", "Meta has stopped your number for now.", "whatsapp"),
+    "refused": ("“{message}” is not going out", "Meta did not approve it.", "caller-messages"),
+    "removed": ("“{message}” is not going out", "It was removed at Meta.", "caller-messages"),
+    "unsent": ("“{message}” is not going out", "Meta did not get it.", "caller-messages"),
+}
+#: The two messages' names on that screen (`components/whatsapp/CallerMessages`).
+_CALLER_MESSAGE_NAMES: Final[dict[str, str]] = {
+    "missed_call": "Missed your call",
+    "save_number": "Save our number",
+}
+
+
+async def whatsapp_stopped(session: AsyncSession) -> AttentionSource:
+    """The client's WhatsApp, or a message switched on in it, that has stopped sending."""
+    # Imported here: `whatsapp` reads this package.
+    from apps.api.whatsapp import stopped_notice
+
+    found = await stopped_notice.read(session)
+    if any(one.because == "reconnect" for one in found):
+        # A refused key an action met is already listed under its account, naming the agents.
+        told = {one.id for one in await _stopped_accounts(session)}
+        found = [one for one in found if str(one.credential_id) not in told]
+    items = []
+    for one in found:
+        title, detail, part = _WHATSAPP_STOPPED[one.because]
+        items.append(
+            AttentionItem(
+                kind="whatsapp_stopped",
+                id=f"whatsapp-{one.because}-{one.message or 'account'}",
+                title=title.format(
+                    message=_CALLER_MESSAGE_NAMES.get(one.message or "", ""),
+                    ends=f"{one.ends.astimezone(IST):%d %b}" if one.ends else "",
+                ),
+                detail=detail,
+                rule=f"whatsapp_{one.because}",
+                occurred_at=one.since,
+                href=f"/integrations#{part}",
+            )
+        )
+    return AttentionSource(kind="whatsapp_stopped", items=items, total=len(items))
 
 
 async def attention_queue(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
@@ -1339,6 +1388,7 @@ async def attention_queue(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) 
         await caller_memory_paused(session),
         await rights_requests_due(session, limit=limit),
         await save_number_message(session),
+        await whatsapp_stopped(session),
     ]
     items = sorted(
         (item for source in sources for item in source.items),
@@ -1392,4 +1442,5 @@ __all__ = [
     "rights_requests_due",
     "save_number_message",
     "stalled_campaigns",
+    "whatsapp_stopped",
 ]

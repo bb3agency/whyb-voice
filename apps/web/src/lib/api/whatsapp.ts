@@ -131,7 +131,7 @@ export function rejectionReason(code: string | null): string {
  */
 export const SEND_ERRORS: Record<string, string> = {
   "131026": "The person is not on WhatsApp, or their app is too old.",
-  "131042": "Meta could not charge your card. Check it in WhatsApp Manager.",
+  "131042": "Meta could not take payment. Check it in WhatsApp Manager.",
   "131047": "More than 24 hours since they wrote. Only a template can go.",
   "131048": "Meta is limiting your number after blocks or spam reports.",
   "131049": "Meta held back a marketing message to that person.",

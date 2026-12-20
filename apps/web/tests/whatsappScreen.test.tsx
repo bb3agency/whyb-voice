@@ -255,7 +255,7 @@ describe("a connected number", () => {
   it("calls payment working only from a message Meta billed, and a refusal a problem with one button", async () => {
     const first = await screenWith({});
     expect(await screen.findByText("Not confirmed")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Add card in Meta" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Add payment in Meta" })).toBeTruthy();
     first.unmount();
     const second = await screenWith({ payment: "working", last_charged_at: "2026-12-18T06:00:00Z" });
     expect(await screen.findByText("Working")).toBeTruthy();
@@ -319,6 +319,16 @@ describe("a connected number", () => {
     expect(within(drawer).getByText("Number ending 7890")).toBeTruthy();
     expect(within(drawer).getByText(/Payment link. To a lead./)).toBeTruthy();
     expect(within(drawer).getByText("Not delivered")).toBeTruthy();
+  });
+
+  it("keeps an operator's view on the way from a sent message to its lead", async () => {
+    window.history.replaceState(null, "", "/c/acme/integrations?view=admin");
+    await screenWith({});
+    fireEvent.click(await screen.findByRole("button", { name: "See history" }));
+    const drawer = await screen.findByRole("dialog", { name: "Messages we sent" });
+    const lead = await within(drawer).findByRole("link", { name: "Ravi" });
+    expect(new URL(lead.getAttribute("href") ?? "", "https://app.whybvoice.com").searchParams.get("view")).toBe("admin");
+    window.history.replaceState(null, "", "/c/acme/integrations");
   });
 
   it("sets a new PIN after asking, and shows it once", async () => {

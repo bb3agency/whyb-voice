@@ -1739,6 +1739,8 @@ AttentionKind = Literal[
     # one that now goes on the owner's card until they say they have read it.
     "save_number_stopped",
     "save_number_charged",
+    # The client's WhatsApp, or a message switched on in it, has stopped sending (a LIVE state).
+    "whatsapp_stopped",
 ]
 
 

@@ -24,6 +24,7 @@ import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
 import { notSentWords } from "@/lib/api/callerMessages";
 import { PURPOSE_LABELS, useNewWhatsAppPin, useWhatsAppHistory, type WhatsAppAccount, type WhatsAppSent } from "@/lib/api/whatsapp";
+import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
 const CAN = [
@@ -35,7 +36,7 @@ const CAN = [
 const CANNOT = [
   "See your Facebook password or posts.",
   "Own your number or your WhatsApp account.",
-  "See or use your card.",
+  "See or use your UPI or card.",
 ];
 
 function Lines({ heading, lines, mark }: { heading: string; lines: readonly string[]; mark: ReactNode }) {
@@ -101,7 +102,7 @@ function ControlRow({
 type PaymentWords = { pill: string; tone: NoticeTone; line: string; button: string };
 
 /**
- * The payment row's words, and the ONE place they live. The client's own card in Meta pays for
+ * The payment row's words, and the ONE place they live. The client's own UPI or card in Meta pays for
  * messages (founder, 19 Dec 2026); WHYB credits pay for calls. Meta has no way to ask whether a
  * card is on file, so "working" comes only from a message Meta billed and "problem" only from one
  * it refused over payment (`apps/api/whatsapp/sends.py`).
@@ -135,8 +136,8 @@ export function paymentWords(account: WhatsAppAccount): PaymentWords {
   return {
     pill: "Not confirmed",
     tone: "neutral",
-    line: "Add your card in Meta once. It pays for WhatsApp messages.",
-    button: "Add card in Meta",
+    line: "Add UPI or a card in Meta. It pays for messages.",
+    button: "Add payment in Meta",
   };
 }
 
@@ -154,9 +155,9 @@ function PaymentRow({ account, url }: { account: WhatsAppAccount; url: string })
     >
       <p>{words.line}</p>
       <Why inline label="How does this work?">
-        Meta charges your card for WhatsApp messages, at its own prices. We add nothing. Your WHYB
-        credits pay for calls. Meta does not tell us if a card is added, so this changes when Meta
-        bills or refuses a message. In WhatsApp Manager, press Add payment method.
+        Meta charges you for WhatsApp messages, at its own prices. We add nothing. Your WHYB
+        credits pay for calls. Meta does not tell us if payment is added, so this changes when Meta
+        bills or refuses a message. In WhatsApp Manager, open Payment settings, then Add funds.
       </Why>
     </ControlRow>
   );
@@ -301,6 +302,7 @@ function History({
   account: WhatsAppAccount;
   onOpenLead: () => void;
 }) {
+  const { href } = useClientRealm();
   const history = useWhatsAppHistory(session, account.id, true);
   if (history.isPending) return <Skeleton rows={6} />;
   if (history.isError) return <ProblemNotice error={history.error} onRetry={() => void history.refetch()} />;
@@ -323,7 +325,7 @@ function History({
                 <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">
                   {row.lead_id ? (
                     <Link
-                      href={`/c/${session.orgSlug}/leads/${row.lead_id}`}
+                      href={href(`/c/${session.orgSlug}/leads/${row.lead_id}`)}
                       onClick={onOpenLead}
                       className="underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     >

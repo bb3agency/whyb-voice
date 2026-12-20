@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import WhatsAppAdminPage from "@/app/admin/ops/whatsapp/page";
@@ -143,10 +144,85 @@ describe("Integrations > WhatsApp", () => {
     expect(await screen.findByText("I'm new to WhatsApp Business")).toBeTruthy();
     expect(screen.queryByText("I use the WhatsApp Business app and want to keep it")).toBeNull();
     await pastTheDetails();
-    expect(screen.getByText(/A card for Meta, charged per message. We add nothing./)).toBeTruthy();
+    expect(screen.getByText(/UPI or a card, to pay Meta per message. We add nothing./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "See Meta’s prices" }).getAttribute("href")).toContain(
       "developers.facebook.com",
     );
+  });
+
+  it("keeps the typed details when the owner looks at the other ways to connect", async () => {
+    await renderClientPage(<IntegrationsPage />, routes({ "/v1/whatsapp": WHATSAPP_READY }));
+    fireEvent.click(await screen.findByText("I'm new to WhatsApp Business"));
+    fireEvent.change(await screen.findByLabelText("Business name"), { target: { value: "Lakshmi Rice" } });
+    fireEvent.click(screen.getByRole("button", { name: "← Other ways to connect" }));
+    fireEvent.click(await screen.findByText("I'm new to WhatsApp Business"));
+    expect(((await screen.findByLabelText("Business name")) as HTMLInputElement).value).toBe("Lakshmi Rice");
+  });
+
+  it("keeps the typed details on the screen when a later read fails, and says the read failed", async () => {
+    let failing = false;
+    const down = problem(503, { title: "Service unavailable", detail: "We could not check your WhatsApp." });
+    const form = WHATSAPP_DETAIL_ROUTES["/v1/whatsapp/profile-form"];
+    const { calls } = await renderClientPage(
+      <IntegrationsPage />,
+      routes({
+        "/v1/whatsapp": () => (failing ? down : WHATSAPP_READY),
+        "/v1/whatsapp/profile-form": () => (failing ? down : form),
+      }),
+    );
+    fireEvent.click(await screen.findByText("I'm new to WhatsApp Business"));
+    const name = (await screen.findByLabelText("Business name")) as HTMLInputElement;
+    fireEvent.change(name, { target: { value: "Lakshmi Rice" } });
+    failing = true;
+    const before = calls.length;
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+    expect(await screen.findByText("We could not check your WhatsApp.")).toBeTruthy();
+    expect((screen.getByLabelText("Business name") as HTMLInputElement).value).toBe("Lakshmi Rice");
+    focusManager.setFocused(undefined);
+  });
+
+  it("shows what Meta's window asks, page by page, with what the owner typed already in it", async () => {
+    await renderClientPage(
+      <IntegrationsPage />,
+      routes({ "/v1/whatsapp": WHATSAPP_READY, "POST /v1/whatsapp/signup": SIGNUP }),
+    );
+    await pastTheDetails();
+    const guide = screen.getByRole("region", { name: "What Meta asks you" });
+    const next = within(guide).getByRole("button", { name: "Next step" });
+    const back = within(guide).getByRole("button", { name: "Back" });
+    expect(back.hasAttribute("disabled")).toBe(true);
+    const seen: string[] = [];
+    for (;;) {
+      const title = within(guide).getByRole("heading", { level: 4 });
+      if (seen.length > 0) expect(document.activeElement).toBe(title);
+      seen.push(title.textContent ?? "");
+      // A picture, never a form: nothing in it can be pressed, typed in or read as Meta's own.
+      const drawing = guide.querySelector("figure > [aria-hidden]");
+      expect(drawing?.querySelectorAll("a, button, input, select, [tabindex]")).toHaveLength(0);
+      expect(guide.querySelector("figcaption")?.textContent).toMatch(/^Example of Meta's .*You fill in the real one\.$/);
+      if (title.textContent === "Check your details") {
+        expect(drawing?.textContent).toContain("Lakshmi Traders");
+        expect(drawing?.textContent).toContain("owner@lakshmi.example");
+      }
+      if (next.hasAttribute("disabled")) break;
+      fireEvent.click(next);
+    }
+    expect(seen).toEqual([
+      "Start",
+      "Add your number",
+      "Type the code",
+      "Choose your business",
+      "Check your details",
+      "Confirm",
+      "Finish",
+      "Then add money in Meta",
+    ]);
+    fireEvent.click(back);
+    expect(within(guide).getByRole("heading", { level: 4 }).textContent).toBe("Finish");
   });
 
   it("connects through Meta and shows the PIN once", async () => {

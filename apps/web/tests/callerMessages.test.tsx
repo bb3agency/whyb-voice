@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { messageName } from "@/app/c/[slug]/integrations/whatsapp/AccountControl";
@@ -48,7 +49,7 @@ describe("Messages to your callers", () => {
   it.each([
     ["reconnect", "Your WhatsApp has to be connected again.", "Reconnect WhatsApp"],
     ["account_problem", "Your WhatsApp number can't send yet.", "See what's wrong"],
-    ["payment", "Meta could not charge your card.", "Fix payment in Meta"],
+    ["payment", "Meta could not take payment.", "Fix payment in Meta"],
   ] as const)("says once what stops the whole account: %s", async (state, words, button) => {
     await shown({ state, enabled: true });
     expect(await screen.findAllByText(words)).toHaveLength(1);
@@ -67,6 +68,7 @@ describe("Messages to your callers", () => {
   it.each([
     ["waiting", "English callers get nothing yet. Meta is checking the English message.", null],
     ["refused", "English callers get nothing. Meta did not approve the English message.", "Fix it in Meta"],
+    ["paused", "English callers get nothing for a few hours. Meta paused the English message.", null],
     ["removed", "English callers get nothing. The English message was removed at Meta.", "Send it again: Save our number"],
   ] as const)("says who gets nothing when only the English is missing: %s", async (english, words, button) => {
     await shown({ state: "ready", enabled: true, languages: ["hi"], english });
@@ -93,6 +95,16 @@ describe("Messages to your callers", () => {
     const missed = await toggle(/Missed your call/);
     await waitFor(() => expect(missed.disabled).toBe(false));
     expect(screen.getAllByText(/Meta is checking this message. Up to 24 hours. It starts by itself./)).toHaveLength(2);
+  });
+
+  it("says a paused message starts by itself, and gives the owner nothing to fix", async () => {
+    await shown({ state: "paused", enabled: true, sends: false });
+    expect(
+      await screen.findAllByText("Meta paused this message for a few hours. It starts by itself."),
+    ).toHaveLength(2);
+    expect(screen.queryByText("On, but nothing is sent until this is fixed.")).toBeNull();
+    expect(screen.queryByText("Meta did not approve this message.")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Fix it in Meta" })).toBeNull();
   });
 
   it("gives a refused message a way to fix it", async () => {
@@ -151,10 +163,36 @@ describe("Messages to your callers", () => {
     expect((await toggle(/Missed your call/)).disabled).toBe(false);
   });
 
+  it("keeps what was typed for a provider when a later read fails", async () => {
+    let failing = false;
+    await shown(
+      {},
+      {
+        [CALLER_MESSAGES_PATH]: () =>
+          failing
+            ? problem(503, { title: "Service unavailable", detail: "Try again in a minute." })
+            : callerMessages({ state: "provider_setup", keys: KEYS }),
+      },
+    );
+    const how = (await screen.findAllByRole("button", { name: "Show me how" }))[0] as HTMLButtonElement;
+    await waitFor(() => expect(how.disabled).toBe(false));
+    fireEvent.click(how);
+    const drawer = await screen.findByRole("dialog", { name: "Missed your call" });
+    fireEvent.change(within(drawer).getByLabelText(/Campaign name/), { target: { value: "missed_x" } });
+    failing = true;
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText(/Try again in a minute/)).toBeTruthy();
+    expect((screen.getByLabelText(/Campaign name/) as HTMLInputElement).value).toBe("missed_x");
+    focusManager.setFocused(undefined);
+  });
+
   it("puts every reason in words, and never a code", () => {
     expect(notSentWords("blocked_calling_hours")).toBe("This number may not be messaged now.");
     expect(notSentWords("whatsapp_http_400")).toBe("WhatsApp did not accept it.");
-    expect(notSentWords("whatsapp_payment_problem")).toBe("Meta could not charge your card.");
+    expect(notSentWords("whatsapp_payment_problem")).toBe("Meta could not take payment.");
     expect(messageName("missed_call")).toBe("Missed your call");
   });
 });

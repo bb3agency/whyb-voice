@@ -7456,7 +7456,8 @@
               "caller_memory_paused",
               "rights_request_due",
               "save_number_stopped",
-              "save_number_charged"
+              "save_number_charged",
+              "whatsapp_stopped"
             ],
             "title": "Kind",
             "type": "string"
@@ -14518,6 +14519,7 @@
                   "waiting",
                   "unsent",
                   "refused",
+                  "paused",
                   "removed",
                   "account_problem",
                   "reconnect",
@@ -14585,6 +14587,7 @@
               "waiting",
               "unsent",
               "refused",
+              "paused",
               "removed",
               "account_problem",
               "reconnect",

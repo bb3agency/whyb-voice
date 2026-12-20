@@ -62,14 +62,17 @@ SUBSCRIBE_TO: Final = (
 )
 
 #: The kinds read from a `messages` change, which carry that message's own time.
-_FROM_MESSAGES: Final = frozenset({"reply", "send_failed", "delivered"})
+_FROM_MESSAGES: Final = frozenset({"reply", "send_failed", "delivered", "charged"})
 #: `pricing.type` of a status whose message Meta bills (webhooks/reference/messages/status.md,
 #: read 19 Dec 2026). The other types are free ones.
 BILLABLE_PRICING: Final = "regular"
 #: Message statuses that prove a message reached the person. `sent` only means Meta took it.
 DELIVERED_STATUSES: Final = frozenset({"delivered", "read"})
+#: `other_info.title` of a template whose pause is over. Meta names no `event` for it
+#: (webhooks/reference/message_template_status_update, read 20 Dec 2026), so the title decides.
+UNPAUSED: Final = "UNPAUSE"
 
-#: Account-level codes (`_account_code`) that mean sending is stopped or at risk.
+#: Account-level codes (`_account_code`) that mean sending is stopped.
 #: `DISABLED_UPDATE` and `ACCOUNT_RESTRICTION` stand for a delivery that named no ban state
 #: or restriction, read the cautious way.
 ACCOUNT_STOPPING: Final = frozenset(
@@ -78,15 +81,24 @@ ACCOUNT_STOPPING: Final = frozenset(
         "PARTNER_APP_UNINSTALLED",
         "DISABLED_UPDATE",
         "DISABLE",
-        "SCHEDULE_FOR_DISABLE",
-        "ACCOUNT_VIOLATION",
         "ACCOUNT_RESTRICTION",
         "RESTRICTED_BIZ_INITIATED_MESSAGING",
-        "RESTRICTED_CUSTOMER_INITIATED_MESSAGING",
         "ACCOUNT_DELETED",
         "ACCOUNT_OFFBOARDED",
         "BUSINESS_VERIFICATION_REJECTED",
         "ACCOUNT_REVIEW_REJECTED",
+    }
+)
+#: Meta blocks our kind of message for some days (policy-enforcement, read 20 Dec 2026: 1, 3, 5, 7
+#: or 30). It says when that ends and sends nothing when it has, so `sends.lift_restriction` does.
+ACCOUNT_RESTRICTED: Final = frozenset({"ACCOUNT_RESTRICTION", "RESTRICTED_BIZ_INITIATED_MESSAGING"})
+#: The owner has to know and messages still go: Meta's first answer to a violation is a warning, a
+#: planned disabling has not happened yet, and we send no replies (same page).
+ACCOUNT_WARNING: Final = frozenset(
+    {
+        "ACCOUNT_VIOLATION",
+        "SCHEDULE_FOR_DISABLE",
+        "RESTRICTED_CUSTOMER_INITIATED_MESSAGING",
     }
 )
 #: The client took our app's access away in Meta Business settings: the token is dead.
@@ -96,9 +108,18 @@ TOKEN_GONE: Final = frozenset({"PARTNER_REMOVED", "PARTNER_APP_UNINSTALLED"})
 ACCOUNT_RESTORED: Final = frozenset({"REINSTATE", "ACCOUNT_RECONNECTED", "ACCOUNT_REVIEW_APPROVED"})
 
 
+def _restriction(value: dict[str, Any]) -> dict[str, Any]:
+    """The restriction that matters here out of the several one event can carry: the one on
+    starting chats, which is every message we send."""
+    found = value.get("restriction_info")
+    parts = [r for r in found if isinstance(r, dict)] if isinstance(found, list) else []
+    ours = (r for r in parts if r.get("restriction_type") in ACCOUNT_RESTRICTED)
+    return next(ours, parts[0] if parts else {})
+
+
 def _account_code(event: str | None, value: dict[str, Any]) -> str | None:
     """The most specific code in an `account_update`: the ban state of a `DISABLED_UPDATE`
-    (`DISABLE`, `SCHEDULE_FOR_DISABLE`, `REINSTATE`) and the first restriction of an
+    (`DISABLE`, `SCHEDULE_FOR_DISABLE`, `REINSTATE`) and the restriction of an
     `ACCOUNT_RESTRICTION` (`RESTRICTED_BIZ_INITIATED_MESSAGING`, …), because the event name
     alone cannot tell a ban from a reinstatement (webhooks/reference/account_update.md, read
     18 Dec 2026)."""
@@ -107,10 +128,7 @@ def _account_code(event: str | None, value: dict[str, Any]) -> str | None:
         state = _s(ban.get("waba_ban_state"), 64) if isinstance(ban, dict) else None
         return state or event
     if event == "ACCOUNT_RESTRICTION":
-        found = value.get("restriction_info")
-        first = found[0] if isinstance(found, list) and found else None
-        kind = _s(first.get("restriction_type"), 64) if isinstance(first, dict) else None
-        return kind or event
+        return _s(_restriction(value).get("restriction_type"), 64) or event
     return event
 
 
@@ -191,20 +209,22 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
         # `rejection_info.reason` is free text about the template's words and is not kept.
         # (webhooks/reference/message_template_status_update.md, read 18 Dec 2026.)
         other = value.get("other_info")
+        title = _s(other.get("title"), 64) if isinstance(other, dict) else None
+        unpaused = title == UNPAUSED
         reason = _s(value.get("reason"), 64)
         if reason is None or reason.upper() == "NONE":
-            reason = _s(other.get("title"), 64) if isinstance(other, dict) else None
+            reason = title
         return [
             WabaEvent(
                 waba_id,
                 "template_status",
                 name,
-                _s(value.get("event"), 32),
+                UNPAUSED if unpaused else _s(value.get("event"), 32),
                 _detail(
                     template_id=_id(value.get("message_template_id")),
                     name=_s(value.get("message_template_name"), 512),
                     language=_s(value.get("message_template_language"), 16),
-                    reason=reason,
+                    reason=None if unpaused else reason,
                 ),
             )
         ]
@@ -264,7 +284,7 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                 "account",
                 name,
                 _account_code(_s(value.get("event"), 64), value),
-                _detail(partner_app_id=app_id),
+                _detail(partner_app_id=app_id, ends=_s(_restriction(value).get("expiration"), 16)),
             )
         ]
     if name == CAPABILITY:
@@ -339,15 +359,18 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
         statuses = value.get("statuses")
         for status in statuses if isinstance(statuses, list) else []:
             word = _s(status.get("status"), 16) if isinstance(status, dict) else None
-            if word in DELIVERED_STATUSES:
+            pricing = status.get("pricing") if isinstance(status, dict) else None
+            counted = isinstance(pricing, dict) and pricing.get("type") == BILLABLE_PRICING
+            # Meta's price comes with `sent` or with one of `delivered` and `read`, and may be left
+            # out of the second (webhooks/reference/messages/status, read 20 Dec 2026), so a
+            # billed `sent` counts as paid for and not as delivered.
+            if word in DELIVERED_STATUSES or (word == "sent" and counted):
                 # Only that a message from the number reached someone, and whether Meta bills
                 # it: no id, no recipient.
-                pricing = status.get("pricing")
-                counted = isinstance(pricing, dict) and pricing.get("type") == BILLABLE_PRICING
                 events.append(
                     WabaEvent(
                         waba_id,
-                        "delivered",
+                        "delivered" if word in DELIVERED_STATUSES else "charged",
                         name,
                         word,
                         _detail(number_id=number_id, counted="yes" if counted else None),
@@ -432,10 +455,13 @@ def event_from_payload(raw: dict[str, Any]) -> WabaEvent:
 
 __all__ = [
     "ACCOUNT_RESTORED",
+    "ACCOUNT_RESTRICTED",
     "ACCOUNT_STOPPING",
+    "ACCOUNT_WARNING",
     "MAX_EVENTS_PER_DELIVERY",
     "NAME_DECISIONS",
     "TOKEN_GONE",
+    "UNPAUSED",
     "WABA_OBJECT",
     "WabaEvent",
     "event_from_payload",
