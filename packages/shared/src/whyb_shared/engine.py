@@ -5190,8 +5190,8 @@ PLACED_CALL_HELLO_RULE: Final = (
 #: began as if nobody had spoken before. What was said, what was settled and what was left is in
 #: `REASON_LINE` (`crm/why_call`), and the script's first step is still the first thing it reads.
 EARLIER_CALL_RULE: Final = (
-    " Why this call tells of an earlier one? Go on from where that stopped; ask nothing it "
-    "settled, skip steps it did."
+    " Why this call tells of an earlier one? Go on from there: ask nothing it settled, skip "
+    "steps it did."
 )
 
 

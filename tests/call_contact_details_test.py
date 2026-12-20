@@ -17,6 +17,7 @@ from apps.api.db.session import tenant_session
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 from whyb_shared.engine import (
+    CALL_REASON_MAX,
     CALL_VARIABLE_VALUE_MAX,
     DETAILS_LINE,
     NAME_LINE,
@@ -68,9 +69,9 @@ def test_the_details_line_keeps_whole_items_within_the_vendors_cut() -> None:
 
 
 def test_the_reason_is_one_line_cut_on_a_word() -> None:
-    note = "They asked to be called back " + "about the subsidy form " * 10
+    note = "They asked to be called back " + "about the subsidy form " * 40
     value = call_reason_value(note)
-    assert len(value) <= CALL_VARIABLE_VALUE_MAX and not value.endswith(" ")
+    assert len(value) <= CALL_REASON_MAX and not value.endswith(" ")
     assert note.startswith(value)
     assert call_reason_value("one\ntwo") == "one two"
     assert call_reason_value(None) == ""

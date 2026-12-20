@@ -101,9 +101,11 @@ def test_its_own_outbound_opening_is_said_when_it_has_one() -> None:
 
 
 def test_agents_of_one_direction_keep_their_first_words() -> None:
-    # An outbound agent's greeting is its opening; an answering agent rings out only on a test.
+    # An outbound agent's greeting is its opening. An answering agent's is said to nobody it rings,
+    # on a test or not (D-1170).
     assert dial_first_words(_row("outbound"), test_call=True, call_is_recorded=True) is None
-    assert dial_first_words(_row("inbound"), test_call=False, call_is_recorded=True) is None
+    rung = dial_first_words(_row("inbound"), test_call=False, call_is_recorded=True)
+    assert rung is not None and THANKS not in rung
     test_line = dial_first_words(_row("inbound"), test_call=True, call_is_recorded=True)
     assert test_line is not None and THANKS not in test_line
 
