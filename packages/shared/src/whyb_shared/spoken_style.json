@@ -935,7 +935,12 @@
         "test_call": "నమస్కారం అండి, నేను {name}, {business} నుంచి, ఇది మీ కొత్త receptionist test call. ఇప్పుడు మాట్లాడొచ్చా?",
         "inbound_introduced": "call చేసినందుకు thanks. చెప్పండి, ఏం కావాలి?",
         "outbound_introduced": "ఇప్పుడు మీరు మాట్లాడగలరా, ఫ్రీయేనా?",
-        "test_call_introduced": "ఇది మీ కొత్త receptionist test call. ఇప్పుడు మాట్లాడొచ్చా?"
+        "test_call_introduced": "ఇది మీ కొత్త receptionist test call. ఇప్పుడు మాట్లాడొచ్చా?",
+        "why_asked": "మీరు తిరిగి కాల్ చేయమన్నారు కదా, అందుకే చేస్తున్నాను.",
+        "why_missed": "మీరు మాకు కాల్ చేశారు, అప్పుడు తీయలేకపోయాము, sorry అండి.",
+        "why_cut_short": "ఇందాక మన కాల్ మధ్యలో కట్ అయిపోయింది, sorry అండి.",
+        "why_follow_up": "ఇంతకుముందు మనం మాట్లాడిన విషయం గురించి కాల్ చేస్తున్నాను.",
+        "why_new_lead": "మీరు మాకు ఎంక్వైరీ పంపారు కదా, దాని గురించి కాల్ చేస్తున్నాను."
       },
       "prompt_swaps": [
         "ధన్యవాదాలు",
