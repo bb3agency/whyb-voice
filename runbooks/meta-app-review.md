@@ -95,7 +95,8 @@ account `1892337672122107`), so no SIM and no payment.
 3. Press **Test**, choose the business's own number, send.
 4. WhatsApp Web in the window beside it: the message arrives and is opened.
 
-The same send is the successful API call Meta requires for this permission.
+The same send is the successful API call Meta requires for this permission. One was sent from Meta's
+Step 1 page to the founder's own number on 20 Dec 2026; the Testing page can take 24 hours to count it.
 
 **Recording 2, `whatsapp_business_management`: a template is made**
 
