@@ -83,9 +83,10 @@ async def record_call_gaps(
         withheld = detection.withheld_topics(await capabilities_for(session, tenant_id))
     gaps = detection.detect_gaps(turns, withheld=withheld, raised=raised, unanswered=unanswered)
     async with tenant_session(tenant_id) as session:
-        await _replace_call_gaps(
+        if not await _replace_call_gaps(
             session, tenant_id=tenant_id, agent_id=agent_id, call_id=call_id, gaps=gaps
-        )
+        ):
+            return 0
         # A question the agent guessed at is not among what is detected here, so a re-drive has
         # just removed it. Freeing its key lets the next step of `workers/speech_heal` file it.
         await session.execute(
@@ -108,6 +109,22 @@ async def record_call_gaps(
     return len(gaps)
 
 
+async def hold_call(session: AsyncSession, call_id: UUID) -> bool:
+    """Lock the call until this transaction ends, before anything is written from its words. False
+    once the caller's data is erased: an erasure that is committing is waited for, and one that
+    comes after finds what was written here.
+
+    Taken before any gap row, as the erasure takes them (`workers/retention`: the calls, their
+    quotes, the aggregates, the rewordings), so neither can hold what the other waits for."""
+    row = (
+        await session.execute(
+            text("SELECT erased_subject_ref FROM calls WHERE id = :c FOR NO KEY UPDATE"),
+            {"c": call_id},
+        )
+    ).first()
+    return row is not None and row[0] is None
+
+
 async def _replace_call_gaps(
     session: AsyncSession,
     *,
@@ -115,9 +132,13 @@ async def _replace_call_gaps(
     agent_id: UUID,
     call_id: UUID,
     gaps: Sequence[detection.DetectedGap],
-) -> None:
+) -> bool:
     """Replace this call's occurrence rows with `gaps` and recompute every aggregate the
-    call touched, old topics and new, in the caller's transaction."""
+    call touched, old topics and new, in the caller's transaction. False, with nothing
+    changed, once the caller's data is erased. A caller that reads the call's gaps first
+    holds the call first (`hold_call`)."""
+    if not await hold_call(session, call_id):
+        return False
     # Topics this call PREVIOUSLY contributed — recomputed too, so a re-drive that no
     # longer detects a topic correctly shrinks its aggregate instead of stranding it.
     previous = {gap.topic_key for gap in await _gaps_of_call(session, tenant_id, call_id)}
@@ -160,6 +181,7 @@ async def _replace_call_gaps(
         await _recompute_aggregate(
             session, tenant_id=tenant_id, agent_id=agent_id, topic_key=topic_key
         )
+    return True
 
 
 async def _gaps_of_call(
@@ -292,6 +314,8 @@ async def _add_call_gap(
     of it is redacted text. False when this call has the question already."""
     async with tenant_session(tenant_id) as session:
         withheld = detection.withheld_topics(await capabilities_for(session, tenant_id))
+        if not await hold_call(session, call_id):
+            return False
         known = await _gaps_of_call(session, tenant_id, call_id)
         gap = detection.unbacked_answer(question, answer, withheld=withheld)
         if any(g.question_redacted in turn for g in known):
@@ -336,10 +360,12 @@ async def rename_call_topics(
     become one, counts added and the first one's quotes kept, as `detect_gaps` merges.
 
     A compare-and-set on the call's keys: when they are no longer the ones that were named
-    (a re-drive wrote new ones meanwhile and queued its own naming), nothing changes and
-    this returns False.
+    (a re-drive wrote new ones meanwhile and queued its own naming), or the caller's data is
+    erased, nothing changes and this returns False.
     """
     async with tenant_session(tenant_id) as session:
+        if not await hold_call(session, call_id):
+            return False
         stored = await _gaps_of_call(session, tenant_id, call_id)
         if [gap.topic_key for gap in stored] != [old for old, _ in named]:
             return False
@@ -764,6 +790,7 @@ __all__ = [
     "ask_what_was_guessed",
     "call_gaps",
     "calls_asked_about",
+    "hold_call",
     "list_gaps",
     "record_call_gaps",
     "rename_call_topics",

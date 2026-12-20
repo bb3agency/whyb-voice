@@ -283,10 +283,12 @@ async def _name(tenant_id: UUID, agent_id: UUID, call_id: UUID) -> str:
         named=[(g.topic_key, topic) for g, topic in zip(gaps, answer.value.topics, strict=True)],
     )
     if renamed:
-        async with tenant_session(tenant_id) as session:
-            for (key, label), wording in zip(
-                answer.value.topics, answer.value.questions, strict=True
-            ):
+        for (key, label), wording in zip(answer.value.topics, answer.value.questions, strict=True):
+            # One row a transaction: another caller's erasure clears several of these at once, and
+            # holding one while waiting for the next could deadlock with it.
+            async with tenant_session(tenant_id) as session:
+                if not await gap_service.hold_call(session, call_id):
+                    return "erased"
                 await store_wording(
                     session, tenant_id=tenant_id, key=key, topic=label, question=wording
                 )
