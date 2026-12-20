@@ -186,6 +186,10 @@ def _refused(code: str) -> ProblemError:
     return ProblemError(kind="dependency", code=code, title="x", detail="x")
 
 
+def _fault(quote: str, says: str, kind: str = "language") -> dict[str, str]:
+    return {"kind": kind, "quote": quote, "says": says}
+
+
 def _said(message: str) -> dict[str, str]:
     return {"title": "", "message": message, "footer": ""}
 
@@ -242,13 +246,47 @@ async def test_an_answer_is_read_again_before_the_owner_sees_it(
 async def test_what_the_reader_finds_is_put_right_once_and_the_rest_is_told(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    doubt = "It no longer says to bring a photo."
+    doubt = "It should not say see you."
     better = TIDY.replace("See you.", "Please bring a photo.")
-    model = Model(_said(TIDY), {"faults": [doubt]}, _said(better), {"faults": ["Check the day."]})
+    model = Model(
+        _said(TIDY),
+        {"faults": [_fault("See you.", doubt)]},
+        _said(better),
+        {"faults": [_fault("your visit", "Check the day.")]},
+    )
     out, _ = await _asked(monkeypatch, model)
-    assert doubt in model.asked[2][1] and "YOUR LAST ANSWER" in model.asked[2][1]
+    assert f'"See you.": {doubt}' in model.asked[2][1] and "YOUR LAST ANSWER" in model.asked[2][1]
     assert out.message is not None and out.message.endswith("Please bring a photo.")
     assert out.check == ["Check the day."]
+
+
+@pytest.mark.parametrize(
+    ("fault", "kept"),
+    [
+        (_fault("come today", "Today is not stated.", "added"), True),
+        # The reader's own mistakes, each seen on 20 Dec 2026.
+        (_fault("free parking", "Parking is not stated.", "added"), False),
+        (_fault("Lakshmi Traders", "The name was not in the message.", "added"), False),
+        (_fault("order is ready", "It lost that the order is ready.", "lost"), False),
+        (_fault("bring the bill", "It no longer asks for the bill.", "lost"), True),
+        (_fault("", "Something is wrong."), False),
+        ({"kind": "taste", "quote": "come today", "says": "Not nice."}, False),
+    ],
+)
+def test_a_fault_counts_only_when_its_words_are_there(fault: dict[str, str], kept: bool) -> None:
+    found = worker._faults(
+        {"faults": [fault]},
+        material="order is ready, bring the bill\n\nTHE BUSINESS\nLakshmi Traders, a rice shop.",
+        message="Hello from *Lakshmi Traders*. Your order is ready, come today.",
+    )
+    assert bool(found) is kept
+
+
+def test_two_stars_become_whatsapps_one() -> None:
+    written = worker.read(
+        {"title": "**Ready**", "message": "**Your order** is ready.", "footer": ""}
+    )
+    assert (written.title, written.message) == ("Ready", "*Your order* is ready.")
 
 
 async def test_no_second_reading_is_no_reason_to_lose_the_message(
@@ -378,6 +416,28 @@ async def test_with_no_model_the_standard_words_go_out(monkeypatch: pytest.Monke
     monkeypatch.setattr(worker.crm_assist, "meter_refusal", nothing)
     assert await worker.tailor(tenant_id, [(_standard("missed_call"), "en")]) == {}
     assert await worker.tailor(tenant_id, []) == {}
+
+
+@pytest.mark.parametrize("reader", ["content", "objects", "silent"])
+async def test_a_ready_made_message_goes_out_only_when_a_second_reading_found_nothing(
+    reader: str,
+) -> None:
+    """Nobody reads these before Meta does, so one in doubt keeps the standard words."""
+    missed = _standard("missed_call")
+    own = "Namaste from [Your business name]. We rang you and missed you. Please call us."
+
+    class Reader:
+        async def ask(self, _request: str, _told: str, *, task: str, parse: Any, **_kw: Any) -> Any:
+            if task == "whatsapp_messages":
+                return parse({"messages": [{"key": "missed_call.en", **_said(own)}]})
+            if reader == "silent":
+                raise _refused("assist_down")
+            wrong = [_fault("We rang you", "Say called.")] if reader == "objects" else []
+            return parse({"faults": wrong})
+
+    words = await worker.ready_made(Reader(), [(missed, "en")], business="A rice shop.")  # type: ignore[arg-type]
+    expected = "Namaste from {{1}}. We rang you and missed you. Please call us."
+    assert words == ({("missed_call", "en"): (None, expected)} if reader == "content" else {})
 
 
 # --- the live measurement's own cases ------------------------------------------------------------

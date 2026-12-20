@@ -17,14 +17,21 @@ they are shown.
    shape rules. What fails goes back to the model with the reasons, up to `REPAIRS` times.
 2. A second reading by the model, which did not write it (`CHECK`): anything the owner said that is
    lost, changed or added, a promise the business never made, a sales line in a service message,
-   broken grammar. What it finds is put right once, and what it still doubts is shown to the owner
-   beside the message.
+   broken grammar. It must quote the words it means, and the code drops what is not there
+   (`_faults`). What is left is put right once, and what it still doubts is shown to the owner
+   beside the message. A ready-made message with a fault, or that was not read, goes out in the
+   standard words: nobody reads those before Meta.
+
+GEMINI ONLY. The first live run (20 Dec 2026) was answered by the Sarvam standby alone, and it said
+a visit was a confirmed booking, told customers to come today, and wrote nothing at all for six
+requests of fourteen. "Try again in a minute" is the better answer.
 What the model is sent is the business's own redacted words about itself, never a customer, and
 none is logged.
 """
 
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -33,12 +40,13 @@ from uuid import UUID
 
 from whyb_shared.languages import find_language
 
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_leg_for
 from apps.api.agents.languages import LANGUAGE_LABELS, client_language_tags
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.billing.models import ASSIST_FEATURE_LEAD_FIELDS
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_copy import provider_words
@@ -69,6 +77,9 @@ REPAIRS: Final = 2
 WRITTEN_MAX: Final = 600
 TITLE_WRITTEN_MAX: Final = 50
 DOUBTS_MAX: Final = 3
+#: Ready-made messages read at once, and how long reading them all may take.
+READ_AT_ONCE: Final = 4
+READ_ALL_S: Final = 120.0
 
 # --- what the model is told --------------------------------------------------------------------
 
@@ -85,8 +96,11 @@ _FORM: Final = (
     "invent one.\n"
     "- Never begin or end the message with a detail. Words come before the first and after the "
     "last.\n"
-    "- *Stars* around a word or two make them bold: use them for the one key fact at most. At "
-    "most two fitting emoji. No other markdown, no hashtags, no links of your own.\n"
+    "- One *star* on each side of a word or two makes them bold: for the one key fact, such as a "
+    "time or an amount, never an ordinary word. At most two fitting emoji. No other markdown, no "
+    "hashtags, no links of your own.\n"
+    "- This is a written message, not a phone call. Never write as if speaking on a call, such "
+    "as 'I am calling from' or 'I am speaking from'.\n"
     "- title: a bold line above the message, at most {title} characters, plain words only: no "
     "detail, no stars, no emoji. Empty when the message needs none.\n"
     "- footer: a small line under the message, at most {title} characters, no detail. Empty "
@@ -100,6 +114,10 @@ _FORM: Final = (
     "wrote it. Never round, convert or add one.\n"
     "- Never promise what is not stated: no refund, guarantee, delivery time, discount or reply "
     "time.\n"
+    "- Never say that something is booked, confirmed, paid, ready or done unless the owner says "
+    "so, and say it of the same thing: a visit that is fixed is not a booking that is "
+    "confirmed.\n"
+    "- Never add when something must be done, such as today, now or soon, unless it is stated.\n"
     "- Never name a technology or AI company.\n"
     "{kind}\n"
 )
@@ -155,9 +173,15 @@ CHECK: Final = (
     "language that people there would not use;\n"
     "- a detail in square brackets that will not read correctly once filled in;\n"
     "{kind}\n"
-    "Wording you would merely have chosen differently is not a fault. Adding a greeting, a thank "
-    "you or the business's own name is not a fault. Each fault: one short plain English sentence "
-    "for the owner, naming the words concerned. When there is none, return an empty list.\n"
+    "NOT FAULTS: wording you would merely have chosen differently; a greeting, a thank you, a "
+    "title or the business's own name; a corrected spelling; English words people there use; the "
+    "same fact said in other words. Most messages have no fault: then return an empty list. "
+    "Never list something to say that it is not a fault.\n"
+    "For each fault give:\n"
+    "- kind: lost, changed, added, not_done, language, detail or selling;\n"
+    "- quote: the exact words concerned, copied letter for letter, from THE NEW MESSAGE, or for "
+    "lost and not_done from the material;\n"
+    "- says: one short plain English sentence for the owner, at most 20 words.\n"
     "Return ONLY the JSON object."
 )
 _CHECK_UTILITY: Final = (
@@ -189,8 +213,24 @@ def _format(name: str, properties: dict[str, object]) -> dict[str, object]:
 
 
 _ONE_FORMAT: Final = _format("whatsapp_message", _FIELDS)
+FAULT_KINDS: Final = ("lost", "changed", "added", "not_done", "language", "detail", "selling")
 _CHECK_FORMAT: Final = _format(
-    "whatsapp_message_check", {"faults": {"type": "array", "items": {"type": "string"}}}
+    "whatsapp_message_check",
+    {
+        "faults": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": list(FAULT_KINDS)},
+                    "quote": {"type": "string"},
+                    "says": {"type": "string"},
+                },
+                "required": ["kind", "quote", "says"],
+                "additionalProperties": False,
+            },
+        }
+    },
 )
 _ALL_FORMAT: Final = _format(
     "whatsapp_messages",
@@ -251,7 +291,9 @@ def _line(value: Any) -> str | None:
 
 
 def _body(value: Any) -> str:
-    lines = [" ".join(line.split()) for line in str(value or "").strip().splitlines()]
+    # Two stars are markdown's bold; WhatsApp's is one, and would show the others.
+    words = re.sub(r"\*{2,}", "*", str(value or "")).strip()
+    lines = [" ".join(line.split()) for line in words.splitlines()]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
@@ -356,7 +398,7 @@ def _meta_problems(body: str, used: list[str], language: str) -> list[str]:
 
 def read(raw: dict[str, Any]) -> Written:
     return Written(
-        title=_line(raw.get("title")),
+        title=_line(str(raw.get("title") or "").replace("*", "")),
         message=_body(raw.get("message")),
         footer=_line(raw.get("footer")),
     )
@@ -509,13 +551,14 @@ async def write_whatsapp_message(ctx: dict[str, Any], payload: dict[str, Any]) -
 
 @dataclass(frozen=True)
 class Desk:
-    """One owner's request at the AI ladder: the account's leg, its allowance, its meter."""
+    """One owner's request at the AI ladder: the model, the account's allowance, its meter."""
 
     tenant_id: UUID
     tenant_leg: Any
     exhausted: bool
     #: False only for `scripts/eval_whatsapp_wording`, which has no account to charge.
     metered: bool = True
+    feature: str = crm_assist.ASSIST_FEATURE_SCRIPT_DRAFT
 
     async def ask[T](
         self,
@@ -528,8 +571,9 @@ class Desk:
         shape: dict[str, object],
         timeout_s: float,
         repairs: int,
+        max_tokens: int = MAX_TOKENS,
     ) -> T:
-        feature = crm_assist.ASSIST_FEATURE_SCRIPT_DRAFT
+        feature = self.feature
         try:
             answer: JsonAnswer[T] = await ask_json(
                 request,
@@ -539,10 +583,11 @@ class Desk:
                 azure_format=shape,
                 tenant_leg=self.tenant_leg,
                 quota_exhausted=self.exhausted,
-                max_tokens=MAX_TOKENS,
+                max_tokens=max_tokens,
                 task=task,
                 timeout_s=timeout_s,
                 repair_rounds=repairs,
+                gemini_only=True,
             )
         except ProblemError as refused:
             if not self.metered:
@@ -558,19 +603,51 @@ class Desk:
         return answer.value
 
 
-def _faults(raw: dict[str, Any]) -> list[str]:
+def writer_leg() -> Any:
+    """The better of the assistant's two Gemini models: a message goes to customers for months,
+    and the owner may not read its language well enough to catch a mistake."""
+    return google_leg_for(get_settings().copilot_planning_model)
+
+
+@dataclass(frozen=True)
+class Fault:
+    quote: str
+    says: str
+
+
+def _plain(words: str) -> str:
+    return " ".join(words.replace("*", "").split()).casefold()
+
+
+def _faults(raw: dict[str, Any], *, material: str, message: str) -> list[Fault]:
+    """The faults that can be pointed at. One quoting words that are not there, or calling added
+    what the material says, is the reader's own mistake."""
     listed = raw.get("faults")
     if not isinstance(listed, list):
-        raise UnusableAnswerError("faults must be a list of sentences.")
-    said = [" ".join(str(f).split())[:200] for f in listed]
-    return [f for f in said if f and not provider_words(f)][:DOUBTS_MAX]
+        raise UnusableAnswerError("faults must be a list.")
+    old, new = _plain(material), _plain(message)
+    found: list[Fault] = []
+    for item in listed:
+        if not isinstance(item, dict) or item.get("kind") not in FAULT_KINDS:
+            continue
+        quote, says = _plain(str(item.get("quote") or "")), _line(item.get("says"))
+        if not quote or says is None or provider_words(says):
+            continue
+        absent = item["kind"] in ("lost", "not_done")
+        if quote not in (old if absent else new):
+            continue
+        if item["kind"] == "added" and quote in old:
+            continue
+        if item["kind"] == "lost" and quote in new:
+            continue
+        found.append(Fault(quote=str(item["quote"]).strip(), says=says[:200]))
+    return found[:DOUBTS_MAX]
 
 
 async def _second_reading(
     desk: Desk, request: str, written: Written, *, language: str, marketing: bool
-) -> list[str]:
-    """What a reader who did not write it finds wrong. No answer is no objection: the code's own
-    checks have passed, and the owner reads the message before anything is sent."""
+) -> list[Fault] | None:
+    """What a reader who did not write it finds wrong; None when nobody read it."""
     shown = "\n".join(
         f"{name}: {value}"
         for name, value in (
@@ -585,23 +662,23 @@ async def _second_reading(
             f"{request}\n\nTHE NEW MESSAGE\n{shown}",
             CHECK.format(language=language, kind="" if marketing else _CHECK_UTILITY),
             task="whatsapp_message_check",
-            parse=_faults,
+            parse=lambda raw: _faults(raw, material=request, message=written.text),
             shape=_CHECK_FORMAT,
             timeout_s=CHECK_TIMEOUT_S,
             repairs=1,
         )
     except ProblemError as refused:
         log.info("whatsapp_message_not_read_again", extra={"reason": refused.code})
-        return []
+        return None
 
 
 async def compose(
     desk: Desk, ask: wording.WordingIn, *, business: str
 ) -> tuple[Written, list[str]]:
-    """The message, and what is still doubted about it."""
+    """The message, and what is still doubted about it. An unread one is shown without doubts:
+    the code's own checks have passed, and the owner reads it before anything is sent."""
     request, rules = request_text(ask, business=business)
     language = language_name(ask.language)
-
     marketing = ask.category == "MARKETING"
 
     async def write(asked: str) -> Written:
@@ -616,23 +693,26 @@ async def compose(
             repairs=REPAIRS,
         )
 
-    def own(written: Written) -> Written:
-        return replace(written, message=_restored(written.message, rules.private))
+    def own(written: Written, faults: list[Fault] | None) -> tuple[Written, list[str]]:
+        message = _restored(written.message, rules.private)
+        doubts = [_restored(fault.says, rules.private) for fault in faults or []]
+        return replace(written, message=message), doubts
 
     first = await write(request)
     faults = await _second_reading(desk, request, first, language=language, marketing=marketing)
     if not faults:
-        return own(first), []
-    listed = "\n".join(f"- {fault}" for fault in faults)
+        return own(first, None)
+    listed = "\n".join(f'- "{fault.quote}": {fault.says}' for fault in faults)
     try:
         second = await write(
             f"{request}\n\nYOUR LAST ANSWER\n{first.text}\n\n"
             f"WHAT A READER FOUND WRONG WITH IT. Put each right and change nothing else.\n{listed}"
         )
     except ProblemError:
-        return own(first), faults
-    return own(second), await _second_reading(
-        desk, request, second, language=language, marketing=marketing
+        return own(first, faults)
+    return own(
+        second,
+        await _second_reading(desk, request, second, language=language, marketing=marketing),
     )
 
 
@@ -645,7 +725,7 @@ async def _write(tenant_id: UUID, account_id: UUID, wording_id: UUID) -> str:
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         desk = Desk(
             tenant_id=tenant_id,
-            tenant_leg=await account_assist_leg(session),
+            tenant_leg=writer_leg(),
             exhausted=quota.at_ceiling or quota.platform_paused,
         )
     business, _vertical = await business_context(tenant_id, include_type=False)
@@ -758,6 +838,24 @@ async def _tailor(tenant_id: UUID, owed: Owed) -> Tailored:
     business, _vertical = await business_context(tenant_id, include_type=False)
     if not business.strip():
         return {}
+    async with tenant_session(tenant_id) as session:
+        quota = await read_ai_quota(session, tenant_id=tenant_id)
+    desk = Desk(
+        tenant_id=tenant_id,
+        tenant_leg=writer_leg(),
+        exhausted=quota.platform_paused,
+        feature=ASSIST_FEATURE_LEAD_FIELDS,
+    )
+    try:
+        return await ready_made(desk, owed, business=business)
+    except ProblemError as refused:
+        log.info("whatsapp_messages_not_tailored", extra={"reason": refused.code})
+        return {}
+
+
+async def ready_made(desk: Desk, owed: Owed, *, business: str) -> Words:
+    """Each message of `owed` in the business's words that a second reading found nothing wrong
+    with."""
     standard = "\n\n".join(
         f"key: {template.purpose}.{language}\nlanguage: {language_name(language)}\n"
         f"{_marked(template, language)}"
@@ -765,39 +863,52 @@ async def _tailor(tenant_id: UUID, owed: Owed) -> Tailored:
     )
     # A number may come from the message it replaces, never from the business's price list.
     known = "\n".join(template.bodies[language] for template, language in owed)
-    async with tenant_session(tenant_id) as session:
-        tenant_leg = await account_assist_leg(session)
-        quota = await read_ai_quota(session, tenant_id=tenant_id)
     form = _FORM.format(language="the language named", title=TITLE_WRITTEN_MAX, kind=_UTILITY)
-    try:
-        answer = await ask_json(
-            f"THE BUSINESS\n{business}\n\nTHE MESSAGES\n{standard}",
-            TAILOR + form.rstrip() + _END,
-            parse=lambda raw: all_tailored(raw, owed=owed, known=known),
-            salvage=lambda raw: _each(raw, owed, known)[0] or None,
-            azure_format=_ALL_FORMAT,
-            tenant_leg=tenant_leg,
-            quota_exhausted=quota.platform_paused,
-            max_tokens=TAILOR_MAX_TOKENS,
-            task="whatsapp_messages",
-            timeout_s=WRITE_TIMEOUT_S,
-            repair_rounds=REPAIRS,
+    words = await desk.ask(
+        f"THE BUSINESS\n{business}\n\nTHE MESSAGES\n{standard}",
+        TAILOR + form.rstrip() + _END,
+        task="whatsapp_messages",
+        parse=lambda raw: all_tailored(raw, owed=owed, known=known),
+        salvage=lambda raw: _each(raw, owed, known)[0] or None,
+        shape=_ALL_FORMAT,
+        timeout_s=WRITE_TIMEOUT_S,
+        repairs=REPAIRS,
+        max_tokens=TAILOR_MAX_TOKENS,
+    )
+    turn = asyncio.Semaphore(READ_AT_ONCE)
+
+    async def sound(template: StandardTemplate, language: str) -> bool:
+        title, message = words[(template.purpose, language)]
+        for number, label in enumerate(template.variables, start=1):
+            message = message.replace(_blank(number), wording.mark(label))
+        request = (
+            f"LANGUAGE\n{language_name(language)}\n\n"
+            f"THE OWNER'S MESSAGE NOW\n{_marked(template, language)}\n\nTHE BUSINESS\n{business}"
         )
-    except ProblemError as refused:
-        async with tenant_session(tenant_id) as session:
-            await crm_assist.meter_refusal(
-                session, tenant_id=tenant_id, refusal=refused, feature=ASSIST_FEATURE_LEAD_FIELDS
+        async with turn:
+            found = await _second_reading(
+                desk,
+                request,
+                Written(title=title, message=message, footer=None),
+                language=language_name(language),
+                marketing=False,
             )
-        log.info("whatsapp_messages_not_tailored", extra={"reason": refused.code})
-        return {}
-    async with tenant_session(tenant_id) as session:
-        await _meter(session, tenant_id, answer, ASSIST_FEATURE_LEAD_FIELDS)
-    return answer.value
+        return found == []
+
+    written = [(t, code) for t, code in owed if (t.purpose, code) in words]
+    async with asyncio.timeout(READ_ALL_S):
+        read_well = await asyncio.gather(*(sound(t, code) for t, code in written))
+    return {
+        (t.purpose, code): words[(t.purpose, code)]
+        for (t, code), right in zip(written, read_well, strict=True)
+        if right
+    }
 
 
 __all__ = [
     "JOB_NAME",
     "Desk",
+    "Fault",
     "Rules",
     "Written",
     "accepted",
