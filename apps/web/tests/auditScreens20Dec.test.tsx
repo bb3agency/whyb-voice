@@ -34,12 +34,18 @@ function oneClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 }
 
+/** Read everything again, and wait for the page to be redrawn from it. */
+async function reread(client: QueryClient) {
+  await act(async () => {
+    await client.refetchQueries();
+    await new Promise((drawn) => setTimeout(drawn, 20));
+  });
+}
+
 /** Load, type, then make every read of `path` fail and read it again. */
 async function failLater(client: QueryClient, table: Record<string, unknown>, path: string) {
   table[path] = DOWN;
-  await act(async () => {
-    await client.refetchQueries();
-  });
+  await reread(client);
 }
 
 function question(key: string, callers: number): TeachQuestion {
@@ -167,7 +173,6 @@ describe("a background read that fails keeps what is being typed", () => {
     const table: Record<string, unknown> = { "/v1/me": OWNER, "/v1/business-profile": PROFILE };
     const client = oneClient();
     const { unmount } = await renderClientPage(<AddToProfile kind="question" allowed />, table as Routes, "acme", client);
-    fireEvent.click(await screen.findByRole("button", { name: "Rename stages" }));
     const box = (await screen.findAllByRole("textbox"))[0]!;
     fireEvent.change(box, { target: { value: "Do you deliver?" } });
     await failLater(client, table, "/v1/business-profile");
@@ -228,6 +233,7 @@ describe("settings that keep their forms through a failed read", () => {
     const client = oneClient();
     await renderClientPage(<LeadDetailsScreen />, table as Routes, "acme", client);
     await screen.findByRole("heading", { name: "Always captured" });
+    fireEvent.click(await screen.findByRole("button", { name: "Rename stages" }));
     const box = (await screen.findAllByRole("textbox"))[0]!;
     fireEvent.change(box, { target: { value: "Came to the shop" } });
     table["/v1/lead-stages"] = DOWN;
@@ -268,9 +274,7 @@ describe("what a campaign or line notes", () => {
     fireEvent.change(screen.getByDisplayValue("Area"), { target: { value: "Area of town" } });
 
     table[PATH] = notes("d2", "Area", "Budget");
-    await act(async () => {
-      await client.refetchQueries();
-    });
+    await reread(client);
     expect(screen.getByDisplayValue("Area of town")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -293,9 +297,7 @@ describe("what a campaign or line notes", () => {
     );
     expect(await screen.findByRole("button", { name: /^Edit Area/ })).toBeTruthy();
     table[PATH] = notes("d2", "Area", "Budget");
-    await act(async () => {
-      await client.refetchQueries();
-    });
+    await reread(client);
     expect(await screen.findByRole("button", { name: /^Edit Budget/ })).toBeTruthy();
   });
 });
@@ -312,17 +314,13 @@ describe("what callers will ask", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "It is free." } });
 
     table["/v1/teach/questions"] = listOf(question("new", 9), question("a", 5), question("b", 4), question("c", 3));
-    await act(async () => {
-      await client.refetchQueries();
-    });
+    await reread(client);
     expect(await screen.findByRole("link", { name: "See all 4 questions" })).toBeTruthy();
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("It is free.");
 
     // One answered elsewhere makes room for the next.
     table["/v1/teach/questions"] = listOf(question("new", 9), question("b", 4), question("c", 3));
-    await act(async () => {
-      await client.refetchQueries();
-    });
+    await reread(client);
     expect(await screen.findByText("Question new?")).toBeTruthy();
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("It is free.");
   });
