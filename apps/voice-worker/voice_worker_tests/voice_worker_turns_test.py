@@ -471,6 +471,22 @@ async def test_a_word_over_the_end_of_a_question_is_answered_through_a_noise(
     assert len(call.asked) == 2
 
 
+async def test_nobody_is_asked_if_they_are_there_while_their_words_wait(stand: Stand) -> None:
+    key, call = stand.call(
+        "Yes.",
+        words=("are you open",),
+        turn_taking={**WORDS, "noise_wait_ms": 5000},
+        manners={"nudge_after_s": 3, "nudge_count": 1, "nudge_phrase": "Are you there?"},
+    )
+    call.noisy = True
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.8)
+    await phone.until_agent_stops(quiet_s=1.0)
+    report = await _over(call, phone)
+    assert said_by(report, "agent") == [OPENING, "Yes."]
+
+
 async def test_a_word_in_the_middle_of_a_line_is_not_answered_through_a_noise(
     stand: Stand,
 ) -> None:

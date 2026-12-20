@@ -378,6 +378,8 @@ class Ear(FrameProcessor):
         if not (self._speaking and self._partial):
             return
         if self._ledger.now_ms() - self._partial_at < self._noise_wait_ms:
+            # Nobody is asked if they are there while their words wait, however long that is set.
+            self._conductor.caller_heard()
             return
         text, let_by = self._partial, self._let_by
         logger.info("caller_taken_as_finished")
