@@ -30,6 +30,7 @@ from pipecat.frames.frames import (
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.utils.text.base_text_aggregator import TextType
+from whyb_shared.call_clock import BOOKED_RULE
 from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
@@ -39,6 +40,7 @@ from whyb_shared.engine import (
 )
 from whyb_shared.said_aloud import Wording
 from whyb_shared.speech_stops import NOTE_LINES, Note, ReplyGate, SpeechWatch
+from whyb_shared.turn_checks import tells_the_time
 from whyb_shared.voice_session import END_CALL
 
 from voice_worker.ledger import CallLedger
@@ -48,6 +50,8 @@ from voice_worker.turn_taking import plain_words
 
 #: Consecutive words in common with the platform's rules that make a sentence a recital.
 _RUN: Final = 10
+#: How many of the caller's last turns may have asked for the time that is now told.
+_TIME_ASKED_TURNS: Final = 3
 _UUID: Final = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.IGNORECASE)
 _CODE: Final = re.compile(r"(?<![\w@.])[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+(?![\w@])")
 
@@ -83,7 +87,7 @@ class LeakCheck:
         before, fence, rest = rules.partition(CLIENT_SCRIPT_OPEN)
         parts = [before, rest.rpartition(CLIENT_SCRIPT_CLOSE)[2]] if fence else [rules]
         parts.append(frame)
-        parts += NOTE_LINES
+        parts += [*NOTE_LINES, BOOKED_RULE]
         # English only: the rules are written in it, and a run in another language is one of
         # the example lines the agent is shown so that it will speak like them.
         # The opening is quoted in the prompt (START OF THE CALL) as `quoted_client_words`
@@ -266,9 +270,21 @@ class SpokenGuard(FrameProcessor):
         if self._leak.names_our_parts(written):
             logger.bind(words=len(written.split())).warning("reply_named_our_parts")
             return ""
+        if self._tells_the_time_unasked(written):
+            logger.info("reply_told_the_time")
+            return ""
         return self._wording.reply(
             written, on_swap=lambda: self._watch.count("formal_words", "dropped")
         )
+
+    def _tells_the_time_unasked(self, written: str) -> bool:
+        """The model reading out the time it is told with every turn, as one did ("It is 11:03 am
+        now", 11 Oct 2026, D-739)."""
+        unasked = False
+        with never_costs_a_reply("time"):
+            said = [s.text for s in self._ledger.conversation() if s.speaker == "caller"]
+            unasked = tells_the_time(written, " ".join(said[-_TIME_ASKED_TURNS:]))
+        return unasked
 
     def _ends_too_soon(self) -> bool:
         too_soon = False

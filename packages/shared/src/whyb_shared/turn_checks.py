@@ -38,6 +38,7 @@ from functools import lru_cache
 from itertools import pairwise
 from typing import Final, Literal, Protocol
 
+from whyb_shared.call_clock import speaks_of_time
 from whyb_shared.call_script import CallScript
 from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import LivePattern as _LivePattern
@@ -70,6 +71,7 @@ from whyb_shared.spoken_moves import (
     unbacked_promise,
     unbacked_thing,
 )
+from whyb_shared.spoken_numbers import twelve_hour
 from whyb_shared.spoken_style import style_for
 
 Kind = Literal[
@@ -357,6 +359,8 @@ _TIME_PHRASES: Final = (
     re.compile(r"\b\d{1,2}[:.]\d{2}\s*(?:am|pm|a\.m\.|p\.m\.)?\s+now\b", re.IGNORECASE),
     _LivePattern(lambda: _say("turn_checks._TIME_PHRASES"), re.IGNORECASE),
     re.compile(r"\bcurrent (?:time|date)\b", re.IGNORECASE),
+    # The line the model is told the time in (`call_clock.clock_line`), read out.
+    re.compile(r"\b(?:now|it(?:'s| is)) \d{1,2}:\d{2} ?[ap]m(?:,| on) \w+day\b", re.IGNORECASE),
     # An ISO timestamp, or a clock with seconds: nobody says either on the phone.
     re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}"),
     re.compile(r"\b\d{1,2}:\d{2}:\d{2}\b"),
@@ -506,6 +510,11 @@ def _quoted(text: str) -> str:
     return f"“{text[:_QUOTE_MAX]}{'…' if len(text) > _QUOTE_MAX else ''}”"
 
 
+def tells_the_time(sentence: str, caller_said: str) -> bool:
+    """`sentence` says what the time is now, and nothing in `caller_said` was about the time."""
+    return _time_phrase(sentence) is not None and not speaks_of_time(caller_said)
+
+
 def _time_phrase(reply: str) -> str | None:
     for pattern in _TIME_PHRASES:
         match = pattern.search(reply)
@@ -638,7 +647,7 @@ def _repeated_sentence(parts: list[str]) -> str | None:
     return None
 
 
-def _symbol_problems(reply: str) -> list[TurnProblem]:
+def _symbol_problems(reply: str, caller_said: str) -> list[TurnProblem]:
     found: list[TurnProblem] = []
     bracket = BRACKETED.search(reply)
     if bracket:
@@ -670,13 +679,22 @@ def _symbol_problems(reply: str) -> list[TurnProblem]:
                 "Say a web address as it is read, with no www or https, and use no markdown.",
             )
         )
-    clock = _time_phrase(reply)
+    clock = None if speaks_of_time(caller_said) else _time_phrase(reply)
     if clock and not (bracket and clock in bracket.group(0)):
         found.append(
             TurnProblem(
                 "time",
                 f"It said the time out loud ({_quoted(clock)}), which was context for the "
                 "agent, not something to say.",
+            )
+        )
+    spoken = twelve_hour(reply)
+    if spoken != reply and not clock:
+        found.append(
+            TurnProblem(
+                "time",
+                f"It gave a time on the 24-hour clock ({_quoted(reply)}). People say "
+                '"4:10 pm", never "16:10".',
             )
         )
     money = _MONEY_DIGITS.search(reply)
@@ -883,7 +901,7 @@ def turn_problems(
     None skips that check, for a caller that does not know them."""
     if not reply.strip():
         return []
-    found = _symbol_problems(reply)
+    found = _symbol_problems(reply, caller_said)
     spelled = None if _SPELL_ASKED.search(caller_said) else spelled_out(reply)
     if spelled:
         found.append(
@@ -2743,6 +2761,11 @@ _CALL_WORD: Final = _LivePattern(
 )
 
 
+def names_an_hour(words: str) -> bool:
+    """`words` name a time of day ("at five", "in the evening"), and not only a wait."""
+    return _HOUR_SAID.search(words) is not None
+
+
 def chosen_call_back_time(reply: str) -> str | None:
     """A statement in `reply` naming the hour of a call ("I'll call you at ten in the
     morning"), quoted, or None. A question offering an hour asks; it chooses nothing."""
@@ -3392,6 +3415,7 @@ __all__ = [
     "greeted_midway",
     "is_question",
     "looks_something_up",
+    "names_an_hour",
     "offers_more",
     "only_reaction",
     "opened_again",
@@ -3406,6 +3430,7 @@ __all__ = [
     "sounds_alike",
     "stalled",
     "suggested_answer",
+    "tells_the_time",
     "turn_problems",
     "without_lines",
     "without_reaction",

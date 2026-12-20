@@ -86,6 +86,11 @@ the model reads our composed prompt, then our call frame and the agent's speech 
   writes into its own script stays where the client wrote it, so a script that uses one ends
   the cached prefix there; the script is matched verbatim on read-back, so the platform does
   not move the client's words.
+- **The time now is not in the instructions (D-1163).** They are read once and a call lasts up to
+  twenty minutes, so our loop and the practice chat tell the model the time in India with every
+  turn (`whyb_shared.call_clock.clock_line`), in front of the caller's last words and kept in
+  nothing. It tells the time only when asked. Times are written "4:10 pm" everywhere an agent
+  reads them; a 24-hour one it writes all the same is changed before the voice has it.
 - **The call rules live in our instructions, once (D-856).** HOW TO SPEAK, BUSINESS FACTS and
   WHAT YOU CAN DO say every rule a call is judged by, and the practice chat reads the same
   ones. Two are turned round on purpose: "never reply with only an acknowledgement and a

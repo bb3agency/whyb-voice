@@ -14,9 +14,10 @@ import io
 import json
 import time
 import wave
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import cache
 from typing import Any, Final
 
@@ -47,7 +48,8 @@ from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
 from websockets.protocol import State
 from whyb_shared import gnani_speech, koyal_speech
-from whyb_shared.voice_session import HearingConfig, SpeakingConfig, VoiceSession
+from whyb_shared.call_clock import booked_on_this_call, clock_line, with_clock
+from whyb_shared.voice_session import HearingConfig, SpeakingConfig, ToolRun, VoiceSession
 
 from voice_worker.gemini_turns import Asking, GeminiTurns, Plan
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
@@ -346,8 +348,18 @@ def _log_spent(asked: int, cached: int, answered: int, kind: str) -> None:
 class Thinking(GoogleLLMService):
     adapter_class = GeminiTurns
 
-    def __init__(self, ledger: CallLedger, *, address: str, plan: Plan, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        ledger: CallLedger,
+        *,
+        address: str,
+        plan: Plan,
+        answered_before: Sequence[ToolRun] = (),
+        **kwargs: Any,
+    ) -> None:
+        """`answered_before`: what the tools answered on an earlier part of this call."""
         self._address = address
+        self._answered_before = answered_before
         super().__init__(**kwargs)
         self._ledger = ledger
         self._plan = plan
@@ -419,8 +431,17 @@ class Thinking(GoogleLLMService):
         finally:
             self._count_given_up(asking)
 
+    def _clocked(self, context: LLMContext) -> LLMContext:
+        """The conversation with the time now in front of the caller's last words, on a copy
+        (`whyb_shared.call_clock`)."""
+        runs = (*self._answered_before, *self._ledger.tool_runs)
+        booked = booked_on_this_call((run.name, run.answer) for run in runs)
+        line = told(clock_line(datetime.now(UTC), booked_for=booked))
+        return LLMContext(with_clock(context.messages, line), context.tools, context.tool_choice)
+
     async def ask(self, context: LLMContext, model: str) -> Any:
         """Pipecat's `_stream_content`, of whichever of the two models."""
+        context = self._clocked(context)
         held: Any = self._settings
         wanted = await self.get_llm_adapter().get_llm_invocation_params(
             context,
@@ -509,7 +530,8 @@ class Thinking(GoogleLLMService):
         the same request with `note` at its end, so what Google has cached of it still serves. The
         tools are declared for that reason and may not be called: nothing here runs them."""
         held: Any = self._settings
-        asked = LLMContext([*context.messages, told(note)], context.tools, context.tool_choice)
+        told_time = self._clocked(context)
+        asked = LLMContext([*told_time.messages, told(note)], context.tools, context.tool_choice)
         wanted = await self.get_llm_adapter().get_llm_invocation_params(
             asked,
             system_instruction=held.system_instruction,
@@ -551,6 +573,7 @@ def build_thinking(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedge
     return Thinking(
         ledger,
         address=cfg.thinking_url,
+        answered_before=session.came_back.tool_runs if session.came_back else (),
         api_key=session.keys.google.get_secret_value(),
         # `thinking` is left out: Pipecat then sends the least the model allows, which is none
         # on 2.5 Flash and a level on the models that cannot switch it off.

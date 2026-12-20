@@ -117,14 +117,19 @@ _OPT_OUT_DESCRIPTION = (
 )
 #: "Book exactly what they said": told "call back in two days", an agent booked ten in the
 #: morning on its own (Rytu Khata call of 29 Nov 2026), reading "resolve it yourself" as leave
-#: to choose. Resolving is only turning their words into a date and a clock time.
+#: to choose. Resolving is only turning their words into a date and a clock time, and a wait is
+#: not even that: told "in ten minutes" at 1:57 PM, an agent with no clock gave 16:10, and said
+#: "16:10" because this asked for a 24-hour time. Corrected three times, it agreed each time and
+#: never called this again, so 4:10 PM stayed booked (Rytu Khata call of 20 Dec 2026, D-1163).
 _CALLBACK_DESCRIPTION = (
-    "Book a call back for this caller. Ask once which day and time suit them, never again. "
-    "Given a day only, call it with that day and the time left empty: the answer offers a "
-    "time to ask once. Book only what they said or agreed to, as a "
-    "calendar date (YYYY-MM-DD) and a 24-hour time (HH:MM) in Indian time; never pass their "
-    "words. Call it FIRST with confirmed set to no, before you say any time yourself; say the "
-    "answer's time to them once, and only when they agree call it again with confirmed set to "
+    "Book a call back for this caller, or change the time of the one you booked: until you call "
+    "it again, the old time stands. Ask once which day and time suit them, never again. "
+    "They said how long from now ('in ten minutes', 'after an hour')? Give in_minutes or "
+    "in_hours and no day or time; never work the time out yourself. "
+    "Given a day or a part of the day only, give just that: the answer offers a "
+    "time to ask once. Book only what they said or agreed to. Call it FIRST with confirmed "
+    "set to no, before you say any time yourself; say the answer's time to them once, and only "
+    "when they agree call it again with confirmed set to "
     "yes. If the answer "
     "refuses the time, offer what it suggests instead. Do what the answer's 'say' tells you."
 )
@@ -232,19 +237,22 @@ def definitions(engine: str, engine_agent_ref: str) -> tuple[ActionDefinition, .
             description=_CALLBACK_DESCRIPTION,
             url=url(CALLBACK),
             parameters=(
-                ActionParam(
-                    "callback_date", "The day, as YYYY-MM-DD. Never a relative word.", True
-                ),
+                ActionParam("callback_date", "The day: today, tomorrow, or YYYY-MM-DD.", False),
                 ActionParam(
                     "callback_time",
-                    "The time, as HH:MM on a 24-hour clock, Indian time. 4 PM is 16:00. Empty "
-                    "when they gave a day only.",
+                    "The time in India, like 4:10 PM; or morning, afternoon or evening. Empty when "
+                    "they gave a day only.",
                     False,
+                ),
+                ActionParam("in_minutes", "Minutes from now, when they said so.", False),
+                ActionParam("in_hours", "Hours from now, when they said so.", False),
+                ActionParam(
+                    "said_when", "Their own words for when to call, exactly as said.", False
                 ),
                 ActionParam(
                     "confirmed",
                     "yes ONLY after you read the resolved time back to the caller and they "
-                    "agreed to it; no on the first call.",
+                    "agreed to it, or when they correct it to this one; no on the first call.",
                     True,
                 ),
                 ActionParam(

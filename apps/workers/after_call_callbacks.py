@@ -24,11 +24,17 @@ disposition with a configured delay, none by default
 is our choice, not an industry rule: soon enough that the conversation is remembered, and
 at an hour this person has already shown they pick up.
 
+THE TIME A CALL BOOKED CAN BE CORRECTED HERE. On 20 Dec 2026 the agent booked 4:10 PM for "in ten
+minutes", was told 2:10 three times, agreed each time and never booked again; and this kept what
+was booked, because a call that had one was left alone. When the caller's own words after the
+booking name another time and the reading agrees, the booking is moved (`corrected_booking`).
+
 What it does NOT do:
 
 - book when the same reading says only the caller has something to do (`next_step_by`
   is `caller`), or when the caller's own words say they will ring us (`caller_will_call`):
   they said they would call, not that they want to be called;
+- move a call back a person or a later change has touched since the call ended;
 - book on a trial account (no call back can ring until the account pays, founder
   decision 1), on a call whose caller opted out, or where a call back of this call already
   exists in any state (a cancelled one is the caller's own "don't ring me back");
@@ -47,6 +53,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_clock import on_the_dial, read_when
 from whyb_shared.calling_window import (
     IST,
     MIN_LEAD,
@@ -57,13 +64,19 @@ from whyb_shared.calling_window import (
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionOutput
 from whyb_shared.spoken_moves import offers_call_back
-from whyb_shared.turn_checks import asks_our_call, plainly_will_call_us, says_they_will_call
+from whyb_shared.turn_checks import (
+    asks_our_call,
+    names_an_hour,
+    plainly_will_call_us,
+    says_they_will_call,
+)
 
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.scheduling import first_dial_not_before
 from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.ingest.lead_policy import (
     DEFAULT_CALLBACK_POLICY,
@@ -298,6 +311,103 @@ async def _campaign_hours(session: AsyncSession, call_id: UUID) -> dict[str, obj
     return hours if isinstance(hours, dict) else None
 
 
+def named_another_time(
+    turns: Sequence[TranscriptTurn], *, booked: datetime, named: datetime, after_ms: int
+) -> bool:
+    """The caller's own words say the call back booked for `booked` is to be at `named`: they said
+    that clock time after the agent last said the booked one, or spoke of a time at all once it was
+    booked (`after_ms` on the transcript's clock). A model's reading alone does not move a time the
+    caller agreed to."""
+    was, now = (on_the_dial(at.hour, at.minute) for at in (_ist(booked), _ist(named)))
+    usual = set(get_settings().parts_of_day.values())
+    said_new = False
+    for turn in turns:
+        said = read_when(turn.text)
+        if turn.speaker == "agent":
+            said_new = said_new and was not in said.clocks
+        elif turn.speaker == "caller":
+            said_new = said_new or now in said.clocks
+            later = turn.start_ms is not None and turn.start_ms >= after_ms
+            if later and (said.clocks or said.wait is not None):
+                return True
+            # "Okay, evening then" names no other time; the reading gives it the usual hour.
+            if later and names_an_hour(turn.text) and _ist(named).time() not in usual:
+                return True
+    return said_new
+
+
+def _ist(at: datetime) -> datetime:
+    return at.astimezone(IST)
+
+
+async def corrected_booking(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    call_id: UUID,
+    engine_call_id: str | None,
+    call_at: datetime,
+    extraction: ExtractionOutput,
+    turns: Sequence[TranscriptTurn],
+    now: datetime,
+) -> Booked | None:
+    """Move the call back this call booked to the time the caller last agreed to; None when it
+    stands. The same row moves, so there is never a second one."""
+    if engine_call_id is None or extraction.requested_callback_time is None:
+        return None
+    row = (
+        await session.execute(
+            text(
+                "SELECT k.requested_at, k.booked_at, k.note, k.language, k.agent_id, "
+                "  k.phone_e164, k.source_call_id FROM scheduled_callbacks k "
+                "JOIN calls c ON c.id = :cid "
+                "WHERE k.source_execution_id = :ecid AND k.status = 'scheduled' "
+                "AND k.updated_at <= c.ended_at FOR UPDATE OF k"
+            ),
+            {"cid": call_id, "ecid": engine_call_id},
+        )
+    ).first()
+    if row is None:
+        return None
+    booked = row[0]
+    if extraction.requested_callback_date is None:
+        # "At 2:10, not 4:10": the day they agreed to has not changed.
+        day = _ist(booked).date().isoformat()
+        extraction = extraction.model_copy(update={"requested_callback_date": day})
+    # Against the call and not this reading of it, which may come after the time they named.
+    named = caller_slot(extraction, call_at, now=call_at)
+    if named is None or named == booked or now - named >= callbacks.GRACE:
+        return None
+    after_ms = int((row[1] - call_at).total_seconds() * 1000)
+    if not named_another_time(turns, booked=booked, named=named, after_ms=after_ms):
+        return None
+    moved = await callbacks.book(
+        session,
+        callback_id=uuid7(),
+        tenant_id=tenant_id,
+        agent_id=row[4],
+        source_call_id=row[6],
+        source_execution_id=engine_call_id,
+        lead_id=None,
+        phone_e164=row[5],
+        requested_at=named,
+        booked_at=now,
+        note=row[2],
+        language=row[3],
+    )
+    if moved is None:
+        return None
+    log.info(
+        "after_call_callback_corrected",
+        extra={
+            "tenant_id": str(tenant_id),
+            "call_id": str(call_id),
+            "callback_id": str(moved[0]),
+        },
+    )
+    return Booked(callback_id=moved[0], at=moved[1], time_from="caller")
+
+
 async def book_requested_callback(
     session: AsyncSession,
     *,
@@ -309,9 +419,11 @@ async def book_requested_callback(
     call_at: datetime,
     extraction: ExtractionOutput,
     opted_out: bool,
+    turns: Sequence[TranscriptTurn] = (),
     now: datetime | None = None,
 ) -> Booked | None:
-    """Book the call back this reading says the caller wants; None when none is booked."""
+    """Book the call back this reading says the caller wants, or move the one the call booked to
+    the time they corrected it to; None when neither."""
     if not extraction.callback_requested or opted_out:
         return None
     if extraction.next_step_by == "caller":
@@ -324,9 +436,18 @@ async def book_requested_callback(
         return None
     if await restricting_trial(session, tenant_id=tenant_id) is not None:
         return None
-    if await _already_has_one(session, call_id, engine_call_id):
-        return None
     moment = now or datetime.now(UTC)
+    if await _already_has_one(session, call_id, engine_call_id):
+        return await corrected_booking(
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            engine_call_id=engine_call_id,
+            call_at=call_at,
+            extraction=extraction,
+            turns=turns,
+            now=moment,
+        )
     plan = await load_plan(session)
     policy = await load_callback_policy(session)
     named = caller_slot(extraction, call_at, now=moment, plan=plan, policy=policy)
@@ -392,7 +513,9 @@ __all__ = [
     "callback_number",
     "caller_slot",
     "caller_will_call",
+    "corrected_booking",
     "default_bounds",
     "default_slot",
+    "named_another_time",
     "number_to_ring",
 ]

@@ -6,7 +6,7 @@ Secrets are never defaulted — a missing secret must raise at startup.
 
 import logging
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
@@ -23,6 +23,7 @@ from pydantic_settings.sources import DotEnvSettingsSource
 # what an Azure resource name may look like are facts about the leg an engine runs, and a
 # second spelling of either in this file is the drift that lets the console accept a value
 # the endpoint builder then refuses.
+from whyb_shared.calling_window import DEFAULT_PARTS_OF_DAY, DEFAULT_WINDOW, parts_of_day
 from whyb_shared.engine import (
     AZURE_OPENAI_DEFAULT_MODEL,
     AZURE_RESOURCE_PATTERN,
@@ -1029,6 +1030,29 @@ class Settings(BaseSettings):
     #: A caller who names a call-back day but no time is offered this call's own time of day
     #: on that day, rounded up to this many minutes (`calling_window.offer_on_day`, D-1088).
     callback_offer_round_minutes: int = Field(default=30, ge=1, le=60)
+    #: A call-back asked for "in ten minutes" is booked at the next this many minutes of the clock
+    #: (`calling_window.slot_after`, D-1163).
+    callback_wait_round_minutes: int = Field(default=5, ge=1, le=30)
+    #: The hour offered to a caller who asks for a part of the day and no time, on a 24-hour
+    #: clock, kept inside the business's own calling hours (`calling_window.offer_in_part`). The
+    #: after-call reading gives a part of the day the same hour.
+    callback_morning_hour: int = Field(
+        default=DEFAULT_PARTS_OF_DAY["morning"].hour, ge=DEFAULT_WINDOW[0].hour, le=11
+    )
+    callback_afternoon_hour: int = Field(
+        default=DEFAULT_PARTS_OF_DAY["afternoon"].hour, ge=12, le=16
+    )
+    callback_evening_hour: int = Field(
+        default=DEFAULT_PARTS_OF_DAY["evening"].hour, ge=16, le=DEFAULT_WINDOW[1].hour - 1
+    )
+
+    @property
+    def parts_of_day(self) -> Mapping[str, time]:
+        """The hour each part of the day stands for."""
+        return parts_of_day(
+            self.callback_morning_hour, self.callback_afternoon_hour, self.callback_evening_hour
+        )
+
     #: How many days after a call the engine is taken to keep its recording, the deadline a
     #: missing copy of ours is counted down to (`workers/recording_watch`). Bolna's
     #: documentation states no retention (bolna-findings/snapshots/2026-12-02), so this is

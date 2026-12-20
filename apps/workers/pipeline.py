@@ -2471,6 +2471,7 @@ async def book_asked_callback(
                 call_at=snapshot.started_at or datetime.now(UTC),
                 extraction=extraction,
                 opted_out=opted_out,
+                turns=snapshot.transcript or [],
             )
         set_span_attributes(
             stage, booked=booked is not None, time_from=booked.time_from if booked else "none"
