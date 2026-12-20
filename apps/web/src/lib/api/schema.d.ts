@@ -17369,6 +17369,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How you are warned when an outside service is running out */
+        get: operations["read_my_warnings_v1_ops_warnings_get"];
+        /** Switch your own warnings on or off */
+        put: operations["set_my_warnings_v1_ops_warnings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/warnings/number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add or change your WhatsApp number, and send it a code */
+        post: operations["add_my_number_v1_ops_warnings_number_post"];
+        /** Forget your WhatsApp number */
+        delete: operations["remove_my_number_v1_ops_warnings_number_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/warnings/number/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm your WhatsApp number with the code */
+        post: operations["confirm_my_number_v1_ops_warnings_number_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/warnings/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send our warning messages to Meta for approval */
+        post: operations["submit_warning_templates_v1_ops_warnings_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/warnings/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send yourself a test by every way you have on */
+        post: operations["send_me_a_test_v1_ops_warnings_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/webhooks": {
         parameters: {
             query?: never;
@@ -19034,6 +19121,26 @@ export interface components {
             business_type?: string | null;
             /** Jobs */
             jobs: components["schemas"]["JobRefIn"][];
+        };
+        /** AdminWarningsOut */
+        AdminWarningsOut: {
+            /** Code Waiting */
+            code_waiting: boolean;
+            /** Email */
+            email: string | null;
+            /** Email On */
+            email_on: boolean;
+            /** Number Confirmed */
+            number_confirmed: boolean;
+            /** Number Masked */
+            number_masked: string | null;
+            /** Told By Email */
+            told_by_email: number;
+            /** Told By Whatsapp */
+            told_by_whatsapp: number;
+            whatsapp: components["schemas"]["OwnWhatsAppOut"];
+            /** Whatsapp On */
+            whatsapp_on: boolean;
         };
         /** AdminWhatsAppAccountOut */
         AdminWhatsAppAccountOut: {
@@ -24962,6 +25069,11 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /** CodeIn */
+        CodeIn: {
+            /** Code */
+            code: string;
         };
         /** CodeOut */
         CodeOut: {
@@ -35594,6 +35706,11 @@ export interface components {
             /** Weeks */
             weeks: components["schemas"]["NumberWeekOut"][];
         };
+        /** NumberIn */
+        NumberIn: {
+            /** Number */
+            number: string;
+        };
         /**
          * NumberOut
          * @description One number this account may dial from, or be answered on.
@@ -36376,6 +36493,24 @@ export interface components {
             using: string;
             /** Voice Provider */
             voice_provider: string | null;
+        };
+        /** OwnWhatsAppOut */
+        OwnWhatsAppOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Messages */
+            messages: components["schemas"]["WarningMessageOut"][];
+            /** Missing */
+            missing: string[];
+            /** Number Connected */
+            number_connected: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_set_up" | "number_waiting" | "not_sent" | "waiting" | "refused" | "ready";
+            /** Unread */
+            unread: boolean;
         };
         /**
          * OwnerIn
@@ -43827,6 +43962,13 @@ export interface components {
              */
             updated_at: string;
         };
+        /** SwitchesIn */
+        SwitchesIn: {
+            /** Email On */
+            email_on: boolean;
+            /** Whatsapp On */
+            whatsapp_on: boolean;
+        };
         /** TeachItemIO */
         TeachItemIO: {
             /**
@@ -45117,6 +45259,22 @@ export interface components {
             item: string;
             /** Mark */
             mark: string;
+        };
+        /**
+         * TestSentOut
+         * @description What became of the test, per way. `off`: that way is switched off for you.
+         */
+        TestSentOut: {
+            /**
+             * Email
+             * @enum {string}
+             */
+            email: "sent" | "failed" | "off";
+            /**
+             * Whatsapp
+             * @enum {string}
+             */
+            whatsapp: "sent" | "failed" | "off" | "waiting_for_meta";
         };
         /** TestSettingOut */
         TestSettingOut: {
@@ -47912,6 +48070,32 @@ export interface components {
             name: string;
             /** On File */
             on_file: boolean;
+        };
+        /**
+         * WarningMessageOut
+         * @description One of our messages as Meta is asked to approve it.
+         */
+        WarningMessageOut: {
+            /** Body */
+            body: string | null;
+            /** Button */
+            button: string | null;
+            /** Footer */
+            footer: string | null;
+            /** Header */
+            header: string | null;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "service_low" | "service_fine" | "admin_code";
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_sent" | "waiting" | "approved" | "refused" | "unknown";
         };
         /** WebhookAck */
         WebhookAck: {
@@ -81191,6 +81375,221 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudioVoicesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_my_warnings_v1_ops_warnings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminWarningsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_my_warnings_v1_ops_warnings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminWarningsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_my_number_v1_ops_warnings_number_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminWarningsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    remove_my_number_v1_ops_warnings_number_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminWarningsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    confirm_my_number_v1_ops_warnings_number_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminWarningsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    submit_warning_templates_v1_ops_warnings_templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnWhatsAppOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    send_me_a_test_v1_ops_warnings_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestSentOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

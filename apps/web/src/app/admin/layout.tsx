@@ -52,6 +52,7 @@ import { currentNavItem } from "@/lib/nav";
 import { AdminIdleTimeoutModal } from "@/components/authn/adminIdleTimeoutModal";
 import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
 import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
+import { BalancesStrip } from "@/components/admin/balances";
 import { AdminLiveUpdates } from "@/components/admin/adminLiveUpdates";
 import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
 import { adminAuthn, ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
@@ -794,6 +795,8 @@ export default function AdminLayout({
                 {/* One statement about the whole window, above every screen — the same strip and
                     the same position as the client shell's. Renders nothing while online. */}
                 <OfflineBanner />
+                {/* A service every call needs is out or nearly: said on every page (D-1169). */}
+                <BalancesStrip />
                 <TopHeader onMenuToggle={() => setIsMobileOpen(true)} />
                 <div className="flex min-h-0 flex-1">
                   <Sidebar isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />

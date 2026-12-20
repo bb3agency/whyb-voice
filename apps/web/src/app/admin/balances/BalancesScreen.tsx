@@ -1,0 +1,240 @@
+"use client";
+
+/**
+ * What is left at every outside service we pay for, worst first (D-1169).
+ *
+ * The face says only what is left, for how long, and what stops. How we know it, the top-up form,
+ * the warning levels and the reminders are one tap away, in the service's drawer.
+ */
+
+import { useState } from "react";
+import { ExternalLink } from "lucide-react";
+
+import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
+import { BALANCES_READ, BalanceChip } from "@/components/admin/balances";
+import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { FoldPanel } from "@/components/console/foldPanel";
+import { PageStack, Panel } from "@/components/console/panel";
+import { PageTop } from "@/components/console/pageTop";
+import {
+  NoticeBox,
+  ProblemNotice,
+  RestrictionNote,
+  SECONDARY_BUTTON_SM,
+  Skeleton,
+  formatIST,
+  formatISTDate,
+} from "@/components/ui";
+import { callsAtRisk, daysLeft, inTrouble, stateSentence, useBalances, type Balances, type ServiceBalance } from "@/lib/api/balances";
+import { useCopilotSurface } from "@/lib/copilot/registry";
+import { noFill } from "@/lib/copilot/types";
+
+import { ServiceDrawer } from "./ServiceDrawer";
+import { WarningsPanels } from "./WarningsPanels";
+
+const HOW_SURE: Record<Exclude<ServiceBalance["known_by"], "nothing">, string> = {
+  read: "Exact",
+  estimate: "Our estimate",
+  typed: "Typed by us",
+};
+
+function state(service: ServiceBalance) {
+  return service.in_use ? <BalanceChip service={service} /> : <span className="text-meta text-ink-muted">Not in use</span>;
+}
+
+/** "Google Gemini is", "Google Gemini and Sarvam are": what holds the calls. */
+function stoppedBy(data: Balances): string {
+  const names = (data.calls_stopped?.services ?? []).map((key) => data.services.find((s) => s.key === key)?.name ?? key);
+  if (names.length === 0) return "the service below is";
+  return names.length === 1 ? `${names[0]} is` : `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are`;
+}
+
+/** How long it lasts; for an allowance with no pace, when it fills up again. */
+function lasts(service: ServiceBalance): string | null {
+  if (service.state === "out") return "None";
+  const days = daysLeft(service);
+  if (days) return days;
+  const resets = formatISTDate(service.allowance?.resets_on);
+  return resets ? `Renews ${resets}` : null;
+}
+
+/** The sentence over the page: is anything about to stop? */
+function verdict(data: Balances) {
+  const used = data.services.filter((s) => s.in_use);
+  const trouble = used.filter(inTrouble);
+  const worst = trouble.find(callsAtRisk) ?? trouble[0];
+  const unknown = data.counts.not_known;
+  const tail = unknown > 0 ? ` ${unknown} not known.` : "";
+  if (data.calls_stopped) return <><b>Calls have stopped.</b>{worst ? ` ${stateSentence(worst)}` : ""}</>;
+  if (worst) {
+    return (
+      <>
+        <b>{callsAtRisk(worst) ? "Calls may stop soon." : "Nothing has stopped."}</b> {stateSentence(worst)}
+      </>
+    );
+  }
+  if (used.length === 0) return "No outside service is in use yet.";
+  if (unknown === used.length) return <><b>We cannot say.</b> No service has a figure yet.</>;
+  return <><b>Nothing is running out.</b>{tail}</>;
+}
+
+export function BalancesScreen() {
+  const access = useAdminAccess(BALANCES_READ, "see what is left at each service");
+  const identityLoading = identityAnswerPending(useAdminMe());
+  const balances = useBalances(!identityLoading && !access.refused);
+  const data = balances.data;
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const opened = data?.services.find((s) => s.key === openKey) ?? null;
+  const used = data?.services.filter((s) => s.in_use) ?? [];
+  const unused = data?.services.filter((s) => !s.in_use) ?? [];
+
+  useCopilotSurface({
+    route: "/admin/balances",
+    title: "Balances",
+    realm: "admin",
+    fields: [],
+    apply: noFill,
+    facts: used.map((s) => ({
+      key: s.key,
+      label: s.name,
+      value: [s.state.replace("_", " "), s.left_text, daysLeft(s)].filter(Boolean).join(", "),
+    })),
+  });
+
+  return (
+    <PageStack>
+      <PageTop
+        summaryPending={!access.refused && balances.isPending}
+        summary={data ? verdict(data) : null}
+      />
+      <RestrictionNote reason={access.refused ? access.reason : null} />
+      {access.refused ? null : balances.isPending ? (
+        <Panel>
+          <Skeleton rows={6} />
+        </Panel>
+      ) : !data ? (
+        <Panel>
+          <ProblemNotice
+            error={balances.error}
+            what="Balances could not be read."
+            note="This does not mean they are fine."
+            onRetry={() => void balances.refetch()}
+          />
+        </Panel>
+      ) : (
+        <>
+          {data.calls_stopped ? (
+            <Panel>
+              <NoticeBox tone="stop" role="alert" title={`No calls since ${formatIST(data.calls_stopped.since)}`}>
+                They start again by themselves once {stoppedBy(data)} put right.
+              </NoticeBox>
+            </Panel>
+          ) : null}
+          <Panel>
+            {used.length === 0 ? (
+              <p className="text-body text-ink-muted">Services appear here once their keys are saved.</p>
+            ) : (
+              <ServiceTable label="Outside services" services={used} onOpen={setOpenKey} />
+            )}
+          </Panel>
+          {unused.length > 0 ? (
+            <FoldPanel title="Not in use" aside={String(unused.length)} defaultOpen={false}>
+              <ServiceTable label="Services not in use" services={unused} onOpen={setOpenKey} />
+            </FoldPanel>
+          ) : null}
+          {opened ? <ServiceDrawer key={opened.key} service={opened} onClose={() => setOpenKey(null)} /> : null}
+        </>
+      )}
+      {access.refused || identityLoading ? null : <WarningsPanels />}
+    </PageStack>
+  );
+}
+
+function ServiceTable({
+  label,
+  services,
+  onOpen,
+}: {
+  label: string;
+  services: ServiceBalance[];
+  onOpen: (key: string) => void;
+}) {
+  const columns: DataColumn<ServiceBalance>[] = [
+    {
+      id: "service",
+      header: "Service",
+      width: "grow",
+      // Below a desktop this cell carries the columns that have no room.
+      cell: (s) => (
+        <div className="min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <p className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{s.name}</p>
+            <span className="shrink-0 sm:hidden">{state(s)}</span>
+          </div>
+          <p className="mt-0.5 text-meta font-normal text-ink-muted [overflow-wrap:anywhere] xl:hidden">
+            If it runs out: {s.stops}
+          </p>
+        </div>
+      ),
+    },
+    { id: "state", header: "State", width: "fit", hideBelow: "sm", cell: state },
+    {
+      id: "left",
+      header: "Left",
+      width: "fit",
+      card: "block",
+      cell: (s) => (
+        <div>
+          <p className="text-ink tabular-nums">
+            <span className={s.left_text ? "font-semibold" : "text-ink-muted"}>{s.left_text ?? "Not known"}</span>
+            {s.state !== "out" && lasts(s) ? <span className="sm:hidden">, {lasts(s)?.replace(/^./, (c) => c.toLowerCase())}</span> : null}
+          </p>
+          {s.known_by === "nothing" ? null : (
+            <p className="text-meta text-ink-muted">
+              {HOW_SURE[s.known_by]}
+              {s.as_of ? `, ${formatIST(s.as_of)}` : ""}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "lasts",
+      header: "Lasts",
+      width: "fit",
+      hideBelow: "sm",
+      cell: (s) => <span className={lasts(s) ? "text-ink tabular-nums" : "text-ink-muted"}>{lasts(s) ?? "Not known"}</span>,
+    },
+    {
+      id: "stops",
+      header: "If it runs out",
+      width: "grow",
+      hideBelow: "xl",
+      cell: (s) => <p className="text-ink-muted [overflow-wrap:anywhere]">{s.stops}</p>,
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      width: "fit",
+      card: "block",
+      cell: (s) => (
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" className={SECONDARY_BUTTON_SM} aria-label={`Details of ${s.name}`} onClick={() => onOpen(s.key)}>
+            Details
+          </button>
+          <a
+            href={s.pay_url}
+            target="_blank"
+            rel="noreferrer"
+            className={SECONDARY_BUTTON_SM}
+            aria-label={`${s.pay_label} (opens in a new tab)`}
+          >
+            Pay
+            <ExternalLink aria-hidden className="size-3.5" />
+          </a>
+        </div>
+      ),
+    },
+  ];
+  return <DataTable label={label} rows={services} getRowId={(s) => s.key} columns={columns} />;
+}

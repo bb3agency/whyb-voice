@@ -29,6 +29,7 @@ import {
   Stethoscope,
   ThumbsUp,
   UserPlus,
+  Wallet,
 } from "lucide-react";
 
 /**
@@ -204,6 +205,15 @@ export const ADMIN_NAV: NavGroup[] = [
         icon: SlidersHorizontal,
         permission: "ops:manage",
         action: "open the operations console",
+      },
+      {
+        // What is left at every outside service, and who is warned (D-1169). First in the group
+        // after Operations: a service that runs out stops every client's calls at once.
+        href: "/admin/balances",
+        label: "Balances",
+        icon: Wallet,
+        permission: "ops:read",
+        action: "see what is left at each service",
       },
       {
         // THE ALERT BOARD (D-591). Its own entry, and this one is not a convenience: until
