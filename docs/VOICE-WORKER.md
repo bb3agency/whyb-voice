@@ -146,7 +146,8 @@ before a release", says what it covers.
 - **A question nobody answered** is not put again (D-1166). After `reask_after_ms` the caller is
   asked, once, if they are there, in the line for a quiet caller; not while they have something to do
   on their phone, nor after words the agent let go. An opening's question is
-  `own_loop_unanswered_ask_seconds`' alone. The console ships 5 seconds; 10 is proposed.
+  `own_loop_unanswered_ask_seconds`' alone. The console ships 10 seconds, and half of the client's
+  own limit for a silent line where that limit would leave no time to answer.
 - **A question passed over** is let be (`whyb_shared/asked_questions.py`): put twice on a call, cut-off
   askings counted, it is dropped from a reply. A third asking is said when the caller names it again,
   asks for something to be done, or asks something whose whole reply it is. The script's ordered
@@ -173,7 +174,9 @@ before a release", says what it covers.
 - **Words for somebody else**: where silence can be right the request offers the model the mark
   `keep_listening`, and that reply is not spoken, not lost and not asked for again. Never offered after
   a question, a request, an answer, an "okay" or a goodbye, on an open step, before the first reply or
-  twice running. A mark and not a tool: Pipecat 1.18 withdraws an early answer that calls a tool and
+  twice running. With no voice for `own_loop_listen_answer_ms` (3,000) after it the model is asked
+  once to answer the words after all, and silence is not offered then; while a voice goes on the agent
+  keeps listening. A mark and not a tool: Pipecat 1.18 withdraws an early answer that calls a tool and
   asks the model again (`pipecat/services/llm_service.py`, `_run_function_calls_past_extensions`).
   Shaped like an internal name, which the guard never lets a voice say.
 - **The waiting line of a business's own action** is in the transcript and not in the conversation,

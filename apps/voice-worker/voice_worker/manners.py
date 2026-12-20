@@ -90,6 +90,11 @@ _WRAP_UP_NOTE: Final = (
 )
 
 
+_FOR_YOU_NOTE: Final = (
+    "Nobody has gone on talking, so the person's last words were for you. Answer them now, in "
+    "short. Not understood? Ask for it once."
+)
+
 _LATE_NOTE: Final = (
     "The line is quiet, and what you were doing for the person is finished (above). If they do not "
     "know yet what came of it, tell them in one short sentence. If they do, go on from where you "
@@ -213,6 +218,8 @@ class Conductor:
         self._checked = False
         #: The last turn was let go unanswered, because it was not for the agent.
         self._listens = False
+        #: It was answered after all, when nobody went on talking: once for each turn.
+        self._answered_after_all = False
 
         #: Goes up with every turn and every cut, so a reply to a turn that is over is known.
         self._turn = 0
@@ -408,6 +415,7 @@ class Conductor:
         self._asked_again = self._goodbye = self._goodbye_asked = self._spoke = False
         self._hang_up_refused = self._refused_once = False
         self._answered_opening = True
+        self._answered_after_all = False
         self._looking_up = False
         self._filler_at, self._owed = None, True
         self._second_from, self._second_filled = None, False
@@ -1040,6 +1048,8 @@ class Conductor:
             await self._tick_unanswered(now, self._manners.unanswered_ask_s)
             return
         manners = self._manners
+        if await self._answer_after_all(now):
+            return
         if self._silent_too_long(now):
             await self.finish("silence")
             return
@@ -1063,19 +1073,45 @@ class Conductor:
             and (not self._nudges or now >= answered_by)
         )
 
+    async def _answer_after_all(self, now: float) -> bool:
+        """The agent took the last words to be for somebody else, and no voice followed them: the
+        caller is waiting for it. Asked past the turn's own note, so silence is not offered."""
+        wait_ms = self._manners.listen_answer_ms
+        if (
+            not self._listens
+            or self._answered_after_all
+            or self._caller_speaking
+            or now - self._last_sound < wait_ms / 1000
+            or self._ledger.quiet_ms() < wait_ms
+        ):
+            return False
+        self._answered_after_all = True
+        self.note(_FOR_YOU_NOTE)
+        await self.ask_model(owed=False)
+        return True
+
+    def _presence_wait_ms(self, wait_ms: int) -> float:
+        """Sooner where the client closes a silent line before they could answer the question."""
+        limit_s = self._manners.end_after_silence_s
+        if limit_s is None or wait_ms + self._manners.nudge_answer_ms <= limit_s * 1000:
+            return wait_ms
+        return limit_s * 1000 / 2
+
     async def _check_presence(self, now: float) -> bool:
         """After a question nobody answered: are they there? The question is not put again, because
         the caller leads and may have left it on purpose."""
         manners = self._manners
+        if manners.reask_after_ms is None:
+            return False
+        wait_ms = self._presence_wait_ms(manners.reask_after_ms)
         if (
-            manners.reask_after_ms is None
-            or not (manners.nudge_count and manners.nudge_phrase)
+            not (manners.nudge_count and manners.nudge_phrase)
             or self._checked
             or self._nudges
             or self._listens
             or self._caller_speaking
-            or now - self._last_sound < manners.reask_after_ms / 1000
-            or self._ledger.quiet_ms() < manners.reask_after_ms
+            or now - self._last_sound < wait_ms / 1000
+            or self._ledger.quiet_ms() < wait_ms
             or not _asks(self._ledger.last_line())
             or self._doing_something()
         ):

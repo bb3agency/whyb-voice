@@ -42,7 +42,7 @@ SETTINGS = (
     ("call_turn_silence_ms", 250, 3000, 3001, LIVE_AGENTS),
     ("call_nudge_count", 1, 5, 6, LIVE_AGENTS),
     ("call_end_after_silence_seconds", 20, 5, 4, LIVE_AGENTS),
-    ("call_reask_after_ms", 5000, 1500, 1450, LIVE_AGENTS),
+    ("call_reask_after_ms", 10_000, 1500, 1450, LIVE_AGENTS),
     ("agent_call_cap_default_seconds", 600, 3600, 59, LIVE_AGENTS),
     ("qa_sample_percent", 5, 100, 0, LIVE),
     ("wallet_topup_min_inr", Decimal("100.00"), "1.00", "0.50", LIVE),

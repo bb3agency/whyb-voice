@@ -35,6 +35,7 @@ from whyb_shared.call_script import (
 from whyb_shared.said_aloud import Wording
 from whyb_shared.speech_stops import (
     HANDLING,
+    LISTEN_MARK,
     NOTE_MAX_CHARS,
     SAY_AGAIN_MARK,
     Note,
@@ -589,12 +590,39 @@ def test_what_was_not_understood_is_asked_for_once_and_then_otherwise() -> None:
 
 
 @pytest.mark.parametrize(
+    "said",
+    [
+        "hello hello",
+        "are you there",
+        "how much is it",
+        "please send it to me",
+        "it is four of them",
+        "my number is 98765",
+        "okay",
+        "one minute",
+        "no thank you",
+        "I did not hear that",
+        "near the lake",
+    ],
+)
+def test_silence_is_never_offered_where_an_answer_is_owed(said: str) -> None:
+    spoken = talk("a flat", "Near the lake or the station?", said)
+    watch = SpeechWatch(SpeechRules(), language="en-IN", can_listen=True)
+    note = watch.note(spoken)
+    assert note is None or (not note.may_listen and LISTEN_MARK not in note.text)
+
+
+@pytest.mark.parametrize(
     ("said", "reply_", "asks"),
     [
         ("sorry I did not understand", "You pay once and keep it.", True),
         ("sorry I did not understand", "You pay once. Shall I book it?", False),
         ("sorry I did not understand", "Tap Register on the screen.", False),
         ("sorry I did not understand", "Okay.", False),
+        ("అర్థం కాలేదు", "You pay once and keep it.", True),
+        ("నాకు అర్థం కావట్లేదు అండి", "You pay once and keep it.", True),
+        ("ఏమీ అర్థం కాలేదు", "You pay once and keep it.", True),
+        ("అర్థమైంది", "You pay once and keep it.", False),
         ("I see", "You pay once and keep it.", False),
     ],
 )

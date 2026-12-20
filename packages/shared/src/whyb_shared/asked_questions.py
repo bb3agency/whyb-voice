@@ -83,8 +83,12 @@ def _back_to_it(said: str, question: str) -> bool:
 
 
 def answers_one_of(said: str, line: str) -> bool:
-    """`said` may be an answer: it names something a question of `line` does."""
-    return any(_back_to_it(said, question) for question, _ in _questions(line))
+    """`said` may be an answer: it names something a question of `line` does. One word in common is
+    enough, because an answer taken for anything else would be met with silence."""
+    return any(
+        _back_to_it(said, question) or _meaning(said) & _meaning(question)
+        for question, _ in _questions(line)
+    )
 
 
 def counts(question: str, steps: Sequence[str] = ()) -> bool:

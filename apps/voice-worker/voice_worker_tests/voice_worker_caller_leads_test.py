@@ -7,6 +7,7 @@ something better is measured, not shown (`scripts/eval_off_script.py`)."""
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 
 import pytest
@@ -291,6 +292,44 @@ async def test_side_talk_is_let_go_and_the_next_words_are_answered(stand: Stand)
     assert LISTEN_MARK not in str(call.asked[2]), "nor offered to a question"
 
 
+async def test_a_wrong_silence_is_answered_after_three_seconds_and_once(stand: Stand) -> None:
+    phone, call = await _whole(
+        stand,
+        SHOP,
+        ("my cycle makes a noise", BRAKE),
+        ("the sound comes from the back wheel", LISTEN_MARK),
+    )
+    quiet_from = time.monotonic() + 0.6
+    call.replies.append(Reply(["Then bring it in and we look at the wheel."]))
+    await phone.until_agent_speaks(6)
+    assert 2.5 < time.monotonic() - quiet_from < 4.5
+    await phone.until_agent_stops()
+    heard = await _heard(phone, call)
+    assert heard[1:] == [BRAKE, "Then bring it in and we look at the wheel."]
+    assert len(call.asked) == 3, "asked once more and no oftener"
+    last = str(call.asked[2]["contents"][-1])
+    assert "last words were for you" in last and LISTEN_MARK not in last
+
+
+async def test_while_the_side_talk_goes_on_it_keeps_listening(stand: Stand) -> None:
+    key, call = stand.call(
+        BRAKE,
+        LISTEN_MARK,
+        words=("my cycle makes a noise", "put it on the table over there", "", "", ""),
+        **{**ENGLISH, **SHOP},
+    )
+    phone = await stand.phone(key)
+    for _ in range(2):
+        await phone.until_agent_stops()
+        phone.say(0.6)
+    for _ in range(3):
+        await asyncio.sleep(1.8)
+        phone.say(0.5)
+    await asyncio.sleep(1.5)
+    assert len(call.asked) == 2, "a voice every two seconds is somebody still talking"
+    assert (await _heard(phone, call))[1:] == [BRAKE]
+
+
 async def test_silence_is_refused_to_a_question_and_twice_running(stand: Stand) -> None:
     phone, call = await _whole(
         stand,
@@ -310,7 +349,7 @@ async def test_after_it_the_line_still_asks_if_they_are_there(stand: Stand) -> N
         SHOP,
         ("my cycle makes a noise", BRAKE),
         ("put it on the table over there", LISTEN_MARK),
-        manners=manners,
+        manners={**manners, "listen_answer_ms": 10_000},
     )
     await phone.until_agent_stops()
     assert (await _heard(phone, call))[1:] == [BRAKE, "Are you there?"]

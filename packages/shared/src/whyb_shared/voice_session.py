@@ -330,6 +330,9 @@ class CallManners(BaseModel):
     wrap_up_s: int = Field(default=30, ge=10, le=120)
     #: After a question, this much quiet and they are asked if they are there; None never.
     reask_after_ms: int | None = Field(default=None, ge=500, le=30_000)
+    #: Words the agent took to be for somebody else are answered after all when no voice follows
+    #: them for this long.
+    listen_answer_ms: int = Field(default=3000, ge=1000, le=10_000)
     background_sound: Literal["office", "office-quiet"] | None = None
     background_volume_pct: int = Field(default=15, ge=0, le=100)
 

@@ -671,6 +671,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Only until the opening is answered. After that the agent's own silence settings "
         "hold, such as the extra time for a caller who is following steps on their phone.",
     ),
+    "own_loop_listen_answer_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Answer after all when nobody goes on",
+        "Words the agent took to be for somebody else are answered after this much silence.",
+        _OWN_LOOP,
+        details="While a voice goes on, the agent keeps listening.",
+    ),
     "own_loop_unanswered_asks": _m(
         "voice-engine",
         "own-loop",
@@ -3247,6 +3255,9 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         kind="duration", unit="seconds", help="3 to 30."
     ),
     "own_loop_unanswered_asks": ControlHint(unit="times", help="1 to 5."),
+    "own_loop_listen_answer_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="1,000 to 10,000."
+    ),
     "own_loop_wrap_up_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 120."),
     "stopped_agent_call_seconds": ControlHint(kind="duration", unit="seconds", help="30 to 300."),
     "stopped_agent_silence_seconds": ControlHint(kind="duration", unit="seconds", help="3 to 30."),

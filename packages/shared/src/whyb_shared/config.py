@@ -680,6 +680,9 @@ class Settings(BaseSettings):
     #: does not.
     own_loop_unanswered_ask_seconds: int = Field(default=7, ge=3, le=30)
     own_loop_unanswered_asks: int = Field(default=2, ge=1, le=5)
+    #: The agent took the caller's words to be for somebody else and said nothing. With no voice for
+    #: this long they were for it after all, and it answers them.
+    own_loop_listen_answer_ms: int = Field(default=3000, ge=1000, le=10_000, multiple_of=100)
     own_loop_wrap_up_seconds: int = Field(default=30, ge=10, le=120)
     #: An agent stopped for credit says one sentence and goodbye. These bound a caller who stays:
     #: the whole call, and the silence after which it closes.
@@ -893,7 +896,7 @@ class Settings(BaseSettings):
     #: Milliseconds of quiet after a question before the caller is asked if they are there, on
     #: whole tenths (D-835, D-907). The question is not put again (D-1166). "Never" stays a
     #: per-agent or account choice.
-    call_reask_after_ms: int = Field(default=5000, ge=1500, le=10_000, multiple_of=100)
+    call_reask_after_ms: int = Field(default=10_000, ge=1500, le=10_000, multiple_of=100)
     #: Whether the agent says a short "haan ji" when a caller pauses mid-explanation (Bolna's
     #: `backchanneling`). Off by the founder's decision of 25 Nov 2026: off, the agent waits
     #: silently. Saving it republishes every live agent.

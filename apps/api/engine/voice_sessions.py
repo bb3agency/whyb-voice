@@ -249,6 +249,7 @@ def _manners(
         if cfg.nudge_after_seconds and cfg.nudge_count
         else None,
         unanswered_asks=settings.own_loop_unanswered_asks,
+        listen_answer_ms=settings.own_loop_listen_answer_ms,
         end_after_silence_s=cfg.end_after_silence_seconds,
         filler_lines=list(cfg.filler_lines)[:20],
         filler_after_ms=cfg.thinking_delay_ms,
