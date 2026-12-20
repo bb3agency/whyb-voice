@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, get_args
 from uuid import UUID
 
 import pytest
@@ -50,7 +50,7 @@ from whyb_shared.engine import (
 )
 from whyb_shared.languages import LANGUAGES
 from whyb_shared.opening_notices import NONE_SAID
-from whyb_shared.spoken_style import WHY_PREFIX, CallWhy, opening_in, style_for, why_line_in
+from whyb_shared.spoken_style import CallWhy, opening_in, why_line_in
 
 pytestmark = pytest.mark.anyio
 
@@ -164,15 +164,35 @@ def test_the_reason_goes_before_the_question_and_touches_no_notice() -> None:
     assert with_why(long, why) == long, "more than the dial can tell the model it said"
 
 
-def test_every_reason_has_its_english_sentence_and_claims_nothing_where_none_is_written() -> None:
-    for why in ("asked", "missed", "cut_short", "follow_up", "new_lead"):
-        line = why_line_in("en-IN", why)  # type: ignore[arg-type]
-        assert line.endswith(".")
-        for tag in ("te-IN", "hi-IN"):
-            style = style_for(tag)
-            assert style is not None
-            written = (style.openings or {}).get(f"{WHY_PREFIX}{why}", "")
-            assert why_line_in(tag, why) == written  # type: ignore[arg-type]
+#: The founder's own lines, approved 20 Dec 2026, letter for letter.
+TELUGU_WHY: dict[CallWhy, str] = {
+    "asked": "మీరు తిరిగి కాల్ చేయమన్నారు కదా, అందుకే చేస్తున్నాను.",
+    "missed": "మీరు మాకు కాల్ చేశారు, అప్పుడు తీయలేకపోయాము, sorry అండి.",
+    "cut_short": "ఇందాక మన కాల్ మధ్యలో కట్ అయిపోయింది, sorry అండి.",
+    "follow_up": "ఇంతకుముందు మనం మాట్లాడిన విషయం గురించి కాల్ చేస్తున్నాను.",
+    "new_lead": "మీరు మాకు ఎంక్వైరీ పంపారు కదా, దాని గురించి కాల్ చేస్తున్నాను.",
+}
+
+
+def test_every_reason_speaks_the_founders_own_telugu_line() -> None:
+    assert set(TELUGU_WHY) == set(get_args(CallWhy))
+    opening = dial_first_words(
+        _row("outbound", "te-IN"), test_call=False, call_is_recorded=True, through_line=True
+    )
+    assert opening is not None
+    question = opening[opening.rindex("ఇప్పుడు") :]
+    for why, line in TELUGU_WHY.items():
+        assert why_line_in("te-IN", why) == line
+        said = with_why(opening, line)
+        assert said.endswith(f"{line} {question}"), "right before the question"
+
+
+def test_english_keeps_its_reasons_and_no_other_language_says_one_nobody_wrote() -> None:
+    for why in get_args(CallWhy):
+        assert why_line_in("en-IN", why).endswith(".")
+        for language in LANGUAGES.values():
+            if language.bcp47 not in ("en-IN", "te-IN"):
+                assert why_line_in(language.bcp47, why) == ""
     assert why_line_in("en-IN", None) == ""
 
 
