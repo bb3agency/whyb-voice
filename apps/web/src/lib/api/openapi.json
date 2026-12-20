@@ -50010,6 +50010,10 @@
             ],
             "title": "Email"
           },
+          "email_blocked": {
+            "title": "Email Blocked",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -50042,7 +50046,8 @@
           "role",
           "created_at",
           "activated",
-          "stay_signed_in"
+          "stay_signed_in",
+          "email_blocked"
         ],
         "title": "OperatorOut",
         "type": "object"
@@ -90447,6 +90452,75 @@
           }
         },
         "summary": "Promote or demote an operator (step-up confirmed, audited)",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:operators"
+      }
+    },
+    "/v1/admin/operators/{operator_id}/email-retry": {
+      "post": {
+        "description": "For an operator whose mailbox works again. If our email service still refuses it, it is reported again and shows here again. Requires `X-Confirm-Action: retry_operator_email:<operator_id>`.",
+        "operationId": "retry_operator_email_v1_admin_operators__operator_id__email_retry_post",
+        "parameters": [
+          {
+            "description": "The operator account's `admin_users.id`.",
+            "in": "path",
+            "name": "operator_id",
+            "required": true,
+            "schema": {
+              "description": "The operator account's `admin_users.id`.",
+              "format": "uuid",
+              "title": "Operator Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send to an operator's bouncing address again (step-up confirmed, audited)",
         "tags": [
           "admin"
         ],

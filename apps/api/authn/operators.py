@@ -128,12 +128,14 @@ from apps.api.authn.service import enqueue_admin_setup_email
 from apps.api.authn.sessions import revoke_subject_sessions
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
+from apps.api.core.email_suppression import normalize_address
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import SUPERADMIN_ROLE
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import credential_session, untenanted_session
+from apps.api.notifications import email_events
 
 log = get_logger(__name__)
 
@@ -170,6 +172,8 @@ class OperatorAccount:
     activated: bool
     #: Their own "Stay signed in" switch (D-766), shown so a superadmin can switch it off.
     stay_signed_in: bool
+    #: Our email service has stopped delivering to them, so no setup or reset link arrives.
+    email_blocked: bool = False
 
 
 def _refuse_self(actor: Principal, operator_id: UUID, *, act: str) -> None:
@@ -268,6 +272,7 @@ async def _account(session: AsyncSession, operator_id: UUID, *, live_only: bool)
         created_at=row[4],
         activated=operator_id in activated,
         stay_signed_in=bool(row[5]),
+        email_blocked=bool(await email_events.blocked_among(session, [str(row[1] or "")])),
     )
 
 
@@ -294,6 +299,10 @@ async def list_operators() -> list[OperatorAccount]:
                 )
             )
         ).all()
+        blocked = {
+            b.address
+            for b in await email_events.blocked_among(session, [str(r[1]) for r in rows if r[1]])
+        }
     ids = [UUID(str(row[0])) for row in rows]
     async with credential_session() as session:
         activated = await subjects_with_password(session, realm=ADMIN_REALM, subject_ids=ids)
@@ -306,6 +315,7 @@ async def list_operators() -> list[OperatorAccount]:
             created_at=row[4],
             activated=UUID(str(row[0])) in activated,
             stay_signed_in=bool(row[5]),
+            email_blocked=normalize_address(str(row[1] or "")) in blocked,
         )
         for row in rows
     ]
@@ -546,6 +556,27 @@ async def switch_off_stay_signed_in(
         return await _account(session, operator_id, live_only=True)
 
 
+async def send_email_again(
+    *, actor: Principal, operator_id: UUID, reason: str, ip: str | None
+) -> OperatorAccount:
+    """Send to an operator's address again after it bounced, once its mailbox works (D-1130). Not
+    refused on the actor's own account: it grants nothing, and they may be the one locked out."""
+    async with credential_session() as session:
+        await _hold_actor_authority(session, actor, operator_id)
+        account = await _account(session, operator_id, live_only=True)
+        if account.email is not None and await email_events.clear_by_owner(session, account.email):
+            await write_audit(
+                session,
+                action="admin.operator_email_retried",
+                actor=actor,
+                object_type="admin_user",
+                object_id=str(operator_id),
+                ip=ip,
+                summary={"reason": reason},
+            )
+        return await _account(session, operator_id, live_only=True)
+
+
 async def reissue_setup_link(
     *,
     actor: Principal,
@@ -630,6 +661,7 @@ __all__ = [
     "list_operators",
     "reissue_setup_link",
     "revoke_operator",
+    "send_email_again",
     "set_operator_role",
     "switch_off_stay_signed_in",
 ]

@@ -230,6 +230,16 @@ describe("who holds a client account", () => {
     expect(screen.getByText(/9 leads are still assigned to them/)).toBeTruthy();
   });
 
+  it("does not count a deactivated owner as one who keeps the account manageable", async () => {
+    const gone: TenantMember = { ...STAFF, role: "owner", deactivated: true };
+    await renderMembers({ [MEMBERS_PATH]: [OWNER, gone] });
+
+    const remove = await screen.findAllByRole("button", { name: /Remove access/ });
+    fireEvent.click(remove[0]!);
+    expect(screen.getByText(/only owner on the account/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Type REMOVE to confirm/)).toBeNull();
+  });
+
   it("offers no removal control at all for the only owner, and says why", async () => {
     const { calls } = await renderMembers();
 

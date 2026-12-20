@@ -36,8 +36,8 @@ DAILY_SUMMARY_AUDIT: Final = "organization.daily_summary_set"
 ALERT_PREFERENCES_AUDIT: Final = "notification.preferences_set"
 #: The owner asked us to send to an address our email provider had stopped delivering to.
 EMAIL_RETRY_AUDIT: Final = "notification.email_retry"
-#: The account's own addresses: the billing inbox, its owners, its team (at most
-#: `team_alerts/service.MAX_CONTACTS`) and the reader. Read with this LIMIT whatever it holds.
+#: The most bouncing addresses one answer names, and the most a member of staff is checked for:
+#: the billing inbox, the owners, the confirmed team addresses and their own.
 MAX_EMAIL_HEALTH_ADDRESSES: Final = 50
 #: The worker job a "Send me a sample" queues (`apps/workers/notifications.send_alert_sample`).
 SAMPLE_JOB: Final = "send_alert_sample"
@@ -322,6 +322,9 @@ class EmailRetryIn(BaseModel):
 
 async def _account_addresses(session: AsyncSession, principal: Principal) -> list[str]:
     assert principal.tenant_id is not None
+    if principal.role is not None and role_has(principal.role, "org:manage"):
+        # Whoever can press Try again is shown everyone it is for.
+        return sorted(await email_events.account_addresses(session, principal.tenant_id))
     rows = (
         await session.execute(
             _ACCOUNT_ADDRESSES,
@@ -340,7 +343,7 @@ async def _email_health(session: AsyncSession, principal: Principal) -> EmailHea
             BouncingAddressOut(address=b.address, reason=_REASONS[b.state], since=b.since)
             for b in blocked
             if b.state in _REASONS
-        ]
+        ][:MAX_EMAIL_HEALTH_ADDRESSES]
     )
 
 

@@ -119,6 +119,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.insights.detection import WORDED_TOPIC_PREFIX
 from apps.api.insights.service import scrub_quotes_for_calls
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.retrieval.caller_erasure import (
@@ -296,6 +297,8 @@ DERIVED_COPIES: Mapping[str, tuple[str, ...]] = {
         # own — a category nobody sets is a category that never expires.
         "knowledge_gap_occurrences.question_redacted",
         "knowledge_gaps.example_question_redacted",
+        # The model's rewording of that question for the owner (D-1154), and its drafted answer.
+        "teach_questions.question+topic+draft",
         # THE VECTOR AND THE LEXEMES (D-503). `caller_chunks` stores no content, and it is
         # still a copy of the transcript: an embedding is derived from the text by a
         # deterministic function of it and is substantially invertible, and `tsv` is
@@ -661,6 +664,37 @@ async def _due_tenants() -> list[UUID]:
 _KB_EXPIRABLE = "s.is_active = false AND s.status IN ('archived', 'rejected')"
 
 
+#: Calls whose gaps still hold what the caller said: a topic named from their own words past the
+#: transcript's clock, or a question filed while that caller's erasure was committing.
+_LEFT_OVER_GAP_CALLS = f"""
+SELECT DISTINCT o.call_id FROM knowledge_gap_occurrences o JOIN calls c ON c.id = o.call_id
+WHERE (starts_with(o.topic_key, '{WORDED_TOPIC_PREFIX}') AND (c.erased_subject_ref IS NOT NULL
+    OR {_CLOCK} < {{cutoff}}))
+  OR (c.erased_subject_ref IS NOT NULL
+    AND (o.question_redacted <> :mark OR o.answer_redacted <> :mark))
+"""
+
+#: A caller's question as a model reworded it for the owner (`teach/questions.store_wording`), once
+#: no quote behind its topic is left. One a script's callers are likely to ask (`likely_rank`) came
+#: from the script, so it goes only when it is older than the transcripts may be: until then it
+#: cannot be told from a caller's on the same topic. One the owner settled with no quote on file
+#: may be the script's too, and is what keeps it from being asked again.
+_REWORDING_DUE = """
+  (q.question IS NOT NULL OR q.topic IS NOT NULL)
+  AND (q.likely_rank IS NULL OR q.updated_at < {cutoff})
+  AND NOT EXISTS (SELECT 1 FROM knowledge_gap_occurrences o
+    WHERE o.topic_key = q.question_key AND o.question_redacted <> :mark)
+  AND ((q.settled IS NULL AND q.likely_rank IS NULL) OR EXISTS (
+    SELECT 1 FROM knowledge_gap_occurrences o WHERE o.topic_key = q.question_key))
+"""
+
+#: The draft goes with the question it answers; the next read asks for a new one. The owner's own
+#: answer is a fact (`kb_facts`) and is not here.
+_FORGET_REWORDING = (
+    "question = NULL, topic = NULL, inputs_hash = NULL, draft_status = NULL, draft = NULL, "
+    "draft_source_kind = NULL, draft_source_label = NULL, updated_at = now()"
+)
+
 # The probe. ONE statement that reads the tenant's policies AND answers "is there
 # anything expired under this policy?" for each of them, so a tenant with nothing to do
 # costs a single round trip instead of four blind UPDATEs that match zero rows.
@@ -740,6 +774,10 @@ SELECT r.data_category, r.ttl_days, r.action,
       SELECT 1 FROM knowledge_gaps g
       WHERE g.last_seen_at < now() - make_interval(days => r.ttl_days)
         AND (g.example_question_redacted <> :mark OR g.example_answer_redacted <> :mark))
+      OR EXISTS ({_LEFT_OVER_GAP_CALLS.format(cutoff="now() - make_interval(days => r.ttl_days)")})
+      OR EXISTS (
+      SELECT 1 FROM teach_questions q
+      WHERE {_REWORDING_DUE.format(cutoff="now() - make_interval(days => r.ttl_days)")})
     WHEN 'lead' THEN EXISTS (
       SELECT 1 FROM leads l
       WHERE l.updated_at < now() - make_interval(days => r.ttl_days)
@@ -1057,6 +1095,60 @@ async def _sweep_in_batches(
     return done, True
 
 
+async def _sweep_left_over_gaps(session: AsyncSession, *, cutoff: datetime) -> tuple[int, bool]:
+    """Scrub the gaps `_LEFT_OVER_GAP_CALLS` names. Returns (quotes, deferred); a scrubbed call is
+    no longer named, so the loop ends."""
+    quotes = done = 0
+    while done < TENANT_ROW_BUDGET:
+        rows = await session.execute(
+            text(f"{_LEFT_OVER_GAP_CALLS.format(cutoff=':cutoff')} LIMIT :batch"),
+            {
+                "cutoff": cutoff,
+                "mark": REDACTED_MARK,
+                "batch": SWEEP_BATCH_ROWS,
+            },
+        )
+        calls = [UUID(str(row[0])) for row in rows]
+        if not calls:
+            return quotes, False
+        quotes += await scrub_quotes_for_calls(session, call_ids=calls, mark=REDACTED_MARK)
+        done += len(calls)
+    return quotes, True
+
+
+async def _erase_gap_quotes(session: AsyncSession, *, call_ids: Sequence[UUID]) -> int:
+    """What this caller asked: the quotes, and every rewording on a topic they raised, whether or
+    not another caller asked it too, because it does not say whose words it was written from. The
+    others' quotes stand in for it. A row keyed by their own words goes whole."""
+    topics = [
+        str(key)
+        for key in (
+            await session.execute(
+                text(
+                    "SELECT DISTINCT topic_key FROM knowledge_gap_occurrences "
+                    "WHERE call_id = ANY(:ids)"
+                ),
+                {"ids": list(call_ids)},
+            )
+        ).scalars()
+    ]
+    quotes = await scrub_quotes_for_calls(session, call_ids=call_ids, mark=REDACTED_MARK)
+    if topics:
+        await session.execute(
+            text(f"UPDATE teach_questions SET {_FORGET_REWORDING} WHERE question_key = ANY(:keys)"),
+            {"keys": topics},
+        )
+        await session.execute(
+            text(
+                "DELETE FROM teach_questions q WHERE q.question_key = ANY(:keys) "
+                "AND starts_with(q.question_key, :worded) AND NOT EXISTS (SELECT 1 "
+                "FROM knowledge_gap_occurrences o WHERE o.topic_key = q.question_key)"
+            ),
+            {"keys": topics, "worded": WORDED_TOPIC_PREFIX},
+        )
+    return quotes
+
+
 # RECORDINGS — the one sweep arm whose data is BYTES IN A BUCKET, and therefore the one
 # that cannot be a single UPDATE either.
 #
@@ -1163,6 +1255,12 @@ WHERE id IN (
   WHERE {_CLOCK} < :cutoff
     AND (o.question_redacted <> :mark OR o.answer_redacted <> :mark)
   ORDER BY {_CLOCK} LIMIT :batch)
+"""
+
+_REWORDING_SQL = f"""
+UPDATE teach_questions SET {_FORGET_REWORDING} WHERE id IN (
+  SELECT q.id FROM teach_questions q WHERE {_REWORDING_DUE.format(cutoff=":cutoff")}
+  ORDER BY q.id LIMIT :batch)
 """
 
 # The aggregate's example quote, on `last_seen_at` — which is the MAX contributing call's
@@ -1778,6 +1876,8 @@ async def _apply_one(
         # action is. `delete` on this category means the turns themselves go; the gap
         # ROW is a count the client acts on, and destroying it would silently move their
         # analytics when a retention period elapsed. The words go either way.
+        left_over, deferred = await _sweep_left_over_gaps(session, cutoff=cutoff)
+        counts["deferred"] += int(deferred)
         occurrences, deferred = await _sweep_in_batches(
             session, _GAP_QUOTE_SQL, {"cutoff": cutoff, "mark": REDACTED_MARK}
         )
@@ -1786,7 +1886,12 @@ async def _apply_one(
             session, _GAP_EXAMPLE_SQL, {"cutoff": cutoff, "mark": REDACTED_MARK}
         )
         counts["deferred"] += int(deferred)
-        counts["knowledge_gap_quotes"] = occurrences + examples
+        counts["knowledge_gap_quotes"] = left_over + occurrences + examples
+        # After the quotes: a rewording is due once none of them is left.
+        _reworded, deferred = await _sweep_in_batches(
+            session, _REWORDING_SQL, {"cutoff": cutoff, "mark": REDACTED_MARK}
+        )
+        counts["deferred"] += int(deferred)
         # THE VECTOR AND THE LEXEMES, on the same clock as the words they were built from
         # (D-503, `DERIVED_COPIES`). ALWAYS scrubbed and never deleted, whatever the
         # category's action is — for the gap tables' reason plus one this store has of its
@@ -3139,9 +3244,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             # this, the last surviving record of what an erased caller said was the gap
             # card on their agent's dashboard. See `scrub_quotes_for_calls` for why the
             # counts stay and only the sentence goes.
-            gap_quotes_erased = await scrub_quotes_for_calls(
-                session, call_ids=list(calls), mark=REDACTED_MARK
-            )
+            gap_quotes_erased = await _erase_gap_quotes(session, call_ids=list(calls))
             # AND THE THIRD DERIVED COPY OF WHAT THIS CALLER SAID, which had no path to
             # the erasure at all and no retention category either — see
             # `_erase_handoff_briefs` for why "it is redacted on write" is not a defence
@@ -3396,8 +3499,9 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 # because "redacted is not erased": the sentence survived redaction
                 # intact, so destroying it is work this document has to be able to state.
                 "knowledge_gaps": (
-                    f"{gap_quotes_erased} quoted caller question(s) and the agent's "
-                    "replies to them removed from the knowledge-gap records; the counts "
+                    f"{gap_quotes_erased} quoted caller question(s), the agent's replies to "
+                    "them and any rewording of them removed from the knowledge-gap records; the "
+                    "counts "
                     "behind those records are kept, because the count is not this "
                     "person's data and the sentence is"
                 ),
@@ -4321,6 +4425,14 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # never existed. And the client's own sign-ins to other services (its sheet, its
         # calendar, its payment account), which are credentials for nothing from here.
         sources, connections = await _end_intake_and_connections(session)
+        # What the agents could do in those services, set up once and held again per agent: sheet
+        # and calendar ids, the client's own addresses and fixed values sent to them. The run log
+        # (`action_invocations`) goes with its action.
+        await session.execute(text("DELETE FROM action_tools"))
+        setups = await session.execute(text("DELETE FROM action_setups"))
+        counts["action_setups_deleted"] = int(rowcount_of(setups) or 0)
+        # The facts each agent knew by heart, a copy of `kb_facts` (D-896).
+        await session.execute(text("DELETE FROM agent_hot_facts"))
         counts["lead_sources_closed"] = sources
         counts["connections_deleted"] = connections
         # BEFORE the mark, in the same transaction: see `_WITHDRAW_ROUTES_SQL`. An
@@ -4381,6 +4493,11 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                     f"{counts['connections_deleted']} saved sign-in(s) to the client's own "
                     "other services deleted"
                 ),
+                "agent_actions": (
+                    f"{counts['action_setups_deleted']} set-up(s) of what the agents could do in "
+                    "those services deleted, with each agent's copy and the log of their runs"
+                ),
+                "known_facts": "the list of facts each agent knew by heart deleted",
                 "calls": "phone numbers, recording pointer and summary cleared",
                 "recordings": (
                     f"{counts['recordings_destroyed']} audio file(s) destroyed in object "
@@ -4395,9 +4512,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 # so a client winding down was told less than had actually been done for
                 # their callers.
                 "knowledge_gaps": (
-                    f"{counts['knowledge_gap_quotes_erased']} quoted caller question(s) "
-                    "and the agent's replies to them removed from the knowledge-gap "
-                    "records; the counts behind those records are kept"
+                    f"{counts['knowledge_gap_quotes_erased']} quoted caller question(s), the "
+                    "agent's replies to them and any rewording of them removed from the "
+                    "knowledge-gap records; the counts behind those records are kept"
                 ),
                 "handoff_attempts": (
                     f"{counts['handoff_briefs_erased']} handover brief(s): the reason "

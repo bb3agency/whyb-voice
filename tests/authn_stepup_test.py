@@ -558,7 +558,9 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # (`ops/loop_place_routes._ready_to_move`, `move_confirmation`, bound to the place).
     # TWO MORE put a repair of a call mistake into agents' call rules, or take one out of every
     # client's agents (D-1156, `agents/call_mistake_routes.py`), each bound to the mistake.
-    assert sites == 100, f"found {sites} step-up call sites, expected 100; the census went stale"
+    # ONE MORE sends to an operator's bouncing address again (D-1130, `admin/operator_routes.py`,
+    # `operator_email_retry_confirmation`, bound to the operator), as every act beside it does.
+    assert sites == 101, f"found {sites} step-up call sites, expected 101; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.

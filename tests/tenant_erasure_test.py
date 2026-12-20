@@ -37,6 +37,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.actions import agent_tools
 from apps.api.actions.credentials import create_credential
 from apps.api.admin import service as admin_service
 from apps.api.agents.company_training import TRAINING_DRAFT_JOB
@@ -44,6 +45,7 @@ from apps.api.compliance import tenant_erasure
 from apps.api.compliance.service import account_stopped_blocker
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.integrations import egress_guard
 from apps.api.main import app
 from apps.api.tenancy import business_copy
 from apps.workers.pipeline import _resolve_agent, _withdrawn_route_tenant
@@ -1199,3 +1201,87 @@ async def test_the_team_alert_addresses_go_with_the_account() -> None:
             )
         ).one()
     assert tuple(left) == (0, 0, 0)
+
+
+async def test_what_the_agents_could_do_and_knew_by_heart_goes_with_the_account(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A set-up holds the client's own addresses and fixed values sent to them, kept once and
+    again on each agent that uses it; the known facts are a copy of `kb_facts`."""
+
+    async def _public(host: str, port: int) -> tuple[str, ...]:
+        return ("142.250.183.10",)
+
+    monkeypatch.setattr(egress_guard, "resolve_addresses", _public)
+    tenant_id, agent_id, _ = await _tenant()
+    values: dict[str, Any] = {
+        "kind": "custom_api",
+        "provider": None,
+        "name": "look_up_order",
+        "description": "Use this when the caller asks about an order.",
+        "trigger": "during_call",
+        "pre_call_message": None,
+        "credential_id": None,
+        "params": [{"name": "shop", "source": "static", "value": "shop-secret-77"}],
+        "config": {
+            "method": "GET",
+            "url": "https://orders.example.in/find",
+            "headers": [{"key": "X-Shop", "param": "shop"}],
+        },
+    }
+    async with tenant_session(tenant_id) as session:
+        tool = await agent_tools.add_action(
+            session, tenant_id=tenant_id, agent_id=agent_id, impersonating=False, **values
+        )
+        await agent_tools.edit_action(
+            session,
+            agent_id=agent_id,
+            tool_id=tool.id,
+            impersonating=False,
+            scope="all_agents",
+            **values,
+        )
+        await session.execute(
+            text(
+                "INSERT INTO action_invocations (id, tenant_id, agent_id, tool_id, source, status) "
+                "VALUES (:id, :t, :a, :tool, 'in_call', 'delivered')"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id, "a": agent_id, "tool": tool.id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO agent_hot_facts (id, tenant_id, agent_id, items, digest, "
+                "budget_chars, used_chars, candidates, calls_read, computed_at) VALUES (:id, :t, "
+                ':a, \'[{"key": "k", "text": "Open till nine", "asks": 1}]\', '
+                "repeat('a', 64), 100, 14, 1, 1, now())"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id, "a": agent_id},
+        )
+
+    async def left() -> tuple[int, ...]:
+        async with tenant_session(tenant_id) as session:
+            return tuple(
+                (
+                    await session.execute(
+                        text(
+                            "SELECT (SELECT count(*) FROM action_setups), "
+                            "(SELECT count(*) FROM action_tools), "
+                            "(SELECT count(*) FROM action_invocations), "
+                            "(SELECT count(*) FROM agent_hot_facts)"
+                        )
+                    )
+                ).one()
+            )
+
+    assert await left() == (1, 1, 1, 1), "premise"
+    await _churn(tenant_id)
+    token = await _admin()
+    filed = await _post(token, tenant_id, confirm=_confirm(tenant_id))
+    assert "tenant erased" in await _run_worker(tenant_id, filed.json()["request_id"])
+    assert await left() == (0, 0, 0, 0)
+    async with tenant_session(tenant_id) as session:
+        proof = await session.scalar(text("SELECT proof FROM tenant_erasure_requests"))
+    said = tenant_erasure.certificate(proof)
+    assert said is not None
+    assert said["actions"]["agent_actions"].startswith("1 set-up(s)")
+    assert "known_facts" in said["actions"]

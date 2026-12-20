@@ -49,7 +49,9 @@ export function OperatorsScreen({
    * reload; the other way costs a wrong belief about who can reach every client's data.
    */
   const operators = list.error ? undefined : list.data?.operators;
-  const supers = operators?.filter((operator) => operator.role === "superadmin").length ?? 0;
+  // Nobody can sign in before they have used their setup link.
+  const signIn = operators?.filter((operator) => operator.activated) ?? [];
+  const supers = signIn.filter((operator) => operator.role === "superadmin").length;
   const waiting = operators?.filter((operator) => !operator.activated).length ?? 0;
 
   // Counts only, never a roster: every row is a named person with an email address, and a
@@ -123,7 +125,7 @@ export function OperatorsScreen({
             {operators ? (
               <>
                 <b>
-                  {formatCount(operators.length)} {operators.length === 1 ? "person" : "people"}
+                  {formatCount(signIn.length)} {signIn.length === 1 ? "person" : "people"}
                 </b>{" "}
                 can sign in, {formatCount(supers)} of them {supers === 1 ? "a super admin" : "super admins"}.
                 {waiting > 0 ? ` ${formatCount(waiting)} ${waiting === 1 ? "has" : "have"} not used the setup link.` : ""}{" "}

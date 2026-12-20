@@ -372,3 +372,118 @@ async def test_one_account_neither_sees_nor_clears_another_accounts_address() ->
     assert refused.status_code == 404
     assert refused.json()["type"].endswith("/email_address_unknown")
     assert await _state(address) == "hard_bounce"
+
+
+async def test_the_owner_can_clear_everyone_the_account_is_waiting_for() -> None:
+    """A colleague whose code never came, an invited person and a member of staff had no way out:
+    none of them can press the button for themselves."""
+    tenant_id, _slug, token = await _make_tenant()
+    waiting, invited, staff = (_address() for _ in range(3))
+    user = uuid.uuid4()
+    async with untenanted_session() as session:
+        await session.execute(
+            text("INSERT INTO users (id, email) VALUES (:id, :e)"), {"id": user, "e": staff}
+        )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO memberships (id, tenant_id, user_id, role) "
+                "VALUES (gen_random_uuid(), :t, :u, 'staff')"
+            ),
+            {"t": tenant_id, "u": user},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO team_alert_contacts (id, tenant_id, channel, address) "
+                "VALUES (gen_random_uuid(), :t, 'email', :a)"
+            ),
+            {"t": tenant_id, "a": waiting},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO invitations (id, tenant_id, email, role, token_hash) "
+                "VALUES (gen_random_uuid(), :t, :a, 'staff', :h)"
+            ),
+            {"t": tenant_id, "a": invited.upper(), "h": uuid.uuid4().hex},
+        )
+    for address in (waiting, invited, staff):
+        await _block(address)
+    owner = {"Authorization": f"Bearer {token}"}
+    url = "/v1/notifications/email-health"
+    async with _client() as http:
+        shown = await http.get(url, headers=owner)
+        assert {b["address"] for b in shown.json()["bouncing"]} == {waiting, invited, staff}
+        # Staff still see what is theirs, and not who the owner is adding.
+        seen = await http.get(url, headers={"Authorization": f"Bearer dev:client:{user}"})
+        for address in (waiting, invited, staff):
+            answer = await http.post(f"{url}/retry", headers=owner, json={"address": address})
+            assert answer.status_code == 200, answer.text
+    assert answer.json()["bouncing"] == []
+    assert [b["address"] for b in seen.json()["bouncing"]] == [staff], seen.text
+
+
+async def test_an_address_goes_when_its_block_is_lifted_or_nobody_has_it_any_more() -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    other_id, _other, _other_token = await _make_tenant()
+    ours, shared = await _owner_email(tenant_id), _address()
+    theirs, lifted, just_lifted, nobodys = (
+        await _owner_email(other_id),
+        _address(),
+        _address(),
+        _address(),
+    )
+    for each in (tenant_id, other_id):
+        async with tenant_session(each) as session:
+            await session.execute(
+                text(
+                    "INSERT INTO team_alert_contacts (id, tenant_id, channel, address) "
+                    "VALUES (gen_random_uuid(), :t, 'email', :a)"
+                ),
+                {"t": each, "a": shared},
+            )
+    async with tenant_session(other_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET billing_email = :a"), {"a": just_lifted}
+        )
+    for address in (ours, shared, theirs, lifted, just_lifted, nobodys):
+        await _block(address)
+    async with untenanted_session() as session:
+        for address, ago in ((lifted, "29 hours"), (just_lifted, "1 hour")):
+            await session.execute(
+                text(
+                    "UPDATE email_suppressions SET state = 'cleared', cleared_by = 'owner', "
+                    "cleared_at = now() - CAST(:ago AS interval) WHERE address = :a"
+                ),
+                {"ago": ago, "a": address},
+            )
+    # The first account is erased: it is the only one that had `ours`.
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET status = 'churned', deleted_at = now()")
+        )
+
+    await email_job.forget_email_blocks({})
+
+    assert await _state(ours) is None
+    assert await _state(nobodys) is None
+    assert await _state(lifted) is None
+    assert await _state(just_lifted) == "cleared", "an old bounce may still arrive late"
+    assert await _state(theirs) == "hard_bounce"
+    assert await _state(shared) == "hard_bounce", "another account still writes to it"
+
+
+async def test_nothing_is_forgotten_while_an_account_is_unread(
+    monkeypatch: pytest.MonkeyPatch, alarms: list[tuple[str, dict[str, Any]]]
+) -> None:
+    await _make_tenant()
+    address = _address()
+    await _block(address)
+
+    class _Spent:
+        def spent(self) -> bool:
+            return True
+
+    monkeypatch.setattr(email_job, "WalkBudget", _Spent)
+    assert (await email_job.forget_email_blocks({})).endswith("unread")
+    assert await _state(address) == "hard_bounce"
+    assert [code for code, _ in alarms] == ["email_block_sweep_incomplete"]

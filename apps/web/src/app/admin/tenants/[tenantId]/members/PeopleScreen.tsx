@@ -130,7 +130,8 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
     apply: noFill,
   });
 
-  const owners = members.data?.filter((row) => row.role === "owner").length ?? 0;
+  // As the server counts them (`tenancy/members.lock_owner_ids`).
+  const owners = members.data?.filter((row) => row.role === "owner" && !row.deactivated).length ?? 0;
   // Somebody deactivated still holds a membership but is refused at sign-in.
   const canSignIn = members.data?.filter((row) => !row.deactivated).length;
   const waiting = invitations.data?.length;

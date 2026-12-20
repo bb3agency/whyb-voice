@@ -45,6 +45,7 @@ from apps.api.authn.operators import (
     list_operators,
     reissue_setup_link,
     revoke_operator,
+    send_email_again,
     set_operator_role,
     switch_off_stay_signed_in,
 )
@@ -99,6 +100,10 @@ def operator_stay_signed_in_confirmation(operator_id: UUID) -> str:
     return f"end_stay_signed_in:{operator_id}"
 
 
+def operator_email_retry_confirmation(operator_id: UUID) -> str:
+    return f"retry_operator_email:{operator_id}"
+
+
 class OperatorOut(BaseModel):
     """One operator account. No credential, no token, no setup link — see below."""
 
@@ -118,6 +123,8 @@ class OperatorOut(BaseModel):
     activated: bool
     #: Their own "Stay signed in" switch (D-766). Only they can switch it on.
     stay_signed_in: bool
+    #: Our email service has stopped delivering to them, so no setup or reset link arrives.
+    email_blocked: bool
 
 
 class OperatorsOut(BaseModel):
@@ -176,6 +183,7 @@ def _out(account: OperatorAccount) -> OperatorOut:
         created_at=account.created_at.isoformat(),
         activated=account.activated,
         stay_signed_in=account.stay_signed_in,
+        email_blocked=account.email_blocked,
     )
 
 
@@ -361,8 +369,39 @@ async def end_operator_stay_signed_in(
     )
 
 
+@router.post(
+    "/{operator_id}/email-retry",
+    response_model=OperatorOut,
+    openapi_extra=permission_meta("admin:operators"),
+    summary="Send to an operator's bouncing address again (step-up confirmed, audited)",
+    description=(
+        "For an operator whose mailbox works again. If our email service still refuses it, it is "
+        "reported again and shows here again. Requires "
+        "`X-Confirm-Action: retry_operator_email:<operator_id>`."
+    ),
+)
+async def retry_operator_email(
+    payload: OperatorReasonIn,
+    request: Request,
+    principal: SuperAdmin,
+    step_up: StepUpGate,
+    operator_id: OperatorId,
+    x_confirm_action: Annotated[str | None, Header()] = None,
+) -> OperatorOut:
+    step_up.require(x_confirm_action, operator_email_retry_confirmation(operator_id))
+    return _out(
+        await send_email_again(
+            actor=principal,
+            operator_id=operator_id,
+            reason=payload.reason,
+            ip=client_request_ip(request),
+        )
+    )
+
+
 __all__ = [
     "add_operator_confirmation",
+    "operator_email_retry_confirmation",
     "operator_revocation_confirmation",
     "operator_role_confirmation",
     "operator_setup_link_confirmation",

@@ -466,6 +466,8 @@ async def test_every_derived_copy_is_governed_by_a_category_a_tenant_actually_ha
         # migration rather than a constant.
         "knowledge_gap_occurrences.question_redacted",
         "knowledge_gaps.example_question_redacted",
+        # A model's rewording of that question, kept by topic with no call to age by.
+        "teach_questions.question+topic+draft",
         # THE VECTOR AND THE LEXEMES (D-503). `caller_chunks` stores no content and is
         # still a copy of the transcript: an embedding is derived from the text by a
         # deterministic function of it and is substantially invertible, and `tsv` is

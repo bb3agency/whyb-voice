@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Lock } from "lucide-react";
 
 import { RowMenu, type RowMenuItem } from "@/components/arc/menu";
-import { formatIST } from "@/components/ui";
+import { SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
 import {
   ROLE_COPY,
   operatorLabel,
@@ -14,7 +14,7 @@ import {
 } from "@/lib/api/adminOperators";
 import { lookup } from "@/lib/lookup";
 
-import { EndStaySignedInPanel, ResendPanel, RevokePanel, RoleChangePanel } from "./rowConfirmations";
+import { EmailRetryPanel, EndStaySignedInPanel, ResendPanel, RevokePanel, RoleChangePanel } from "./rowConfirmations";
 import { StatusPill } from "@/components/console/statusPill";
 
 /** A tier as a badge, from the wire string, never from a guess about seniority. */
@@ -26,7 +26,7 @@ function RoleBadge({ role }: { role: string }) {
 }
 
 /** Which inline confirmation, if any, this row has open. */
-type RowAction = "role" | "revoke" | "resend" | "stay";
+type RowAction = "role" | "revoke" | "resend" | "stay" | "email";
 
 function LockLine({ children }: { children: string }) {
   return (
@@ -57,7 +57,9 @@ export function OperatorRow({
 
   const close = () => {
     setOpen(null);
-    row.current?.querySelector<HTMLElement>('button[aria-haspopup="menu"]')?.focus();
+    const menu = row.current?.querySelector<HTMLElement>('button[aria-haspopup="menu"]');
+    // Your own row has no menu, only Try again.
+    (menu ?? row.current?.querySelector<HTMLElement>("button"))?.focus();
   };
 
   const items: RowMenuItem[] = [
@@ -104,6 +106,22 @@ export function OperatorRow({
             {operator.email ?? "no address on file"}
           </span>
           <span className="block text-meta text-ink-muted">Added {formatIST(operator.created_at)}</span>
+          {/* On your own row too: it grants nothing, and no setup or reset link arrives until then. */}
+          {operator.email_blocked && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <StatusPill tone="warn">Emails to them bounce</StatusPill>
+              {restriction === null && open !== "email" && (
+                <button
+                  type="button"
+                  className={SECONDARY_BUTTON_SM}
+                  aria-label={`Try again: emails to ${label}`}
+                  onClick={() => setOpen("email")}
+                >
+                  Try again
+                </button>
+              )}
+            </div>
+          )}
           {/* The lockout sentence where the controls would be: the API refuses both acts on
               your own account outright, so a disabled control would never be available. */}
           {selfBlock !== null ? (
@@ -126,6 +144,7 @@ export function OperatorRow({
       )}
       {open === "revoke" && <RevokePanel operator={operator} onClose={close} />}
       {open === "resend" && <ResendPanel operator={operator} onClose={close} />}
+      {open === "email" && <EmailRetryPanel operator={operator} onClose={close} />}
       {open === "stay" && <EndStaySignedInPanel operator={operator} onClose={close} />}
     </li>
   );
