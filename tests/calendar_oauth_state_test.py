@@ -80,7 +80,11 @@ def google(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     def _handler(request: httpx.Request) -> httpx.Response:
         exchanged.append(request.content.decode())
         return httpx.Response(
-            200, json={"refresh_token": "attacker-refresh-token", "scope": " ".join(oauth.GOOGLE_CALENDAR_SCOPES)}
+            200,
+            json={
+                "refresh_token": "attacker-refresh-token",
+                "scope": " ".join(oauth.GOOGLE_CALENDAR_SCOPES),
+            },
         )
 
     def _fake_client(*args: Any, **kwargs: Any) -> httpx.AsyncClient:
