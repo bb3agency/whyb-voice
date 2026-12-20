@@ -32,6 +32,7 @@ from sqlalchemy import text
 from tests.call_notices_holders_test import _jobs, _script
 from tests.callback_dispatch_test import _daytime as _daytime
 from tests.callback_dispatch_test import _dialable_tenant
+from tests.follow_ups_runs_test import _tick
 from tests.follow_ups_support import publish
 from whyb_shared.announcements import is_announcement
 from whyb_shared.call_script import CallScript, compile_call_script
@@ -424,7 +425,7 @@ async def test_a_follow_up_of_a_call_says_what_became_of_that_call(
     for run_id in started:
         await runner.drive(tenant_id, run_id)
 
-    assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 1
+    assert (await _tick(tenant_id))["dialled"] == 1
 
     ctx = dialled[0]
     assert ctx.opening and said in ctx.opening and ASKED_AS_ANSWERED not in ctx.opening
