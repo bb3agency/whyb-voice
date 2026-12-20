@@ -143,9 +143,28 @@ before a release", says what it covers.
   same. Told from words that close, because no
   list holds every worry. It costs one more answer, about a second, on a goodbye our lists do not
   recognise the reason for, and `own_loop_stop_guesses` turns it off (D-1150).
-- **A question nobody answered** is asked once more after `reask_after_ms`, in other words, by the
-  model. The quiet is counted from the first time of asking. An opening's question counts also when
-  the recording notice follows it.
+- **A question nobody answered** is not put again (D-1166). After `reask_after_ms` the caller is
+  asked, once, if they are there, in the line for a quiet caller; not while they have something to do
+  on their phone, nor after words the agent let go. An opening's question is
+  `own_loop_unanswered_ask_seconds`' alone. The console ships 5 seconds; 10 is proposed.
+- **A question passed over** is let be (`whyb_shared/asked_questions.py`): put twice on a call, cut-off
+  askings counted, it is dropped from a reply. A third asking is said when the caller names it again,
+  asks for something to be done, or asks something whose whole reply it is. The script's ordered
+  steps, figures said back and what a tool found are not counted.
+- **The caller talks over the agent**: the next request says how much of the line they heard, except
+  of an opening or a line with a notice in it.
+- **Words about the call itself** (`whyb_shared/call_moments.py`): "hello?", "are you there?", "can you
+  hear me?", "are you listening?", "one minute", "I am back", "listen to me", and nothing else in
+  the line. Where `call_moments.said` has a line in the language the loop says it with no model asked,
+  never the same one twice running and not before the opening has been heard whole; else the model
+  answers, told to ask nothing. After "one minute" the quiet that closes the line is counted again from
+  the "are you there?". After "listen to me" the agent's open question is dropped for the call.
+- **Words for somebody else**: where silence can be right the request offers the model the mark
+  `keep_listening`, and that reply is not spoken, not lost and not asked for again. Never offered after
+  a question, a request, an answer, an "okay" or a goodbye, on an open step, before the first reply or
+  twice running. A mark and not a tool: Pipecat 1.18 withdraws an early answer that calls a tool and
+  asks the model again (`pipecat/services/llm_service.py`, `_run_function_calls_past_extensions`).
+  Shaped like an internal name, which the guard never lets a voice say.
 - **The waiting line of a business's own action** is in the transcript and not in the conversation,
   as a filler is: after the action's answer the model reads it as a reply already begun.
 - **A wait** is covered by one of the client's filler lines after `filler_after_ms`, and by another
@@ -194,7 +213,7 @@ count the same mistakes after a call (`whyb_shared/turn_checks.py`, D-1139). Its
 names every kind and what is done about it:
 
 - **Not said**: a line, greeting or goodbye the caller has heard, the same reaction a third time, a
-  second "anything else?", a direction in brackets, the agent's own answer to its question, "is it
+  second "anything else?", a question put twice already, a direction in brackets, the agent's own answer to its question, "is it
   done?" in the turn that gives the step, and the next step while this one is being done. What was
   not said is not in the model's history either, so a step held back is given on a later turn.
 - **Always said**: a figure the caller has not heard, what a tool found, an answer about being an AI

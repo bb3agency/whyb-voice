@@ -209,7 +209,7 @@ sets one agent's own on the admin agent page. `call_turn_silence_ms` (D-751, def
 500..10000 on whole tenths) is how long an opening that waits for hello waits, unset leaving the
 engine's own; `call_nudge_after_seconds` (default 15, 10..180), `call_nudge_count` (1, 1..5) and
 `call_end_after_silence_seconds` (20, 5..180) are the silence nudge and hang-up;
-`call_reask_after_ms` (D-835, D-907, 5000) is when an unanswered question is asked again;
+`call_reask_after_ms` (D-835, D-907, 5000) is how long after an unanswered question the caller is asked if they are there (D-1166);
 `call_acknowledgements` (default off, founder 25 Nov 2026) is the short "haan ji" while a caller
 explains; `call_early_answers` (D-852, default on, our own loop) starts the model before the
 caller has finished, a discarded run billed to our Google key; `call_interrupt_words` (D-862,

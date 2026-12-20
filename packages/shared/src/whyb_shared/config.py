@@ -879,9 +879,9 @@ class Settings(BaseSettings):
     call_nudge_count: int = Field(default=1, ge=1, le=5)
     #: Seconds of caller silence before the agent hangs up (founder F9, 12 Oct 2026).
     call_end_after_silence_seconds: int = Field(default=20, ge=5, le=180)
-    #: Milliseconds before an unanswered question of the agent's is asked again, on whole
-    #: tenths (D-835, D-907). "Never" stays a per-agent or account choice: a platform that
-    #: never re-asks leaves a caller who missed the question in silence on every agent.
+    #: Milliseconds of quiet after a question before the caller is asked if they are there, on
+    #: whole tenths (D-835, D-907). The question is not put again (D-1166). "Never" stays a
+    #: per-agent or account choice.
     call_reask_after_ms: int = Field(default=5000, ge=1500, le=10_000, multiple_of=100)
     #: Whether the agent says a short "haan ji" when a caller pauses mid-explanation (Bolna's
     #: `backchanneling`). Off by the founder's decision of 25 Nov 2026: off, the agent waits

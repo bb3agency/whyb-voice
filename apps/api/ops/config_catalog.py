@@ -1285,11 +1285,11 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     "call_reask_after_ms": _m(
         "voice-engine",
         "call-settings",
-        "Wait before asking an unanswered question again",
-        "Wait for an answer before asking again.",
+        "Wait after a question before asking if they are there",
+        "Wait for an answer before asking if the caller is there.",
         _NOT_BOLNA,
         details="An agent or account can set its own. An agent or account may choose never; the "
-        "platform level always asks again.",
+        "platform level always asks.",
     ),
     "call_acknowledgements": _m(
         "voice-engine",
