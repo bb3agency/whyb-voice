@@ -51,7 +51,8 @@ export function TeamList({ canWrite, reason }: { canWrite: boolean; reason: stri
       </li>
     );
   }
-  if (contacts.error || !contacts.data) {
+  // A later read that fails keeps the list, and with it a code or an address being typed.
+  if (!contacts.data) {
     return (
       <li className="py-4">
         <ProblemNotice

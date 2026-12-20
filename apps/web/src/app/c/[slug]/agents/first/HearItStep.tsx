@@ -155,7 +155,7 @@ export function HearItStep({
   const business = me.data?.organization?.name ?? "your business";
 
   if (panel.isPending) return <Skeleton rows={4} label="Checking your test calls" />;
-  if (panel.isError) return <ProblemNotice error={panel.error} onRetry={() => void panel.refetch()} />;
+  if (panel.isError && !panel.data) return <ProblemNotice error={panel.error} onRetry={() => void panel.refetch()} />;
   return (
     <CallYou agent={agent} work={work} jobs={jobs} calls={calls} business={business} readyMade={readyMade} onBack={onBack} onEnded={onEnded} />
   );

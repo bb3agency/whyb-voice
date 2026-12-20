@@ -49,7 +49,7 @@ export function WordsSoFarCard({ session, callId }: { session: Session; callId: 
       }
     >
       {!open ? (
-        <p className="text-meta text-ink-muted">Opening this is recorded. Personal details are masked.</p>
+        <p className="text-meta text-ink-muted">Personal details are masked.</p>
       ) : said.error && !said.data ? (
         <ProblemNotice error={said.error} onRetry={() => void said.refetch()} />
       ) : !said.data ? (

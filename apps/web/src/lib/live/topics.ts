@@ -403,8 +403,10 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "admin/ops/dnc-global",
   ],
   account: [
-    // The switches of the two messages to callers are on `organizations` (D-1152).
+    // The switches of the two messages to callers are on `organizations` (D-1152), and the
+    // account that carries one names it among its uses.
     "whatsapp-callers",
+    "actions",
     ...SUMMARY,
     "me",
     // The owner's daily summary switch is on `organizations` (D-944).
@@ -494,6 +496,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   integrations: [
     // Whether the messages to callers can go: the connection, the templates, a pasted key.
     "whatsapp-callers",
+    // The connected accounts and what uses each (`integration_credentials`), read by the agent's
+    // Actions and by the question before a disconnect.
+    "actions",
     // A failed delivery is an item in the attention queue and the bell (`crm/attention.
     // failed_deliveries` reads `webhook_deliveries`), and leaves it when sent again.
     ...SUMMARY,

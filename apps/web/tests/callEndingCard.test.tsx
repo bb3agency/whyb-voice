@@ -84,6 +84,16 @@ describe("WordsSoFarCard", () => {
     expect(screen.getByText(/^Caller/)).toBeTruthy();
   });
 
+  it("says what is masked, and not that opening it is recorded", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <WordsSoFarCard session={SESSION} callId="c1" />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Personal details are masked.")).toBeTruthy();
+    expect(screen.queryByText(/recorded/)).toBeNull();
+  });
+
   it("says when the call is over", async () => {
     open({ live: false, turns: [] });
     expect(await screen.findByText("The call is over. Its transcript is on its way.")).toBeTruthy();

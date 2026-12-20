@@ -11,7 +11,7 @@ from uuid import UUID
 
 import httpx
 import pytest
-from apps.api.actions import credentials
+from apps.api.actions import credentials, setups
 from apps.api.core.errors import ProblemError
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.db.session import tenant_session
@@ -246,6 +246,20 @@ async def test_another_clients_key_cannot_be_chosen_and_its_choice_is_not_seen()
                 language="en",
                 phone_number_id=None,
             )
+
+
+async def test_a_key_that_carries_a_message_says_so_before_it_is_disconnected() -> None:
+    """No agent uses the key, and the message it sends still stops with it."""
+    tenant_id = await _tenant()
+    route = await _through(tenant_id, "interakt")
+    async with tenant_session(tenant_id) as session:
+        await cm.write_switch(session, "save_number", tenant_id=tenant_id, enabled=False)
+        assert await setups.credential_usage(session) == []
+        await cm.write_switch(session, "save_number", tenant_id=tenant_id, enabled=True)
+        (usage,) = await setups.credential_usage(session)
+    assert usage.credential_id == route.credential_id
+    assert usage.caller_messages == ("save_number",)
+    assert usage.agents == ()
 
 
 async def test_deleting_the_key_takes_the_choice_with_it() -> None:

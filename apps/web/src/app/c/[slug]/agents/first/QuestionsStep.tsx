@@ -41,6 +41,16 @@ import { ReadingStage } from "./LiveStage";
 import { ChipChoice, StepScreen } from "./shell";
 import { FIRST } from "../../_ui/copy";
 
+export type GivenAnswers = {
+  /** The questions these answer: a new brief asks new ones under the same ids. */
+  asked: string;
+  answers: Record<string, DraftAnswer>;
+  kept: ReadonlySet<string>;
+};
+
+const askedOf = (questions: readonly FirstRunQuestion[]) =>
+  JSON.stringify(questions.map((question) => [question.id, question.kind, question.prompt]));
+
 /**
  * THE FOLLOW-UP QUESTIONS (D-855; founder, 23 Oct 2026): a few, one at a time, each one
  * skippable, each answered the way its kind wants to be answered: chips for a choice, a price
@@ -53,10 +63,16 @@ import { FIRST } from "../../_ui/copy";
  */
 export function QuestionsStep({
   run,
+  given = null,
+  onGiven,
   onBack,
   onDone,
 }: {
   run: FirstRun;
+  /** What was answered the last time this step was open. Without it, coming back would show the
+   *  usual hours in place of the ones given, and Next would save those over them. */
+  given?: GivenAnswers | null;
+  onGiven?: (given: GivenAnswers) => void;
   onBack: () => void;
   onDone: () => void;
 }) {
@@ -65,9 +81,12 @@ export function QuestionsStep({
   // Saving the answers is the press; its refusal is the notice under the step (`Errors`).
   const answerFeedback = useActionFeedback(answer, { errorDisplay: "inline" });
   const questions = run.questions.items;
+  const asked = askedOf(questions);
+  const before = given?.asked === asked ? given : null;
   const [at, setAt] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, DraftAnswer>>({});
-  const [kept, setKept] = useState<Set<string>>(() => new Set());
+  const [answers, setAnswers] = useState<Record<string, DraftAnswer>>(() => before?.answers ?? {});
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => before?.kept ?? new Set());
+  useEffect(() => onGiven?.({ asked, answers, kept }), [onGiven, asked, answers, kept]);
   const retry = useSaveBrief(session);
   const retryFeedback = useActionFeedback(retry, { errorDisplay: "inline" });
   const writing = run.questions.status === "writing";

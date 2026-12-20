@@ -611,11 +611,17 @@ class CredentialUsage:
     agents: tuple[tuple[UUID, str], ...]
     actions: tuple[str, ...]
     sheets: int
+    caller_messages: tuple[str, ...] = ()
 
 
 async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
     """What uses each connected account, for "Used by" and for the question before one is
-    removed. A payment link uses two: the payment account and the WhatsApp it goes out on."""
+    removed. A payment link uses two: the payment account and the WhatsApp it goes out on. The
+    messages to callers that go out on an account now are counted too: no agent has a part in
+    them, and they stop with it."""
+    # Here, because `whatsapp.caller_messages` reaches back into the actions package.
+    from apps.api.whatsapp.caller_messages import going_through
+
     rows = await session.execute(
         text(
             "SELECT c.id, a.id, a.name, t.name FROM integration_credentials c "
@@ -640,14 +646,16 @@ async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
             )
         )
     }
+    messages = await going_through(session)
     return [
         CredentialUsage(
             credential_id=c,
             agents=tuple(agents.get(c, {}).items()),
             actions=tuple(actions.get(c, {})),
             sheets=sheets.get(c, 0),
+            caller_messages=tuple(messages.get(c, ())),
         )
-        for c in {**dict.fromkeys(agents), **dict.fromkeys(sheets)}
+        for c in {**dict.fromkeys(agents), **dict.fromkeys(sheets), **dict.fromkeys(messages)}
     ]
 
 

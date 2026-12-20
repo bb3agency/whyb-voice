@@ -26915,6 +26915,8 @@ export interface components {
             actions: string[];
             /** Agents */
             agents: components["schemas"]["AgentRef"][];
+            /** Caller Messages */
+            caller_messages: ("missed_call" | "save_number")[];
             /**
              * Credential Id
              * Format: uuid

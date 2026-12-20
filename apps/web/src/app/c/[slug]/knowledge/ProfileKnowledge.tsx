@@ -96,7 +96,8 @@ export function ProfileKnowledge({ query }: { query: string }) {
   const filtered = query.trim() !== "";
 
   if (profile.isLoading) return <Skeleton rows={3} label="Loading your business details" />;
-  if (profile.error || !profile.data) {
+  // A later read that fails keeps the list, and with it an entry being typed.
+  if (!profile.data) {
     return (
       <ProblemNotice
         error={profile.error ?? new Error("We could not load your business details.")}
@@ -120,6 +121,7 @@ export function ProfileKnowledge({ query }: { query: string }) {
 
   return (
     <>
+      {profile.error ? <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} /> : null}
       <Group
         title={stepCopy("services").short}
         count={services.length}
@@ -550,7 +552,8 @@ export function AddToProfile({ kind, allowed }: { kind: "offer" | "question"; al
   const add = useChangeProfileList(session);
   const addFeedback = useActionFeedback(add, { errorDisplay: "inline" });
   if (profile.isLoading) return <Skeleton rows={2} label="Loading your business details" />;
-  if (profile.error || !profile.data) {
+  // A later read that fails keeps the form and what is typed in it.
+  if (!profile.data) {
     return (
       <ProblemNotice
         error={profile.error ?? new Error("We could not load your business details.")}
