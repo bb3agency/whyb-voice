@@ -61,3 +61,34 @@ def test_live_agents_are_sent_it(monkeypatch: pytest.MonkeyPatch) -> None:
     now = platform_prompt_revision()
     monkeypatch.setattr(engine, "CALLER_LEADS", "--- HOW THE CALL GOES ---\n- Otherwise.")
     assert platform_prompt_revision() != now
+
+
+def test_a_walk_through_begins_only_when_it_is_wanted() -> None:
+    """Said where every agent that walks callers through something reads it last, whatever its
+    script looks like (D-1171)."""
+    begins = "Steps begin only once they ask for it or say yes to your offer"
+    for screen in (False, True):
+        cfg = AgentConfig(
+            tenant_id="t",
+            agent_id="a",
+            name="Asha",
+            business="Pedal Works",
+            direction="inbound",
+            language_primary="en-IN",
+            system_prompt="1. Install App: have them open the browser and tap Install.",
+            opening_line="",
+            call_is_recorded=True,
+            caller_has_screen=screen,
+        )
+        assert begins in call_instructions(cfg)
+    assert begins not in _told("inbound"), "an agent that walks nobody through anything"
+
+
+def test_a_caller_who_wants_help_is_not_read_as_asking_what_for() -> None:
+    """What do I do now? That wants a step, which a who or why turn holds back (D-1171)."""
+    from whyb_shared.call_moments import asks_who_or_why
+
+    for what_for in ("What would I do with it?", "Why do I need this?", "मैं इसका क्या करूँ?"):
+        assert asks_who_or_why(what_for), what_for
+    for wants_help in ("Why do I get an error when I open it?", "मैं क्या करूँ?", "నేనేం చేయాలి?"):
+        assert not asks_who_or_why(wants_help), wants_help

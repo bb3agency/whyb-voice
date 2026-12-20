@@ -3234,15 +3234,19 @@ _SCRIPT_CLOSE_BULLET: Final = (
 #: a sentence here: told in words alone to follow the caller, a model pushed more and not less
 #: (arxiv.org/abs/2504.07698, read 20 Dec 2026).
 #:
-#: "Offer the one next thing" and "they want it done" keep the agent from going passive: a caller
-#: who rang to have something done has to get it done.
+#: "They want it done" and "offer once" keep the agent from going passive: a caller who rang to have
+#: something done has to get it done, with no permission asked again.
+#:
+#: The turn after "who are you?" and "what for?" is theirs (D-1171). On the call of 20 Dec 2026
+#: (19:02) each answer ended on the agent's own question or a task, to a man who had asked for
+#: nothing.
 CALLER_LEADS_MARKER: Final = "This is a conversation and they lead it."
 CALLER_LEADS: Final = (
     "--- HOW THE CALL GOES ---\n"
     f"- {CALLER_LEADS_MARKER} The script is what you can help with, not what each reply must "
     "reach.\n"
-    "- Answer what they said, then stop. Room left? Offer the one next thing that helps them. They "
-    "want it done? Do it.\n"
+    "- Answer what they said, then stop. After who, why, what for or a doubt: no question or "
+    "task. They want it done? Do it. Else offer once.\n"
     '- "Hello?" or "are you there?" asks if you hear them: say so, wait.\n'
     "- Meant for you but unclear? Ask once, never blaming the line. For somebody beside "
     "them? No question over it.\n"
@@ -3625,15 +3629,15 @@ _COMPUTER_TOUCH: Final = (
 #: and the next named a "Tap here to install" button no step gave; PROCEDURE_LEAD and the
 #: place rule said both, mid-prompt.
 WALK_THROUGH_REMINDER: Final = (
-    " Give one action a turn, then stop for their answer. Name only a button or screen your "
-    "steps give; for anything else, ask what they see."
+    " Steps begin only once they ask for it or say yes to your offer, one action a turn. Name "
+    "only a button or screen your steps give."
 )
 
 
 SCREEN_STEP_REMINDER: Final = (
     f"{WALK_THROUGH_REMINDER}"
     f" When they say a step is done, give the next one.{_PHONE_TOUCH}"
-    ' A "no" or "why" that does not fit the step '
+    ' A "no" that does not fit the step '
     "you just gave may be misheard: ask once if it is done, and honour a clear no."
 )
 SCREEN_CALL_INSTRUCTIONS: Final = (
@@ -4052,12 +4056,13 @@ def _this_call_section(cfg: AgentConfig) -> str:
 #: Kinds of remark are named and never topics: a topic list is one business's. Platform text after
 #: the client's script, so a step's own "end the call" is read under it.
 ANYTHING_SAID_RULE: Final = (
-    "- No step lists all they may say. A question, doubt, complaint, suspicion, anger or other "
+    "- A question, doubt, complaint, suspicion, anger or other "
     "topic comes first, even as a remark: answer just that from your facts, most pressing first."
 )
 WAYS_OUT_RULE: Final = (
-    "- A step's way out needs words that plainly mean it; a doubt is not a no. A plain no? One "
-    "offer at most, then close. End only then, when asked or done, never while they talk.\n"
+    "- A step's way out needs words that plainly mean it; a doubt is not a no. Not interested? "
+    "One kind line, goodbye, no offers. End only then, when asked or done, never while they "
+    "talk.\n"
     '- Wrong number, anger, "you keep asking"? Sorry once, offer to stop, no argument.'
 )
 

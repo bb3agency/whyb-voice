@@ -870,3 +870,88 @@ async def test_the_board_counts_every_clients_stops_and_a_client_sees_only_its_o
         assert seen.scalar_one() == 0
         mine = await session.execute(text("SELECT speech_stops FROM calls"))
         assert mine.scalar_one() == [dropped.model_dump(), noted.model_dump()]
+
+
+# --- who, why and what for (D-1171) ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("said", "only"),
+    [
+        ("who are you, you rang me", True),
+        ("what would I do with it, what for?", True),
+        ("what is this?", True),
+        ("ఏంటి అసలు మీరు ఎవరు? నాకు ఫోన్ చేశారు, నేను కట్ చేశాను.", True),
+        ("నేనేం చేస్తాను, ఇంకెందుకండి?", True),
+        ("मुझे क्यों?", True),
+        ("why is it not opening?", False),
+        ("ఇది ఎందుకు ఓపెన్ అవ్వట్లేదు?", False),
+        ("ఎందుకంటే నాకు టైం లేదు", False),
+        ("what is that button", False),
+        ("who are you? how much is it?", False),
+        ("how do I install it?", False),
+        ("நீங்கள் யார்?", False),
+    ],
+)
+def test_who_why_and_what_for_are_told_from_a_wish_for_help(said: str, only: bool) -> None:
+    spoken = talk(said)
+    note = watching().note(spoken)
+    assert (note is not None and "answer just that" in note.text) is only
+
+
+WHO = talk("who are you, you rang me")
+
+
+@pytest.mark.parametrize(
+    ("written", "said"),
+    [
+        (["We repair cycles.", "Is yours a road or a city cycle?"], ["We repair cycles."]),
+        (["We repair cycles.", "Now open the app."], ["We repair cycles."]),
+        # What is only told is said, however it names a thing they could do.
+        (
+            ["We repair cycles.", "You can open the list on any phone."],
+            ["We repair cycles.", "You can open the list on any phone."],
+        ),
+        (
+            ["I am an AI assistant of the shop.", "This call is recorded."],
+            ["I am an AI assistant of the shop.", "This call is recorded."],
+        ),
+        # With nothing else the reply is not swallowed.
+        (["Is yours a road or a city cycle?"], ["Is yours a road or a city cycle?"]),
+    ],
+)
+def test_behind_that_answer_nothing_is_asked_or_given_to_do(
+    written: list[str], said: list[str]
+) -> None:
+    assert reply(WHO, *written).whole == said
+
+
+def test_a_reply_that_only_asks_is_asked_for_again_with_the_reason() -> None:
+    gate = watching().reply(WHO)
+    assert gate.offer("Is yours a road or a city cycle?") == []
+    assert gate.needs_another and "does not answer them" in gate.again_note()
+
+
+def test_a_why_in_the_middle_of_a_step_leaves_the_step_alone() -> None:
+    watch = watching(SpeechRules(steps_waiting=STEPS))
+    gate = watch.reply(talk("ready"))
+    gate.offer("Tap Register.")
+    gate.over()
+    spoken = talk("ready", "Tap Register.", "what for?")
+    gate = watch.reply(spoken)
+    said = [s for t in ("It opens your account.", "Tap Register.") for s in gate.offer(t)]
+    assert said == ["It opens your account.", "Tap Register."]
+
+
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        ("no actually I am not interested, I do not need it at all", False),
+        ("లేదు యాక్చువల్లీ నాకు ఇంట్రెస్ట్ లేదండి, నాకు అవసరం లేదు అది.", False),
+        ("కట్ చేయండి కాల్.", False),
+        ("I am not interested in that one, what else do you have?", True),
+        ("you people put some fee on it, I have heard", True),
+    ],
+)
+def test_the_agent_may_hang_up_on_a_no_however_long_it_is(said: str, kept: bool) -> None:
+    assert watching().ends_too_soon(talk("who is this", "We repair cycles.", said)) is kept

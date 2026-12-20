@@ -136,7 +136,7 @@ LESSONS: Final[dict[str, Lesson]] = {
     "stalled": Lesson(
         "Stopped after a few words and left the caller to lead",
         "Answer or take up what they said, and say what comes next when they wait for it.",
-        'HOW THE CALL GOES: "Room left? Offer the one next thing that helps them"',
+        'HOW THE CALL GOES: "They want it done? Do it. Else offer once"',
     ),
     # The founder's Rytu Khata call of 9 Nov 2026 (20:32): replies opening with the same
     # words and turns of four sentences, neither of which the call page named. English

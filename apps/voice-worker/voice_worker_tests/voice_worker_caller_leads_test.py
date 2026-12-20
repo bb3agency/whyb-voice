@@ -418,3 +418,64 @@ async def test_a_third_asking_their_question_needs_is_let_through(stand: Stand) 
     )
     await phone.until_agent_stops()
     assert (await _heard(phone, call))[1:] == [BRAKE, BRAKE_AGAIN, BRAKE]
+
+
+# --- the founder's call of 20 Dec 2026, 19:02 (D-1171) ------------------------------------
+
+#: His lines as they were heard, and the two replies that pushed, as they were written then.
+ABOUT_US = (
+    "Rytu khata నుండి మాట్లాడుతున్నాను అండి, రైతులకు వారి ఖర్చులు మరియు అమ్మకాలను యాప్ ద్వారా నమోదు చేసుకోవడానికి help చేస్తాం."
+)
+WHICH_PHONE = "మీరు Android ఫోన్ వాడుతున్నారా లేక iPhone వాడుతున్నారా అండి?"
+ITS_USE = "మీరు యాప్ లో ఖర్చులను నమోదు చేసుకోవడం ద్వారా మీ వ్యవసాయ లాభాలను సులభంగా తెలుసుకోవచ్చు అండి."
+OPEN_IT = "ఇప్పుడు మీ ఫోన్ లో Rytu khata యాప్ ఓపెన్ చేసి, స్క్రీన్ లో కనిపించే ప్లస్ Add Expense బటన్ నొక్కండి."
+
+
+async def test_the_call_of_19_02_is_answered_and_not_pushed(stand: Stand) -> None:
+    key, call = stand.call(
+        f"{ABOUT_US} {WHICH_PHONE}",
+        f"{ITS_USE} {OPEN_IT}",
+        Reply(["సరేనండి, thanks అండి. ఉంటానండి."], calls=[("end_call", {})]),
+        words=(
+            "ఆ. ఏంటి అసలు మీరు ఎవరు? నాకు ఫోన్ చేశారు, నేను కట్ చేశాను.",
+            "నేనేం చేస్తాను, ఇంకెందుకండి?",
+            "లేదు యాక్చువల్లీ నాకు ఇంట్రెస్ట్ లేదండి, నాకు అవసరం లేదు అది.",
+        ),
+        first_words="నమస్కారం, Rytu khata నుండి Varsha మాట్లాడుతున్నాను.",
+        speech=ENGLISH["speech"],
+    )
+    phone = await stand.phone(key)
+    for _ in range(3):
+        await phone.until_agent_stops()
+        phone.say(0.6)
+    await asyncio.wait_for(phone.closed.wait(), 15)
+    report = await report_of(call)
+    heard = said_by(report, "agent")
+    print("HEARD", heard)
+    whole = " ".join(heard)
+    assert "Android" not in whole and "Add Expense" not in whole, "neither question nor task"
+    assert len(heard) == 4 and "help చేస్తాం" in heard[1] and "తెలుసుకోవచ్చు" in heard[2]
+    assert report["end_reason"] == "agent_finished" and len(call.asked) == 3
+    assert all("answer just that" in _told(asked) for asked in call.asked[:2])
+    assert "answer just that" not in _told(call.asked[2])
+
+
+async def test_one_who_rings_for_the_walk_through_gets_it_at_once(stand: Stand) -> None:
+    """A clinic's booking page, in a second business: no permission asked, no turn lost."""
+    phone, call = await _whole(
+        stand,
+        {
+            "direction": "inbound",
+            "first_words": "Hello, this is Mira from Lakeside Dental. How can I help you?",
+        },
+        ("I want to put your booking page on my phone, help me", "Open the Chrome browser."),
+        ("it is open", "Now type lakeside dot com."),
+        ("the page is there", "Tap Add to home screen."),
+    )
+    await phone.until_agent_stops()
+    assert (await _heard(phone, call))[1:] == [
+        "Open the Chrome browser.",
+        "Now type lakeside dot com.",
+        "Tap Add to home screen.",
+    ]
+    assert len(call.asked) == 3

@@ -160,6 +160,10 @@ before a release", says what it covers.
   never the same one twice running and not before the opening has been heard whole; else the model
   answers, told to ask nothing. After "one minute" the quiet that closes the line is counted again from
   the "are you there?". After "listen to me" the agent's open question is dropped for the call.
+- **"Who are you?", "why did you call?", "what for?"** (`call_moments.asks_who_or_why`; English, Telugu
+  and Hindi, never told in another language): the model is told to give the answer alone, and a question
+  or a task behind the answer is held back (D-1171). Not on an open step, nor when they also ask or
+  request something else. A reply with no answer in it is asked for again, and said if none comes.
 - **What the agent asks of its own accord** (`call_moments.asks`), each only when it is true.
   *Are you there*: after a question, once `reask_after_ms` has passed with no voice on their line and
   nothing the recogniser calls speech. *Can you hear me*: their words are only a check of the line and
