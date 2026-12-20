@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from email.utils import parseaddr
 from typing import Any, Final
+from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -305,6 +306,26 @@ async def blocked_among(session: AsyncSession, addresses: list[str]) -> list[Blo
     return [BlockedAddress(address=str(r[0]), state=str(r[1]), since=r[2]) for r in rows]
 
 
+#: Everyone an account writes to by email: who pays, who belongs to it, who is asked to join, and
+#: each team address, one still waiting for its code included, or its code could never arrive.
+ACCOUNT_ADDRESSES: Final = (
+    "SELECT lower(btrim(o.billing_email)) FROM organizations o "
+    "WHERE o.id = :tid AND o.billing_email IS NOT NULL "
+    "UNION SELECT lower(btrim(u.email)) FROM memberships m JOIN users u ON u.id = m.user_id "
+    "WHERE m.tenant_id = :tid AND u.email IS NOT NULL AND u.deactivated_at IS NULL "
+    "UNION SELECT lower(btrim(i.email)) FROM invitations i "
+    "WHERE i.tenant_id = :tid AND i.used_at IS NULL AND i.expires_at > now() "
+    "UNION SELECT lower(btrim(c.address)) FROM team_alert_contacts c "
+    "WHERE c.tenant_id = :tid AND c.channel = 'email' AND c.removed_at IS NULL"
+)
+
+
+async def account_addresses(session: AsyncSession, tenant_id: UUID) -> set[str]:
+    """`ACCOUNT_ADDRESSES` of one account, in its own tenant session."""
+    rows = await session.execute(text(ACCOUNT_ADDRESSES), {"tid": tenant_id})
+    return {str(a) for a in rows.scalars()}
+
+
 async def clear_by_owner(session: AsyncSession, address: str) -> bool:
     """The owner says the mailbox works again: send to it again. False if it was not blocked.
 
@@ -330,12 +351,14 @@ async def clear_by_owner(session: AsyncSession, address: str) -> bool:
 
 
 __all__ = [
+    "ACCOUNT_ADDRESSES",
     "ADDRESS_EVENTS",
     "HANDLED_EVENTS",
     "SUBSCRIBE_TO",
     "Applied",
     "BlockedAddress",
     "Outcome",
+    "account_addresses",
     "apply_outcome",
     "blocked_among",
     "clear_by_owner",

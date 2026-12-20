@@ -1853,6 +1853,26 @@ export interface paths {
         patch: operations["change_operator_role_v1_admin_operators__operator_id__patch"];
         trace?: never;
     };
+    "/v1/admin/operators/{operator_id}/email-retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send to an operator's bouncing address again (step-up confirmed, audited)
+         * @description For an operator whose mailbox works again. If our email service still refuses it, it is reported again and shows here again. Requires `X-Confirm-Action: retry_operator_email:<operator_id>`.
+         */
+        post: operations["retry_operator_email_v1_admin_operators__operator_id__email_retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/operators/{operator_id}/revocation": {
         parameters: {
             query?: never;
@@ -35829,6 +35849,8 @@ export interface components {
             created_at: string;
             /** Email */
             email: string | null;
+            /** Email Blocked */
+            email_blocked: boolean;
             /**
              * Id
              * Format: uuid
@@ -51803,6 +51825,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OperatorRoleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    retry_operator_email_v1_admin_operators__operator_id__email_retry_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                /** @description The operator account's `admin_users.id`. */
+                operator_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorReasonIn"];
             };
         };
         responses: {

@@ -735,6 +735,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # The operator who pressed Connect is reading the refusal.
     "resend_unreachable": "record",
     "email_event_not_applied": "attention",
+    "email_block_sweep_incomplete": "attention",
     "hot_lead_whatsapp_rejected": "attention",
     "whatsapp_templates_walk_incomplete": "attention",
     "caller_messages_sweep_incomplete": "attention",

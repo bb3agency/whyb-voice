@@ -379,7 +379,9 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     "email_address_bouncing": _s(
         "Emails to one address are bouncing",
         "Whoever uses that address (an owner, a team member or a billing inbox) stops getting "
-        "our emails until it is fixed. Their account screen asks them to check it.",
+        "our emails until it is fixed. If it is a client's, their owner sees it in Settings, "
+        "Alerts, with Try again. If it is one of our operators', press Try again on Admins. If it "
+        "is nobody's yet, or comes back, remove the address in Resend, Suppressions.",
     ),
     "resend_webhook_not_configured": _s(
         "Resend is sending us email reports and its secret is not saved",

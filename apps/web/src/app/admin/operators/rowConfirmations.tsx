@@ -13,6 +13,7 @@ import {
   operatorLabel,
   useEndOperatorStaySignedIn,
   useResendOperatorSetupLink,
+  useRetryOperatorEmail,
   useRevokeOperator,
   useSetOperatorRole,
   type AdminRole,
@@ -270,6 +271,33 @@ export function ResendPanel({ operator, onClose }: { operator: Operator; onClose
       status={resendFeedback.status}
       error={resend.error}
       onConfirm={(reason) => resendFeedback.run({ operatorId: operator.id, reason })}
+      onClose={onClose}
+    />
+  );
+}
+
+/** D-1130: our email service stopped delivering to them; send there again. */
+export function EmailRetryPanel({ operator, onClose }: { operator: Operator; onClose: () => void }) {
+  const retry = useRetryOperatorEmail();
+  const label = operatorLabel(operator);
+  const retryFeedback = useActionFeedback(retry, {
+    errorDisplay: "inline",
+    successToast: `We'll send to ${label} again`,
+  });
+
+  return (
+    <ConfirmBlock
+      heading={`Sending email to ${label} again`}
+      consequence={<p>Do this once their mailbox works. If it still refuses our email, it shows here again.</p>}
+      confirmPhrase={operatorConfirmPhrase(operator)}
+      reasonLabel={`Why you are sending to ${label} again`}
+      actionLabel="Try again"
+      pendingLabel="Trying…"
+      danger={false}
+      icon={<MailCheck aria-hidden className="h-4 w-4" />}
+      status={retryFeedback.status}
+      error={retry.error}
+      onConfirm={(reason) => retryFeedback.run({ operatorId: operator.id, reason })}
       onClose={onClose}
     />
   );

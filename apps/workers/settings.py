@@ -238,7 +238,11 @@ from apps.workers.dispatcher import (
     sweep_expired,
 )
 from apps.workers.dnc_recall import recall_dials_for_dnc
-from apps.workers.email_events import record_email_event
+from apps.workers.email_events import (
+    EMAIL_BLOCK_MINUTE,
+    forget_email_blocks,
+    record_email_event,
+)
 from apps.workers.engine_erasure_requests import send_engine_erasure_request
 from apps.workers.engine_reconciliation import SWEEP_MINUTES, sweep_engine_drift
 from apps.workers.engine_switch import (
@@ -1977,6 +1981,14 @@ CRON_JOBS = [
         walk=bounded("one untenanted session, batched deletes"),
         hour={9},
         minute={10},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Blocked email addresses nobody needs any more (D-1130).
+    _cron(
+        traced_job(forget_email_blocks),
+        walk=fleet_wide("one tenant session per account, until every blocked address is claimed"),
+        hour={9},
+        minute={EMAIL_BLOCK_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     # THE DRIFT SWEEP (D-123). `engine_drift_for` was on-demand only, so the two

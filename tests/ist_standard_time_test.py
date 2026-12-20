@@ -182,6 +182,7 @@ BORN_IST_SLOTS: dict[str, tuple[int, int, str]] = {
     "cron:send_owner_digests": (20, 58, "D-944"),
     "cron:send_morning_digests": (8, 2, "D-1048"),
     "cron:check_carrier_accounts": (4, 31, "D-1126"),
+    "cron:forget_email_blocks": (9, 20, "D-1130"),
     "cron:sweep_plivo_account": (7, 38, "D-1125"),
     "cron:sweep_carrier_complaints": (6, 41, "D-1125"),
     "cron:check_carrier_prices": (6, 47, "D-1125"),

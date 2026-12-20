@@ -1080,3 +1080,49 @@ async def test_an_unknown_operator_is_a_404_rather_than_an_empty_success() -> No
             now=datetime.now(UTC),
         )
     assert raised.value.status == 404
+
+
+async def test_an_operator_whose_mail_bounces_is_shown_and_sent_to_again() -> None:
+    """Their setup and reset links are skipped while the address is blocked, and no client screen
+    lists an operator, so this is the only button that is for them."""
+    actor = await _make_admin()
+    operator_id = await _make_operator()
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO email_suppressions (id, address, state, last_event, last_event_at, "
+                "blocked_at) SELECT gen_random_uuid(), lower(email), 'hard_bounce', "
+                "'email.bounced', now(), now() FROM admin_users WHERE id = :id"
+            ),
+            {"id": operator_id},
+        )
+
+    async def blocked(http: AsyncClient) -> bool:
+        listed = await http.get("/v1/admin/operators", headers=_headers(actor))
+        (row,) = [o for o in listed.json()["operators"] if o["id"] == str(operator_id)]
+        return bool(row["email_blocked"])
+
+    url = f"/v1/admin/operators/{operator_id}/email-retry"
+    async with _client() as http:
+        assert await blocked(http)
+        unconfirmed = await http.post(url, headers=_headers(actor), json=REASON)
+        assert unconfirmed.status_code == 403 and await blocked(http)
+        answer = await http.post(
+            url, headers=_headers(actor, f"retry_operator_email:{operator_id}"), json=REASON
+        )
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["email_blocked"] is False
+        assert not await blocked(http)
+        again = await http.post(
+            url, headers=_headers(actor, f"retry_operator_email:{operator_id}"), json=REASON
+        )
+    assert again.status_code == 200
+    async with untenanted_session() as session:
+        audited = await session.scalar(
+            text(
+                "SELECT count(*) FROM audit_log WHERE action = 'admin.operator_email_retried' "
+                "AND object_id = :id"
+            ),
+            {"id": str(operator_id)},
+        )
+    assert audited == 1, "pressing again when nothing is blocked changes nothing"

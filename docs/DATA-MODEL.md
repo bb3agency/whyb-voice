@@ -2045,7 +2045,8 @@ email_suppressions(id, address 3..320 UNIQUE lower-cased, state IN (hard_bounce,
   provider_email_id, last_event, last_event_at, blocked_at, cleared_at, cleared_by IN
   (provider, delivered, owner), events, created_at, updated_at)
                                                -- D-1130; no tenant_id (per address, like
-                                               -- users); what Resend's webhook last said
+                                               -- users); what Resend's webhook last said. Goes
+                                               -- when the block is lifted or nobody has it
 calls.follow_up_state NULL IN (resolved, needs_you), follow_up_set_at, follow_up_set_by
   NULL FK users SET NULL  -- a person's mark, never rewritten by the pipeline
 ```

@@ -48,11 +48,16 @@ sudo -u postgres psql whyb -c "SELECT address, state, purpose, bounce_type, boun
 - `complaint`: someone marked our email as spam. Ask the owner before sending there again.
 - `suppressed`: Resend will not send there after earlier failures.
 
-The owner can press **Try again** on Settings > Alerts once the mailbox works; that clears our
-block. Resend keeps its own list: if it still suppresses the address, the next email is reported
+The owner can press **Try again** on Settings > Alerts once the mailbox works, for anybody the
+account writes to: its people, open invitations and team addresses, one still waiting for its code
+included. For one of our operators, a super admin presses it on Admins. That clears our block. Resend keeps its own list: if it still suppresses the address, the next email is reported
 again and the line comes back. To lift Resend's block, remove the address in Resend >
 Suppressions; `suppression.removed` then clears ours too. A billing address change is an admin
 change (Admin > the client > Profile).
 
 Operator alarm emails are never skipped, so an operator address on Resend's list keeps being
 sent to and keeps being suppressed there: fix it in Resend.
+
+An address leaves our list by itself (`workers/email_events.forget_email_blocks`, 09:20 IST): a day
+after its block is lifted, once Resend has stopped repeating old events, or when no client account
+and no operator has it any more, an erased account's included.

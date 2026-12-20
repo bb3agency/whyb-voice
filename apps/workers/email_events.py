@@ -9,19 +9,29 @@ Ids, domains and codes only in every log line (hard rule 6).
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
+from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
+from apps.api.campaigns.engine_numbers import live_tenants
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
-from apps.api.db.session import untenanted_session
-from apps.api.notifications.email_events import Outcome, apply_outcome, outcomes
+from apps.api.db.result import rowcount_of
+from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.notifications.email_events import (
+    Outcome,
+    account_addresses,
+    apply_outcome,
+    outcomes,
+)
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
+from apps.workers.fleet_walk import WalkBudget
 
 log = get_logger(__name__)
 
@@ -117,4 +127,58 @@ async def record_email_event(ctx: dict[str, Any], payload: dict[str, Any]) -> st
     return f"applied:{len(moved)}"
 
 
-__all__ = ["record_email_event"]
+#: When Resend has given up repeating an event: the waits it lists add up to 27 h 35 min
+#: (resend.com/docs/webhooks/retries-and-replays, read 20 Dec 2026). Until then a lifted block's
+#: row is what tells an old bounce arriving late from a new one.
+RESEND_REPEATS_FOR: Final = timedelta(hours=28)
+#: After `prune_reliability_tables`, on a minute no other fleet-wide walk uses.
+EMAIL_BLOCK_MINUTE: Final = 20
+
+
+async def forget_email_blocks(ctx: dict[str, Any]) -> str:
+    """Nightly. An address leaves `email_suppressions` once its block is lifted, or once nobody we
+    write to has it: no account that still stands (`live_tenants` leaves out an erased one) and no
+    operator. Forgetting one too many costs one email, which Resend reports on again."""
+    del ctx
+    async with untenanted_session() as session:
+        lifted = rowcount_of(
+            await session.execute(
+                text("DELETE FROM email_suppressions WHERE state = 'cleared' AND cleared_at < :at"),
+                {"at": datetime.now(UTC) - RESEND_REPEATS_FOR},
+            )
+        )
+        rows = await session.execute(text("SELECT address FROM email_suppressions"))
+        unclaimed = {str(a) for a in rows.scalars()}
+        operators = await session.execute(
+            text(
+                "SELECT lower(btrim(email)) FROM admin_users "
+                "WHERE email IS NOT NULL AND deactivated_at IS NULL"
+            )
+        )
+        unclaimed -= {str(a) for a in operators.scalars()}
+    budget = WalkBudget()
+    for tenant_id in await live_tenants() if unclaimed else []:
+        if budget.spent():
+            # An address an unread account may hold is never forgotten.
+            alert(
+                "WORKER_STALL",
+                "email_block_sweep_incomplete",
+                detail="not every account could be read in time, so no unused address was "
+                "forgotten; it runs again tomorrow",
+            )
+            return f"lifted:{lifted} unread"
+        async with tenant_session(tenant_id) as session:
+            unclaimed -= await account_addresses(session, tenant_id)
+        if not unclaimed:
+            break
+    if unclaimed:
+        async with untenanted_session() as session:
+            await session.execute(
+                text("DELETE FROM email_suppressions WHERE address = ANY(:gone)"),
+                {"gone": sorted(unclaimed)},
+            )
+    log.info("email_blocks_forgotten", extra={"lifted": lifted, "unused": len(unclaimed)})
+    return f"lifted:{lifted} unused:{len(unclaimed)}"
+
+
+__all__ = ["EMAIL_BLOCK_MINUTE", "RESEND_REPEATS_FOR", "forget_email_blocks", "record_email_event"]

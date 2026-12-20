@@ -127,6 +127,11 @@ export function operatorStaySignedInConfirmation(operatorId: string): string {
   return `end_stay_signed_in:${operatorId}`;
 }
 
+/** D-1130: sending to an operator's bouncing address again. Bound to the operator. */
+export function operatorEmailRetryConfirmation(operatorId: string): string {
+  return `retry_operator_email:${operatorId}`;
+}
+
 /**
  * One account's path. `encodeURIComponent`, like `erasure.ts` and `holds.ts` build theirs.
  *
@@ -283,6 +288,24 @@ export function useEndOperatorStaySignedIn() {
           confirmAction: operatorStaySignedInConfirmation(operatorId),
         },
         "Ending an operator's long sessions.",
+      ),
+    onSuccess: () => invalidate(client),
+  });
+}
+
+/** Send to an operator's address again after it bounced (D-1130), once their mailbox works. */
+export function useRetryOperatorEmail() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ operatorId, reason }: { operatorId: string; reason: string }) =>
+      confirmedAdminRequest<Operator>(
+        operatorPath(operatorId, "/email-retry"),
+        {
+          method: "POST",
+          body: { reason },
+          confirmAction: operatorEmailRetryConfirmation(operatorId),
+        },
+        "Sending to an operator's address again.",
       ),
     onSuccess: () => invalidate(client),
   });
