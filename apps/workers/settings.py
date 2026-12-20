@@ -136,8 +136,10 @@ from apps.workers.api_requests import (
 from apps.workers.api_requests import flush_api_requests, sweep_api_requests
 from apps.workers.auth_email import deliver_auth_email
 from apps.workers.balances import (
-    BALANCES_MINUTE,
+    BALANCES_MINUTES,
     REFUSAL_SECOND,
+    look_at_service,
+    take_service_word,
     watch_refusals,
     work_out_balances,
 )
@@ -802,6 +804,10 @@ FUNCTIONS: list[Any] = [
         # D-1168. An outside service is running out, has run out or answers again, from the outbox
         # (`ops/service_changes.settle`).
         send_service_warning,
+        # D-1168. One outside service looked at again at once: something of ours was refused there,
+        # or it sent word itself (`ops/service_hook_routes`).
+        look_at_service,
+        take_service_word,
         # D-1055. A partner's referral reward, from the outbox, once the account it referred
         # first pays (`billing/referrals.owe_referral_reward`).
         credit_referral_reward,
@@ -1207,8 +1213,10 @@ CRON_JOBS = [
     # What is left at every outside service, and the warnings that owes.
     _cron(
         traced_job(work_out_balances),
-        walk=fleet_wide("three aggregates of each account's own usage rows"),
-        minute={BALANCES_MINUTE},
+        walk=bounded(
+            "the few services that are due; an estimate reads one aggregate of each account's rows"
+        ),
+        minute=BALANCES_MINUTES,
         second={REFUSAL_SECOND},
         max_tries=WORKER_MAX_TRIES,
     ),

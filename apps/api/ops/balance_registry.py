@@ -14,7 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from whyb_shared.config import Settings
 
 Kind = Literal["money", "allowance", "date"]
-KnownBy = Literal["read", "estimate", "typed", "nothing"]
+#: `told`: the company sent us word of it (`service_told`).
+KnownBy = Literal["read", "told", "estimate", "typed", "nothing"]
 EntryKind = Literal["balance", "top_up", "allowance", "date"]
 
 
@@ -22,6 +23,18 @@ class _BySetting(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     setting: str
+
+
+class Setup(BaseModel):
+    """What the founder does once, so that we can know more than nothing."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    steps: tuple[str, ...]
+    #: The credential the steps end in; None where they end in something typed here.
+    credential: str | None = None
+    #: The receiver whose address is given to the company (`webhook_status.HOOKS`).
+    hook: str | None = None
 
 
 class Service(BaseModel):
@@ -47,6 +60,7 @@ class Service(BaseModel):
     tax_pct: Decimal = Decimal(0)
     #: Its watch raises an alarm of its own already, so none is raised here.
     own_alarm: bool = False
+    setup: Setup | None = None
     pay_url: str | None
     pay_label: str | None
 
@@ -81,6 +95,7 @@ __all__ = [
     "Kind",
     "KnownBy",
     "Service",
+    "Setup",
     "needed_for_calls",
     "services",
 ]

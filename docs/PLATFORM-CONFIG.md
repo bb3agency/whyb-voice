@@ -368,7 +368,14 @@ tax Plivo adds on its bill and leaves out of its prices: the attested line minut
 with it in, and the two daily checks take it off before comparing. It never reaches a client.
 `in_call_knowledge_passages` (4, 1 to 10) and `in_call_knowledge_chars` (2,400, 500 to 8,000) bound
 what one search of a business's knowledge gives an agent during a call, on every engine that
-searches through us. D-1164, agents looking public facts up on a call, all live: the keys
+searches through us. D-1168, what is left at
+outside services, all live: `balance_low_days` (7), `balance_very_low_days` (2), `balance_low_inr` (200),
+`balance_very_low_inr` (75), `balance_low_share_pct` (20) and `balance_very_low_share_pct` (5) are the levels
+admins are warned at, 0 turning one off; `service_ask_every_minutes` (60, 0 to 1,440) is how long the companies
+every call needs may go unseen to work before they are asked for one word; and the optional keys
+`cartesia_admin_api_key`, `hostinger_api_token`, `pipecat_cloud_webhook_secret` and
+`cloudflare_webhook_secret` let four companies tell us more.
+D-1164, agents looking public facts up on a call, all live: the keys
 `brave_search_api_key` and `open_meteo_api_key`; what each costs us, `public_lookup_web_inr` and
 `public_lookup_weather_inr_per_month` (unset, the source is not asked); `public_lookup_enabled`, refused
 until a source is ready and `public_lookup_disclosed` is on; `public_lookup_test_tenant_ids`, the accounts

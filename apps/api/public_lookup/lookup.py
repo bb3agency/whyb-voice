@@ -28,6 +28,7 @@ from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.public_lookup import books, offer
+from apps.api.public_lookup.http import NO_CREDIT
 from apps.api.public_lookup.sources import About, SourceError
 from apps.api.public_lookup.words import QuestionRefusedError, assert_may_leave, passages
 
@@ -154,6 +155,12 @@ def _start(work: Coroutine[Any, Any, None]) -> None:
 
 def _source_failed(kind: books.Kind, failure: SourceError) -> None:
     log.warning("public_lookup_source_failed", extra={"source": kind, "reason": failure.reason})
+    if failure.reason == NO_CREDIT and kind == "web":
+        # The web source's own word, and nothing of it can be asked for less.
+        from apps.api.ops.service_hold import note_refusal
+
+        _start(note_refusal("brave", "credit"))
+        return
     if failure.needs_us:
         alert(
             "CORE_LOGIC",

@@ -20,6 +20,10 @@ log = get_logger(__name__)
 REFUSING_KEY: Final = "whyb:services:refusing"
 #: Service key to the epoch second it last did what it was asked.
 ANSWERED_KEY: Final = "whyb:services:answered"
+#: Service key to since when it has been asked and has said nothing of use.
+SILENT_KEY: Final = "whyb:services:silent"
+DOUBTED_KEY: Final = "whyb:services:doubted"
+LOOK_JOB: Final = "look_at_service"
 
 
 def _text(value: Any) -> str:
@@ -56,20 +60,75 @@ async def note_worked(*services: str) -> None:
         return
     try:
         now = str(int(time.time()))
-        await cast("Any", get_redis().hset(ANSWERED_KEY, mapping=dict.fromkeys(services, now)))
+        redis = get_redis()
+        await cast("Any", redis.hset(ANSWERED_KEY, mapping=dict.fromkeys(services, now)))
+        await cast("Any", redis.hdel(SILENT_KEY, *services))
     except Exception as exc:
         log.warning("service_refusals_not_kept", extra={"error": type(exc).__name__})
+
+
+async def note_silent(service: str) -> None:
+    """Asked, and it did not say whether it serves us. The first of a run is what counts."""
+    try:
+        await cast("Any", get_redis().hsetnx(SILENT_KEY, service, str(int(time.time()))))
+    except Exception as exc:
+        log.warning("service_refusals_not_kept", extra={"error": type(exc).__name__})
+
+
+async def silent_since() -> dict[str, float]:
+    return {name: float(at) for name, at in (await _hash(SILENT_KEY)).items()}
 
 
 async def worked_at() -> dict[str, float]:
     return {name: float(at) for name, at in (await _hash(ANSWERED_KEY)).items()}
 
 
+async def doubt(service: str) -> None:
+    """Something we did with `service` was refused in a way that may be about our account: it is
+    looked at again at once (`workers/balances.look_at_service`). Never raises."""
+    try:
+        from apps.api.core.queue import enqueue
+
+        await enqueue(LOOK_JOB, {"service": service}, job_id=f"{LOOK_JOB}:{service}")
+    except Exception as exc:
+        log.warning("service_not_doubted", extra={"service": service, "error": type(exc).__name__})
+
+
+def doubt_from_a_thread(service: str) -> None:
+    """`doubt` for the email transport, which runs on a plain thread: the minute's watch takes it
+    from here."""
+    from apps.api.core.alert_admission import sync_redis
+
+    try:
+        sync_redis().hset(DOUBTED_KEY, service, str(int(time.time())))
+    except Exception as exc:
+        log.warning("service_not_doubted", extra={"service": service, "error": type(exc).__name__})
+
+
+async def take_doubts() -> frozenset[str]:
+    """What threads doubted since this was last asked (`workers/balances.watch_refusals`)."""
+    held = await _hash(DOUBTED_KEY)
+    if held:
+        try:
+            await cast("Any", get_redis().hdel(DOUBTED_KEY, *held))
+        except Exception as exc:
+            log.warning("service_refusals_not_kept", extra={"error": type(exc).__name__})
+    return frozenset(held)
+
+
 __all__ = [
     "ANSWERED_KEY",
+    "DOUBTED_KEY",
+    "LOOK_JOB",
     "REFUSING_KEY",
+    "SILENT_KEY",
+    "doubt",
+    "doubt_from_a_thread",
     "keep_refusing",
+    "note_silent",
     "note_worked",
     "refusing",
+    "silent_since",
+    "take_doubts",
     "worked_at",
 ]

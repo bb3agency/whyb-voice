@@ -1093,7 +1093,7 @@ async def record_report(ref: str, report: CallReport) -> None:
             await queue_ingest(session, row)
     # The recording of a caller who came back is one file, which this part was to put whole.
     whole = report.recorded if report.part else recorded
-    refused = await _note_services(report, spoken_by=facts.spoken_by)
+    refused = await _note_services(report, spoken_by=facts.spoken_by, on_cloud=bool(facts.on_cloud))
     _alarm_on(
         report,
         row,
@@ -1272,7 +1272,7 @@ def _service_of(part: str, spoken_by: str) -> str:
     return "" if spoken_by == "plivo" else spoken_by
 
 
-async def _note_services(report: CallReport, *, spoken_by: str) -> bool:
+async def _note_services(report: CallReport, *, spoken_by: str, on_cloud: bool = False) -> bool:
     """What a call proves of the accounts it ran on: that one is empty, or that they serve us. True
     when the failure has its own alarm (`service_ran_out`), and needs no other."""
     from apps.api.ops.balance_registry import services
@@ -1291,6 +1291,8 @@ async def _note_services(report: CallReport, *, spoken_by: str) -> bool:
         voice = _service_of("speaking", spoken_by)
         if report.stand_in_why == "quota" and voice in services():
             await note_refusal(voice, "credit")
+        if on_cloud:
+            await note_serving("pipecat_cloud")
         if report.spend.output_tokens and failed != "gemini":
             await note_serving("gemini")
         if failed != "sarvam" and any(turn.speaker == "caller" for turn in report.turns):

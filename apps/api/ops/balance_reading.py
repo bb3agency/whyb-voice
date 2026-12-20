@@ -41,6 +41,7 @@ from apps.api.core.fx import usd_inr_rate_now
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.engine import cartesia_voices
 from apps.api.ops.balance_models import OutsideServiceEntry, OutsideServiceState
 from apps.api.ops.balance_registry import KnownBy, Service
 from apps.api.ops.carrier_balance import kept_balance
@@ -99,6 +100,12 @@ class Left:
     as_of: datetime | None = None
     #: The company bills afterwards, so nothing left stops nothing.
     billed_after: bool = False
+    #: What to say of a service that says it serves us and has no figure, or that renews by itself.
+    says: str | None = None
+    #: It told us itself that it has stopped serving us.
+    stopped: bool = False
+    #: It was asked and gave no usable answer.
+    failed: bool = False
 
 
 NOT_KNOWN: Final = Left()
@@ -203,10 +210,14 @@ def _counted(left: Left, levels: Levels, before: str, unit: str, today: date) ->
     return Judged(_settled(before, grade, levels), None, None, text_, None, days, left.as_of)
 
 
+def _day(day: date) -> str:
+    return f"{day.day} {day:%b %Y}"
+
+
 def _dated(left: Left, levels: Levels, today: date) -> Judged:
     assert left.until is not None
     days = Decimal((left.until - today).days)
-    said = f"Until {left.until:%d %b %Y}".replace(" 0", " ")
+    said = left.says or f"Until {_day(left.until)}"
     if days < 0:
         return Judged("out", "date_passed", None, said, None, Decimal(0), left.as_of)
     return Judged(
@@ -240,12 +251,16 @@ def _rupees_a_day(service: Service, left: Left) -> Decimal | None:
 
 def _judged(service: Service, left: Left, levels: Levels, *, before: str, now: datetime) -> Judged:
     today = now.astimezone(IST).date()
+    if left.stopped:
+        return Judged("out", "credit", left_text=left.says, as_of=left.as_of)
     if left.left_inr is not None:
         return _money(left, levels, before)
     if left.allowance is not None:
         return _counted(left, levels, before, service.unit or "", today)
     if left.until is not None:
         return _dated(left, levels, today)
+    if left.says is not None:
+        return Judged("fine", left_text=left.says, as_of=left.as_of)
     return Judged("not_known", pace_inr_per_day=_rupees_a_day(service, left), as_of=left.as_of)
 
 
@@ -264,9 +279,7 @@ class Spent:
     sarvam_inr: Decimal = Decimal(0)
 
     def __add__(self, other: Spent) -> Spent:
-        return Spent(
-            *(getattr(self, name) + getattr(other, name) for name in self.__slots__)
-        )
+        return Spent(*(getattr(self, name) + getattr(other, name) for name in self.__slots__))
 
 
 #: One pass over an account's rows. `unit_cost_paid` is our cost for one unit of `qty`.
@@ -410,9 +423,13 @@ async def _estimated(
         if not typed or not typed[-1].allowed:
             return Left(pace=pace)
         since, used, resets = _period(typed[-1], now.astimezone(IST).date())
-        used += _taken(service, await spent(since, now), chars)
+        counted = await _cartesia_counts(since, resets, now)
+        if counted is None:
+            used += _taken(service, await spent(since, now), chars)
+        else:
+            used = counted
         return Left(
-            "estimate",
+            "estimate" if counted is None else "read",
             allowance=Allowance(used, typed[-1].allowed, resets),
             pace=pace,
             as_of=now,
@@ -446,6 +463,116 @@ async def _bolna(now: datetime) -> Left:
     if read is None or read[0] is None:
         return NOT_KNOWN
     return Left("read", left_inr=read[0] * usd_inr_rate_now().rate, as_of=now)
+
+
+async def _cartesia_counts(since: datetime, resets: date | None, now: datetime) -> Decimal | None:
+    """The credits Cartesia itself counted since the plan was last filled, in whole UTC days
+    (GET /usage/credits, docs.cartesia.ai/api-reference/usage/credits, read 20 Dec 2026). None
+    without an admin key, or where it does not answer: our own count then stands in."""
+    key = (get_settings().cartesia_admin_api_key or "").strip()
+    if not key:
+        return None
+    start = _month_before(resets) if resets is not None else since.astimezone(UTC).date()
+    try:
+        answered = await _get(
+            f"{cartesia_voices.BASE_URL}/usage/credits"
+            f"?start_ts={start.isoformat()}T00:00:00Z&end_ts={now:%Y-%m-%dT%H:%M:%SZ}",
+            {
+                "Authorization": f"Bearer {key}",
+                "Cartesia-Version": cartesia_voices.API_VERSION,
+            },
+        )
+        answered.raise_for_status()
+        buckets = answered.json()["data"]
+        return sum((Decimal(int(bucket["credits"])) for bucket in buckets), Decimal(0))
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        log.warning("balance_not_read", extra={"service": "cartesia", "error": type(exc).__name__})
+        return None
+
+
+_HOSTINGER: Final = "https://developers.hostinger.com/api/billing/v1/subscriptions"
+#: Subscriptions that hold nothing of ours any more, or not yet.
+_OVER: Final = frozenset({"cancelled", "transferred", "future"})
+#: A charge this long past its day has not gone through.
+_CHARGE_LATE: Final = timedelta(days=1)
+
+
+def _instant(said: Any) -> datetime | None:
+    try:
+        found = datetime.fromisoformat(str(said))
+    except ValueError:
+        return None
+    return found if found.tzinfo is not None else found.replace(tzinfo=UTC)
+
+
+async def _hostinger(now: datetime) -> Left:
+    """Of everything bought at Hostinger, what ends or fails first (developers.hostinger.com,
+    GET /api/billing/v1/subscriptions, read 20 Dec 2026). One that renews by itself is fine until
+    its charge is late."""
+    token = (get_settings().hostinger_api_token or "").strip()
+    if not token:
+        return NOT_KNOWN
+    answered = await _get(_HOSTINGER, {"Authorization": f"Bearer {token}"})
+    answered.raise_for_status()
+    ending: list[tuple[date, str]] = []
+    renewing: list[tuple[date, str]] = []
+    for row in answered.json():
+        if not isinstance(row, dict) or row.get("status") in _OVER:
+            continue
+        name = str(row.get("name") or "A plan")[:60]
+        charged, ends = _instant(row.get("next_billing_at")), _instant(row.get("expires_at"))
+        if row.get("is_auto_renewed") and charged is not None:
+            day = charged.astimezone(IST).date()
+            if now - charged > _CHARGE_LATE:
+                ending.append((day, f"{name} was to renew on {_day(day)} and has not"))
+            else:
+                renewing.append((day, f"{name} renews by itself on {_day(day)}"))
+        elif (last := ends or charged) is not None:
+            day = last.astimezone(IST).date()
+            ending.append((day, f"{name} ends on {_day(day)}"))
+    if ending:
+        until, says = min(ending)
+        return Left("read", until=until, says=says, as_of=now)
+    if renewing:
+        return Left("read", says=min(renewing)[1], as_of=now)
+    return NOT_KNOWN
+
+
+async def _pipecat_cloud(now: datetime) -> Left:
+    """Whether it serves us. What was spent there no request tells, and its webhook does
+    (`service_told`)."""
+    from apps.api.engine.pipecat_cloud import PipecatCloud, deployment
+
+    cfg = get_settings()
+    status = await PipecatCloud(cfg).get_service(deployment(cfg).agent)
+    return Left("read", says="Running", as_of=now) if status.available else Left(as_of=now)
+
+
+async def _whatsapp(now: datetime) -> Left:
+    """Meta's own word on whether our number may send, and when our token stops
+    (developers.facebook.com/docs/whatsapp/cloud-api/health-status, read 20 Dec 2026)."""
+    from apps.api.whatsapp import graph
+
+    cfg = get_settings()
+    token, number = cfg.whatsapp_cloud_access_token, cfg.whatsapp_cloud_phone_number_id
+    if not token or not number:
+        return NOT_KNOWN
+    health = await graph.may_send(phone_number_id=number, token=token)
+    if health == "BLOCKED":
+        return Left("read", stopped=True, says="Meta does not let it send", as_of=now)
+    ends = None
+    if cfg.meta_app_id and cfg.meta_app_secret:
+        ends = (
+            await graph.token_info(
+                app_id=cfg.meta_app_id, app_secret=cfg.meta_app_secret, token=token
+            )
+        ).expires_at
+    if ends is not None:
+        day = ends.astimezone(IST).date()
+        return Left("read", until=day, says=f"Its token stops on {_day(day)}", as_of=now)
+    if health not in ("AVAILABLE", "LIMITED"):
+        return Left(as_of=now)
+    return Left("read", says="Able to send", as_of=now)
 
 
 #: The registry of .com and .net answers for free, without a key.
@@ -505,6 +632,11 @@ async def _resend(now: datetime, entries: Sequence[OutsideServiceEntry]) -> Left
     return Left("read", allowance=nearest, as_of=now)
 
 
+def _month_before(day: date) -> date:
+    year, month = (day.year - 1, 12) if day.month == 1 else (day.year, day.month - 1)
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
 def _number(said: str | None) -> Decimal | None:
     return Decimal(said) if said and said.strip().isdecimal() else None
 
@@ -513,6 +645,9 @@ _READ: Final[dict[str, Callable[[datetime], Awaitable[Left]]]] = {
     "plivo": _plivo,
     "bolna": _bolna,
     "domain": _domain,
+    "server": _hostinger,
+    "pipecat_cloud": _pipecat_cloud,
+    "whatsapp": _whatsapp,
 }
 
 
@@ -528,11 +663,16 @@ async def what_is_left(
             found = await _resend(now, entries)
         elif (read := _READ.get(service.key)) is not None:
             found = await read(now)
-        if found.known_by != "nothing":
-            return found
     except Exception as exc:
         log.warning("balance_not_read", extra={"service": service.key, "error": type(exc).__name__})
-    return _as_typed(entries, now)
+        found = Left(failed=True)
+    typed = _as_typed(entries, now)
+    if found.known_by == "nothing":
+        return replace(typed, failed=found.failed)
+    if typed.until is not None and found.until is None and not found.stopped:
+        # It serves us now and somebody typed when that ends: the day says more.
+        return typed
+    return found
 
 
 def _as_typed(entries: Sequence[OutsideServiceEntry], now: datetime) -> Left:
@@ -551,6 +691,7 @@ def _as_typed(entries: Sequence[OutsideServiceEntry], now: datetime) -> Left:
 
 HOW: Final[dict[KnownBy | Literal["typed_old"], str]] = {
     "read": "Read from the service itself.",
+    "told": "The service sent us word of it.",
     "estimate": "Our estimate: what you last typed, less what our own records say we used since.",
     "typed": "What you typed. It does not change by itself.",
     "nothing": "Nobody has told us. Type what its page shows.",

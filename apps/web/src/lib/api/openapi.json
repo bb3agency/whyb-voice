@@ -7836,6 +7836,486 @@
         "title": "AvailableOwnNumbersOut",
         "type": "object"
       },
+      "BalanceAllowanceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "string"
+          },
+          "resets_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resets On"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "string"
+          }
+        },
+        "required": [
+          "used",
+          "limit",
+          "unit",
+          "resets_on"
+        ],
+        "title": "BalanceAllowanceOut",
+        "type": "object"
+      },
+      "BalanceCountsOut": {
+        "additionalProperties": false,
+        "description": "Of the services in use.",
+        "properties": {
+          "fine": {
+            "title": "Fine",
+            "type": "integer"
+          },
+          "low": {
+            "title": "Low",
+            "type": "integer"
+          },
+          "not_known": {
+            "title": "Not Known",
+            "type": "integer"
+          },
+          "out": {
+            "title": "Out",
+            "type": "integer"
+          },
+          "very_low": {
+            "title": "Very Low",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fine",
+          "low",
+          "very_low",
+          "out",
+          "not_known"
+        ],
+        "title": "BalanceCountsOut",
+        "type": "object"
+      },
+      "BalanceEntryIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_inr": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100000000.0,
+                "exclusiveMinimum": -100000000.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Inr"
+          },
+          "kind": {
+            "enum": [
+              "balance",
+              "top_up",
+              "allowance",
+              "date"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1000000000000.0,
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "BalanceEntryIn",
+        "type": "object"
+      },
+      "BalanceLevelsIn": {
+        "additionalProperties": false,
+        "description": "None goes back to the console's level for every service.",
+        "properties": {
+          "low_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Days"
+          },
+          "low_inr": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Inr"
+          },
+          "very_low_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Very Low Days"
+          },
+          "very_low_inr": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Very Low Inr"
+          }
+        },
+        "title": "BalanceLevelsIn",
+        "type": "object"
+      },
+      "BalanceLevelsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "low_days": {
+            "title": "Low Days",
+            "type": "integer"
+          },
+          "low_inr": {
+            "title": "Low Inr",
+            "type": "string"
+          },
+          "very_low_days": {
+            "title": "Very Low Days",
+            "type": "integer"
+          },
+          "very_low_inr": {
+            "title": "Very Low Inr",
+            "type": "string"
+          }
+        },
+        "required": [
+          "low_days",
+          "very_low_days",
+          "low_inr",
+          "very_low_inr"
+        ],
+        "title": "BalanceLevelsOut",
+        "type": "object"
+      },
+      "BalanceSetupOut": {
+        "additionalProperties": false,
+        "description": "What is still to be done once, so that this can be known.",
+        "properties": {
+          "credential": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential"
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setting"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "webhook_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Url"
+          }
+        },
+        "required": [
+          "steps",
+          "credential",
+          "setting",
+          "webhook_url"
+        ],
+        "title": "BalanceSetupOut",
+        "type": "object"
+      },
+      "BalanceTypedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Inr"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "kind": {
+            "enum": [
+              "balance",
+              "top_up",
+              "allowance",
+              "date"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          }
+        },
+        "required": [
+          "kind",
+          "amount_inr",
+          "limit",
+          "used",
+          "on",
+          "note",
+          "by",
+          "at"
+        ],
+        "title": "BalanceTypedOut",
+        "type": "object"
+      },
+      "BalanceWarningOut": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "acknowledged_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "acknowledged_at",
+          "acknowledged_by"
+        ],
+        "title": "BalanceWarningOut",
+        "type": "object"
+      },
+      "BalancesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "calls_stopped": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallsStoppedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BalanceCountsOut"
+          },
+          "levels": {
+            "$ref": "#/components/schemas/BalanceLevelsOut"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/OutsideServiceOut"
+            },
+            "title": "Services",
+            "type": "array"
+          }
+        },
+        "required": [
+          "calls_stopped",
+          "counts",
+          "levels",
+          "services"
+        ],
+        "title": "BalancesOut",
+        "type": "object"
+      },
       "BestHoursOut": {
         "additionalProperties": false,
         "properties": {
@@ -15261,6 +15741,36 @@
           "transcript_days"
         ],
         "title": "CallsKeptOut",
+        "type": "object"
+      },
+      "CallsStoppedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Services",
+            "type": "array"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "required": [
+          "since",
+          "services"
+        ],
+        "title": "CallsStoppedOut",
         "type": "object"
       },
       "CampaignAnswerIn": {
@@ -50966,6 +51476,295 @@
         "title": "OutboundPledgeOut",
         "type": "object"
       },
+      "OutsideServiceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "allowance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BalanceAllowanceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "can_type": {
+            "items": {
+              "enum": [
+                "balance",
+                "top_up",
+                "allowance",
+                "date"
+              ],
+              "type": "string"
+            },
+            "title": "Can Type",
+            "type": "array"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "in_use": {
+            "title": "In Use",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "money",
+              "allowance",
+              "date"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "known_by": {
+            "enum": [
+              "read",
+              "told",
+              "estimate",
+              "typed",
+              "nothing"
+            ],
+            "title": "Known By",
+            "type": "string"
+          },
+          "known_how": {
+            "title": "Known How",
+            "type": "string"
+          },
+          "left_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Inr"
+          },
+          "left_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Text"
+          },
+          "levels": {
+            "$ref": "#/components/schemas/ServiceLevelsOut"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needed_for_calls": {
+            "title": "Needed For Calls",
+            "type": "boolean"
+          },
+          "pace_inr_per_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace Inr Per Day"
+          },
+          "pay_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Label"
+          },
+          "pay_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Url"
+          },
+          "read_failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Failed At"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BalanceSetupOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "fine",
+              "low",
+              "very_low",
+              "out",
+              "not_known"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "state_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Since"
+          },
+          "stops": {
+            "title": "Stops",
+            "type": "string"
+          },
+          "type_what": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type What"
+          },
+          "typed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BalanceTypedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BalanceWarningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "why": {
+            "anyOf": [
+              {
+                "enum": [
+                  "credit",
+                  "key_refused",
+                  "date_passed",
+                  "figure"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "kind",
+          "in_use",
+          "needed_for_calls",
+          "stops",
+          "state",
+          "state_since",
+          "why",
+          "known_by",
+          "known_how",
+          "as_of",
+          "read_failed_at",
+          "left_inr",
+          "left_text",
+          "allowance",
+          "date",
+          "pace_inr_per_day",
+          "days_left",
+          "levels",
+          "pay_url",
+          "pay_label",
+          "can_type",
+          "type_what",
+          "setup",
+          "typed",
+          "warning"
+        ],
+        "title": "OutsideServiceOut",
+        "type": "object"
+      },
       "OverridePackOut": {
         "additionalProperties": false,
         "description": "One pack an operator may sell a purchase at the rates of (Q6).\n\nPublished by the wallet read rather than kept in the console, for the reason every\nother list here is: a pack ladder spelled twice is a ladder that drifts, and the rates\nshown beside each option have to be the ones the write will actually freeze.",
@@ -66792,6 +67591,25 @@
         "title": "SentToolOut",
         "type": "object"
       },
+      "ServiceHookAckOut": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted",
+          "duplicate"
+        ],
+        "title": "ServiceHookAckOut",
+        "type": "object"
+      },
       "ServiceItem": {
         "additionalProperties": false,
         "description": "`price_inr` is a digit STRING (hard rule 7): the price read aloud must be exactly\nwhat the client typed, which a float cannot promise. Optional, because \"ask at\nreception\" is a real answer.",
@@ -66832,6 +67650,40 @@
           "name"
         ],
         "title": "ServiceItem",
+        "type": "object"
+      },
+      "ServiceLevelsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "low_days": {
+            "title": "Low Days",
+            "type": "integer"
+          },
+          "low_inr": {
+            "title": "Low Inr",
+            "type": "string"
+          },
+          "own": {
+            "title": "Own",
+            "type": "boolean"
+          },
+          "very_low_days": {
+            "title": "Very Low Days",
+            "type": "integer"
+          },
+          "very_low_inr": {
+            "title": "Very Low Inr",
+            "type": "string"
+          }
+        },
+        "required": [
+          "low_days",
+          "very_low_days",
+          "low_inr",
+          "very_low_inr",
+          "own"
+        ],
+        "title": "ServiceLevelsOut",
         "type": "object"
       },
       "SessionOut": {
@@ -83239,7 +84091,9 @@
               "plivo",
               "plivo_ucc",
               "bolna",
-              "lead_sources"
+              "lead_sources",
+              "pipecat_cloud",
+              "cloudflare"
             ],
             "title": "Key",
             "type": "string"
@@ -87708,6 +88562,33 @@
         ]
       }
     },
+    "/hooks/v1/cloudflare": {
+      "post": {
+        "operationId": "cloudflare_events_hooks_v1_cloudflare_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceHookAckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Cloudflare's usage notifications, proved by our secret",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
     "/hooks/v1/ingest/meta/{webhook_id}": {
       "get": {
         "description": "Meta GETs this when someone subscribes the callback URL, and will not accept the\nsubscription unless the challenge comes back verbatim as plain text with 200.\n\nThe failure answer is 403, which is what Meta's own guidance asks for and also the\ncorrect shape here: the caller authenticated nothing, they presented a token that\ndoes not match. Nothing is written on either path \u2014 a handshake is not a delivery.",
@@ -88054,6 +88935,33 @@
         "summary": "Clients' WhatsApp account events from Meta, X-Hub-Signature-256 verified",
         "tags": [
           "whatsapp"
+        ]
+      }
+    },
+    "/hooks/v1/pipecat-cloud": {
+      "post": {
+        "operationId": "pipecat_cloud_events_hooks_v1_pipecat_cloud_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceHookAckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Pipecat Cloud's spend and service events, signed",
+        "tags": [
+          "ops"
         ]
       }
     },
@@ -126224,6 +127132,221 @@
         "x-whyb-permission": "ops:manage"
       }
     },
+    "/v1/ops/balances": {
+      "get": {
+        "operationId": "read_balances_v1_ops_balances_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalancesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What is left at every outside service we pay for, worst first",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/balances/warnings/{warning_id}/acknowledge": {
+      "post": {
+        "operationId": "acknowledge_v1_ops_balances_warnings__warning_id__acknowledge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "warning_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Warning Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutsideServiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Say that a warning was seen, so it is not told again until the state changes",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/balances/{key}/check": {
+      "post": {
+        "operationId": "check_now_v1_ops_balances__key__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "pattern": "^[a-z_]+$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutsideServiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Look at one service again now; calls start again if it answers",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/balances/{key}/entries": {
+      "post": {
+        "description": "A correction is another entry. A typed balance starts the estimate again from it.",
+        "operationId": "type_entry_v1_ops_balances__key__entries_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "pattern": "^[a-z_]+$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BalanceEntryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutsideServiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Type a balance, a top-up, an allowance or a date for one service",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/balances/{key}/levels": {
+      "put": {
+        "operationId": "set_levels_v1_ops_balances__key__levels_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "pattern": "^[a-z_]+$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BalanceLevelsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutsideServiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Set one service's own warning levels, or go back to the console's",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
     "/v1/ops/call-mistakes": {
       "get": {
         "description": "A read, so no step-up: it writes nothing and shows counts, never words.",
@@ -133237,7 +134360,9 @@
                 "plivo",
                 "plivo_ucc",
                 "bolna",
-                "lead_sources"
+                "lead_sources",
+                "pipecat_cloud",
+                "cloudflare"
               ],
               "title": "Key",
               "type": "string"

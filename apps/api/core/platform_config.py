@@ -1012,6 +1012,10 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "sarvam_voice_api_key": AppliesRule(LIVE),
     "gnani_api_key": AppliesRule(LIVE),
     "brave_search_api_key": AppliesRule(LIVE),
+    "cartesia_admin_api_key": AppliesRule(LIVE),  # ops/balance_reading, per reading
+    "hostinger_api_token": AppliesRule(LIVE),
+    "pipecat_cloud_webhook_secret": AppliesRule(LIVE),  # ops/service_hook_routes, per delivery
+    "cloudflare_webhook_secret": AppliesRule(LIVE),
     "open_meteo_api_key": AppliesRule(LIVE),
     "plivo_speech_auth_token": AppliesRule(LIVE),
     # `sentry_sdk.init` runs once at boot (from `init_observability`) with this DSN;

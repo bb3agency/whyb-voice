@@ -559,6 +559,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # An outside service has no credit, refuses our key or is past its date (D-1168). Low and very
     # low go to the admins as warnings (`workers/service_warnings`) and raise no alarm.
     "service_ran_out": "page",
+    "service_not_answering": "page",
+    # A message that did not prove its sender: the balances are read on schedule all the same.
+    "service_webhook_rejected": "attention",
     "carrier_balance_low": "attention",
     "carrier_balance_critical": "page",
     "carrier_balance_unread": "attention",

@@ -30,6 +30,7 @@ from apps.api.db.base import uuid7
 from apps.api.ingest import meta
 from apps.api.notifications import svix
 from apps.api.notifications.email_events import SUBSCRIBE_TO as RESEND_EVENTS
+from apps.api.ops.service_told import PIPECAT_EVENTS
 from apps.api.reliability.call_claims import CARRIER_PATH
 from apps.api.reliability.hook_health import SELF_TEST_EVENT, HookNotes, read_notes
 from apps.api.whatsapp.webhooks import SUBSCRIBE_TO as WHATSAPP_FIELDS
@@ -37,7 +38,16 @@ from apps.api.whatsapp.webhooks import SUBSCRIBE_TO as WHATSAPP_FIELDS
 log = get_logger(__name__)
 
 HookKey = Literal[
-    "razorpay", "resend", "whatsapp", "kyc", "plivo", "plivo_ucc", "bolna", "lead_sources"
+    "razorpay",
+    "resend",
+    "whatsapp",
+    "kyc",
+    "plivo",
+    "plivo_ucc",
+    "bolna",
+    "lead_sources",
+    "pipecat_cloud",
+    "cloudflare",
 ]
 State = Literal["not_set_up", "waiting", "receiving", "refusing", "silent"]
 #: Who puts the address in place: we do by ourselves, a press here, or a person at the vendor.
@@ -153,6 +163,31 @@ HOOKS: Final[tuple[HookDefinition, ...]] = (
         events=RESEND_EVENTS,
         secret_key="resend_webhook_secret",
         testable=True,
+    ),
+    HookDefinition(
+        key="pipecat_cloud",
+        name="Pipecat Cloud spend",
+        purpose="Tells us when its spend nears the limit, and when it stops our call service.",
+        host="api",
+        path="/hooks/v1/pipecat-cloud",
+        set_by="vendor",
+        where="Pipecat Cloud, Settings, Webhooks. Tick every Spend and Service event and copy "
+        "its signing secret here.",
+        missing=lambda s: _unset(s, "pipecat_cloud_webhook_secret"),
+        events=PIPECAT_EVENTS,
+        secret_key="pipecat_cloud_webhook_secret",
+    ),
+    HookDefinition(
+        key="cloudflare",
+        name="Cloudflare usage",
+        purpose="Tells us when a paid product's usage passes the level set there.",
+        host="api",
+        path="/hooks/v1/cloudflare",
+        set_by="vendor",
+        where="Cloudflare, Notifications, Destinations, Webhooks. Use the same secret there and "
+        "here, then add a Usage Based Billing notification.",
+        missing=lambda s: _unset(s, "cloudflare_webhook_secret"),
+        secret_key="cloudflare_webhook_secret",
     ),
     HookDefinition(
         key="kyc",
