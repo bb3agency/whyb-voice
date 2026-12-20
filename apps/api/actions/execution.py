@@ -48,7 +48,7 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, clock_words
-from whyb_shared.spoken_numbers import spoken_clock
+from whyb_shared.spoken_numbers import said_at, spoken_clock
 from whyb_shared.spoken_style import SPOKEN_DATES_FALLBACK, SpokenDates, spoken_dates
 
 from apps.api.actions import calendar as gcal
@@ -1022,11 +1022,11 @@ def spoken_time(at: datetime, language: str | None = None) -> str:
         hour=local.hour % 12 or 12,
         minute=f"{local.minute:02d}",
         meridiem=words.meridiem[local.hour >= 12],
-        time=spoken_clock(clock_words(local), language or SPOKEN_DATES_FALLBACK),
+        time=said_at(local, language),
     )
 
 
-async def _agent_language(session: AsyncSession, agent_id: UUID) -> str | None:
+async def agent_language(session: AsyncSession, agent_id: UUID) -> str | None:
     """The agent's primary language: the language its calls are answered in."""
     found = (
         await session.execute(
@@ -1066,7 +1066,7 @@ async def _run_calendar(
         return _refused("time_in_past")
     # Refused before the calendar is asked: a time the business does not take bookings at
     # is not bookable however free the diary is.
-    language = await _agent_language(session, tool.agent_id)
+    language = await agent_language(session, tool.agent_id)
     if config.operation == "book" and not within_booking_hours(config, start_at, end_at):
         return _refused("outside_hours", hours=booking_hours_text(config, language))
 

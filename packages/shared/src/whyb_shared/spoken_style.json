@@ -8,7 +8,141 @@
         "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
       },
       "spoken_times": {
-        "missing": "Not written yet: the founder writes how this language says a time (parts, hours, minutes, hour, quarter_past, half_past, quarter_to, other, exceptions, endings; whyb_shared/spoken_times.py says what each holds). Until then a time is said in figures, as 2:10 PM."
+        "note": "Founder, 20 Dec 2026: a mix, whole and half hours the Telugu way and every other minute the English way in Telugu letters, the part of the day first (D-1163). An empty word is one he has not given yet; a time that needs it is said in figures.",
+        "parts": {
+          "04:00": "ఉదయం",
+          "12:00": "మధ్యాహ్నం",
+          "16:00": "సాయంత్రం",
+          "20:00": "రాత్రి"
+        },
+        "other_parts": [
+          "పొద్దున"
+        ],
+        "hours": [
+          "",
+          "రెండు",
+          "మూడు",
+          "నాలుగు",
+          "ఐదు",
+          "ఆరు",
+          "ఏడు",
+          "ఎనిమిది",
+          "తొమ్మిది",
+          "పది",
+          "",
+          "పన్నెండు"
+        ],
+        "halves": [
+          "ఒకటిన్నర",
+          "రెండున్నర",
+          "",
+          "",
+          "ఐదున్నర",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "hours_before_minutes": [
+          "వన్",
+          "టూ",
+          "త్రీ",
+          "ఫోర్",
+          "ఫైవ్",
+          "సిక్స్",
+          "సెవెన్",
+          "ఎయిట్",
+          "నైన్",
+          "టెన్",
+          "",
+          ""
+        ],
+        "minutes": [
+          "ఓ వన్",
+          "ఓ టూ",
+          "ఓ త్రీ",
+          "ఓ ఫోర్",
+          "ఓ ఫైవ్",
+          "ఓ సిక్స్",
+          "ఓ సెవెన్",
+          "ఓ ఎయిట్",
+          "ఓ నైన్",
+          "టెన్",
+          "",
+          "",
+          "",
+          "",
+          "ఫిఫ్టీన్",
+          "",
+          "",
+          "",
+          "",
+          "ట్వంటీ",
+          "ట్వంటీ వన్",
+          "ట్వంటీ టూ",
+          "ట్వంటీ త్రీ",
+          "ట్వంటీ ఫోర్",
+          "ట్వంటీ ఫైవ్",
+          "ట్వంటీ సిక్స్",
+          "ట్వంటీ సెవెన్",
+          "ట్వంటీ ఎయిట్",
+          "ట్వంటీ నైన్",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "ఫార్టీ",
+          "ఫార్టీ వన్",
+          "ఫార్టీ టూ",
+          "ఫార్టీ త్రీ",
+          "ఫార్టీ ఫోర్",
+          "ఫార్టీ ఫైవ్",
+          "ఫార్టీ సిక్స్",
+          "ఫార్టీ సెవెన్",
+          "ఫార్టీ ఎయిట్",
+          "ఫార్టీ నైన్",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "hour": {
+          "at": "{part} {hour} గంటలకి",
+          "told": ""
+        },
+        "half_past": {
+          "at": "{part} {half}కి",
+          "told": "{part} {half}"
+        },
+        "other": {
+          "at": "{part} {hour} {minute} కి",
+          "told": "{part} {hour} {minute}"
+        },
+        "at_words": [
+          "గంటలకి",
+          "గంటలకు",
+          "కి",
+          "కు"
+        ],
+        "at_words_of_an_hour": [
+          "గంటలకి",
+          "గంటలకు"
+        ]
       },
       "written_form": "",
       "register_name": "Neutral spoken Telugu",
@@ -808,7 +942,7 @@
         },
         {
           "id": "times",
-          "text": "A time the caller said goes back in the same words: they said \"six\", say \"six\". A time you bring up, as people say them: \"పొద్దున పది గంటలకు\", \"మధ్యాహ్నం రెండు గంటలకు\", \"సాయంత్రం ఐదున్నరకు\"."
+          "text": "A time the caller said goes back in the same words: they said \"six\", say \"six\". A time you bring up, as people say them: \"ఉదయం పది గంటలకి\", \"సాయంత్రం ఐదున్నరకి\"; other minutes the English way, \"మధ్యాహ్నం టూ టెన్ కి\"."
         },
         {
           "id": "days",

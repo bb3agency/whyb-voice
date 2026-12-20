@@ -20,11 +20,13 @@ import json
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from decimal import Decimal
 from functools import cache
 from importlib import resources
 from typing import Any, Final
 
+from whyb_shared.calling_window import clock_words
 from whyb_shared.indian_mobile import is_indian_mobile
 from whyb_shared.spoken_style import spoken_times
 from whyb_shared.spoken_times import SpokenTimes
@@ -371,7 +373,7 @@ def _code_said(found: re.Match[str]) -> str:
 _NEAR_WORDS: Final = 2
 _CLOCK_TIME: Final = re.compile(
     r"(?<![\w.,/:₹])(?P<hour>[01]?\d|2[0-4]):(?P<minute>[0-5]\d)(?::[0-5]\d)?(?![\d:])"
-    r"(?P<half>\s*[ap]\.?\s?m\b\.?)?",
+    r"(?P<half>\s*[ap]\.?\s?m(?![A-Za-z])\.?)?",
     re.IGNORECASE,
 )
 
@@ -427,12 +429,24 @@ def twelve_hour(text: str) -> str:
 def spoken_clock(text: str, language: str) -> str:
     """`text` with its clock times as `language` says them, or in 12-hour figures until that is
     written (`spoken_style.json`, `spoken_times`)."""
-    out = twelve_hour(text)
-    block = spoken_times(language)
-    if block is None:
+    out, times = twelve_hour(text), times_in(language)
+    if times is None:
         return out
-    after_noon = tuple(str(word) for word in _data()["after_noon_words"])
-    return SpokenTimes(block, whole_in_words).in_text(out, after_noon)
+    return times.in_text(out, tuple(str(word) for word in _data()["after_noon_words"]))
+
+
+@cache
+def times_in(language: str) -> SpokenTimes | None:
+    """How `language` says a time, once it is written."""
+    block = spoken_times(language)
+    return None if block is None else SpokenTimes(block, whole_in_words)
+
+
+def said_at(at: datetime, language: str | None) -> str:
+    """When something happens, as an agent of this language says it, or "2:10 PM" where a word of it
+    is not written. The last guard before the voice makes the same of "2:10 PM" and its ending."""
+    times = times_in(language) if language else None
+    return (times.at(at.hour, at.minute) if times else None) or clock_words(at)
 
 
 # --- the whole line ------------------------------------------------------------------------------
@@ -469,8 +483,10 @@ def goes_on(sentence: str) -> bool:
 __all__ = [
     "figures_in_words",
     "goes_on",
+    "said_at",
     "spoken_clock",
     "spoken_figures",
+    "times_in",
     "twelve_hour",
     "whole_in_words",
 ]

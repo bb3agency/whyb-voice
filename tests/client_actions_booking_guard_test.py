@@ -75,7 +75,7 @@ def connected(monkeypatch: pytest.MonkeyPatch) -> uuid.UUID:
         return "en"
 
     monkeypatch.setattr(execution, "resolve_credential", _resolve)
-    monkeypatch.setattr(execution, "_agent_language", _english)
+    monkeypatch.setattr(execution, "agent_language", _english)
     execution.reset_access_cache()
     execution._ACCESS[(str(credential_id), 1)] = ("at", time.monotonic() + 3000, {})
     return credential_id

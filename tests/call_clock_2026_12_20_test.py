@@ -367,11 +367,11 @@ def test_a_wait_is_told_from_a_time_of_day() -> None:
 @pytest.mark.parametrize(
     ("written", "said", "language"),
     [
-        ("ఈ రోజు మధ్యాహ్నం 16:10 కి కాల్ చేయమంటారా అండి?", "ఈ రోజు మధ్యాహ్నం 4:10 కి కాల్ చేయమంటారా అండి?", "te-IN"),
-        ("14:10 కి కాల్ చేస్తాను.", "2:10 PM కి కాల్ చేస్తాను.", "te-IN"),
-        ("14:10కి కాల్ చేస్తాను.", "2:10 PM కి కాల్ చేస్తాను.", "te-IN"),
+        ("ఈ రోజు మధ్యాహ్నం 16:10 కి కాల్ చేయమంటారా అండి?", "ఈ రోజు మధ్యాహ్నం ఫోర్ టెన్ కి కాల్ చేయమంటారా అండి?", "te-IN"),
+        ("14:10 కి కాల్ చేస్తాను.", "మధ్యాహ్నం టూ టెన్ కి కాల్ చేస్తాను.", "te-IN"),
+        ("14:10కి కాల్ చేస్తాను.", "మధ్యాహ్నం టూ టెన్ కి కాల్ చేస్తాను.", "te-IN"),
         ("మేము 10:00 నుండి 18:30 వరకు ఉంటాం.", "మేము 10:00 నుండి 6:30 PM వరకు ఉంటాం.", "te-IN"),
-        ("16 గంటలకు వస్తాం.", "4 PM కి వస్తాం.", "te-IN"),
+        ("16 గంటలకు వస్తాం.", "సాయంత్రం నాలుగు గంటలకి వస్తాం.", "te-IN"),
         ("शाम 18 बजे फोन करेंगे.", "शाम 6 बजे फोन करेंगे.", "hi-IN"),
         ("18 बजे फोन करेंगे.", "6 PM फोन करेंगे.", "hi-IN"),
         ("நாளை 17:00 மணிக்கு.", "நாளை 5:00 PM மணிக்கு.", "ta-IN"),
@@ -387,34 +387,36 @@ def test_no_24_hour_time_reaches_the_voice(written: str, said: str, language: st
     assert twelve_hour(said) == said
 
 
-#: A language written for the test alone: what the founder gives for a real one has this shape.
+#: A language written for the test alone, with the three that Telugu leaves out.
 MADE_UP: dict[str, Any] = {
     "parts": {"04:00": "Dawn", "12:00": "Noon", "16:00": "Dusk", "20:00": "Dark"},
-    "hours": [f"h{n}" for n in range(1, 13)],
-    "minutes": [],
-    "hour": "{part} {hour} sharp",
-    "quarter_past": "{part} {hour} and-quarter",
-    "half_past": "{part} {hour}-half",
-    "quarter_to": "{part} quarter-to {next_hour}",
-    "other": "{part} {hour} {minute}",
-    "exceptions": {"1:30": "{part} special"},
-    "endings": {"ki": "ku"},
+    "hours": [f"h{n}" for n in range(1, 12)] + [""],
+    "hour": {"at": "{part} {hour} sharp-at", "told": "{part} {hour} sharp"},
+    "quarter_past": {"at": "{part} {hour} and-quarter", "told": "{part} {hour} and-quarter"},
+    "half_past": {"at": "{part} {hour}-half", "told": "{part} {hour}-half"},
+    "quarter_to": {"at": "{part} quarter-to {next_hour}", "told": "quarter-to {next_hour}"},
+    "other": {"at": "{part} {hour} {minute} ki", "told": "{part} {hour} {minute}"},
+    "at_words": ["ki", "gantaki"],
+    "at_words_of_an_hour": ["gantaki"],
 }
 
 
 def test_a_languages_own_way_of_saying_a_time_is_data(monkeypatch: pytest.MonkeyPatch) -> None:
     assert spoken_times.problems(MADE_UP) == []
-    monkeypatch.setattr(spoken_numbers, "spoken_times", lambda _tag: MADE_UP)
+    made_up = spoken_times.SpokenTimes(MADE_UP, spoken_numbers.whole_in_words)
+    monkeypatch.setattr(spoken_numbers, "times_in", lambda _tag: made_up)
     said = {
-        "Come at 16:00 ki.": "Come at Dusk h4 sharpku.",
-        "Come at 2:15 PM.": "Come at Noon h2 and-quarter.",
-        "Come at 21:30.": "Come at Dark h9-half.",
-        "Come at 12:45 PM.": "Come at Noon quarter-to h1.",
-        "Come at 2:10 PM.": "Come at Noon h2 ten.",
-        "Come at 1:30 PM.": "Come at Noon special.",
-        "Come at 1:00 AM.": "Come at Dark h1 sharp.",
+        "Come at 16:00 ki.": "Come at Dusk h4 sharp-at.",
+        "Come 4 gantaki.": "Come h4 sharp-at.",
+        "It is 2:15 PM.": "It is Noon h2 and-quarter.",
+        "It is 21:30.": "It is Dark h9-half.",
+        "It is 12:45 PM.": "It is quarter-to h1.",
+        "It is 2:10 PM.": "It is Noon h2 ten.",
+        "It is 1:00 AM.": "It is Dark h1 sharp.",
         "Noon 14:10 it is.": "Noon h2 ten it is.",
-        "Maybe 2:10 then, 4 of us.": "Maybe h2 ten then, 4 of us.",
+        "Maybe 2:10 then, 4 ki.": "Maybe h2 ten then, 4 ki.",
+        # A word still to come leaves the time in figures.
+        "It is 12:20 PM.": "It is 12:20 PM.",
     }
     for written, words in said.items():
         assert spoken_clock(written, "te-IN") == words, written
@@ -425,11 +427,52 @@ def test_a_block_that_cannot_be_used_says_why() -> None:
         {"hours": ["h"]},
         {"minutes": ["m"]},
         {"parts": {"noon": "x"}},
-        {"other": "{part} {next_hour}"},
-        {"hour": "{part"},
-        {"exceptions": {"13:30": "x"}},
+        {"other": {"at": "{part} {next_hour}", "told": ""}},
+        {"hour": {"at": "{part", "told": ""}},
+        {"hour": "{hour}"},
     ):
         assert len(spoken_times.problems({**MADE_UP, **wrong})) == 1, wrong
+
+
+#: The founder's own lines (20 Dec 2026), by the clock.
+TELUGU = {
+    (14, 0): "మధ్యాహ్నం రెండు గంటలకి",
+    (14, 30): "మధ్యాహ్నం రెండున్నరకి",
+    (14, 10): "మధ్యాహ్నం టూ టెన్ కి",
+    (14, 15): "మధ్యాహ్నం టూ ఫిఫ్టీన్ కి",
+    (14, 45): "మధ్యాహ్నం టూ ఫార్టీ ఫైవ్ కి",
+    (9, 5): "ఉదయం నైన్ ఓ ఫైవ్ కి",
+}
+
+
+async def test_a_time_is_the_same_wherever_it_is_said(at_the_time: None) -> None:
+    """The tool's answer, the model's figures in any form, and its words said back."""
+    for (hour, minute), words in TELUGU.items():
+        assert spoken_numbers.said_at(_at(hour, minute), "te-IN") == words
+        twelve = f"{hour % 12 or 12}:{minute:02d}"
+        for written in (
+            f"{hour:02d}:{minute:02d}{' AM' if hour < 12 else ''} కి",
+            f"{twelve} {'AM' if hour < 12 else 'PM'}కి",
+            words,
+        ):
+            assert said_aloud(f"{written} కాల్ చేస్తాం.", "te-IN") == f"{words} కాల్ చేస్తాం.", written
+    answer = await _checked(wait_minutes=10, language="te-IN")
+    assert answer.booked_for == "Sunday 20 December, మధ్యాహ్నం టూ టెన్ కి"
+    assert answer.booked_for in answer.say and "callback_time 2:10 PM" in answer.say
+    offered = await _checked(callback_time="afternoon", language="te-IN")
+    assert offered.booked_for == "Sunday 20 December, మధ్యాహ్నం మూడు గంటలకి"
+    assert said_aloud("మధ్యాహ్నం 16:00 గంటలకు", "te-IN") == "మధ్యాహ్నం నాలుగు గంటలకి"
+
+
+def test_the_time_now_is_told_without_the_ending_of_a_time_to_come() -> None:
+    assert said_aloud("ఇప్పుడు టైమ్ 2:10 PM అండి.", "te-IN") == "ఇప్పుడు టైమ్ మధ్యాహ్నం టూ టెన్ అండి."
+    assert said_aloud("ఇప్పుడు 2:30 PM.", "te-IN") == "ఇప్పుడు మధ్యాహ్నం రెండున్నర."
+
+
+def test_a_word_he_has_not_given_is_not_made_up() -> None:
+    for hour, minute in ((13, 0), (15, 30), (11, 10), (14, 50)):
+        figures = f"{hour % 12 or 12}:{minute:02d} {'AM' if hour < 12 else 'PM'}"
+        assert spoken_numbers.said_at(_at(hour, minute), "te-IN") == figures
 
 
 def test_every_language_has_its_place_and_what_is_written_in_it_can_be_used() -> None:
@@ -667,7 +710,8 @@ async def test_a_correction_on_the_call_moves_the_same_booking(vendor: BolnaDoub
         first["status"] == "booked" and "call this again with it before you agree" in first["say"]
     )
     corrected = await ask(callback_time="2:10 PM", confirmed="yes", said_when="2:10 కి చేయండి")
-    assert corrected["status"] == "booked" and corrected["booked_for"].endswith("at 2:10 PM")
+    assert corrected["status"] == "booked"
+    assert corrected["booked_for"].endswith(TELUGU[14, 10]), "in the agent's own language"
     # Refused as not what they said, then said: the refusal is not answered again.
     wrong = await ask(callback_time="5:00 PM", confirmed="yes", said_when="2:10 అన్నాను")
     assert wrong["status"] == "not_booked"

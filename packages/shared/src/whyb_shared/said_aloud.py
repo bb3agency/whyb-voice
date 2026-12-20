@@ -18,7 +18,7 @@ from typing import Final
 from whyb_shared.letters import language_of
 from whyb_shared.spoken_guard import honorific_once, said_as_read, spoken_swapped
 from whyb_shared.spoken_names import Names, SaidName
-from whyb_shared.spoken_numbers import spoken_figures
+from whyb_shared.spoken_numbers import spoken_figures, times_in
 
 _SPACES: Final = re.compile(r"[^\S\n]{2,}")
 #: Emoji variation selectors, which are marks (Mn) like an Indian vowel sign is.
@@ -43,9 +43,14 @@ class Wording:
             " " if unicodedata.category(ch) == "So" or ch in "*#`~|<>_\\" else ch
             for ch in out.translate(_SELECTORS)
         )
+        times = times_in(language)
+        if times is not None:
+            out = times.hold(out)
         everyday = spoken_swapped(out, language)
         if everyday != out:
             on_swap()
+        if times is not None:
+            everyday = times.put_back(everyday)
         out = self._names.put_back(_SPACES.sub(" ", everyday).strip())
         return out if any(ch.isalnum() for ch in out) else ""
 

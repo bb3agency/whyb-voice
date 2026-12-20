@@ -49,6 +49,7 @@ from whyb_shared.calling_window import (
     resolve_slot,
     slot_after,
 )
+from whyb_shared.spoken_numbers import said_at
 from whyb_shared.spoken_style import has_spoken_dates
 from whyb_shared.turn_checks import names_an_hour
 from whyb_shared.worker_api import (
@@ -303,12 +304,12 @@ async def callback_before_booking(
             status="not_booked",
             reason=slot.code,
             say=slot.say,
-            booked_for=slot.alternative.spoken if slot.alternative else "",
+            booked_for=_said(slot.alternative, request.language) if slot.alternative else "",
         )
     if not agreed:
         return CallbackToolOut(
             status="needs_confirmation",
-            booked_for=slot.spoken,
+            booked_for=_said(slot, request.language),
             say=(
                 "Say this time to the caller once, here only, as a question whether it suits "
                 f"them: {_said(slot, request.language)}. If they agree, call this again with "
@@ -321,7 +322,11 @@ async def callback_before_booking(
 
 def _said(slot: Slot, language: str | None) -> str:
     """The slot as the agent is to say it: in the call's language once its words are written."""
-    return spoken_time(slot.at_utc, language) if has_spoken_dates(language) else slot.spoken
+    if has_spoken_dates(language):
+        return spoken_time(slot.at_utc, language)
+    at = slot.at_ist
+    words = said_at(at, language)
+    return slot.spoken if words == clock_words(at) else f"{at:%A} {at.day} {at:%B}, {words}"
 
 
 def _offer_in_part(
@@ -406,7 +411,7 @@ def _offer(offered: Slot | SlotRefusal, gave: str, language: str | None) -> Call
         return CallbackToolOut(status="not_booked", reason=offered.code, say=offered.say)
     return CallbackToolOut(
         status="needs_confirmation",
-        booked_for=offered.spoken,
+        booked_for=_said(offered, language),
         say=(
             f"{gave} Offer this time once, as a question: "
             f"{_said(offered, language)}. "
@@ -531,7 +536,9 @@ async def book_callback_for(
             "callback_id": str(booked[0]),
         },
     )
-    return CallbackToolOut(status="booked", booked_for=slot.spoken, say=callback_booked_say(slot))
+    return CallbackToolOut(
+        status="booked", booked_for=_said(slot, request.language), say=callback_booked_say(slot)
+    )
 
 
 # --- call-back: cancel -------------------------------------------------------------------

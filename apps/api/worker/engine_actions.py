@@ -78,7 +78,7 @@ from whyb_shared.worker_api import (
     OptOutToolIn,
 )
 
-from apps.api.actions.execution import CallFacts
+from apps.api.actions.execution import CallFacts, agent_language
 from apps.api.actions.in_call import NOT_AVAILABLE_SAY, run_in_call_action
 from apps.api.core.alerting import alert
 from apps.api.core.auth import client_request_ip
@@ -646,10 +646,16 @@ async def engine_action(
                 )
                 return _body(opted.status, opted.say)
             if tool == CALLBACK:
+                wanted = _callback_request(args, caller)
+                if wanted.language is None:
+                    # Its times are told in the words of the call's language.
+                    async with tenant_session(route.tenant_id) as session:
+                        spoken = await agent_language(session, route.agent_id)
+                    wanted = wanted.model_copy(update={"language": spoken})
                 booked = await book_callback_for(
                     route.tenant_id,
                     live.engine_call_id,
-                    _callback_request(args, caller),
+                    wanted,
                     locate=locate,
                 )
                 return _body(booked.status, booked.say, booked_for=booked.booked_for)
