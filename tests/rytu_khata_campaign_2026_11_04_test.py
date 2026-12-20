@@ -94,7 +94,7 @@ def test_the_business_questions_are_asked_one_a_turn_before_the_close() -> None:
     assert f"{COLLECT_HEADER} Ask these." in script
     assert "when it fits" not in script
     assert COLLECT_RULE in _layer(_cfg(), "what_you_can_do")
-    assert "Before closing, ask each" in COLLECT_RULE and "one a turn" in COLLECT_RULE
+    assert "else before closing" in COLLECT_RULE and "once, one a turn" in COLLECT_RULE
     bare = _cfg(system_prompt=compile_call_script(CallScript(schema_version=2)))
     assert COLLECT_RULE not in _layer(bare, "what_you_can_do")
 

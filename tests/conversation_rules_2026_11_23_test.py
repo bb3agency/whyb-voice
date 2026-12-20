@@ -34,11 +34,9 @@ SPEAKING_RULES = (
     "one short sentence with no comma; one point a turn.",
     # Only what was raised is answered.
     "answer just that from your facts,",
-    # No acknowledgement or closing words used reply after reply.
-    "A reaction only if it fits, never to open or twice a call; no two replies start or end alike.",
     # An unclear reply (a misheard "Friday") is asked about, never guessed at.
-    '- Unclear, or a bare "OK" to a question? Ask what they meant, reworded; '
-    "never guess, pick for them or count it done.",
+    "Meant for you but unclear? Ask once, never blaming the line.",
+    '- A bare "OK" to a question answers nothing: never guess, pick for them or count it done.',
 )
 #: Said by an agent that walks callers through steps (`engine.walks_callers_through`).
 #: A step's result is asked for, never asserted for them.

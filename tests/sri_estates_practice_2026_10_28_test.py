@@ -63,11 +63,11 @@ def test_the_prompt_carries_each_fix_and_keeps_the_locked_text() -> None:
     assert "--- HOW TO SPEAK ---" in prompt
     # The partial-number rule comes before the read-back, as its own bullet.
     partial = prompt.index("- Under ten digits of a mobile? Ask for the rest")
-    assert partial < prompt.index("- Read back what you heard")
+    assert partial < prompt.index("- Read back a number")
     assert "never read back, confirm, act or end on part of one" in prompt
     assert "A time or amount they said goes back in their words" in prompt
-    assert "One question a turn, on one thing, last;" in prompt
-    assert 'a bare "OK" to a question? Ask what they meant, reworded' in prompt
+    assert "One question a turn at most, on one thing, last;" in prompt
+    assert 'A bare "OK" to a question answers nothing' in prompt
     assert CALL_NUMBER_RULE in prompt and "for call backs too" in CALL_NUMBER_RULE
     assert OPENING_CONTINUES_RULE in prompt
     assert "even after answering." in OPENING_CONTINUES_RULE

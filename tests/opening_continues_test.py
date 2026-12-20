@@ -16,6 +16,7 @@ from apps.workers.script_assist import language_problems
 from whyb_shared.call_script import CallScript, compile_call_script
 from whyb_shared.engine import (
     OPENING_CONTINUES_RULE,
+    PLACED_CALL_HELLO_RULE,
     START_OF_CALL_HEADER,
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
@@ -84,9 +85,8 @@ def test_the_prompt_quotes_the_exact_opening_already_spoken_and_says_to_go_on() 
     )
     # A caller's first question gets its answer, never the opening again (D-910).
     assert "even after answering." in rule
-    # A one-word "No" to "can we talk now?" is no yes (D-965).
-    assert "A hello or yes, in any language, is a yes" in rule
-    assert "why you call or your first step." in rule
+    # A hello means "go on" only to somebody we rang (D-958, D-1166).
+    assert "hello or yes" not in rule and "first hello or yes" in PLACED_CALL_HELLO_RULE
 
 
 def test_who_is_calling_goes_on_to_the_first_question_in_every_direction() -> None:

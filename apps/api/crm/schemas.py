@@ -355,6 +355,27 @@ class CallGoalOut(Strict):
     reason: str | None
 
 
+class CallerLineOut(Strict):
+    """The caller's line as our call loop measured it from the sound (`events.CallQuality.line_*`).
+    Levels are decibels of full scale: a usual telephone voice is about -26."""
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    voice_db: float | None = Field(default=None, validation_alias="line_voice_db")
+    noise_db: float | None = Field(default=None, validation_alias="line_noise_db")
+    gaps: int = Field(validation_alias="line_gaps")
+    gap_ms: int = Field(validation_alias="line_gap_ms")
+    #: 0 when missing pieces cannot be told from this line's own pauses.
+    gaps_told: int = Field(validation_alias="line_gaps_told")
+    missing_ms: int | None = Field(default=None, validation_alias="line_missing_ms")
+    broken: int = Field(validation_alias="line_broken")
+    broken_s: float = Field(validation_alias="line_broken_s")
+    quiet: int = Field(validation_alias="line_quiet")
+    quiet_s: float = Field(validation_alias="line_quiet_s")
+    nothing: int = Field(validation_alias="line_nothing")
+    nothing_s: float = Field(validation_alias="line_nothing_s")
+
+
 class CallQualityOut(Strict):
     """How the call went, as the voice platform measured it once it ended. Any figure is
     null when it could not be measured on that call. `answer_ms_*` run to the first word of
@@ -390,6 +411,9 @@ class CallQualityOut(Strict):
     #: so this is a range that is exact when the two meet; both null with no lookup count.
     lookups_needed_done_min: int | None = None
     lookups_needed_done_max: int | None = None
+    #: The caller's line, for an operator in a view-as session only; null for a client, and where
+    #: no speech was measured.
+    line: CallerLineOut | None = None
 
 
 class TurnTimingOut(Strict):

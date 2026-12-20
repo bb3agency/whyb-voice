@@ -18,6 +18,7 @@ from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.ops.config_catalog import FIELD_META
 from apps.api.ops.config_service import validated_value
 from whyb_shared.engine import AgentConfig
+from whyb_shared.line_quality import LineLimits
 from whyb_shared.voice_session import CallReport, CallSpend, CameBack, VoiceSession
 
 OTHER_MODEL = "gemini-3.5-flash-lite"
@@ -34,12 +35,19 @@ SETTINGS = (
     ("own_loop_lookup_filler_ms", 2200, 3000, 900),
     ("own_loop_stall_seconds", 10, 0, 601),
     ("own_loop_ask_after_quiet_ms", 0, 120, 1010),
+    ("own_loop_line_broken_gaps", 4, 6, 1),
+    ("own_loop_line_broken_share_pct", 8, 15, 91),
+    ("own_loop_line_quiet_level_db", 45, 50, 61),
+    ("own_loop_line_quiet_voice_ms", 2000, 3000, 400),
+    ("own_loop_line_nothing_ms", 3000, 4000, 900),
+    ("own_loop_line_clear_ms", 3000, 4000, 400),
 )
 SWITCHES = (
     ("own_loop_voicemail_hold_opening", True),
     ("own_loop_voicemail_message", False),
     ("own_loop_voice_failover", True),
     ("own_loop_opening_ahead", True),
+    ("own_loop_line_speak", False),
 )
 
 
@@ -138,6 +146,22 @@ def test_a_change_in_the_console_reaches_the_next_call(monkeypatch: pytest.Monke
     )
     assert loop.voice_failover is False
     assert sent.turn_taking.ask_after_quiet_ms == 150
+
+
+def test_the_thresholds_for_a_bad_line_reach_the_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert session().line == LineLimits(), "the console's defaults are the module's own"
+    over = {
+        "speak": True,
+        "broken_gaps": 6,
+        "broken_share_pct": 15,
+        "quiet_level_db": 50,
+        "quiet_voice_ms": 3000,
+        "nothing_ms": 4000,
+        "clear_ms": 5000,
+    }
+    for name, value in over.items():
+        monkeypatch.setattr(get_settings(), f"own_loop_line_{name}", value)
+    assert session().line.model_dump() == over
 
 
 def test_a_call_that_rings_in_is_never_checked_for_a_mailbox() -> None:

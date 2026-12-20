@@ -697,6 +697,42 @@ folder when you are done.
 
 What a move would need: `docs/evidence/plivo-hearing-plan-2026-12-19.md`.
 
+## Judge the caller's line
+
+The loop measures whether the caller's voice is breaking up (`docs/VOICE-WORKER.md`, "The caller's
+line"). The thresholds were set on computer-made speech with known faults, not on real Indian calls, so
+the agent may not speak of the line until this check is done.
+
+**1. Make about ten test calls** from our own business, on different mobiles and networks. On some, walk
+into a lift or a basement, use the speaker, speak softly, or leave a television on. Note for each call
+the times at which you heard the voice break.
+
+**2. Read them.** Only our own test calls, never a client's. It prints numbers, never words or sound,
+and changes nothing. `--client` is the business's name in its web address; `--call <id>` takes one call
+and `--summary` leaves the seconds out:
+
+```
+sudo -u whyb bash -lc 'cd /var/www/whyb && docker compose -p whyb -f compose.prod.yml exec -T workers python -m scripts.line_quality --client <name> --last 10'
+```
+
+**3. Compare with your notes.**
+
+| What you see | What to do |
+|---|---|
+| `broken` where the voice was fine, even once | Keep the lines off. Raise **Gaps that make a breaking voice** or **Share of speech missing in a breaking voice**, and read the same calls again |
+| You heard it break, and `gaps` rises there without `broken` | Lower **Share of speech missing in a breaking voice**, then **Gaps that make a breaking voice** |
+| You heard it break, and `gaps` stays still | The network hid the loss. No threshold finds it: the state cannot help on such calls |
+| "cannot be told on this line" on most calls | These lines send digital silence in pauses. The state will hardly ever be said |
+| `quiet` where you spoke normally | Raise **A soft voice is under** |
+
+Turn on **Let the agent say the line is bad** (Platform configuration, Voice engine, Our own call loop)
+only when at least ten calls show no false `broken` and at least one true one.
+
+**The bench.** From a checkout, `cd apps/voice-worker && uv run python -m voice_worker.measure_line
+<folder>` puts known faults into clean speech (8 kHz, 16-bit, one channel, `<person>-<number>.wav`, two
+people at the least) and prints how often each state is said. Each threshold is an option
+(`--broken-gaps 3`).
+
 ## Pipecat's own parts in the loop
 
 Pipecat 1.18.0 is pinned exactly (`apps/voice-worker/pyproject.toml`). These parts of it run in

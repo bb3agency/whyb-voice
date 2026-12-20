@@ -2397,7 +2397,7 @@ export interface paths {
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
-         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
+         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking if they are there: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
          *     Each other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
@@ -2417,7 +2417,7 @@ export interface paths {
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
-         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
+         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking if they are there: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
          *     Each other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
@@ -4672,7 +4672,7 @@ export interface paths {
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
-         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
+         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking if they are there: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
          *     Each other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
@@ -4692,7 +4692,7 @@ export interface paths {
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
-         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
+         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking if they are there: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
          *     Each other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
@@ -22343,6 +22343,7 @@ export interface components {
             keypad_entries?: number | null;
             /** Knowledge Turns */
             knowledge_turns?: number | null;
+            line?: components["schemas"]["CallerLineOut"] | null;
             /** Long Silences */
             long_silences?: number | null;
             /** Longest Silence S */
@@ -22947,6 +22948,37 @@ export interface components {
              * @enum {string}
              */
             state: "none" | "queued" | "running" | "done" | "failed" | "skipped";
+        };
+        /**
+         * CallerLineOut
+         * @description The caller's line as our call loop measured it from the sound (`events.CallQuality.line_*`).
+         *     Levels are decibels of full scale: a usual telephone voice is about -26.
+         */
+        CallerLineOut: {
+            /** Broken */
+            broken: number;
+            /** Broken S */
+            broken_s: number;
+            /** Gap Ms */
+            gap_ms: number;
+            /** Gaps */
+            gaps: number;
+            /** Gaps Told */
+            gaps_told: number;
+            /** Missing Ms */
+            missing_ms?: number | null;
+            /** Noise Db */
+            noise_db?: number | null;
+            /** Nothing */
+            nothing: number;
+            /** Nothing S */
+            nothing_s: number;
+            /** Quiet */
+            quiet: number;
+            /** Quiet S */
+            quiet_s: number;
+            /** Voice Db */
+            voice_db?: number | null;
         };
         /**
          * CallerMemoryIn

@@ -36,7 +36,7 @@ pytestmark = [pytest.mark.rls]
 def test_it_resolves_agent_then_account_then_whyb() -> None:
     platform = resolve_settings(CallSettings(), CallSettings())
     assert (platform.values.reask_after_ms, platform.sources["reask_after_ms"]) == (
-        5000,
+        10_000,
         "platform",
     )
     account = resolve_settings(CallSettings(), CallSettings(reask_after_ms=3000))
@@ -90,12 +90,12 @@ async def test_the_owner_sets_it_for_one_agent_or_all_and_the_live_agent_follows
         )
         after = (await client.get(path, headers=headers)).json()
     assert (before["reask_after_ms_effective"], before["reask_after_ms_source"]) == (
-        5000,
+        10_000,
         "platform",
     )
     bounds = before["bounds"]
     assert (bounds["reask_after_min_ms"], bounds["reask_after_max_ms"]) == (1500, 10_000)
-    assert (bounds["reask_after_step_ms"], bounds["platform_reask_after_ms"]) == (100, 5000)
+    assert (bounds["reask_after_step_ms"], bounds["platform_reask_after_ms"]) == (100, 10_000)
     assert own.status_code == 200, own.text
     assert (own.json()["reask_after_ms"], own.json()["reask_after_ms_source"]) == (0, "agent")
     assert refused.status_code == 422, refused.text

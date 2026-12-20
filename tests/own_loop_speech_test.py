@@ -18,6 +18,7 @@ from apps.api.engine.voice_sessions import SessionCall, build_session, opening_w
 from apps.api.ops.call_words_routes import MAX_LIST_ITEMS
 from whyb_shared import call_words, spoken_style
 from whyb_shared.engine import AgentConfig, ByokVoiceTuning
+from whyb_shared.line_quality import LineReport, LineSpell
 from whyb_shared.voice_session import (
     CallReport,
     CallSpend,
@@ -346,6 +347,26 @@ def _timed(part: str, measure: str, count: int, median: int, p90: int, most: int
             "max_ms": most,
         }
     )
+
+
+def test_the_callers_line_reaches_the_quality_in_numbers_and_over_both_parts() -> None:
+    spell = LineSpell(state="broken", began_ms=1000, lasted_ms=2500)
+    line = LineReport(
+        voice_ms=9000, voice_db=-27.5, noise_db=-61, gaps=9, gap_ms=700, spells=[spell]
+    )
+    told = report(STEPS).model_copy(update={"line": line})
+    quality = report_quality(told)
+    assert quality is not None
+    assert (quality.line_voice_db, quality.line_noise_db) == (-27.5, -61)
+    assert (quality.line_gaps, quality.line_gaps_told, quality.line_missing_ms) == (9, 0, None)
+    assert (quality.line_broken, quality.line_broken_s, quality.line_quiet) == (1, 2.5, 0)
+    unmeasured = report_quality(told.model_copy(update={"line": LineReport()}))
+    assert unmeasured is not None and unmeasured.line_gaps is None, "never a zero nobody measured"
+
+    later = on_the_calls_clock(told, 60_000)
+    whole = one_report([told, later])
+    assert whole.line is not None
+    assert (whole.line.gaps, [s.began_ms for s in whole.line.spells]) == (18, [1000, 61_000])
 
 
 def test_the_providers_own_timings_and_the_keys_pressed_reach_the_quality() -> None:

@@ -9,9 +9,9 @@
 - **If the caller goes quiet** (F3, F9, 12 Oct 2026): ask "are you still there?" after some
   seconds (or never), how many times, in the client's own words or the platform's; and hang
   up after some seconds of silence.
-- **Asking an unanswered question again** (D-907): after a question the agent asked has had no
-  answer, how long it waits before asking it once more, or never. A caller following along on
-  their phone is busy, not deaf, and a question repeated at 5 s talks over them.
+- **Checking after an unanswered question** (D-907, D-1166): after a question the agent asked has
+  had no answer, how long it waits before asking if they are there, or never. The question is not
+  put again: the caller leads. One following along on their phone is busy, not gone.
 - **Lines the agent says while it looks something up** (F3): the client's own, or the
   platform's.
 - **Background sound** (F3): none, or an office, at a volume.
@@ -100,7 +100,7 @@ from apps.api.core.settings import get_settings
 log = get_logger(__name__)
 
 #: WHYB Voice's pause, how many times it asks a quiet caller, when it hangs up on silence, when it
-#: asks an unanswered question again and its filler delay are console settings
+#: checks on a quiet caller after a question and its filler delay are console settings
 #: (`call_turn_silence_ms`, `call_nudge_count`, `call_end_after_silence_seconds`,
 #: `call_reask_after_ms`, `call_thinking_delay_ms`), filled in by `platform_settings`,
 #: so an operator moves them without a deploy. Their defaults keep D-751's 0.25 s pause (paid
@@ -150,7 +150,7 @@ class CallSettings:
     #: Milliseconds of silence before an opening that waits for hello plays anyway. Resolved,
     #: None is "not sent" (the console has no wait).
     opening_wait_ms: int | None = None
-    #: Milliseconds before an unanswered question of the agent's is asked again; 0 is never.
+    #: Milliseconds of quiet after a question before they are asked if they are there; 0 is never.
     reask_after_ms: int | None = None
     #: Milliseconds a slow reply waits before the agent says a filler line.
     thinking_delay_ms: int | None = None
@@ -423,8 +423,8 @@ def refuse_invalid_settings(values: CallSettings) -> None:
         low, high = REASK_AFTER_MIN_MS / 1000, REASK_AFTER_MAX_MS / 1000
         raise _refuse(
             "reask_after_ms",
-            "Time before asking again is out of range",
-            f"The agent can ask an unanswered question again after {low:g} to {high:g} "
+            "Time before checking is out of range",
+            f"The agent can ask if they are there after {low:g} to {high:g} "
             "seconds, in tenths of a second, or never.",
             f"Choose {low:g}-{high:g} seconds, or never.",
         )

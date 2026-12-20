@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
 from uuid import UUID
@@ -33,6 +33,7 @@ from whyb_shared.engine import (
     compose_first_utterance,
 )
 from whyb_shared.events import CallDirection
+from whyb_shared.line_quality import LineLimits
 from whyb_shared.opening_notices import says_ai, says_recorded
 from whyb_shared.speech_stops import OpenStep, SpeechRules
 from whyb_shared.spoken_names import Names, SaidName, names_together
@@ -167,6 +168,17 @@ def _figures_in_english(language: str) -> bool:
     return style is not None and not style.native_price_words
 
 
+def _heard_out(spoken: Iterable[str]) -> list[str]:
+    """What stops the agent because the caller asks for a minute or to be heard out."""
+    table = call_words.table("call_moments.heard")
+    return [
+        phrase
+        for language in spoken
+        for moment in ("hold", "let_me")
+        for phrase in table.get(language, {}).get(moment, ())
+    ]
+
+
 def _turn_taking(cfg: AgentConfig) -> TurnTaking:
     """The word lists as they stand now, for the languages this agent speaks and English, which
     every call has some of."""
@@ -191,7 +203,7 @@ def _turn_taking(cfg: AgentConfig) -> TurnTaking:
         number_wait_ms=settings.own_loop_number_wait_ms,
         noise_wait_ms=settings.own_loop_noise_wait_ms,
         listening=listed("listening", "acknowledgements"),
-        stop=listed("stop", "waits"),
+        stop=list(dict.fromkeys((*listed("stop", "waits"), *_heard_out(spoken)))),
         more_to_come=listed("more_to_come"),
         twice=listed("twice"),
         thrice=listed("thrice"),
@@ -240,6 +252,7 @@ def _manners(
         if cfg.nudge_after_seconds and cfg.nudge_count
         else None,
         unanswered_asks=settings.own_loop_unanswered_asks,
+        listen_answer_ms=settings.own_loop_listen_answer_ms,
         end_after_silence_s=cfg.end_after_silence_seconds,
         filler_lines=list(cfg.filler_lines)[:20],
         filler_after_ms=cfg.thinking_delay_ms,
@@ -477,6 +490,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             voice_failover=settings.own_loop_voice_failover,
             first_sound_ms=settings.own_loop_first_sound_ms,
         ),
+        line=line_limits(),
         speech=speech_rules(prompt),
         edited_words=_edited_words(),
         word_swaps=_word_swaps(cfg),
@@ -485,11 +499,26 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
     )
 
 
+def line_limits() -> LineLimits:
+    """The console's thresholds for a bad line (`whyb_shared.line_quality`)."""
+    settings = get_settings()
+    return LineLimits(
+        speak=settings.own_loop_line_speak,
+        broken_gaps=settings.own_loop_line_broken_gaps,
+        broken_share_pct=settings.own_loop_line_broken_share_pct,
+        quiet_level_db=settings.own_loop_line_quiet_level_db,
+        quiet_voice_ms=settings.own_loop_line_quiet_voice_ms,
+        nothing_ms=settings.own_loop_line_nothing_ms,
+        clear_ms=settings.own_loop_line_clear_ms,
+    )
+
+
 __all__ = [
     "SessionCall",
     "build_session",
     "call_prompt",
     "first_words",
+    "line_limits",
     "opening_words",
     "prompt_digest",
     "said_names",

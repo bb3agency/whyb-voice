@@ -22,7 +22,7 @@ from whyb_shared.call_script import (
     StepOutcome,
     compile_call_script,
 )
-from whyb_shared.engine import AgentConfig, compose_engine_prompt
+from whyb_shared.engine import AgentConfig, call_instructions, compose_engine_prompt
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionSchemaSpec
 
@@ -220,5 +220,5 @@ def test_an_example_led_script_still_forbids_a_reaction_to_open() -> None:
         call_is_recorded=True,
     )
     prompt = compose_engine_prompt(cfg)
-    assert "No reaction to open; no two replies start or end alike." in prompt
-    assert prompt.count("no two replies start or end alike") == 1
+    assert "never with a word of agreement" in call_instructions(cfg)
+    assert "At most one action or question a turn, last." in prompt

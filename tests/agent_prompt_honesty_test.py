@@ -109,15 +109,15 @@ def test_an_agent_with_only_one_of_them_is_told_about_that_one() -> None:
 
 
 def test_the_chat_hears_the_honesty_rules_the_call_rules_would_have_given() -> None:
-    assert "Never re-ask what they said or repeat a sentence." in VOICE_STYLE_GUIDANCE
+    assert "Never re-ask what they said." in VOICE_STYLE_GUIDANCE
     assert "booked, fixed, confirmed or done unless a tool" in ACTION_CLAIM_RULE
     assert "say it is noted for the team to confirm" in ACTION_CLAIM_RULE
     assert "what happens next" not in ACTION_CLAIM_RULE
-    rest = '("the team will share that"), or no clear reply twice to one question? Say so, '
+    rest = 'Say so, never that there is none ("the team will share that"), '
     searches = _cfg().model_copy(update={"knowledge_tool": "search_knowledge"})
-    assert f"No answer after searching {rest}" in compose_engine_prompt(searches)
+    assert f"No answer after searching? {rest}" in compose_engine_prompt(searches)
     # With nothing to search it is not told to have searched (D-1142).
-    assert f"No answer {rest}" in compose_engine_prompt(_cfg())
+    assert f"No answer? {rest}" in compose_engine_prompt(_cfg())
 
 
 # --- what counts as a claim -------------------------------------------------------------

@@ -230,9 +230,8 @@ def test_the_prompt_says_the_turn_and_voice_rules() -> None:
     # practice chat reads the rules a call follows.
     assert "in one short sentence with no comma; one point a turn." in block
     assert "Two short sentences at most, then stop." in CALL_INSTRUCTIONS
-    assert "answer just that" in ANYTHING_SAID_RULE and "a reaction only if it fits" in block
+    assert "answer just that" in ANYTHING_SAID_RULE
     assert "one question a turn" in block and "brackets" in block
-    assert "never the caller's" in block
     assert "actions or notes" in block and "say times as" in block
     assert "never re-ask" in block
     assert "One offer at most, then close." in WAYS_OUT_RULE

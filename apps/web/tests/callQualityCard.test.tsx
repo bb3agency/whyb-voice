@@ -31,7 +31,39 @@ const TURN: NonNullable<CallDetail["timeline"]>[number] = {
   model_asked_ms: -120,
 };
 
+const LINE: NonNullable<NonNullable<CallDetail["quality"]>["line"]> = {
+  voice_db: -27.4,
+  noise_db: -61,
+  gaps: 9,
+  gap_ms: 700,
+  gaps_told: 1,
+  missing_ms: null,
+  broken: 2,
+  broken_s: 11.5,
+  quiet: 0,
+  quiet_s: 0,
+  nothing: 0,
+  nothing_s: 0,
+};
+
 describe("CallQualityCard", () => {
+  it("shows an operator how the caller's line was, and not a client", () => {
+    const quality = { turns: 3, answer_ms_median: 1200, line: LINE };
+    const { unmount } = render(<CallQualityCard operator detail={detail({ quality })} />);
+    expect(screen.getByText("2× (11.5 s)")).toBeTruthy();
+    expect(screen.getByText("-27.4 dB / -61 dB")).toBeTruthy();
+    unmount();
+    render(<CallQualityCard detail={detail({ quality })} />);
+    expect(screen.queryByText("Caller's voice broke up")).toBeNull();
+  });
+
+  it("says nothing of missing pieces on a line whose pauses sound the same", () => {
+    const quality = { turns: 3, line: { ...LINE, gaps_told: 0 } };
+    render(<CallQualityCard operator detail={detail({ quality })} />);
+    expect(screen.queryByText("Caller's voice broke up")).toBeNull();
+    expect(screen.getByText("Caller very soft, not understood")).toBeTruthy();
+  });
+
   it("shows an operator the figures and the problems, and leaves out what was not measured", () => {
     render(
       <CallQualityCard

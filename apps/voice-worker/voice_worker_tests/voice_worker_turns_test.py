@@ -10,13 +10,14 @@ import numpy as np
 import pytest
 from voice_worker.ambience import Ambience, office
 from voice_worker.letters import in_the_letters_of, language_of
+from voice_worker.manners import Conductor
 from voice_worker.providers import _without_lead_in
 from voice_worker.stages import answered_words
 from voice_worker.turn_taking import CallerWords
 from whyb_shared.said_aloud import said_aloud
-from whyb_shared.voice_session import TurnTaking
+from whyb_shared.voice_session import TurnTaking, VoiceSession
 
-from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
+from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by, session_for
 from voice_worker_tests.doubles import RATE, VOICE_CHARS_PER_S, CallWorld, Reply, tone, was_sent
 from voice_worker_tests.fake_carrier import FakePhone
 
@@ -505,7 +506,9 @@ async def test_a_word_in_the_middle_of_a_line_is_not_answered_through_a_noise(
     assert len(call.asked) == 1
 
 
-async def test_an_unanswered_question_is_asked_once_more(stand: Stand) -> None:
+async def test_after_an_unanswered_question_they_are_asked_if_they_are_there(
+    stand: Stand,
+) -> None:
     key, call = stand.call(
         "Which day suits you?",
         first_words="Hello. What day shall I book?",
@@ -523,15 +526,27 @@ async def test_an_unanswered_question_is_asked_once_more(stand: Stand) -> None:
     await phone.until_agent_speaks(4.0)
     assert 1.4 < time.monotonic() - asked_at < 2.6
     await phone.until_agent_stops()
-    await phone.until_agent_stops(limit_s=8)
+    await asyncio.sleep(2)
     await phone.hang_up()
     report = await report_of(call)
-    assert said_by(report, "agent") == [
-        "Hello. What day shall I book?",
-        "Which day suits you?",
-        "Are you there?",
-    ]
-    assert len(call.asked) == 1 and report["timings"] == [], "nobody was waiting for it"
+    assert said_by(report, "agent") == ["Hello. What day shall I book?", "ఉన్నారా అండి?"]
+    assert not call.asked, "the question is not put again, and the model is not asked for one"
+
+
+@pytest.mark.parametrize(
+    ("ends_after_s", "asked_after_s"), [(20, 10.0), (14, 10.0), (12, 6.0), (10, 5.0)]
+)
+def test_they_are_asked_before_a_silent_line_closes(
+    ends_after_s: int, asked_after_s: float
+) -> None:
+    """The check comes first, and leaves the time a nudge leaves (`nudge_answer_ms`)."""
+    session = VoiceSession(
+        **session_for("x", "http://x", manners={"end_after_silence_s": ends_after_s})
+    )
+    conductor = Conductor.__new__(Conductor)
+    conductor._manners = session.manners
+    assert conductor._presence_wait_ms(10_000) == asked_after_s * 1000
+    assert asked_after_s + session.manners.nudge_answer_ms / 1000 <= ends_after_s
 
 
 async def test_nothing_is_asked_again_after_a_statement(stand: Stand) -> None:
