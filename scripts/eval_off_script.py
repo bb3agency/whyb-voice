@@ -46,7 +46,7 @@ from apps.workers.call_sim.agent import (
     load_fixture,
     tools_for,
 )
-from apps.workers.call_sim.simulate import Ask, Spend, google_ask, price
+from apps.workers.call_sim.simulate import Ask, Spend, call_ask, price
 from apps.workers.chat import ChatMessage, ChatOutcome, replayed_tool_call
 from whyb_shared import turn_checks
 from whyb_shared.call_script import CallScript, CollectField, substitute_variables
@@ -363,7 +363,7 @@ async def run(args: argparse.Namespace) -> int:
     if cost > args.max_inr:
         print("That is over --max-inr: fewer --runs, or a higher limit.", file=sys.stderr)
         return CANNOT_RUN
-    ask = google_ask(key, model)
+    ask = call_ask(key, model)
     text, spend = await compare(
         chosen, told, ask, model=model, runs=args.runs, max_inr=args.max_inr, show=args.show
     )

@@ -244,7 +244,8 @@ def test_hanging_up_on_a_doubt_is_refused_once_as_on_a_call() -> None:
     )
     told = [m for m in seen[1] if m.get("role") == "tool"]
     assert json.loads(told[0]["content"]) == {"status": "not_ended", "say": END_CALL_TOO_SOON}
-    assert rec.turns[2].text == "Thank you, goodbye. No, there is no fee."
+    # The goodbye is held until the line closes, so the caller never hears the refused one.
+    assert rec.turns[2].text == "No, there is no fee."
     assert len(rec.turns) > 3 and rec.ended_by == ""
 
     again, _seen = _play_one(
@@ -415,7 +416,7 @@ async def test_the_whole_command_reports_and_gates(
 
     answer = {"judge": _verdicts()}
 
-    def fake_google(_key: str, _model: str, *, json_mode: bool = False) -> Any:
+    def fake_google(_key: str, _model: str, *, json_mode: bool = False, **_kw: Any) -> Any:
         async def ask(*_a: Any) -> ChatOutcome:
             return _say(answer["judge"] if json_mode else "What would you like?")
 

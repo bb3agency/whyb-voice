@@ -298,6 +298,6 @@ def test_live_needs_a_key_and_a_limit_it_fits(
 
     monkeypatch.setattr(register_eval, "_prepare", prepare)
     monkeypatch.setattr(ev, "_rates", lambda _model: (Decimal("0.025"), Decimal("0.15")))
-    monkeypatch.setattr(ev, "google_ask", lambda *_: ask)
+    monkeypatch.setattr(ev, "call_ask", lambda *_: ask)
     args = ["--live", "--runs", "1", "--probes", "homes_known", "--max-inr", limit]
     assert ev.main(args) == status

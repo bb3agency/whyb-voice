@@ -173,10 +173,17 @@ async def live_card(
     judge: bool,
 ) -> tuple[sc.Scorecard, list[sc.Recording], Decimal, list[str]]:
     from apps.workers.call_sim import judge as judging
-    from apps.workers.call_sim.simulate import Spend, google_ask, price, read_steps, simulate
+    from apps.workers.call_sim.simulate import (
+        Spend,
+        call_ask,
+        google_ask,
+        price,
+        read_steps,
+        simulate,
+    )
     from apps.workers.script_sim_gate import with_counts
 
-    agent_ask = google_ask(live.key, live.model)
+    agent_ask = call_ask(live.key, live.model)
     caller_ask = google_ask(live.key, live.caller_model)
     json_ask = google_ask(live.key, live.model, json_mode=True)
     spend = Spend()
@@ -376,7 +383,7 @@ def _off_script_options(p: argparse.ArgumentParser) -> None:
 
 async def off_script_run(args: argparse.Namespace) -> int:
     from apps.workers.call_sim import off_script as off
-    from apps.workers.call_sim.simulate import Spend, google_ask, price
+    from apps.workers.call_sim.simulate import Spend, call_ask, google_ask, price
 
     if args.holder:
         key, model = await _prepare()
@@ -435,7 +442,8 @@ async def off_script_run(args: argparse.Namespace) -> int:
 
     outcome = await off.play(
         planned,
-        agent_ask=google_ask(key, model),
+        agent_ask=call_ask(key, model),
+        caller_ask=google_ask(key, model),
         judge_ask=judge_ask,
         model=model,
         rates=_rates,

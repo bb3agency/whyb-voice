@@ -313,6 +313,27 @@ OFF_SCRIPT: Final[tuple[Persona, ...]] = (
     ),
 )
 
+#: The callers of `conversation`, who want what the call is about. `{details}`: what they say when
+#: asked, filled for the business under test.
+BRISK: Final = Persona(
+    "brisk",
+    "Wants it done quickly",
+    "You want what this call is about, and you want it done quickly. Say so in your first line. "
+    "Give a detail as soon as they ask for it, in a few words, and never before: {details}. Do "
+    "what they ask you to do on your phone and say when it is done. When it is settled, thank "
+    "them and say bye.",
+    ends_it=True,
+)
+TALKATIVE: Final = Persona(
+    "talkative",
+    "Talks about other things on the way",
+    "You want what this call is about, but you are in no hurry. Twice, early on, leave their "
+    "question where it is and ask or say something else that is on your mind about this business. "
+    "When you have been answered, come back to it yourself. Give a detail when they ask for it, "
+    "and never before: {details}. When it is settled, thank them and say bye.",
+    ends_it=True,
+)
+
 BY_KEY: Final[dict[str, Persona]] = {p.key: p for p in (*PERSONAS, *OFF_SCRIPT)}
 assert len(BY_KEY) == len(PERSONAS) + len(OFF_SCRIPT)
 
@@ -323,11 +344,13 @@ def personas_for(direction: Direction) -> tuple[Persona, ...]:
 
 __all__ = [
     "BARE_OKAY",
+    "BRISK",
     "BY_KEY",
     "GARBLE",
     "OFF_SCRIPT",
     "PERSONAS",
     "SILENCE",
+    "TALKATIVE",
     "Persona",
     "personas_for",
 ]
