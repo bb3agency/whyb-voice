@@ -288,6 +288,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.notifications.push_routes import router as push_router
     from apps.api.notifications.resend_hook_routes import router as resend_hook_router
     from apps.api.notifications.routes import router as notifications_router
+    from apps.api.ops.admin_warning_routes import router as ops_admin_warnings_router
     from apps.api.ops.call_service_routes import router as ops_call_service_router
     from apps.api.ops.call_words_routes import router as ops_call_words_router
     from apps.api.ops.carrier_recordings_routes import router as ops_carrier_recordings_router
@@ -765,6 +766,8 @@ def _mount_routers(application: FastAPI) -> None:
     # decides money and it is not a credential. There is no write route (`ops/fx_routes.py`
     # argues why); the operator's control is the declared fallback in the config panel.
     application.include_router(ops_fx_router)
+    # How each admin is warned when an outside service is running out (D-1169).
+    application.include_router(ops_admin_warnings_router)
     # The shared free-trial number's candidates (D-697).
     application.include_router(ops_trial_number_router)
     # The auto-healer (D-701): the client's incidents, fallback phone and proposals, the

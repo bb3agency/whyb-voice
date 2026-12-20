@@ -76,6 +76,9 @@ def template_name(key: TemplateKey) -> str:
 
 WhatsAppState = Literal["not_set_up", "number_waiting", "not_sent", "waiting", "refused", "ready"]
 
+#: Meta's words for a template that will not be sent until somebody changes it.
+REFUSED_WORDS: Final = frozenset({"REJECTED", "DISABLED", "PAUSED"})
+
 _KEPT_KEY: Final = "whyb:whatsapp:own-readiness"
 #: How long Meta's answer is believed: briefly while we wait for an approval, longer once ready.
 _WAITING_TTL_S: Final = 300
@@ -106,7 +109,7 @@ class OwnWhatsApp:
         words = [self.status(key) for key in TEMPLATE_KEYS]
         if self.missing:
             return "not_set_up"
-        if any(word in {"REJECTED", "DISABLED", "PAUSED"} for word in words):
+        if any(word in REFUSED_WORDS for word in words):
             return "refused"
         if not self.unread and None in words:
             return "not_sent"
@@ -584,6 +587,7 @@ async def remove_number(
 
 __all__ = [
     "CODE_MAX_ATTEMPTS",
+    "REFUSED_WORDS",
     "TEMPLATE_KEYS",
     "Channels",
     "OwnWhatsApp",
