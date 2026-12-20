@@ -29,9 +29,9 @@ from tests.agent_call_rules_test import _cfg
 from whyb_shared import spoken_lines
 from whyb_shared.engine import (
     OPENING_CONTINUES_RULE,
-    VOICE_STYLE_GUIDANCE,
     compose_engine_prompt,
 )
+from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken
 from whyb_shared.spoken_guard import opens_with_greeting
 
 # --- 1. "are you there?" while the caller does what was asked ------------------------------
@@ -95,13 +95,19 @@ def test_the_platforms_question_stays_where_ours_would_be_wrong() -> None:
 # --- 2. the same words after being talked over, the same explanation for "how?" ------------
 
 
-def test_a_line_the_caller_spoke_over_comes_back_in_new_words() -> None:
+def test_a_line_the_caller_spoke_over_is_not_simply_said_again() -> None:
     """Turn 12 asked turn 10's "మీది ఆండ్రాయిడ్ ఫోనా లేక ఐఫోనా అండి?" word for word after the
-    caller spoke over it."""
-    rule = "Talked over or too fast? Stop, sorry once, no promise, go on shorter, in new"
-    assert f"{rule} words." in VOICE_STYLE_GUIDANCE
-    cfg, _ = _cfg()
-    assert "go on shorter, in new words." in compose_engine_prompt(cfg)
+    caller spoke over it. The loop tells the model what was heard of it (D-1166)."""
+    question = "మీది ఆండ్రాయిడ్ ఫోనా లేక ఐఫోనా అండి?"
+    spoken = [
+        Spoken("agent", "నమస్కారం."),
+        Spoken("caller", "యాప్ కావాలి"),
+        Spoken("agent", "మీది ఆండ్రాయిడ్ ఫోనా", cut=True),
+        Spoken("caller", "ఆగండి నాన్న వస్తున్నారు"),
+    ]
+    watch = SpeechWatch(SpeechRules(), language="te-IN")
+    note = watch.note(spoken)
+    assert note is not None and "మీది ఆండ్రాయిడ్ ఫోనా" in note.text and question not in note.text
 
 
 def test_a_how_question_is_answered_rather_than_the_last_point_repeated() -> None:

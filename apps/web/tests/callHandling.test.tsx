@@ -723,17 +723,17 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
         reask_after_ms_source: "agent",
       }),
     });
-    await screen.findByText("Ask an unanswered question again");
+    await screen.findByText("Check after an unanswered question");
     expect(screen.getByText("After 5 s")).toBeTruthy();
     const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
       fireEvent.click(changes[changes.length - 1]);
     });
     await toggle("Use the WHYB Voice default: After 5 s");
-    const slider = screen.getByLabelText("Wait before asking again") as HTMLInputElement;
+    const slider = screen.getByLabelText("Wait before checking") as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["1500", "10000", "100"]);
     await pick("Never");
-    expect(screen.queryByLabelText("Wait before asking again")).toBeNull();
+    expect(screen.queryByLabelText("Wait before checking")).toBeNull();
     await press("Save");
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
@@ -801,7 +801,7 @@ describe("the wait before a filler line (D-1064)", () => {
     });
     await screen.findByText("Wait before a filler line");
     expect(screen.getByText("3.5 s")).toBeTruthy();
-    // The row sits just above "Ask an unanswered question again", the last one.
+    // The row sits just above "Check after an unanswered question", the last one.
     const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
       fireEvent.click(changes[changes.length - 2]);

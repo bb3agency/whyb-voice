@@ -109,18 +109,12 @@ def test_the_example_call_is_never_framed_as_lines_to_copy() -> None:
 def test_how_to_speak_says_one_action_then_stop_and_the_same_step_on_what() -> None:
     assert '- Steps? One action a turn, then stop; never "say when done"' in (VOICE_STYLE_GUIDANCE)
     assert "Waiting on what they see? Only their description moves on" in (VOICE_STYLE_GUIDANCE)
-    assert 'Asked to repeat, or "what?" to a step? Say it shorter.' in (VOICE_STYLE_GUIDANCE)
+    assert 'Asked to repeat, "what?" or cannot hear you? Say it shorter.' in VOICE_STYLE_GUIDANCE
     assert "inviting them in new words to say when done" not in VOICE_STYLE_GUIDANCE
 
 
-def test_how_to_speak_says_turns_begin_and_end_differently() -> None:
-    assert "A reaction only if it fits, never to open or twice a call;" in VOICE_STYLE_GUIDANCE
-    assert "no two replies start or end alike." in VOICE_STYLE_GUIDANCE
-
-
 def test_a_yes_to_the_opening_is_never_asked_or_offered_again() -> None:
-    assert "go on with why you call or your first step." in (OPENING_CONTINUES_RULE)
-    assert "ask if now suits or offer help? Done: do the rest." in OPENING_CONTINUES_RULE
+    assert "ask if now suits or offer help? Already done." in OPENING_CONTINUES_RULE
 
 
 # --- no reaction words in the prompt ---------------------------------------------------------

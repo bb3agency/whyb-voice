@@ -18,6 +18,7 @@ from typing import Annotated, Any, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from whyb_shared.events import CallDirection, Speaker
+from whyb_shared.line_quality import LineLimits, LineReport
 from whyb_shared.loop_places import LoopPlace
 from whyb_shared.speech_stops import SpeechRules, SpeechStop
 
@@ -335,8 +336,11 @@ class CallManners(BaseModel):
     nudge_answer_ms: int = Field(default=4000, ge=1000, le=20_000)
     #: How long before the limit the model is told to finish.
     wrap_up_s: int = Field(default=30, ge=10, le=120)
-    #: A question nobody answered is asked once more after this quiet; None never.
+    #: After a question, this much quiet and they are asked if they are there; None never.
     reask_after_ms: int | None = Field(default=None, ge=500, le=30_000)
+    #: Words the agent took to be for somebody else are answered after all when no voice follows
+    #: them for this long.
+    listen_answer_ms: int = Field(default=3000, ge=1000, le=10_000)
     background_sound: Literal["office", "office-quiet"] | None = None
     background_volume_pct: int = Field(default=15, ge=0, le=100)
 
@@ -460,6 +464,8 @@ class VoiceSession(BaseModel):
     #: can leave its callers to the next one instead of saying goodbye.
     comes_back: bool = False
     loop: LoopTuning = Field(default_factory=LoopTuning)
+    #: When the caller's line is called bad, and whether the agent may say so.
+    line: LineLimits = Field(default_factory=LineLimits)
     #: Which call mistakes are stopped before the caller hears them, and the script's small steps.
     speech: SpeechRules = Field(default_factory=SpeechRules)
     #: The entries of `call_words.json` edited on Ops > How agents speak, as they stand now: the
@@ -686,6 +692,8 @@ class CallReport(BaseModel):
     wordless_sounds: int | None = Field(default=None, ge=0)
     own_voice_heard: int | None = Field(default=None, ge=0)
     caller_loud_ms: int | None = Field(default=None, ge=0)
+    #: The caller's line, measured (`line_quality.CallerLine`). None from a loop that does not.
+    line: LineReport | None = None
 
 
 __all__ = [

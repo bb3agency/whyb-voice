@@ -256,6 +256,11 @@ SPEAK: '"Anything else?" only once a topic is done, never twice running; mid-tas
 next step or a check on it.' New SOUND check `offered_more_too_soon` (asked in two of three
 replies), also counted on real calls.
 
+**What the 20 Dec call showed (D-1166).** One question was put five times and the next six, over
+"hello?", over side talk and behind answers. HOW THE CALL GOES now stands before HOW TO SPEAK: the
+caller leads, the agent answers and stops. What our call loop enforces (a question let be, a
+repeated sentence, brackets, a doubled polite word) is no longer asked for in words.
+
 **What the 19 Nov call showed (D-1022).** A placed Rytu Khata call: "OK, no problem." and
 nothing more, the earlier question said again after "I'm not using it", "anything else?" three
 replies running and a recap begun after "that's all". HOW TO SPEAK now says "Never a reaction
@@ -379,8 +384,8 @@ NOT re-author `[STYLE]`; the template shows it only so the order is legible.
 [OPENING] the agent's greeting, one or two short spoken sentences. The first thing
   callers hear; any notice switched on follows it in the same turn (D-708, D-861). The
   prompt's START OF THE CALL section quotes both exactly as spoken and says they were
-  already said, so after a bare "hello" it goes on to why it is calling or its first
-  question, never greeting again or asking again whether now suits (D-864). Every word in
+  already said, so on a call it placed it goes on after a "hello" to why it is calling,
+  never greeting again or asking again whether now suits (D-864). Every word in
   the language's own letters but the business's and the agent's names (D-861).
 [OPENING ON CALLS YOU PLACE] (D-920, `both` agents only) the opening of every call the
   agent places, never its answering greeting; see "Two opening lines" below.

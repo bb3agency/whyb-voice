@@ -69,6 +69,28 @@ function spread(median?: number | null, p90?: number | null, max?: number | null
 
 type Row = { label: string; value: string | null };
 
+function spells(times: number, lasted: number): string {
+  return times === 0 ? "No" : `${times}× (${formatDecimal(lasted)} s)`;
+}
+
+/** The caller's line, measured from its sound. Missing pieces are left out where this line's own
+ *  pauses sound the same. */
+function lineFigures(line: Quality["line"]): Row[] {
+  if (!line) return [];
+  const level = (db: number | null | undefined) =>
+    db === null || db === undefined ? "–" : `${formatDecimal(db)} dB`;
+  return [
+    { label: "Caller's voice broke up", value: line.gaps_told ? spells(line.broken, line.broken_s) : null },
+    {
+      label: "Pieces missing inside speech",
+      value: line.gaps_told ? `${line.gaps} (${formatDecimal(line.gap_ms / 1000)} s)` : null,
+    },
+    { label: "Caller very soft, not understood", value: spells(line.quiet, line.quiet_s) },
+    { label: "Nothing arrived from the caller", value: spells(line.nothing, line.nothing_s) },
+    { label: "Caller's voice / noise", value: `${level(line.voice_db)} / ${level(line.noise_db)}` },
+  ];
+}
+
 function operatorFigures(q: Quality): Row[] {
   return [
     { label: "Replies", value: count(q.turns) },
@@ -99,6 +121,7 @@ function operatorFigures(q: Quality): Row[] {
     { label: "Keys the caller pressed", value: count(q.keypad_entries) },
     { label: "Replies a backup had to give", value: count(q.backup_answers) },
     { label: "Replies that failed", value: count(q.model_errors) },
+    ...lineFigures(q.line),
   ];
 }
 

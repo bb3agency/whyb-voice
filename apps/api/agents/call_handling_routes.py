@@ -134,7 +134,7 @@ class CallHandlingBoundsOut(BaseModel):
     opening_wait_max_ms: int
     opening_wait_step_ms: int
     platform_opening_wait_ms: int | None
-    #: How long before an unanswered question is asked again (D-907); `reask_after_ms` 0 is
+    #: How long after a question they are asked if they are there (D-907); `reask_after_ms` 0 is
     #: never.
     reask_after_min_ms: int
     reask_after_max_ms: int
@@ -201,7 +201,7 @@ class GiveCallersTimeOut(BaseModel):
     #: The question in the agent's main language; "" is the standard one.
     nudge_phrase: str
     end_after_silence_seconds: int
-    #: 0: an unanswered question is not asked again on a timer.
+    #: 0: nobody is asked if they are there after a question.
     reask_after_ms: int
     #: The longest call the preset raises the agent's to, in seconds; a longer one is kept.
     call_cap_s: int
@@ -249,7 +249,7 @@ class AgentCallHandlingOut(BaseModel):
     opening_wait_ms: int | None
     opening_wait_ms_effective: int | None
     opening_wait_ms_source: SettingSource
-    #: Milliseconds before an unanswered question is asked again; 0 is never (D-907).
+    #: Milliseconds after a question before they are asked if they are there; 0 is never (D-907).
     reask_after_ms: int | None
     reask_after_ms_effective: int
     reask_after_ms_source: SettingSource
@@ -577,8 +577,8 @@ _AGENT_DESCRIPTION = (
     "`bounds.opening_wait_available`, and an effective null is four seconds "
     "(`opening_wait_unavailable` otherwise).\n\n"
     "`reask_after_ms` is how long the agent waits, after a question it asked has had no "
-    f"answer, before asking it again: {REASK_AFTER_MIN_MS}-{REASK_AFTER_MAX_MS} in steps of "
-    f"{REASK_AFTER_STEP_MS}, or 0 for never. `thinking_delay_ms` "
+    f"answer, before asking if they are there: {REASK_AFTER_MIN_MS}-{REASK_AFTER_MAX_MS} in steps "
+    f"of {REASK_AFTER_STEP_MS}, or 0 for never. `thinking_delay_ms` "
     f"({THINKING_DELAY_MIN_MS}-{THINKING_DELAY_MAX_MS}) is how long a slow reply waits "
     "before the agent says a filler line.\n\n"
     "Each other setting resolves agent, then the account default, then WHYB Voice's: hang-up "
