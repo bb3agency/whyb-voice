@@ -60,16 +60,13 @@ async def test_call_a_an_unanswered_opening_is_asked_after_twice_and_let_go(stan
     assert 200 <= report["caller_loud_ms"] <= 600, "their hello and no more"
 
 
-async def test_a_question_asked_again_counts_as_one_of_the_two(stand: Stand) -> None:
-    again = "ఇప్పుడు మాట్లాడొచ్చా అండి?"
-    key, call = stand.call(
-        again, manners={**PATIENT, **UNANSWERED, "reask_after_ms": 1500}, **PLACED
-    )
+async def test_an_opening_that_asks_is_not_asked_after_sooner(stand: Stand) -> None:
+    key, call = stand.call(manners={**PATIENT, **UNANSWERED, "reask_after_ms": 1500}, **PLACED)
     phone = await stand.phone(key)
     await asyncio.wait_for(phone.closed.wait(), 25)
     report = await report_of(call)
-    assert said_by(report, "agent") == [OPENING, again, ON_THE_LINE]
-    assert len(call.asked) == 1
+    assert said_by(report, "agent") == [OPENING, ON_THE_LINE, ON_THE_LINE]
+    assert not call.asked
 
 
 async def test_sounds_nobody_could_read_are_counted_and_do_not_hold_the_line(stand: Stand) -> None:

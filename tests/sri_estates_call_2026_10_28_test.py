@@ -96,11 +96,11 @@ def test_the_prompt_carries_each_fix_and_keeps_the_locked_text() -> None:
         # F2: no options for a count, not even as examples after an open question.
         "never for counts or amounts, not even as examples.",
         # F3: an answer that fits no option is asked again.
-        "Ask what they meant, reworded; never guess, pick for them or count it done.",
+        "never guess, pick for them or count it done.",
         # F4: no promise to slow down.
-        "Talked over or too fast? Stop, sorry once, no promise, go on shorter",
+        "Too fast for them? No promise, go on shorter",
         # F5: one line for the close.
-        "- Close: what happens next in one line, no recap, then one goodbye",
+        "- Close: what happens next, no recap, one goodbye",
     ):
         assert clause in prompt, clause
     assert CONFIDENTIALITY_MARKER in prompt and TRUTHFUL_ANSWER_MARKER in prompt

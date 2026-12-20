@@ -87,6 +87,7 @@ from apps.api.crm.review_words import stored_field_said, summary_where
 from apps.api.crm.schemas import (
     CallCallbackOut,
     CallDetailOut,
+    CallerLineOut,
     CallFixScriptOut,
     CallGoalOut,
     CallHolderRefOut,
@@ -877,6 +878,8 @@ async def get_call(
         if isinstance(row[31], dict)
         else None
     )
+    if operator and quality is not None and row[31].get("line_gaps") is not None:
+        quality = quality.model_copy(update={"line": CallerLineOut.model_validate(row[31])})
     mistakes, mistakes_script = await _call_mistakes_out(
         session,
         call_id,

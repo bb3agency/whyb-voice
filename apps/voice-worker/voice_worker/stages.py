@@ -232,7 +232,7 @@ class Ear(FrameProcessor):
         now = self._ledger.now_ms()
         if now - self._loud_to_ms > _BETWEEN_WORDS_MS:
             self._loud_from_ms = now
-        self._loud_to_ms = now
+        self._loud_to_ms = self._ledger.loud_at_ms = now
         if self._ledger.hearing_from_ms is None:
             self._waiting_from_ms = self._loud_from_ms
 
@@ -502,6 +502,8 @@ class Turns(FrameProcessor):
         #: The conversation's length when an answer was asked for early; None when none is held.
         self._early: int | None = None
         self._turn_open = False
+        #: The founder's line that answers this turn in the model's place; empty when it is asked.
+        self._line = ""
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
@@ -509,11 +511,11 @@ class Turns(FrameProcessor):
             if isinstance(frame, InterruptionFrame):
                 # Before anything is asked again, so the model reads what was heard and not
                 # what was written.
-                self._early = self._note = None
+                self._early, self._note, self._line = None, None, ""
                 self._ledger.cut()
                 self._conductor.cut()
             elif isinstance(frame, UserTurnResponseCancelFrame):
-                self._early = self._note = None
+                self._early, self._note, self._line = None, None, ""
             elif isinstance(frame, UserStartedSpeakingFrame):
                 self._turn_open = True
             elif isinstance(frame, UserStoppedSpeakingFrame):
@@ -524,6 +526,14 @@ class Turns(FrameProcessor):
             elif isinstance(frame, LLMContextFrame):
                 if not self._conductor.takes_turns():
                     return
+                self._line = self._line_for(frame.context)
+                if self._line:
+                    # The model is not asked: the caller only wants to know that they are heard.
+                    if frame.speculation and self._turn_open:
+                        self._early = len(self._ledger.context.messages)
+                    else:
+                        await self._answer_with_the_line()
+                    return
                 self._ledger.model_asked()
                 frame.context = self._noted(frame.context)
                 if frame.speculation and self._turn_open:
@@ -532,13 +542,28 @@ class Turns(FrameProcessor):
                     self._begin()
         await self.push_frame(frame, direction)
 
+    def _line_for(self, asked: LLMContext) -> str:
+        line = ""
+        with never_costs_a_reply("line_check"):
+            spoken = self._ledger.conversation(asked.messages)
+            language = self._ledger.language or self._watch.language
+            line = self._watch.line_answer(spoken, language)
+        return line
+
+    async def _answer_with_the_line(self) -> None:
+        line, self._line = self._line, ""
+        self._begin()
+        self._watch.line_said(line)
+        await self._conductor.answer(line)
+
     def _noted(self, asked: LLMContext) -> LLMContext:
         """The conversation with a line about this turn after it, when there is one to say. Last, so
         what the model's provider has cached of the request still serves; on a copy, so the next
         turn does not read it."""
         self._note = None
         with never_costs_a_reply("note"):
-            self._note = self._watch.note(self._ledger.conversation(asked.messages))
+            spoken = self._ledger.conversation(asked.messages)
+            self._note = self._watch.note(spoken, self._ledger.language)
         if self._note is None:
             return asked
         return LLMContext([*asked.messages, told(self._note.text)], asked.tools, asked.tool_choice)
@@ -561,7 +586,10 @@ class Turns(FrameProcessor):
             if len(self._ledger.context.messages) > before:
                 break
             await asyncio.sleep(0.001)
-        self._begin()
+        if self._line:
+            await self._answer_with_the_line()
+        else:
+            self._begin()
 
 
 class Mouth(FrameProcessor):

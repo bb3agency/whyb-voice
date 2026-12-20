@@ -237,11 +237,11 @@ def test_the_grounding_and_turn_rules_reach_every_call(case_id: str) -> None:
     assert "one question a turn" in composed.layer("how_to_speak").casefold()
     assert "No answer after searching" in composed.layer("what_you_can_do")
     assert TURN_START_REMINDER in call_instructions(composed.cfg)
-    # D-1088: what a business does or needs is a fact; the reply rules read last on a call
-    # cap a reply, forbid brackets and repeats; a walk-through's frame says one action.
+    # D-1088: what a business does or needs is a fact; the reply rules read last on a call cap
+    # a reply; a walk-through's frame says one action.
     assert "what something is, does or needs" in facts
     frame = call_instructions(composed.cfg)
-    assert "Two short sentences at most" in frame and "in brackets" in frame
+    assert "Two short sentences at most" in frame
     assert (WALK_THROUGH_REMINDER in frame) == walks_callers_through(composed.cfg)
     if composed.cfg.caller_has_screen:
         assert ADDRESS_RULE in composed.layer("how_to_speak")

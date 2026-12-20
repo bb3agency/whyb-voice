@@ -177,14 +177,12 @@ def test_varsha_carries_each_rule_the_call_broke(screen: bool) -> None:
     cfg = _varsha(screen=screen)
     layers = dict(engine_prompt_layers(cfg))
     frame = call_instructions(cfg)
-    # Reaction openers, long turns, brackets, repeats, an answered question asked again.
+    # Reaction openers and long turns. Brackets, repeats and an answered question asked again are
+    # stopped by our call loop (`speech_stops`), and are no longer asked for in words (D-1166).
     assert TURN_START_REMINDER in frame
     for rule in (
         "never with a word of agreement, thanks, praise or comfort",
         "Two short sentences at most",
-        "Never write anything in brackets",
-        "Never repeat a sentence of this reply or your last one",
-        "ask again what they answered",
     ):
         assert rule in TURN_START_REMINDER
     # One action a turn, and only the labels the steps give.

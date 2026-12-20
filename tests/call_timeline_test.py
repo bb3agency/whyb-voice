@@ -189,6 +189,38 @@ async def test_the_split_reaches_an_operator_and_never_a_client() -> None:
     assert (turn.answer_ms, turn.answer_estimated, turn.model_asked_ms) == (1900, True, -50)
 
 
+async def test_the_callers_line_reaches_an_operator_and_never_a_client() -> None:
+    tenant = await _tenant()
+    call_id, _ = await _call_row(tenant)
+    line = CallQuality(
+        line_voice_db=-27.5,
+        line_gaps=9,
+        line_gap_ms=700,
+        line_gaps_told=1,
+        line_broken=1,
+        line_broken_s=2.5,
+        line_quiet=0,
+        line_quiet_s=0,
+        line_nothing=0,
+        line_nothing_s=0,
+    )
+    async with tenant_session(tenant.tenant_id) as session:
+        before = await crm_service.get_call(session, call_id, operator=True)
+        await session.execute(
+            text(
+                "UPDATE calls SET engine_quality = engine_quality || CAST(:q AS jsonb) "
+                "WHERE id = :cid"
+            ),
+            {"q": line.model_dump_json(exclude_none=True), "cid": call_id},
+        )
+        client = await crm_service.get_call(session, call_id)
+        operator = await crm_service.get_call(session, call_id, operator=True)
+    assert before.quality is not None and before.quality.line is None
+    assert client.quality is not None and client.quality.line is None
+    assert operator.quality is not None and operator.quality.line is not None
+    assert (operator.quality.line.broken, operator.quality.line.voice_db) == (1, -27.5)
+
+
 async def test_a_quality_record_from_before_d902_still_reads() -> None:
     """D-901 stored `filler_turns` inside `engine_quality`; the call view ignores it."""
     tenant = await _tenant()
