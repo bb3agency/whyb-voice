@@ -27,6 +27,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
+from apps.api.db.session import tenant_session
 from apps.api.whatsapp import accounts, graph, history, profile, sends, signup, templates
 from apps.api.whatsapp.signup import CONNECTED_ACTION, RECONNECTED_ACTION
 
@@ -472,15 +473,18 @@ async def new_pin(
             if account.onboarding == "business_app"
             else "This number is not set up yet, so it has no PIN.",
         )
-    await write_audit(
-        session,
-        action="whatsapp.pin_set",
-        actor=principal,
-        tenant_id=tenant_id,
-        object_type="whatsapp_account",
-        object_id=str(account_id),
-        ip=client_request_ip(request),
-    )
+
+    async def audit(into: AsyncSession, action: str) -> None:
+        await write_audit(
+            into,
+            action=action,
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="whatsapp_account",
+            object_id=str(account_id),
+            ip=client_request_ip(request),
+        )
+
     try:
         pin = await signup.set_new_pin(
             session, account_id=account_id, number_id=number_id, token=token
@@ -488,7 +492,10 @@ async def new_pin(
     except graph.GraphError as exc:
         if exc.token_dead:
             raise profile.refusal(exc) from exc
-        # Not "nothing changed": Meta may have taken the PIN and answered too late.
+        # Not "nothing changed": Meta may have taken the PIN and answered too late. The refusal
+        # below rolls this request back, so its record is kept in a transaction of its own.
+        async with tenant_session(tenant_id) as own:
+            await audit(own, "whatsapp.pin_set_unconfirmed")
         raise ProblemError(
             kind="dependency",
             code="whatsapp_pin_not_confirmed",
@@ -496,6 +503,7 @@ async def new_pin(
             detail="We can't tell if the PIN changed.",
             remediation="Press Set a new PIN again.",
         ) from exc
+    await audit(session, "whatsapp.pin_set")
     return WhatsAppPinOut(pin=pin)
 
 

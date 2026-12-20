@@ -862,6 +862,15 @@ async def test_a_pin_meta_did_not_confirm_and_a_number_whose_pin_is_the_owners(
         theirs = await http.post(url, headers=headers)
     assert unsure.json()["type"].endswith("/whatsapp_pin_not_confirmed")
     assert theirs.json()["type"].endswith("/whatsapp_pin_not_ours")
+    async with tenant_session(tenant_id) as session:
+        kept = await session.execute(
+            text(
+                "SELECT action FROM audit_log WHERE object_id = :a AND action LIKE 'whatsapp.pin%'"
+            ),
+            {"a": str(account_id)},
+        )
+    # Who asked is kept though the request failed, and it does not claim the PIN changed.
+    assert list(kept.scalars()) == ["whatsapp.pin_set_unconfirmed"]
 
 
 async def test_an_operator_viewing_the_account_sets_no_pin_and_sends_no_message() -> None:
