@@ -306,6 +306,11 @@ _LOOP_PLACES = BoundedByConstruction(
     "rungs' names, all written out in `ops/loop_place_routes.py`."
 )
 
+_ADMIN_WARNINGS = BoundedByConstruction(
+    by="our three messages at Meta and the few console settings WhatsApp warnings need, both named "
+    "in `ops/admin_warnings.py`."
+)
+
 #: The one healer problem a write answers with.
 _HEALER_INCIDENT = BoundedByConstruction(
     by="one problem's script lines at fault, at most healer/board.SCRIPT_LINES_MAX."
@@ -351,6 +356,12 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/webhooks": BoundedByConstruction(
         by="one row per vendor webhook this product has (`ops/webhook_status.HOOKS`)."
     ),
+    "GET /v1/ops/warnings": _ADMIN_WARNINGS,
+    "PUT /v1/ops/warnings": _ADMIN_WARNINGS,
+    "POST /v1/ops/warnings/number": _ADMIN_WARNINGS,
+    "POST /v1/ops/warnings/number/confirm": _ADMIN_WARNINGS,
+    "DELETE /v1/ops/warnings/number": _ADMIN_WARNINGS,
+    "POST /v1/ops/warnings/templates": _ADMIN_WARNINGS,
     "GET /v1/ops/balances": BoundedByConstruction(
         by="one row per outside service this product pays for (`ops/outside_services.json`)."
     ),

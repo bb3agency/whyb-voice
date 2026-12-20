@@ -192,6 +192,7 @@ function Record({ service }: { service: ServiceBalance }) {
 
   return (
     <form
+      noValidate
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
@@ -263,6 +264,8 @@ function Levels({ service }: { service: ServiceBalance }) {
   const { levels } = service;
   const saving = useBalanceLevels(service.key);
   const save = useActionFeedback(saving, { errorDisplay: "inline" });
+  const clearing = useBalanceLevels(service.key);
+  const clear = useActionFeedback(clearing, { errorDisplay: "inline" });
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const [lowDays, setLowDays] = useState(String(levels.low_days));
@@ -286,6 +289,7 @@ function Levels({ service }: { service: ServiceBalance }) {
         </button>
       </div>
       <form
+        noValidate
         id={bodyId}
         hidden={!open}
         className="space-y-3"
@@ -309,18 +313,21 @@ function Levels({ service }: { service: ServiceBalance }) {
             </>
           ) : null}
         </div>
-        {save.error ? <ProblemNotice error={save.error} /> : null}
+        {(save.error ?? clear.error) ? <ProblemNotice error={save.error ?? clear.error} /> : null}
         <div className="flex flex-wrap items-center gap-2">
           <ActionButton type="submit" variant="secondary" status={save.status} pendingLabel="Saving…" successLabel="Saved" retryable={save.retryable}>
             Save levels
           </ActionButton>
           {levels.own ? (
-            <button
-              type="button"
-              className={SECONDARY_BUTTON}
+            <ActionButton
+              variant="secondary"
+              status={clear.status}
               disabled={saving.isPending}
+              pendingLabel="Changing…"
+              successLabel="Changed"
+              retryable={clear.retryable}
               onClick={() =>
-                saving.mutate(
+                clearing.mutate(
                   { low_days: null, very_low_days: null, low_inr: null, very_low_inr: null },
                   {
                     onSuccess: (next) => {
@@ -334,7 +341,7 @@ function Levels({ service }: { service: ServiceBalance }) {
               }
             >
               Use the usual levels
-            </button>
+            </ActionButton>
           ) : null}
         </div>
       </form>

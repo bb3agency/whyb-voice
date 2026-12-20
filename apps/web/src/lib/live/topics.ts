@@ -593,6 +593,9 @@ export const STATIC_FAMILIES: Record<string, string> = {
   // The phone service's state follows the dial hold, which a failed dial or a probe moves,
   // never a write anybody announces; both reads poll, faster while it is down.
   "client/phone-service": "whether the phone service answers, polled by the calls-paused banner",
+  "admin/ops/balances":
+    "what is left at each outside service, read by a worker that announces nothing; the page polls",
+  "admin/ops/warnings": "one admin's own warning settings, re-read after each of their writes",
   "admin/ops/vendor-deletions": "an operator's own work list, re-read after each of its writes",
   "admin/call-complaints":
     "complaints the phone company forwards, written by a worker that announces nothing; re-read after a proof upload",

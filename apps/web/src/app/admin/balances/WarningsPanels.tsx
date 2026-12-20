@@ -221,6 +221,7 @@ function Number({ data }: { data: AdminWarnings }) {
   if (typing) {
     return (
       <form
+        noValidate
         className="space-y-3 py-3.5"
         onSubmit={(event) => {
           event.preventDefault();

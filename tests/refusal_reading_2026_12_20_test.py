@@ -34,8 +34,15 @@ from tests.follow_ups_runs_test import _call, _lead, _phone
 from tests.inbound_today_test import _line
 from tests.pipeline_audit_test import _completed_call, _run_pipeline
 from tests.pipeline_audit_test import _stub_storage as _stub_storage
+from whyb_shared.call_script import substitute_variables
 from whyb_shared.ends_call import asks_another_call, asks_to_end_call
-from whyb_shared.engine import EARLIER_CALLS_VARIABLE, WE_RANG_LINE, WE_RANG_VARIABLE
+from whyb_shared.engine import (
+    EARLIER_CALLS_VARIABLE,
+    WE_RANG_LINE,
+    WE_RANG_VARIABLE,
+    AgentConfig,
+    compose_engine_prompt,
+)
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import (
     ExtractionOutput,
@@ -44,6 +51,7 @@ from whyb_shared.extraction import (
     build_extraction_prompt,
     corrected_moment_kind,
 )
+from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken
 
 pytestmark = pytest.mark.anyio
 
@@ -406,6 +414,55 @@ async def test_it_is_told_why_and_only_for_a_while(monkeypatch: pytest.MonkeyPat
             {"c": ours},
         )
     assert WE_RANG_VARIABLE not in await _known(tenant_id, agent_id, phone)
+
+
+@pytest.mark.parametrize(
+    ("said", "yes", "pushes"),
+    [
+        (
+            "Who are you? You rang me.",
+            "This is Asha from Pedal Works, yes, we rang you about the enquiry you sent.",
+            "Do you want the brakes or the gears checked?",
+        ),
+        (
+            WHO_ARE_YOU,
+            "Pedal Works నుండి Asha మాట్లాడుతున్నాను అండి, మీరు పంపిన enquiry గురించి కాల్ చేశాం.",
+            "మీరు Android ఫోన్ వాడుతున్నారా లేక iPhone వాడుతున్నారా అండి?",
+        ),
+    ],
+)
+async def test_told_that_we_rang_it_says_so_and_puts_nothing_behind_it(
+    said: str, yes: str, pushes: str
+) -> None:
+    """D-1171 and D-1172 on one call: the call's own line gives the agent the answer, and the turn
+    still holds the answer alone."""
+    tenant_id, agent_id, _token = await _tenant()
+    phone = _phone()
+    await _call(
+        tenant_id, agent_id, lead_id=None, phone=phone, status="completed", direction="outbound"
+    )
+    known = await _known(tenant_id, agent_id, phone)
+    cfg = AgentConfig(
+        tenant_id=str(tenant_id),
+        agent_id=str(agent_id),
+        name="Asha",
+        business="Pedal Works",
+        direction="inbound",
+        language_primary="en-IN",
+        system_prompt="1. Install App: have them open the browser and tap Install.",
+        opening_line="Hello, this is Asha from Pedal Works. How can I help you?",
+    )
+    prompt = substitute_variables(compose_engine_prompt(cfg), {**known})
+    assert f"We rang: {known[WE_RANG_VARIABLE]}" in prompt
+    assert "After who, why, what for or a doubt: no question or task." in prompt
+
+    watch = SpeechWatch(SpeechRules(), language="en-IN")
+    spoken = [Spoken("agent", cfg.opening_line), Spoken("caller", said)]
+    note = watch.note(spoken)
+    assert note is not None and "answer just that" in note.text
+    gate = watch.reply(spoken)
+    heard = [line for sentence in (yes, pushes) for line in gate.offer(sentence)]
+    assert [*heard, *gate.close()] == [yes]
 
 
 def test_the_label_names_the_value() -> None:

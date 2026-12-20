@@ -452,7 +452,7 @@ function BuyOwnNumber({
 
       {unconfirmed !== null && chosen === null && (
         <NoticeBox tone="warn" title={`${formatPhone(unconfirmed)} is not confirmed yet`}>
-          <p className="mt-1">You pressed Buy and we got no clear answer. Nothing was charged.</p>
+          <p className="mt-1">We got no clear answer to Buy. Nothing was charged.</p>
           <p className="mt-1">Finish it here. You get one number and pay once.</p>
           <button
             type="button"
