@@ -68,6 +68,7 @@ describe("Messages to your callers", () => {
   it.each([
     ["waiting", "English callers get nothing yet. Meta is checking the English message.", null],
     ["refused", "English callers get nothing. Meta did not approve the English message.", "Fix it in Meta"],
+    ["paused", "English callers get nothing for a few hours. Meta paused the English message.", null],
     ["removed", "English callers get nothing. The English message was removed at Meta.", "Send it again: Save our number"],
   ] as const)("says who gets nothing when only the English is missing: %s", async (english, words, button) => {
     await shown({ state: "ready", enabled: true, languages: ["hi"], english });
@@ -94,6 +95,16 @@ describe("Messages to your callers", () => {
     const missed = await toggle(/Missed your call/);
     await waitFor(() => expect(missed.disabled).toBe(false));
     expect(screen.getAllByText(/Meta is checking this message. Up to 24 hours. It starts by itself./)).toHaveLength(2);
+  });
+
+  it("says a paused message starts by itself, and gives the owner nothing to fix", async () => {
+    await shown({ state: "paused", enabled: true, sends: false });
+    expect(
+      await screen.findAllByText("Meta paused this message for a few hours. It starts by itself."),
+    ).toHaveLength(2);
+    expect(screen.queryByText("On, but nothing is sent until this is fixed.")).toBeNull();
+    expect(screen.queryByText("Meta did not approve this message.")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Fix it in Meta" })).toBeNull();
   });
 
   it("gives a refused message a way to fix it", async () => {

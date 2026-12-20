@@ -74,6 +74,7 @@ const MESSAGE_TROUBLE: Partial<Record<CallerMessageState, Trouble>> = {
     button: "",
   },
   unsent: { tone: "warn", words: "This message did not reach Meta.", action: "again", button: "Send it again" },
+  paused: { tone: "warn", words: "Meta paused this message for a few hours. It starts by itself.", action: null, button: "" },
   refused: { tone: "stop", words: "Meta did not approve this message.", action: "meta", button: "Fix it in Meta" },
   removed: { tone: "warn", words: "This message was removed at Meta.", action: "again", button: "Send it again" },
 };
@@ -81,6 +82,7 @@ const MESSAGE_TROUBLE: Partial<Record<CallerMessageState, Trouble>> = {
 const ENGLISH_WORDS: Partial<Record<CallerMessageState, string>> = {
   waiting: "English callers get nothing yet. Meta is checking the English message.",
   unsent: "English callers get nothing. The English message did not reach Meta.",
+  paused: "English callers get nothing for a few hours. Meta paused the English message.",
   refused: "English callers get nothing. Meta did not approve the English message.",
   removed: "English callers get nothing. The English message was removed at Meta.",
 };
@@ -286,7 +288,7 @@ function MessageSwitch({
             </button>
           </div>
         )}
-        {stuck && message.state !== "waiting" && (
+        {stuck && message.state !== "waiting" && message.state !== "paused" && (
           <p className="text-meta font-medium text-ink">On, but nothing is sent until this is fixed.</p>
         )}
         {message.sends && (
