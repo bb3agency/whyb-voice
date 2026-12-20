@@ -788,6 +788,16 @@ components_for_paths() {
       # vertical templates).
       scripts/seed.py|scripts/__init__.py)
         hit[api]=1; hit[workers]=1; hit[workers-bulk]=1 ;;
+      # Never run in a container that is up: CI's guards and the deploy's own checks (run from the
+      # image each deploy builds), what the host runs from the checkout, and the tools of a dev
+      # machine or CI.
+      scripts/check_*.py|scripts/deploy_revision_check.py|scripts/host_*.py|scripts/spike/*|scripts/fixtures/*|scripts/walk_*.py|scripts/seed_dev*.py|scripts/dev.py|scripts/db_reset.py|scripts/redis_reset.py|scripts/ratchet_shards.py|scripts/load_voice_worker.py|scripts/restore_drill.py|scripts/generate_brand_assets.py|scripts/tree_walk.py|scripts/evidence_redact.py)
+        ;;
+      # Every other script is one an operator runs with `exec workers python -m scripts.<name>`
+      # (the runbooks). A new one lands here, so forgetting this table costs a worker swap and not
+      # a command that runs last week's code. The workers alone: no call and no page waits on them.
+      scripts/*.py)
+        hit[workers]=1; hit[workers-bulk]=1 ;;
       # Read at run time from the image: `core/alarm_guide` takes each alarm mail's "what it
       # means / what to do" from alarm-index.md, and the admin Pip searches the runbooks.
       # Not voice-runtime: its alarm mails take the new text at its next deploy, because a

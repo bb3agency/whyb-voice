@@ -383,6 +383,36 @@ def test_the_rest_of_the_monolith_does_not_redeploy_voice_runtime() -> None:
     assert "voice-runtime" not in _components("apps/api/crm/service.py")
 
 
+def test_a_script_an_operator_runs_in_the_workers_redeploys_them() -> None:
+    """The image holds `scripts`, and a release changing only one said "nothing to deploy": the
+    runbook's command then ran the release before."""
+    root = SCRIPT.parents[1]
+    said = "".join(
+        path.read_text("utf-8")
+        for folder in ("runbooks", "docs")
+        for path in sorted((root / folder).glob("*.md"))
+    )
+    run_there = set(re.findall(r"exec -T\s*\\?\s*workers python -m scripts\.(\w+)", said))
+    assert {"replay_repairs", "refresh_plivo_addresses", "processor_erasure"} <= run_there
+    for name in sorted(run_there | {"redrive_empty_calls", "a_script_of_tomorrow"}):
+        assert _components(f"scripts/{name}.py") == ["workers", "workers-bulk"], name
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "scripts/check_docs_drift.py",
+        "scripts/host_alert.py",
+        "scripts/seed_dev.py",
+        "scripts/spike/kb_pgvector_latency.py",
+        "scripts/backup/basebackup.sh",
+        "scripts/vps-deploy.sh",
+    ],
+)
+def test_a_script_no_container_runs_swaps_nothing(path: str) -> None:
+    assert _components(path) == []
+
+
 def test_a_worker_module_the_api_imports_redeploys_the_api() -> None:
     assert "api" in _components("apps/workers/redaction.py")
     assert "api" in _components("scripts/seed.py")

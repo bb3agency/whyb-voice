@@ -68,6 +68,7 @@ from apps.api.db.session import admin_session, tenant_session
 from apps.api.integrations import service as integrations
 from apps.api.tenancy.business_profile import BUSINESS_LANGUAGE_SQL
 from apps.workers import call_language, reading_truth, step_truth
+from apps.workers.background_turn import ask_again, background_turn
 from apps.workers.chat import TokenUsage, sum_usage
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.redaction import redact
@@ -588,7 +589,28 @@ async def _give_up(tenant_id: UUID, call_id: UUID) -> None:
 async def translate_call_job(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """THE JOB, for both payers. `payload` is `{tenant_id, call_id, payer}`: from the outbox
     for "Try again" (`crm/translation.request_translation`), from `backfill_call_translations`
-    otherwise."""
+    otherwise. Nobody waits for the backfill's, so those take turns (`background_turn`); a retry
+    does not, because its call is already claimed and a job queued afresh would find it so."""
+    attempt = job_try(ctx)
+    if payload.get("payer") != "platform" or attempt > 1:
+        return await _translate(attempt, payload)
+    async with background_turn() as ours:
+        if ours:
+            return await _translate(attempt, payload)
+    again = ask_again(payload)
+    if again is None:
+        return "skipped"
+    later, due = again
+    await enqueue(
+        JOB_NAME,
+        later,
+        job_id=job_id_for(JOB_NAME, "turn", str(payload["call_id"]), str(int(due.timestamp()))),
+        _defer_until=due,
+    )
+    return "waiting_for_a_turn"
+
+
+async def _translate(attempt: int, payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     call_id = UUID(str(payload["call_id"]))
     payer = str(payload.get("payer") or "client")
@@ -597,7 +619,6 @@ async def translate_call_job(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         log.warning("call_translation_unknown_payer", extra={"call_id": str(call_id)})
         return "refused"
 
-    attempt = job_try(ctx)
     if payer == "platform" and attempt == 1:
         claimed = await get_redis().set(
             _ATTEMPTED_KEY.format(call_id=call_id), "1", nx=True, ex=_ATTEMPTED_TTL_S

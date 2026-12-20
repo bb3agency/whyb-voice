@@ -9,7 +9,8 @@ engine in use showed any mistake, and queues one `heal_agent_speech` per agent t
 keyed per agent and IST hour, so two workers on one tick queue it once and a failed one lands in
 the outbox's dead letters (replayed by the `outbox_replay` playbook).
 
-`heal_agent_speech` does one agent's work, alone (`_alone`):
+`heal_agent_speech` does one agent's work, alone (`_alone`) and one agent at a time across every
+client (`background_turn`), so repairs never take more than one of the main worker's slots:
 
 RETIRE   A block from before D-1156, written against several mistakes at once and judged on an
          engine that is gone, comes out, and every mistake in it is looked at afresh. A rule made
@@ -61,7 +62,7 @@ from apps.api.agents.speech_heal import IN_FORCE, PLAYBOOK, Heal, PlatformRule, 
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis, release_lease
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
@@ -71,6 +72,7 @@ from apps.api.healer.playbooks import in_shadow, may_run
 from apps.api.insights import service as gap_service
 from apps.api.reliability.service import enqueue_outbox_once
 from apps.workers import repair_replay
+from apps.workers.background_turn import ask_again, background_turn
 from apps.workers.repair_replay import Bench, CannotReplayError, Purse
 
 log = get_logger(__name__)
@@ -714,6 +716,20 @@ async def _alone(agent_id: UUID) -> AsyncIterator[bool]:
             await release_lease(redis, key, token)
 
 
+async def _wait_for_a_turn(agent_id: UUID, payload: dict[str, Any]) -> str:
+    again = ask_again(payload)
+    if again is None:
+        return "skipped:next_hour"
+    later, due = again
+    await enqueue(
+        AGENT_JOB,
+        later,
+        job_id=job_id_for(AGENT_JOB, "turn", str(agent_id), str(int(due.timestamp()))),
+        _defer_until=due,
+    )
+    return "waiting_for_a_turn"
+
+
 async def heal_agent_speech(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """THE OUTBOX JOB for one agent. A database error retries, climbing; the last try raises
     and the outbox keeps the message as a dead letter for `outbox_replay`."""
@@ -722,10 +738,13 @@ async def heal_agent_speech(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     if not may_run(PLAYBOOK) or not runs_our_call_rules(get_settings().engine):
         return "skipped:healer_paused"
     try:
-        async with _alone(agent_id) as alone:
-            if not alone:
-                return "skipped:already_running"
-            outcome = await heal_agent(tenant_id, agent_id)
+        async with background_turn() as ours:
+            if not ours:
+                return await _wait_for_a_turn(agent_id, payload)
+            async with _alone(agent_id) as alone:
+                if not alone:
+                    return "skipped:already_running"
+                outcome = await heal_agent(tenant_id, agent_id)
     except (DBAPIError, OSError) as exc:
         log.warning(
             "speech_heal_agent_retry",

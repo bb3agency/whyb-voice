@@ -45,8 +45,15 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
       GitHub: a push to `production` that changes the loop deploys it by itself.
 - [ ] **9a. Test the call service** (after the next release): Ops > Pipecat Cloud, the button of that name. It must say
       "Ready for a call". It starts a resting loop, so ring within four minutes of it to hear the normal speed.
-- [ ] **10. On the server**, so a deploy never starts a second loop there, and git uses the new address:
-      `cd /var/www/whyb && sudo -u whyb mv .env.voice .env.voice.off && sudo -u whyb git remote set-url origin https://github.com/bb3agency/whyb-voice.git`
+- [ ] **10. On the server**, so no second loop runs there, and git uses the new address. The first line stops
+      one a deploy may have started (it finishes its calls first) and says nothing when there is none:
+      `cd /var/www/whyb && L=$(sudo -u whyb docker ps -q --filter label=com.docker.compose.project=whyb-voice) && { [ -z "$L" ] || sudo -u whyb docker kill -s TERM $L; }`
+      `cd /var/www/whyb && sudo -u whyb mv .env.voice .env.voice.off`
+      `cd /var/www/whyb && sudo -u whyb git remote set-url origin "$(sudo -u whyb git remote get-url origin | sed 's#calevate-site#whyb-voice#')" && sudo -u whyb git fetch origin && sudo -u whyb git remote get-url origin`
+      Only the name changes: the server reads the code with its own deploy key (`git@github.com:`), and an
+      `https://` address there would stop every deploy on the day the repository is made private.
+      Its web address goes last, if it was ever installed:
+      `sudo rm -f /etc/nginx/conf.d/whyb-voice.conf && sudo nginx -t && sudo systemctl reload nginx`
 - [ ] **11. Plivo account.** KYC is approved. Read which kind (Phone Numbers > KYC) and the calls at once (Organization
       settings > Account limits): business KYC allows 50, individual only 5. Below 10, set **Simultaneous calls on our call
       loop** to it; Plivo's API does not say. Left: upgrade to Professional; add credit and balance alerts; buy one
