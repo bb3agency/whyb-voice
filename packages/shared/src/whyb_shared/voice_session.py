@@ -325,6 +325,9 @@ class CallManners(BaseModel):
     voicemail_hold_opening: bool = True
     #: The quiet after the other side's words before they are judged a person or a machine.
     voicemail_quiet_ms: int = Field(default=1000, ge=300, le=5000)
+    #: After a recording that says nobody is there, how long a person may still come on before the
+    #: opening is said to whoever it is, or the line is closed as a mailbox's.
+    announcement_wait_ms: int = Field(default=6000, ge=1000, le=20_000)
     #: A mailbox gets a message: the opening, then a sentence of the model's on why we called. Off,
     #: the line is closed as soon as a mailbox is heard.
     voicemail_message: bool = False

@@ -140,10 +140,11 @@ from whyb_shared.engine import (
     said_notices,
     spoken_ai_notice,
     truthful_answer_directive,
+    with_why,
 )
 from whyb_shared.engine_scope import UNNAMED_HANDLES, engine_of_handle, is_retired_handle
 from whyb_shared.events import NotPlacedReason
-from whyb_shared.spoken_style import thinking_lines, trial_call_opening
+from whyb_shared.spoken_style import CallWhy, thinking_lines, trial_call_opening, why_line_in
 
 from apps.api.agents import (
     assignment,
@@ -190,7 +191,7 @@ from apps.api.agents.models import (
     number_on_hold_sql,
     series_for_e164,
 )
-from apps.api.agents.opening_notices import queue_opening_notices
+from apps.api.agents.opening_notices import queue_line_placed_opening, queue_opening_notices
 from apps.api.agents.own_model import (
     own_model_for,
     own_model_on,
@@ -4489,6 +4490,7 @@ async def publish_line(
             session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=ref
         )
         await owe_left_refresh(session, tenant_id=tenant_id, agent_id=agent_id, line_id=line_id)
+        await queue_line_placed_opening(session, tenant_id=tenant_id, line_id=line_id)
     log.info("inbound_line_published", extra={"agent_id": str(agent_id), "line_id": str(line_id)})
     return ref
 
@@ -5981,21 +5983,27 @@ def dial_first_words(
     lead_name: str | None = None,
     through_line: bool = False,
 ) -> str | None:
-    """The first words of a call this agent places, or None for its greeting.
+    """The first words of a call this agent places, or None for its greeting, which only an
+    agent that places every call it is on has for one (D-1170).
 
     A call to a lead whose name is known opens with the name check where the language has one
     (`lead_first_words`, D-945). A "both" agent opens EVERY call it places, test calls
     included, with its outbound opening (D-920): its greeting thanks the person for calling,
     which on the founder's call of 28 Oct 2026 it said to the person it had rung. An
-    answering agent rings out with the test-call line on a test call only; an outbound
+    answering agent's test call has its own line, where the language has one; an outbound
     agent's greeting is its opening.
 
-    `through_line` is a call placed through an inbound line's engine agent (D-1019). An
-    answering agent placing it opens as a "both" agent does, because its greeting thanks the
-    person for calling; it has no placed-call opening of its own, so the language's line
-    naming the business is said, with the notices joined as on every placed call."""
-    answering_through_line = through_line and agent["direction"] == "inbound"
-    if answering_through_line:
+    `through_line` is a call placed through an inbound line's engine agent (D-1019), whose
+    script is the line's and opens the calls it ANSWERS. So it opens as a "both" agent does
+    whatever its voice does elsewhere: the line's own placed-call opening, else the language's
+    line naming the business, with the notices joined as on every placed call. An answering
+    agent rung without a line opens the same way."""
+    if test_call and agent["direction"] == "inbound":
+        line = trial_call_first_words(agent, call_is_recorded=call_is_recorded)
+        if line is not None:
+            return line
+    answers_calls = through_line or agent["direction"] == "inbound"
+    if answers_calls:
         agent = cast(AgentRow, {**agent, "direction": "both"})
     if lead_name and lead_name.strip() and not test_call:
         named = lead_first_words(agent, call_is_recorded=call_is_recorded)
@@ -6004,7 +6012,7 @@ def dial_first_words(
     if agent["direction"] == "both":
         posture = posture_of(agent)
         body = str(agent.get("prompt") or "")
-        if not outbound_opening_of(body) and not answering_through_line:
+        if not outbound_opening_of(body) and not answers_calls:
             # The last resort (D-963): the language's line naming only the business. A "both"
             # agent is built with its own placed-call opening, so this is a gap to close.
             log.warning("placed_call_opening_ready_made", extra={"agent_id": str(agent.get("id"))})
@@ -6016,8 +6024,6 @@ def dial_first_words(
             business=str(agent.get("business_name") or ""),
             agent_name=str(agent["name"]),
         )
-    if test_call:
-        return trial_call_first_words(agent, call_is_recorded=call_is_recorded)
     return None
 
 
@@ -6242,8 +6248,13 @@ async def dispatch_call(
     campaign: CampaignDial | None = None,
     line: LineDial | None = None,
     copy_test: CopyTestDial | None = None,
+    why: CallWhy | None = None,
 ) -> str:
     """Place ONE outbound call. The caller has already passed the compliance gate.
+
+    `why` is what this call's own facts say it is for (`crm/why_call`). The language's sentence
+    for it is said before the opening's question, and a call that has one is not opened with the
+    name check, which would ask who they are before saying why we ring. Never on a test call.
 
     `copy_test` rings through the agent's test copy (D-1020), from the client's first number:
     a paying account's test call of an agent from its own number. With `owner_test` only.
@@ -6478,6 +6489,12 @@ async def dispatch_call(
         else None
     )
 
+    why_said = (
+        ""
+        if trial is not None or owner_test is not None
+        else why_line_in(str(speaker["language_primary"]), why)
+    )
+
     engine_capped = engine_concurrency_cap() is not None
     if engine_capped and (held := await dial_backoff_refusal(tenant_id)) is not None:
         raise held
@@ -6626,26 +6643,34 @@ async def dispatch_call(
                     if owner_test is not None
                     else None
                 ),
-                opening=(
-                    # A line answers calls, so its test call opens as an answering agent's.
-                    trial_call_first_words(
-                        cast(AgentRow, {**agent, "direction": "inbound"}),
-                        call_is_recorded=engine.capabilities.records_audio,
+                opening=with_why(
+                    (
+                        # A line answers calls, so its test call opens as an answering agent's.
+                        dial_first_words(
+                            cast(AgentRow, {**agent, "direction": "inbound"}),
+                            test_call=True,
+                            call_is_recorded=engine.capabilities.records_audio,
+                        )
+                        if line_test is not None
+                        else campaign_first_words(
+                            speaker,
+                            opening_line,
+                            call_is_recorded=engine.capabilities.records_audio,
+                        )
+                        if opening_line and opening_line.strip()
+                        else dial_first_words(
+                            speaker,
+                            test_call=trial is not None or owner_test is not None,
+                            call_is_recorded=engine.capabilities.records_audio,
+                            lead_name=None if why_said else person,
+                            through_line=line is not None,
+                        )
+                        or held_first_words
                     )
-                    if line_test is not None
-                    else campaign_first_words(
-                        speaker, opening_line, call_is_recorded=engine.capabilities.records_audio
-                    )
-                    if opening_line and opening_line.strip()
-                    else dial_first_words(
-                        speaker,
-                        test_call=trial is not None or owner_test is not None,
-                        call_is_recorded=engine.capabilities.records_audio,
-                        lead_name=person,
-                        through_line=line is not None,
-                    )
-                    or held_first_words
-                ),
+                    or "",
+                    why_said,
+                )
+                or None,
             ),
         )
     except Exception as exc:

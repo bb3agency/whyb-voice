@@ -231,7 +231,9 @@ async def weave_holder_opening_notices(ctx: dict[str, Any], payload: dict[str, A
             return "gone"
         if state.stamp != stamp:
             return "stale"
-        if not state.todo:
+        # `agents/opening_notices.queue_line_placed_opening` asks for the missing opening alone.
+        todo = [line for line in state.todo if not line.line or not payload.get("only_missing")]
+        if not todo:
             return "already_said"
         # A campaign written in its own main language is woven in that language, as its
         # script was written (`workers/campaign_script`).
@@ -242,30 +244,40 @@ async def weave_holder_opening_notices(ctx: dict[str, Any], payload: dict[str, A
             # A line answers its calls whatever its agent does, so its opening is never asked
             # for what a placed call's says. Only its notices are written here, so the other
             # rules of an answered call's script stay off (`placed_calls`).
+            placed_brief = replace(brief.on_calls(placed=True), placed_calls=None)
             brief = replace(brief.on_calls(placed=False), placed_calls=None)
+        else:
+            placed_brief = brief
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
     names = (brief.business_name, brief.agent_name)
     spends: list[JsonAnswer[WrittenOpening] | ProblemError] = []
     written: list[tuple[OpeningToWeave, WrittenOpening]] = []
-    for line in state.todo:
-        problems = opening_problems(
-            line.line,
-            brief.language,
-            names=names,
-            introduced=brief.introduced,
-            where=line.field,
-            woven=brief.woven,
-            said=line.said,
+    for line in todo:
+        # The opening a line has none of for the calls it places, written rather than repaired.
+        unwritten = not line.line
+        problems = (
+            []
+            if unwritten
+            else opening_problems(
+                line.line,
+                brief.language,
+                names=names,
+                introduced=brief.introduced,
+                where=line.field,
+                woven=brief.woven,
+                said=line.said,
+            )
         )
         try:
             answer = await write_opening(
-                brief,
+                placed_brief if unwritten else brief,
                 line=line.line,
                 problems=problems,
                 tenant_leg=tenant_leg,
                 quota_exhausted=quota.at_ceiling or quota.platform_paused,
                 placed=line.placed,
+                line_calls=unwritten,
             )
         except ProblemError as refused:
             log.info(

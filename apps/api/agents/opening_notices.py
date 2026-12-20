@@ -229,10 +229,16 @@ def holder_openings(
     """The openings of a holder's script that do not say exactly the notices switched on.
 
     A line answers calls, and may place call-backs with its placed-call opening (D-1019 D2),
-    so both its openings are read as a "both" agent's are. A campaign only places calls, so
+    so both its openings are read as a "both" agent's are, and a missing placed-call one is
+    asked for. A campaign only places calls, so
     its one opening is written as a placed call's (`placed`), kept in `opening_line`."""
     if kind == "line":
-        return openings_to_weave(script, direction="both", woven=woven)
+        todo = openings_to_weave(script, direction="both", woven=woven)
+        if script.opening_line.strip() and not script.outbound_opening_line.strip():
+            # A line that can answer but not ring out: its call backs opened with the greeting of
+            # the calls it answers (D-1170). Written once, saved like any opening.
+            todo = (*todo, OpeningToWeave(field="outbound_opening_line", placed=True, line=""))
+        return todo
     return tuple(
         replace(line, placed=True)
         for line in openings_to_weave(script, direction="inbound", woven=woven)
@@ -295,6 +301,30 @@ async def queue_holder_opening_notices(
     return queued is not None
 
 
+async def queue_line_placed_opening(
+    session: AsyncSession, *, tenant_id: UUID, line_id: UUID
+) -> bool:
+    """Queue the writing of a line's opening for the calls it places, where it has none
+    (D-1170); True when queued. Asked whenever a line goes live, once per saved script. Only that
+    opening is written: what its greeting says of the notices is not this job's to change."""
+    state = await holder_weave_state(session, "line", line_id)
+    if state is None or not any(not opening.line for opening in state.todo):
+        return False
+    queued = await enqueue_outbox_once(
+        session,
+        job=HOLDER_WEAVE_JOB,
+        payload={
+            "tenant_id": str(tenant_id),
+            "kind": "line",
+            "holder_id": str(line_id),
+            "stamp": state.stamp,
+            "only_missing": True,
+        },
+        dedupe_key=f"placed-opening:line:{line_id}:{state.stamp}",
+    )
+    return queued is not None
+
+
 async def queue_account_holder_notices(session: AsyncSession, *, tenant_id: UUID) -> int:
     """Queue the rewrite for every Inbound line and campaign of the account with a script of
     its own (D-1021): the account's switch moved, so an opening woven under the old state
@@ -324,6 +354,7 @@ __all__ = [
     "openings_to_weave",
     "queue_account_holder_notices",
     "queue_holder_opening_notices",
+    "queue_line_placed_opening",
     "queue_opening_notices",
     "weave_state",
 ]

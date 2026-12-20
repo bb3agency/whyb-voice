@@ -980,6 +980,7 @@ async def ingest_lead(
             phone_e164=phone,
             lead_name=name,
             context_note=f"Enquiry via {config.source}",
+            why="new_lead",
             campaign=through.campaign,
             number_id=through.number_id,
             line=through.line,

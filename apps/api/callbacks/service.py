@@ -57,6 +57,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, clock_words
+from whyb_shared.spoken_style import CallWhy
 
 from apps.api.agents.models import CALL_CAP_MAX_S
 from apps.api.callbacks import on_call
@@ -279,6 +280,66 @@ def context_note(requested_at: datetime, note: str | None, *, source: str | None
         return f"{opening} What it is about: {note}" if note else opening
     opening = f"This is the call-back they asked for on {when}."
     return f"{opening} They said: {note}" if note else opening
+
+
+@dataclass(frozen=True, slots=True)
+class WhyWeRing:
+    """Why one call-back is dialled: the sentence the person hears, if its facts give one, and
+    what the agent is told."""
+
+    why: CallWhy | None
+    note: str
+
+
+#: What the agent is told of a call that no caller asked for, by why it is placed.
+_OUR_OWN_CALL: Final[dict[CallWhy | None, str]] = {
+    "missed": "They rang us and we did not take their call. This is our call back.",
+    "cut_short": "Our fault cut the last call with them short.",
+    "follow_up": "This follows up our last call with them.",
+    "new_lead": "They sent an enquiry.",
+    None: "The business set this call up.",
+}
+
+
+async def why_we_ring(session: AsyncSession, callback: DueCallback) -> WhyWeRing:
+    """What booked this call-back, and so what it may say (D-1170). Only a caller's own request
+    reads as one: until then a missed caller, a Follow-up and a new lead's next try were all
+    told to the agent as "the call-back they asked for"."""
+    # Imported here: all three reach this package.
+    from apps.api.crm.why_call import followed_call
+    from apps.api.follow_ups import runner
+    from apps.api.ingest.lead_policy import new_lead_attempt
+
+    source = callback.source_execution_id
+    if source is not None and source.startswith(CLIENT_SCHEDULE_PREFIX):
+        return WhyWeRing(None, context_note(callback.requested_at, callback.note, source=source))
+    if new_lead_attempt(source) is not None:
+        return WhyWeRing("new_lead", _OUR_OWN_CALL["new_lead"])
+    step = runner.parse_callback_key(source)
+    if step is not None:
+        started = await runner.what_started(session, step.run_id)
+        call = await followed_call(session, started.call_id)
+        why: CallWhy | None = "new_lead" if started.by_new_lead else call.why if call else None
+        return WhyWeRing(
+            why, " ".join(filter(None, (_OUR_OWN_CALL[why], call.told if call else "")))
+        )
+    call = await followed_call(session, callback.source_call_id)
+    told = call.told if call is not None else ""
+    if await _promised_by_us(session, callback.id):
+        # Nobody could take them when they asked for a person, and we said we would ring.
+        return WhyWeRing("follow_up", " ".join(filter(None, (callback.note, told))))
+    asked = context_note(callback.requested_at, callback.note, source=source)
+    asked = asked if asked[-1] in ".!?" else f"{asked}."
+    return WhyWeRing("asked", " ".join(filter(None, (asked, told))))
+
+
+async def _promised_by_us(session: AsyncSession, callback_id: UUID) -> bool:
+    return bool(
+        await session.scalar(
+            text("SELECT EXISTS (SELECT 1 FROM handoff_attempts WHERE callback_id = :id)"),
+            {"id": callback_id},
+        )
+    )
 
 
 _UPSERT = text(
@@ -1232,6 +1293,7 @@ __all__ = [
     "CallbackNoLongerClaimedError",
     "DueCallback",
     "PromisedTo",
+    "WhyWeRing",
     "book",
     "booked_by",
     "call_off_for_stopped_campaigns",
@@ -1256,4 +1318,5 @@ __all__ = [
     "settle",
     "settle_dialled",
     "time_from",
+    "why_we_ring",
 ]

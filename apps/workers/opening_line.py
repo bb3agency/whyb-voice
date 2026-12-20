@@ -297,6 +297,19 @@ PLACED_TASK: Final = (
 )
 
 
+#: Said after `PLACED_TASK` for an Inbound line's placed-call opening (D-1170). It opens every call
+#: that line places, each for its own reason, so the reason is the call's and not the script's
+#: (`spoken_style.CallWhy`, said before this line's question).
+LINE_PLACED_TASK: Final = (
+    "This line opens every call back its phone line places: to somebody who asked for one, to "
+    "somebody whose call was missed, to follow up an earlier call. Why is different each time and "
+    "is said beside it, so do not say why: start with {{lead_name}}, which is left out when the "
+    "name is not known, say who is calling and from which business, "
+    "with a few words on what it is only when its name does not say, then ask whether now is a "
+    "good time to talk. "
+)
+
+
 def opening_request(
     brief: ScriptBrief,
     *,
@@ -304,12 +317,14 @@ def opening_request(
     problems: Sequence[str] = (),
     placed: bool = False,
     placed_rules: bool = False,
+    line_calls: bool = False,
 ) -> str:
     """What the writer reads: the brief, the rules, and the line to repair with its problems
     when there is one. `placed` asks for the opening of the calls a "both" agent places;
-    `placed_rules` states the placed-call opening's who and why among the rules."""
+    `placed_rules` states the placed-call opening's who and why among the rules;
+    `line_calls`: it opens the calls an Inbound line places, whose why is each call's own."""
     names = (brief.business_name, brief.agent_name)
-    task = (PLACED_TASK if placed else "") + (
+    task = (LINE_PLACED_TASK if line_calls else PLACED_TASK if placed else "") + (
         f"This opening_line was written for the agent and cannot be used: “{line.strip()}”. "
         f"Its problems: {'; '.join(problems)}. Write the opening_line again with every "
         "problem fixed, keeping what it says about this business."
@@ -355,6 +370,7 @@ async def write_opening(
     quota_exhausted: bool = False,
     placed: bool = False,
     placed_rules: bool = False,
+    line_calls: bool = False,
 ) -> JsonAnswer[WrittenOpening]:
     """An opening line for the agent `brief` describes that keeps every rule, or the ladder's
     refusal (a `ProblemError`, a `SpentRefusalError` when a leg answered and must be
@@ -362,7 +378,8 @@ async def write_opening(
     `placed`: the opening of the calls a "both" agent places, held to the same rules.
     `placed_rules`: the line opens a call the agent places and is held to its who and why
     (`call_rules.placed_opening_problems`); off for a caller that only re-weaves notices
-    into a line it keeps (`opening_notices`), whose checks stay its own."""
+    into a line it keeps (`opening_notices`), whose checks stay its own.
+    `line_calls`: `LINE_PLACED_TASK`."""
     names = (brief.business_name, brief.agent_name)
     lint = brief.lint_context()
 
@@ -391,7 +408,12 @@ async def write_opening(
 
     return await ask_json(
         opening_request(
-            brief, line=line, problems=problems, placed=placed, placed_rules=placed_rules
+            brief,
+            line=line,
+            problems=problems,
+            placed=placed,
+            placed_rules=placed_rules,
+            line_calls=line_calls,
         ),
         OPENING_WRITER_INSTRUCTION,
         parse=parse,
@@ -405,6 +427,7 @@ async def write_opening(
 
 
 __all__ = [
+    "LINE_PLACED_TASK",
     "OPENING_MAX_CHARS",
     "OPENING_PATH",
     "OPENING_WRITER_BUDGET_S",

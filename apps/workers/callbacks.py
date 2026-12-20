@@ -326,6 +326,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 )
                 continue
 
+            reason = await callbacks.why_we_ring(session, callback)
             link = callbacks.link_callback_to_call(
                 callback.id, phone_e164=callback.phone_e164, campaign_id=origin.campaign_id
             )
@@ -343,9 +344,8 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     lead_id=callback.lead_id,
                     phone_e164=callback.phone_e164,
                     lead_name=origin.name,
-                    context_note=callbacks.context_note(
-                        callback.requested_at, callback.note, source=callback.source_execution_id
-                    ),
+                    context_note=reason.note,
+                    why=reason.why,
                     on_reserved=(
                         follow_up_runner.link_run_to_call(
                             step_call.run_id, step_call.attempt, then=link

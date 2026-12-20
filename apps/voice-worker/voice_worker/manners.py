@@ -106,6 +106,18 @@ class _Queue(Protocol):
     async def queue_frame(self, frame: Frame) -> None: ...
 
 
+class _Mailbox(Protocol):
+    """Who answered, while that is being found out (`machine.MachineCheck`)."""
+
+    async def nothing_said(self) -> None: ...
+
+    async def recording_heard(self) -> None: ...
+
+    def somebody_spoke(self) -> None: ...
+
+    async def nobody_came(self, recording: str) -> None: ...
+
+
 class _Model(_Queue, Protocol):
     #: When it was last asked to speak, on the clock of `Conductor`.
     asked_at: float
@@ -184,7 +196,10 @@ class Conductor:
         self._why: dict[ProviderPart, str] = {}
         #: Whether a mailbox check is under way on this call, and what it found.
         self._machine: Literal["", "checking", "person", "machine"] = ""
-        self._nothing_said: Callable[[], Awaitable[None]] | None = None
+        self._mailbox: _Mailbox | None = None
+        #: The phone company's recording that nobody has followed yet, and when it was heard.
+        self._recording = ""
+        self._recorded_at = 0.0
         self._machine_nudge_every = self._machine_quiet = 0.0
         self._machine_nudged_at = float("-inf")
 
@@ -531,15 +546,39 @@ class Conductor:
 
     # -- a person or a mailbox --------------------------------------------------
 
-    def check_for_machine(
-        self, nothing_said: Callable[[], Awaitable[None]], *, every_s: float, quiet_s: float = 0.0
-    ) -> None:
+    def check_for_machine(self, mailbox: _Mailbox, *, every_s: float, quiet_s: float = 0.0) -> None:
         """The other side is being checked for a mailbox, and everything the agent says is held
         until it is known (`machine.MachineCheck`). While nobody talks the check is told so,
         at most once every `every_s`, so a person who picked up and waits in silence gets a
         verdict too, after `quiet_s` more of it."""
-        self._machine, self._nothing_said = "checking", nothing_said
+        self._machine, self._mailbox = "checking", mailbox
         self._machine_nudge_every, self._machine_quiet = every_s, quiet_s
+
+    async def recording_heard(self, text: str) -> None:
+        """A phone company's recording, and nobody yet (`announced.Announcements`). The opening
+        waits for a person, for `announcement_wait_ms` after it."""
+        if self._machine in ("person", "machine"):
+            return
+        self._recording, self._recorded_at = text, self._now()
+        if self._mailbox is not None:
+            await self._mailbox.recording_heard()
+
+    async def words_heard(self) -> None:
+        """Words that are no recording: somebody is there, or a mailbox's own greeting."""
+        self._recording = ""
+        if self._mailbox is not None:
+            self._mailbox.somebody_spoke()
+
+    async def _tick_recording(self, now: float) -> None:
+        last = max(self._recorded_at, self._last_sound)
+        if self._caller_talks(now) or now - last < self._manners.announcement_wait_ms / 1000:
+            return
+        recording, self._recording = self._recording, ""
+        if self._machine == "checking" and self._mailbox is not None:
+            self._machine_nudged_at = now
+            await self._mailbox.nobody_came(recording)
+        else:
+            await self._open()
 
     @property
     def answered_by(self) -> Literal["person", "machine", ""]:
@@ -575,11 +614,11 @@ class Conductor:
         await self.ask_model(owed=False)
 
     async def _tick_machine(self, now: float) -> None:
-        if self._nothing_said is None or self._caller_talks(now):
+        if self._mailbox is None or self._caller_talks(now):
             return
         if now - self._machine_nudged_at >= self._machine_nudge_every:
             self._machine_nudged_at = now
-            await self._nothing_said()
+            await self._mailbox.nothing_said()
 
     # -- what the tools ask for --------------------------------------------------
 
@@ -924,6 +963,9 @@ class Conductor:
             # Not while our API is asked: it may still say that nobody can take them.
             if self._asked_over.is_set() and now - self._handing_over >= HAND_OVER_S:
                 await self.finish("handed_over")
+            return
+        if self._recording and not self._opening_heard:
+            await self._tick_recording(now)
             return
         if not self._opened:
             await self._tick_opening(now)

@@ -47,6 +47,7 @@ from whyb_shared.voice_session import (
 )
 
 from voice_worker.ambience import Ambience
+from voice_worker.announced import Announcements
 from voice_worker.api_client import REPORT_BUDGET_S, ApiClient, ApiUnavailableError
 from voice_worker.carrier import (
     CarrierStream,
@@ -291,6 +292,17 @@ class Call:
         )
         machine = self._machine_check(model)
         self._checked_for_a_machine = machine is not None
+        # Only where the line is first answered, as the check is.
+        recordings = (
+            Announcements(
+                ledger,
+                unheard=lambda: conductor.opening_unheard,
+                on_recording=conductor.recording_heard,
+                on_words=conductor.words_heard,
+            )
+            if session.direction == "outbound" and session.part == 0 and session.came_back is None
+            else None
+        )
 
         ear = Ear(
             ledger=ledger,
@@ -367,6 +379,7 @@ class Call:
                     transport.input(),
                     hearing,
                     keypad,
+                    *((recordings,) if recordings is not None else ()),
                     *(machine.listening if machine is not None else ()),
                     ear,
                     turns.user(),
@@ -434,9 +447,7 @@ class Call:
             on_machine=conductor.machine_answered,
             on_greeting_over=conductor.greeting_over,
         )
-        conductor.check_for_machine(
-            machine.nothing_said, every_s=machine.nudge_every_s, quiet_s=machine.quiet_s
-        )
+        conductor.check_for_machine(machine, every_s=machine.nudge_every_s, quiet_s=machine.quiet_s)
         return machine
 
     def _listen(

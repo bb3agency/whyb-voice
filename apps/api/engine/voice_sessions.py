@@ -266,6 +266,7 @@ def _manners(
         leave_on_voicemail=placed and first_part and cfg.detect_machines,
         voicemail_hold_opening=settings.own_loop_voicemail_hold_opening,
         voicemail_quiet_ms=settings.own_loop_voicemail_quiet_ms,
+        announcement_wait_ms=settings.own_loop_announcement_wait_ms,
         voicemail_message=settings.own_loop_voicemail_message,
         voicemail_message_wait_ms=settings.own_loop_voicemail_message_wait_ms,
         goodbye_wait_ms=settings.own_loop_goodbye_wait_ms,

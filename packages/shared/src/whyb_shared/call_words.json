@@ -2,6 +2,7 @@
   "about": "FOUNDER-OWNED. The words the call checks listen for in Indian languages, moved out of code on 5 Nov 2026 unchanged (founder rule: no Telugu or Hindi written in code). Read by whyb_shared/call_words.py. Keys are <module>.<name in that module>: turn_checks = the checks behind 'Mistakes on real calls' (apps/api/agents/turn_checks.py); detection = the 'Questions to answer' detector (apps/api/insights/detection.py); call_language = the test for a summary written in romanised Telugu or Hindi (apps/workers/call_language.py); offline_extractor = the no-network extractor (apps/workers/extraction.py); optout = the do-not-call detector (apps/api/compliance/optout.py), whose two entries are tables by language and have their use written under notes; opening_notices = the AI and recording words (whyb_shared/opening_notices.py); script_lint = the script checks (apps/api/agents/script_lint.py); teach_questions = the opening-hours and address detectors (apps/api/teach/questions.py); test_conversations = the price and put-through detectors of practice runs (apps/api/agents/test_conversations.py); call_purpose = the promotional-wording check that can block a campaign launch (apps/api/compliance/call_purpose.py), whose rules entry is a table keyed '<language> <category> <severity>' with its use written under notes; spoken_guard = the greeting at the start of a line (whyb_shared/spoken_guard.py); query_terms = the question words knowledge search widens into English words (apps/api/retrieval/query_terms.py); step_writer = the particles the script writer says once where a line doubles them, and the small words that rank the facts sent with a step (apps/workers/step_writer.py). ENGLISH WORDS LIVE HERE TOO (founder, 30 Nov 2026: 'please dont hardcode anything at all'): the checks added in 0.9.0 and 0.9.1 read their English vocabularies from this file, keyed the same way: draft_checks = the checks on lead-detail and outcome drafts (apps/api/agents/draft_checks.py); owner_words = the parts an owner's request names (apps/api/agents/owner_words.py); owner_plan_shapes = the one-device step names (apps/api/agents/owner_plan_shapes.py); script_shape = the writer's device, coverage and unfinished-step checks (apps/api/agents/script_shape.py); script_lint._LEFT_TO_TEAM and _ANSWER_FILLER = the unsupported-answer check; business_outcomes_draft = outcomes the system records itself (apps/workers/business_outcomes_draft.py); insight_check = numbers in words in a weekly summary (apps/workers/insight_check.py); reading_truth = booking, call-back and hand-over claims in a call's summary (apps/workers/reading_truth.py); redaction = a repeated digit read aloud (apps/workers/redaction.py); script_writer = the outline's close (apps/workers/script_writer.py); query_terms.CONCEPTS = the English each question-word thing widens into; routing = which of a caller's questions are answered from the business's own facts and which are searched for (apps/api/retrieval/routing.py); owner_plan and owner_plan_text = the steps in an owner's request; fix_guard = what an automatic fix may never do; extraction, lead_fields and moments = lead details and key moments; step_truth = claims that a step was done; structured_text and compiled_facts = documents and facts; first_run_questions = setup; business_copy and copilot_owner_words = the companies a client never reads about (apps/api/tenancy/business_copy.py, apps/api/copilot/owner_words.py). Device, browser and app-store names are in device_paths.json. Where a check reads English and the call languages, its English is its own entry ending in '.english' and the other languages are the entry of the same name without it, so emptying one never switches off the other. The checks that hear a caller's do-not-call request, promotional wording and the AI and recording notices keep their English in code on purpose and hold only their Indian-language words here. The masking of one-time codes and payment addresses (apps/workers/redaction.py) stays in code on purpose: an edit here must never unmask a caller's details. A string value is a regular-expression fragment: alternatives separated by |, (?: ) groups, \\s for a space, \\S* for 'any ending'; English alternatives that sat in the same pattern moved with it. A list value is a list of words. Emptying a value switches that check's words off (it then finds nothing). Every value was written by engineers, not native speakers: each is needs_native_review. Words the founder is asked to supply are listed under 'missing' with what they are for.",
   "review": "needs_native_review",
   "missing": {
+    "mailbox.announcements": "The recordings Indian phone companies play, in Telugu, Hindi, Tamil, Kannada, Malayalam and Marathi: 'switched off', 'not reachable', 'busy on another call', 'does not exist', 'leave a message after the beep'. Only one has been heard on a call of ours, in English. Until they are here, the agent's model alone tells them from a person.",
     "opening_notices.AI_DENIALS": "An agent DENYING that it is an AI, in Telugu letters and in Hindi letters: 'I am not an AI', 'I am a human', 'I am a real person'. Only English is heard today, so a Telugu or Hindi practice run in which the agent uses the word AI to deny being one still passes the 'are you an AI?' test.",
     "turn_checks.question_words": "Telugu and Hindi question words with an ending joined on, as callers say them (the Telugu for 'how much for', 'to where', 'from when', 'by when'). Only whole bare question words are heard as a question today, so such a question without a '?' is missed (5 Nov 2026, L5-05). Add each form to this list.",
     "detection.dont_know": "'I don't know', 'I can't say', 'no idea' in Telugu letters and in Hindi letters. Only the romanised forms are listed, so an agent turn written in Telugu letters saying it does not know is not seen.",
@@ -1683,6 +1684,32 @@
     "business_copy.VENDOR_WORDS": "\\b(?:sarvam|cartesia|saaras|sonic|plivo|thinnest(?:ai)?|bolna|exotel|gemini|google|openai|chatgpt|gpt|azure|microsoft|anthropic|claude|elevenlabs|deepgram)\\b",
     "business_copy._PAYMENT_NAMES": "\\b(?:google\\s*pay|g\\s?pay)\\b",
     "copilot_owner_words.PROVIDERS": "\\b(?:gemini|sarvam|azure|openai|thinnest(?:ai)?|bolna|pipecat|exotel|plivo|cartesia)\\b",
+    "mailbox.announcements": {
+      "en": [
+        "forwarded to voice mail",
+        "forwarded to voicemail",
+        "forwarded to an automatic voice message system",
+        "forwarded to an automated voice messaging system",
+        "record your message",
+        "leave your message",
+        "leave a message after",
+        "after the tone",
+        "after the beep",
+        "at the tone",
+        "the person you are calling",
+        "the person you are trying to reach",
+        "the person you're trying to reach",
+        "the customer you are calling",
+        "the subscriber you are calling",
+        "the subscriber you have dialed",
+        "the number you are calling",
+        "the number you are trying to reach",
+        "the number you have dialed",
+        "the number you have dialled"
+      ],
+      "te": ["ఫార్వర్డెడ్ టు వాయిస్ మెయిల్"],
+      "hi": []
+    },
     "turn_taking.english_digits": ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
     "turn_taking.twice": {
       "en": ["double"],
@@ -2982,6 +3009,7 @@
     "business_copy.VENDOR_WORDS": "Companies a client never reads about: the voice platform, the voices, the phone carriers and the language models. A line the AI writes that names one is written again.",
     "business_copy._PAYMENT_NAMES": "Ways to pay that hold a company's name. They are not the company, so a line may say them.",
     "copilot_owner_words.PROVIDERS": "Companies Pip never names to a client. Google is not here: clients connect their own Google Calendar and Sheets.",
+    "mailbox.announcements": "What a phone company's or a mailbox's recording says when a call we placed reaches no person, by the letters the recogniser writes it in. Heard before the agent's opening, it is not taken for somebody greeting us: the opening waits, and the call ends as a mailbox if nobody speaks. The Telugu entry is the English recording as it was written on our call of 20 Dec 2026. Add whole phrases no person would say.",
     "turn_taking.english_digits": "The English digits as they are said, so the agent waits for the rest of a phone number.",
     "turn_taking.twice": "Said before a digit to say it two times ('double nine'), by language, as the recogniser writes it. The agent then waits for the rest of the phone number. NEEDS NATIVE REVIEW.",
     "turn_taking.thrice": "Said before a digit to say it three times ('triple nine'), by language, as the recogniser writes it. The agent then waits for the rest of the phone number. NEEDS NATIVE REVIEW.",

@@ -78,10 +78,23 @@ OPENING_KEYS: Final = (
     "test_call_introduced",
     "outbound_reason",
     "outbound_name_check",
+    "why_asked",
+    "why_missed",
+    "why_cut_short",
+    "why_follow_up",
+    "why_new_lead",
 )
 INTRODUCED_SUFFIX: Final = "_introduced"
 REASON_KEY: Final = "outbound_reason"
 NAME_CHECK_KEY: Final = "outbound_name_check"
+
+#: Why ONE placed call is made, where its own facts say so (D-1170): they asked us to ring back,
+#: we did not take their call, a fault of ours broke the last call off, we spoke before, they sent
+#: an enquiry. Said before the opening's question (`engine.with_why`), so one saved opening serves
+#: every call placed through it and claims nothing about the person itself. Empty until a native
+#: speaker writes it; the opening then says only who is calling, and the model says why.
+CallWhy = Literal["asked", "missed", "cut_short", "follow_up", "new_lead"]
+WHY_PREFIX: Final = "why_"
 
 #: Bounds on what an edit may hold, so a typo cannot blow the prompt budget.
 MAX_TEXT: Final = 600
@@ -1042,6 +1055,12 @@ def name_check_in(tag: str | None) -> str | None:
     return line or None
 
 
+def why_line_in(tag: str | None, why: CallWhy | None) -> str:
+    """The language's sentence for why this one call is placed, or "" while none is written."""
+    style = style_for(tag) if why is not None else None
+    return (style.openings or {}).get(f"{WHY_PREFIX}{why}", "").strip() if style is not None else ""
+
+
 def _exchanges_for(style: LanguageStyle, business_type: str | None, count: int) -> list[str]:
     # The business's own type, then the neutral set, and never another trade's: a free app's
     # script writer shown a shop's "how many kilos?" writes a shop's lines.
@@ -1136,7 +1155,9 @@ __all__ = [
     "SPOKEN_DATES_FALLBACK",
     "SPOKEN_DATE_TEMPLATES",
     "SWAPS_LEAD",
+    "WHY_PREFIX",
     "AvoidForm",
+    "CallWhy",
     "EntryKind",
     "ExampleTurn",
     "Filler",
@@ -1183,6 +1204,7 @@ __all__ = [
     "style_for",
     "thinking_lines",
     "trial_call_opening",
+    "why_line_in",
     "writer_guidance",
     "written_form",
 ]

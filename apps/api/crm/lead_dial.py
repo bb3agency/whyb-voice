@@ -421,6 +421,7 @@ async def place_call_back(
             phone_e164=plan.phone_e164,
             lead_name=plan.lead_name,
             context_note=plan.context_note,
+            why=plan.why,
             on_reserved=reserved,
             campaign=through.campaign,
             number_id=through.number_id,

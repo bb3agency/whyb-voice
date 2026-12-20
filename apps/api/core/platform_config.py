@@ -402,6 +402,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_min_speech_ms": AppliesRule(LIVE),
     "own_loop_voicemail_hold_opening": AppliesRule(LIVE),
     "own_loop_voicemail_quiet_ms": AppliesRule(LIVE),
+    "own_loop_announcement_wait_ms": AppliesRule(LIVE),
     "own_loop_voicemail_message": AppliesRule(LIVE),
     "own_loop_voicemail_message_wait_ms": AppliesRule(LIVE),
     "own_loop_keypad_wait_ms": AppliesRule(LIVE),

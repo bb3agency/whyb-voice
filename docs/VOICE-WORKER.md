@@ -218,7 +218,12 @@ before a release", says what it covers.
 - **Limit.** Half a minute (`own_loop_wrap_up_seconds`) before `max_call_seconds` the model is told
   to finish. Six seconds before it, the agent says it must stop, so the call ends inside the carrier's own limit.
 - **Recorded message.** On a call we place, the model may end it when it hears one
-  (`leave_on_voicemail`). It is told by what the voice says, not by a word list.
+  (`leave_on_voicemail`). It is told by what the voice says, not by a word list,
+  except a phone company's own recording ("forwarded to voice mail"), which is known by the list
+  `mailbox.announcements` on Ops > Call words and asks no model (`voice_worker/announced.py`, D-1170).
+  Heard before the opening, it is answered by nobody: the opening waits
+  `own_loop_announcement_wait_ms` (6,000) for a person. If none speaks, the call is a mailbox's, or the
+  opening is said when the agent checks for none.
 
 ## Mistakes it stops
 
