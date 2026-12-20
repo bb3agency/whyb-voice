@@ -41,6 +41,7 @@ export function service(over: Partial<ServiceBalance>): ServiceBalance {
 export const UNKNOWN: Partial<ServiceBalance> = {
   key: "server",
   name: "Our server",
+  needed_for_calls: false,
   kind: "date",
   state: "not_known",
   known_by: "nothing",

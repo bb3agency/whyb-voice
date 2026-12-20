@@ -63,6 +63,7 @@ from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.forwarding.testing import LookupVerdict
 from apps.api.kb import service as kb_service
 from apps.api.main import app
+from apps.api.ops import service_ask
 from apps.api.reliability import call_claims, loop_reading, untaken_callers
 from apps.api.reliability.call_claims import (
     came_back_claim,
@@ -1028,6 +1029,28 @@ async def test_a_caller_hears_a_busy_line_and_is_kept_as_missed_while_our_loop_t
     assert [str(row[0]) for row in seen] == [CALLER]
 
 
+async def test_a_caller_never_meets_an_agent_whose_account_is_empty(
+    place: Place, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-1168: the loop itself is well, and what it thinks with refuses us."""
+    from apps.api.ops import service_changes, service_hold
+
+    async def taken() -> str:
+        call = _comes_in(place, f"in-{uuid.uuid4()}")
+        return (await hooks.post(_asks("plivo/answer"), data=call)).text
+
+    await _loop_is("takes_calls")
+    assert "<Stream" in await taken()
+    monkeypatch.setattr(service_changes, "needed_now", lambda: frozenset({"gemini"}))
+    await service_hold.note_refusal("gemini", "credit")
+    assert '<Hangup reason="busy"/>' in (said := await taken()) and "<Stream" not in said
+    await _give_a_phone(place)
+    assert f"<Number>{STAFF[1:]}</Number>" in (said := await taken()) and "<Stream" not in said
+    await service_hold.note_serving("gemini")
+    await _loop_is("takes_calls")
+    assert "<Stream" in await taken()
+
+
 async def test_a_business_that_gave_a_phone_has_it_rung_and_pays_nothing(
     place: Place, hooks: httpx.AsyncClient
 ) -> None:
@@ -1827,6 +1850,11 @@ async def test_a_provider_failure_names_why_in_its_alarm(
         assert f"({named})" in failed["detail"]
     assert "rate limit" in raised[0]["detail"]
     raised.clear()
+
+    async def empty(_key: str) -> str:
+        return "credit"
+
+    monkeypatch.setattr(service_ask, "ask", empty)
     handle = await dial(place)
     await open_placed(loop, handle)
     with alert_scope() as codes:

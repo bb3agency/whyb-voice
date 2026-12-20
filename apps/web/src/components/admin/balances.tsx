@@ -16,6 +16,7 @@ import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import { NOTICE_DOT, SITE_STRIP, type NoticeTone } from "@/components/ui";
 import {
   callsAtRisk,
+  cannotSayForCalls,
   daysLeft,
   inTrouble,
   stateSentence,
@@ -85,8 +86,7 @@ export function BalancesHomeCard() {
     return (
       <Panel className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p className="text-body text-ink-muted">
-          No service is running out.
-          {unknown > 0 ? ` ${unknown} not known.` : ""}
+          {cannotSayForCalls(services) ?? `No service is running out.${unknown > 0 ? ` ${unknown} not known.` : ""}`}
         </p>
         {open}
       </Panel>

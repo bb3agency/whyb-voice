@@ -1277,26 +1277,31 @@ async def _note_services(report: CallReport, *, spoken_by: str, on_cloud: bool =
     when the failure has its own alarm (`service_ran_out`), and needs no other."""
     from apps.api.ops.balance_registry import services
     from apps.api.ops.service_ask import can_ask
-    from apps.api.ops.service_hold import ask_now, note_refusal, note_serving
+    from apps.api.ops.service_hold import ask_now, note_refusal, note_seen_serving, note_serving
+    from apps.api.reliability.service_refusals import doubt_soon
 
     failed = _service_of(report.failed_provider, spoken_by) if report.failed_provider else ""
     told = False
     try:
-        if failed in services() and report.failure_category == "quota":
+        if can_ask(failed) and report.failure_category in ("quota", "authentication"):
+            # Asked before every client's calls stop: one call's word for it does not say whether
+            # it was told 402 or 429, and a key may have been refused while it was replaced.
+            found = await ask_now(failed, after_refusal=report.failure_category == "authentication")
+            told = found in ("credit", "key_refused")
+            if found == "unknown":
+                await doubt_soon(failed)
+        elif failed in services() and report.failure_category == "quota":
             await note_refusal(failed, "credit")
             told = True
-        elif report.failure_category == "authentication" and can_ask(failed):
-            # One call's refusal may be a key that was being replaced: asked before calls stop.
-            told = await ask_now(failed) == "key_refused"
         voice = _service_of("speaking", spoken_by)
         if report.stand_in_why == "quota" and voice in services():
             await note_refusal(voice, "credit")
         if on_cloud:
             await note_serving("pipecat_cloud")
         if report.spend.output_tokens and failed != "gemini":
-            await note_serving("gemini")
+            await note_seen_serving("gemini")
         if failed != "sarvam" and any(turn.speaker == "caller" for turn in report.turns):
-            await note_serving("sarvam")
+            await note_seen_serving("sarvam")
         if (
             voice in services()
             and voice not in ("sarvam", failed)

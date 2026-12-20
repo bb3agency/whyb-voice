@@ -616,7 +616,7 @@ class Settings(BaseSettings):
     balance_low_share_pct: int = Field(default=20, ge=0, le=100)
     balance_very_low_share_pct: int = Field(default=5, ge=0, le=100)
     #: How long a service every call needs may go unseen to work before it is asked for one word,
-    #: before the next dial or by the watch (`ops/service_hold`). 0 never asks.
+    #: within the minute, by the watch (`ops/service_hold`). 0 never asks.
     service_ask_every_minutes: int = Field(default=60, ge=0, le=1440)
     #: What three companies need to tell us what is left there (D-1168). Cartesia's admin key is
     #: used to read usage and nothing else; Hostinger's token can do all that its owner can, so it

@@ -55,7 +55,9 @@ async def _clean(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
             service_refusals.REFUSING_KEY,
             service_refusals.ANSWERED_KEY,
             loop_reading.KEY,
-            *(service_hold._ASKING.format(key=key) for key in services()),
+            service_refusals.DOUBTED_KEY,
+            service_refusals.SILENT_KEY,
+            *(service_hold._KEY_REFUSED.format(key=key) for key in services()),
             *outage.state_keys(),
         )
 
@@ -113,11 +115,11 @@ async def _told() -> list[tuple[str, str, bool]]:
         (200, "{}", "works"),
         (402, NO_CREDIT, "credit"),
         (402, "", "credit"),
-        (429, NO_CREDIT.replace("402", "429"), "credit"),
+        (429, NO_CREDIT.replace("402", "429"), "unknown"),
         (429, BUSY, "unknown"),
         (429, '{"error": {"code": "rate_limit_exceeded_error"}}', "unknown"),
-        (429, '{"error": {"code": "seat_budget_exhausted_error"}}', "credit"),
-        (403, '{"error_code": "quota_exceeded"}', "credit"),
+        (429, '{"error": {"code": "seat_budget_exhausted_error"}}', "unknown"),
+        (408, "", "unknown"),
         (403, '{"error": {"code": "invalid_api_key_error"}}', "key_refused"),
         (400, '{"error": {"details": [{"reason": "API_KEY_INVALID"}]}}', "key_refused"),
         (400, '{"error": {"message": "max_tokens is not allowed"}}', "unknown"),
@@ -177,6 +179,7 @@ async def test_a_dead_model_is_found_out_before_anybody_is_rung(
     monkeypatch.setattr(campaign_dispatch, "outbound_line_pool", lambda *_a, **_k: 200)
     tenant_id, campaign_id = await hold._campaign(("+919800011001", "+919800011002"))
     asked.answer = "credit"
+    await balances.watch_refusals({})
     await campaign_dispatch.dispatch_campaign_tick({})
     assert dialled == [] and await hold._calls(tenant_id) == []
     assert sorted(asked.asked) == ["gemini", "sarvam"]
@@ -202,24 +205,51 @@ async def test_a_service_seen_to_work_is_not_asked(asked: Asked) -> None:
     assert asked.asked == []
     long_ago = str(int(time.time()) - 2 * 3600)
     await get_redis().hset(service_refusals.ANSWERED_KEY, "gemini", long_ago)
-    assert await outage.dial_hold_refusal() is None
-    assert await outage.dial_hold_refusal() is None
+    await balances.watch_refusals({})
+    await balances.watch_refusals({})
     assert asked.asked == ["gemini"], "once, and its answer counts for the next hour"
 
 
-async def test_one_nobody_could_reach_holds_nobody_and_is_asked_once_a_minute(asked: Asked) -> None:
+async def test_one_nobody_could_reach_holds_nobody_and_no_dial_waits_for_it(asked: Asked) -> None:
     asked.answer = "unknown"
-    assert await outage.dial_hold_refusal() is None
-    assert await outage.dial_hold_refusal() is None
+    for _ in range(3):
+        assert await outage.dial_hold_refusal() is None
+    assert asked.asked == [], "a slow service would hold up every client's calls"
+    await balances.watch_refusals({})
     assert sorted(asked.asked) == ["gemini", "sarvam"]
-    assert await _told() == []
+    assert await outage.dial_hold_refusal() is None and await _told() == []
+
+
+async def test_a_key_refused_once_stops_nobody_and_twice_stops_calls(
+    asked: Asked, alarms: list[str]
+) -> None:
+    """Refused for a moment while it is replaced, by us or at their end."""
+    await service_refusals.note_worked("sarvam")
+    asked.answer = "key_refused"
+    assert await service_hold.ask_now("gemini") == "unknown"
+    assert await service_hold.ask_now("gemini") == "unknown", "the same moment is not a second time"
+    assert await outage.dial_hold_refusal() is None and alarms == [] and await _told() == []
+    first = service_hold._KEY_REFUSED.format(key="gemini")
+    await get_redis().set(first, str(time.time() - 60), ex=600)
+    await balances.watch_refusals({})
+    assert await service_hold.calls_wait_for() == {"gemini"} and alarms[0] == "service:gemini"
+
+
+async def test_a_key_that_works_again_begins_afresh(asked: Asked, alarms: list[str]) -> None:
+    await service_refusals.note_worked("sarvam")
+    first = service_hold._KEY_REFUSED.format(key="gemini")
+    await get_redis().set(first, str(time.time() - 60), ex=600)
+    assert await service_hold.ask_now("gemini") == "works"
+    asked.answer = "key_refused"
+    assert await service_hold.ask_now("gemini") == "unknown" and alarms == []
 
 
 async def test_nothing_is_asked_where_calls_need_none_of_it(
     asked: Asked, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.undo()
-    assert await service_hold.prove_before_a_dial() == frozenset()
+    await balances.watch_refusals({})
+    assert await service_hold.calls_wait_for() == frozenset() and asked.asked == []
 
 
 async def test_a_voice_with_a_stand_in_stops_no_call(asked: Asked, alarms: list[str]) -> None:
@@ -287,9 +317,36 @@ async def test_a_call_that_met_an_empty_account_stops_the_next_one(
     asked: Asked, alarms: list[str]
 ) -> None:
     failed = {"end_reason": "provider_failed", "failed_provider": "thinking"}
+    asked.answer = "credit"
     assert await _after(asked, **failed, failure_category="quota")
     assert await service_hold.calls_wait_for() == {"gemini"}
-    assert asked.asked == [] and alarms == ["service:gemini"]
+    assert asked.asked == ["gemini"] and alarms == ["service:gemini"]
+
+
+@pytest.mark.parametrize("answer", ["works", "unknown"])
+async def test_a_calls_word_for_it_alone_stops_nobody(
+    asked: Asked, alarms: list[str], answer: service_ask.Answer
+) -> None:
+    """Their 429 can read like an empty account on the call, and then every client's calls stop."""
+    asked.answer = answer
+    failed = {"end_reason": "provider_failed", "failed_provider": "thinking"}
+    assert not await _after(asked, **failed, failure_category="quota")
+    assert await service_hold.calls_wait_for() == frozenset() and alarms == []
+    again = await service_refusals.take_doubts()
+    assert again == ({"gemini"} if answer == "unknown" else frozenset()), "asked within the minute"
+
+
+async def test_a_call_that_ends_well_after_the_credit_ran_out_does_not_start_calls(
+    asked: Asked, alarms: list[str]
+) -> None:
+    """It had its answers before. Calls would stop and start with every call that ends."""
+    await service_hold.note_refusal("gemini", "credit")
+    asked.answer = "credit"
+    assert not await _after(asked)
+    assert "gemini" in await service_hold.calls_wait_for() and "-service:gemini" not in alarms
+    asked.answer = "works"
+    assert not await _after(asked)
+    assert await service_hold.calls_wait_for() == frozenset()
 
 
 async def test_too_many_requests_stops_nobody(asked: Asked, alarms: list[str]) -> None:

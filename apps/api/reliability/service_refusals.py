@@ -94,6 +94,14 @@ async def doubt(service: str) -> None:
         log.warning("service_not_doubted", extra={"service": service, "error": type(exc).__name__})
 
 
+async def doubt_soon(service: str) -> None:
+    """`doubt`, left for the minute's watch: asked at once it would meet the same moment."""
+    try:
+        await cast("Any", get_redis().hset(DOUBTED_KEY, service, str(int(time.time()))))
+    except Exception as exc:
+        log.warning("service_not_doubted", extra={"service": service, "error": type(exc).__name__})
+
+
 def doubt_from_a_thread(service: str) -> None:
     """`doubt` for the email transport, which runs on a plain thread: the minute's watch takes it
     from here."""
@@ -106,7 +114,7 @@ def doubt_from_a_thread(service: str) -> None:
 
 
 async def take_doubts() -> frozenset[str]:
-    """What threads doubted since this was last asked (`workers/balances.watch_refusals`)."""
+    """What was doubted for later since this was last asked (`workers/balances.watch_refusals`)."""
     held = await _hash(DOUBTED_KEY)
     if held:
         try:
@@ -124,6 +132,7 @@ __all__ = [
     "SILENT_KEY",
     "doubt",
     "doubt_from_a_thread",
+    "doubt_soon",
     "keep_refusing",
     "note_silent",
     "note_worked",

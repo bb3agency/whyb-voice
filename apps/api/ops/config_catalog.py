@@ -1243,7 +1243,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "balances",
         "Check that calls can be answered after this much quiet",
-        "After this much quiet, hearing and thinking are tried before we ring anybody. 0: off.",
+        "After this much quiet, hearing and thinking are tried, whoever is being rung. 0: off.",
         _OWN_LOOP,
         details="Without it, an account that ran out of credit overnight is found out by the first "
         "person we ring. Each question costs under a paisa.",

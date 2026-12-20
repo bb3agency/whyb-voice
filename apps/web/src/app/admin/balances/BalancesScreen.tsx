@@ -24,7 +24,7 @@ import {
   Skeleton,
   formatIST,
 } from "@/components/ui";
-import { callsAtRisk, daysLeft, inTrouble, lasts, stateSentence, useBalances, type Balances, type ServiceBalance } from "@/lib/api/balances";
+import { callsAtRisk, cannotSayForCalls, daysLeft, inTrouble, lasts, stateSentence, useBalances, type Balances, type ServiceBalance } from "@/lib/api/balances";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
@@ -57,15 +57,12 @@ function verdict(data: Balances) {
   const unknown = data.counts.not_known;
   const tail = unknown > 0 ? ` ${unknown} not known.` : "";
   if (data.calls_stopped) return <><b>Calls have stopped.</b>{worst ? ` ${stateSentence(worst)}` : ""}</>;
-  if (worst) {
-    return (
-      <>
-        <b>{callsAtRisk(worst) ? "Calls may stop soon." : "Nothing has stopped."}</b> {stateSentence(worst)}
-      </>
-    );
-  }
+  if (worst && callsAtRisk(worst)) return <><b>Calls may stop soon.</b> {stateSentence(worst)}</>;
+  if (used.length > 0 && unknown === used.length) return <><b>We cannot say.</b> No service has a figure yet.</>;
+  const unsure = cannotSayForCalls(used);
+  if (unsure) return <><b>{unsure}</b>{worst ? ` ${stateSentence(worst)}` : ""}</>;
+  if (worst) return <><b>Nothing has stopped.</b> {stateSentence(worst)}</>;
   if (used.length === 0) return "No outside service is in use yet.";
-  if (unknown === used.length) return <><b>We cannot say.</b> No service has a figure yet.</>;
   return <><b>Nothing is running out.</b>{tail}</>;
 }
 

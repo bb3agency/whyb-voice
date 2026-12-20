@@ -116,3 +116,12 @@ export function stateSentence(service: ServiceBalance): string {
   if (days) return `${service.name} has ${days.toLowerCase()} left.`;
   return service.state === "very_low" ? `${service.name} is very low.` : `${service.name} is running low.`;
 }
+
+/** The services a call needs whose state nobody knows. Said before "nothing is running out", because
+ *  not known is never fine. Null when there are none. */
+export function cannotSayForCalls(services: readonly ServiceBalance[]): string | null {
+  const names = services.filter((s) => s.in_use && s.needed_for_calls && s.state === "not_known").map((s) => s.name);
+  if (names.length === 0) return null;
+  const listed = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `We do not know what is left at ${listed}. Calls need ${names.length === 1 ? "it" : "them"}.`;
+}

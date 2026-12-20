@@ -233,11 +233,11 @@ async def dial_hold_refusal() -> ProblemError | None:
 
     Probes when the hold is on and no process has probed in the last `PROBE_INTERVAL_S`;
     a probe that answers lifts the hold for this dial and every one after it. An engine that
-    answers is not enough where a service its calls need refuses us, which is asked first."""
+    answers is not enough where a service its calls need refuses us, which is known already."""
     # Imported here: it reads the engine in use from this package.
-    from apps.api.ops.service_hold import prove_before_a_dial
+    from apps.api.ops.service_hold import calls_wait_for
 
-    if await prove_before_a_dial():
+    if await calls_wait_for():
         await hold_now()
         return outage_hold_error()
     try:

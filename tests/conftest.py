@@ -761,11 +761,17 @@ def _own_dial_pace(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _asks_no_service(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A dial asks no company for a word first (`tests/service_hold_test.py` turns it on), and a
-    company that refused us in one test refuses no call in another: that is held in Redis for every
-    process, as `_own_dial_pace`'s schedule is."""
+    """No company is asked whether it serves us: the watch does not (`tests/service_hold_test.py`
+    turns it on), and a call that was refused, which has it asked, finds nobody there. And a company
+    that refused us in one test refuses no call in another: that is held in Redis for every process,
+    as `_own_dial_pace`'s schedule is."""
+    from apps.api.ops import service_ask
     from apps.api.reliability import service_refusals
 
+    async def nobody_there(*_: object) -> None:
+        raise ConnectionError("tests reach no company")
+
+    monkeypatch.setattr(service_ask, "_post", nobody_there)
     monkeypatch.setattr(get_settings(), "service_ask_every_minutes", 0)
     mine = uuid.uuid4().hex
     for name in ("REFUSING_KEY", "ANSWERED_KEY", "SILENT_KEY", "DOUBTED_KEY"):

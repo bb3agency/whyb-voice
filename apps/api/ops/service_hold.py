@@ -7,20 +7,22 @@ not answer is under (`engine/outage`): campaigns, call backs, follow-ups and new
 spend no attempt, and the client's screens say that calls are paused. A caller who rings in is put
 through to the business's own phone, as when our loop is down (`reliability/loop_reading`).
 
-BEFORE A DIAL. An account that ran dry in a quiet hour has told nobody. So when a needed service has
-not been seen to work for `service_ask_every_minutes`, it is asked for the least it sells before
-anybody is dialled (`service_ask`). One process asks and the others wait for its answer.
+WHAT STOPS EVERY CLIENT'S CALLS is one of two answers to our own question (`service_ask`): 402, or a
+refused key twice with `_CONFIRM_AFTER_S` between, because a key is refused for a moment while it is
+replaced. A refusal met on a call is the reason to ask, and the first of the two. Too many requests,
+a time-out, a fault of theirs and our estimate of what is left never stop a call.
+
+IN A QUIET HOUR an account that ran dry has told nobody. So `workers/balances` asks a needed service
+that has not been seen to work for `service_ask_every_minutes`, within the minute, whether or not
+anybody is being dialled. A dial only reads what is known: asked there, a slow service would hold up
+the tick that places every client's calls.
 
 STARTING AGAIN. `workers/balances` asks every minute while a service refuses us, and the first real
-answer lifts the hold.
-
-Only a service's own refusal does this. Our estimate of what is left never stops a call, and a
-service we could not reach has said nothing about our account.
+answer lifts the hold. A call that ends well does not: it may have had its answers before.
 """
 
 from __future__ import annotations
 
-import asyncio
 import time
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -43,6 +45,7 @@ from apps.api.ops.service_changes import (
 from apps.api.reliability.loop_reading import keep_reading, kept_reading
 from apps.api.reliability.service_refusals import (
     doubt,
+    doubt_soon,
     keep_refusing,
     note_silent,
     note_worked,
@@ -52,10 +55,10 @@ from apps.api.reliability.service_refusals import (
 
 log = get_logger(__name__)
 
-_ASKING: Final = "whyb:services:asking:{key}"
-#: One question a minute at most, whatever came back.
-_ASKED_FOR_S: Final = 60
-_POLL_S: Final = 0.2
+#: When a key was first refused, until a second answer settles it.
+_KEY_REFUSED: Final = "whyb:services:key-refused:{key}"
+_CONFIRM_AFTER_S: Final = 20
+_CONFIRM_WITHIN_S: Final = 600
 
 
 async def calls_wait_for() -> frozenset[str]:
@@ -128,31 +131,42 @@ async def note_serving(key: str) -> bool:
     return was_refusing
 
 
-async def ask_now(key: str) -> service_ask.Answer:
-    """Ask `key` and act on what it says."""
+async def note_seen_serving(key: str) -> None:
+    """A call that is over had work done by `key`. One that refuses us now is asked: the call may
+    have had its answers before the account ran dry."""
+    if service_ask.can_ask(key) and key in await refusing():
+        await ask_now(key)
+    else:
+        await note_serving(key)
+
+
+async def _refused_twice(key: str) -> bool:
+    """This refusal of our key follows another, far enough apart not to be the same moment."""
+    redis, name, now = get_redis(), _KEY_REFUSED.format(key=key), time.time()
+    if await redis.set(name, str(now), nx=True, ex=_CONFIRM_WITHIN_S):
+        return False
+    first = await redis.get(name)
+    return first is not None and now - float(first) >= _CONFIRM_AFTER_S
+
+
+async def ask_now(key: str, *, after_refusal: bool = False) -> service_ask.Answer:
+    """Ask `key` and act on what it says. `after_refusal`: a call has just met the same refusal, so
+    this answer is the second. A key refused for the first time is "unknown" and asked about again
+    within the minute."""
     answer = await service_ask.ask(key)
+    if answer == "key_refused" and not (
+        after_refusal or key in await refusing() or await _refused_twice(key)
+    ):
+        await doubt_soon(key)
+        return "unknown"
     if answer == "works":
+        await get_redis().delete(_KEY_REFUSED.format(key=key))
         await note_serving(key)
     elif answer == "credit" or answer == "key_refused":
         await note_refusal(key, answer)
     else:
         await note_silent(key)
     return answer
-
-
-async def _ask_once(key: str) -> None:
-    """One process asks; the rest wait for it."""
-    marker, redis = _ASKING.format(key=key), get_redis()
-    if await redis.set(marker, "asking", nx=True, ex=_ASKED_FOR_S):
-        try:
-            await ask_now(key)
-        finally:
-            await redis.set(marker, "asked", ex=_ASKED_FOR_S)
-        return
-    for _ in range(int(service_ask.TIMEOUT_S / _POLL_S)):
-        if await redis.get(marker) not in ("asking", b"asking"):
-            return
-        await asyncio.sleep(_POLL_S)
 
 
 async def unproven() -> list[str]:
@@ -168,27 +182,11 @@ async def unproven() -> list[str]:
     )
 
 
-async def prove_before_a_dial() -> frozenset[str]:
-    """What keeps a call from being placed now, asking first where there is doubt. Fails open: the
-    call then meets the refusal itself."""
-    held = await calls_wait_for()
-    if held:
-        return held
-    try:
-        doubtful = await unproven()
-        if not doubtful:
-            return held
-        await asyncio.gather(*(_ask_once(key) for key in doubtful))
-    except Exception as exc:
-        log.warning("service_hold_unavailable", extra={"error": type(exc).__name__})
-    return await calls_wait_for()
-
-
 __all__ = [
     "ask_now",
     "calls_wait_for",
     "note_refusal",
+    "note_seen_serving",
     "note_serving",
-    "prove_before_a_dial",
     "unproven",
 ]

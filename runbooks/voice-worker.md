@@ -821,7 +821,7 @@ The estimate is what was last typed less what our ledgers say we used since, Goo
 stops a call. If it reads nothing left while calls go on, the typed figure was wrong: type it again.
 
 `service_ask_every_minutes` (60) is how long those two may go unseen to work before they are asked for one word,
-before the next dial or by the watch. 0 turns that off, and the first person rung then finds out.
+within the minute, by the watch, and never by a dial. 0 turns that off, and the first person rung then finds out.
 
 ## Something is wrong
 

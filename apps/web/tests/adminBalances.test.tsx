@@ -53,6 +53,25 @@ describe("the balances page", () => {
     expect(screen.queryByText("Nothing is running out.")).toBeNull();
   });
 
+  it("leads with a service calls need that nobody knows about, on the page and on the home card", async () => {
+    const unsure = service({ ...UNKNOWN, key: "sarvam", name: "Sarvam", needed_for_calls: true });
+    const said = "We do not know what is left at Sarvam. Calls need it.";
+    const data = balances([service({}), unsure]);
+    await renderAdminRoute(<BalancesPage />, routes(data));
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(screen.queryByText("Nothing is running out.")).toBeNull();
+    cleanup();
+    await renderAdminRoute(<BalancesHomeCard />, routes(data));
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(screen.queryByText(/running out/)).toBeNull();
+  });
+
+  it("still says nothing is running out when only a service calls do not need is unknown", async () => {
+    const aside = service({ ...UNKNOWN, needed_for_calls: false });
+    await renderAdminRoute(<BalancesPage />, routes(balances([service({}), aside])));
+    expect(await screen.findByText("Nothing is running out.")).toBeTruthy();
+  });
+
   it("says that calls have stopped, since when, and what they wait for", async () => {
     const out = service({ state: "out", why: "credit", left_text: "Nothing left", days_left: "0" });
     await renderAdminRoute(
