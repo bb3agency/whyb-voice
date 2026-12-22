@@ -203,8 +203,8 @@ export function AiAssistScreen() {
         ) : (
           <>
             <Panel className="space-y-3 empty:hidden">
-            <StateNotice quota={data} session={session} />
-          </Panel>
+              <StateNotice quota={data} session={session} />
+            </Panel>
 
             {/* THE METER. Rupees lead because every figure on this screen shares that unit. The
               bar's length is the server's two estimate counts (included minus remaining, over
@@ -214,35 +214,35 @@ export function AiAssistScreen() {
             <PageColumns side={<Billed data={data} />}>
               <Panel>
                 <div className="space-y-3">
-                    <div>
-                      <h2 className="flex items-center gap-1 text-heading text-ink">
-                        {COPY.used}
-                        <InfoTip label="AI help">
-                          <p>{COPY.usedTip}</p>
-                        </InfoTip>
-                      </h2>
-                      <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                        <span className="text-figure tabular-nums text-ink">{formatINR(data.used_inr)}</span>
-                        <span className="text-body text-ink-muted">
-                          {usedOf(formatINR(data.allowance_inr))}
-                        </span>
-                      </p>
-                    </div>
-                    {data.requests_included > 0 ? (
-                      <ProgressBar
-                        value={Math.max(0, data.requests_included - data.requests_remaining)}
-                        max={data.requests_included}
-                        label={COPY.meterLabel}
-                        completeLabel={COPY.meterDone}
-                      spent={data.requests_remaining <= 0}
-                        /* The figures above already say it in words; the bar's own label row stays
-                   for assistive technology (it names the progressbar) but not on screen. */
-                        className="[&>div:first-child]:sr-only"
-                      />
-                    ) : (
-                      <p className="text-body text-ink-muted">{COPY.notIncluded}</p>
-                    )}
+                  <div>
+                    <h2 className="flex items-center gap-1 text-heading text-ink">
+                      {COPY.used}
+                      <InfoTip label="AI help">
+                        <p>{COPY.usedTip}</p>
+                      </InfoTip>
+                    </h2>
+                    <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+                      <span className="text-figure tabular-nums text-ink">{formatINR(data.used_inr)}</span>
+                      <span className="text-body text-ink-muted">
+                        {usedOf(formatINR(data.allowance_inr))}
+                      </span>
+                    </p>
                   </div>
+                  {data.requests_included > 0 ? (
+                    <ProgressBar
+                      value={Math.max(0, data.requests_included - data.requests_remaining)}
+                      max={data.requests_included}
+                      label={COPY.meterLabel}
+                      completeLabel={COPY.meterDone}
+                      spent={data.requests_remaining <= 0}
+                      /* The figures above already say it in words; the bar's own label row stays
+                   for assistive technology (it names the progressbar) but not on screen. */
+                      className="[&>div:first-child]:sr-only"
+                    />
+                  ) : (
+                    <p className="text-body text-ink-muted">{COPY.notIncluded}</p>
+                  )}
+                </div>
               </Panel>
             </PageColumns>
           </>
