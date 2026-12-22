@@ -12,12 +12,11 @@ const PANEL_ACTION = "sm:[&>:is(a,button)]:-my-1.5 touch:[&>:is(a,button):not(.b
 
 /**
  * The action stands at the right of the title's own line and the description runs beside it, so a
- * button never touches the words under the title. On a phone one button or link stays there
- * whatever the title's length and wraps in its own corner; only a wider control goes under.
+ * button never touches the words under the title. On a phone it stays there whatever the title's
+ * length, which breaks into 8rem if it must; only an action too wide for the rest goes under.
  */
-const HEAD =
-  "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 sm:gap-x-6 max-sm:has-[>[data-action]>:is(a,button):only-child]:flex-nowrap";
-const HEAD_ACTION = "flex max-w-full shrink-0 items-center gap-4 max-sm:has-[>:is(a,button):only-child]:max-w-[58%]";
+const HEAD = "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 sm:gap-x-6";
+const HEAD_ACTION = "flex max-w-full shrink-0 items-center gap-4";
 
 /**
  * A HEADED BLOCK OF A SCREEN, WITH NO BOX AROUND IT.
@@ -79,7 +78,7 @@ export function Section({
     // navigation. The heading carries the structure.
     <section className={panel ? undefined : className}>
       <div className={HEAD}>
-        <div className="min-w-0 flex-1 basis-40">
+        <div className="min-w-0 flex-1 basis-32 sm:basis-40">
           <div className="text-heading [overflow-wrap:anywhere]">
             {icon ? <span className="mr-2 inline-flex align-middle">{icon}</span> : null}
             <Heading className="inline text-heading text-ink">{title}</Heading>

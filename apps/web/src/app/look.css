@@ -383,8 +383,16 @@
 /* A text action is taller than its word, for the pointer; the last line of a panel gives that room
    back, or the panel is fuller at the top than at the foot. */
 :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > :is(a, button).button-words:not(.border):last-child,
-:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:has(> :is(a, button).button-words:not(.border):only-child):last-child {
+:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:has(> :is(a, button).button-words:not(.border):only-child):last-child,
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-empty] > :is(a, button).button-words:not(.border):last-child {
   margin-bottom: -0.3125rem;
+}
+@media (pointer: coarse) {
+  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > :is(a, button).button-words:not(.border):last-child,
+  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:has(> :is(a, button).button-words:not(.border):only-child):last-child,
+  :root:has([data-look="whyb"]) [data-slot="panel"] [data-empty] > :is(a, button).button-words:not(.border):last-child {
+    margin-bottom: -0.6875rem;
+  }
 }
 @media (pointer: coarse) {
   :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > :is(a, button).button-words:not(.border):last-child,

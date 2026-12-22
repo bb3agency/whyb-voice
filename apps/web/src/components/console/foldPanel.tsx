@@ -156,6 +156,11 @@ export function FoldPanel({
     lastCommand.current = command;
   }, [command, setOpen]);
 
+  const press = (name: HTMLElement) => {
+    keepInView(name);
+    setOpen(!open);
+  };
+
   return (
     <div ref={box} id={id} className="scroll-mt-6">
       <Panel as="section">
@@ -165,18 +170,23 @@ export function FoldPanel({
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5 max-sm:contents">
             <div className="min-w-0 text-heading max-sm:flex-1">
               <h2 className="inline">
-                <button
-                  type="button"
+                {/* A `button` is laid out as one box however it is styled, so after a name of two
+                    lines the ⓘ fell to a third. This one is words, which wrap with it. */}
+                <span
+                  role="button"
+                  tabIndex={0}
                   aria-expanded={open}
                   aria-controls={bodyId}
-                  onClick={(event) => {
-                    keepInView(event.currentTarget);
-                    setOpen(!open);
+                  onClick={(event) => press(event.currentTarget)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    if (!event.repeat) press(event.currentTarget);
                   }}
-                  className="inline text-left text-heading text-ink [overflow-wrap:anywhere] after:absolute after:-inset-1.5 after:rounded-md after:content-[''] after:transition-colors after:duration-(--duration-fast) hover:after:bg-ink/[0.05] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand touch:after:-inset-y-2.5"
+                  className="cursor-pointer text-heading text-ink [overflow-wrap:anywhere] after:absolute after:-inset-1.5 after:rounded-md after:content-[''] after:transition-colors after:duration-(--duration-fast) hover:after:bg-ink/[0.05] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand touch:after:-inset-y-2.5"
                 >
                   {title}
-                </button>
+                </span>
               </h2>
               {/* Held to the title's last word by the word joiner. */}
               {info ? (

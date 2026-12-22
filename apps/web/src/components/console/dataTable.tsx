@@ -99,14 +99,17 @@ const HIDE: Record<NonNullable<DataColumn<unknown>["hideBelow"]>, string> = {
 };
 
 /* Opaque, so rows scrolled under a pinned column do not show through it, with the row's own tint
-   while the pointer is on it. Its edge line stands only while something is behind it, or the first
-   letters of the next column read as the end of this one. */
+   while the pointer is on it. Its edge stands only while something is behind it, or the first
+   letters of the next column read as the end of this one. Drawn by a pseudo-element: a cell of a
+   table with collapsed borders paints no `box-shadow`. */
 const PINNED = "sm:sticky sm:z-raised sm:bg-surface sm:group-hover/row:bg-[color-mix(in_srgb,var(--text)_4%,var(--surface))]";
-const EDGE_LEFT = "sm:[[data-past-start]_&]:shadow-[1px_0_0_var(--line)]";
+const EDGE = "after:pointer-events-none after:absolute after:inset-y-0 after:hidden after:w-2 after:border-line after:to-transparent after:from-ink/5";
+const EDGE_LEFT = `${EDGE} after:left-full after:border-l after:bg-linear-to-r sm:[[data-past-start]_&]:after:block`;
+const EDGE_RIGHT = `${EDGE} after:right-full after:border-r after:bg-linear-to-l sm:[[data-more-end]_&]:after:block`;
 const PIN: Record<NonNullable<DataColumn<unknown>["pin"]>, string> = {
   "left-0": `${PINNED} ${EDGE_LEFT} left-0`,
   "left-12": `${PINNED} ${EDGE_LEFT} left-12`,
-  "right-0": `${PINNED} sm:[[data-more-end]_&]:shadow-[-1px_0_0_var(--line)] right-0`,
+  "right-0": `${PINNED} ${EDGE_RIGHT} right-0`,
 };
 /** After the ticks, which stay in view with the name they choose. */
 const PIN_AFTER_TICKS = `${PINNED} ${EDGE_LEFT} left-(--ticks)`;
