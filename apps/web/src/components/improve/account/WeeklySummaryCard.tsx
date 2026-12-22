@@ -21,7 +21,8 @@ export const WEEKLY_SUMMARY_TITLE = "Your week";
 
 export function WeeklySummaryCard() {
   const { session } = useClientRealm();
-  const latest = useWeeklySummaries(session, 1);
+  // Two, so "Past weeks" is offered only once there is one.
+  const latest = useWeeklySummaries(session, 2);
   const [pastOpen, setPastOpen] = useState(false);
   const past = useWeeklySummaries(session, PAST_WEEKS, pastOpen);
   return (
@@ -34,36 +35,39 @@ export function WeeklySummaryCard() {
       {latest.isLoading ? (
         <Skeleton rows={2} label="Reading your weekly summary" />
       ) : !latest.data ? (
-        <ProblemNotice error={latest.error} onRetry={() => void latest.refetch()} />
+        <ProblemNotice what="Your weekly summary did not load." error={latest.error} onRetry={() => void latest.refetch()} />
       ) : latest.data.length === 0 ? (
         <Quiet>The first one comes the Monday after a week with calls.</Quiet>
       ) : (
         <>
           <Summary summary={latest.data[0]!} />
-          <button
-            type="button"
-            className={`${SECONDARY_BUTTON_SM} mt-3`}
-            aria-expanded={pastOpen}
-            onClick={() => setPastOpen(!pastOpen)}
-          >
-            {pastOpen ? "Hide past weeks" : "Past weeks"}
-          </button>
-          {pastOpen &&
-            (past.isLoading ? (
-              <Skeleton rows={2} label="Reading past weeks" />
-            ) : !past.data ? (
-              <ProblemNotice error={past.error} onRetry={() => void past.refetch()} />
-            ) : past.data.length <= 1 ? (
-              <Quiet>No earlier weeks yet.</Quiet>
-            ) : (
-              <ul className="mt-3 divide-y divide-line border-t border-line" aria-label="Past weeks">
-                {past.data.slice(1).map((s) => (
-                  <li key={s.id} className="py-3">
-                    <Summary summary={s} />
-                  </li>
-                ))}
-              </ul>
-            ))}
+          {latest.data.length > 1 ? (
+            <button
+              type="button"
+              className={`${SECONDARY_BUTTON_SM} mt-3`}
+              aria-expanded={pastOpen}
+              onClick={() => setPastOpen(!pastOpen)}
+            >
+              {pastOpen ? "Hide past weeks" : "Past weeks"}
+            </button>
+          ) : null}
+          {pastOpen ? (
+            <div className="mt-3">
+              {past.isLoading ? (
+                <Skeleton rows={2} label="Reading past weeks" />
+              ) : !past.data ? (
+                <ProblemNotice what="Your past weeks did not load." error={past.error} onRetry={() => void past.refetch()} />
+              ) : (
+                <ul className="divide-y divide-line border-t border-line" aria-label="Past weeks">
+                  {past.data.slice(1).map((s) => (
+                    <li key={s.id} className="py-3 last:pb-0">
+                      <Summary summary={s} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : null}
         </>
       )}
     </ImproveCard>

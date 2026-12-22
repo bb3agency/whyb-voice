@@ -71,7 +71,7 @@ function ReasonRow({ slug, reason, calls }: { slug: string; reason: RefusalReaso
   const words = REFUSAL_REASON_WORDS[reason];
   const fieldId = `teach-${reason}`;
   return (
-    <li className="py-2.5 first:pt-0">
+    <li className="py-2.5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span className="text-body text-ink">
           {words}{" "}

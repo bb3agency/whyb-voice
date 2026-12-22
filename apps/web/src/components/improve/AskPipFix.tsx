@@ -10,11 +10,29 @@ import Link from "next/link";
 
 import { ActionButton, problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION_SM } from "@/components/console/section";
+import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
+import type { Session } from "@/lib/api/client";
 import { useAskPipToRewrite, type Holder } from "@/lib/api/improve";
+import { useInboundLine } from "@/lib/api/inboundLines";
 import { useClientRealm } from "@/lib/api/session";
 
 /** The Script section of the line's own page, where its draft is reviewed. */
 const LINE_SCRIPT_ANCHOR = "#line-script";
+
+/**
+ * Whether the draft just asked for is still being written, read from the script it waits on. A
+ * second press before then would ask for the same draft twice. False when it cannot be read, so
+ * the button never rests for good.
+ */
+function usePipIsWriting(session: Session, holder: Holder, askedAt: number | null): boolean {
+  const asked = askedAt !== null;
+  const campaign = useCampaignWorkspace(session, holder.id, asked && holder.kind === "campaign");
+  const line = useInboundLine(session, holder.id, asked && holder.kind === "inbound_line");
+  const read = holder.kind === "campaign" ? campaign : line;
+  if (!asked || read.isError) return false;
+  // A copy read before the press knows nothing of this draft.
+  return read.isPending || read.dataUpdatedAt < askedAt || read.data.proposal?.status === "drafting";
+}
 
 export function AskPipFix({
   holder,
@@ -38,6 +56,7 @@ export function AskPipFix({
   const { session } = useClientRealm();
   const ask = useAskPipToRewrite(session, holder);
   const feedback = useActionFeedback(ask, { errorDisplay: "inline" });
+  const writing = usePipIsWriting(session, holder, ask.isSuccess ? ask.submittedAt : null);
   return (
     <div>
       <ActionButton
@@ -45,7 +64,7 @@ export function AskPipFix({
         status={feedback.status}
         pendingLabel="Asking Pip…"
         successLabel="Asked"
-        disabled={!canWrite}
+        disabled={!canWrite || writing}
         title={refusal}
         onClick={() => feedback.run({ instruction })}
       >
@@ -53,7 +72,7 @@ export function AskPipFix({
       </ActionButton>
       {ask.isSuccess && (
         <p role="status" className="mt-2 text-meta text-ink">
-          Pip is writing it.{" "}
+          {writing ? "Pip is writing it." : "Pip is done."}{" "}
           {reviewHref ? (
             <Link href={reviewHref} className={TEXT_ACTION_SM}>
               Review it in Script

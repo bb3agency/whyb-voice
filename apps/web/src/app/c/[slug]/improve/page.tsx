@@ -14,10 +14,12 @@ import { WeeklySummaryCard } from "@/components/improve/account/WeeklySummaryCar
 import { percent } from "@/components/improve/ImproveCard";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { RestrictionNote, formatINR } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, formatINR } from "@/components/ui";
 import { useAccountImprove } from "@/lib/api/accountImprove";
 import { useMe } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+
+import { HOME } from "../_ui/copy";
 
 /**
  * `/c/{slug}/improve` (founder, 24 Nov 2026): what would make results better across every
@@ -41,44 +43,75 @@ export default function ImprovePage({ params }: { params: Promise<{ slug: string
       </Panel>
     );
   }
+  return <ImproveCards slug={slug} />;
+}
+
+function ImproveCards({ slug }: { slug: string }) {
+  const { session } = useClientRealm();
+  const figures = useAccountImprove(session);
+  // Seven of the cards draw one read, so when it fails it is said once, in their place.
+  const shared = figures.data !== undefined || figures.isLoading;
   return (
     <>
       <ImproveTop />
       <PageStack>
+        {shared ? null : (
+          <Panel>
+            <ProblemNotice
+              what="Your campaign figures did not load."
+              error={figures.error ?? new Error(HOME.offline)}
+              onRetry={() => void figures.refetch()}
+            />
+          </Panel>
+        )}
         <PageColumns
           mixed
           side={
             <>
-              <InOrder place={2}>
-                <FollowUpsCard slug={slug} />
-              </InOrder>
-              <InOrder place={4}>
-                <NumberHealthCard slug={slug} />
-              </InOrder>
+              {shared && (
+                <InOrder place={2}>
+                  <FollowUpsCard slug={slug} />
+                </InOrder>
+              )}
+              {shared && (
+                <InOrder place={4}>
+                  <NumberHealthCard slug={slug} />
+                </InOrder>
+              )}
               <InOrder place={5}>
                 <KnowledgeGapsCard slug={slug} />
               </InOrder>
-              <InOrder place={8}>
-                <ContactHealthCard slug={slug} />
-              </InOrder>
+              {shared && (
+                <InOrder place={8}>
+                  <ContactHealthCard slug={slug} />
+                </InOrder>
+              )}
             </>
           }
         >
           <InOrder place={1}>
             <WeeklySummaryCard />
           </InOrder>
-          <InOrder place={3}>
-            <CompareCard slug={slug} />
-          </InOrder>
-          <InOrder place={6}>
-            <MistakePatternsCard slug={slug} />
-          </InOrder>
-          <InOrder place={7}>
-            <CostPerResultCard />
-          </InOrder>
-          <InOrder place={9}>
-            <PipFixesCard slug={slug} />
-          </InOrder>
+          {shared && (
+            <InOrder place={3}>
+              <CompareCard slug={slug} />
+            </InOrder>
+          )}
+          {shared && (
+            <InOrder place={6}>
+              <MistakePatternsCard slug={slug} />
+            </InOrder>
+          )}
+          {shared && (
+            <InOrder place={7}>
+              <CostPerResultCard />
+            </InOrder>
+          )}
+          {shared && (
+            <InOrder place={9}>
+              <PipFixesCard slug={slug} />
+            </InOrder>
+          )}
         </PageColumns>
       </PageStack>
     </>

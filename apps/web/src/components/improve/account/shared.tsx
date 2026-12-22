@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useAccountImprove, type AccountImprove } from "@/lib/api/accountImprove";
 import { useClientRealm } from "@/lib/api/session";
+import { clockRange } from "@/lib/clock";
 
 export type AccountCardProps = {
   slug: string;
@@ -27,8 +28,14 @@ export function WithAccountImprove({
   const { session } = useClientRealm();
   const read = useAccountImprove(session);
   if (read.isLoading) return <Skeleton rows={3} label={label} />;
-  if (!read.data) return <ProblemNotice error={read.error} onRetry={() => void read.refetch()} />;
+  if (!read.data) return <ProblemNotice what="Your campaign figures did not load." error={read.error} onRetry={() => void read.refetch()} />;
   return <>{children(read.data)}</>;
+}
+
+/** The server writes hours as "10:00-13:00"; the console says "10am to 1pm". Other words pass as they are. */
+export function hoursWords(value: string): string {
+  const [start, end, more] = value.split("-");
+  return start && end && more === undefined ? clockRange(start, end) : value;
 }
 
 /** "1 campaign" / "3 campaigns and lines", for a count of holders. */

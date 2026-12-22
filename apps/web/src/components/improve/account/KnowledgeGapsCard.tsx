@@ -36,7 +36,7 @@ export function KnowledgeGapsCard({ slug }: AccountCardProps) {
       {questions.isLoading ? (
         <Skeleton rows={3} label="Reading what callers asked" />
       ) : !questions.data ? (
-        <ProblemNotice error={questions.error} onRetry={() => void questions.refetch()} />
+        <ProblemNotice what="Your callers' questions did not load." error={questions.error} onRetry={() => void questions.refetch()} />
       ) : asked.length === 0 ? (
         <Quiet>Your agents had an answer for everything callers asked.</Quiet>
       ) : (

@@ -55,7 +55,7 @@ export function GiveCallersTimeCard({ holder, canWrite, refusal }: ImproveCardPr
       {read.isLoading ? (
         <Skeleton rows={1} label="Reading whether callers get time" />
       ) : !data ? (
-        <ProblemNotice error={read.error} onRetry={() => read.refetch()} />
+        <ProblemNotice what="This setting did not load." error={read.error} onRetry={() => read.refetch()} />
       ) : (
         <>
           <ToggleSwitch

@@ -36,7 +36,7 @@ export function MistakesCard({ slug, holder }: Pick<ImproveCardProps, "slug" | "
               {mistakes.map((m) => {
                 const fix = callMistakeFix(m.status);
                 return (
-                  <li key={m.kind} className="py-2.5 first:pt-0">
+                  <li key={m.kind} className="py-2.5 first:pt-0 last:pb-0">
                     <p className="text-body text-ink [overflow-wrap:anywhere]">{m.label}</p>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="text-meta text-ink-muted tabular-nums">

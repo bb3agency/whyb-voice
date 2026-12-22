@@ -23,7 +23,7 @@ import {
   WEEKLY_SUMMARY,
 } from "./fixtures/accountImprove";
 import { FIXTURE_CAMPAIGN_ID, campaignPage, detailRoutes, progressFixture } from "./campaignFixtures";
-import { renderClientPage, stillLoading, type Routes } from "./harness";
+import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
 
 /**
  * The account Improve page (founder, 24-25 Nov 2026): each card's empty, too-few and data
@@ -41,7 +41,7 @@ const OWNER: Me = {
 };
 
 const IMPROVE = "/v1/improve";
-const LATEST = "/v1/improve/weekly-summaries?limit=1";
+const LATEST = "/v1/improve/weekly-summaries?limit=2";
 
 function account(over: Partial<AccountImprove> = {}): AccountImprove {
   return { ...EMPTY_ACCOUNT_IMPROVE, ...over };
@@ -110,7 +110,7 @@ describe("Your week", () => {
   it("shows the latest paragraph with its figures, and past weeks on request", async () => {
     const earlier = { ...WEEKLY_SUMMARY, id: "sum-0", week_start: "2026-11-09", paragraph: "A quieter week." };
     const { container } = await render(<WeeklySummaryCard />, account(), {
-      [LATEST]: [WEEKLY_SUMMARY],
+      [LATEST]: [WEEKLY_SUMMARY, earlier],
       "/v1/improve/weekly-summaries?limit=26": [WEEKLY_SUMMARY, earlier],
     });
     expect(await screen.findByText(WEEKLY_SUMMARY.paragraph)).toBeTruthy();
@@ -124,6 +124,14 @@ describe("Your week", () => {
     fireEvent.click(screen.getByRole("button", { name: "Past weeks" }));
     const past = await screen.findByRole("list", { name: "Past weeks" });
     expect(within(past).getByText("A quieter week.")).toBeTruthy();
+  });
+});
+
+describe("Past weeks", () => {
+  it("is not offered while there is only this week", async () => {
+    await render(<WeeklySummaryCard />, account(), { [LATEST]: [WEEKLY_SUMMARY] });
+    expect(await screen.findByText(WEEKLY_SUMMARY.paragraph)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Past weeks" })).toBeNull();
   });
 });
 
@@ -172,6 +180,8 @@ describe("Compare your campaigns", () => {
     );
     expect(screen.getByText(/reaching its goal on 50% of/)).toBeTruthy();
     expect(screen.getByText(/8 words; the others 30 words/)).toBeTruthy();
+    expect(screen.getByText(/10am to 1pm; the others all day/)).toBeTruthy();
+    expect(within(table).getByRole("columnheader", { name: "Hang up in 20 seconds" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Change the calling hours on Renewals" })).toBeTruthy();
     await expectNoA11yViolations(container, "CompareCard");
 
@@ -197,6 +207,8 @@ describe("Compare your campaigns", () => {
     await render(<CompareCard slug="acme" />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }), {
       "POST /v1/inbound-lines/line-1/proposal": {},
       "POST /v1/campaigns/camp-other/script/proposal": {},
+      "/v1/campaigns/camp-other/workspace": { proposal: { id: "d1", status: "ready" } },
+      "/v1/inbound-lines/line-1": { proposal: { id: "d2", status: "ready" } },
     });
     const use = (await screen.findByRole("button", { name: "Use what works: opening line" })) as HTMLButtonElement;
     await waitFor(() => expect(use.disabled).toBe(false));
@@ -206,6 +218,21 @@ describe("Compare your campaigns", () => {
     fireEvent.change(screen.getByLabelText("Use what works on"), { target: { value: "line-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Use what works: opening line" }));
     expect(await review()).toBe("/c/acme/inbound/line-1#line-script");
+  });
+});
+
+describe("a draft Pip is still writing", () => {
+  it("cannot be asked for a second time", async () => {
+    await render(<CompareCard slug="acme" />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }), {
+      "POST /v1/campaigns/camp-other/script/proposal": {},
+      "/v1/campaigns/camp-other/workspace": { proposal: { id: "d1", status: "drafting" } },
+    });
+    const name = "Use what works: opening line";
+    const use = await screen.findByRole("button", { name });
+    await waitFor(() => expect((use as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(use);
+    expect(await screen.findByText(/Pip is writing it/)).toBeTruthy();
+    expect((screen.getByText(/Pip is writing it/).parentElement?.querySelector("button") as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
@@ -332,7 +359,7 @@ describe("Pip's fixes", () => {
     const { container } = await render(<PipFixesCard slug="acme" />, account({ fixes: FULL_ACCOUNT_IMPROVE.fixes }));
     const rows = within(await screen.findByRole("list", { name: "Pip's fixes" })).getAllByRole("listitem");
     expect(rows[0]!.textContent).toContain("Repaired lines the script checks found");
-    expect(rows[1]!.textContent).toContain("Set the calling hours to 10:00 to 13:00");
+    expect(rows[1]!.textContent).toContain("Set the calling hours to 10am to 1pm");
     expect(within(rows[0]!).getByRole("link").getAttribute("href")).toBe("/c/acme/campaigns/camp-other?tab=script");
     expect(within(rows[2]!).getByRole("link").getAttribute("href")).toBe("/c/acme/inbound/line-1#line-script");
     // Narrowed hours are a setting, not a script version: they are put back on the campaign's
@@ -367,6 +394,24 @@ describe("the page", () => {
     }
     expect(calls.filter((c) => c.method === "GET" && c.path === IMPROVE)).toHaveLength(1);
     await expectNoA11yViolations(container, "ImprovePage");
+  });
+});
+
+describe("the page when the shared read fails", () => {
+  it("says it once, keeps the cards with reads of their own, and offers Try again", async () => {
+    await renderClientPage(<ImprovePage params={Promise.resolve({ slug: "acme" })} />, {
+      "/v1/me": OWNER,
+      [IMPROVE]: problem(500, { title: "Something went wrong" }),
+      [LATEST]: [WEEKLY_SUMMARY],
+      "/v1/teach/questions": { items: [CALLER_QUESTION], open_count: 1 },
+    });
+    expect(await screen.findByText(WEEKLY_SUMMARY.paragraph)).toBeTruthy();
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]!.textContent).toContain("Your campaign figures did not load.");
+    expect(within(alerts[0]!).getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Compare your campaigns" })).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Questions no agent could answer" })).toBeTruthy();
   });
 });
 

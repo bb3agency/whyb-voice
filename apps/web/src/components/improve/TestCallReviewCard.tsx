@@ -33,7 +33,7 @@ export function TestCallReviewCard({ slug, holder }: { slug: string; holder: Hol
       {calls.isLoading ? (
         <Skeleton rows={2} label="Loading your test calls" />
       ) : !calls.data ? (
-        <ProblemNotice error={calls.error} onRetry={() => void calls.refetch()} />
+        <ProblemNotice what="Your test calls did not load." error={calls.error} onRetry={() => void calls.refetch()} />
       ) : !latest ? (
         <p className="text-meta text-ink-muted">No test call yet. Call yourself to hear it first.</p>
       ) : STILL_ON.has(latest.status) ? (
@@ -51,7 +51,7 @@ function Review({ slug, callId, placedAt }: { slug: string; callId: string; plac
   const { session, href } = useClientRealm();
   const call = useCall(session, callId);
   if (call.isLoading) return <Skeleton rows={2} label="Loading the test call's review" />;
-  if (!call.data) return <ProblemNotice error={call.error} onRetry={() => void call.refetch()} />;
+  if (!call.data) return <ProblemNotice what="This test call did not load." error={call.error} onRetry={() => void call.refetch()} />;
   const { steps, mistakes } = call.data;
   return (
     <div className="space-y-3">

@@ -17,7 +17,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
 import { ImproveCard } from "../ImproveCard";
-import { Quiet, WithAccountImprove, type AccountCardProps } from "./shared";
+import { Quiet, WithAccountImprove, hoursWords, type AccountCardProps } from "./shared";
 
 export const FIXES_TITLE = `${ASSISTANT_NAME}'s fixes`;
 
@@ -30,7 +30,7 @@ function fixWords(fix: PipFix): string {
     case "pip_notices":
       return "Added the notices to the opening line";
     case "best_hours":
-      return fix.detail ? `Set the calling hours to ${fix.detail.replace("-", " to ")}` : "Set the best calling hours";
+      return fix.detail ? `Set the calling hours to ${hoursWords(fix.detail)}` : "Set the best calling hours";
     case "opening_winner":
       return "Made the winning opening the one every call uses";
   }

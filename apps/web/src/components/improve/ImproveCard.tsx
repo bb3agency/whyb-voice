@@ -40,20 +40,23 @@ export function ImproveCard({
   children: ReactNode;
 }) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
+  // Beside the title: at the end of the hint it was pushed to the far edge wherever that wrapped.
+  const tip = info ? (
+    <InfoTip label={title.toLowerCase()} align="start">
+      {info}
+    </InfoTip>
+  ) : null;
   // Campaigns draw this card too and keep the frame below.
   if (useLook()) {
     return (
-      <section aria-label={title}>
+      // The panel fills the section, so two cards side by side in a grid end on one line.
+      <section aria-label={title} className="flex flex-col *:flex-1">
         <Panel>
-          <Heading className={headingLevel === 2 ? "text-heading text-ink" : "text-body font-semibold text-ink"}>{title}</Heading>
-          <p className="mt-0.5 flex items-center gap-1 text-meta text-ink-muted">
-            <span>{hint}</span>
-            {info && (
-              <InfoTip label={title.toLowerCase()} align="start">
-                {info}
-              </InfoTip>
-            )}
-          </p>
+          <div className="flex items-center gap-1">
+            <Heading className={headingLevel === 2 ? "text-heading text-ink" : "text-body font-semibold text-ink"}>{title}</Heading>
+            {tip}
+          </div>
+          <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>
           <div className="mt-3">{children}</div>
         </Panel>
       </section>
@@ -61,15 +64,11 @@ export function ImproveCard({
   }
   return (
     <section className="rounded-card border border-line p-4 sm:p-5" aria-label={title}>
-      <Heading className="text-body font-semibold text-ink">{title}</Heading>
-      <p className="mt-0.5 flex items-center gap-1 text-meta text-ink-muted">
-        <span className="block">{hint}</span>
-        {info && (
-          <InfoTip label={title.toLowerCase()} align="start">
-            {info}
-          </InfoTip>
-        )}
-      </p>
+      <div className="flex items-center gap-1">
+        <Heading className="text-body font-semibold text-ink">{title}</Heading>
+        {tip}
+      </div>
+      <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -105,7 +104,7 @@ export function WithDiagnosis({
   const diagnosis = useHolderDiagnosis(session, holder);
   if (diagnosis.isLoading) return <Skeleton rows={3} label={label} />;
   if (!diagnosis.data) {
-    return <ProblemNotice error={diagnosis.error} onRetry={() => void diagnosis.refetch()} />;
+    return <ProblemNotice what="What these calls show did not load." error={diagnosis.error} onRetry={() => void diagnosis.refetch()} />;
   }
   return <>{children(diagnosis.data)}</>;
 }

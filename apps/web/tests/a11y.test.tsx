@@ -3236,7 +3236,7 @@ const CLIENT_SCREENS: Screen[] = [
     routes: {
       "/v1/me": ME,
       "/v1/improve": FULL_ACCOUNT_IMPROVE,
-      "/v1/improve/weekly-summaries?limit=1": [WEEKLY_SUMMARY],
+      "/v1/improve/weekly-summaries?limit=2": [WEEKLY_SUMMARY],
       "/v1/teach/questions": { items: [CALLER_QUESTION], open_count: 1 },
     },
   },

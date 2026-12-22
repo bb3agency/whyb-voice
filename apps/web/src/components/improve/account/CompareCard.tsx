@@ -13,10 +13,10 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 
-import { CARD } from "@/components/console/dataTable";
+import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { ANY_LENGTH_LABEL, FIELD, ScrollRegion, formatCount, formatINR } from "@/components/ui";
+import { ANY_LENGTH_LABEL, FIELD, FIELD_LABEL, formatCount, formatINR } from "@/components/ui";
 import {
   holderImproveHref,
   holderOf,
@@ -31,7 +31,7 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
 import { AskPipFix } from "../AskPipFix";
 import { ImproveCard, percent } from "../ImproveCard";
-import { Quiet, WithAccountImprove, type AccountCardProps } from "./shared";
+import { Quiet, WithAccountImprove, hoursWords, type AccountCardProps } from "./shared";
 
 export const COMPARE_TITLE = "Compare your campaigns";
 
@@ -67,7 +67,38 @@ function CompareBody({ slug, data }: { slug: string; data: AccountImprove }) {
     return <Quiet>No campaign or line has calls in the last {window_days} days.</Quiet>;
   }
   const best = compare.holders.find((h) => h.id === compare.best_id) ?? null;
-  const cell = `px-3 py-2.5 text-right text-ink ${CARD.field}`;
+  const columns: DataColumn<HolderRow>[] = [
+    {
+      id: "name",
+      header: "Campaign or line",
+      width: "grow",
+      cell: (h) => (
+        <>
+          <Link
+            href={href(holderImproveHref(slug, holderOf(h)))}
+            className="font-emphasis underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+          >
+            {h.name}
+          </Link>
+          {h.id === compare.best_id && (
+            <StatusPill tone="ok" className="ml-2">
+              Best
+            </StatusPill>
+          )}
+        </>
+      ),
+    },
+    { id: "answered", header: "Answered", align: "right", cell: (h) => (h.kind === "campaign" ? rate(h.answer_rate) : "—") },
+    { id: "stop", header: "Stop early", align: "right", cell: (h) => rate(h.drop_off_share) },
+    { id: "goal", header: "Goal reached", align: "right", cell: (h) => rate(h.goal_rate) },
+    { id: "early", header: `Hang up in ${compare.early_seconds} seconds`, align: "right", cell: (h) => rate(h.early_rate) },
+    {
+      id: "per-goal",
+      header: "Per goal",
+      align: "right",
+      cell: (h) => (h.cost_per_goal_inr === null ? "—" : formatINR(h.cost_per_goal_inr)),
+    },
+  ];
   return (
     <>
       {best ? (
@@ -85,52 +116,13 @@ function CompareBody({ slug, data }: { slug: string; data: AccountImprove }) {
           calls each.
         </p>
       )}
-      {/* One card a row on a phone, as every other table; `data-slot` is how the look frames it. */}
-      <div data-slot="table">
-      <ScrollRegion label="Your campaigns and lines compared">
-        <table className={`w-full text-left text-meta sm:min-w-[36rem] ${CARD.table}`}>
-          <caption className="sr-only">
-            Your campaigns and lines, last {window_days} days, most answered calls first
-          </caption>
-          <thead className={`text-ink-muted ${CARD.head}`}>
-            <tr className="border-b border-line">
-              <th scope="col" className="px-3 py-2 font-semibold">Campaign or line</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">Answered</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">Stop early</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">Goal reached</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">Hang up in {compare.early_seconds}s</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">Per goal</th>
-            </tr>
-          </thead>
-          <tbody className={`divide-y divide-line tabular-nums ${CARD.body}`}>
-            {compare.holders.map((h) => (
-              <tr key={h.id} className={`${CARD.row} ${h.id === compare.best_id ? "bg-brand-soft/50" : ""}`}>
-                <th scope="row" className={`px-3 py-2.5 ${CARD.title} font-semibold max-sm:font-semibold!`}>
-                  <Link
-                    href={href(holderImproveHref(slug, holderOf(h)))}
-                    className="text-ink underline-offset-2 hover:underline [overflow-wrap:anywhere]"
-                  >
-                    {h.name}
-                  </Link>
-                  {h.id === compare.best_id && (
-                    <StatusPill tone="ok" className="ml-2">
-                      Best
-                    </StatusPill>
-                  )}
-                </th>
-                <td data-label="Answered" className={cell}>{h.kind === "campaign" ? rate(h.answer_rate) : "—"}</td>
-                <td data-label="Stop early" className={cell}>{rate(h.drop_off_share)}</td>
-                <td data-label="Goal reached" className={cell}>{rate(h.goal_rate)}</td>
-                <td data-label={`Hang up in ${compare.early_seconds}s`} className={cell}>{rate(h.early_rate)}</td>
-                <td data-label="Per goal" className={cell}>
-                  {h.cost_per_goal_inr === null ? "—" : formatINR(h.cost_per_goal_inr)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </ScrollRegion>
-      </div>
+      <DataTable
+        label={`Your campaigns and lines, last ${window_days} days, most answered calls first`}
+        columns={columns}
+        rows={compare.holders}
+        getRowId={(h) => h.id}
+        rowClassName={(h) => (h.id === compare.best_id ? "bg-brand-soft/50" : "")}
+      />
       {best && compare.differences.length > 0 && (
         <UseWhatWorks slug={slug} best={best} holders={compare.holders} differences={compare.differences} />
       )}
@@ -166,27 +158,29 @@ function UseWhatWorks({
       <ul className="mt-2 space-y-1.5" aria-label={`What ${best.name} does differently`}>
         {differences.map((d) => (
           <li key={d.kind} className="text-meta text-ink">
-            <span className="text-ink-muted">{DIFFERENCE_WORDS[d.kind]}:</span> {d.best}; the others {d.others}.
+            <span className="text-ink-muted">{DIFFERENCE_WORDS[d.kind]}:</span> {hoursWords(d.best)}; the others {hoursWords(d.others)}.
           </li>
         ))}
       </ul>
       {target && (
         <div className="mt-3 space-y-3">
-          <label htmlFor={selectId} className="block text-meta font-semibold text-ink">
-            Use what works on
-          </label>
-          <select
-            id={selectId}
-            className={`${FIELD} max-w-sm`}
-            value={targetId}
-            onChange={(e) => setTargetId(e.target.value)}
-          >
-            {others.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
+          <div>
+            <label htmlFor={selectId} className={FIELD_LABEL}>
+              Use what works on
+            </label>
+            <select
+              id={selectId}
+              className={`${FIELD} max-w-sm`}
+              value={targetId}
+              onChange={(e) => setTargetId(e.target.value)}
+            >
+              {others.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+          </div>
           {differences.map((d) =>
             d.instruction ? (
               <div key={d.kind}>

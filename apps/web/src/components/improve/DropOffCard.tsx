@@ -56,6 +56,8 @@ export function DropOffCard({ holder, canWrite, refusal }: ImproveCardProps) {
                     holder={holder}
                     instruction={stepFixInstruction(worst)}
                     label="Fix this step"
+                    // A line's page has a filled button of its own.
+                    variant={holder.kind === "campaign" ? "primary-sm" : "secondary-sm"}
                     canWrite={canWrite}
                     refusal={refusal}
                   />

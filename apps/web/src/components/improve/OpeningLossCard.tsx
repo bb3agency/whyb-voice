@@ -65,6 +65,8 @@ export function OpeningLossCard({ holder, canWrite, refusal }: ImproveCardProps)
                     holder={holder}
                     instruction={openingFixInstruction(holder)}
                     label="Rewrite the opening"
+                    // A line's page has a filled button of its own.
+                    variant={holder.kind === "campaign" ? "primary-sm" : "secondary-sm"}
                     canWrite={canWrite}
                     refusal={refusal}
                   />
