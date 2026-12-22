@@ -147,7 +147,7 @@ function Papers({
         <Files tenantId={client.tenant_id} papers={detail.papers} />
         {open && missing.length > 0 && (
           <p className="text-body text-ink-muted">
-            {to} also asks for: {missing.map((paper) => CERTIFICATE[paper.certificate]).join(", ")}.
+            {to} also asks for: {[...new Set(missing.map((paper) => CERTIFICATE[paper.certificate]))].join(", ")}.
           </p>
         )}
       </section>
@@ -251,20 +251,23 @@ function OwnAccount({
       </h3>
       <dl className="divide-y divide-line border-y border-line">
         <Value label="Sub-account" value={account.reference} />
+        <Value label="State" value={ACCOUNT_STATE[account.status]} copy={false} />
       </dl>
-      <p className="text-body text-ink-muted">{ACCOUNT_STATE[account.status]}</p>
     </section>
   );
 }
 
-function Value({ label, value }: { label: string; value: string | null }) {
+function Value({ label, value, copy = true }: { label: string; value: string | null; copy?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2.5">
       <div className="min-w-0">
         <dt className="text-meta text-ink-muted">{label}</dt>
         <dd className="text-body text-ink [overflow-wrap:anywhere]">{value ?? "Not on file"}</dd>
       </div>
-      {value && <CopyButton value={value} label={`Copy ${label.toLowerCase()}`} />}
+      {/* Out by its own padding, so the icon ends where the buttons under it do. */}
+      {value && copy && (
+        <CopyButton value={value} label={`Copy ${label.toLowerCase()}`} className="-mr-1.5 touch:-mr-3.5" />
+      )}
     </div>
   );
 }
@@ -277,9 +280,10 @@ function Files({ tenantId, papers }: { tenantId: string; papers: JourneyDetail["
   }
   return (
     <>
-      <ul className="space-y-2">
+      {/* One list with the facts above it: the same rules between the rows. */}
+      <ul className="-mt-3 divide-y divide-line border-b border-line">
         {papers.map((paper) => (
-          <li key={paper.id} className="flex flex-wrap items-center justify-between gap-3">
+          <li key={paper.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
             <span className="min-w-0 text-body text-ink [overflow-wrap:anywhere]">
               {lookup(KIND, paper.kind) ?? paper.kind}
             </span>
@@ -397,7 +401,7 @@ function RecordForm({
   onClose: () => void;
 }) {
   const record = useRecordPapers(client.tenant_id);
-  const feedback = useActionFeedback(record, { errorDisplay: "inline", successToast: "Recorded" });
+  const feedback = useActionFeedback(record, { errorDisplay: "inline", successToast: `Result saved for ${client.client}` });
   const [status, setStatus] = useState<RecordApplication["status"]>("accepted");
   const [reference, setReference] = useState(client.application?.reference ?? "");
   const [reason, setReason] = useState("");
@@ -405,6 +409,7 @@ function RecordForm({
     (reference !== (client.application?.reference ?? "") || reason.trim() !== "") &&
       feedback.status !== "success",
   );
+  const to = client.account_label ?? "the phone company";
   // A number is rented under this id where the account takes applications by request.
   const needed = client.sends && status === "accepted";
   return (
@@ -442,7 +447,7 @@ function RecordForm({
         </select>
       </label>
       <label className="block">
-        <span className={FIELD_LABEL}>{needed ? "Its id there" : "Its id there (optional)"}</span>
+        <span className={FIELD_LABEL}>{`Application id at ${to}${needed ? "" : " (optional)"}`}</span>
         <input
           className={`${FIELD} font-mono`}
           value={reference}
@@ -471,11 +476,11 @@ function RecordForm({
         variant={client.sends ? "secondary" : undefined}
         status={feedback.status}
         pendingLabel="Saving…"
-        successLabel="Recorded"
+        successLabel="Saved"
         disabled={!write.allowed || (needed && !reference.trim())}
-        waitingFor={write.allowed && needed && !reference.trim() ? "Type its id there first." : null}
+        waitingFor={write.allowed && needed && !reference.trim() ? `Type the application id at ${to} first.` : null}
       >
-        Record it
+        Save the result
       </ActionButton>
       </FormEnd>
     </form>

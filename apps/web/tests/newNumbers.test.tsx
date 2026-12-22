@@ -249,7 +249,7 @@ describe("the operator's list of new numbers", () => {
     expect(await within(drawer).findByText("What to give Exotel")).toBeTruthy();
     expect(within(drawer).getByRole("button", { name: "Copy gst number" })).toBeTruthy();
     expect(within(drawer).queryByRole("button", { name: /^Send to/ })).toBeNull();
-    const record = within(drawer).getByRole("button", { name: "Record it" });
+    const record = within(drawer).getByRole("button", { name: "Save the result" });
     await waitFor(() => expect(record.matches(":disabled")).toBe(false));
     fireEvent.click(record);
     await waitFor(() => {
