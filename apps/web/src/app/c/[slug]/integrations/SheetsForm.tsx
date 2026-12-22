@@ -151,20 +151,6 @@ export function SheetsForm({
   return (
     <div className="space-y-3">
       <p className="text-meta text-ink-faint">One row per event.</p>
-      {save.error != null && (
-        <div className="mt-3">
-          <ProblemNotice error={save.error} />
-        </div>
-      )}
-      {create.data && (
-        <div className="mt-3">
-          <NoticeBox tone="ok" title="Sheet added">
-            <p className="mt-1">
-              New events will be added to the <strong>{create.data.worksheet}</strong> tab.
-            </p>
-          </NoticeBox>
-        </div>
-      )}
       <form
         className="mt-3 space-y-3"
         noValidate
@@ -184,6 +170,16 @@ export function SheetsForm({
           }
         />
         <EveryCallChoice value={everyCall} onChange={setEveryCall} disabled={!write.allowed} />
+        {/* Beside the button: the form is taller than the drawer, so at its top the answer to a
+            press would be out of sight. */}
+        {save.error != null && <ProblemNotice error={save.error} />}
+        {create.data && (
+          <NoticeBox tone="ok" title="Sheet added">
+            <p className="mt-1">
+              New events will be added to the <strong>{create.data.worksheet}</strong> tab.
+            </p>
+          </NoticeBox>
+        )}
         <ActionButton
           type="submit"
           status={save.status}

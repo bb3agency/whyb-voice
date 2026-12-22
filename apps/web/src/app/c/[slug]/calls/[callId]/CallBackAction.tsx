@@ -4,7 +4,7 @@ import Link from "next/link";
 import { PhoneForwarded } from "lucide-react";
 
 import { TEXT_ACTION } from "@/components/console/section";
-import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { ANY_LENGTH_LABEL, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import type { useCallbackEligibility, useWriteAccess } from "@/lib/api/hooks";
 
 /** The eligibility rule for "a call back booked on this call is still to come". */
@@ -53,8 +53,8 @@ export function CallBackAction({
   buttonAbove?: boolean;
 }) {
   const lead = leadHref ? (
-    <Link href={leadHref} className={`${TEXT_ACTION} max-w-full`}>
-      <span className="min-w-0 [overflow-wrap:anywhere]">{leadLabel}</span>
+    <Link href={leadHref} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+      {leadLabel}
     </Link>
   ) : null;
 

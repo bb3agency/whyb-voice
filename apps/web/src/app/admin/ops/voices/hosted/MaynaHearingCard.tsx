@@ -11,7 +11,7 @@ import { Drawer } from "@/components/console/drawer";
 import { InfoTip } from "@/components/console/infoTip";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice, Skeleton, formatCount, formatRupeeRateExact } from "@/components/ui";
+import { ANY_LENGTH_LABEL, NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice, Skeleton, formatCount, formatRupeeRateExact } from "@/components/ui";
 import { useMaynaHearing, type MaynaHearing } from "@/lib/api/opsHostedVoices";
 
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
@@ -96,7 +96,7 @@ function StayWithSarvam({ data }: { data: MaynaHearing }) {
       <ul className="mt-2 space-y-1">
         {data.agents_sarvam_hears.map((agent) => (
           <li key={agent.agent_id}>
-            <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={TEXT_ACTION}>
+            <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
               {agent.agent_name}
             </Link>
             <span className="text-meta text-ink-muted">{`, ${agent.tenant_name}: ${agent.languages.join(", ")}`}</span>
@@ -182,7 +182,7 @@ export function MaynaHearingCard() {
         <ul aria-label="Accounts testing Mayna" className="flex flex-wrap gap-x-4 gap-y-1">
           {testing.map((account) => (
             <li key={account.tenant_id}>
-              <Link href={`/admin/tenants/${account.tenant_id}/agents`} className={TEXT_ACTION}>
+              <Link href={`/admin/tenants/${account.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
                 {account.name}
               </Link>
             </li>

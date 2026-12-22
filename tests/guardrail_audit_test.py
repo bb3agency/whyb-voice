@@ -1241,7 +1241,9 @@ class TestRedactionExposure:
             # non-secret metadata, and the reply to an operator-run test invocation — all
             # free-form by necessity, none from a live call. See check_redaction_exposure.py.
             "ToolOut.config",
-            "ToolSavedOut.config",
+            # The owner's own settings after a save, and as one campaign or line changed them.
+            "SetupSavedOut.config",
+            "JobActionOut.config",
             "SetupOut.config",
             "CredentialOut.non_secret",
             "TestActionOut.payload",

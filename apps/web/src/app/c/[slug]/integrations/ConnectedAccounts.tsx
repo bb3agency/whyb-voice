@@ -60,6 +60,7 @@ import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 
 import type { KeyKind } from "../agents/actions/params";
 import { INTEGRATION_KEYS } from "./anchors";
+import { AccountLine, CONNECT_WIDTH, ServiceRow } from "./ServiceRow";
 import { UsedBy, WhatStops } from "./UsedBy";
 import { useAccountSignIn } from "./useAccountSignIn";
 import { WhatsAppRow } from "./whatsapp/WhatsAppRow";
@@ -156,7 +157,7 @@ export function ConnectedAccounts({
    * working). Disconnect is always beside it.
    */
   const accountActions = (c: IntegrationCredential) => (
-    <span className="flex flex-wrap items-center gap-x-4">
+    <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
       {needsReconnect(c) ? (
         <ActionButton
           variant="primary-sm"
@@ -304,55 +305,45 @@ export function ConnectedAccounts({
                 // Nothing to press and nothing connected: a status line, not a dead button.
                 const unavailable = !available && mine.length === 0;
                 return (
-                  <li key={s.kind} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-                    <div className="flex min-w-0 items-start gap-4">
-                      <IconTile service={s.kind} />
-                      <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-body font-semibold text-ink">
-                          {s.label}
-                          {mine.some(needsReconnect) ? (
-                            <StatusPill tone="warn">Needs reconnecting</StatusPill>
-                          ) : mine.length > 0 ? (
-                            <StatusPill tone="ok">Connected</StatusPill>
-                          ) : (
-                            <StatusPill>{unavailable ? "Not available yet" : "Not connected"}</StatusPill>
-                          )}
-                        </p>
-                        {/* One question per row, after the line it explains: what we do in
-                            the account, or, while it cannot be connected, why not. Two
-                            stacked disclosures read as two problems. */}
-                        <p className="text-meta text-ink-muted">
-                          {s.what}{" "}
-                          {unavailable ? (
-                            <Why inline label="Why not yet?">
-                              We have not switched this on yet.
-                            </Why>
-                          ) : s.why ? (
-                            <Why inline>
-                              {(Array.isArray(s.why) ? s.why : [s.why]).map((line) => (
-                                <span key={line} className="block">
-                                  {line}
-                                </span>
-                              ))}
-                            </Why>
-                          ) : null}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="min-w-0 space-y-1.5 empty:hidden sm:text-right">
-                      {mine.map((c) => (
-                        <div key={c.id} className="space-y-1.5">
-                          <div>
-                            <p className="text-body text-ink [overflow-wrap:anywhere]">{c.label}</p>
-                            <UsedBy usage={usage.data} ids={[c.id]} />
-                          </div>
-                          <div className="flex sm:justify-end">{accountActions(c)}</div>
-                          {checkResult(c)}
-                        </div>
-                      ))}
-                      {unavailable ? null : mine.length === 0 ? (
+                  <ServiceRow
+                    key={s.kind}
+                    service={s.kind}
+                    name={s.label}
+                    state={
+                      mine.some(needsReconnect) ? (
+                        <StatusPill tone="warn">Needs reconnecting</StatusPill>
+                      ) : mine.length > 0 ? (
+                        <StatusPill tone="ok">Connected</StatusPill>
+                      ) : (
+                        <StatusPill>{unavailable ? "Not available yet" : "Not connected"}</StatusPill>
+                      )
+                    }
+                    // One question per row, after the line it explains: what we do in the account,
+                    // or, while it cannot be connected, why not. Two stacked disclosures read as two
+                    // problems.
+                    what={
+                      <>
+                        {s.what}{" "}
+                        {unavailable ? (
+                          <Why inline label="Why not yet?">
+                            We have not switched this on yet.
+                          </Why>
+                        ) : s.why ? (
+                          <Why inline>
+                            {(Array.isArray(s.why) ? s.why : [s.why]).map((line) => (
+                              <span key={line} className="block">
+                                {line}
+                              </span>
+                            ))}
+                          </Why>
+                        ) : null}
+                      </>
+                    }
+                    action={
+                      unavailable ? null : mine.length === 0 ? (
                         <ActionButton
                           variant="secondary-sm"
+                          className={CONNECT_WIDTH}
                           status={statusFor(s.kind)}
                           disabled={!canConnect || !available || (connect.isPending && connect.variables !== s.kind)}
                           onClick={() => signIn(s.kind)}
@@ -375,9 +366,21 @@ export function ConnectedAccounts({
                         >
                           Connect another
                         </ActionButton>
-                      )}
-                    </div>
-                  </li>
+                      )
+                    }
+                  >
+                    {mine.length > 0
+                      ? mine.map((c) => (
+                          <div key={c.id} className="space-y-1.5">
+                            <AccountLine actions={accountActions(c)}>
+                              <p className="text-body text-ink [overflow-wrap:anywhere]">{c.label}</p>
+                              <UsedBy usage={usage.data} ids={[c.id]} />
+                            </AccountLine>
+                            {checkResult(c)}
+                          </div>
+                        ))
+                      : null}
+                  </ServiceRow>
                 );
               })}
               <WhatsAppRow session={session} usage={usage.data} providerKeys={keys.filter((c) => WHATSAPP_KINDS.includes(c.kind))} />

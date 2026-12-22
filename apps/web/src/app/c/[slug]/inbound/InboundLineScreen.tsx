@@ -31,6 +31,7 @@ import { DiagnoseCards } from "@/components/improve/DiagnoseCards";
 import { GiveCallersTimeCard } from "@/components/improve/GiveCallersTimeCard";
 import { ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
 import {
+  ANY_LENGTH_LABEL,
   FIELD,
   FIELD_LABEL,
   PRIMARY_BUTTON_SM,
@@ -858,8 +859,8 @@ function NumbersSection({
             <p className="text-body text-ink-muted [overflow-wrap:anywhere]">
               {voice.name} is not taking calls, so callers hear nothing.
             </p>
-            <Link href={href(`/c/${session.orgSlug}/agents/${voice.id}`)} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
-              <span className="min-w-0 [overflow-wrap:anywhere]">Open {voice.name}</span>
+            <Link href={href(`/c/${session.orgSlug}/agents/${voice.id}`)} className={`${SECONDARY_BUTTON_SM} ${ANY_LENGTH_LABEL}`}>
+              Open {voice.name}
             </Link>
           </div>
         )}

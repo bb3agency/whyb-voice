@@ -18,7 +18,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
-import { FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
+import { ANY_LENGTH_LABEL, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
@@ -212,7 +212,7 @@ function JobLinks({ jobs, agentName }: { jobs: AgentTeamAlert["jobs"]; agentName
           <ul className="flex flex-wrap gap-x-4 gap-y-2">
             {jobs.map((job) => (
               <li key={`${job.kind}:${job.id}`}>
-                <Link href={href(jobAlertsPath(session.orgSlug, job.kind, job.id))} className={TEXT_ACTION}>
+                <Link href={href(jobAlertsPath(session.orgSlug, job.kind, job.id))} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
                   <span className="text-ink-muted">{job.kind === "campaign" ? "Campaign" : "Inbound line"}</span>{" "}
                   {job.name}
                 </Link>

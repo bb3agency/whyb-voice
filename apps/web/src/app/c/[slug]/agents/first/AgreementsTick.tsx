@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Check, ChevronDown, ExternalLink } from "lucide-react";
 
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import type { LegalDocumentState } from "@/lib/api/agreements";
 
 /** The tick's key among Hear it's ticks. */
@@ -69,7 +70,7 @@ export function AgreementsTick({
                 aria-expanded={expanded}
                 aria-controls={`${base}-${doc.slug}`}
                 onClick={() => setOpen(expanded ? null : doc.slug)}
-                className="press inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-meta font-medium text-brand-strong hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                className={TEXT_ACTION_SM}
               >
                 {doc.title}
                 <ChevronDown

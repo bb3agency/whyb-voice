@@ -135,7 +135,7 @@ export function AnnouncementBar({
           ) : null}
         </div>
         {action ? (
-          <Link href={action.href} className={clsx(TEXT_ACTION, "max-w-[40%] shrink-0")}>
+          <Link href={action.href} className={clsx(TEXT_ACTION, "max-w-[40%] shrink-0 whitespace-normal")}>
             {/* Cut to two lines like the headline, and opened by the same "More": a long
                 link label used to stay cut with no way to read it. */}
             <span ref={link} className={clsx("break-words", !expanded && "line-clamp-2")}>

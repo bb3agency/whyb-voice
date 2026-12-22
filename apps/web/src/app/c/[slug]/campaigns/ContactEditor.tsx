@@ -227,7 +227,7 @@ export function ContactEditor({
     <button
       type="button"
       onClick={downloadSample}
-      className="press inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+      className="press button-words inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
     >
       <Download aria-hidden className="h-3.5 w-3.5" />
       Sample CSV

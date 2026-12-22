@@ -8,7 +8,7 @@ import { CheckCircle2, PhoneIncoming, PhoneOutgoing } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
-import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import { ANY_LENGTH_LABEL, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useCreateInboundLine } from "@/lib/api/inboundLines";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
@@ -81,8 +81,8 @@ export function CreatedPanel({ agent, slug }: { agent: { id: string; name: strin
         <p className="mt-1 max-w-prose text-body text-ink-muted">{NEW_AGENT.createdHint}</p>
         <div className="mt-6 space-y-4">
           <GiveItAJob agentId={agent.id} slug={slug} />
-          <Link href={href(`/c/${slug}/agents/${agent.id}`)} className={`${TEXT_ACTION} max-w-full`}>
-            <span className="min-w-0 [overflow-wrap:anywhere]">Open {agent.name}</span>
+          <Link href={href(`/c/${slug}/agents/${agent.id}`)} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+            Open {agent.name}
           </Link>
         </div>
       </section>

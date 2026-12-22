@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Sparkles } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
-import { SECONDARY_BUTTON } from "@/components/ui";
+import { ANY_LENGTH_LABEL, SECONDARY_BUTTON } from "@/components/ui";
 import { hearLine, useSuggest, type Review, type ReviewItem } from "@/lib/api/speaking";
 
 import { HEAR_MAX, isInstruction, smallPrice, wordsToHear } from "../describe";
@@ -75,7 +75,7 @@ export function Helps({
                   type="button"
                   lang={review.language}
                   onClick={() => onPick(offer)}
-                  className={`${SECONDARY_BUTTON} justify-start! text-left text-[1.125rem]! leading-[1.6] [overflow-wrap:anywhere]`}
+                  className={`${SECONDARY_BUTTON} ${ANY_LENGTH_LABEL} justify-start! text-left text-[1.125rem]! leading-[1.6]`}
                 >
                   {offer}
                 </button>

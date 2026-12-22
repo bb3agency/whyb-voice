@@ -375,7 +375,7 @@ export function ReviewCard({
 
 /** On a phone Keep takes two thirds, so the thumb finds it without looking. */
 const MAIN_ROW = "grid grid-cols-3 gap-2 sm:flex";
-const SIDE_ROW = "flex gap-2 pr-12 sm:flex-1 sm:pr-0";
+const SIDE_ROW = "flex gap-2 pr-12 sm:flex-1 sm:gap-1.5 sm:pr-0";
 
 function Key({
   letter,

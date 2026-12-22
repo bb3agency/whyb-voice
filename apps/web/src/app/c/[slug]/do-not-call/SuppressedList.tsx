@@ -278,7 +278,7 @@ function RowAction({
         type="button"
         onClick={onRestore}
         aria-label={`Restore ${formatPhone(entry.phone_e164)} — check why it was added first`}
-        className="press inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-meta font-medium text-ink-muted enabled:hover:bg-ink/[0.05] enabled:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+        className="press button-words inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-meta font-medium text-ink-muted enabled:hover:bg-ink/[0.05] enabled:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
       >
         <RotateCcw className="h-3.5 w-3.5" aria-hidden />
         {COPY.restore}
@@ -301,7 +301,7 @@ function RowAction({
       onClick={onRemove}
       // Named for the row: forty buttons called "Remove" are forty identical announcements.
       aria-label={`Remove ${formatPhone(entry.phone_e164)} from the do-not-call list`}
-      className="press inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-meta font-medium text-ink-muted enabled:hover:bg-ink/[0.05] enabled:hover:text-danger disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+      className="press button-words inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-meta font-medium text-ink-muted enabled:hover:bg-ink/[0.05] enabled:hover:text-danger disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
     >
       <Trash2 className="h-3.5 w-3.5" aria-hidden />
       {removing ? COPY.removing : COPY.remove}

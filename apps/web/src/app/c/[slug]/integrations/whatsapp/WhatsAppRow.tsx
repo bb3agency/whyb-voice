@@ -1,4 +1,3 @@
-import { IconTile } from "@/components/console/iconTile";
 import { StatusPill } from "@/components/console/statusPill";
 import { SECONDARY_BUTTON_SM, type NoticeTone } from "@/components/ui";
 import { PROVIDER_LABELS, type CredentialUsage, type IntegrationCredential } from "@/lib/api/actions";
@@ -6,6 +5,7 @@ import type { Session } from "@/lib/api/client";
 import { WHATSAPP_ANCHOR, useWhatsApp } from "@/lib/api/whatsapp";
 import { wordsFor } from "@/lib/plainWords";
 
+import { AccountLine, CONNECT_WIDTH, ServiceRow } from "../ServiceRow";
 import { UsedBy } from "../UsedBy";
 import { connectionSteps, headline } from "./steps";
 
@@ -40,32 +40,27 @@ export function WhatsAppRow({
     live.length > 0 ? live.flatMap((a) => a.credential_id ?? []) : providerKeys.map((c) => c.id);
 
   return (
-    <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-      <div className="flex min-w-0 items-start gap-4">
-        <IconTile service="whatsapp" />
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-body font-semibold text-ink">
-            WhatsApp
-            {state ? <StatusPill tone={state.tone}>{state.text}</StatusPill> : null}
-          </p>
-          <p className="text-meta text-ink-muted">Send confirmations and payment links during calls.</p>
-        </div>
-      </div>
-      <div className="min-w-0 space-y-1.5 sm:text-right">
-        {names.length > 0 ? (
-          <div>
-            {names.map((name, i) => (
-              <p key={`${i}-${name}`} className="text-body text-ink tabular-nums [overflow-wrap:anywhere]">
-                {name}
-              </p>
-            ))}
-            <UsedBy usage={usage} ids={connections} />
-          </div>
-        ) : null}
-        <a href={`#${WHATSAPP_ANCHOR}`} className={SECONDARY_BUTTON_SM}>
+    <ServiceRow
+      service="whatsapp"
+      name="WhatsApp"
+      state={state ? <StatusPill tone={state.tone}>{state.text}</StatusPill> : null}
+      what="Send confirmations and payment links during calls."
+      action={
+        <a href={`#${WHATSAPP_ANCHOR}`} className={`${SECONDARY_BUTTON_SM} ${CONNECT_WIDTH}`}>
           {names.length > 0 ? "Manage WhatsApp" : unread ? "See WhatsApp" : "Connect WhatsApp"}
         </a>
-      </div>
-    </li>
+      }
+    >
+      {names.length > 0 ? (
+        <AccountLine>
+          {names.map((name, i) => (
+            <p key={`${i}-${name}`} className="text-body text-ink tabular-nums [overflow-wrap:anywhere]">
+              {name}
+            </p>
+          ))}
+          <UsedBy usage={usage} ids={connections} />
+        </AccountLine>
+      ) : null}
+    </ServiceRow>
   );
 }

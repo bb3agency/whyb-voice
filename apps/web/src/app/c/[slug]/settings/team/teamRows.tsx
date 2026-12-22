@@ -299,7 +299,9 @@ function InviteButtons({
   who: string;
 }) {
   return (
-    <span className="hidden items-center justify-end gap-4 sm:flex">
+    // An invitation's Role is one word, so its two buttons reach over the empty rest of that cell
+    // instead of making the whole table scroll sideways.
+    <span className="-ml-22 hidden items-center justify-end gap-4 sm:flex">
       <ActionButton
         variant="secondary-sm"
         status={statusFor(ctx.resendStatus, row.invitation.id)}
@@ -307,8 +309,6 @@ function InviteButtons({
         onClick={() => ctx.onResend(row.invitation)}
         aria-label={`Send the invitation to ${who} again`}
         successLabel="Sent"
-        // The button's own `max-w-full` is circular in a column sized to its content.
-        className="max-w-none! shrink-0 whitespace-nowrap"
       >
         Send again
       </ActionButton>

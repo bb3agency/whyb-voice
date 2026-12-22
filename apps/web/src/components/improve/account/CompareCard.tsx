@@ -16,7 +16,7 @@ import { useId, useState } from "react";
 import { CARD } from "@/components/console/dataTable";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { FIELD, ScrollRegion, formatCount, formatINR } from "@/components/ui";
+import { ANY_LENGTH_LABEL, FIELD, ScrollRegion, formatCount, formatINR } from "@/components/ui";
 import {
   holderImproveHref,
   holderOf,
@@ -208,7 +208,7 @@ function UseWhatWorks({
               <Link
                 key={d.kind}
                 href={href(`/c/${slug}/campaigns/${encodeURIComponent(target.id)}`)}
-                className={`${TEXT_ACTION_SM} -mx-2 last:-mb-1.5 touch:last:-mb-3`}
+                className={`${TEXT_ACTION_SM} ${ANY_LENGTH_LABEL} -mx-2 last:-mb-1.5 touch:last:-mb-3`}
               >
                 Change the calling hours on {target.name}
               </Link>

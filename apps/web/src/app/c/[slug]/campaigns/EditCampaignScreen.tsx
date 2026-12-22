@@ -148,7 +148,7 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
           >
             Copy as a new draft
           </ActionButton>
-          <button type="button" className={TEXT_ACTION} onClick={() => router.push(detail)}>
+          <button type="button" className={`${TEXT_ACTION} justify-center`} onClick={() => router.push(detail)}>
             Back to the campaign
           </button>
         </div>
