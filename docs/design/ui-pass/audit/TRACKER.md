@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**527 faults: 14 A (broken or unreadable), 149 B (clearly wrong), 364 C (polish).** 6 of 21 areas are in.
+**631 faults: 17 A (broken or unreadable), 173 B (clearly wrong), 441 C (polish).** 7 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -13,6 +13,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [06-script-knowledge](06-script-knowledge.md) | Script, test and knowledge (06-script-knowledge) | 0 | 24 | 107 |
 | [11-integrations](11-integrations.md) | 11 Integrations, API keys, Google/Zoho/HubSpot return page, WhatsApp, and the Integrations section on campaign | 5 | 51 | 61 |
 | [16-admin-client-a](16-admin-client-a.md) | 16 Admin, one client (A): shared header and menu, overview, agents, agent script, numbers, KYC, before-first-c | 2 | 23 | 75 |
+| [17-admin-client-b](17-admin-client-b.md) | Admin, one client (activity, closing, account state, people, feature flags, DND scrub) and operations (alerts, | 3 | 24 | 77 |
 
 | # | Severity | Where | What is wrong | Status |
 |---|---|---|---|---|
@@ -30,6 +31,9 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 11-5 | A | `/integrations`, Send a payment link form, 375 | Three choices are cut and cannot be read: | open |
 | 16-1 | A | prompt `?section=test`, 375 | The results table breaks: | open |
 | 16-2 | A | every page here, failed read, all widths | When a read fails with an ordinary server error there is no "Try again" button, and the notice does not say what failed: | open |
+| 17-1 | A | ops/dnc, release drawer, all widths. Seen | Pressing Cancel shows a green tick: | open |
+| 17-2 | A | closure, closed with an erasure filed, all widths. Seen | The page contradicts itself about an irreversible act. | open |
+| 17-3 | A | ops/maintenance, read-only operator. Seen | An operator without the permission gets a live green "Schedule a window", and live Change / Call it off / End now. | open |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open |
 | 01-5 | B | Pip panel open, any screen, 1440 and 1024 | The 416px panel lies over the page and nothing moves aside: | open |
 | 01-6 | B | Pip panel header, 375 (and /assistant) | The title is not level with its buttons: | open |
@@ -179,6 +183,30 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 16-23 | B | language model, per-account choice (patched) | A model that cannot be chosen fades its own reason to 60%, so the one sentence that explains it is the hardest to read. | open |
 | 16-45 | B | KYC and language model, record read failed | The warning says "Retry the read above; the form comes back with it", but no retry is drawn above (see 2), so the form cannot be brought back without  | open |
 | 16-46 | B | KYC, Require DigiLocker on | "Stop requiring DigiLocker" acts on one press and asks no reason, though turning it on needs one and it is what holds outgoing calls. | open |
+| 17-4 | B | Any failed read on activity, closure, feature-flags, dnd-scrub, dnc, m | "We could not load this. | open |
+| 17-5 | B | feature-flags, dnd-scrub, dnc, maintenance, failed read. Seen | One failure, told twice: | open |
+| 17-6 | B | Every form here for a read-only operator. Seen | A disabled field looks exactly like a live one: | open |
+| 17-7 | B | ops/dnc, suppress drawer, 375. Seen | The pinned button bar floats over the form: | open |
+| 17-8 | B | People (invite, remove access, wrong address) and both DNC drawers, al | Drawers of one console end in different ways: | open |
+| 17-9 | B | Suppress numbers, invite, wrong address, remove access; close, erase,  | Typed work is lost without a word on a stray tap outside, Escape or a tab press; a pasted list of numbers to suppress is the worst case. | open |
+| 17-10 | B | dnd-scrub form before a reference is typed, all widths. Seen | The last field is labelled "Type to confirm": | open |
+| 17-11 | B | ops/healer switched off, 375. Seen | "The auto-healer is switched off", in red, comes after every problem and result: | open |
+| 17-12 | B | ops/healer, "Post on the status page" fold. Code, form seen | The same public post asks first when it starts from a problem (dialog "Show this on the status page", Cancel / Post it) and goes out on one press here | open |
+| 17-13 | B | ops/whatsapp, Meta set-up. Seen | "Served until 14 Dec 2026" in a calm grey chip, eight days after that date (today is 22 Dec 2026). | open |
+| 17-14 | B | ops/maintenance, Schedule drawer. Seen (dead button), code (rest) | "Schedule it" is grey with no reason. | open |
+| 17-15 | B | ops/maintenance, "Call off this window?", all widths. Seen | The two answers are "Cancel" and "Call it off", which mean the same thing in plain English. | open |
+| 17-16 | B | Time boxes in Change window, 375. Seen | "04:00 AM" is cut: | open |
+| 17-17 | B | closure, lifecycle, invite, wrong address, remove, scrub, on arrival.  | An amber line scolds before anything is typed ("A reason is required", "That does not look like an email address." on an empty box), and repeats the " | open |
+| 17-18 | B | feature-flags, a flag "Left over from an older release" with no overri | "Change caller_memory" opens a form that can never be saved: | open |
+| 17-19 | B | ops/alerts table and drawer, all widths. Seen | A row reads "Emailed" (a chip) and "not sent" (red) at once. | open |
+| 17-20 | B | lifecycle, all widths. Seen | A greyed "Suspend" keeps its amber words and amber border, so it looks ready to press. | open |
+| 17-21 | B | ops/dnc list, 375. Seen | Each number carries an extra line, the grey word "Actions" and "…", so a row is 143px against 95px for a read-only operator. | open |
+| 17-22 | B | Typed confirmations, all widths. Seen | The grey placeholder is the very word to type (CLOSE, SUPPRESS, RELEASE), so an empty box looks filled, and a right answer changes only the border col | open |
+| 17-23 | B | lifecycle, suspended or closed. Seen | Under "Account state: | open |
+| 17-24 | B | People, role list on every member row, all widths. Seen | Choosing a role saves at once, with no question. | open |
+| 17-25 | B | ops/whatsapp, Clients table, 1024. Seen | Two of six columns, Templates and Status, are off the right edge; "No end date from Meta" is cut by the fade. | open |
+| 17-26 | B | Dates on activity, closure, erasure, people, dnc, alerts, maintenance, | No year anywhere: | open |
+| 17-27 | B | ops/dnc suppress and release drawers, save failed, all widths. Seen | The failure appears at the top of the drawer, above the fields (release: | open |
 | 01-26 | C | Sidebar, bell, dashboard, 1440 | One idea, three numbers: | open |
 | 01-27 | C | Sidebar collapsed, 1440 and 1024 | The same badge is red when open and a brown dot when collapsed. | open |
 | 01-28 | C | Sidebar, collapsed most of all | Inbound, Make a call, Phone numbers, Call logs and Call-backs are five nearly identical phone outlines; Agents and Call notices share one robot. | open |
@@ -543,3 +571,80 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 16-98 | C | business details, address changed, 375 | The confirm box comes after Business type, two fields below the address it confirms, and the example text inside is the exact phrase, so the empty box | open |
 | 16-99 | C | header, all pages | Meta lines at 13px run together: | open |
 | 16-100 | C | all pages, 375 | The dark Pip button sits on the last card's lower right edge or just under it, over the page's last line on long pages. | open |
+| 17-28 | C | Dialog and drawer footers, 1440. Measured | Cancel is 35px high and the main button 37px beside it. | open |
+| 17-29 | C | People, 1440 and 1024. Measured | Role list 35px beside "Remove access" 30px, on every row. | open |
+| 17-30 | C | alerts and healer; read-only on dnc, people, alerts, healer and whatsa | Notices lie bare on the tinted background (healer: | open |
+| 17-31 | C | feature-flags, all widths. Measured | The fold's own bottom line stands 18px above the panel's edge, two lines close together: | open |
+| 17-32 | C | feature-flags, all widths. Seen | The machine name is said twice ("caller_memory", "Change caller_memory") and the state up to three times (chip, Platform default, In effect); the plai | open |
+| 17-33 | C | feature-flags, 1440. Measured | The three facts stand about 365px apart, so the eye has to travel to compare them. | open |
+| 17-34 | C | feature-flags hint, People WhatsApp title. Seen | The ⓘ sits 3 to 4px lower than the words beside it; on Members and Waiting to sign up it is level. | open |
+| 17-35 | C | closure, erased or erasing, 375. Measured | "What this erasure did not remove" is a browser triangle, not the kit's fold, and leaves 44px at the foot against 20px at the top. | open |
+| 17-36 | C | lifecycle and dnd-scrub, save failed. Seen | The failure stands in its own panel away from the button that failed (on lifecycle under an unrelated sentence). | open |
+| 17-37 | C | People, WhatsApp alerts, all widths. Measured | Two stacked buttons of different widths (286 and 219px); on a phone neither fills the row though "Invite somebody" does. | open |
+| 17-38 | C | People, WhatsApp alerts. Measured | The hint under the field is 13.5px; every other hint is 12px. | open |
+| 17-39 | C | People, WhatsApp alerts. Code | Machine words can reach the screen: | open |
+| 17-40 | C | People, summary, all widths. Seen | It says one thing twice: | open |
+| 17-41 | C | People rows, large number. Seen | "1284 leads assigned" has no comma; the rest of the console groups figures. | open |
+| 17-42 | C | People, deactivated member, 375. Seen | The second line of "Deactivated platform-wide, so they / cannot sign in. | open |
+| 17-43 | C | People, invite drawer after success. Code | The address and a live "Send the invitation" stay after it has been sent, so a second press sends a second one. | open |
+| 17-44 | C | People, invite drawer. Seen | A key icon on "Send the invitation"; the button that opened it shows a person, and sending again shows a paper plane. | open |
+| 17-45 | C | People, "Wrong address?" drawer opened from the row menu, 375. Seen | The drawer opens with a green ring round its close button. | open |
+| 17-46 | C | People, remove access. Seen | "Remove their access" (no undo) is a green main button; cancelling an invitation, which is easy to put right, is red. | open |
+| 17-47 | C | ops/maintenance active or draining; "Call it off" dialog. Seen | Red is also used for "End now and reopen the portals" and "Call it off", which bring service back. | open |
+| 17-48 | C | activity, touch | What "as the client" means is only in a hover tooltip, so a phone never shows it. | open |
+| 17-49 | C | People, touch | What each role may do is only in a hover tooltip on the list. | open |
+| 17-50 | C | activity, filter, all widths. Seen | The choices are in lower case ("everyone", "us", "the client", "automatic"); Alerts and the rest begin with a capital. | open |
+| 17-51 | C | activity, filter, 375. Seen | The last choice, "automatic", fades out at the right edge. | open |
+| 17-52 | C | activity, On column, 1024 and 375. Seen | The full 36-letter id breaks over two lines in every row and is most of what the row shows. | open |
+| 17-53 | C | activity, filter with no match. Seen | The small "Show everyone" sits under centred words in a panel whose content is otherwise at the left; the count also vanishes from the summary. | open |
+| 17-54 | C | closure, open and closed, 1440. Measured | The form is 666px wide and lifecycle's 576px inside panels 1,120px wide, so the right 40 to 50% is blank and the two sister pages do not line up. | open |
+| 17-55 | C | closure, closed. Seen | The days left are said twice within 150px: | open |
+| 17-56 | C | closure, "Reopen the account". Seen | The gap between icon and words is about 14px; "Invite somebody" has 8. | open |
+| 17-57 | C | closure, erase. Seen | "the same string the API demands as a header, so a request cannot arrive from a screen that did not mean to send it" is written for a programmer. | open |
+| 17-58 | C | closure, erase, 375. Seen | The text to copy is 52 letters long, must be typed on a phone, and is cut inside its own box, so it cannot be checked. | open |
+| 17-59 | C | lifecycle, closed client. Seen | The chip says "Churned", the panel under it "This account is closed", and the closing page "Closed". | open |
+| 17-60 | C | lifecycle, all widths. Seen | The sentence with the link to Closing lies bare on the tinted background, between panels. | open |
+| 17-61 | C | lifecycle, onboarding. Seen | The same "Onboarding" chip is a darker grey in the client header than beside the page title. | open |
+| 17-62 | C | Every text box with a hint under it (closure, lifecycle, wrong address | The hint stands about 15px under a text box and 6px under a one-line field, in the same form. | open |
+| 17-63 | C | dnd-scrub form, 1440 and 375. Measured | About 35px under the button against 20px over the title. | open |
+| 17-64 | C | Day and time fields, all widths. Measured | The time box stands 1px higher than the day box beside it, and so does its label. | open |
+| 17-65 | C | dnd-scrub day and time, 375. Seen | Day and time stack, two short boxes with blank beside them; in the maintenance drawer they share a row. | open |
+| 17-66 | C | dnd-scrub, campaign list, 375. Seen | The number of contacts is cut ("running · 24"), and with a long name the state is gone too. | open |
+| 17-67 | C | dnd-scrub form, all widths. Seen | `preference_scrub_runs`, a database table name, in the hint. | open |
+| 17-68 | C | dnd-scrub, reason why Record is off. Seen | The other forms put a short line beside the button; this one is a full notice with an amber bar, on arrival. | open |
+| 17-69 | C | ops/dnc, source words, all widths. Seen | Chips in lower case ("asked on call", "added by hand", "imported"). | open |
+| 17-70 | C | ops/alerts, words, all widths. Seen | "not sent", "not emailed", "stopped 14 Dec" begin in lower case beside capitalised chips. | open |
+| 17-71 | C | ops/dnc list head, all widths. Seen | "3 entries" repeats the summary ("3 numbers are never called"); on a phone it takes its own line. | open |
+| 17-72 | C | ops/dnc and ops/alerts summary. Seen | The bold runs on over the verb ("3 numbers are never called", "0 alarms are still happening"); activity and people make only the figure bold. | open |
+| 17-73 | C | ops/dnc search box, 375. Seen | "Find a number" is about 12px; what you type is 16px. | open |
+| 17-74 | C | ops/dnc, above 500 rows with no match. Seen | "Clear search" and "Search every suppression" are two equal plain buttons of different widths (117 and 209px); the second is the one that answers the  | open |
+| 17-75 | C | ops/dnc no match, 375 and 1440. Measured | 36px more under the last button (56 to 58px) than over the title (20 to 22px). | open |
+| 17-76 | C | ops/dnc suppress drawer, nothing typed. Seen | The dead button reads "Suppress 0 numbers platform-wide". | open |
+| 17-77 | C | Phone cards on dnc, alerts and whatsapp, 375. Seen | The small grey lines under each title are heavier than the same lines on a computer. | open |
+| 17-78 | C | ops/alerts with nothing open. Seen | Zero is said five times: | open |
+| 17-79 | C | ops/alerts "Still happening", 375. Seen | Three figures as two and one, with a hole beside "Noted". | open |
+| 17-80 | C | ops/alerts drawer. Seen | The line under the title and the first and fifth rows repeat each other: | open |
+| 17-81 | C | ops/alerts drawer, "Copy recording again". Code | The button is not turned off for an operator who may read but not act. | open |
+| 17-82 | C | ops/maintenance number stepper, 375. Measured | Minus, plus and the box are 42px high; the rule is 44. | open |
+| 17-83 | C | ops/maintenance, scheduled, 1440. Seen | "Current window" holds only two buttons under a line, with 160px of blank below, while when it opens and what clients are told are in a side panel wit | open |
+| 17-84 | C | ops/maintenance, words. Seen | "Drain bound", "Drain deadline", "These numbers are a floor, not a total", `maintenance_voice_incomplete`. | open |
+| 17-85 | C | ops/healer rows. Seen | The fold is called "Why?" right under the line that gives the reason; it holds steps, times and codes. | open |
+| 17-86 | C | ops/healer, What Pip changed, 375. Seen | "Came back" drops under its title while "Repaired" and "Undone" stand at the right, though there is room for all. | open |
+| 17-87 | C | ops/healer, What Pip can fix, 375. Seen | "Tells you only" stands at the right in two rows and on its own line in the third. | open |
+| 17-88 | C | ops/healer summary, all widths. Seen | 35, 33 and 25 are bold, the 10 that wait is not. | open |
+| 17-89 | C | ops/healer, broken. Seen | Three notices with the same words; the third, in the side column, has no title, so nobody can tell what failed. | open |
+| 17-90 | C | ops/healer, refused operator. Code | The page still asks the server for data this person may not read, and would show its figures above the refusal if they came. | open |
+| 17-91 | C | ops/healer, "Post" on the status page. Seen | Grey with no reason (it needs three letters), and about 31px under it against 20 at the top. | open |
+| 17-92 | C | ops/whatsapp, 1440. Seen | About 420px of blank under "New clients this week", beside a side column twice as tall. | open |
+| 17-93 | C | ops/whatsapp, new clients. Seen | One figure three ways: | open |
+| 17-94 | C | ops/whatsapp, no clients. Code | A bare line of text instead of the kit's empty state. | open |
+| 17-95 | C | ops/whatsapp ⓘ texts. Seen in code | One says "Ops > Config > Integrations", two say "Platform configuration"; none is a link. | open |
+| 17-96 | C | ops/whatsapp quality chip. Seen | The column is headed Quality and the chip says "Quality high". | open |
+| 17-97 | C | ops/whatsapp callback address, 375. Seen | The address breaks in the middle of a word ("wha / tsapp"). | open |
+| 17-98 | C | healer, feature-flags. Code | `font-medium` is used; the typeface has no 500 weight. | open |
+| 17-99 | C | Avatars on People and healer rows. Measured | Initials are 11px, the smallest words on these pages. | open |
+| 17-100 | C | All seven client pages, 375. Measured (another auditor owns this frame | Name, credit, button, tabs and three wrapped rows of links put the page title 508px down an 812px screen. | open |
+| 17-101 | C | Client pages where the chosen link starts a row, 375 and 1024. Measure | The green chip starts 12px left of the text line (4px from the screen's edge on a phone). | open |
+| 17-102 | C | Client pages, 1024. Seen | "Closing the account" falls alone to a second row of links. | open |
+| 17-103 | C | ops/dnc, maintenance, whatsapp, 1440 and 1024. Seen | The chosen menu item is half or fully hidden behind the account box at the foot of the side menu. | open |
+| 17-104 | C | Every page here, 1024 and 375. Seen | The round Pip button covers things until you scroll: | open |
