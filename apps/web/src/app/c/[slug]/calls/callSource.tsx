@@ -42,7 +42,16 @@ function SourceIcon({ kind }: { kind: CallSource["kind"] }) {
  * the tooltip. `href` makes it a link; without one (inside a row that is itself a link, where
  * a second link cannot nest) it is plain text.
  */
-export function CallSourceLabel({ source, href }: { source: CallSource; href?: string }) {
+export function CallSourceLabel({
+  source,
+  href,
+  oneLine = false,
+}: {
+  source: CallSource;
+  href?: string;
+  /** In a line of facts: cut after one line, not two. */
+  oneLine?: boolean;
+}) {
   const said = `${SOURCE_WORD[source.kind]}: ${source.name}`;
   // The icon sits on the name's first line: centred, it floats halfway down a wrapped name.
   // Two lines at most, so a long name never sets the row's height; the tooltip says it whole.
@@ -52,7 +61,7 @@ export function CallSourceLabel({ source, href }: { source: CallSource; href?: s
         <SourceIcon kind={source.kind} />
       </span>
       <span className="sr-only">{SOURCE_WORD[source.kind]}:</span>{" "}
-      <span className="line-clamp-2 min-w-0 text-left [overflow-wrap:anywhere]">{source.name}</span>
+      <span className={`min-w-0 text-left ${oneLine ? "truncate" : "line-clamp-2 [overflow-wrap:anywhere]"}`}>{source.name}</span>
     </span>
   );
   if (!href) {

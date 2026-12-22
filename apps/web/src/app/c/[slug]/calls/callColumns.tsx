@@ -272,11 +272,11 @@ export function callColumns({
           </p>
           <p className="mt-0.5 flex min-w-0 items-center gap-x-2 text-meta text-ink-muted xl:hidden">
             {call.agent_name ? (
-              <span title={call.agent_name} className="min-w-0 truncate">
+              <span title={call.agent_name} className="max-w-[55%] shrink-0 truncate">
                 <AgentName id={call.agent_id} name={call.agent_name} />
               </span>
             ) : null}
-            {source && sourceHref && <CallSourceLabel source={source} href={sourceHref(source)} />}
+            {source && sourceHref && <CallSourceLabel oneLine source={source} href={sourceHref(source)} />}
           </p>
           <p className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-meta md:hidden ${running ? "text-ink-muted" : "text-ink-faint"}`}>
             {live ? (

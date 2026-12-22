@@ -47,6 +47,7 @@ import { asText } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
 import { wordsFor } from "@/lib/plainWords";
 import { callbackFamily } from "@/lib/resultTone";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { windowWords } from "../campaigns/callingWindow";
 
 /**
@@ -276,6 +277,58 @@ export function CallbacksScreen() {
     setSelected(new Set());
   };
 
+  // Beside five other columns a laptop has no room for the two buttons: there they stand under
+  // the status, and the agent under the number.
+  const underStatus = useMediaQuery("(min-width: 640px) and (max-width: 1279px)");
+  const phone = useMediaQuery("(max-width: 639px)");
+  const agentOf = (row: ScheduledCallback) => {
+    const agent = agents?.find((each) => each.id === row.agent_id);
+    return agent ? <AgentName id={agent.id} name={agent.name} className="sm:min-w-24" /> : null;
+  };
+
+  /** Who it is for, and the call it placed (its latest attempt), when there are. */
+  const linksOf = (row: ScheduledCallback) => [
+    ...(row.lead_id ? [{ id: "lead", label: "Open lead", href: href(`/c/${session.orgSlug}/leads/${row.lead_id}`) }] : []),
+    ...(row.last_call_id
+      ? [{ id: "call", label: "Open call", href: href(`/c/${session.orgSlug}/calls/${row.last_call_id}`) }]
+      : []),
+  ];
+
+  const movable = (row: ScheduledCallback) => row.status === "scheduled" && write.allowed;
+
+  // `dialing` is not stoppable: that phone may be ringing as this renders.
+  const actionsFor = (row: ScheduledCallback) =>
+    movable(row) ? (
+        // Two equal buttons, side by side and full width on a phone (44px targets).
+        <div className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:flex-none">
+          <ActionButton
+            variant="secondary-sm"
+            // Not while this call-back is being cancelled: there may be nothing left to move.
+            disabled={cancel.isPending && cancel.variables === row.id}
+            onClick={() => {
+              move.reset();
+              setMoving({ ids: [row.id], one: row });
+            }}
+            className="whitespace-nowrap max-sm:min-h-11"
+          >
+            <CalendarClock aria-hidden className="h-3.5 w-3.5" />
+            Move
+          </ActionButton>
+          <ActionButton
+            variant="secondary-sm"
+            status={cancel.isPending && cancel.variables === row.id ? "pending" : "idle"}
+            pendingLabel="Cancelling…"
+            onClick={() => setStopping(row)}
+            className="whitespace-nowrap max-sm:min-h-11"
+          >
+            <PhoneOff aria-hidden className="h-3.5 w-3.5" />
+            Cancel
+          </ActionButton>
+        </div>
+      ) : row.status === "dialing" ? (
+        <span className="text-meta text-ink-faint">Too late to stop</span>
+      ) : null;
+
   const columns: DataColumn<ScheduledCallback>[] = [
     {
       id: "who",
@@ -290,6 +343,7 @@ export function CallbacksScreen() {
             {formatIST(row.requested_at)}
             <DueMark row={row} now={now} />
           </p>
+          {underStatus ? <p className="mt-1 text-meta">{agentOf(row)}</p> : null}
         </div>
       ),
     },
@@ -308,10 +362,8 @@ export function CallbacksScreen() {
     {
       id: "agent",
       header: "Agent",
-      cell: (row) => {
-        const agent = agents?.find((each) => each.id === row.agent_id);
-        return agent ? <AgentName id={agent.id} name={agent.name} className="sm:min-w-24" /> : null;
-      },
+      hideBelow: "xl",
+      cell: (row) => agentOf(row),
     },
     {
       id: "status",
@@ -343,6 +395,7 @@ export function CallbacksScreen() {
               </Link>
             </p>
           )}
+          {underStatus ? <div className="pt-1 empty:hidden">{actionsFor(row)}</div> : null}
         </div>
       ),
     },
@@ -355,53 +408,21 @@ export function CallbacksScreen() {
       width: "fit",
       cell: (row) => (
         <div className="flex items-center gap-2 max-sm:pt-1 sm:ml-auto sm:w-max">
-        {/* `dialing` is not stoppable: that phone may be ringing as this renders. */}
-        {row.status === "scheduled" && write.allowed ? (
-          // Two equal buttons, side by side and full width on a phone (44px targets).
-          <div className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:flex-none">
-            <ActionButton
-              variant="secondary-sm"
-              // Not while this call-back is being cancelled: there may be nothing left to move.
-              disabled={cancel.isPending && cancel.variables === row.id}
-              onClick={() => {
-                move.reset();
-                setMoving({ ids: [row.id], one: row });
-              }}
-              className="whitespace-nowrap max-sm:min-h-11"
-            >
-              <CalendarClock aria-hidden className="h-3.5 w-3.5" />
-              Move
-            </ActionButton>
-            <ActionButton
-              variant="secondary-sm"
-              status={cancel.isPending && cancel.variables === row.id ? "pending" : "idle"}
-              pendingLabel="Cancelling…"
-              onClick={() => setStopping(row)}
-              className="whitespace-nowrap max-sm:min-h-11"
-            >
-              <PhoneOff aria-hidden className="h-3.5 w-3.5" />
-              Cancel
-            </ActionButton>
-          </div>
-        ) : row.status === "dialing" ? (
-          <span className="text-meta text-ink-faint">Too late to stop</span>
-        ) : null}
-        {/* Who it is for, and the call it placed (its latest attempt), when there are. */}
-        {row.lead_id || row.last_call_id ? (
-          <span className="ml-auto">
-            <RowMenu
-              label={`the call-back to ${formatPhone(row.phone_e164)}`}
-              items={[
-                ...(row.lead_id
-                  ? [{ id: "lead", label: "Open lead", href: href(`/c/${session.orgSlug}/leads/${row.lead_id}`) }]
-                  : []),
-                ...(row.last_call_id
-                  ? [{ id: "call", label: "Open call", href: href(`/c/${session.orgSlug}/calls/${row.last_call_id}`) }]
-                  : []),
-              ]}
-            />
+        {underStatus ? null : actionsFor(row)}
+        {linksOf(row).length === 0 ? null : phone && !movable(row) ? (
+          // A finished row has nothing else at its foot, so its links stand there themselves.
+          <span className="flex flex-wrap gap-x-4">
+            {linksOf(row).map((link) => (
+              <Link key={link.id} href={link.href} className={TEXT_ACTION}>
+                {link.label}
+              </Link>
+            ))}
           </span>
-        ) : null}
+        ) : (
+          <span className="ml-auto">
+            <RowMenu label={`the call-back to ${formatPhone(row.phone_e164)}`} items={linksOf(row)} />
+          </span>
+        )}
         </div>
       ),
     },
