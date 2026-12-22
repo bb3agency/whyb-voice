@@ -20,6 +20,8 @@ export const PERFORMANCE_COPY = {
   busyTitle: "When it gets busy",
   busyShow: "Show",
   busyCalls: "Calls",
+  /** For "Interested patients" and the like, which a phone cuts on a switch. */
+  busyInterested: "Interested",
   busyError: "We could not load when your calls happen.",
   lengthTitle: "How long calls last",
   lengthCompare: "Compare by",

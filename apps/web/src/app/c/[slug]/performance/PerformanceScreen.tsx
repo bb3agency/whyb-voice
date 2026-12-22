@@ -365,11 +365,11 @@ export function PerformanceScreen() {
                     onValueChange={(next) => setHeatmapMetric(next === "leads" ? "leads" : "calls")}
                     options={[
                       { value: "calls", label: COPY.busyCalls },
-                      { value: "leads", label: leadsLabel },
+                      { value: "leads", label: caps.sells === true ? leadsLabel : COPY.busyInterested },
                     ]}
                   />
                 }
-                description={`${rangeWords}, India time`}
+                description={rangeWords}
                 unit={heatmapMetric === "calls" ? "calls" : leadsLabel.toLowerCase()}
                 // The server numbers weekdays 1 (Monday) to 7; the chart counts from 0.
                 cells={heatmap.data ? heatmap.data.cells.map((cell) => ({ weekday: cell.weekday - 1, hour: cell.hour, count: cell.count })) : []}
