@@ -2,8 +2,8 @@
 
 /**
  * RENAME IN PLACE: a heading-style text (an agent's name, a campaign's name, a lead's name
- * on its own page) that becomes a field when pressed. Enter or the tick saves, Escape or
- * the cross cancels, leaving the field saves. Adapted from uiarc's `inline-edit` (MIT, see
+ * on its own page) that becomes a field when pressed. Enter or Save saves, Escape or
+ * Cancel cancels, leaving the field saves. Adapted from uiarc's `inline-edit` (MIT, see
  * ./LICENSE), with the catalogue's changes: `maxLength` passes through, 44px touch actions,
  * every string a prop, no blur or drawn-tick motion, and the save's outcome comes from the
  * caller's `useActionFeedback(...).status`, so it follows the feedback standard rather than
@@ -18,7 +18,7 @@
  */
 
 import { useEffect, useId, useRef, useState, type ElementType } from "react";
-import { Check, Pencil, X } from "lucide-react";
+import { Check, Pencil } from "lucide-react";
 import clsx from "clsx";
 
 import { FieldMessage } from "@/components/formValidation";
@@ -155,6 +155,12 @@ export function InlineEdit({
 
   const busy = status === "pending" && awaiting;
   if (!editing) {
+    const pencil = (
+      <Pencil
+        aria-hidden
+        className="inline-block h-3.5 w-3.5 shrink-0 align-[-0.1em] text-ink-faint opacity-60 group-hover:opacity-100"
+      />
+    );
     return (
       // The hover pad's optical offset sits on the wrapper, not as `-mx-1` on the button:
       // a negative margin on a shrinkable child inside a content-sized flex box shaves
@@ -173,10 +179,13 @@ export function InlineEdit({
             textClassName,
           )}
         >
-          <span className={wrap ? "min-w-0 [overflow-wrap:anywhere]" : "min-w-0 truncate"}>{value || placeholder}</span>
-          {!disabled ? (
-            <Pencil aria-hidden className="h-3.5 w-3.5 shrink-0 text-ink-faint opacity-60 group-hover:opacity-100" />
-          ) : null}
+          <span className={wrap ? "min-w-0 [overflow-wrap:anywhere]" : "min-w-0 truncate"}>
+            {value || placeholder}
+            {/* In the text's own line, held to its last word: a wrapped name fills its box, so a
+                pencil beside the box stands far from the words. */}
+            {wrap && !disabled ? <>&nbsp;{pencil}</> : null}
+          </span>
+          {wrap || disabled ? null : pencil}
         </button>
         <span role="status" className="inline-flex items-center gap-1 text-meta text-brand-strong">
           {saved ? (
@@ -194,7 +203,8 @@ export function InlineEdit({
     <div className={clsx("min-w-0", className)}>
       <form
         noValidate
-        className="flex items-center gap-1"
+        // The box's own edge and padding hang over the line, so opening it does not move the page.
+        className="-my-[3px] flex items-center gap-1 touch:my-0"
         onSubmit={(event) => {
           event.preventDefault();
           commit();
@@ -233,26 +243,21 @@ export function InlineEdit({
             textClassName,
           )}
         />
-        {/* Icon-only, so the pending face is the spinner alone (`pendingLabel=""`) and the
-            text variant's row padding is taken off for a square target. */}
         <ActionButton
           type="submit"
           variant="text"
-          aria-label={saveLabel}
           status={busy ? "pending" : "idle"}
-          pendingLabel=""
-          className="mx-0! min-h-0! px-0! h-8 w-8 shrink-0 touch:h-11 touch:w-11"
+          className="mx-0! -my-1 shrink-0 touch:my-0"
         >
-          <Check aria-hidden className="h-4 w-4" />
+          {saveLabel}
         </ActionButton>
         <ActionButton
           variant="text"
-          aria-label={cancelLabel}
           onClick={cancel}
           disabled={busy}
-          className="mx-0! min-h-0! px-0! h-8 w-8 shrink-0 text-ink-muted! hover:text-ink! touch:h-11 touch:w-11"
+          className="mx-0! -my-1 shrink-0 text-ink-muted! hover:text-ink! touch:my-0"
         >
-          <X aria-hidden className="h-4 w-4" />
+          {cancelLabel}
         </ActionButton>
       </form>
       {problem ? <FieldMessage id={messageId}>{problem}</FieldMessage> : null}
