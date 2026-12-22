@@ -17,7 +17,7 @@
 import Link from "next/link";
 import { useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { MoreHorizontal } from "lucide-react";
+import { LoaderCircle, MoreHorizontal } from "lucide-react";
 import clsx from "clsx";
 
 import { FLOATING_PANEL } from "./popover";
@@ -48,7 +48,7 @@ export type MenuItem = {
 export type RowMenuItem = MenuItem;
 
 const ITEM =
-  "flex min-h-9 w-full cursor-default select-none items-center gap-2.5 rounded-[7px] px-2.5 text-left text-[13px] outline-none data-[highlighted]:bg-ink/[0.06] data-[disabled]:text-ink-faint touch:min-h-11";
+  "flex min-h-9 w-full cursor-default select-none items-center gap-2.5 rounded-[7px] px-2.5 text-left text-body outline-none data-[highlighted]:bg-ink/[0.06] data-[disabled]:text-ink-faint touch:min-h-11";
 
 export function Menu({
   trigger,
@@ -121,7 +121,7 @@ function MenuRow({ item, keepIconRoom }: { item: MenuItem; keepIconRoom: boolean
       )}
       <span className="min-w-0 flex-1 break-words">{item.label}</span>
       {item.hint && (
-        <span id={hintId} className="shrink-0 text-[12px] text-ink-faint">
+        <span id={hintId} className="shrink-0 text-meta text-ink-faint">
           {item.hint}
         </span>
       )}
@@ -163,12 +163,15 @@ export function RowMenu({
   label,
   items,
   align = "end",
+  busy = false,
   className = "",
 }: {
   /** The row's name: "Reception" → "More actions for Reception". */
   label: string;
   items: MenuItem[];
   align?: "start" | "end";
+  /** An action chosen here is still working: the dots become a spinner, since the menu has closed. */
+  busy?: boolean;
   className?: string;
 }) {
   return (
@@ -180,12 +183,17 @@ export function RowMenu({
         <button
           type="button"
           aria-label={`More actions for ${label}`}
+          aria-busy={busy || undefined}
           className={clsx(
             "press relative z-raised inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-ink/[0.06] data-[state=open]:text-ink touch:h-11 touch:w-11",
             className,
           )}
         >
-          <MoreHorizontal aria-hidden className="h-4 w-4" />
+          {busy ? (
+            <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
+          ) : (
+            <MoreHorizontal aria-hidden className="h-4 w-4" />
+          )}
         </button>
       }
     />

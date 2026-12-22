@@ -105,6 +105,11 @@ describe("client screens on a phone", () => {
     expect(classes(trigger)).toEqual(expect.arrayContaining(["touch:w-11", "shrink-0"]));
   });
 
+  it("a row's ⋯ menu says when the action chosen in it is still working", () => {
+    render(<RowMenu busy label="Website form" items={[{ id: "a", label: "Run now", onSelect: () => {} }]} />);
+    expect(screen.getByRole("button", { name: "More actions for Website form" }).getAttribute("aria-busy")).toBe("true");
+  });
+
   it("a row disclosure's status wraps in its share instead of squeezing the title", () => {
     render(
       <Disclosure variant="row" title="Leads that arrive after hours" status="Call when you open">
