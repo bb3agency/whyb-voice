@@ -163,11 +163,14 @@ def stand_in_for(voice_id: str | None) -> StandIn:
     return StandIn(*voice_lines.stand_in_voice(gender_of(voice_id)))
 
 
-def heard_voice_id(voice_id: str, tenant_id: UUID | None) -> str:
+def heard_voice_id(voice_id: str, tenant_id: UUID | None, language: str | None = None) -> str:
     """The voice this account's callers hear for `voice_id`, by our id: its Sarvam stand-in while
-    the account may not use the company."""
+    the account may not use the company, or for an agent whose `language` the voice does not
+    speak."""
     company = company_of(voice_id)
-    if company is None or company.ready(tenant_id):
+    if company is None or (
+        company.ready(tenant_id) and (language is None or speaks_language(voice_id, language))
+    ):
         return voice_id
     stand_in = stand_in_for(voice_id)
     return clear_voice_id(stand_in.model, stand_in.speaker) or voice_id

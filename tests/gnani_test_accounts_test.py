@@ -276,7 +276,7 @@ def test_what_callers_hear_for_a_voice_their_account_may_not_use(named: Any) -> 
     assert heard_voice_id(WOMAN, ours) == WOMAN
     stand_in = heard_voice_id(WOMAN, uuid.uuid4())
     assert stand_in.startswith("sarvam-v3-") and heard_voice_id(stand_in, None) == stand_in
-    assert healer_voice.heard_voice("byok:meera", ours) == "byok:meera"
+    assert healer_voice.heard_voice("byok:meera", ours, "te-IN") == "byok:meera"
 
 
 async def test_the_card_names_the_accounts_and_the_agents_to_change(

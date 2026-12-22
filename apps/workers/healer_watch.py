@@ -122,19 +122,25 @@ async def repeat_callers(session: AsyncSession) -> dict[UUID, RingBacks]:
 
 async def failing_agents(session: AsyncSession, *, minutes: int) -> dict[UUID, str]:
     """This tenant's agents whose callers heard a failure in the last `minutes`, each with
-    the failure domain of the voice the failing call spoke on."""
+    the failure domain of the voice its callers heard."""
     rows = (
         await session.execute(
             text(
                 "SELECT c.agent_id, max(coalesce(c.voice_settings ->> 'engine_voice', "
-                "a.engine_voice_id)) FROM calls c JOIN agents a ON a.id = c.agent_id "
+                "a.engine_voice_id)), a.tenant_id, a.language_primary "
+                "FROM calls c JOIN agents a ON a.id = c.agent_id "
                 "WHERE c.created_at > now() - make_interval(mins => :m) AND " + HEARD_SQL + " "
-                "GROUP BY c.agent_id"
+                "GROUP BY c.agent_id, a.tenant_id, a.language_primary"
             ),
             {**call_check_params(), "m": minutes},
         )
     ).all()
-    return {UUID(str(r[0])): voices.failure_domain(r[1]) for r in rows}
+    return {
+        UUID(str(agent_id)): voices.failure_domain(
+            voices.heard_voice(voice, tenant_id, language) if voice else None
+        )
+        for agent_id, voice, tenant_id, language in rows
+    }
 
 
 def failing_domains(agents: dict[tuple[UUID, UUID], str], *, at_least: int) -> dict[str, int]:

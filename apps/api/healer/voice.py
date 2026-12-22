@@ -99,13 +99,14 @@ def failure_domain(voice_id: str | None) -> str:
     return voice_id or "none"
 
 
-def heard_voice(voice_id: str, tenant_id: UUID) -> str:
-    """The voice whose sound failed: an agent on a Gnani or Koyal voice its account may not use is
-    heard in the Sarvam stand-in, so that is the company to ask and to move away from."""
+def heard_voice(voice_id: str, tenant_id: UUID, language: str) -> str:
+    """The voice whose sound failed: an agent on a Gnani or Koyal voice its account may not use, or
+    that does not speak the agent's language, is heard in the Sarvam stand-in, so that is the
+    company to ask and to move away from."""
     ref = parse_hosted_voice_id(voice_id)
     if ref is None or ref.source != "engine":
         return voice_id
-    return hosted_voice_id("engine", heard_voice_id(ref.vendor_id, tenant_id))
+    return hosted_voice_id("engine", heard_voice_id(ref.vendor_id, tenant_id, language))
 
 
 # --- the record of working voices ---------------------------------------------------------
@@ -253,7 +254,7 @@ async def backup_voices(
                 )
             ).scalar()
         gender = gender_of(None if stated is None else str(stated))
-    domain = failure_domain(heard_voice(failed, tenant_id))
+    domain = failure_domain(heard_voice(failed, tenant_id, language))
     studio_ok = await studio_hindrance(tenant_id) is None
     priced = tts_price_is_billable(STUDIO_VOICE_PROVIDER)
     platform = engine_platform_label(engine)
@@ -331,7 +332,7 @@ def _clear_key_saved(voice_id: str) -> bool:
 async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
     """Speak one short line in this voice, as this agent's callers hear it, on our key for it.
     Never raises."""
-    voice_id = heard_voice(voice_id, agent.tenant_id)
+    voice_id = heard_voice(voice_id, agent.tenant_id, agent.language)
     ref = parse_hosted_voice_id(voice_id)
     engine = get_engine()
     if ref is None or not isinstance(engine, HostsVoices):
