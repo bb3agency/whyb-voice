@@ -111,7 +111,7 @@ export function SpeedSentence({ session }: { session: Session }) {
     return (
       <span aria-hidden className="invisible">
         {" "}
-        Half your new leads were called within 2 min in the last 7 days.
+        Half your new leads were called within 2 min, last 7 days.
       </span>
     );
   }

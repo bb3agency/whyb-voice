@@ -160,7 +160,7 @@ function TestPanel({ tool, agentId, session, job }: TryProps & { tool: Tried }) 
         >
           {needsPhone && testPhone.trim()
             ? `It does what it does on a call, with ${testPhone.trim()} as the caller.`
-            : "It does what it does on a call: what it sends or writes is not a sample."}
+            : "As on a call: what it sends or writes is real, not a sample."}
         </ConfirmDialog>
       ) : null}
       <div className="mt-3 empty:hidden">
