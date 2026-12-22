@@ -215,6 +215,13 @@ function render(routes: Partial<Routes> = {}) {
   );
 }
 
+/** Presses an ending, then says yes in the question that names it. */
+async function end(press: string, confirm: string) {
+  fireEvent.click(await screen.findByRole("button", { name: press }));
+  const question = within(await screen.findByRole("dialog"));
+  fireEvent.click(question.getByRole("button", { name: confirm }));
+}
+
 describe("the A/B script test panel", () => {
   beforeEach(() => openSection("test"));
   it("publishes no comparison and no winner below the minimum sample", async () => {
@@ -256,12 +263,12 @@ describe("the A/B script test panel", () => {
     // The arm that is ahead is named as an ORDERING. The word "better", and any winner
     // badge, must be nowhere on the screen.
     expect(screen.getByText("ahead so far")).toBeTruthy();
-    expect(container.textContent).not.toContain("winner:");
+    expect(container.textContent).not.toContain("Winner:");
     // And the absent gap says WHY it is absent rather than showing a dash or a zero.
     expect(container.textContent).toContain(
-      "No gap is published below 40 completed calls",
+      "The two are compared once each has 40 completed calls",
     );
-    expect(container.textContent).not.toContain("Gap between the arms");
+    expect(container.textContent).not.toContain("A's rate is likely");
   });
 
   it("still draws no gap on an unearned basis even if a difference arrives with it", async () => {
@@ -296,9 +303,9 @@ describe("the A/B script test panel", () => {
     });
 
     await screen.findByText(/Not enough calls to compare yet/);
-    expect(container.textContent).not.toContain("Gap between the arms");
+    expect(container.textContent).not.toContain("A's rate is likely");
     expect(container.textContent).toContain(
-      "No gap is published below 40 completed calls",
+      "The two are compared once each has 40 completed calls",
     );
   });
 
@@ -325,9 +332,9 @@ describe("the A/B script test panel", () => {
 
     await screen.findByText(/No difference we can stand behind/);
     expect(screen.getByText("ahead so far")).toBeTruthy();
-    expect(container.textContent).not.toContain("winner:");
+    expect(container.textContent).not.toContain("Winner:");
     // Measured, so the interval IS shown — the refusal is about the claim, not the data.
-    expect(container.textContent).toContain("Gap between the arms");
+    expect(container.textContent).toContain("A's rate is likely");
   });
 
   it("declares a winner when the server does, so the gate is not simply always closed", async () => {
@@ -356,12 +363,12 @@ describe("the A/B script test panel", () => {
     });
 
     await screen.findByText(/Variant B converts better/);
-    expect(container.textContent).toContain("winner: B");
-    expect(container.textContent).toContain("Gap between the arms");
+    expect(container.textContent).toContain("Winner: version B");
+    expect(container.textContent).toContain("A's rate is likely");
     // Promotion is offered per arm, naming the version it would publish.
-    expect(screen.getByRole("button", { name: "Promote B (v2)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Use version B (v2)" })).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Stop, keep the control" }),
+      screen.getByRole("button", { name: "Stop the test" }),
     ).toBeTruthy();
   });
 
@@ -376,8 +383,8 @@ describe("the A/B script test panel", () => {
 
     await screen.findByText("We could not read this agent's script test.");
     // §52: not an empty state, not a number, not a state.
-    expect(container.textContent).not.toContain("no completed calls yet");
-    expect(container.textContent).not.toContain("No gap is published below");
+    expect(container.textContent).not.toContain("No completed calls yet");
+    expect(container.textContent).not.toContain("The two are compared once");
     // And no Start form: it is built from `rules` in the payload that failed, so
     // offering it would mean defaulting a split and a metric from nothing.
     expect(screen.queryByRole("button", { name: /Start test/ })).toBeNull();
@@ -407,9 +414,9 @@ describe("the A/B script test panel", () => {
      * an inbound call an arm's own line answered was reported as a call we placed, and
      * the rate over it read as a clean randomised comparison.
      *
-     * Both halves are pinned here. The Dialled column is OUTBOUND — an arm with 40
-     * completed calls of which 12 arrived inbound has dialled 30, not 42 — and the rate
-     * cell carries the mixture, so no rendering of the number can drop it.
+     * Both halves are pinned here. The Outgoing calls column is OUTBOUND — an arm with 40
+     * completed calls of which 12 arrived inbound has dialled 30, not 42 — and a line
+     * under the table names the mixture for that version.
      */
     const { container } = await render({
       [EXPERIMENT_PATH]: state({
@@ -439,16 +446,16 @@ describe("the A/B script test panel", () => {
 
     await screen.findByText(/No difference we can stand behind/);
     expect(container.textContent).toContain(
-      "includes 12 inbound calls this version's line answered",
+      "Version B's rate includes 12 incoming calls its line answered",
     );
     expect(container.textContent).toContain("not split between versions");
     // The unmixed arm's rate stays a bare reading — the qualifier is a statement about
     // this arm's data, not a blanket disclaimer bolted onto every row.
     expect(container.textContent).toContain("20.0% (11.2%–33.1%)");
-    expect(container.textContent).not.toContain("includes 0 inbound");
+    expect(container.textContent).not.toContain("Version A's rate includes");
     // And the calls we placed are 30, not the 40 that completed.
     //
-    // Read off the cell the claim is ABOUT — arm B's Dialled column — rather than the
+    // Read off the cell the claim is ABOUT — version B's Outgoing calls column — rather than the
     // bare `screen.getByText("30")` this used to be. A naked number pins neither the arm
     // nor the column: any element that ever reads exactly "30" anywhere on this screen
     // satisfies it, and a second one breaks the test with "found multiple elements"
@@ -459,12 +466,12 @@ describe("the A/B script test panel", () => {
     // a column inserted to its left silently moves it — `leadSources.test.tsx` carries a
     // comment recording exactly that repair being made by hand.
     const arms = within(
-      screen.getByRole("region", { name: "Prompt experiment arms" }),
+      screen.getByRole("region", { name: "The two versions" }),
     );
     const dialled = arms
       .getAllByRole("columnheader")
-      .findIndex((th) => th.textContent === "Dialled (outbound)");
-    const armB = arms.getByText("B · v2").closest("tr");
+      .findIndex((th) => th.textContent === "Outgoing calls");
+    const armB = arms.getByText(/^B · v2/).closest("tr");
     expect(armB, "no row for arm B").not.toBeNull();
     expect(
       within(armB as HTMLElement).getAllByRole("cell")[dialled].textContent,
@@ -507,14 +514,10 @@ describe("the A/B script test panel", () => {
         .filter((call) => call.method === "POST" && call.path === CONCLUDE_PATH)
         .map((call) => JSON.parse(call.body ?? "{}"));
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Promote B (v2)" }),
-    );
-    await screen.findByText(/Promoted variant B as v3\./);
+    await end("Use version B (v2)", "Use version B");
+    await screen.findByText(/Version B is now v3\./);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Stop, keep the control" }),
-    );
+    await end("Stop the test", "Stop the test");
     await waitFor(() => expect(concludeBodies()).toHaveLength(2));
 
     expect(concludeBodies()).toEqual([
@@ -523,16 +526,37 @@ describe("the A/B script test panel", () => {
     ]);
   });
 
+  it("asks before it puts a version live, showing how little the numbers say", async () => {
+    const { calls } = await render({
+      [EXPERIMENT_PATH]: state({
+        experiment: experiment({
+          basis: "insufficient_data",
+          verdict: "not_enough_data",
+          headline: "Not enough calls to compare yet.",
+        }),
+      }),
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Use version B (v2)" }));
+
+    const question = within(await screen.findByRole("dialog"));
+    expect(question.getByText("Use version B (v2) from now on?")).toBeTruthy();
+    expect(question.getByText("Not enough calls to compare yet.")).toBeTruthy();
+    fireEvent.click(question.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls.filter((call) => call.path === CONCLUDE_PATH)).toHaveLength(0);
+  });
+
   it("renders the refusal when the test on screen has already ended another way", async () => {
     /**
      * The stale screen, end to end. The read is cached for 30 seconds and refetched on
-     * focus, so an operator can press Promote A on a test a colleague ended promoting B.
+     * focus, so an operator can press "Use version A" on a test a colleague ended promoting B.
      * The server names the ending it found; this panel must PRINT that refusal, because
      * the alternative — a silent failure, or worse the old fallback that would have
      * concluded whichever test is running now — is how an operator learns the wrong
      * script is live from a client instead of from us.
      */
-    const { container } = await render({
+    await render({
       [EXPERIMENT_PATH]: state({ experiment: experiment() }),
       [`POST ${CONCLUDE_PATH}`]: problem(409, {
         title: "Conflict",
@@ -542,16 +566,15 @@ describe("the A/B script test panel", () => {
       }),
     });
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Promote A (v1)" }),
-    );
+    await end("Use version A (v1)", "Use version A");
 
     await screen.findByText(/already ended promoting variant B/);
-    expect(container.textContent).toContain(
+    // The refusal stands in the question that was answered, which is drawn over the page.
+    expect(document.body.textContent).toContain(
       "Reload the agent to see how it ended.",
     );
     // Nothing was promoted, so nothing may read as a promotion.
-    expect(container.textContent).not.toContain("Promoted variant A");
+    expect(document.body.textContent).not.toContain("Version A is now");
   });
 
   it("reports a promotion this press performed, with the version it minted", async () => {
@@ -567,11 +590,9 @@ describe("the A/B script test panel", () => {
       },
     });
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Promote B (v2)" }),
-    );
+    await end("Use version B (v2)", "Use version B");
 
-    await screen.findByText(/Promoted variant B as v3\./);
+    await screen.findByText(/Version B is now v3\./);
     expect(screen.getByText(/Callers hear it now\./)).toBeTruthy();
   });
 
@@ -598,12 +619,10 @@ describe("the A/B script test panel", () => {
       },
     });
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Promote B (v2)" }),
-    );
+    await end("Use version B (v2)", "Use version B");
 
     await screen.findByText(
-      /This test had already ended, promoting variant B\./,
+      /This test had already ended with version B\./,
     );
     expect(container.textContent).not.toContain("vnull");
     // The success branch's staged-change sentence, which would send this operator to
@@ -626,33 +645,15 @@ describe("the call cap", () => {
   it("reads the cap the way the client's own screen reads it", async () => {
     const { container } = await render();
 
-    // WAIT FOR THE CAP, not for the card's heading. "Maximum call length" is static and
-    // renders before the read lands, so waiting on it and then asserting synchronously was
-    // asserting against a card still showing its skeleton whenever the query had not
-    // settled inside the same flush — green only by the margin of however many microtasks
-    // a request happened to take. `findByText` returns the instant it matches, so this
-    // costs nothing when the code is right and is the difference between a race and an
-    // assertion.
-    //
-    // AND WAIT ON THE VALUE ELEMENT, NOT ON THE DIGITS. This was `/600s/`, a SUBSTRING
-    // match, and the same card's help line reads "Allowed 60–3600s; default 600s." —
-    // "3600s" CONTAINS "600s". So two elements matched, `findByText` throws on more than
-    // one, and the test went red for good the moment the lanes read began landing before
-    // this one — which on a loaded box is every time.
-    //
-    // The exact string cannot go ambiguous the same way, because RTL matches a node's OWN
-    // text: `getNodeText` joins only the DIRECT text children, so the value reads as
-    // "600" + "s" while its "(10 minutes, …)" qualifier is a nested `<span>` that does not
-    // count towards it, and the help line reads as its whole sentence. That this query
-    // resolves at all is the proof it is unambiguous — `findByText` refuses a second match.
-    const inForce = await screen.findByText("600s");
+    // Waits on the row's own value: the row is a skeleton until the pending read lands.
+    const inForce = await screen.findByText("10 minutes");
 
-    // ...and what it waited on is the value of the row labelled "In force" (a label–value
-    // `SettingRow` since redesign #2), not prose quoting the number.
     const row = inForce.closest(".py-3\\.5") as HTMLElement | null;
     expect(row).not.toBeNull();
-    expect(within(row as HTMLElement).getByText("In force")).toBeTruthy();
-    expect(container.textContent).toContain("(10 minutes, platform default)");
+    expect(within(row as HTMLElement).getByText("Longest call")).toBeTruthy();
+    expect(within(row as HTMLElement).getByText("Platform default")).toBeTruthy();
+    // Never bare seconds: that is a second spelling of the client's own figure.
+    expect(container.textContent).not.toContain("600s");
   });
 });
 
@@ -676,7 +677,7 @@ describe("the version history when the read did not answer (§52)", () => {
 
     await waitFor(() =>
       expect(container.textContent).toContain(
-        "Try again in a moment. If it keeps happening, contact us.",
+        "The version history did not load.",
       ),
     );
     // Never "No prompt versions yet" off a request that never left the browser.

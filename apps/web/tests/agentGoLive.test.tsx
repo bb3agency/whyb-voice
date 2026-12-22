@@ -176,7 +176,10 @@ describe("putting an agent on the voice platform for the first time", () => {
 
     fireEvent.click(await publishButton());
 
-    await screen.findByText(/ag_7f21/);
+    await screen.findByText("Published. The voice platform has it.");
+    // The engine's own id stays one press away: an operator needs it to look the agent up there.
+    fireEvent.click(screen.getByRole("button", { name: /Its id there/ }));
+    await screen.findByText("ag_7f21");
     const posted = calls.filter(
       (call) => call.path === PUBLISH_PATH && call.method === "POST",
     );
@@ -201,7 +204,7 @@ describe("putting an agent on the voice platform for the first time", () => {
           "Published. Its live lines and campaigns now use it.",
         ),
       ).toBeTruthy();
-      expect(container.textContent).not.toContain("holds this agent as");
+      expect(container.textContent).not.toContain("The voice platform has it");
       expect(container.textContent).not.toMatch(/\bnull\b|undefined/);
     },
   );
@@ -258,7 +261,7 @@ describe("putting an agent on the voice platform for the first time", () => {
   /**
    * `/v1/agents/lanes` supplies the call-cap box's `min`/`max`, so a FAILED read strips
    * the bounds off a control that stays pressable. Before this, the panel simply omitted
-   * the "Allowed 60–3600s" sentence — indistinguishable on screen from a build that never
+   * the allowed range — indistinguishable on screen from a build that never
    * printed one — and the operator learned the range only from the server's rejection.
    * §52: failure is a refusal, and here the refusal is a sentence rather than a withdrawn
    * control, because the server is the enforcement and disabling the field would block
@@ -270,11 +273,12 @@ describe("putting an agent on the voice platform for the first time", () => {
       [LANES_PATH]: problem(503, { title: "Upstream unavailable" }),
     });
 
+    fireEvent.click(await screen.findByRole("button", { name: "Change the longest call" }));
     await screen.findByText(/The allowed range could not be read/);
     // Not a manufactured range, and not silence either.
-    expect(container.textContent).not.toContain("Allowed 60–3600s");
+    expect(container.textContent).not.toContain("60 to 3,600 seconds");
     // The box is still there: the operator can act, they are just told what we do not know.
-    expect(screen.getByLabelText("Seconds")).toBeTruthy();
+    expect(screen.getByLabelText("Longest call")).toBeTruthy();
   });
 
   it("prints the allowed range when the read succeeded", async () => {
@@ -282,7 +286,8 @@ describe("putting an agent on the voice platform for the first time", () => {
     // The other half of the pair. If this and the test above ever agree, the panel has
     // stopped telling a failed read apart from a successful one.
     const { container } = await render();
-    await screen.findByText(/Allowed 60–3600s/);
+    fireEvent.click(await screen.findByRole("button", { name: "Change the longest call" }));
+    await screen.findByText(/^60 to 3,600 seconds\. Empty uses the platform default, 10 minutes\./);
     expect(container.textContent).not.toContain(
       "The allowed range could not be read",
     );
@@ -356,7 +361,7 @@ describe("putting an agent on the voice platform for the first time", () => {
       /would put a generic placeholder on the client's phone line/,
     );
     // And it must NOT claim the publish landed.
-    expect(screen.queryByText(/the platform holds this agent as/i)).toBeNull();
+    expect(screen.queryByText(/^Published\./)).toBeNull();
   });
 
   it("disables the button when there is no script to publish, before the click", async () => {
@@ -375,7 +380,7 @@ describe("putting an agent on the voice platform for the first time", () => {
 /**
  * Reply length (D-769), operators only: the longest reply the agent may give. The panel says
  * the ceiling in force and whether it is the agent's own, saves a number through the
- * operator's door, and "Use the platform setting" saves null.
+ * operator's door, and an emptied box saves null, the platform's own.
  */
 describe("reply length", () => {
   const REPLY_PATH = `/v1/admin/tenants/${TENANT}/agents/${AGENT}/reply-length`;
@@ -386,14 +391,15 @@ describe("reply length", () => {
       [`PATCH ${REPLY_PATH}`]: { ...agentReplyLength(AGENT), max_reply_tokens: 500, effective: 500 },
     });
 
-    await screen.findByText("Longest reply: 300 tokens, the platform setting.");
-    const tokens = screen.getByLabelText("Longest reply, in tokens");
+    await screen.findByText("300 tokens");
+    fireEvent.click(screen.getByRole("button", { name: "Change the longest reply" }));
+    const tokens = screen.getByLabelText("Longest reply");
     fireEvent.change(tokens, { target: { value: "500" } });
     // The kit's number box applies typing when it is left, as a person tabbing on does.
     fireEvent.blur(tokens);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    await screen.findByText(/for this agent \(platform: 300\)\./);
+    await screen.findByText("Saved. Used from the next call.");
     const patch = calls.find((c) => c.method === "PATCH" && c.path === REPLY_PATH);
     expect(JSON.parse(patch?.body ?? "{}")).toEqual({ max_reply_tokens: 500 });
   });
@@ -405,7 +411,13 @@ describe("reply length", () => {
       [`PATCH ${REPLY_PATH}`]: agentReplyLength(AGENT),
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Use the platform setting" }));
+    await screen.findByText("650 tokens");
+    expect(screen.getByText("Set for this agent")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Change the longest reply" }));
+    const tokens = screen.getByLabelText("Longest reply");
+    fireEvent.change(tokens, { target: { value: "" } });
+    fireEvent.blur(tokens);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
       const patch = calls.find((c) => c.method === "PATCH" && c.path === REPLY_PATH);
@@ -447,12 +459,9 @@ describe("what saving does, said for this agent's state", () => {
     nav.params = new URLSearchParams("section=script");
     const { container } = await render();
 
-    await screen.findByText("Not taking calls, so each save is used at once.");
+    await screen.findByText("Not taking calls, so this is used at once.");
     expect(container.textContent).not.toContain("staged until someone presses Apply");
     await screen.findByText("In use");
-    expect(
-      screen.getByText("Not taking calls, so this is used at once."),
-    ).toBeTruthy();
   });
 
   it("says a live agent stages each save, and badges the staged version", async () => {
@@ -467,10 +476,27 @@ describe("what saving does, said for this agent's state", () => {
       }),
     });
 
-    await screen.findByText("Each save waits for Apply to live calls.");
     await screen.findByText("Staged");
     expect(screen.getByText("Callers keep the live version until Apply to live calls.")).toBeTruthy();
     expect(screen.queryByText("In use")).toBeNull();
+    // Version 1 is what callers hear now, so there is nothing to roll back to.
+    expect(screen.queryByRole("button", { name: "Roll back to this" })).toBeNull();
+  });
+
+  it("says a saved script is not heard yet, with the way to apply it", async () => {
+    nav.params = new URLSearchParams("section=script");
+    await render({
+      [PENDING_PATH]: pending({ agent_status: "live", published: true }),
+      [`POST ${HISTORY_PATH}`]: { version: 4 },
+    });
+
+    const box = await screen.findByLabelText("The agent's instructions");
+    await waitFor(() => expect(box.hasAttribute("disabled")).toBe(false));
+    fireEvent.change(box, { target: { value: "Answer the phone and take a message." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as new version" }));
+
+    await screen.findByText("Saved as v4. Callers do not hear it yet.");
+    expect(screen.getByRole("link", { name: "Apply it" }).getAttribute("href")).toContain("section=live");
   });
 
   it("tells a published agent not taking calls that saves reach it without Apply", async () => {

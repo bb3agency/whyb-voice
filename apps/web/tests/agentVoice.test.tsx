@@ -268,8 +268,8 @@ describe("the voice panel", () => {
       [`PATCH /v1/agents/${AGENT}`]: agentRow({ id: AGENT, engine_voice_id: "engine:3b7e" }),
     });
 
-    // Nothing saved yet, so "Platform default" is checked and no save is offered.
-    const fallback = await screen.findByRole("radio", { name: /Platform default/ });
+    // Nothing saved yet, so "Our choice" is checked and no save is offered.
+    const fallback = await screen.findByRole("radio", { name: /Our choice/ });
     await waitFor(() => expect((fallback as HTMLInputElement).checked).toBe(true));
     expect(screen.queryByRole("button", { name: "Use this voice" })).toBeNull();
     fireEvent.click(radio(/Anjali/));
@@ -357,7 +357,7 @@ describe("the voice panel", () => {
     await screen.findByText("Callers still hear Ananya; Lehara reaches them at the next publish.");
     expect(container.textContent).toContain("Callers hear now");
     expect(container.textContent).toContain("Ananya (sonic-3.5)");
-    expect(container.textContent).toContain("Configured");
+    expect(container.textContent).toContain("Chosen here");
     expect(container.textContent).toContain("Lehara (sonic-3.5)");
     // And who closes the gap: only a publish does.
     expect(container.textContent).toContain(
@@ -378,7 +378,7 @@ describe("the voice panel", () => {
     });
 
     await screen.findByText(/we have no record of which/);
-    expect(container.textContent).toContain("Not recorded — publish to be sure");
+    expect(container.textContent).toContain("Not recorded. Publish to be sure");
   });
 
   it("says an unpublished agent has no live voice at all", async () => {
@@ -397,7 +397,7 @@ describe("the voice panel", () => {
     });
 
     await screen.findByText(/not on the voice platform yet; publishing it will use Lehara/);
-    expect(container.textContent).toContain("Nothing — not on the voice platform yet");
+    expect(container.textContent).toContain("Nothing: not on the voice platform yet");
     expect(container.textContent).not.toContain(
       "Publish this agent to change the voice callers hear.",
     );
@@ -483,7 +483,7 @@ describe("how a Studio voice sounds (operators only)", () => {
       model: null,
       dictionary_id: null,
     });
-    await screen.findByText(/A live agent uses them from its next call/);
+    await screen.findByText(/Used from the next call/);
   });
 
   it("speaks the settings in the form before they are saved", async () => {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Accordion } from "@/components/arc/accordion";
+import { Accordion, type AccordionItem } from "@/components/arc/accordion";
 import { EmptyState } from "@/components/console/emptyState";
 import { Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/admin/kit";
@@ -47,8 +47,8 @@ const KIND_LABEL: Record<PromptHolder["kind"], string> = {
 
 /** The last scheduled check of the platform's copy (`engine_agent_routes.drift_state`). */
 const DRIFT: Record<string, { tone: NoticeTone; text: string }> = {
-  applied: { tone: "ok", text: "The voice platform holds this" },
-  not_applied: { tone: "stop", text: "The voice platform holds something different" },
+  applied: { tone: "ok", text: "The voice platform has this" },
+  not_applied: { tone: "stop", text: "The voice platform has something different" },
   truthful_answer_missing: {
     tone: "stop",
     text: "The voice platform's copy is missing the truthful answers",
@@ -60,10 +60,10 @@ const DRIFT: Record<string, { tone: NoticeTone; text: string }> = {
 
 function liveState(holder: PromptHolder): { tone: NoticeTone; text: string } {
   if (holder.changed_since_publish === true) {
-    return { tone: "warn", text: "Changed since last publish: republish" };
+    return { tone: "warn", text: "Changed since the last publish. Publish again." };
   }
   if (holder.changed_since_publish === false) {
-    return { tone: "ok", text: "Live matches what would be sent now" };
+    return { tone: "ok", text: "Nothing changed since the last publish" };
   }
   return { tone: "neutral", text: "No publish recorded yet" };
 }
@@ -77,9 +77,9 @@ function HolderStates({ holder }: { holder: PromptHolder }) {
       <StatusPill tone={verdict?.tone ?? "neutral"}>
         {verdict?.text ?? holder.drift_state ?? "Not checked yet"}
       </StatusPill>
-      {holder.published && <span>Published {formatIST(holder.published.at)} IST</span>}
+      {holder.published && <span>Published {formatIST(holder.published.at)}</span>}
       {holder.drift_checked_at && (
-        <span>Checked {formatIST(holder.drift_checked_at)} IST</span>
+        <span>Checked {formatIST(holder.drift_checked_at)}</span>
       )}
     </div>
   );
@@ -90,7 +90,7 @@ function LayerSubtitle({ layer, total }: { layer: PromptLayer; total: number }) 
   return (
     <span className="mt-1 block space-y-1.5">
       <span className="flex flex-wrap gap-x-2">
-        <span className="font-medium text-ink">{OWNER_LABEL[layer.owner]}</span>
+        <span className="font-emphasis text-ink">{OWNER_LABEL[layer.owner]}</span>
         <span aria-hidden>·</span>
         <span>{layer.from_agent_settings ? "Shaped by this agent's settings" : "Same for every agent"}</span>
         <span aria-hidden>·</span>
@@ -149,52 +149,48 @@ function ToolsBody({ sent }: { sent: SentNow }) {
   );
 }
 
-function SentSections({ sent }: { sent: SentNow }) {
-  return (
-    <Accordion
-      exclusive={false}
-      headingLevel={4}
-      items={[
-        {
-          id: "greeting",
-          title: "First words",
-          subtitle: `${formatCount(sent.greeting_chars)} characters`,
-          content: (
-            <div className="space-y-3 pb-4">
-              <pre className={TEXT_BLOCK}>{sent.greeting}</pre>
-              <CopyButton value={sent.greeting} label="Copy the first words" variant="text" />
+/** What a publish sends beside the instructions, as folds under them. */
+function sentSections(sent: SentNow): AccordionItem[] {
+  const toolsOn = sent.built_in_tools.filter((t) => t.on).length;
+  return [
+    {
+      id: "sent-greeting",
+      title: "First words",
+      subtitle: `${formatCount(sent.greeting_chars)} characters`,
+      content: (
+        <div className="space-y-3 pb-4">
+          <pre className={TEXT_BLOCK}>{sent.greeting}</pre>
+          <CopyButton value={sent.greeting} label="Copy the first words" variant="text" />
+        </div>
+      ),
+    },
+    {
+      id: "sent-settings",
+      title: "Settings",
+      subtitle: sent.settings.map((s) => s.label).slice(0, 3).join(", "),
+      content: (
+        <div className="space-y-3">
+          <Rows rows={sent.settings.map((s) => ({ label: s.label, value: s.value }))} />
+          {sent.thinking_lines.length > 0 && (
+            <div className="space-y-1 pb-4">
+              <p className="text-meta text-ink-muted">Thinking filler lines</p>
+              <ul className="list-disc space-y-1 pl-5 text-body text-ink">
+                {sent.thinking_lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
             </div>
-          ),
-        },
-        {
-          id: "settings",
-          title: "Settings",
-          subtitle: sent.settings.map((s) => s.label).slice(0, 3).join(", "),
-          content: (
-            <div className="space-y-3">
-              <Rows rows={sent.settings.map((s) => ({ label: s.label, value: s.value }))} />
-              {sent.thinking_lines.length > 0 && (
-                <div className="space-y-1 pb-4">
-                  <p className="text-meta text-ink-muted">Thinking filler lines</p>
-                  <ul className="list-disc space-y-1 pl-5 text-body text-ink">
-                    {sent.thinking_lines.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          ),
-        },
-        {
-          id: "tools",
-          title: "Tools and actions",
-          subtitle: `${formatCount(sent.built_in_tools.filter((t) => t.on).length)} platform tools on, ${formatCount(sent.custom_actions.length)} of ours`,
-          content: <ToolsBody sent={sent} />,
-        },
-      ]}
-    />
-  );
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "sent-tools",
+      title: "Tools and actions",
+      subtitle: `${formatCount(toolsOn)} platform tool${toolsOn === 1 ? "" : "s"} on, ${formatCount(sent.custom_actions.length)} of ours`,
+      content: <ToolsBody sent={sent} />,
+    },
+  ];
 }
 
 function HolderDetail({ holder }: { holder: PromptHolder }) {
@@ -222,6 +218,11 @@ function HolderDetail({ holder }: { holder: PromptHolder }) {
         />
       ) : (
         <>
+          {holder.refused && (
+            <NoticeBox tone="stop" title="A publish would be refused">
+              {holder.refused.detail}
+            </NoticeBox>
+          )}
           <p className="text-body text-ink">
             Length of the instructions: {formatCount(holder.total_chars)} characters
           </p>
@@ -235,21 +236,16 @@ function HolderDetail({ holder }: { holder: PromptHolder }) {
           <Accordion
             exclusive={false}
             headingLevel={4}
-            items={holder.layers.map((layer) => ({
-              id: layer.key,
-              title: layer.title,
-              subtitle: <LayerSubtitle layer={layer} total={holder.total_chars} />,
-              content: <LayerBody layer={layer} />,
-            }))}
+            items={[
+              ...holder.layers.map((layer) => ({
+                id: layer.key,
+                title: layer.title,
+                subtitle: <LayerSubtitle layer={layer} total={holder.total_chars} />,
+                content: <LayerBody layer={layer} />,
+              })),
+              ...(!holder.refused && holder.sent_now ? sentSections(holder.sent_now) : []),
+            ]}
           />
-
-          {holder.refused ? (
-            <NoticeBox tone="stop" title="A publish would be refused">
-              {holder.refused.detail}
-            </NoticeBox>
-          ) : (
-            holder.sent_now && <SentSections sent={holder.sent_now} />
-          )}
         </>
       )}
     </section>
@@ -285,7 +281,7 @@ function HolderPicker({
               }`}
             >
               <span className="min-w-0">
-                <span className="block truncate font-medium text-ink">{holder.name}</span>
+                <span className="block truncate font-emphasis text-ink">{holder.name}</span>
                 <span className="block text-meta text-ink-muted">
                   {KIND_LABEL[holder.kind]}
                   {holder.status ? ` · ${holder.status}` : ""}
@@ -317,7 +313,8 @@ export function PromptLayersPanel({ tenantId, agentId }: { tenantId: string; age
     return (
       <Panel>
         <ProblemNotice
-          error={layers.error ?? new Error("What this agent is told could not be read just now.")}
+          what="What this agent is told did not load."
+          error={layers.error ?? new Error("No answer came back.")}
           onRetry={() => void layers.refetch()}
         />
       </Panel>
@@ -341,7 +338,9 @@ export function PromptLayersPanel({ tenantId, agentId }: { tenantId: string; age
     // The settings layout's own heading names this section.
     <Panel className="space-y-5">
       <p className="max-w-prose text-body text-ink-muted">
-        Each campaign, line and test copy has its own copy. Pick one to see what a publish sends.
+        {holders.length > 1
+          ? "Each campaign, line and test copy has its own copy. Pick one to see what a publish sends."
+          : "What a publish sends."}
       </p>
       {holders.length > 1 && (
         <HolderPicker holders={holders} selected={holderKey(selected)} onSelect={setPicked} />

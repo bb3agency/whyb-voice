@@ -1,20 +1,20 @@
 "use client";
 
 import { EmptySketch } from "@/components/console/emptySketch";
+import Link from "next/link";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { useFormValidation } from "@/components/formValidation";
-import { StatusPill } from "@/components/admin/kit";
+import { SavedNote, StatusPill } from "@/components/admin/kit";
 import { Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
   FIELD,
   FIELD_LABEL,
   ProblemNotice,
-  RestrictionNote,
   Skeleton,
   formatIST,
 } from "@/components/ui";
@@ -82,7 +82,7 @@ export function ScriptSection({
   notes: string;
   onBody: (value: string) => void;
   onNotes: (value: string) => void;
-  /** Saving or rolling back moves the staged state the Live section renders. */
+  /** Saving or rolling back moves the staged state the Publishing part renders. */
   onWritten: () => void;
 }) {
   const history = usePromptHistory(tenantId, agentId);
@@ -103,8 +103,6 @@ export function ScriptSection({
   return (
     <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
       <Section panel title="New version" headingLevel={3}>
-        <RestrictionNote reason={write.reason} />
-        {newVersion.error && <ProblemNotice error={newVersion.error} />}
         <form
           className="space-y-4"
           noValidate
@@ -143,11 +141,10 @@ export function ScriptSection({
               disabled={!write.allowed}
               onChange={(ev) => onNotes(ev.target.value)}
               maxLength={200}
-              placeholder="Notes (optional) — what changed and why"
               className={FIELD}
             />
           </label>
-          <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
             <ActionButton
               type="submit"
               status={newVersionFeedback.status}
@@ -170,6 +167,25 @@ export function ScriptSection({
                   : "Saving makes a new version."}
             </p>
           </div>
+          {newVersion.error && <ProblemNotice error={newVersion.error} />}
+          {/* The box empties on success, so what became of the words is said here. */}
+          {newVersion.data && body === "" && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <SavedNote>
+                {savesStage(pending)
+                  ? `Saved as v${newVersion.data.version}. Callers do not hear it yet.`
+                  : `Saved as v${newVersion.data.version}.`}
+              </SavedNote>
+              {savesStage(pending) && (
+                <Link
+                  href={`/admin/tenants/${tenantId}/agents/${agentId}/prompt?section=live`}
+                  className={TEXT_ACTION}
+                >
+                  Apply it
+                </Link>
+              )}
+            </div>
+          )}
         </form>
       </Section>
 
@@ -180,7 +196,6 @@ export function ScriptSection({
       )}
 
       <Section panel title="Version history" headingLevel={3} description={ROLLBACK_RULE}>
-        <RestrictionNote reason={write.reason} />
         {history.isLoading ? (
           <Skeleton rows={4} />
         ) : history.error || !history.data ? (
@@ -189,7 +204,8 @@ export function ScriptSection({
              into "No prompt versions yet" — a false claim, on the screen where an operator
              would then write what they believe is the first version (§52). */
           <ProblemNotice
-            error={history.error ?? new Error("The version history could not be loaded.")}
+            what="The version history did not load."
+            error={history.error ?? new Error("No answer came back.")}
             onRetry={() => history.refetch()}
           />
         ) : history.data.length ? (
@@ -204,7 +220,9 @@ export function ScriptSection({
                     {entry.notes}
                   </span>
                 )}
-                {!entry.active && (
+                {/* The version callers hear while a change waits is not somewhere to go back
+                    to: Undo, in Publishing, drops the change. */}
+                {!entry.active && !isLiveVersion(entry, pending) && (
                   <ActionButton
                     variant="secondary-sm"
                     disabled={rollback.isPending || !write.allowed}
@@ -258,15 +276,21 @@ export function ScriptSection({
   );
 }
 
+/** Whether this is the version in force. The live NUMBER comes from the server: while a script
+ *  change is staged the pending row carries it, and with nothing staged the draft pointer and
+ *  the live one are equal, which is what `has_pending` false means. */
+function isLiveVersion(entry: PromptVersion, pending: PendingState | undefined): boolean {
+  if (!pending) return false;
+  if (!pending.has_pending) return entry.active;
+  return entry.version === pending.pending.find((c) => c.field === "script")?.live_version;
+}
+
 /**
  * Which version is staged and which one callers hear.
  *
  * `active` on a history row is the DRAFT pointer (`prompts.py::list_prompt_versions`
  * derives it from `system_prompt_id`), so labelling it "live" — as this page did
- * before two-speed publishing — now says the opposite of the truth. The live version
- * NUMBER comes from the pending read, which is the server's answer; the only
- * inference made here is that with nothing pending the two pointers are equal, which
- * is the definition of `has_pending` and not a second rule.
+ * before two-speed publishing — now says the opposite of the truth.
  *
  * While the pending read is unavailable the badge says "draft" and claims nothing
  * about live: a wrong green badge is worse than a missing one. On an agent not taking
@@ -279,14 +303,8 @@ export function VersionBadges({
   entry: PromptVersion;
   pending: PendingState | undefined;
 }) {
-  // The live version NUMBER as the server reports it: while a script change is staged
-  // the pending row carries it. With nothing staged the two pointers are equal — that
-  // is the definition of `has_pending`, not a second rule — so the draft row is live.
-  const liveVersion = pending?.pending.find((c) => c.field === "script")?.live_version ?? null;
   const isStaged = pending?.has_pending === true && entry.active;
-  const isLive =
-    pending !== undefined &&
-    (pending.has_pending ? entry.version === liveVersion : entry.active);
+  const isLive = isLiveVersion(entry, pending);
 
   return (
     <>

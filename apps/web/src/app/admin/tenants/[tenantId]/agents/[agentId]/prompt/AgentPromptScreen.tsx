@@ -5,8 +5,10 @@ import { useState } from "react";
 import { AgentMark, AgentRoster } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
+import { SettingRows } from "@/components/console/settingRow";
 import { SettingsLayout, type SettingsSection } from "@/components/console/settingsLayout";
-import { ProblemNotice } from "@/components/ui";
+import { ProblemNotice, RestrictionNote } from "@/components/ui";
 import { useAdminAccess } from "@/app/admin/access";
 import { useTenant, useTenantAgents } from "@/lib/api/admin";
 import { usePromptHistory, type PromptVersion } from "@/lib/api/prompts";
@@ -23,9 +25,9 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { AGENT_STATUS_TONE } from "../../../statePill";
-import { CallCapPanel } from "./sections/callCap";
+import { CallCapRows } from "./sections/callCap";
 import { CallHandlingPanel } from "./sections/callHandling";
-import { ReplyLengthPanel } from "./sections/replyLength";
+import { ReplyLengthRow } from "./sections/replyLength";
 import { ExperimentPanel } from "./sections/experiment";
 import { GoLivePanel, PublishingPanel } from "./sections/live";
 import { ScriptSection, saveConsequence } from "./sections/script";
@@ -51,11 +53,11 @@ export function liveVersionFact(
  * every write here is `agents:write` and exists only in this realm).
  *
  * Primary job: *get the right script live on this agent.* The screen is a settings layout
- * (D-657) with one section per subject. **Live** opens first because it carries the
+ * (D-657) with one section per subject. **Publishing** (`?section=live`) opens first because it carries the
  * read-back's truthful-answer and disclosure verdicts, which are never behind a section
  * switch (UX-DOCTRINE §8.7); **Script** holds the editor, the one large button.
  *
- * Two-speed publishing (SURFACES §2b) is why Live and Script are separate: on an agent taking
+ * Two-speed publishing (SURFACES §2b) is why Publishing and Script are separate: on an agent taking
  * calls saving a version STAGES it (`agents.system_prompt_id` is the draft pointer,
  * `live_prompt_id` is what callers hear) and only **Apply to live calls** moves the live one.
  * An agent not taking calls uses each save at once (`saveConsequence` says which). The client
@@ -70,13 +72,13 @@ export function liveVersionFact(
 const BLOCKS = "flex min-w-0 flex-col gap-(--panel-gap,1.25rem)";
 
 const SECTIONS_BASE: SettingsSection[] = [
-  { id: "live", label: "Live" },
+  { id: "live", label: "Publishing" },
   { id: "script", label: "Script" },
   { id: "told", label: "What it is told" },
   { id: "voice", label: "Voice" },
   { id: "model", label: "Model" },
   { id: "limits", label: "Call handling" },
-  { id: "test", label: "A/B test" },
+  { id: "test", label: "Script test" },
 ];
 
 export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; agentId: string }) {
@@ -180,7 +182,7 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
   // Badges only from answers the server gave: an unread state shows nothing, never "0".
   const sections = SECTIONS_BASE.map((section) =>
     section.id === "test" && experiment.data?.experiment?.status === "running"
-      ? { ...section, badge: "running" }
+      ? { ...section, badge: "Running" }
       : section,
   );
 
@@ -191,7 +193,7 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
         back={{ href: `/admin/tenants/${tenantId}/agents`, label: "All agents" }}
         // The agent's NAME, because a client with four agents makes any generic title
         // ambiguous; it renders once the roster has answered.
-        title={agent?.name ?? "Agent"}
+        title={agent?.name ?? (roster.error ? "This agent did not load" : "Agent")}
         mark={agent ? <AgentMark id={agent.id} name={agent.name} size="lg" /> : undefined}
         status={
           <>
@@ -206,14 +208,16 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
             {pending.data?.has_pending && <StatusPill tone="warn">Change staged</StatusPill>}
           </>
         }
-        summary={saveConsequence(pending.data)}
       />
 
       {tenant.error && (
         <Panel>
-          <ProblemNotice error={tenant.error} onRetry={() => tenant.refetch()} />
+          <ProblemNotice what="The client did not load." error={tenant.error} onRetry={() => tenant.refetch()} />
         </Panel>
       )}
+
+      {/* Every part writes behind the same gate, so its reason is said once for all of them. */}
+      <RestrictionNote reason={write.reason} />
 
       <SettingsLayout
         label="Agent settings"
@@ -257,15 +261,19 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
             case "limits":
               return (
                 <div className={BLOCKS}>
-                  <CallCapPanel
-                    tenantId={tenantId}
-                    agentId={agentId}
-                    slug={slug}
-                    pending={pending.data}
-                    write={write}
-                  />
+                  <Section panel headingLevel={3} title="Limits">
+                    <SettingRows>
+                      <CallCapRows
+                        tenantId={tenantId}
+                        agentId={agentId}
+                        slug={slug}
+                        pending={pending.data}
+                        write={write}
+                      />
+                      <ReplyLengthRow tenantId={tenantId} agentId={agentId} write={write} />
+                    </SettingRows>
+                  </Section>
                   <CallHandlingPanel tenantId={tenantId} agentId={agentId} slug={slug} write={write} />
-                  <ReplyLengthPanel tenantId={tenantId} agentId={agentId} write={write} />
                 </div>
               );
             case "test":
@@ -280,7 +288,9 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
             default:
               return (
                 <div className={BLOCKS}>
-                  <GoLivePanel
+                  {/* With its reads refused this card has nothing to say; the panel below
+                      carries the refusal and its retry. */}
+                  {(pending.data || !(pending.error || history.error)) && <GoLivePanel
                     tenantId={tenantId}
                     agentId={agentId}
                     slug={slug}
@@ -289,8 +299,7 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
                     pending={pending.data}
                     hasAScript={history.data === undefined ? undefined : history.data.length > 0}
                     isLoading={tenant.isLoading || pending.isLoading || history.isLoading}
-                    readFailed={pending.error != null || history.error != null}
-                  />
+                  />}
                   <PublishingPanel
                     tenantId={tenantId}
                     agentId={agentId}

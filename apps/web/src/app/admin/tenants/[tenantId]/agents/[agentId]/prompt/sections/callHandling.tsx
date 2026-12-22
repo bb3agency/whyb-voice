@@ -6,8 +6,11 @@
  * the client's Call handling, so an operator on the phone with an owner sees their screen.
  */
 
+import { useState } from "react";
+
 import { useActionFeedback } from "@/components/arc/feedback";
 import {
+  CallHandlingRows,
   FillerDelayRow,
   HangUpRow,
   OpeningWaitRow,
@@ -19,8 +22,7 @@ import { AgentVoiceRows, type VoiceRow } from "@/components/callHandlingVoiceRow
 import { GiveCallersTimeRow } from "@/components/giveCallersTimeRow";
 import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { SettingRows } from "@/components/console/settingRow";
-import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { ProblemNotice, Skeleton } from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
 import {
   callsFollow,
@@ -29,9 +31,19 @@ import {
   useAdminApplyGiveCallersTime,
   useAdminSetAgentCallHandling,
   useTenantAgentCallHandling,
+  type AgentCallHandlingIn,
 } from "@/lib/api/callHandling";
 
 import { TurnDetectionRow } from "./turnDetection";
+
+/** Every setting Give callers time sets, put back to follow the account's or ours. */
+const NO_QUIET_SETTINGS: AgentCallHandlingIn = {
+  nudge_after_seconds: null,
+  nudge_count: null,
+  nudge_phrase: null,
+  end_after_silence_seconds: null,
+  reask_after_ms: null,
+};
 
 export function CallHandlingPanel({
   tenantId,
@@ -46,14 +58,13 @@ export function CallHandlingPanel({
 }) {
   const state = useTenantAgentCallHandling(slug, agentId);
   const save = useAdminSetAgentCallHandling({ tenantId, agentId, slug });
-  // The row that saved shows pending and the error face on its save bar, with the refusal
-  // beside it; the bar closes on success, so the success is a toast.
-  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Call settings saved" });
+  // Every answer stands on the row that asked: its save bar, its refusal, its "Saved".
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const giveTime = useAdminApplyGiveCallersTime({ tenantId, agentId, slug });
-  const giveTimeFeedback = useActionFeedback(giveTime, {
-    errorDisplay: "inline",
-    successToast: "Callers now get time on this agent",
-  });
+  const giveTimeFeedback = useActionFeedback(giveTime, { errorDisplay: "inline" });
+  // This agent's own quiet-caller settings from before Give callers time was switched on here.
+  const [before, setBefore] = useState<AgentCallHandlingIn | null>(null);
+  const [stopping, setStopping] = useState(false);
 
   if (state.isLoading)
     return (
@@ -65,7 +76,8 @@ export function CallHandlingPanel({
     return (
       <Panel>
         <ProblemNotice
-          error={state.error ?? new Error("This agent's call settings could not be read just now.")}
+          what="This agent's call settings did not load."
+          error={state.error ?? new Error("No answer came back.")}
           onRetry={() => void state.refetch()}
         />
       </Panel>
@@ -76,19 +88,40 @@ export function CallHandlingPanel({
   const waits = callsFollow(data.bounds, "waits_for_hello");
   // One write serves every row; the others wait while one saves.
   const waiting = (field: keyof NonNullable<typeof save.variables>) =>
-    save.isPending && save.variables?.[field] === undefined
+    save.isPending && (stopping || save.variables?.[field] === undefined)
       ? "Waiting for the other change to save."
       : null;
+  // Switching Give callers time off writes the same settings the rows below hold, and its answer
+  // belongs to that switch alone.
+  const rowStatus = stopping ? "idle" : feedback.status;
+  const rowError = stopping ? null : save.error;
+  const send = (changes: AgentCallHandlingIn, done: () => void) => {
+    setStopping(false);
+    save.mutate(changes, { onSuccess: done });
+  };
   return (
-    <Section panel headingLevel={3} title="Call handling">
-      <RestrictionNote reason={write.reason} />
-      <SettingRows>
+    <Section panel headingLevel={3} title="How calls go">
+      <CallHandlingRows>
         <GiveCallersTimeRow
           preset={data.give_callers_time}
           canChange={write.allowed}
-          status={giveTimeFeedback.status}
-          error={giveTime.error}
-          onApply={() => giveTime.mutate()}
+          status={stopping ? feedback.status : giveTimeFeedback.status}
+          error={stopping ? save.error : giveTime.error}
+          onApply={() => {
+            setStopping(false);
+            setBefore({
+              nudge_after_seconds: data.nudge_after_seconds,
+              nudge_count: data.nudge_count,
+              nudge_phrase: data.nudge_phrase,
+              end_after_silence_seconds: data.end_after_silence_seconds,
+              reask_after_ms: data.reask_after_ms,
+            });
+            giveTime.mutate();
+          }}
+          onStop={() => {
+            setStopping(true);
+            save.mutate(before ?? NO_QUIET_SETTINGS);
+          }}
         />
         <PauseRow
           idPrefix={`admin-${agentId}`}
@@ -99,10 +132,10 @@ export function CallHandlingPanel({
           minMs={data.bounds.turn_silence_min_ms}
           maxMs={data.bounds.turn_silence_max_ms}
           canChange={write.allowed}
-          status={save.variables?.turn_silence_ms !== undefined ? feedback.status : "idle"}
+          status={save.variables?.turn_silence_ms !== undefined ? rowStatus : "idle"}
           waitingFor={waiting("turn_silence_ms")}
-          error={save.variables?.turn_silence_ms !== undefined ? save.error : null}
-          onSave={(next, done) => save.mutate({ turn_silence_ms: next }, { onSuccess: done })}
+          error={save.variables?.turn_silence_ms !== undefined ? rowError : null}
+          onSave={(next, done) => send({ turn_silence_ms: next }, done)}
         />
         <HangUpRow
           idPrefix={`admin-${agentId}`}
@@ -111,18 +144,18 @@ export function CallHandlingPanel({
           own={data.end_call_on_finish}
           inheritLabel={labels.hangUp}
           canChange={write.allowed}
-          status={save.variables?.end_call_on_finish !== undefined ? feedback.status : "idle"}
+          status={save.variables?.end_call_on_finish !== undefined ? rowStatus : "idle"}
           waitingFor={waiting("end_call_on_finish")}
-          error={save.variables?.end_call_on_finish !== undefined ? save.error : null}
-          onSave={(next, done) => save.mutate({ end_call_on_finish: next }, { onSuccess: done })}
+          error={save.variables?.end_call_on_finish !== undefined ? rowError : null}
+          onSave={(next, done) => send({ end_call_on_finish: next }, done)}
         />
         <OpeningWaitsRow
           on={waits && data.opening_waits_for_caller}
           canChange={write.allowed && waits}
-          status={save.variables?.opening_waits_for_caller !== undefined ? feedback.status : "idle"}
+          status={save.variables?.opening_waits_for_caller !== undefined ? rowStatus : "idle"}
           waitingFor={waiting("opening_waits_for_caller")}
-          error={save.variables?.opening_waits_for_caller !== undefined ? save.error : null}
-          onSave={(next, done) => save.mutate({ opening_waits_for_caller: next }, { onSuccess: done })}
+          error={save.variables?.opening_waits_for_caller !== undefined ? rowError : null}
+          onSave={(next, done) => send({ opening_waits_for_caller: next }, done)}
           waitMs={openingWaitMs(data)}
         />
         {waits && data.opening_waits_for_caller && data.bounds.opening_wait_available && (
@@ -136,10 +169,10 @@ export function CallHandlingPanel({
             maxMs={data.bounds.opening_wait_max_ms}
             stepMs={data.bounds.opening_wait_step_ms}
             canChange={write.allowed}
-            status={save.variables?.opening_wait_ms !== undefined ? feedback.status : "idle"}
+            status={save.variables?.opening_wait_ms !== undefined ? rowStatus : "idle"}
             waitingFor={waiting("opening_wait_ms")}
-            error={save.variables?.opening_wait_ms !== undefined ? save.error : null}
-            onSave={(next, done) => save.mutate({ opening_wait_ms: next }, { onSuccess: done })}
+            error={save.variables?.opening_wait_ms !== undefined ? rowError : null}
+            onSave={(next, done) => send({ opening_wait_ms: next }, done)}
           />
         )}
         {callsFollow(data.bounds, "turn_detection") && (
@@ -149,11 +182,11 @@ export function CallHandlingPanel({
           idPrefix={`admin-${agentId}`}
           data={data}
           canChange={write.allowed}
-          onSave={(payload, done) => save.mutate(payload, { onSuccess: done })}
-          error={save.error}
-          status={feedback.status}
+          onSave={(payload, done) => send(payload, done)}
+          error={rowError}
+          status={rowStatus}
           waitingFor={(row) =>
-            save.isPending && voiceRowOf(save.variables) !== row
+            save.isPending && (stopping || voiceRowOf(save.variables) !== row)
               ? "Waiting for the other change to save."
               : null
           }
@@ -168,10 +201,10 @@ export function CallHandlingPanel({
             minMs={data.bounds.thinking_delay_min_ms}
             maxMs={data.bounds.thinking_delay_max_ms}
             canChange={write.allowed}
-            status={save.variables?.thinking_delay_ms !== undefined ? feedback.status : "idle"}
+            status={save.variables?.thinking_delay_ms !== undefined ? rowStatus : "idle"}
             waitingFor={waiting("thinking_delay_ms")}
-            error={save.variables?.thinking_delay_ms !== undefined ? save.error : null}
-            onSave={(next, done) => save.mutate({ thinking_delay_ms: next }, { onSuccess: done })}
+            error={save.variables?.thinking_delay_ms !== undefined ? rowError : null}
+            onSave={(next, done) => send({ thinking_delay_ms: next }, done)}
           />
         )}
         {callsFollow(data.bounds, "reask") && (
@@ -186,13 +219,13 @@ export function CallHandlingPanel({
             stepMs={data.bounds.reask_after_step_ms}
             seedMs={data.bounds.platform_reask_after_ms}
             canChange={write.allowed}
-            status={save.variables?.reask_after_ms !== undefined ? feedback.status : "idle"}
+            status={save.variables?.reask_after_ms !== undefined ? rowStatus : "idle"}
             waitingFor={waiting("reask_after_ms")}
-            error={save.variables?.reask_after_ms !== undefined ? save.error : null}
-            onSave={(next, done) => save.mutate({ reask_after_ms: next }, { onSuccess: done })}
+            error={save.variables?.reask_after_ms !== undefined ? rowError : null}
+            onSave={(next, done) => send({ reask_after_ms: next }, done)}
           />
         )}
-      </SettingRows>
+      </CallHandlingRows>
     </Section>
   );
 }

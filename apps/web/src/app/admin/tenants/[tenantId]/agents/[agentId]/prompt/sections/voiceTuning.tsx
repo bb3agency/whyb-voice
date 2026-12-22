@@ -16,6 +16,7 @@ import {
   type VoiceTuning,
   type VoiceTuningIn,
 } from "@/lib/api/voiceTuning";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { FoldedPanel } from "../../../../FoldedPanel";
 
@@ -107,6 +108,7 @@ export function VoiceTuningPanel({
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   const previewFeedback = useActionFeedback(preview, { errorDisplay: "inline" });
   const [draft, setDraft] = useState<Draft | null>(null);
+  useUnsavedGuard(!!draft && !!held.data && JSON.stringify(draft) !== JSON.stringify(draftOf(held.data)));
   const [saved, setSaved] = useState(false);
   const [src, setSrc] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
@@ -140,7 +142,8 @@ export function VoiceTuningPanel({
     return (
       <Panel>
         <ProblemNotice
-          error={held.error ?? new Error("This agent's voice settings could not be read just now.")}
+          what="This agent's voice settings did not load."
+          error={held.error ?? new Error("No answer came back.")}
           onRetry={() => void held.refetch()}
         />
       </Panel>
@@ -310,7 +313,7 @@ export function VoiceTuningPanel({
           </ActionButton>
           {saved && (
             <span role="status" className="text-meta text-ink-muted">
-              Saved. A live agent uses them from its next call.
+              Used from the next call.
             </span>
           )}
         </div>

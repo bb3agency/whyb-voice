@@ -6,22 +6,23 @@
  * without moving every client; never on a client's screen.
  */
 
-import { useState } from "react";
-
 import { useActionFeedback } from "@/components/arc/feedback";
-import { CALL_HANDLING_EDITOR, CALL_HANDLING_NEXT_CALL } from "@/components/callHandlingRows";
-import { SaveBar } from "@/components/console/saveBar";
-import { TEXT_ACTION } from "@/components/console/section";
+import {
+  CALL_HANDLING_EDITOR,
+  DefaultLine,
+  RowAction,
+  RowEditor,
+  useRowChange,
+  useRowEditor,
+} from "@/components/callHandlingRows";
 import { SettingRow } from "@/components/console/settingRow";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
 import {
   formatPause,
-  sourceLabel,
   useAdminAgentTurnDetection,
   useAdminSetAgentTurnDetection,
-  type AgentTurnDetection,
   type TurnDetection,
 } from "@/lib/api/callHandling";
 
@@ -32,14 +33,6 @@ export const TURN_DETECTION_LABELS: Record<TurnDetection, string> = {
   smart: "Smart",
   timer_v2: "Silence + check",
 };
-
-/** The pause this agent's calls use beside the mode, and whose it is. */
-function pauseInForce(data: AgentTurnDetection): string {
-  return `pause ${formatPause(data.turn_silence_ms_effective)}, ${sourceLabel(data.turn_silence_source).toLowerCase()}`;
-}
-
-const FOLLOW = "console";
-type Choice = TurnDetection | typeof FOLLOW;
 
 const MODE_INFO: Record<TurnDetection, string> = {
   timer: "Silence ends the caller's turn after the pause above.",
@@ -60,87 +53,68 @@ export function TurnDetectionRow({
 }) {
   const state = useAdminAgentTurnDetection(tenantId, agentId);
   const save = useAdminSetAgentTurnDetection(tenantId, agentId);
-  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Turn detection saved" });
-  const [editing, setEditing] = useState(false);
-  const [choice, setChoice] = useState<Choice>(FOLLOW);
+  // The row says "Saved" itself, where the editor closes.
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
+  const own = state.data?.turn_detection ?? null;
+  // `null` is a real choice: follow the console.
+  const editor = useRowEditor<TurnDetection | null>(() => own, save.error);
+  const changed = editor.editing && editor.form !== own;
+  useRowChange(editor, changed);
 
   if (state.isLoading) return <Skeleton rows={1} />;
   if (state.error || !state.data) {
     return (
       <ProblemNotice
-        error={state.error ?? new Error("This agent's turn detection could not be read just now.")}
+        what="This setting did not load."
+        error={state.error ?? new Error("No answer came back.")}
         onRetry={() => void state.refetch()}
       />
     );
   }
   const data = state.data;
-  const saved: Choice = data.turn_detection ?? FOLLOW;
-  const changed = editing && choice !== saved;
   const consoleMode = TURN_DETECTION_LABELS[data.console_turn_detection];
-  const close = () => {
-    setEditing(false);
-    setChoice(saved);
-  };
 
   return (
     <div>
       <SettingRow
         label="How this agent knows the caller has finished"
-        hint={
-          data.turn_detection === null
-            ? "Follows the console"
-            : `This agent only; the console is on ${consoleMode}`
-        }
+        hint={own === null ? undefined : "Set for this agent"}
         info={<p>{[...data.modes.map((mode) => MODE_INFO[mode]), INFO].join(" ")}</p>}
-        value={`${TURN_DETECTION_LABELS[data.turn_detection_effective]}, ${pauseInForce(data)}`}
+        value={`${TURN_DETECTION_LABELS[data.turn_detection_effective]}, pause ${formatPause(data.turn_silence_ms_effective)}`}
         action={
-          editing || !write.allowed ? undefined : (
-            <button
-              type="button"
-              onClick={() => {
-                setChoice(saved);
-                setEditing(true);
-              }}
-              className={TEXT_ACTION}
-            >
-              Change
-            </button>
-          )
+          <RowAction
+            canChange={write.allowed}
+            editing={editor.editing}
+            changed={changed}
+            status={feedback.status}
+            onOpen={editor.open}
+            onClose={editor.close}
+          />
         }
       />
-      {save.error && <ProblemNotice error={save.error} />}
-      {editing && (
-        <form
-          className="settings-enter space-y-3 pb-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            save.mutate(choice === FOLLOW ? null : choice, { onSuccess: () => setEditing(false) });
-          }}
+      {editor.editing && (
+        <RowEditor
+          label="Save"
+          changed={changed}
+          status={feedback.status}
+          refusal={editor.refusal}
+          onCancel={editor.close}
+          onSave={() => save.mutate(editor.form, { onSuccess: editor.close })}
         >
           <div className={CALL_HANDLING_EDITOR}>
             <SegmentedControl
               label="Turn detection"
-              options={[
-                { value: FOLLOW, label: "Console" },
-                ...data.modes.map((mode) => ({
-                  value: mode,
-                  label: TURN_DETECTION_LABELS[mode],
-                })),
-              ]}
-              value={choice}
-              onValueChange={(value) => setChoice(value as Choice)}
+              options={data.modes.map((mode) => ({ value: mode, label: TURN_DETECTION_LABELS[mode] }))}
+              value={editor.form ?? data.console_turn_detection}
+              onValueChange={(value) => editor.setForm(value as TurnDetection)}
+            />
+            <DefaultLine
+              label={`WHYB Voice default: ${consoleMode}`}
+              following={editor.form === null}
+              onFollow={() => editor.setForm(null)}
             />
           </div>
-          {(changed || save.isPending) && (
-            <SaveBar label="Save" status={feedback.status} onCancel={close} note={CALL_HANDLING_NEXT_CALL} />
-          )}
-          {!changed && !save.isPending && (
-            <button type="button" onClick={close} className={TEXT_ACTION}>
-              Close
-            </button>
-          )}
-        </form>
+        </RowEditor>
       )}
     </div>
   );

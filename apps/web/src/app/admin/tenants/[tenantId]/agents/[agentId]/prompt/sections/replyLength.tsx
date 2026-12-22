@@ -1,21 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { SavedNote } from "@/components/admin/kit";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { NumberField } from "@/components/arc/number-field";
-import { Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
-import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { SaveBar } from "@/components/console/saveBar";
+import { TEXT_ACTION } from "@/components/console/section";
+import { SettingRow } from "@/components/console/settingRow";
+import { ProblemNotice, Skeleton, formatCount } from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
 import { useReplyLength, useSetReplyLength } from "@/lib/api/replyLength";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /**
  * Reply length: the longest reply this agent may give, in tokens (D-769). Operators only; a
- * client never sees it. A reply that reaches it is cut off where it stands, so the hint says
- * so. Empty inherits the console's setting, which the panel names.
+ * client never sees it. A reply that reaches it is cut off where it stands, so the row says
+ * so. Empty inherits the console's setting, which the editor names.
  */
-export function ReplyLengthPanel({
+export function ReplyLengthRow({
   tenantId,
   agentId,
   write,
@@ -26,107 +29,92 @@ export function ReplyLengthPanel({
 }) {
   const held = useReplyLength(tenantId, agentId);
   const save = useSetReplyLength(tenantId, agentId);
-  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<number | null>(null);
-  const [saved, setSaved] = useState(false);
+  useUnsavedGuard(editing && draft !== (held.data?.max_reply_tokens ?? null));
 
-  useEffect(() => {
-    if (held.data) setDraft(held.data.max_reply_tokens ?? null);
-  }, [held.data]);
-
-  if (held.isLoading)
-    return (
-      <Panel>
-        <Skeleton rows={1} />
-      </Panel>
-    );
+  if (held.isLoading) return <Skeleton rows={1} />;
   if (held.error || !held.data) {
     return (
-      <Panel>
-        <ProblemNotice
-          error={held.error ?? new Error("This agent's reply length could not be read just now.")}
-          onRetry={() => void held.refetch()}
-        />
-      </Panel>
+      <ProblemNotice
+        what="The reply length did not load."
+        error={held.error ?? new Error("No answer came back.")}
+        onRetry={() => void held.refetch()}
+      />
     );
   }
   const data = held.data;
-  const disabled = !write.allowed;
-  const inherited = data.max_reply_tokens == null;
-  const saveFace = save.variables?.max_reply_tokens !== null ? saveFeedback.status : "idle";
-  const inheritFace = save.variables?.max_reply_tokens === null ? saveFeedback.status : "idle";
-  // The two buttons share one write; the one not carrying it waits rather than racing it.
-  const waitingFor = (face: typeof saveFace) =>
-    save.isPending && face !== "pending" ? "Waiting for the other change to save." : null;
-  const submit = (value: number | null) => {
-    setSaved(false);
-    save.mutate({ max_reply_tokens: value }, { onSuccess: () => setSaved(true) });
-  };
+  const own = data.max_reply_tokens ?? null;
+  const changed = draft !== own;
 
   return (
-    <Section panel headingLevel={3} title="Reply length">
-      <div className="space-y-3">
-      <p className="max-w-prose text-body text-ink-muted">
-        {inherited
-          ? `Longest reply: ${String(data.effective)} tokens, the platform setting.`
-          : `Longest reply: ${String(data.effective)} tokens, for this agent (platform: ${String(data.default)}).`}
-      </p>
-      <RestrictionNote reason={write.reason} />
-      <form
-        className="flex max-w-xl flex-wrap items-end gap-2"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit(draft);
-        }}
-      >
-        <NumberField
-          label="Longest reply, in tokens"
-          hint={`${String(data.min)} to ${String(data.max)}. Longer replies are cut off. Empty uses the platform setting.`}
-          value={draft}
-          onChange={(next) => {
-            setSaved(false);
-            setDraft(next);
+    <div>
+      <SettingRow
+        label="Longest reply"
+        hint={own === null ? "Platform default" : "Set for this agent"}
+        info="A longer reply is cut off where it stands. A token is a short piece of a word."
+        value={<span className="tabular-nums">{formatCount(data.effective)} tokens</span>}
+        action={
+          editing || !write.allowed ? undefined : (
+            <button
+              type="button"
+              aria-label="Change the longest reply"
+              onClick={() => {
+                save.reset();
+                setDraft(own);
+                setEditing(true);
+              }}
+              className={TEXT_ACTION}
+            >
+              Change
+            </button>
+          )
+        }
+      />
+      {editing && (
+        <form
+          className="settings-enter space-y-3 pb-4"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!changed) return;
+            save.mutate({ max_reply_tokens: draft }, { onSuccess: () => setEditing(false) });
           }}
-          optional
-          unit="tokens"
-          min={data.min}
-          max={data.max}
-          step={1}
-          largeStep={10}
-          disabled={disabled}
-          className="w-64"
-        />
-        <ActionButton
-          type="submit"
-          variant="primary-sm"
-          status={saveFace}
-          pendingLabel="Saving…"
-          successLabel="Saved"
-          disabled={disabled}
-          waitingFor={waitingFor(saveFace)}
         >
-          Save
-        </ActionButton>
-        {!inherited && (
-          <ActionButton
-            variant="secondary-sm"
-            status={inheritFace}
-            disabled={disabled}
-            waitingFor={waitingFor(inheritFace)}
-            onClick={() => submit(null)}
-          >
-            Use the platform setting
-          </ActionButton>
-        )}
-        {saved && (
-          <span role="status" className="text-meta text-ink-muted">
-            Saved. A live agent uses it from its next call.
-          </span>
-        )}
-      </form>
-      {save.error && <ProblemNotice error={save.error} />}
-      </div>
-    </Section>
+          <NumberField
+            label="Longest reply"
+            hint={`${formatCount(data.min)} to ${formatCount(data.max)} tokens. Empty uses the platform default, ${formatCount(data.default)}.`}
+            value={draft}
+            onChange={setDraft}
+            optional
+            unit="tokens"
+            min={data.min}
+            max={data.max}
+            step={1}
+            largeStep={10}
+            className="w-56"
+          />
+          {changed || save.isPending ? (
+            <SaveBar
+              label="Save"
+              status={feedback.status}
+              error={save.error}
+              onCancel={() => setEditing(false)}
+              note={draft === null ? "Back to the platform default." : undefined}
+            />
+          ) : (
+            <button type="button" onClick={() => setEditing(false)} className={TEXT_ACTION}>
+              Close
+            </button>
+          )}
+        </form>
+      )}
+      {save.isSuccess && !editing && (
+        <div className="pb-3.5">
+          <SavedNote>Saved. Used from the next call.</SavedNote>
+        </div>
+      )}
+    </div>
   );
 }

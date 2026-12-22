@@ -3,7 +3,7 @@
 import { InfoTip } from "@/components/console/infoTip";
 import { Panel } from "@/components/console/panel";
 import { TenantEngineVoices } from "@/components/engineCatalogueList";
-import { RestrictionNote, Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
 import type { Agent } from "@/lib/api/agents";
 import type { AgentVoice, AgentVoiceState, PendingState } from "@/lib/api/publishing";
@@ -16,9 +16,9 @@ import { VoiceTuningPanel } from "./voiceTuning";
  *
  * **CONFIGURED IS NOT LIVE.** The write touches our row only and the voice platform keeps the
  * voice it was last published with, so `GET /v1/agents/{id}/pending` answers with two voices,
- * `voice.configured` and `voice.live`, and both are rendered as labelled data side by side,
- * the way `PendingRow` renders the two script pointers on the client screen. Two `dt`/`dd`
- * pairs cannot be read the wrong way round; a sentence can.
+ * `voice.configured` and `voice.live`. Where they differ both are rendered as labelled data side
+ * by side, the way `PendingRow` renders the two script pointers on the client screen: two
+ * `dt`/`dd` pairs cannot be read the wrong way round; a sentence can.
  */
 export function VoicePanel({
   tenantId,
@@ -51,7 +51,6 @@ export function VoicePanel({
         </InfoTip>
       </div>
       <div className="mt-4 space-y-5">
-        <RestrictionNote reason={write.reason} />
         {/* The tenant and pending reads gate the picker: the catalogue request goes through
             that tenant's impersonation session, and rendering before the pending read lands
             would show "None set" over a configured agent. */}
@@ -100,10 +99,12 @@ function VoiceInForce({
   published: boolean | undefined;
 }) {
   if (!state) return null;
+  // One voice, set and heard: its name once. Both are named, under the sentence, when they differ.
+  const same = state.live !== null && state.configured?.voice_id === state.live.voice_id;
   return (
     <div className="border-y border-line py-3">
-      <p className="text-body text-ink">{state.headline}</p>
-      <dl className="mt-2 flex flex-wrap gap-x-8 gap-y-2">
+      {!same && <p className="mb-2 text-body text-ink">{state.headline}</p>}
+      <dl className="flex flex-wrap gap-x-8 gap-y-2">
         <div>
           <dt className="text-meta text-ink-muted">
             Callers hear now
@@ -112,18 +113,18 @@ function VoiceInForce({
             {state.live
               ? voiceName(state.live)
               : published
-                ? "Not recorded — publish to be sure"
-                : "Nothing — not on the voice platform yet"}
+                ? "Not recorded. Publish to be sure"
+                : "Nothing: not on the voice platform yet"}
           </dd>
         </div>
-        <div>
-          <dt className="text-meta text-ink-muted">
-            Configured
-          </dt>
-          <dd className="text-body font-semibold text-ink">
-            {state.configured ? voiceName(state.configured) : "None set"}
-          </dd>
-        </div>
+        {!same && (
+          <div>
+            <dt className="text-meta text-ink-muted">Chosen here</dt>
+            <dd className="text-body font-semibold text-ink">
+              {state.configured ? voiceName(state.configured) : "None set"}
+            </dd>
+          </div>
+        )}
       </dl>
       {state.unnamed_note && (
         /* A raw engine ref is never printed without this sentence: `voiceName` degrades an

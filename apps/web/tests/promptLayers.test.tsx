@@ -41,8 +41,8 @@ describe("what the agent is told", () => {
     expect(screen.getAllByText("Same for every agent")).toHaveLength(1);
     expect(screen.getByText(/You are Asha, answering calls/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy The client's script" })).toBeTruthy();
-    expect(screen.getByText("The voice platform holds this")).toBeTruthy();
-    expect(screen.getByText("Live matches what would be sent now")).toBeTruthy();
+    expect(screen.getByText("The voice platform has this")).toBeTruthy();
+    expect(screen.getByText("Nothing changed since the last publish")).toBeTruthy();
     expect(screen.getByText(/not part of this text/)).toBeTruthy();
     expect(screen.getByText(/Length of the instructions: 205 characters/)).toBeTruthy();
   });
@@ -61,7 +61,7 @@ describe("what the agent is told", () => {
 
   it("says plainly when it changed since the last publish", async () => {
     await render(withHolders(promptHolder({ changed_since_publish: true })));
-    expect(await screen.findByText("Changed since last publish: republish")).toBeTruthy();
+    expect(await screen.findByText("Changed since the last publish. Publish again.")).toBeTruthy();
   });
 
   it("shows each holder and switches to the one picked", async () => {
@@ -81,7 +81,7 @@ describe("what the agent is told", () => {
     expect(line.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(line);
     expect(await screen.findByRole("heading", { level: 3, name: "Front desk" })).toBeTruthy();
-    expect(screen.getByText("The voice platform holds something different")).toBeTruthy();
+    expect(screen.getByText("The voice platform has something different")).toBeTruthy();
   });
 
   it("says when nothing of the agent is on the platform", async () => {

@@ -28,46 +28,44 @@ import type { ConcludeExperimentOut, ExperimentVariant } from "@/lib/api/publish
 export function concludeMessage(data: ConcludeExperimentOut): string {
   if (!data.promoted_label) {
     // True of an ending with no promotion whether or not this call made it: either way
-    // the control is what callers keep hearing.
-    return "Stopped. Callers keep hearing the control script.";
+    // the script in use before the test is what callers keep hearing.
+    return "Stopped. Callers keep hearing the script they heard before the test.";
   }
   if (!data.changed) {
     return (
-      `This test had already ended, promoting variant ${data.promoted_label}. ` +
+      `This test had already ended with version ${data.promoted_label}. ` +
       "Reload to see it."
     );
   }
   return (
-    `Promoted variant ${data.promoted_label} as v${data.new_version}.` +
+    `Version ${data.promoted_label} is now v${data.new_version}.` +
     (data.applied
       ? data.engine_synced
         ? " Callers hear it now."
         : " The agent is off, so no caller hears it yet."
-      : " It waits for Apply to live calls, in Live.")
+      : " It waits for Apply to live calls, in Publishing.")
   );
 }
 
 
-/** A rate with its plausible range, or the reason there is no rate. Never "0%" for an
- *  arm with no completed calls — that is a claim, and the server sent null.
- *
- *  The mixed-population qualifier is built INTO this string rather than rendered beside
- *  it, and that is the point: the rate's denominator is `completed`, which can hold
- *  inbound calls the engine credited to this arm (D-60) and which nothing ever SPLIT
- *  between the arms. A caller who renders the number therefore cannot omit the fact that
- *  part of it was not randomised — the alternative, a separate element somebody may
- *  forget or a layout may drop, is how the "dialled" defect this replaced got shipped.
- */
+/** A rate with its plausible range, or the reason there is no rate. Never "0%" for a
+ *  version with no completed calls — that is a claim, and the server sent null. Draw
+ *  `inboundNote` with it: the rate alone hides that part of its calls was never split. */
 export function rateReading(variant: ExperimentVariant): string {
   if (variant.rate === null || variant.rate_low === null || variant.rate_high === null) {
-    return "no completed calls yet";
+    return "No completed calls yet";
   }
   const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
-  const reading = `${pct(variant.rate)} (${pct(variant.rate_low)}–${pct(variant.rate_high)})`;
-  if (variant.inbound_completed === 0) return reading;
+  return `${pct(variant.rate)} (${pct(variant.rate_low)}–${pct(variant.rate_high)})`;
+}
+
+/** The rate's calls can hold incoming ones a version's own line answered (D-60), which nothing
+ *  split between the versions. */
+export function inboundNote(variant: ExperimentVariant): string {
+  const one = variant.inbound_completed === 1;
   return (
-    `${reading}, includes ${variant.inbound_completed} inbound call` +
-    `${variant.inbound_completed === 1 ? "" : "s"} this version's line answered, not split between versions`
+    `Version ${variant.label}'s rate includes ${variant.inbound_completed} incoming call${one ? "" : "s"} ` +
+    `its line answered, not split between versions.`
   );
 }
 

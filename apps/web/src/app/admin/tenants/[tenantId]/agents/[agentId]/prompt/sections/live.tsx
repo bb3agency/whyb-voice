@@ -5,11 +5,11 @@ import { useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SuccessRipple } from "@/components/successRipple";
 import { Section } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
+import { SavedNote, StatusPill } from "@/components/admin/kit";
+import { InfoTip } from "@/components/console/infoTip";
 import {
   NoticeBox,
   ProblemNotice,
-  RestrictionNote,
   Skeleton,
   formatIST,
 } from "@/components/ui";
@@ -83,7 +83,6 @@ export function GoLivePanel({
   hasAScript,
   engine,
   isLoading,
-  readFailed,
   write,
 }: {
   /** The engine this agent is on; undefined until the roster answers. */
@@ -95,16 +94,6 @@ export function GoLivePanel({
   /** `undefined` while the version history has not answered — never assumed false. */
   hasAScript: boolean | undefined;
   isLoading: boolean;
-  /**
-   * Whether either read this panel depends on came back refused.
-   *
-   * A BOOLEAN, not the error: both of them are already rendered as refusals with their
-   * own retry — the pending read by `PublishingPanel` directly below, the history read
-   * in the Script section — and a second `ProblemNotice` quoting the same sentence
-   * makes the page look like two things failed. What this panel needs from a failure is
-   * only that it must claim NOTHING, which is what the flag buys.
-   */
-  readFailed: boolean;
   write: ReturnType<typeof useAdminAccess>;
 }) {
   const on = useEngineName(engine);
@@ -114,17 +103,14 @@ export function GoLivePanel({
   return (
     <Section panel title="Voice platform" headingLevel={3}>
       <div className="space-y-4">
-        <RestrictionNote reason={write.reason} />
         {publish.error && <ProblemNotice error={publish.error} />}
 
         {isLoading && !pending ? (
           <Skeleton rows={2} />
         ) : !pending ? (
-          !readFailed && (
-            <p className="text-meta text-ink-muted">
-              Could not check whether this agent is published.
-            </p>
-          )
+          <p className="text-meta text-ink-muted">
+            Could not check whether this agent is published.
+          </p>
         ) : !pending.engine_verification.publishable ? (
           /*
            * THE BUTTON IS NOT OFFERED, because pressing it can only ever fail (D-281).
@@ -197,12 +183,14 @@ export function GoLivePanel({
             {/* No ref when the agent holds no platform agent of its own (D-1019): its live
                 lines and running campaigns each hold one, so there is no single id to show. */}
             {publish.data.engine_agent_ref ? (
-              <p className="text-meta text-ink-muted">
-                Published — the platform holds this agent as{" "}
-                <span className="font-mono">{publish.data.engine_agent_ref}</span>.
+              <p role="status" className="flex items-center gap-1 text-body text-ink">
+                Published. The voice platform has it.
+                <InfoTip label="Its id there">
+                  <span className="break-all font-mono">{publish.data.engine_agent_ref}</span>
+                </InfoTip>
               </p>
             ) : (
-              <p className="text-meta text-ink-muted">
+              <p role="status" className="text-body text-ink">
                 Published. Its live lines and campaigns now use it.
               </p>
             )}
@@ -258,17 +246,14 @@ export function PublishingPanel({
   return (
     <Section
       panel
-      title="Publishing"
+      title="What callers hear"
       headingLevel={3}
       // The precedence rule §2b asks to be stated in the UI, in the server's own words —
       // the same sentence the client sees on their agents screen.
       description={pending?.precedence_rule}
     >
       <div className="space-y-4">
-        <RestrictionNote reason={write.reason} />
-        {error != null && <ProblemNotice error={error} onRetry={onRetry} />}
-        {apply.error && <ProblemNotice error={apply.error} />}
-        {undo.error && <ProblemNotice error={undo.error} />}
+        {error != null && <ProblemNotice what="What callers hear did not load." error={error} onRetry={onRetry} />}
         {pending?.held_back && <HeldBackNotice held={pending.held_back} />}
 
         {isLoading && !pending ? (
@@ -299,7 +284,7 @@ export function PublishingPanel({
                 Apply to live calls
               </ActionButton>
               <ActionButton
-                variant="secondary-sm"
+                variant="secondary"
                 status={undoFeedback.status}
                 pendingLabel="Undoing…"
                 successLabel="Undone"
@@ -310,34 +295,38 @@ export function PublishingPanel({
               </ActionButton>
               <span className="text-meta text-ink-muted">
                 {pending.published
-                  ? "Apply pushes this script to the voice platform now."
+                  ? "Callers hear it at once."
                   : "Not published yet, so callers hear no change."}
               </span>
             </div>
           </>
         ) : (
-          <p className="text-body text-ink-muted">
-            No changes waiting.
-          </p>
+          // Held back is its own answer to "why do callers hear the old one", and right after
+          // an Apply or an Undo the line below says what happened.
+          !pending.held_back &&
+          !apply.data &&
+          !undo.data && <p className="text-body text-ink-muted">No changes waiting.</p>
         )}
+        {apply.error && <ProblemNotice error={apply.error} />}
+        {undo.error && <ProblemNotice error={undo.error} />}
 
         {apply.data && (
-          <p className="text-meta text-ink-muted">
+          <SavedNote>
             {/* "Callers now hear" only when the platform has it: an unsynced apply moved our
                 pointer and nothing a caller can hear. */}
             {!apply.data.applied
-              ? `Nothing to apply — v${apply.data.live_version} was already live.`
+              ? `Nothing to apply. v${apply.data.live_version} was already live.`
               : apply.data.engine_synced
                 ? `Applied. Callers now hear v${apply.data.live_version}.`
                 : `Applied v${apply.data.live_version}. The agent is off, so no caller hears it yet.`}
-          </p>
+          </SavedNote>
         )}
         {undo.data && (
-          <p className="text-meta text-ink-muted">
+          <SavedNote>
             {undo.data.undone
               ? `Discarded v${undo.data.discarded_version}. Back to v${undo.data.live_version ?? "—"}.`
               : "Nothing was waiting, so nothing was discarded."}
-          </p>
+          </SavedNote>
         )}
 
         {pending && (
@@ -393,7 +382,7 @@ function LiveConfirmation({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h4 className="text-body font-semibold text-ink">
-            What the voice platform was confirmed to be running
+            What the voice platform runs
           </h4>
           <p className="mt-1 text-meta text-ink">{verification.headline}</p>
           {verification.confirmed && verification.verified_at && (
@@ -438,7 +427,7 @@ function LiveConfirmation({
       {checking && (
         <div className="mt-3 border-t border-line pt-3">
           {engineState.error != null ? (
-            <ProblemNotice error={engineState.error} onRetry={() => void engineState.refetch()} />
+            <ProblemNotice what="The voice platform could not be checked." error={engineState.error} onRetry={() => void engineState.refetch()} />
           ) : engineState.isPending ? (
             <Skeleton rows={2} />
           ) : engineState.data ? (
@@ -447,7 +436,7 @@ function LiveConfirmation({
                 className={
                   engineState.data.in_sync
                     ? "text-meta text-ink"
-                    : "text-meta font-medium text-warn"
+                    : "text-meta font-semibold text-warn"
                 }
               >
                 {engineState.data.detail}
@@ -456,8 +445,8 @@ function LiveConfirmation({
                   was read; the verdicts below are the worst over them. */}
               {(engineState.data.holders_checked ?? 0) > 1 && (
                 <p className="mt-0.5 text-meta text-ink-muted">
-                  Read back {engineState.data.holders_checked} engine agents carrying this agent
-                  (its live lines and campaigns); each verdict is the worst of them.
+                  Checked its {engineState.data.holders_checked} copies on live lines and campaigns. Each result is
+                  the worst of them.
                 </p>
               )}
               <dl className="mt-2 flex flex-wrap gap-x-8 gap-y-2">

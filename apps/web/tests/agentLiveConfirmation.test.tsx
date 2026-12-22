@@ -246,7 +246,7 @@ describe("what the agent screen claims about being live", () => {
       screen.getByRole("button", { name: /Check the voice platform now/ }),
     );
 
-    expect(await screen.findByText(/Read back 3 engine agents carrying this agent/)).toBeTruthy();
+    expect(await screen.findByText(/Checked its 3 copies on live lines and campaigns/)).toBeTruthy();
   });
 
   it("renders an unreadable property as neither a match nor a mismatch", async () => {
