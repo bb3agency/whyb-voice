@@ -98,7 +98,8 @@ describe("moving a client's agents onto their lines and campaigns", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Move them" }));
     expect(await within(dialog).findByText(/still get a calling setup of their own/)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    // A refusal no second press can cure turns Cancel into Close.
+    fireEvent.click(within(dialog).getAllByRole("button", { name: /^(Cancel|Close)$/ }).at(-1)!);
     await waitFor(() => expect(screen.queryByText(/still get a calling setup of their own/)).toBeNull());
     expect(screen.getByRole("list", { name: "What would move" })).toBeTruthy();
   });

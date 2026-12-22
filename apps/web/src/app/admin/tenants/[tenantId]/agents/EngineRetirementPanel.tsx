@@ -8,7 +8,7 @@ import { HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Section } from "@/components/console/section";
-import { ProblemNotice, RestrictionNote, type NoticeTone } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, formatCount, type NoticeTone } from "@/components/ui";
 import {
   useCheckRetirement,
   useRunRetirement,
@@ -68,9 +68,9 @@ export function EngineRetirementPanel({
     <Section
       panel
       headingLevel={3}
-      title="Move agents onto their lines and campaigns"
-      description="Agents published before lines existed can still take calls through a set-up of their own."
-      info="A check changes nothing. Moving keeps the same numbers, and callers hear no gap."
+      title="Agents set up the old way"
+      description="They take calls through a set-up of their own, not their line or campaign."
+      info="Agents published before lines existed. A check changes nothing. Moving keeps the same numbers, and callers hear no gap."
     >
       <div className="space-y-4">
         <RestrictionNote reason={write.reason} />
@@ -129,6 +129,11 @@ function Outcomes({ run, nameOf }: { run: RetirementRun; nameOf: (agentId: strin
     );
   }
   return (
+    <div className="space-y-3">
+    {/* First and announced: an agent that could not move can sit below the screen. */}
+    <p role="status" className="text-body font-semibold text-ink">
+      {tally(run)}
+    </p>
     <ul aria-label={run.dry_run ? "What would move" : "What moved"} className={HAIRLINE_LIST}>
       {run.agents.map((agent) => {
         const outcome = OUTCOME[agent.outcome];
@@ -154,5 +159,17 @@ function Outcomes({ run, nameOf }: { run: RetirementRun; nameOf: (agentId: strin
         );
       })}
     </ul>
+    </div>
   );
+}
+
+/** "2 moved, 1 stays as it is." */
+function tally(run: RetirementRun): string {
+  const stay = run.agents.filter((agent) => agent.outcome === "held" || agent.outcome === "waiting").length;
+  const move = run.agents.length - stay;
+  const said = [
+    move > 0 && `${formatCount(move)} ${run.dry_run ? "would move" : "moved"}`,
+    stay > 0 && `${formatCount(stay)} ${stay === 1 ? "stays" : "stay"} as ${stay === 1 ? "it is" : "they are"}`,
+  ];
+  return `${said.filter(Boolean).join(", ")}.`;
 }

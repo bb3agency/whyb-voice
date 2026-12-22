@@ -9,9 +9,10 @@ import { EmptyState } from "@/components/console/emptyState";
 import { AgentMark, AgentRoster } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { ProblemNotice, Skeleton } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { useTenant, useTenantAgents } from "@/lib/api/admin";
 import { useAdminLlmDefaults } from "@/lib/api/llmDefaults";
+import { viewAsHref } from "@/lib/api/session";
 import { languageName } from "@/lib/callReview";
 import { lookup } from "@/lib/lookup";
 
@@ -26,7 +27,7 @@ const DIRECTION: Record<string, string> = {
 };
 
 /**
- * One client's agents, each a link to its own page (script, voice, call length, A/B test).
+ * One client's agents, each a link to its own page (script, voice, call length, script test).
  *
  * Primary job: *find the agent to work on.* A row is one link (UX §4, one target per row);
  * there is no create action because agents are built from the client's intake, not here.
@@ -60,7 +61,7 @@ export function AgentsScreen({ tenantId }: { tenantId: string }) {
       />
       {agents.error ? (
         <Panel>
-          <ProblemNotice error={agents.error} onRetry={() => agents.refetch()} />
+          <ProblemNotice what="The agents did not load." error={agents.error} onRetry={() => agents.refetch()} />
         </Panel>
       ) : agents.isLoading || !agents.data ? (
         <Panel>
@@ -71,6 +72,11 @@ export function AgentsScreen({ tenantId }: { tenantId: string }) {
           message="No agents yet. Nothing answers or dials for this client until one is built."
           illustration={
             <EmptySketch kind="actions" />
+          }
+          action={
+            <Link href={viewAsHref(slug, "/agents")} className={SECONDARY_BUTTON}>
+              Build one as the client
+            </Link>
           }
         />
       ) : (
@@ -114,7 +120,8 @@ export function AgentsScreen({ tenantId }: { tenantId: string }) {
       {agents.data !== undefined && (
         <EngineRetirementPanel
           tenantId={tenantId}
-          // A removed agent can still hold one, and is on no roster.
+          // A removed agent can still hold one, and is on no roster: so this stands under an
+          // empty list too.
           nameOf={(id) => agents.data.find((agent) => agent.id === id)?.name ?? "A removed agent"}
         />
       )}
