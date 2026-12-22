@@ -12,11 +12,11 @@ import {
   useDeleteCarrierRecording,
   type CarrierRecording,
 } from "@/lib/api/carrierRecordings";
-import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
 import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
+import { useNextRow } from "./useNextRow";
 
 /**
  * RECORDINGS AT THE PHONE COMPANY. Primary job: *look at one, then delete it.*
@@ -28,11 +28,13 @@ import { ToolFold } from "./ToolFold";
 export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
   const list = useCarrierRecordings(access.allowed);
   const [openId, setOpenId] = useState<string | null>(null);
-  // After a delete the reader goes on from the next recording, or from the empty list.
-  const [nextId, setNextId] = useState<string | null>(null);
-  const next = useArrivalFocus<HTMLElement>();
-  if (!access.allowed) return null;
   const rows = list.data?.recordings ?? [];
+  const next = useNextRow(
+    rows.map((row) => row.recording_id),
+    openId,
+    () => setOpenId(null),
+  );
+  if (!access.allowed) return null;
   return (
     <ToolFold
       id="carrier-recordings"
@@ -55,7 +57,7 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
       ) : !list.data.connected ? (
         <p className="text-body text-ink-muted">Plivo&apos;s account keys are not saved.</p>
       ) : rows.length === 0 ? (
-        <p ref={(at) => void (next.ref.current = at)} tabIndex={-1} className="text-body text-ink-muted outline-none">
+        <p ref={next.empty} tabIndex={-1} className="text-body text-ink-muted outline-none">
           None.
         </p>
       ) : (
@@ -66,7 +68,7 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
             </p>
           )}
           <ul className="divide-y divide-line" aria-label="Carrier recordings">
-            {rows.map((row, index) => (
+            {rows.map((row) => (
               <li key={row.recording_id} className="py-3 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <p className="min-w-0 flex-1 text-body text-ink [overflow-wrap:anywhere]">
@@ -74,7 +76,7 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
                   </p>
                   <button
                     type="button"
-                    ref={row.recording_id === nextId ? (at) => void (next.ref.current = at) : undefined}
+                    ref={next.control(row.recording_id)}
                     className={SECONDARY_BUTTON_SM}
                     aria-label={`${openId === row.recording_id ? "Close" : "Look at"} the recording of ${describe(row)}`}
                     aria-expanded={openId === row.recording_id}
@@ -84,14 +86,7 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
                   </button>
                 </div>
                 {openId === row.recording_id && (
-                  <Recording
-                    recordingId={row.recording_id}
-                    onDeleted={() => {
-                      setNextId((rows[index + 1] ?? rows[index - 1])?.recording_id ?? null);
-                      setOpenId(null);
-                      next.arrive();
-                    }}
-                  />
+                  <Recording recordingId={row.recording_id} />
                 )}
               </li>
             ))}
@@ -108,7 +103,7 @@ function describe(row: CarrierRecording): string {
 }
 
 /** Read again before the delete is offered; the list drops it once it is gone. */
-function Recording({ recordingId, onDeleted }: { recordingId: string; onDeleted: () => void }) {
+function Recording({ recordingId }: { recordingId: string }) {
   const seen = useCarrierRecording(recordingId);
   const remove = useDeleteCarrierRecording();
   const [asking, setAsking] = useState(false);
@@ -151,12 +146,7 @@ function Recording({ recordingId, onDeleted }: { recordingId: string; onDeleted:
           error={remove.error}
           onCancel={() => setAsking(false)}
           onConfirm={() =>
-            remove.mutate(row.recording_id, {
-              onSuccess: () => {
-                setAsking(false);
-                onDeleted();
-              },
-            })
+            remove.mutate(row.recording_id, { onSuccess: () => setAsking(false) })
           }
         >
           The one from {describe(row)}. It cannot be brought back.

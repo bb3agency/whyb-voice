@@ -37,6 +37,7 @@ import { CallServiceTest } from "./CallServiceTest";
 import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
+import { useNextRow } from "./useNextRow";
 
 /**
  * OUR CALL LOOP ON PIPECAT CLOUD. Primary job: *is it up, how full is it, and fix the two things
@@ -252,20 +253,22 @@ function Scaling({ agent }: { agent: PipecatCloudAgent }) {
 
 function ActiveSessions({ data }: { data: PipecatCloudOverview }) {
   const [openId, setOpenId] = useState<string | null>(null);
-  // After a stop the reader goes on from the next session, or from the line that says none is on.
-  const [nextId, setNextId] = useState<string | null>(null);
-  const next = useArrivalFocus<HTMLElement>();
   const active = data.active ?? [];
+  const next = useNextRow(
+    active.map((row) => row.session_id),
+    openId,
+    () => setOpenId(null),
+  );
   if (active.length === 0) {
     return (
-      <p ref={(at) => void (next.ref.current = at)} tabIndex={-1} className="text-meta text-ink-muted outline-none">
+      <p ref={next.empty} tabIndex={-1} className="text-meta text-ink-muted outline-none">
         No call is on.
       </p>
     );
   }
   return (
     <ul className="divide-y divide-line" aria-label="Pipecat Cloud sessions">
-      {active.map((row, index) => {
+      {active.map((row) => {
         const open = openId === row.session_id;
         const since = row.created_at ? `On since ${formatIST(row.created_at)}` : "On, start not known";
         return (
@@ -274,7 +277,7 @@ function ActiveSessions({ data }: { data: PipecatCloudOverview }) {
               <p className="min-w-0 flex-1 text-body text-ink">{since}</p>
               <button
                 type="button"
-                ref={row.session_id === nextId ? (at) => void (next.ref.current = at) : undefined}
+                ref={next.control(row.session_id)}
                 className={SECONDARY_BUTTON_SM}
                 aria-expanded={open}
                 aria-label={`${open ? "Close" : "Look at"} the session: ${since}`}
@@ -284,15 +287,7 @@ function ActiveSessions({ data }: { data: PipecatCloudOverview }) {
               </button>
             </div>
             {open && (
-              <SessionDetail
-                sessionId={row.session_id}
-                since={since}
-                onStopped={() => {
-                  setNextId((active[index + 1] ?? active[index - 1])?.session_id ?? null);
-                  setOpenId(null);
-                  next.arrive();
-                }}
-              />
+              <SessionDetail sessionId={row.session_id} since={since} />
             )}
           </li>
         );
@@ -335,11 +330,9 @@ function startWords(row: { cold_start: boolean | null; bot_start_seconds: number
 function SessionDetail({
   sessionId,
   since,
-  onStopped,
 }: {
   sessionId: string;
   since: string;
-  onStopped: () => void;
 }) {
   const seen = usePipecatCloudSession(sessionId);
   const stop = useStopPipecatCloudSession();
@@ -383,12 +376,7 @@ function SessionDetail({
           error={stop.error}
           onCancel={() => setAsking(false)}
           onConfirm={() =>
-            stop.mutate(row.session_id, {
-              onSuccess: () => {
-                setAsking(false);
-                onStopped();
-              },
-            })
+            stop.mutate(row.session_id, { onSuccess: () => setAsking(false) })
           }
         >
           {since}. Any call on it ends at once, with no goodbye.

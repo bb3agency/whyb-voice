@@ -255,7 +255,7 @@ export function ConfigForm({
                   setConfirm("");
                   setStep((count) => count + 1);
                 }}
-                className={`${TEXT_ACTION} ml-3`}
+                className={`${TEXT_ACTION} ml-3 touch:-my-3`}
               >
                 {reverting ? "Choose a value instead" : resetLabel(field)}
               </button>

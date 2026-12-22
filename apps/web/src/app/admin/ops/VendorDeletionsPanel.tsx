@@ -30,6 +30,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "./FormFoot";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
+import { useNextRow } from "./useNextRow";
 
 /**
  * COPIES ONLY A VENDOR CAN DELETE. Primary job: *ask for each one, then record the answer.*
@@ -42,8 +43,13 @@ import { ToolFold } from "./ToolFold";
 export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
   const board = useVendorDeletions(access.allowed);
   const [openId, setOpenId] = useState<string | null>(null);
-  if (!access.allowed) return null;
   const waiting = board.data?.waiting ?? [];
+  const next = useNextRow(
+    waiting.map((row) => row.task_id),
+    openId,
+    () => setOpenId(null),
+  );
+  if (!access.allowed) return null;
   const open = waiting.find((row) => row.task_id === openId);
   return (
     <ToolFold
@@ -73,7 +79,9 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
       ) : (
         <div className="space-y-4">
           {waiting.length === 0 ? (
-            <p className="text-body text-ink-muted">Nothing to ask for.</p>
+            <p ref={next.empty} tabIndex={-1} className="text-body text-ink-muted outline-none">
+              Nothing to ask for.
+            </p>
           ) : (
             <ul className="divide-y divide-line" aria-label="Deletions to ask for">
               {waiting.map((row) => (
@@ -87,6 +95,7 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
                   <StatusPill tone={stateOf(row).tone}>{stateOf(row).text}</StatusPill>
                   <button
                     type="button"
+                    ref={next.control(row.task_id)}
                     className={SECONDARY_BUTTON_SM}
                     aria-label={`${row.status === "open" ? "Ask" : "Record the answer of"} ${row.holder} about ${scopeWords(row)}`}
                     onClick={() => setOpenId(row.task_id)}

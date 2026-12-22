@@ -51,6 +51,26 @@ describe("CarrierRecordingsPanel", () => {
     expect(sent?.headers["X-Confirm-Action"]).toBe(deleteCarrierRecordingConfirmation("rec-1"));
   });
 
+  it("leaves the reader on the next recording once one is deleted", async () => {
+    const two = { ...ONE, recording_id: "rec-2", added_at: "2026-12-09T10:45:15Z" };
+    let held = [ONE, two];
+    renderAdminPage(<CarrierRecordingsPanel access={ALLOWED} />, {
+      [CARRIER_RECORDINGS_PATH]: () => ({ connected: true, recordings: held, total: held.length, as_of: "2026-12-11T00:00:00Z" }),
+      [`${CARRIER_RECORDINGS_PATH}/rec-1`]: ONE,
+      [`DELETE ${CARRIER_RECORDINGS_PATH}/rec-1`]: () => {
+        held = [two];
+        return ONE;
+      },
+    });
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Look at the recording of/ }))[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete this recording" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete it" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Look at the recording of 9 Dec/ })),
+    );
+  });
+
   it("renders nothing for an operator without the permission", () => {
     const { container } = renderAdminPage(
       <CarrierRecordingsPanel access={{ allowed: false, reason: "Needs ops:manage." }} />,
