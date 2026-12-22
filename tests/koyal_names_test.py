@@ -517,6 +517,37 @@ async def test_a_name_changed_while_plivo_was_asked_is_sent_by_the_same_job(
     assert held["rules"][0]["value"] == "Vursha" and (await book(place) or ())[3] is True
 
 
+async def test_names_that_keep_changing_are_left_to_the_next_hour(
+    carrier: FakeCarrier, switched_on: None, plivo: FakeAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = await koyal_place(script('Varsha as "Varshaa"'))
+    real, times = dictionaries._saved, []
+
+    async def saved(*args: Any) -> Any:
+        answer = await real(*args)
+        times.append(1)
+        names = script(f'Varsha as "Varsh{"a" * (len(times) + 2)}"')
+        await PipecatEngine().update_agent(place.ref, on_koyal(place, names))
+        return answer
+
+    monkeypatch.setattr(dictionaries, "_saved", saved)
+    assert await sync(place) == "made" and len(times) == dictionaries._ROUNDS
+    assert (await speaking_of(place)).dictionary_id is None
+    assert await _upkeep(monkeypatch, place) == "asked:1,dropped:0"
+
+
+async def test_names_taken_out_before_plivo_had_them_leave_nothing(
+    carrier: FakeCarrier, switched_on: None, plivo: FakeAccount
+) -> None:
+    place = await koyal_place(script('Varsha as "Varshaa"'))
+    await PipecatEngine().update_agent(place.ref, on_koyal(place, script()))
+    assert await sync(place) == "removed" and not plivo.asked and await book(place) is None
+
+
+async def test_a_handle_that_is_not_our_loops_has_no_opening_to_promise() -> None:
+    await opening_promises.have_opening_made("bolna:elsewhere")
+
+
 @pytest.mark.parametrize(
     "answer",
     [

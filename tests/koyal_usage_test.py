@@ -338,3 +338,11 @@ async def test_only_a_voice_of_our_own_account_is_marked_by_itself(
         out = HostedVoiceOut.of(row, engine="pipecat", used_by=VoiceUsage())
         shown[row.voice_id] = out.person_clone_fixed
     assert shown == {row.voice_id: row.is_custom for row in koyal}
+
+
+async def test_a_voice_made_for_us_that_we_cannot_use_is_said_in_the_log(
+    plivo: FakePlivo, account: None, caplog: pytest.LogCaptureFixture
+) -> None:
+    plivo.voices = [listed("ownBad", "Ours", "", "te", is_owner=True)]
+    assert await koyal_voices.list_koyal_voices() == []
+    assert "koyal_owned_voice_unusable" in [record.message for record in caplog.records]
