@@ -196,11 +196,14 @@ function SignInInstead() {
  */
 function SignupClosed({
   deferred,
+  arrived = false,
   remediation,
   retrying = false,
   onRetry,
 }: {
   deferred: boolean;
+  /** Reached by pressing the form's button, which it replaces. */
+  arrived?: boolean;
   remediation?: string;
   retrying?: boolean;
   /** Sends the same answers again. Only where waiting can clear the refusal. */
@@ -210,8 +213,7 @@ function SignupClosed({
     <>
       <AuthCard>
         <AuthHeading
-          // Reached by pressing the form's button, which it replaces.
-          arrived={deferred}
+          arrived={arrived}
           title={deferred ? "Not right now" : "Signing up online is closed"}
           lead={deferred ? "New accounts are paused. Nothing you entered was wrong." : undefined}
         />
@@ -414,7 +416,7 @@ function SignupForm() {
               You are its {created.role}. Your web address is{" "}
               {/* A slug runs to 40 monospace characters, wider than a 360px card; without a
                   break point it pushes the page sideways. */}
-              <code className="font-mono text-ink [overflow-wrap:anywhere]">/c/{created.slug}</code>.
+              <code className="inline-block max-w-full font-mono text-ink [overflow-wrap:anywhere]">/c/{created.slug}</code>.
             </>
           }
         />
@@ -453,6 +455,7 @@ function SignupForm() {
     return (
       <SignupClosed
         deferred={deferred}
+        arrived
         // The server's own sentence when it gave one — it knows why it refused this
         // request and we do not.
         remediation={stopped.remediation}
@@ -517,6 +520,11 @@ function SignupForm() {
               ...(email.trim() ? { billing_email: email.trim() } : {}),
               ...(partnerCode.trim() ? { partner_code: partnerCode.trim() } : {}),
               ...signupTermsPayload(terms.data),
+            }, {
+              // The address we made from the name was taken: in the box, ready to be changed.
+              onError: (error) => {
+                if (error instanceof ApiProblem && error.code === SLUG_TAKEN) setSlug(slug || derived);
+              },
             });
           })}
         >
@@ -628,7 +636,7 @@ function SignupForm() {
                 Use {refused.suggestion}
               </button>
             </p>
-          ) : showSlug && answer?.available === true && slug.trim() !== "" ? (
+          ) : showSlug && answer?.available === true && !justTaken && slug.trim() !== "" ? (
             <p className="-mt-3">
               <SlugFree shown />
             </p>
@@ -739,7 +747,7 @@ function SignupForm() {
             />
           ) : terms.isError && !terms.isFetching ? (
             <ProblemNotice
-              what="The agreements"
+              what="The agreements did not load."
               error={terms.error}
               onRetry={() => void terms.refetch()}
             />

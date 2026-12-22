@@ -169,7 +169,9 @@ describe("a refused signup", () => {
       }),
     });
 
-    expect(await screen.findByText("Signing up online is closed")).toBeTruthy();
+    const heading = await screen.findByText("Signing up online is closed");
+    // The button that was pressed is gone, so the reader stands at what replaced its form.
+    expect(document.activeElement).toBe(heading);
     // The server's own remediation, not ours.
     expect(pageText()).toContain(
       "Ask us to set your business up.",
@@ -342,6 +344,9 @@ describe("field-level refusals", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(input));
     expect(pageText()).toContain("That address is taken. Choose another web address, for example 'sri-sai-dental-2'.");
     expect(pageText()).not.toContain("Another account already uses");
+    // In the box, not greyed behind it, so it takes one more character to make it free.
+    expect(input.value).toBe("sri-sai-dental");
+    expect(screen.queryByText("Free")).toBeNull();
     fireEvent.change(input, { target: { value: "sri-sai-dental-2" } });
     expect(input.getAttribute("aria-invalid")).toBeNull();
   });

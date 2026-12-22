@@ -66,10 +66,15 @@ import {
 import { useFocusTrap } from "@/lib/focusTrap";
 
 /**
- * The modal scrim on the `z-reauth` layer (above `z-modal`). Held to a fixed top rather than
- * centred, so a refusal that adds a line moves only what stands under it.
+ * The modal on the `z-reauth` layer (above `z-modal`), held to a fixed top at every width
+ * rather than centred or laid at the bottom: the code step and a refusal each add lines, and
+ * this way they move only what stands under them.
  */
-const REAUTH_SCRIM = `${MODAL_SCRIM.replace("z-modal", "z-reauth").replace("sm:items-center", "sm:items-start")} sm:pt-[18svh]`;
+const REAUTH_SCRIM = `${MODAL_SCRIM.replace("z-modal", "z-reauth").replace("items-end", "items-start").replace("sm:items-center", "")} p-4 pt-[10svh] sm:pt-[18svh]`;
+const REAUTH_PANEL = MODAL_PANEL.replace("rounded-t-2xl", "rounded-card").replace(
+  "max-h-[calc(100dvh-1.5rem)]",
+  "max-h-full",
+).replace("sm:max-h-[calc(100dvh-2rem)]", "");
 
 /**
  * How long a proved factor lasts, in minutes — `authn/stepup.REAUTH_MAX_AGE`.
@@ -266,7 +271,7 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
         aria-labelledby="step-up-title"
         aria-describedby="step-up-body"
         tabIndex={-1}
-        className={MODAL_PANEL}
+        className={REAUTH_PANEL}
       >
         <div className="flex items-start justify-between gap-3">
           <h2
@@ -286,7 +291,7 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
             {prompt.action === undefined ? ` It counts for ${REAUTH_WINDOW_MINUTES} minutes.` : null}
           </p>
 
-          <form className="min-h-52 space-y-3 sm:min-h-44" onSubmit={submit} noValidate>
+          <form className="space-y-3" onSubmit={submit} noValidate>
             {!sent ? (
               <>
                 <AuthProblemNotice error={error} />

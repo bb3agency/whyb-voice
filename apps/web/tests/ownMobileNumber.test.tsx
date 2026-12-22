@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import ClientAccountPage from "@/app/c/[slug]/account/page";
@@ -87,7 +87,7 @@ describe("adding a mobile number", () => {
     });
 
     fireEvent.click(await screen.findByRole("button", { name: "Add your mobile number" }));
-    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "98765 43210" } });
+    fireEvent.change(screen.getByLabelText("New number"), { target: { value: "98765 43210" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
     });
@@ -109,13 +109,13 @@ describe("adding a mobile number", () => {
     const calls = await renderPage({ "/v1/me": ME, [SET_PATH]: { change: "added" } });
 
     fireEvent.click(await screen.findByRole("button", { name: "Add your mobile number" }));
-    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "98765 43201" } });
+    fireEvent.change(screen.getByLabelText("New number"), { target: { value: "98765 43201" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
     });
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
 
-    expect((screen.getByLabelText("Mobile number") as HTMLInputElement).value).toBe("98765 43201");
+    expect((screen.getByLabelText("New number") as HTMLInputElement).value).toBe("98765 43201");
     expect(bodyOf(calls, "/mobile-number")).toEqual([]);
   });
 
@@ -123,7 +123,7 @@ describe("adding a mobile number", () => {
     const calls = await renderPage({ "/v1/me": ME });
 
     fireEvent.click(await screen.findByRole("button", { name: "Add your mobile number" }));
-    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "12345" } });
+    fireEvent.change(screen.getByLabelText("New number"), { target: { value: "12345" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
     });
@@ -147,7 +147,7 @@ describe("adding a mobile number", () => {
     });
 
     fireEvent.click(await screen.findByRole("button", { name: "Add your mobile number" }));
-    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9876543210" } });
+    fireEvent.change(screen.getByLabelText("New number"), { target: { value: "9876543210" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
     });
@@ -163,7 +163,7 @@ describe("adding a mobile number", () => {
     window.location.hash = "#mobile-number";
     await renderPage({ "/v1/me": ME });
 
-    expect(await screen.findByLabelText("Mobile number")).toBeTruthy();
+    expect(await screen.findByLabelText("New number")).toBeTruthy();
   });
 });
 
@@ -194,13 +194,15 @@ describe("a number already on the login", () => {
 
     expect(bodyOf(calls, "/mobile-number")).toEqual([{ phone: null }]);
     expect(await screen.findByText("Mobile number removed.")).toBeTruthy();
+    // The question and the form it came from are gone: focus is on the row's own button.
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Change your mobile number"));
   });
 
   it("tells the owner a new number needs the WhatsApp agreement again", async () => {
     await renderPage({ "/v1/me": WITH_PHONE, [SET_PATH]: { change: "changed" } });
 
     fireEvent.click(await screen.findByRole("button", { name: "Change your mobile number" }));
-    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "98765 00011" } });
+    fireEvent.change(screen.getByLabelText("New number"), { target: { value: "98765 00011" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
     });

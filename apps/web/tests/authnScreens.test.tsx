@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -862,6 +863,30 @@ describe("what a sign-in form refuses by itself", () => {
     expect(email.getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement).toBe(email);
     expect(view.calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("sends at once while the browser says it is offline, so the refusal is seen", async () => {
+    await renderPage(<ClientSignInPage />, {
+      ...SIGNED_OUT,
+      "POST /v1/auth/client/login": problem(401, {
+        type: "urn:whyb:auth/invalid_credentials",
+        title: "No",
+        detail: "No.",
+        kind: "auth",
+      }),
+    });
+    fireEvent.change(await screen.findByLabelText("Email address"), {
+      target: { value: "ravi@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a long enough one" } });
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      // Held for later, the button would say "Signing in…" for ever.
+      expect(await screen.findByText("That did not work")).toBeTruthy();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });
 

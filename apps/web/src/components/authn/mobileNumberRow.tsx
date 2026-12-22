@@ -152,7 +152,7 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
           })}
         >
           <AuthField
-            label="Mobile number"
+            label="New number"
             type="tel"
             inputMode="tel"
             autoComplete="tel"

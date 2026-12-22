@@ -159,7 +159,7 @@ export function SessionGate({
           <NoticeBox
             tone="warn"
             icon={<PlugZap aria-hidden className="h-4 w-4" />}
-            title="We could not check if you are still signed in"
+            title={<span className="block text-balance">We could not check if you are still signed in</span>}
           />
           <div className="flex flex-wrap gap-2">
             <button type="button" className={PRIMARY_BUTTON} onClick={onRetry}>

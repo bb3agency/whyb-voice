@@ -27,6 +27,7 @@
 import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { clientRealmSession } from "@/lib/authn/realmSessions";
+import { SEND_NOW } from "@/lib/authn/sendNow";
 
 import { isAcceptanceStale } from "./agreements";
 import { ApiProblem, apiRequest, type Session } from "./client";
@@ -132,6 +133,7 @@ export function useSlugAvailability(slug: string, enabled: boolean): UseQueryRes
 
 export function useSignup() {
   return useMutation({
+    ...SEND_NOW,
     mutationFn: (payload: SignupIn) =>
       apiRequest<SignupOut>(signupSession(), "/v1/auth/signup", {
         method: "POST",
