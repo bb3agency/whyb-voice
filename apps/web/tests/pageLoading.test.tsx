@@ -55,6 +55,16 @@ describe("the shape of a page on its way", () => {
     expect(main?.querySelector("h1")?.textContent).toBe("Opening the call…");
   });
 
+  it("holds the room of an agent's mark, sentence and buttons", () => {
+    nav.pathname = "/c/acme/agents/0192f0aa-0000-7000-8000-0000000000a1";
+    const first = document.createElement("div");
+    first.innerHTML = renderToString(<ClientShellFallback slug="acme" />);
+    const top = first.querySelector("[data-slot=page-top]");
+    expect(top?.querySelector("h1")?.textContent).toBe("Opening the agent…");
+    expect(top?.querySelector("p")?.textContent).toBe("Loading");
+    expect(top?.lastElementChild?.querySelector("span")?.className).toContain("touch:h-11");
+  });
+
   it("names a list in the first page from the server", () => {
     nav.pathname = "/c/acme/calls";
     const first = document.createElement("div");

@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { AgentRoster } from "@/components/console/agentMark";
-import { PageTop, PageTopFrame } from "@/components/console/pageTop";
+import { PageTop, PageTopFrame, type PageTopProps } from "@/components/console/pageTop";
 import { PageColumns, Panel } from "@/components/console/panel";
 import { RouteLoading } from "@/components/console/routeLoading";
 import { useAgents } from "@/lib/api/agents";
@@ -126,6 +126,7 @@ function RecordOpening({
             <span aria-hidden className={`inline-block h-6 w-48 ${BAR}`} />
           </>
         }
+        {...(list === "agents" ? AGENT_ROOM : undefined)}
       />
       <Opening label={opening} shape={shape} />
     </>
@@ -133,6 +134,14 @@ function RecordOpening({
 }
 
 const BAR = "rounded bg-ink/[0.06] motion-safe:animate-pulse";
+
+/** The room an agent's mark, sentence and buttons take (`AgentWorkspace` holds the same while it
+ *  reads): on a phone they are two rows, and the tabs dropped by them. */
+const AGENT_ROOM: Pick<PageTopProps, "mark" | "summaryPending" | "actions"> = {
+  mark: <span aria-hidden className="block size-9" />,
+  summaryPending: true,
+  actions: <span aria-hidden className="block h-9 w-full touch:h-11 sm:w-48" />,
+};
 
 function Opening({ label, shape }: { label: string; shape: Shape }) {
   // Campaign screens keep the look they had, and the shape that goes with it.
