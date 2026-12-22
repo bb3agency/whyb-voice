@@ -3,8 +3,11 @@
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 
+import { TICK_BOX } from "@/components/businessProfile/fields";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
+import { PageTop } from "@/components/console/pageTop";
 import { Panel } from "@/components/console/panel";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 
 /**
  * ONE STEP OF "MEET YOUR AGENT": its question as the heading, what it needs, and its one
@@ -12,8 +15,8 @@ import { Panel } from "@/components/console/panel";
  *
  * On a phone the action sits in an opaque, full-width bar pinned to the bottom, in the thumb's
  * reach, padded for the home indicator (`env(safe-area-inset-bottom)`); the form keeps
- * `pb-36` of room under its content, more than the bar is tall, so the last field scrolls
- * fully clear of it. From `lg` up the bar is NOT pinned: it closes the step, after its last
+ * `pb-44` of room under its content, more than the tallest bar (a reason, the button and two
+ * text actions), so the last field scrolls fully clear of it. From `lg` up the bar is NOT pinned: it closes the step, after its last
  * field, and takes its own space. A bar stuck to the window there covered the step's lower
  * fields (the language cards on "Its job" showed half-hidden under it) and its tint spanned
  * only the step's column, so on a wide screen the action is always the last thing in the
@@ -33,6 +36,7 @@ export function StepScreen({
   onSubmit,
   pending = false,
   status,
+  pendingLabel,
   successLabel = "Saved",
   disabled = false,
   waitingFor = null,
@@ -52,6 +56,8 @@ export function StepScreen({
   onSubmit?: () => void;
   pending?: boolean;
   status?: FeedbackStatus;
+  /** The primary action's words while it works ("Saving…"). */
+  pendingLabel?: string;
   /** One past-tense word for the primary action's success face. */
   successLabel?: string;
   disabled?: boolean;
@@ -67,7 +73,7 @@ export function StepScreen({
   asForm?: boolean;
   /** The step brings panels of its own (the agent beside what is next), so it gets none here. */
   onCanvas?: boolean;
-  /** Beside the question on its line (the first card's language picker). */
+  /** Beside the question from `sm`, under its hint on a phone (the first card's language picker). */
   titleAside?: ReactNode;
   /** The heading's id, for a field the question itself names. */
   titleId?: string;
@@ -91,28 +97,24 @@ export function StepScreen({
   return (
     <Root
       {...(asForm ? { noValidate: true, onSubmit: submit } : {})}
-      className={`min-w-0 lg:pb-0 ${primary || aside ? "pb-36" : "pb-4"}`}
+      className={`min-w-0 lg:pb-0 ${primary || aside ? "pb-44" : "pb-4"}`}
     >
       <Sheet>
-        {onBack ? (
-          <button
-            type="button"
-            onClick={onBack}
-            className="press -ml-2 -mt-1.5 mb-1 inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-meta font-medium text-ink-muted transition-colors duration-(--duration-fast) hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
-          >
-            <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
-            Back
-          </button>
-        ) : null}
+        {onBack ? <StepBack onClick={onBack} /> : null}
         {eyebrow ? <div className="mb-1">{eyebrow}</div> : null}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <h2 ref={heading} id={titleId} tabIndex={-1} className="text-balance text-title text-ink focus:outline-none">
-              {title}
-            </h2>
-            {titleAside}
-          </div>
-          {hint ? <div className="mt-1 max-w-prose text-body text-ink-muted">{hint}</div> : null}
-          <div className="mt-5 space-y-5 empty:hidden">{children}</div>
+        <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <h2
+            ref={heading}
+            id={titleId}
+            tabIndex={-1}
+            className="min-w-0 text-balance text-title text-ink [overflow-wrap:anywhere] focus:outline-none"
+          >
+            {title}
+          </h2>
+          {hint ? <div className="mt-1 max-w-prose text-body text-ink-muted sm:col-span-2">{hint}</div> : null}
+          {titleAside ? <div className="max-sm:mt-3 sm:col-start-2 sm:row-start-1">{titleAside}</div> : null}
+        </div>
+        <div className="mt-5 space-y-5 empty:hidden">{children}</div>
         {primary || aside ? (
           <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:static lg:mt-5 lg:bg-transparent lg:px-0 lg:pt-4 lg:pb-0">
             <div className="mx-auto flex max-w-xl flex-col gap-1.5 lg:mx-0 lg:max-w-none lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-4">
@@ -122,6 +124,7 @@ export function StepScreen({
                   onClick={asForm ? undefined : go}
                   variant="primary-lg"
                   status={shown}
+                  pendingLabel={pendingLabel}
                   successLabel={successLabel}
                   disabled={disabled}
                   waitingFor={waitingFor}
@@ -142,10 +145,53 @@ export function StepScreen({
 }
 
 /**
+ * The top of a guide: its name, and the way out of it. The way out is a button at the right where
+ * there is room; on a phone it is a small text action on the title's own line, because a
+ * full-width button there pushed the question half a screen down.
+ */
+export function GuideTop({
+  title,
+  summary,
+  skip,
+}: {
+  title?: string;
+  summary?: ReactNode;
+  /** Null once there is nothing left to skip, or for someone who cannot. */
+  skip: { label: string; pendingLabel: string; status: FeedbackStatus; onClick: () => void } | null;
+}) {
+  const phone = useMediaQuery("(max-width: 39.99rem)");
+  const way = skip ? (
+    <ActionButton
+      variant={phone ? "text" : "secondary"}
+      status={skip.status}
+      pendingLabel={skip.pendingLabel}
+      onClick={skip.onClick}
+    >
+      {skip.label}
+    </ActionButton>
+  ) : undefined;
+  return <PageTop title={title} summary={summary} status={phone ? way : undefined} actions={phone ? undefined : way} />;
+}
+
+/** Back to the step before, at the top left of every step. */
+export function StepBack({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="press -ml-2 -mt-1.5 mb-1 inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-meta font-emphasis text-ink-muted transition-colors duration-(--duration-fast) hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+    >
+      <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
+      Back
+    </button>
+  );
+}
+
+/**
  * The four steps of a guided flow ("Meet your agent", D-855; the go-live guide, D-859).
  *
  * Narrow, it is four short bars and one line naming where the owner is ("Step 3 of 4 · Hear
- * it"). Wide, every step is named: a column beside the content once the page splits, or one row above
+ * it"). Wide, every step is named: a column beside the content once `PageGrid` splits, or one row above
  * it joined by lines. The row switches on the width IT is given (a container query), not on
  * the window's: it shares its line with the screen's title and the way out, so at a laptop
  * width the window is wide while the rail is not, and four names forced into too little room
@@ -263,18 +309,18 @@ const ROW = {
 } as const;
 
 const COLUMN = {
-  nav: "page-lg:-mx-1",
-  // Three or four across until the page splits; one stacked column in the side column.
-  list3: "grid grid-cols-3 gap-1.5 page-lg:grid-cols-1 page-lg:gap-1",
-  list4: "grid grid-cols-4 gap-1.5 page-lg:grid-cols-1 page-lg:gap-1",
-  item: "flex min-w-0 flex-col gap-1.5 page-lg:block",
+  nav: "@4xl:-mx-1",
+  // `@4xl` is where `PageGrid` splits: three or four across until then, one stacked column beside.
+  list3: "grid grid-cols-3 gap-1.5 @4xl:grid-cols-1 @4xl:gap-1",
+  list4: "grid grid-cols-4 gap-1.5 @4xl:grid-cols-1 @4xl:gap-1",
+  item: "flex min-w-0 flex-col gap-1.5 @4xl:block",
   joined: "",
   line: "",
-  bar: "page-lg:hidden",
-  step: "hidden w-full items-center page-lg:flex",
-  label: "hidden page-lg:inline",
-  srLabel: "sr-only page-lg:hidden",
-  where: "page-lg:hidden",
+  bar: "@4xl:hidden",
+  step: "hidden w-full items-center @4xl:flex",
+  label: "hidden @4xl:inline",
+  srLabel: "sr-only @4xl:hidden",
+  where: "@4xl:hidden",
 } as const;
 
 /** The first run's cards are the console's one choice card. */
@@ -329,8 +375,11 @@ export function ChipChoice({
   );
 }
 
+/** The list `TickRow` and `AgreementsTick` stand in: hairlines on the panel, no box of its own. */
+export const TICK_LIST = "divide-y divide-line border-y border-line";
+
 /**
- * ONE TICK BEFORE THE CALL: a real checkbox in a row of a single bordered list, so the
+ * ONE TICK BEFORE THE CALL: a real checkbox in a row of a single list (`TICK_LIST`), so the
  * agreements, the pledge and "this number is mine" read as one short checklist rather than
  * three tall cards. `extra` holds the row's "Read it" link, outside the label's sentence.
  */
@@ -350,23 +399,15 @@ export function TickRow({
   extra?: ReactNode;
 }) {
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
+    <li className="flex items-start gap-3 py-3">
       <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
         <input
           type="checkbox"
           name={name}
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
-          className="peer sr-only"
+          className={`${TICK_BOX} mt-0.5`}
         />
-        <span
-          aria-hidden
-          className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border-[1.5px] transition-colors duration-(--duration-fast) peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 ${
-            checked ? "border-brand-strong bg-brand-strong text-white" : "border-ink/30 bg-surface"
-          }`}
-        >
-          {checked ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
-        </span>
         <span className="min-w-0">
           <span className="block text-body text-ink">{label}</span>
           {hint ? <span className="block text-meta text-ink-muted">{hint}</span> : null}

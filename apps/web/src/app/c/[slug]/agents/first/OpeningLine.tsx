@@ -164,7 +164,7 @@ export function LineEditor({
 
   return (
     <div className="min-w-0 space-y-2">
-      <label htmlFor={boxId} className="text-meta font-medium text-ink">
+      <label htmlFor={boxId} className="text-meta font-semibold text-ink">
         {fieldLabel}
       </label>
       <textarea
@@ -183,7 +183,7 @@ export function LineEditor({
       {room !== null ? (
         <RoomCounter id={counterId} text={draft} room={room} />
       ) : (
-        <p id={counterId} className="text-xs tabular-nums text-ink-muted">
+        <p id={counterId} className="text-meta tabular-nums text-ink-muted">
           {spokenLength(draft)} characters
         </p>
       )}

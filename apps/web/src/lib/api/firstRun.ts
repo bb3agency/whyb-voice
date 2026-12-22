@@ -161,6 +161,16 @@ export function useRemoveDocument(session: Session) {
   });
 }
 
+/** Use a file just taken off again: its upload is still in the knowledge base. */
+export function useRestoreDocument(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (uploadId: string) =>
+      apiRequest<FirstRun>(session, `${FIRST_RUN_PATH}/documents`, { method: "POST", body: { upload_id: uploadId } }),
+    onSuccess: (next) => client.setQueryData(firstRunKey(session.orgSlug), next),
+  });
+}
+
 /** Upload one spoken piece of the brief; the worker hears it and deletes the audio. */
 export function useRecordBrief(session: Session) {
   const client = useQueryClient();

@@ -5,15 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { ArrowLeft, X } from "lucide-react";
-
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { PageTop } from "@/components/console/pageTop";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { PageStack, Panel } from "@/components/console/panel";
-import { TEXT_ACTION } from "@/components/console/section";
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
 import { focusMain } from "@/components/copilot/workspace/AssistantWorkspace";
-import { ProgressBar } from "@/components/interior/progress-bar";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { startLanguageOf, useAgentLanguages } from "@/lib/api/agentLanguages";
 import { agentKeys, useAgents, type Agent } from "@/lib/api/agents";
@@ -52,7 +47,8 @@ import { BriefStep } from "./BriefStep";
 import { HearItStep } from "./HearItStep";
 import { QuestionsStep, type GivenAnswers } from "./QuestionsStep";
 import { ResultStep, TeamStep } from "./ResultStep";
-import { StepRail } from "./shell";
+import { GuideTop, StepBack, StepRail } from "./shell";
+import { FIRST } from "../../_ui/copy";
 import { WorkStep, WritingStep } from "./WorkStep";
 
 /** The route this screen declares to Pip; the server's first-agent guide is keyed on it. */
@@ -96,9 +92,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   const languages = useAgentLanguages(session);
   const consent = usePipConsent(session);
   const dismiss = useDismissFirstRun(session);
-  // Skipping leaves this screen whatever the answer (onSettled below), so a refusal goes to
-  // the toast stack, which outlives the navigation; an inline notice would vanish with it.
-  const dismissFeedback = useActionFeedback(dismiss, { errorTitle: "Could not put this away" });
+  const dismissFeedback = useActionFeedback(dismiss, { errorDisplay: "inline" });
   const agent = firstAgentOf(agents.data, run.data);
   const calls = useCalls(session, { agent_id: agent?.id, limit: 1 }, agent !== null);
   // The first work's own read, for its script and Pip's progress on it; each polls while
@@ -141,7 +135,9 @@ export function MeetYourAgent({ slug }: { slug: string }) {
       ? `${ASSISTANT_NAME} is off for this account until its owner turns it on.`
       : null;
 
-  const skip = () => dismiss.mutate(null, { onSettled: () => router.push(href(`/c/${slug}`)) });
+  // Leaves only once it is put away: the dashboard sends an owner whose first run is still due
+  // straight back here, so a refusal is said on this screen.
+  const skip = () => dismiss.mutate(null, { onSuccess: () => router.push(href(`/c/${slug}`)) });
 
   const step = stage === null ? 0 : stepIndexOf(stage);
   const call = lastCall ?? calls.data?.[0] ?? null;
@@ -154,17 +150,26 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   const agentWaitsForProfile = stage === "agent" && startLanguage === null;
 
   let body: React.ReactNode;
+  // A refusal or a first read that failed stands alone: there is no step to be on, and nothing
+  // the rail or the agent's card could say.
+  // Its calls only say where to pick the guide up, so once on a step a failed read of them changes nothing.
+  const callsFailed = stage === null && agent !== null && calls.isError && !calls.data;
+  const readFailed =
+    (run.isError && !run.data) || (agents.isError && !agents.data) || callsFailed;
+  const steps = write.allowed && !readFailed && stage !== null && stage !== "team";
   // Every step brings its own panel; a refusal, a failure or the wait does not.
   const bare = (words: React.ReactNode) => <Panel>{words}</Panel>;
   if (!write.unknown && !write.allowed) body = bare(<RestrictionNote reason={write.reason} />);
   // Only while there is nothing to show: a later read that fails must not take away the step, with
   // the answers typed in it or the test call that is ringing.
-  else if (run.isError && !run.data) body = bare(<ProblemNotice error={run.error} onRetry={() => void run.refetch()} />);
-  else if (agents.isError && !agents.data) body = bare(<ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />);
+  else if (run.isError && !run.data) body = bare(<ProblemNotice what="Your agent's steps did not load." error={run.error} onRetry={() => void run.refetch()} />);
+  else if (agents.isError && !agents.data) body = bare(<ProblemNotice what="Your agents did not load." error={agents.error} onRetry={() => void agents.refetch()} />);
   // `loaded` waits on the agent's calls, so a failed read would otherwise hold the skeleton for good.
-  else if (agent !== null && calls.isError && !calls.data)
-    body = bare(<ProblemNotice error={calls.error} onRetry={() => void calls.refetch()} />);
-  else if (!loaded || stage === null || write.unknown || agentWaitsForProfile)
+  else if (callsFailed)
+    body = bare(<ProblemNotice what="Its calls did not load." error={calls.error} onRetry={() => void calls.refetch()} />);
+  // `stage` is set once everything is in. An agent made on the name step has calls to read again,
+  // and waiting for them here would take that step away with the voices it is about to show.
+  else if (stage === null || write.unknown || agentWaitsForProfile)
     body = bare(<Skeleton rows={6} label="Getting your agent ready…" />);
   else if (pip)
     body = (
@@ -283,13 +288,15 @@ export function MeetYourAgent({ slug }: { slug: string }) {
         body = agent ? (
           <TeamStep agent={agent} run={data} work={work} onBack={() => setStage(call ? "result" : "hear")} />
         ) : (
-          <AgentGone slug={slug} />
+          <AgentGone slug={slug} agentId={run.data?.agent_id ?? null} />
         );
     }
   }
 
   const voiceStep = run.data?.build.steps.find((entry) => entry.step === "voice");
   const voiceNote = voicePickNote(voiceStep?.fallback, voiceStep?.not_female);
+  // The job stays in this tab until the agent is made, so the card reads it from there.
+  const picked = readCardPick(slug).job;
   const card = (compact: boolean) => (
     <AgentTakingShape
       agent={agent}
@@ -297,59 +304,61 @@ export function MeetYourAgent({ slug }: { slug: string }) {
       language={run.data?.language_primary ?? null}
       brief={run.data?.brief ?? null}
       pieces={pieces}
-      loaded={loaded}
+      loaded={stage !== null}
       compact={compact}
       voiceNote={voiceNote}
       voiceNoteFor={voiceStep?.label ?? null}
       documents={run.data?.documents ?? []}
       work={work}
+      picked={picked}
+      picking={stage === "brief"}
+      opening={stage !== "hear"}
     />
   );
 
   return (
     <>
-      <PageTop
+      <GuideTop
         title="Meet your agent"
-        actions={
-          write.allowed ? (
-            <ActionButton variant="secondary" status={dismissFeedback.status} successLabel="Skipped" onClick={skip}>
-              <X aria-hidden className="h-3.5 w-3.5" />
-              Skip for now
-            </ActionButton>
-          ) : undefined
+        skip={
+          write.allowed && !readFailed && stage !== "team"
+            ? { label: FIRST.skip, pendingLabel: FIRST.skipping, status: dismissFeedback.status, onClick: skip }
+            : null
         }
       />
       <PageStack>
-        <div role="group" aria-label="Your progress">
-          <Panel>
-            <StepRail
-              steps={STEPS}
-              current={step}
-              layout="row"
-              onGo={(to) => to < step && setStage(RAIL_STAGES[to] ?? "brief")}
-            />
-          </Panel>
-        </div>
+        <ProblemNotice error={dismiss.error} />
+        {steps ? (
+          <div role="group" aria-label="Your progress">
+            {/* A box of its own only from `sm`: on a phone it is the first of three above the question. */}
+            <Panel className="max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
+              <StepRail
+                steps={STEPS}
+                current={step}
+                layout="row"
+                onGo={(to) => to < step && setStage(RAIL_STAGES[to] ?? "brief")}
+              />
+            </Panel>
+          </div>
+        ) : null}
 
         {/* Two columns from `lg` while the agent is being made: the step, as wide as its cards
             need, and the agent taking shape beside it. Once it is made (its first call and
             after) the card only restates steps 1 and 2 and competes with the call being read,
             so the step stands alone. The rail sits above both, so the step is not squeezed. */}
-        {stage === "result" || stage === "team" ? (
+        {!steps || stage === "result" ? (
           <section className="min-w-0" aria-label="This step">
             {body}
           </section>
         ) : (
           <div className="grid grid-cols-1 items-start gap-(--panel-gap) lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_23.25rem]">
-            <div className="min-w-0 lg:hidden">{card(true)}</div>
+            {/* On a phone the card comes with the second step: on the first there is nothing on it yet. */}
+            {step > 0 ? <div className="min-w-0 lg:hidden">{card(true)}</div> : null}
             <section className="min-w-0" aria-label="This step">
               {body}
             </section>
             <aside className="hidden min-w-0 lg:block" aria-label="Your agent as it takes shape">
-              <div className="space-y-3 lg:sticky lg:top-4">
-                <Meter pieces={pieces} loaded={loaded} />
-                {card(false)}
-              </div>
+              <div className="lg:sticky lg:top-4">{card(false)}</div>
             </aside>
           </div>
         )}
@@ -359,7 +368,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
 }
 
 /** The first run is over and its agent was deleted: the two ways on, one button each. */
-function AgentGone({ slug }: { slug: string }) {
+function AgentGone({ slug, agentId }: { slug: string; agentId: string | null }) {
   const { href } = useClientRealm();
   return (
     <Panel className="space-y-4">
@@ -368,27 +377,12 @@ function AgentGone({ slug }: { slug: string }) {
         <Link href={href(`/c/${slug}/agents/new`)} className={PRIMARY_BUTTON}>
           New agent
         </Link>
-        <Link href={href(`/c/${slug}/agents`)} className={SECONDARY_BUTTON}>
+        {/* Its own page keeps the way to bring it back; the list would make the owner look for it. */}
+        <Link href={href(agentId ? `/c/${slug}/agents/${agentId}` : `/c/${slug}/agents`)} className={SECONDARY_BUTTON}>
           Bring it back
         </Link>
       </div>
     </Panel>
-  );
-}
-
-/** Pieces of the agent done, starting above zero: the account is done already. */
-function Meter({ pieces, loaded }: { pieces: readonly Piece[]; loaded: boolean }) {
-  const done = pieces.filter((piece) => piece.done).length;
-  return (
-    <div className="hidden lg:block">
-      <ProgressBar
-        value={loaded ? done : null}
-        max={pieces.length}
-        label={loaded ? `${done} of ${pieces.length} ready` : "Your agent"}
-        pendingLabel="Checking"
-        completeLabel="Your agent is ready"
-      />
-    </div>
   );
 }
 
@@ -436,7 +430,8 @@ function PipPanel({
     [href, router, slug],
   );
   return (
-    <div className="space-y-3">
+    <div>
+      <StepBack onClick={onClose} />
       <CopilotPanel
         session={session}
         holder={declared ?? holder}
@@ -450,10 +445,6 @@ function PipPanel({
       <span id="first-agent-pip" className="sr-only">
         {ASSISTANT_NAME}, building your first agent with you
       </span>
-      <button type="button" className={TEXT_ACTION} onClick={onClose}>
-        <ArrowLeft aria-hidden className="h-4 w-4" />
-        Back to the steps
-      </button>
     </div>
   );
 }

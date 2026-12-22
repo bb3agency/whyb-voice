@@ -33,6 +33,7 @@ export function VoiceStep({
   } else if (agent.error || !agent.data) {
     body = (
       <ProblemNotice
+        what="Your agent did not load."
         error={agent.error ?? new Error("Couldn't load your agent.")}
         onRetry={() => void agent.refetch()}
       />

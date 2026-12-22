@@ -3,7 +3,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { goLiveOffered } from "@/app/c/[slug]/NextSteps";
-import { GO_LIVE_STEPS, stageOf } from "@/app/c/[slug]/go-live/GoLiveGuide";
+import { stageOf } from "@/app/c/[slug]/go-live/GoLiveGuide";
+import { GO_LIVE_STEPS } from "@/lib/goLiveSteps";
 import GoLivePage from "@/app/c/[slug]/go-live/page";
 import type { GoLive } from "@/lib/api/goLive";
 import { pollMs } from "@/lib/api/goLive";
@@ -90,7 +91,7 @@ describe("the guide", () => {
     await screen.findByRole("heading", { name: "Verify your business" });
     const list = screen.getByRole("navigation", { name: "Steps" }).querySelector("ol");
     const classes = (list?.className ?? "").split(/\s+/);
-    expect(classes).toContain("page-lg:grid-cols-1");
+    expect(classes).toContain("@4xl:grid-cols-1");
     expect(classes).not.toContain("grid-cols-1");
   });
 

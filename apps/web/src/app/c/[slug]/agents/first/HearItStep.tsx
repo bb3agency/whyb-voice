@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   Bot,
@@ -15,20 +15,23 @@ import {
   Target,
 } from "lucide-react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { retryCanCure, useActionFeedback } from "@/components/arc/feedback";
 import { useOwnNumberTick } from "@/components/ownNumberTick";
 import { useTestCallsPaused } from "@/components/phoneService";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
+  Disclosure,
   FIELD_GROUP,
   FIELD_GROUP_AFFIX,
   FIELD_GROUP_INPUT,
+  NoticeBox,
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
   Skeleton,
 } from "@/components/ui";
-import { useAcceptAgreement, useAgreementsReadiness, needsAction } from "@/lib/api/agreements";
+import { isAcceptanceStale, needsAction, useAcceptAgreement, useAgreementsReadiness } from "@/lib/api/agreements";
 import type { Agent } from "@/lib/api/agents";
 import { useCampaignTestCall } from "@/lib/api/campaignWorkspace";
 import { ApiProblem, type CallSummary } from "@/lib/api/client";
@@ -46,7 +49,7 @@ import { CallStage, limitIcon, type CallPhase } from "./LiveStage";
 import { AGREEMENTS_TICK, AgreementsTick } from "./AgreementsTick";
 import { FirstWordsPlayer } from "./FirstWordsPlayer";
 import { WorkOpening } from "./OpeningLine";
-import { StepScreen, TickRow } from "./shell";
+import { StepScreen, TICK_LIST, TickRow } from "./shell";
 import { FIRST } from "../../_ui/copy";
 
 /** The three things a new owner should know before they hear their agent (D-855). */
@@ -78,11 +81,13 @@ export function isLimitRule(rule: string | null | undefined): boolean {
 export const NO_TEST_LINE_RULE = "trial_calling_not_ready";
 
 function NoTestLine({
+  agentId,
   name,
   detail,
   trainingHref,
   changeHref,
 }: {
+  agentId: string;
   name: string;
   detail: string | null | undefined;
   trainingHref: string;
@@ -91,6 +96,7 @@ function NoTestLine({
   return (
     <CallStage
       phase="limit"
+      agentId={agentId}
       name={name}
       title="No test line yet"
       icon={PhoneOff}
@@ -154,8 +160,20 @@ export function HearItStep({
   const me = useMe(session);
   const business = me.data?.organization?.name ?? "your business";
 
-  if (panel.isPending) return <Skeleton rows={4} label="Checking your test calls" />;
-  if (panel.isError && !panel.data) return <ProblemNotice error={panel.error} onRetry={() => void panel.refetch()} />;
+  if (panel.isPending || (panel.isError && !panel.data))
+    return (
+      <StepScreen title={`Hear ${agent.name} on your phone`} onBack={onBack}>
+        {panel.isPending ? (
+          <Skeleton rows={4} label="Checking your test calls" />
+        ) : (
+          <ProblemNotice
+            what="Your test calls did not load."
+            error={panel.error}
+            onRetry={() => void panel.refetch()}
+          />
+        )}
+      </StepScreen>
+    );
   return (
     <CallYou agent={agent} work={work} jobs={jobs} calls={calls} business={business} readyMade={readyMade} onBack={onBack} onEnded={onEnded} />
   );
@@ -224,6 +242,8 @@ function CallYou({
     dialled: boolean;
     skip: string | null;
   } | null>(null);
+  // Counts the presses, so focus goes to the heading again on each one and not in between.
+  const [press, setPress] = useState(0);
   const trial = panel.data;
 
   const tick = (key: string, on: boolean) =>
@@ -261,6 +281,18 @@ function CallYou({
             ? "Tick each box above."
             : null;
   const failure = acceptAgreement.error ?? acceptPledge.error ?? place.error;
+  // The agreements or the pledge were republished while this screen was open: both are read
+  // again and every tick is asked for again, on the form, since there is nothing to retry.
+  const [changed, setChanged] = useState(false);
+  const readAgain = () => {
+    acceptAgreement.reset();
+    acceptPledge.reset();
+    void readiness.refetch();
+    void pledge.refetch();
+    setTicked(new Set());
+    setChanged(true);
+    setAttempt(null);
+  };
 
   const dial = (skip: string | null = null) => {
     setAttempt({ at: Date.now(), refused: null, dialled: true, skip });
@@ -271,6 +303,8 @@ function CallYou({
   };
 
   const ring = async () => {
+    setChanged(false);
+    setPress((count) => count + 1);
     setAttempt({ at: Date.now(), refused: null, dialled: false, skip: null });
     const statement = readiness.data?.acceptance_statement_version;
     for (const doc of docs) {
@@ -301,6 +335,11 @@ function CallYou({
     dial();
   };
 
+  const dialAgain = (skip: string | null = null) => {
+    setPress((count) => count + 1);
+    dial(skip);
+  };
+
   const startOver = () => {
     place.reset();
     acceptAgreement.reset();
@@ -311,10 +350,16 @@ function CallYou({
   const intro = callIntroFor(jobs, business);
   const trainingHref = href(`/c/${session.orgSlug}/agents/${agent.id}?section=training`);
 
+  const credit = href(`/c/${session.orgSlug}/billing?tab=credits`);
+  const voice = href(`/c/${session.orgSlug}/agents/${agent.id}?section=voice`);
+  const change = href(workHref(session.orgSlug, work));
+
   if (attempt !== null) {
     return (
-      <StepScreen title={`Hear ${agent.name} on your phone`} hint={intro}>
         <CallInProgress
+          key={press}
+          title={`Hear ${agent.name} on your phone`}
+          intro={intro}
           agent={agent}
           calls={calls}
           since={attempt.at}
@@ -325,7 +370,7 @@ function CallYou({
           refused={attempt.refused}
           refusedRule={attempt.refusedRule ?? null}
           failure={failure}
-          onRetry={dial}
+          onRetry={dialAgain}
           onStartOver={startOver}
           // A refused ring is asked again as it was; a failure before it starts the form over,
           // since the agreements or the draft may not have gone through.
@@ -333,17 +378,16 @@ function CallYou({
             place.error
               ? () => {
                   place.reset();
-                  dial();
+                  dialAgain();
                 }
               : startOver
           }
           onEnded={onEnded}
-          creditHref={href(`/c/${session.orgSlug}/billing?tab=credits`)}
-          changeHref={href(workHref(session.orgSlug, work))}
-          voiceHref={href(`/c/${session.orgSlug}/agents/${agent.id}?section=voice`)}
+          creditHref={credit}
+          changeHref={change}
+          voiceHref={voice}
           trainingHref={trainingHref}
         />
-      </StepScreen>
     );
   }
 
@@ -353,45 +397,51 @@ function CallYou({
   const blocked =
     (trial?.on_trial || noTestLine) && !trial?.can_call && trial?.blocked_reason ? trial.blocked_reason : null;
 
+  // Nothing to fill in or tick for a call that cannot be made: the reason and its way on, alone.
+  if (blocked)
+    return (
+      <StepScreen title={`Hear ${agent.name} on your phone`} onBack={onBack}>
+        {noTestLine ? (
+          <NoTestLine
+            agentId={agent.id}
+            name={agent.name}
+            detail={blocked}
+            trainingHref={trainingHref}
+            changeHref={change}
+          />
+        ) : (
+          <LimitStage
+            agent={agent}
+            rule={trial?.blocked_rule ?? null}
+            detail={blocked}
+            creditHref={credit}
+            voiceHref={voice}
+            changeHref={change}
+          />
+        )}
+      </StepScreen>
+    );
+
   return (
     <StepScreen
       title={`Hear ${agent.name} on your phone`}
       hint={intro}
       onBack={onBack}
       primary={
-        blocked ? undefined : (
-          <>
-            <PhoneCall aria-hidden className="h-4 w-4" />
-            Call me now
-          </>
-        )
+        <>
+          <PhoneCall aria-hidden className="h-4 w-4" />
+          Call me now
+        </>
       }
       pending={busy}
+      pendingLabel="Calling…"
       waitingFor={waitingFor}
-      onSubmit={() => void ring().catch(() => undefined)}
+      onSubmit={() =>
+        void ring().catch((error: unknown) => {
+          if (isAcceptanceStale(error)) readAgain();
+        })
+      }
     >
-      {noTestLine ? (
-        <NoTestLine
-          name={agent.name}
-          detail={blocked}
-          trainingHref={trainingHref}
-          changeHref={href(workHref(session.orgSlug, work))}
-        />
-      ) : blocked ? (
-        <CallStage
-          phase="limit"
-          name={agent.name}
-          icon={limitIcon(null)}
-          detail={blocked}
-          actions={
-            <Link href={href(workHref(session.orgSlug, work))} className={SECONDARY_BUTTON}>
-              <PencilLine aria-hidden className="h-4 w-4" />
-              Change what it says
-            </Link>
-          }
-        />
-      ) : null}
-
       <ul className="space-y-2">
         {HONEST_WORDS.map(({ icon: Icon, line }) => (
           <li key={line} className="flex items-start gap-3 text-body text-ink">
@@ -414,7 +464,7 @@ function CallYou({
         />
       ) : null}
 
-      <WorkOpening work={work} lang={agent.language_primary} writeHref={href(workHref(session.orgSlug, work))} />
+      <WorkOpening work={work} lang={agent.language_primary} writeHref={change} />
       {work.ready && work.writing ? (
         <p role="status" className="text-meta text-ink-muted">
           {WORK_REWRITING}
@@ -427,6 +477,7 @@ function CallYou({
         work={work.ready ? work : null}
         lang={agent.language_primary}
         version={work.opening}
+        boxed={false}
       />
 
       <div>
@@ -458,10 +509,28 @@ function CallYou({
       ) : (
         <fieldset>
           <legend className="text-heading text-ink">Before it rings</legend>
-          {readiness.isError ? (
-            <ProblemNotice error={readiness.error} onRetry={() => void readiness.refetch()} />
+          {changed ? (
+            <div className="mt-2">
+              <NoticeBox tone="stop" title="This changed">
+                <p role="alert">Read it and tick again.</p>
+              </NoticeBox>
+            </div>
           ) : null}
-          <ul className="mt-2 divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+          {readiness.isError ? (
+            <ProblemNotice
+              what="Your agreements did not load."
+              error={readiness.error}
+              onRetry={() => void readiness.refetch()}
+            />
+          ) : null}
+          {pledge.isError ? (
+            <ProblemNotice
+              what="The no-cold-calls pledge did not load."
+              error={pledge.error}
+              onRetry={() => void pledge.refetch()}
+            />
+          ) : null}
+          <ul className={`mt-1 ${TICK_LIST}`}>
             {docs.length > 0 ? (
               <AgreementsTick
                 docs={docs}
@@ -490,12 +559,9 @@ function CallYou({
             <p className="mt-2 text-meta text-ink-faint">{readiness.data.acceptance_statement}</p>
           ) : null}
           {pledgeOutstanding && pledge.data ? (
-            <details className="mt-1">
-              <summary className="inline-flex min-h-8 cursor-pointer touch:min-h-11 items-center rounded-md text-meta font-medium text-brand-strong">
-                Read the pledge
-              </summary>
-              <p className="whitespace-pre-line pb-2 text-meta text-ink-muted">{pledge.data.pledge_text}</p>
-            </details>
+            <Disclosure variant="inline" headingLevel={3} title="Read the pledge" className="mt-1">
+              <p className="whitespace-pre-line text-meta text-ink-muted">{pledge.data.pledge_text}</p>
+            </Disclosure>
           ) : null}
         </fieldset>
       )}
@@ -504,8 +570,8 @@ function CallYou({
         <p role="status" className="text-meta text-warn">
           {agent.name} needs a voice before it can ring you.{" "}
           <Link
-            href={href(`/c/${session.orgSlug}/agents/${agent.id}?section=voice`)}
-            className="font-medium underline underline-offset-2"
+            href={voice}
+            className="font-emphasis underline underline-offset-2"
           >
             Choose one
           </Link>
@@ -569,6 +635,8 @@ export function callPhaseOf({
  * change stream slows to a safety poll when healthy and the owner is watching this one call.
  */
 function CallInProgress({
+  title,
+  intro,
   agent,
   calls,
   since,
@@ -588,6 +656,9 @@ function CallInProgress({
   voiceHref,
   trainingHref,
 }: {
+  /** The step's own heading, and what the call will be like. */
+  title: string;
+  intro: string;
   agent: Agent;
   calls: readonly CallSummary[] | undefined;
   since: number;
@@ -690,33 +761,70 @@ function CallInProgress({
         ? 0
         : Math.max(0, Math.floor((now - answeredAt) / 1000));
 
+  // No promise of a call beside the reason there is none, and Back to the number once it has
+  // stopped, so a wrong one can be put right.
+  const stopped = phase === "limit" || phase === "missed" || phase === "error";
+  const onScreen = (stage: ReactNode, below: ReactNode = null) => (
+    <StepScreen title={title} hint={stopped ? undefined : intro} onBack={stopped ? onStartOver : undefined}>
+      {stage}
+      {below}
+    </StepScreen>
+  );
+  const wrongNumber = (
+    <p className="flex justify-center">
+      <button type="button" className={TEXT_ACTION} onClick={onStartOver}>
+        Wrong number? Change it
+      </button>
+    </p>
+  );
+
   switch (phase) {
     case "preparing":
-      return (
+      return onScreen(
         <CallStage
           phase={phase}
+          agentId={agent.id}
           name={agent.name}
           title={`Getting ${agent.name} ready`}
           detail="A few seconds, then it dials."
-        />
+        />,
       );
     case "dialling":
-      return <CallStage phase={phase} name={agent.name} detail="Keep your phone close. It rings in a moment." />;
-    case "ringing":
-      return (
+      return onScreen(
         <CallStage
           phase={phase}
+          agentId={agent.id}
+          name={agent.name}
+          detail="Keep your phone close. It rings in a moment."
+        />,
+        wrongNumber,
+      );
+    case "ringing":
+      return onScreen(
+        <CallStage
+          phase={phase}
+          agentId={agent.id}
           name={agent.name}
           title="Your phone is ringing"
           detail="Pick up and talk to it like a caller would."
-        />
+        />,
+        wrongNumber,
       );
     case "talking":
-      return <CallStage phase={phase} name={agent.name} title={`You're talking to ${agent.name}`} seconds={talked} />;
-    case "ended":
-      return (
+      return onScreen(
         <CallStage
           phase={phase}
+          agentId={agent.id}
+          name={agent.name}
+          title={`You're talking to ${agent.name}`}
+          seconds={talked}
+        />,
+      );
+    case "ended":
+      return onScreen(
+        <CallStage
+          phase={phase}
+          agentId={agent.id}
           name={agent.name}
           seconds={talked}
           detail="Reading the call now."
@@ -735,73 +843,61 @@ function CallInProgress({
               </button>
             ) : null
           }
-        />
+        />,
       );
-    case "limit": {
-      if (noTestLine) {
-        return (
+    case "limit":
+      return onScreen(
+        noTestLine ? (
           <NoTestLine
+            agentId={agent.id}
             name={agent.name}
             detail={refused ?? placed?.blocked_reason}
             trainingHref={trainingHref}
             changeHref={changeHref}
           />
-        );
-      }
-      const minutes = /minutes_used|trial_ended/.test(rule ?? "");
-      const studio = rule === "trial_studio_minutes_used";
-      return (
-        <CallStage
-          phase={phase}
-          name={agent.name}
-          icon={limitIcon(rule)}
-          detail={
-            refused ??
-            placed?.blocked_reason ??
-            (limitFailure ? failedWords : null) ??
-            "Your trial's test calls are used up for now."
-          }
-          actions={
-            <>
-              {studio ? (
-                <Link href={voiceHref} className={PRIMARY_BUTTON}>
-                  Choose a Clear voice
-                </Link>
-              ) : null}
-              {minutes ? (
-                <Link href={creditHref} className={studio ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
-                  Add credit
-                </Link>
-              ) : null}
-              <Link href={changeHref} className={SECONDARY_BUTTON}>
-                <PencilLine aria-hidden className="h-4 w-4" />
-                Change what it says
-              </Link>
-            </>
-          }
-        />
+        ) : (
+          <LimitStage
+            agent={agent}
+            rule={rule}
+            detail={
+              refused ??
+              placed?.blocked_reason ??
+              (limitFailure ? failedWords : null) ??
+              "Your trial's test calls are used up for now."
+            }
+            creditHref={creditHref}
+            voiceHref={voiceHref}
+            changeHref={changeHref}
+          />
+        ),
       );
-    }
     case "error":
-      return (
+      return onScreen(
         <CallStage
           phase={phase}
+          agentId={agent.id}
           name={agent.name}
           detail={failedWords ?? "Check your connection, then try again."}
           actions={
             <>
-              <button type="button" className={PRIMARY_BUTTON} onClick={onRetryFailure}>
-                <RotateCcw aria-hidden className="h-4 w-4" />
-                Try again
+              {retryCanCure(failure) ? (
+                <button type="button" className={PRIMARY_BUTTON} onClick={onRetryFailure}>
+                  <RotateCcw aria-hidden className="h-4 w-4" />
+                  Try again
+                </button>
+              ) : null}
+              <button type="button" className={SECONDARY_BUTTON} onClick={onStartOver}>
+                Use another number
               </button>
             </>
           }
-        />
+        />,
       );
     default:
-      return (
+      return onScreen(
         <CallStage
           phase="missed"
+          agentId={agent.id}
           name={agent.name}
           detail={
             placed?.status === "blocked"
@@ -821,7 +917,54 @@ function CallInProgress({
               </button>
             </>
           }
-        />
+        />,
       );
   }
+}
+
+/** A limit of the trial, with that limit's own ways on. */
+function LimitStage({
+  agent,
+  rule,
+  detail,
+  creditHref,
+  voiceHref,
+  changeHref,
+}: {
+  agent: Agent;
+  rule: string | null;
+  detail: string;
+  creditHref: string;
+  voiceHref: string;
+  changeHref: string;
+}) {
+  const minutes = /minutes_used|trial_ended/.test(rule ?? "");
+  const studio = rule === "trial_studio_minutes_used";
+  return (
+    <CallStage
+      phase="limit"
+      agentId={agent.id}
+      name={agent.name}
+      icon={limitIcon(rule)}
+      detail={detail}
+      actions={
+        <>
+          {studio ? (
+            <Link href={voiceHref} className={PRIMARY_BUTTON}>
+              Choose a Clear voice
+            </Link>
+          ) : null}
+          {minutes ? (
+            <Link href={creditHref} className={studio ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
+              Add credit
+            </Link>
+          ) : null}
+          <Link href={changeHref} className={SECONDARY_BUTTON}>
+            <PencilLine aria-hidden className="h-4 w-4" />
+            Change what it says
+          </Link>
+        </>
+      }
+    />
+  );
 }

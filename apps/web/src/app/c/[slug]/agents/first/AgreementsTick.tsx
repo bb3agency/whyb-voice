@@ -39,7 +39,7 @@ export function AgreementsTick({
   const base = useId();
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <li className="px-4 py-3">
+    <li className="py-3">
       <label className="flex min-w-0 cursor-pointer items-start gap-3">
         <input
           type="checkbox"
@@ -60,7 +60,7 @@ export function AgreementsTick({
           I accept {titlesPhrase(docs.map((doc) => doc.title))}
         </span>
       </label>
-      <ul className="mt-1.5 flex flex-wrap gap-x-1 gap-y-1 pl-8">
+      <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 pl-8">
         {docs.map((doc) => {
           const expanded = open === doc.slug;
           return (
@@ -87,14 +87,14 @@ export function AgreementsTick({
           <div
             key={doc.slug}
             id={`${base}-${doc.slug}`}
-            className="mt-2 ml-8 rounded-md border border-line bg-surface-muted/60 px-3 py-2.5"
+            className="mt-1 ml-8"
           >
             <p className="text-meta text-ink">{doc.headline}</p>
             <a
               href={doc.href}
               target="_blank"
               rel="noreferrer"
-              className="mt-1 inline-flex min-h-8 items-center gap-1 text-meta font-medium text-brand-strong underline underline-offset-2 touch:min-h-11"
+              className="mt-1 inline-flex min-h-8 items-center gap-1 text-meta font-emphasis text-brand-strong underline underline-offset-2 touch:min-h-11"
             >
               <span>
                 Read the {doc.title} in full<span className="sr-only"> (opens in a new tab)</span>

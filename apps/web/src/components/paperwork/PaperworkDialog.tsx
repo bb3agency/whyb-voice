@@ -6,9 +6,9 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { ModalDialog } from "@/components/modalDialog";
-import { NoticeBox, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatPhone } from "@/components/ui";
+import { Disclosure, NoticeBox, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatPhone } from "@/components/ui";
 import { AGREEMENTS_TICK, AgreementsTick } from "@/app/c/[slug]/agents/first/AgreementsTick";
-import { TickRow } from "@/app/c/[slug]/agents/first/shell";
+import { TICK_LIST, TickRow } from "@/app/c/[slug]/agents/first/shell";
 import { isAcceptanceStale, needsAction, useAcceptAgreement, useAgreementsReadiness } from "@/lib/api/agreements";
 import { useCallingNumbers, useDeclareCallingNumbers, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import { queryKeys } from "@/lib/api/hooks";
@@ -180,7 +180,7 @@ export function PaperworkDialog({
 
   let body: ReactNode;
   if (loading) body = <Skeleton rows={2} label="Checking what is left to accept" />;
-  else if (loadError) body = <ProblemNotice error={loadError} onRetry={retryLoad} />;
+  else if (loadError) body = <ProblemNotice what="What is left to accept did not load." error={loadError} onRetry={retryLoad} />;
   else if (!canAccept)
     body = (
       <p role="status" className="text-body text-ink">
@@ -191,7 +191,7 @@ export function PaperworkDialog({
     body = (
       <>
         {due.length > 0 ? (
-          <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+          <ul className={TICK_LIST}>
             {docs.length > 0 ? (
               <AgreementsTick docs={docs} checked={ticked.has(AGREEMENTS_TICK)} onChange={(on) => tick(AGREEMENTS_TICK, on)} />
             ) : null}
@@ -229,12 +229,9 @@ export function PaperworkDialog({
           <p className="text-meta text-ink-faint">{readiness.data.acceptance_statement}</p>
         ) : null}
         {pledgeDue && pledge.data ? (
-          <details>
-            <summary className="inline-flex min-h-8 cursor-pointer items-center rounded-md text-meta font-medium text-brand-strong touch:min-h-11">
-              Read the pledge
-            </summary>
-            <p className="whitespace-pre-line pb-2 text-meta text-ink-muted">{pledge.data.pledge_text}</p>
-          </details>
+          <Disclosure variant="inline" headingLevel={3} title="Read the pledge">
+            <p className="whitespace-pre-line pt-2 text-meta text-ink-muted">{pledge.data.pledge_text}</p>
+          </Disclosure>
         ) : null}
         {isAcceptanceStale(accept.error) ? (
           <NoticeBox tone="stop" title="This has just changed">

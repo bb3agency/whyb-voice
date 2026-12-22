@@ -34,7 +34,7 @@ export function StepList({
             type="button"
             onClick={() => onPick(item.id)}
             aria-current={item.id === current ? "step" : undefined}
-            className={`press flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+            className={`press flex min-h-9 w-full touch:min-h-11 items-center gap-2 rounded-md px-2 py-1.5 text-left text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
               item.id === current
                 ? "bg-brand-soft font-semibold text-brand-strong"
                 : "text-ink hover:bg-ink/[0.04]"

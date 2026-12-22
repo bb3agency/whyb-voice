@@ -3,15 +3,22 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Check, FileText, LoaderCircle, Paperclip, RotateCcw, TriangleAlert, X } from "lucide-react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { FileDrop } from "@/components/fileDrop";
 import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { Why } from "@/components/why";
 import type { UploadProgress } from "@/lib/api/client";
-import { useAddDocument, useRemoveDocument, type FirstRun, type FirstRunDocument } from "@/lib/api/firstRun";
+import {
+  useAddDocument,
+  useRemoveDocument,
+  useRestoreDocument,
+  type FirstRun,
+  type FirstRunDocument,
+} from "@/lib/api/firstRun";
 import { useClientSession } from "@/lib/api/session";
 import { documentLine } from "@/lib/firstAgent";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
 import { sizeProblem } from "../../knowledge/AddDocument";
 import { ACCEPT_ATTRIBUTE, MAX_UPLOAD_MB, READ_KINDS_LINE } from "../../knowledge/uploadCopy";
@@ -36,23 +43,40 @@ export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => voi
   const session = useClientSession();
   const add = useAddDocument(session);
   const remove = useRemoveDocument(session);
-  const busy = add.isPending || remove.isPending;
-  useEffect(() => onBusy?.(busy), [busy, onBusy]);
+  const restore = useRestoreDocument(session);
+  const uploading = add.isPending;
+  useEffect(() => onBusy?.(uploading), [uploading, onBusy]);
   // The progress bar and the row are the success; a refusal is drawn under the list.
   useActionFeedback(add, { errorDisplay: "inline" });
   useActionFeedback(remove, { errorDisplay: "inline" });
+  useActionFeedback(restore, { errorDisplay: "inline" });
   const zone = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [sending, setSending] = useState<File | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  // The file last taken off, for its Undo, and where focus goes when its row leaves with the
+  // button that was pressed.
+  const [removed, setRemoved] = useState<FirstRunDocument | null>(null);
+  const { ref: removedLine, arrive } = useArrivalFocus<HTMLParagraphElement>();
+  const list = useRef<HTMLDivElement>(null);
   const full = run.documents_left <= 0;
+
+  // A new row, or a refusal, is drawn under the drop box, which on a phone is under the fixed bar.
+  const count = run.documents.length;
+  const shown = useRef(count);
+  const refusal = refused ?? add.error ?? remove.error ?? restore.error;
+  useEffect(() => {
+    if (count > shown.current || refusal) list.current?.scrollIntoView?.({ block: "nearest" });
+    shown.current = count;
+  }, [count, refusal]);
 
   const send = (file: File) => {
     if (add.isPending || full) return;
     const problem = sizeProblem(file);
     setRefused(problem);
     if (problem) return;
+    setRemoved(null);
     setSending(file);
     setProgress({ loaded: 0, total: file.size });
     add.mutate(
@@ -73,6 +97,20 @@ export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => voi
     run,
     add,
     remove,
+    restore,
+    removed,
+    removedLine,
+    list,
+    takeOff: (document: FirstRunDocument) =>
+      remove.mutate(document.upload_id, {
+        onSuccess: () => {
+          setRemoved(document);
+          arrive();
+        },
+      }),
+    putBack: () => {
+      if (removed) restore.mutate(removed.upload_id, { onSuccess: () => setRemoved(null) });
+    },
     zone,
     open,
     toggle: () => setOpen((was) => !was),
@@ -100,9 +138,11 @@ export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => voi
 
 export type BriefDocumentsState = ReturnType<typeof useBriefDocuments>;
 
-/** "Add a file" in the card's tools. At the bound it says where more go instead. */
+/** Said in place of the button once no more files fit here. */
+export const FILES_FULL = "That's the most files for now. Add more under Knowledge.";
+
+/** "Add a file" in the card's tools. */
 export function AddFileButton({ files }: { files: BriefDocumentsState }) {
-  if (files.full) return <p className="text-meta text-ink-muted">That&apos;s the most for now. Add more under Knowledge.</p>;
   return (
     <button
       type="button"
@@ -121,7 +161,7 @@ export function AddFileButton({ files }: { files: BriefDocumentsState }) {
 export function BriefFileDrop({ files }: { files: BriefDocumentsState }) {
   if (files.full || (!files.open && files.sending === null)) return null;
   return (
-    <div ref={files.zone} id={BRIEF_FILE_DROP_ID}>
+    <div ref={files.zone} id={BRIEF_FILE_DROP_ID} className="space-y-1">
       <FileDrop
         compact
         label="Your file or photo"
@@ -132,28 +172,52 @@ export function BriefFileDrop({ files }: { files: BriefDocumentsState }) {
         onFiles={([file]) => files.send(file)}
         sending={files.sending ? { file: files.sending, percent: files.percent } : null}
       />
+      <p className="text-meta text-ink-muted">
+        <FilesWhy run={files.run} />
+      </p>
     </div>
   );
 }
 
 /** The files added, each with where it is, and any refusal. */
 export function BriefDocumentList({ files }: { files: BriefDocumentsState }) {
-  const { run, add, remove, refused } = files;
-  if (run.documents.length === 0 && !refused && !add.error && !remove.error) return null;
+  const { run, add, remove, restore, removed, refused } = files;
+  if (run.documents.length === 0 && !removed && !refused && !add.error && !remove.error) return null;
   return (
-    <div className="space-y-2">
+    // The scroll margin is the height of the bar a phone pins over the foot of the step.
+    <div ref={files.list} className="scroll-mb-44 space-y-2 lg:scroll-mb-4">
       {run.documents.length > 0 ? (
-        <ul className="divide-y divide-line rounded-md border border-line bg-surface">
+        <ul className="divide-y divide-line border-y border-line">
           {run.documents.map((document) => (
             <DocumentRow
               key={document.upload_id}
               document={document}
               busy={remove.isPending}
-              onRemove={() => remove.mutate(document.upload_id)}
+              onRemove={() => files.takeOff(document)}
               onTryAnother={() => files.tryAnother(document)}
             />
           ))}
         </ul>
+      ) : null}
+      {removed ? (
+        <p
+          ref={files.removedLine}
+          role="status"
+          tabIndex={-1}
+          className="flex flex-wrap items-center gap-x-3 text-meta text-ink-muted focus:outline-none"
+        >
+          <span className="min-w-0 [overflow-wrap:anywhere]">{`Removed ${removed.name}.`}</span>
+          {files.full ? null : (
+            <ActionButton
+              variant="text"
+              status={restore.isPending ? "pending" : "idle"}
+              pendingLabel="Putting it back…"
+              onClick={files.putBack}
+            >
+              Undo
+            </ActionButton>
+          )}
+        </p>
       ) : null}
       {refused ? (
         <p role="alert" className="text-meta text-ink">
@@ -162,6 +226,7 @@ export function BriefDocumentList({ files }: { files: BriefDocumentsState }) {
       ) : null}
       {add.error ? <ProblemNotice error={add.error} /> : null}
       {remove.error ? <ProblemNotice error={remove.error} /> : null}
+      {restore.error ? <ProblemNotice error={restore.error} /> : null}
     </div>
   );
 }
@@ -191,7 +256,7 @@ function DocumentRow({
 }) {
   const failed = document.state === "failed";
   return (
-    <li className="flex items-start gap-3 px-3 py-2.5">
+    <li className="flex items-start gap-3 py-2.5">
       <StateIcon state={document.state} />
       <div className="min-w-0 flex-1">
         <p className="break-words text-body text-ink">{document.name}</p>
@@ -216,7 +281,7 @@ function DocumentRow({
         onClick={() => (busy ? undefined : onRemove())}
         aria-disabled={busy || undefined}
         aria-label={`Remove ${document.name}`}
-        className="press inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-meta font-medium text-ink-muted hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand aria-disabled:cursor-progress aria-disabled:text-ink-faint touch:min-h-11"
+        className="press -mr-2 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-meta font-emphasis text-ink-muted hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand aria-disabled:cursor-progress aria-disabled:text-ink-faint touch:min-h-11"
       >
         <X aria-hidden className="h-3.5 w-3.5" />
         Remove

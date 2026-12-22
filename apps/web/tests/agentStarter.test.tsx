@@ -97,13 +97,15 @@ async function toFinish() {
 }
 
 describe("new agent: step 1, its name", () => {
-  it("asks only a name and a language, with two steps on the rail", async () => {
+  it("asks only a name and a language, with its voice and its job still to come", async () => {
     await renderClientPage(page, routes());
     expect(await screen.findByRole("heading", { name: "Your new agent" })).toBeTruthy();
     expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe("Front desk");
     expect(screen.getByLabelText("Language")).toBeTruthy();
     expect(screen.queryByText(/How it opens a call/)).toBeNull();
     expect(document.querySelector('[aria-current="step"]')?.textContent).toContain("Name");
+    const rail = screen.getByRole("navigation", { name: "Steps" });
+    expect(within(rail).getAllByRole("listitem")).toHaveLength(3);
     expect(screen.queryByText("Script")).toBeNull();
   });
 
@@ -118,6 +120,27 @@ describe("new agent: step 1, its name", () => {
     await createAgent();
     const body = JSON.parse(calls.find((c) => c.method === "POST")?.body ?? "{}");
     expect(body).toEqual({ name: "Reception", direction: "both", language_primary: "te-IN" });
+  });
+
+  it("gives a colleague who cannot create one nothing to fill in", async () => {
+    await renderClientPage(page, routes({ "/v1/me": { ...OWNER_ME, role: "staff", permissions: ["agents:read"] } }));
+    const name = (await screen.findByLabelText(/^Name/)) as HTMLInputElement;
+    await waitFor(() => expect(name.disabled).toBe(true));
+    expect((screen.getByLabelText("Language") as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /Set which way it calls/ })).toBeNull();
+  });
+
+  it("marks the name when the server refuses it", async () => {
+    await renderClientPage(
+      page,
+      routes({ "POST /v1/agents": problem(409, { type: "https://whybvoice.com/problems/agent_name_taken", detail: "That name is in use." }) }),
+    );
+    const create = (await screen.findByRole("button", { name: "Create agent" })) as HTMLButtonElement;
+    await waitFor(() => expect(create.disabled).toBe(false));
+    fireEvent.click(create);
+    expect(await screen.findByText("That name is in use.")).toBeTruthy();
+    expect(screen.getByLabelText(/^Name/).getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Name/));
   });
 
   it("refuses an empty name in place and sends nothing", async () => {
@@ -143,7 +166,7 @@ describe("new agent: step 1, its name", () => {
   it("keeps which way it calls and the call limit one link away", async () => {
     await renderClientPage(page, routes({ "/v1/agents/lanes": { precedence_rule: "", lanes: [] } }));
     fireEvent.click(await screen.findByRole("button", { name: "Set which way it calls and its longest call" }));
-    expect(await screen.findByText("What should it do?")).toBeTruthy();
+    expect(await screen.findByText("Which way does it call?")).toBeTruthy();
   });
 });
 
@@ -185,7 +208,7 @@ describe("new agent: the finish gives it a job", () => {
   it("offers a new Inbound line or a new campaign in its voice, and no script", async () => {
     await renderClientPage(page, routes());
     const finish = await toFinish();
-    expect(finish.getByText(/Voice not chosen yet\. Now give it a job\./)).toBeTruthy();
+    expect(finish.getByText(/Voice not chosen yet\. Choose one, then give it a job\./)).toBeTruthy();
     expect(finish.getByRole("button", { name: /New Inbound line/ })).toBeTruthy();
     expect(finish.getByRole("link", { name: /New campaign/ }).getAttribute("href")).toBe(
       `/c/acme/campaigns/new?agent=${AGENT}`,
@@ -193,10 +216,13 @@ describe("new agent: the finish gives it a job", () => {
     expect(finish.getByRole("link", { name: "Try it on your business" }).getAttribute("href")).toBe(
       `/c/acme/agents/${AGENT}?section=training`,
     );
-    expect(finish.getByRole("link", { name: "Choose a voice" }).getAttribute("href")).toBe(
-      `/c/acme/agents/${AGENT}?section=voice`,
-    );
     expect(finish.queryByText(/script/i)).toBeNull();
+    expect(document.activeElement).toBe(finish.getByRole("heading", { name: "Reception is set up" }));
+    // With no voice, choosing one comes first and leads back to that step.
+    const buttons = finish.getAllByRole("button");
+    expect(buttons[0]?.textContent).toBe("Choose a voice");
+    fireEvent.click(buttons[0]!);
+    expect(await screen.findByRole("heading", { name: "Pick a voice" })).toBeTruthy();
   });
 
   it("makes the Inbound line in its voice and opens it", async () => {

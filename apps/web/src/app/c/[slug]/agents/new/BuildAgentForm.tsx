@@ -6,8 +6,6 @@
  * field, the other a statement of what every agent is born with.
  */
 
-import { ShieldCheck } from "lucide-react";
-
 import { NumberField } from "@/components/arc/number-field";
 import { Disclosure, Skeleton, formatCallCap } from "@/components/ui";
 import type { useLanes } from "@/lib/api/publishing";
@@ -27,9 +25,12 @@ export function CallCapField({
   lanes,
   value,
   onChange,
+  error,
 }: {
   lanes: ReturnType<typeof useLanes>;
   value: string;
+  /** Out of the server's range, said at the field. */
+  error: string | null;
   onChange: (next: string) => void;
 }) {
   if (lanes.isLoading) return <Skeleton rows={1} />;
@@ -49,6 +50,7 @@ export function CallCapField({
         label="Minutes (optional)"
         hint={NEW_AGENT.capHint(formatCallCap(call_cap_min_s), formatCallCap(call_cap_max_s))}
         unit="minutes"
+        error={error}
         optional
         min={Math.ceil(call_cap_min_s / 60)}
         max={Math.floor(call_cap_max_s / 60)}
@@ -81,23 +83,17 @@ export function callCapProblem(lanes: ReturnType<typeof useLanes>, value: string
 /**
  * What every agent is born saying about itself: its greeting only, with both announcements
  * off (D-669) and the truthful answer always on. Shown before the agent exists so nobody
- * discovers it on a recording.
+ * discovers it on a recording. The floor hard rule 5 sets is the line that stays on screen;
+ * the switches and the detail open under it.
  */
-export function ComplianceFloor({ className = "border-t border-line pt-4" }: { className?: string }) {
+export function ComplianceFloor() {
+  const [greeting, announcements, honest] = NEW_AGENT.floor;
   return (
-    <section aria-labelledby="compliance-floor-heading" className={className}>
-      <p id="compliance-floor-heading" className="flex items-center gap-2 text-body font-semibold text-ink">
-        <ShieldCheck aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
-        {NEW_AGENT.floorTitle}
-      </p>
-      {/* Hard rule 5's floor stays on screen, one short line each; only the detail waits
-          behind the tap. */}
-      <ul className="mt-2 space-y-1.5 text-body text-ink-muted">
-        {NEW_AGENT.floor.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      <Why className="mt-1" label="How this works">
+    <section aria-label={NEW_AGENT.floorTitle} className="text-body text-ink-muted">
+      <p>{honest}</p>
+      <Why label={NEW_AGENT.floorTitle}>
+        <p>{greeting}</p>
+        <p>{announcements}</p>
         <p>
           With an announcement on, it says it is an AI assistant, or that the call is being recorded, just
           before the greeting. You can switch either announcement on later, on the agent&apos;s own screen.

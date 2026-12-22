@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { ArrowRight, Check, FileText, Link2, MessagesSquare, PencilLine, PhoneCall } from "lucide-react";
+import { ArrowRight, Check, Link2, PencilLine, PhoneCall } from "lucide-react";
 
 import type { CallAudioPlayerHandle } from "@/components/callAudioPlayer";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { VoiceWave } from "@/components/illustration/voiceWave";
+import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import {
   Disclosure,
@@ -27,6 +28,7 @@ import { useCall } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useTrialPanel } from "@/lib/api/trialCalls";
 import { callsLeft, jobOf, jobsTitle, workHref, type FirstWork } from "@/lib/firstAgent";
+import { GO_LIVE_STEPS, type GoLiveStepId } from "@/lib/goLiveSteps";
 import { lookup } from "@/lib/lookup";
 
 import { CapturedDetails } from "../../calls/[callId]/CapturedDetails";
@@ -40,7 +42,7 @@ import { StepScreen } from "./shell";
 import { FIRST } from "../../_ui/copy";
 import { Why } from "@/components/why";
 
-/** A call that did not connect has nothing to show; it gets "Try again" instead. */
+/** A call that did not connect has nothing to show; it is called again instead. */
 const NOT_CONNECTED: Record<string, string> = {
   no_answer: "You didn't pick up, so it couldn't talk to you.",
   busy: "Your line was busy.",
@@ -54,7 +56,7 @@ const NOT_CONNECTED: Record<string, string> = {
  * One column read top to bottom (founder, 25 Oct 2026: the two-column version was "so messy"
  * for a new owner): how long it lasted, the summary, what it caught (the business's own
  * labels, values as the call page words them), the recording, the conversation behind a
- * disclosure, then a quiet way to change it. The step's one action is "Make it yours", with
+ * disclosure, then a quiet way to change it. The step's one action is "Next: go live", with
  * "Call me again" beside it; the bar closes the column on a wide screen rather than sticking
  * over the details being read.
  */
@@ -78,11 +80,13 @@ export function ResultStep({
 
   if (missed) {
     return (
-      <StepScreen title="The call didn't reach you" hint="Check your phone is on and has signal, then try again.">
+      <StepScreen title="The call didn't reach you" onBack={onCallAgain}>
         <CallStage
           phase="missed"
+          agentId={agent.id}
           name={agent.name}
-          detail={missed}
+          title={missed}
+          detail="Check your phone is on and has signal."
           actions={
             <button type="button" className={PRIMARY_BUTTON} onClick={onCallAgain}>
               <PhoneCall aria-hidden className="h-4 w-4" />
@@ -99,10 +103,11 @@ export function ResultStep({
   return (
     <StepScreen
       title={`That was ${agent.name}'s first call`}
-      hint={FIRST.resultHint(formatDuration(call.duration_s))}
+      hint={FIRST.resultHint(call.duration_s === null ? null : formatDuration(call.duration_s))}
+      onBack={onCallAgain}
       primary={
         <>
-          Make it yours
+          Next: go live
           <ArrowRight aria-hidden className="h-4 w-4" />
         </>
       }
@@ -117,7 +122,7 @@ export function ResultStep({
       {detail.isPending ? (
         <Skeleton rows={4} label="Reading your call" />
       ) : detail.isError ? (
-        <ProblemNotice error={detail.error} onRetry={() => void detail.refetch()} />
+        <ProblemNotice what="Your call did not load." error={detail.error} onRetry={() => void detail.refetch()} />
       ) : (
         <>
           {detail.data.summary ? (
@@ -190,37 +195,44 @@ function Recording({
 
 /**
  * The quiet ways to change it, after the reward and before the next step (Phase 3b): what this
- * work says, on the line's or the campaign's own page; how every agent speaks, the company
- * training under Company training; or this call, kept as a practice test. Plain links, not
- * buttons: "Make it yours" is the one action.
+ * work says, on the line's or the campaign's own page; and folded, because few need them now,
+ * how every agent speaks and this call kept as a practice test.
  */
 function ChangeIt({ scriptHref, speakHref, callHref }: { scriptHref: string; speakHref: string; callHref: string }) {
   return (
-    <section aria-labelledby="first-call-change" className="pt-2">
-      <h3 id="first-call-change" className="text-heading text-ink">
-        Want it to say something different?
-      </h3>
-      <Why>Its words are set per job. How all agents speak is company training.</Why>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Link href={scriptHref} className={SECONDARY_BUTTON}>
-          <PencilLine aria-hidden className="h-4 w-4" />
-          Change what it says
-        </Link>
-        <Link href={speakHref} className={SECONDARY_BUTTON}>
-          <MessagesSquare aria-hidden className="h-4 w-4" />
-          Company training
-        </Link>
-        <Link href={callHref} className={SECONDARY_BUTTON}>
-          <FileText aria-hidden className="h-4 w-4" />
-          Open this call
-        </Link>
+    <section aria-labelledby="first-call-change" className="space-y-3 pt-2">
+      <div>
+        <h3 id="first-call-change" className="text-heading text-ink">
+          Want it to say something different?
+        </h3>
+        <p className="mt-1 text-meta text-ink-muted">What it says is written for this job.</p>
       </div>
+      <Link href={scriptHref} className={SECONDARY_BUTTON}>
+        <PencilLine aria-hidden className="h-4 w-4" />
+        Change what it says
+      </Link>
+      <Disclosure variant="inline" headingLevel={4} title="More ways to change it">
+        <ul className="space-y-3">
+          <li>
+            <Link href={speakHref} className={TEXT_ACTION}>
+              Company training
+            </Link>
+            <p className="text-meta text-ink-muted">How all your agents speak.</p>
+          </li>
+          <li>
+            <Link href={callHref} className={TEXT_ACTION}>
+              Open this call
+            </Link>
+            <p className="text-meta text-ink-muted">Everything we kept from it.</p>
+          </li>
+        </ul>
+      </Disclosure>
     </section>
   );
 }
 
 /**
- * STEP 4, MAKE IT YOURS (D-855): "{name} is on your team".
+ * AFTER THE STEPS (D-855): "{name} is on your team".
  *
  * What is done, what the trial has left (as calls where that can be said honestly), and the
  * next step: add credit to go live. No go-live reward: that is recorded as a possible feature
@@ -266,182 +278,191 @@ export function TeamStep({
     : [];
 
   return (
-    <StepScreen
-      onCanvas
-      title={`${agent.name} is on your team`}
-      hint={<span className="hidden sm:inline">Ready for its first real callers.</span>}
-      onBack={onBack}
-    >
-      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-5">
-        <section aria-label={`${agent.name}, ready`} className="rounded-card border border-line bg-surface px-(--panel-x) py-(--panel-y)">
-          <div className="flex min-w-0 items-center gap-3">
-            <Monogram id={agent.id} name={agent.name} />
-            <div className="min-w-0 flex-1">
-              <p className="break-words text-heading text-ink">{agent.name}</p>
-              <p className="text-meta text-ink-muted">{jobsTitle(run.jobs) ?? jobOf(agent)}</p>
+    <StepScreen onCanvas title={`${agent.name} is on your team`} hint="Ready for test calls." onBack={onBack}>
+      <div className="grid grid-cols-1 gap-(--panel-gap) lg:grid-cols-2 lg:items-start">
+        <section aria-label={`${agent.name}, ready`}>
+          <Panel>
+            <div className="flex min-w-0 items-center gap-3">
+              <Monogram id={agent.id} name={agent.name} />
+              <div className="min-w-0 flex-1">
+                <p className="break-words text-heading text-ink">{agent.name}</p>
+                <p className="text-meta text-ink-muted">{jobsTitle(run.jobs) ?? jobOf(agent)}</p>
+              </div>
             </div>
-            <span className="chip shrink-0 bg-success-soft text-success">
-              <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />
-              Ready
-            </span>
-          </div>
-          <div className="mt-3 space-y-3 border-t border-line pt-3 sm:mt-4 sm:space-y-4 sm:pt-4">
-            <VoiceLine agent={agent} note={null} />
-            <WorkOpening work={work} lang={agent.language_primary} />
-          </div>
-          {/* Beside the agent from `lg`; on a phone they follow Go live, so its button stays
-              on the first screen. */}
-          <TrialChips chips={chips} className="mt-4 hidden lg:flex" />
+            <div className="mt-(--panel-y) space-y-4 border-t border-line pt-(--panel-y)">
+              <VoiceLine agent={agent} note={null} named />
+              <WorkOpening work={work} lang={agent.language_primary} />
+            </div>
+          </Panel>
         </section>
 
-        <div className="space-y-4">
-          <GoLiveCard agentName={agent.name} statusOf={statusOf} held={held} onGo={finishThen} />
-          <TrialChips chips={chips} className="flex lg:hidden" />
+        <div className="space-y-(--panel-gap)">
+          <GoLiveCard agentName={agent.name} chips={chips} statusOf={statusOf} held={held} onGo={finishThen} />
           {run.jobs.includes("call_new_leads") ? (
-            <section aria-label={FIRST.leadForm} className="flex items-start gap-3 rounded-card border border-line bg-surface px-(--panel-x) py-(--panel-y)">
-              <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-strong">
-                <Link2 className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-body font-semibold text-ink">{FIRST.leadForm}</p>
-                <Why>New enquiries reach {agent.name} in minutes, so it calls while they are keen.</Why>
-              </div>
-              <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
-                Connect
-              </Link>
+            <section aria-label={FIRST.leadForm}>
+              <Panel className="flex items-start gap-3">
+                <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-strong">
+                  <Link2 className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-body font-semibold text-ink">{FIRST.leadForm}</p>
+                  <Why>New enquiries reach {agent.name} in minutes, so it calls while they are keen.</Why>
+                </div>
+                <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
+                  Connect
+                </Link>
+              </Panel>
             </section>
           ) : null}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-4">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <ActionButton
           variant="secondary"
           status={statusOf(tourHref)}
           disabled={held(tourHref)}
+          pendingLabel="Opening…"
           successLabel="Opening"
           onClick={() => finishThen(tourHref)}
         >
           <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">Show me around {agent.name}</span>
         </ActionButton>
-        <button type="button" className={TEXT_ACTION} disabled={held(homeHref)} onClick={() => finishThen(homeHref)}>
+        <ActionButton
+          variant="text"
+          status={statusOf(homeHref)}
+          disabled={held(homeHref)}
+          pendingLabel="Opening…"
+          successLabel="Opening"
+          onClick={() => finishThen(homeHref)}
+        >
           Go to my dashboard
           <ArrowRight aria-hidden className="h-4 w-4" />
-        </button>
+        </ActionButton>
       </div>
     </StepScreen>
   );
 }
 
-function TrialChips({ chips, className }: { chips: readonly string[]; className: string }) {
-  if (chips.length === 0) return null;
-  return (
-    <ul className={`flex-wrap gap-2 ${className}`} aria-label="Your free trial">
-      {chips.map((chip) => (
-        <li key={chip} className="chip bg-surface-muted tabular-nums text-ink">
-          {chip}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-type GoLiveStepId = "credit" | "verify" | "number" | "live";
 type StepState = "done" | "current" | "waiting" | "in_review" | "attention";
 
-/**
- * The four steps to real callers, each one short line, from the go-live guide's own state.
- * The last is putting it live: the first run's work is a draft, and a draft line on the new
- * number answers nobody until it is live.
- */
+/** Where each step stands, from the go-live guide's own state: the same three steps it walks. */
 export function goLiveSteps(
-  guide: Pick<GoLive, "owed_at" | "verify" | "number"> & Partial<Pick<GoLive, "switch_on">> | undefined,
+  guide: Pick<GoLive, "verify" | "number"> & Partial<Pick<GoLive, "agreements" | "switch_on">> | undefined,
 ): { id: GoLiveStepId; label: string; state: StepState }[] {
-  const credit = guide?.owed_at ? "done" : "todo";
   const verify = guide?.verify ?? "todo";
-  const number = guide?.number ?? "todo";
-  const raw: { id: GoLiveStepId; label: string; done: boolean; note: StepState | null }[] = [
-    { id: "credit", label: "Add credit", done: credit === "done", note: null },
-    {
-      id: "verify",
-      label: "Verify your business",
-      done: verify === "done",
-      note: verify === "in_review" ? "in_review" : verify === "needs_attention" ? "attention" : null,
-    },
-    { id: "number", label: "Choose your number", done: number === "done", note: null },
-    { id: "live", label: "Put it live", done: guide?.switch_on === "done", note: null },
-  ];
-  const current = raw.findIndex((step) => !step.done);
-  return raw.map((step, index) => ({
-    id: step.id,
-    label: step.label,
-    state: step.done ? "done" : index === current ? (step.note ?? "current") : "waiting",
+  const done: Record<GoLiveStepId, boolean> = {
+    // An agent goes live only once the agreements are accepted too, so they close this step with it.
+    verify: verify === "done" && (guide?.agreements ?? "done") === "done",
+    number: guide?.number === "done",
+    switch_on: guide?.switch_on === "done",
+  };
+  const note = verify === "in_review" ? "in_review" : verify === "needs_attention" ? "attention" : "current";
+  const current = GO_LIVE_STEPS.findIndex((step) => !done[step.id]);
+  return GO_LIVE_STEPS.map((step, index) => ({
+    ...step,
+    state: done[step.id] ? "done" : index !== current ? "waiting" : step.id === "verify" ? note : "current",
   }));
 }
 
 const STEP_NOTE: Partial<Record<StepState, string>> = { in_review: "In review", attention: "Needs you" };
 
 /**
- * THE GO LIVE CARD (D-918): the screen's one primary next step. Its header band is the
- * auth pages' ASCII voice field, contained (`VoiceWave contained`), with nothing on it:
- * the steps and the button sit below it on the opaque card, so their contrast is the
- * card's own. The steps come from `GET /v1/go-live`; the current one carries the button.
+ * THE GO LIVE CARD (D-918): the screen's one primary next step. Its picture is the auth pages'
+ * voice field, contained (`VoiceWave contained`), with nothing on it: the steps and the button
+ * sit below it on the panel. The steps come from `GET /v1/go-live`; the button does the first
+ * one not done, and says so when that needs credit first.
  */
 function GoLiveCard({
   agentName,
+  chips,
   statusOf,
   held,
   onGo,
 }: {
   agentName: string;
+  /** What the free trial has left. */
+  chips: readonly string[];
   statusOf: (to: string) => FeedbackStatus;
   held: (to: string) => boolean;
   onGo: (to: string) => void;
 }) {
   const { session, href } = useClientRealm();
   const guide = useGoLive(session);
-  const creditsHref = href(`/c/${session.orgSlug}/billing?tab=credits`);
-  const guideHref = href(`/c/${session.orgSlug}/go-live`);
-  const steps = guide.isError ? goLiveSteps(undefined) : goLiveSteps(guide.data);
+  const steps = goLiveSteps(guide.isError ? undefined : guide.data);
+  const step = steps.find((entry) => entry.state !== "done" && entry.state !== "waiting") ?? null;
+  const needsCredit = guide.data?.number === "add_credit" || (guide.data !== undefined && !guide.data.owed_at);
+  const credit = step?.id === "number" && needsCredit;
+  const to = href(credit ? `/c/${session.orgSlug}/billing?tab=credits` : `/c/${session.orgSlug}/go-live`);
+  const label = credit
+    ? "Add credit"
+    : step?.state === "attention"
+      ? "Open my business check"
+      : step?.state === "in_review"
+        ? "See your steps"
+        : step?.id === "verify"
+          ? "Verify my business"
+          : step?.id === "number"
+            ? "Get your number"
+            : "Put it live";
   return (
-    <section aria-labelledby="go-live-title" className="overflow-hidden rounded-card border border-line bg-surface">
-      {/* The band IS the picture: one voice talking, across the card. Nothing sits on it. */}
-      <div className="relative h-16 overflow-hidden border-b border-line sm:h-[6.5rem]">
-        <VoiceWave contained />
-      </div>
-      <div className="px-(--panel-x) py-(--panel-y)">
-        <h3 id="go-live-title" className="mb-2 text-heading text-ink sm:mb-3">
+    <section aria-labelledby="go-live-title">
+      <Panel>
+        {/* The band IS the picture: one voice talking, across the card. Nothing sits on it. */}
+        <div className="relative mb-4 h-16 overflow-hidden rounded-md sm:h-20">
+          <VoiceWave contained />
+        </div>
+        <h3 id="go-live-title" className="mb-3 text-heading text-ink">
           Go live
         </h3>
         {guide.isPending ? (
           <Skeleton rows={3} label="Checking where you are" />
         ) : (
           <ol className="space-y-3">
-            {steps.map((step, index) => (
-              <li key={step.id} className="flex items-center gap-3">
-                <StepMark state={step.state} index={index} />
-                <span className={`min-w-0 flex-1 text-body ${step.state === "waiting" ? "text-ink-muted" : "text-ink"}`}>
-                  {step.label}
-                  {STEP_NOTE[step.state] ? <span className="text-ink-muted"> · {STEP_NOTE[step.state]}</span> : null}
+            {steps.map((entry, index) => (
+              <li key={entry.id} className="flex items-center gap-3">
+                <StepMark state={entry.state} index={index} />
+                <span className={`min-w-0 flex-1 text-body ${entry.state === "waiting" ? "text-ink-muted" : "text-ink"}`}>
+                  {entry.label}
+                  {STEP_NOTE[entry.state] ? <span className="text-ink-muted"> · {STEP_NOTE[entry.state]}</span> : null}
+                  {entry.id === "number" && entry.state !== "done" && needsCredit ? (
+                    <span className="text-ink-muted"> · Needs credit</span>
+                  ) : null}
                 </span>
-                {step.state === "current" || step.state === "attention" ? (
-                  <ActionButton
-                    variant="primary-sm"
-                    status={statusOf(step.id === "credit" ? creditsHref : guideHref)}
-                    disabled={held(step.id === "credit" ? creditsHref : guideHref)}
-                    successLabel="Opening"
-                    onClick={() => onGo(step.id === "credit" ? creditsHref : guideHref)}
-                  >
-                    {step.id === "credit" ? "Add credit" : step.id === "live" ? "Put it live" : "Continue"}
-                  </ActionButton>
-                ) : null}
               </li>
             ))}
           </ol>
         )}
-        {guide.isError ? <p className="mt-3 text-meta text-ink-muted">Couldn&apos;t check your progress.</p> : null}
-        <p className="mt-4 text-meta text-ink-muted">Until then, {agentName} only makes test calls to you.</p>
-      </div>
+        {guide.isError ? (
+          <ProblemNotice
+            what="Your steps did not load."
+            error={guide.error}
+            onRetry={() => void guide.refetch()}
+          />
+        ) : null}
+        {step && !guide.isPending ? (
+          <ActionButton
+            className="mt-4 max-sm:w-full"
+            status={statusOf(to)}
+            disabled={held(to)}
+            pendingLabel="Opening…"
+            successLabel="Opening"
+            onClick={() => onGo(to)}
+          >
+            {label}
+          </ActionButton>
+        ) : null}
+        {step ? <p className="mt-4 text-meta text-ink-muted">Until then, {agentName} only makes test calls to you.</p> : null}
+        {chips.length > 0 ? (
+          <ul className="mt-3 flex flex-wrap gap-2" aria-label="Your free trial">
+            {chips.map((chip) => (
+              <li key={chip} className="chip bg-surface-muted tabular-nums text-ink">
+                {chip}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Panel>
     </section>
   );
 }
@@ -457,7 +478,7 @@ function StepMark({ state, index }: { state: StepState; index: number }) {
   const current = state !== "waiting";
   return (
     <span
-      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold tabular-nums ${
+      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-meta font-semibold tabular-nums ${
         current ? "border-brand-strong text-brand-strong" : "border-line text-ink-faint"
       }`}
     >

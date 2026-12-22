@@ -8,7 +8,6 @@ import { ArrowRight, Check } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AgentMark } from "@/components/console/agentMark";
-import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
@@ -28,7 +27,8 @@ import { useInboundLines } from "@/lib/api/inboundLines";
 import { useClientRealm } from "@/lib/api/session";
 import { FROM_GO_LIVE } from "@/lib/useBackToGoLive";
 
-import { StepRail, StepScreen } from "../agents/first/shell";
+import { GO_LIVE_STEPS, type GoLiveStepId } from "@/lib/goLiveSteps";
+import { GuideTop, StepRail, StepScreen } from "../agents/first/shell";
 import { PutLineLive } from "../inbound/PutLineLive";
 import { GO_LIVE } from "../_ui/copy";
 import { Why } from "@/components/why";
@@ -37,13 +37,7 @@ import { Why } from "@/components/why";
 export const GO_LIVE_ROUTE = "/c/{slug}/go-live";
 
 /** The owner's steps. */
-export const GO_LIVE_STEPS = [
-  { id: "verify", label: "Verify your business" },
-  { id: "number", label: "Get your number" },
-  { id: "switch_on", label: "Put it live" },
-] as const;
-
-type Stage = (typeof GO_LIVE_STEPS)[number]["id"];
+type Stage = GoLiveStepId;
 
 /** Where a guide that is not finished picks up: the server's first step not done. */
 export function stageOf(current: GoLiveStep): Stage {
@@ -120,19 +114,12 @@ export function GoLiveGuide({ slug }: { slug: string }) {
 
   return (
     <>
-      <PageTop
+      <GuideTop
         summary={live ? GO_LIVE.liveHint : GO_LIVE.subtitle}
-        actions={
-          write.allowed && !live ? (
-            <ActionButton
-              variant="secondary"
-              onClick={skip}
-              status={dismissFeedback.status}
-              pendingLabel={GO_LIVE.skipping}
-            >
-              {GO_LIVE.skip}
-            </ActionButton>
-          ) : undefined
+        skip={
+          write.allowed && !live
+            ? { label: GO_LIVE.skip, pendingLabel: GO_LIVE.skipping, status: dismissFeedback.status, onClick: skip }
+            : null
         }
       />
       <PageStack>
@@ -480,7 +467,7 @@ function SwitchOnStep({
   return (
     <StepScreen
       title={live ? GO_LIVE.liveTitle : GO_LIVE.switchTitle}
-      hint={live ? GO_LIVE.liveHint : GO_LIVE.switchHint}
+      hint={live ? undefined : GO_LIVE.switchHint}
       onBack={onBack}
       primary={live ? GO_LIVE.dashboard : undefined}
       status={finishFeedback.status}
@@ -546,7 +533,7 @@ function WaitingLines({ lines }: { lines: ReturnType<typeof useInboundLines> }) 
       <ul className="divide-y divide-line">
         {waiting.map((line) => (
           <li key={line.id} className="py-3.5 first:pt-0 last:pb-0">
-            <PutLineLive line={line} />
+            <PutLineLive line={line} guide />
           </li>
         ))}
       </ul>

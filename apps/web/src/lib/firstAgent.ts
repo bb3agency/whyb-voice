@@ -53,8 +53,10 @@ export interface FirstWork {
   ready: boolean;
   /** Pip is writing it now. */
   writing: boolean;
-  /** Pip's last try did not finish; the owner writes it on the work's own page. */
+  /** Pip's last try did not finish: it is asked again, or the owner writes it on the work's page. */
   failed: boolean;
+  /** Pip wrote it when asked again. That draft waits on the work's page until the owner uses it. */
+  drafted: boolean;
   /** What it says first, from its script, or null before it has one. */
   opening: string | null;
 }
@@ -307,7 +309,7 @@ export function piecesOf({ run, agent, calls, work = null }: FirstAgentState): P
     },
     { id: "name", label: "Its name", done: has && agent.name.trim() !== "" },
     { id: "voice", label: "Its voice", done: has && Boolean(agent.engine_voice_id) },
-    { id: "work", label: "Its first work", done: work !== null },
+    { id: "work", label: "Its first work", done: work?.ready === true },
     { id: "script", label: "What it says", done: work?.ready === true },
     { id: "call", label: "Its first call", done: has && (calls?.length ?? 0) > 0 },
   ];
@@ -350,7 +352,8 @@ export function firstWorkOf(
     id: holder.id,
     ready: script !== null,
     writing: status === "drafting",
-    failed: status === "failed",
+    failed: script === null && status === "failed",
+    drafted: script === null && status === "ready",
     opening: script?.opening_line?.trim() || null,
   };
 }

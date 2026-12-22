@@ -1,15 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, ChevronRight, PhoneCall } from "lucide-react";
+import { ArrowRight, Check, PhoneCall, RotateCw } from "lucide-react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
-import { CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
-import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";import type { Agent } from "@/lib/api/agents";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import type { Agent } from "@/lib/api/agents";
+import { useRequestCampaignScript } from "@/lib/api/campaignWorkspace";
 import { useStartFirstWork, type FirstRun } from "@/lib/api/firstRun";
+import { useRequestLineScript } from "@/lib/api/inboundLines";
 import { useClientRealm } from "@/lib/api/session";
-import { FIRST_WORKS, jobCard, jobFromBrief, workHref, type FirstWork, type FirstWorkJob, type JobCard } from "@/lib/firstAgent";
+import { FIRST_WORKS, jobCard, jobFromBrief, workHref, type FirstWork, type FirstWorkJob } from "@/lib/firstAgent";
 
+import { JobChoice } from "./JobChoice";
+import { WorkingStage } from "./LiveStage";
 import { StepScreen } from "./shell";
 import { FIRST } from "../../_ui/copy";
 
@@ -76,15 +80,17 @@ export function WorkStep({
         ) : undefined
       }
       status={startFeedback.status}
+      pendingLabel="Starting…"
       onSubmit={work?.ready ? onDone : suggested ? () => pick(suggested) : undefined}
     >
-      <fieldset className="space-y-2.5">
+      <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <legend className="sr-only">Its first work</legend>
         {FIRST_WORKS.map((job) => {
           const card = jobCard(job);
           return card ? (
-            <WorkChoice
+            <JobChoice
               key={job}
+              name="work"
               card={card}
               checked={(chosen === job && work !== null) || suggested === job}
               disabled={start.isPending}
@@ -128,21 +134,53 @@ export function WorkWriting({
   onRetryRead?: () => void;
 }) {
   const { session, href } = useClientRealm();
-  if (readError) return <ProblemNotice error={readError} onRetry={onRetryRead} />;
-  if (work.failed)
+  if (readError)
+    return <ProblemNotice what="What it says did not load." error={readError} onRetry={onRetryRead} />;
+  if (work.drafted)
     return (
-      <div role="alert" className="space-y-2">
-        <p className="text-body text-ink">{FIRST.workFailed}</p>
-        <Link href={href(workHref(session.orgSlug, work))} className={SECONDARY_BUTTON}>
-          Open it and write it
+      <div role="status" className="space-y-3">
+        <p className="text-body text-ink">{FIRST.workDrafted}</p>
+        <Link href={href(workHref(session.orgSlug, work))} className={PRIMARY_BUTTON}>
+          {FIRST.workOpen}
           <ArrowRight aria-hidden className="h-4 w-4" />
         </Link>
       </div>
     );
+  if (work.failed) return <WritingFailed work={work} />;
+  return <WorkingStage title={FIRST.workWriting} />;
+}
+
+/**
+ * Pip could not write it. Asking again here is the work's own request, since the guide's own
+ * (`POST /v1/first-run/work`) does nothing for a work that exists. That draft is not saved by
+ * itself: on a line, saving it puts it live, which is the owner's press on the work's page.
+ */
+function WritingFailed({ work }: { work: FirstWork }) {
+  const { session, href } = useClientRealm();
+  const line = useRequestLineScript(session, work.kind === "line" ? work.id : "");
+  const campaign = useRequestCampaignScript(session, work.kind === "campaign" ? work.id : "");
+  const lineFeedback = useActionFeedback(line, { errorDisplay: "inline" });
+  const campaignFeedback = useActionFeedback(campaign, { errorDisplay: "inline" });
+  const [ask, feedback] = work.kind === "line" ? [line, lineFeedback] : [campaign, campaignFeedback];
   return (
-    <p role="status" className="text-meta text-ink-muted">
-      <span className="text-shimmer">{FIRST.workWriting}</span>
-    </p>
+    <div role="alert" className="space-y-3">
+      <p className="text-body text-ink">{FIRST.workFailed}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <ActionButton
+          status={feedback.status}
+          pendingLabel="Asking…"
+          successLabel="Asked"
+          onClick={() => ask.mutate({})}
+        >
+          <RotateCw aria-hidden className="h-4 w-4" />
+          {FIRST.workAskAgain}
+        </ActionButton>
+        <Link href={href(workHref(session.orgSlug, work))} className={SECONDARY_BUTTON}>
+          {FIRST.workOpenAndWrite}
+        </Link>
+      </div>
+      <ProblemNotice error={ask.error} />
+    </div>
   );
 }
 
@@ -168,66 +206,5 @@ export function WritingStep({
     <StepScreen title={`Hear ${agent.name} on your phone`} hint="It can ring you once its words are written." onBack={onBack}>
       <WorkWriting work={work} readError={readError} onRetryRead={onRetryRead} />
     </StepScreen>
-  );
-}
-
-/** One work as a card: its mark, name and line, then its three links. A real radio underneath. */
-function WorkChoice({
-  card,
-  checked,
-  disabled,
-  onChange,
-}: {
-  card: JobCard;
-  checked: boolean;
-  disabled: boolean;
-  onChange: () => void;
-}) {
-  const Icon = card.icon;
-  return (
-    <label
-      className={`press relative block cursor-pointer rounded-card border px-4 py-2.5 transition-[border-color,box-shadow] duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-app has-[:disabled]:cursor-default ${
-        checked ? CHOICE_ON : CHOICE_OFF
-      }`}
-    >
-      <input
-        type="radio"
-        name="work"
-        value={card.job}
-        checked={checked}
-        disabled={disabled}
-        onChange={onChange}
-        className="sr-only"
-      />
-      <span className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className={`grid h-10 w-10 shrink-0 place-items-center rounded-[10px] transition-colors duration-(--duration-fast) ${
-            checked ? "bg-brand-strong text-white" : "bg-brand-soft text-brand-strong"
-          }`}
-        >
-          <Icon className="h-5 w-5" strokeWidth={1.75} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-body font-semibold text-ink">{card.title}</span>
-          <span className="block text-meta text-ink-muted">{card.line}</span>
-        </span>
-      </span>
-      {/* The flow repeats the line above as pictures, so it is hidden from the radio's name. */}
-      <span aria-hidden className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1.5 sm:pl-[3.25rem]">
-        {card.flow.map((link, index) => {
-          const LinkIcon = link.icon;
-          return (
-            <span key={link.label} className="inline-flex items-center gap-1">
-              {index > 0 ? <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-faint" /> : null}
-              <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[12px] leading-5 text-ink-muted">
-                <LinkIcon className="h-3 w-3 shrink-0 text-brand-strong" />
-                {link.label}
-              </span>
-            </span>
-          );
-        })}
-      </span>
-    </label>
   );
 }

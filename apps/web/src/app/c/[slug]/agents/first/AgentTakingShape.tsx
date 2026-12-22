@@ -18,11 +18,11 @@ import { CLIENT_PREVIEW_PATH } from "@/lib/api/voicePreview";
 import {
   documentLine,
   jobCard,
-  jobOf,
   jobsTitle,
   languageLabel,
   sortJobs,
   type FirstWork,
+  type FirstWorkJob,
   type Piece,
   type PieceId,
 } from "@/lib/firstAgent";
@@ -55,6 +55,9 @@ export function AgentTakingShape({
   voiceNoteFor = null,
   documents = [],
   work = null,
+  picked = null,
+  picking = false,
+  opening = true,
 }: {
   agent: Agent | null;
   jobs: readonly FirstRunJob[];
@@ -72,12 +75,18 @@ export function AgentTakingShape({
   documents?: readonly FirstRunDocument[];
   /** The first work it was given (Phase 3b), whose script says what it says. */
   work?: FirstWork | null;
+  /** The job ticked on the first card, before the work it becomes exists. */
+  picked?: FirstWorkJob | null;
+  /** The step on the screen is the one that asks for the job. */
+  picking?: boolean;
+  /** Whether the card quotes what the work says first; the step may be saying it already. */
+  opening?: boolean;
 }) {
   const fresh = useFreshlyDone(pieces, loaded);
   const title = agent?.name ?? null;
   // The open card lists the jobs in their own row, so its header names only the language;
-  // the closed phone line has no rows, so it says the job too.
-  const subtitle = compact ? (jobsTitle(jobs) ?? (agent ? jobOf(agent) : null)) : null;
+  // the closed phone line has no rows, so it says the job too, once there is one.
+  const subtitle = compact ? jobsTitle(jobs) : null;
 
   const header = (
     <div className="flex min-w-0 items-center gap-3">
@@ -102,10 +111,14 @@ export function AgentTakingShape({
           {work ? (
             <div className="space-y-2">
               <JobsLine jobs={jobs} />
-              <WorkOpening work={work} lang={language ?? agent?.language_primary ?? null} label="Says first" />
+              {opening ? (
+                <WorkOpening work={work} lang={language ?? agent?.language_primary ?? null} label="Says first" />
+              ) : null}
             </div>
+          ) : picking ? (
+            <p className="text-meta text-ink-faint">You pick this here.</p>
           ) : (
-            <p className="text-meta text-ink-faint">Picked on the first step.</p>
+            <JobsLine jobs={picked ? [picked] : []} />
           )}
         </Row>
         <Row id="about" title="What it knows" pieces={pieces} fresh={fresh}>
@@ -205,7 +218,7 @@ function Tick({ done, pop }: { done: boolean; pop: boolean }) {
 function Example({ children }: { children: ReactNode }) {
   return (
     <p className="break-words text-meta text-ink-faint">
-      <span className="font-medium">For example: </span>
+      <span className="font-semibold">For example: </span>
       {children}
     </p>
   );
@@ -215,12 +228,15 @@ export function VoiceLine({
   agent,
   note,
   noteFor = null,
+  named = false,
 }: {
   agent: Agent | null;
   note: string | null;
   /** The voice the note is about (the one the build chose, by name): once the owner picks
    *  another, the note no longer describes the voice shown and is not said. */
   noteFor?: string | null;
+  /** Say the word "voice" in the line, where nothing above it does. */
+  named?: boolean;
 }) {
   const session = useClientSession();
   const { href } = useClientRealm();
@@ -242,11 +258,12 @@ export function VoiceLine({
   }
   const voice = catalogue.data?.voices.find((entry) => entry.voice_id === voiceId);
   const label = voice?.label ?? "Chosen";
+  const said = !named ? label : voice ? `Voice: ${label}` : "Voice: chosen";
   return (
     <div className="space-y-1">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p className="min-w-0 break-words text-body text-ink">
-          {label}
+          {said}
           {voice ? <span className="text-ink-muted"> · {voice.rung === "studio" ? "Studio" : "Clear"}</span> : null}
         </p>
         <span className="flex items-center gap-3">
@@ -265,7 +282,7 @@ function JobsLine({ jobs }: { jobs: readonly FirstRunJob[] }) {
   const cards = sortJobs(jobs)
     .map((job) => jobCard(job))
     .filter((card) => card !== null);
-  if (cards.length === 0) return <p className="text-meta text-ink-faint">Picked on the first step.</p>;
+  if (cards.length === 0) return <p className="text-meta text-ink-faint">Not picked yet.</p>;
   return (
     <ul className="space-y-1">
       {cards.map((card) => (

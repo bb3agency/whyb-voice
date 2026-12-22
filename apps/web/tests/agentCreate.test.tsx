@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { BlankAgentFlow } from "@/app/c/[slug]/agents/new/BuildAgent";
+import { BuildAgent } from "@/app/c/[slug]/agents/new/BuildAgent";
 import type { Agent } from "@/lib/api/agents";
 import type { Lanes } from "@/lib/api/publishing";
 
@@ -123,12 +123,18 @@ function created(over: Partial<Agent> = {}): Agent {
   };
 }
 
-// The blank flow: the page now opens on "pick a job" (agentStarter.test.tsx), and starting
-// from nothing is one link away from it, unchanged.
-const page = <BlankAgentFlow slug="acme" />;
+// The page opens on the short form (agentStarter.test.tsx); this flow is one link away from it.
+const page = <BuildAgent slug="acme" />;
 
 function routes(over: Record<string, unknown> = {}) {
-  return { "/v1/me": OWNER, "/v1/agents/lanes": LANES, ...over };
+  return {
+    "/v1/me": OWNER,
+    "/v1/agents/lanes": LANES,
+    "/v1/agents/agent-9": created(),
+    // Read by the voice step, which follows once the agent is made.
+    "/v1/agents/engine-catalogue": { available: true, studio_available: true, note: "", voices: [], models: [] },
+    ...over,
+  };
 }
 
 /** A control this session may actually press — see `agentDetail.test.tsx::pressable`. */
@@ -139,7 +145,7 @@ async function pressable(name: RegExp): Promise<HTMLElement> {
 }
 
 /*
- * CHANGED with D-657: building an agent is a StepFlow — "What should it do?", then "What is
+ * CHANGED with D-657: building an agent is a StepFlow — "Which way does it call?", then "What is
  * it called, and what does it speak?", then "Check and build". The assertions are the same
  * contract as the one-page form's (what is posted, what is promised, what is refused); the
  * helpers below walk the steps a person walks.
@@ -147,7 +153,10 @@ async function pressable(name: RegExp): Promise<HTMLElement> {
 
 /** The flow has painted its first step. */
 async function opened(): Promise<void> {
-  await screen.findByText("What should it do?");
+  // A test that has opened them already is on the first of them.
+  if (screen.queryByRole("heading", { name: "Which way does it call?" })) return;
+  fireEvent.click(await screen.findByRole("button", { name: "Set which way it calls and its longest call" }));
+  await screen.findByRole("heading", { name: "Which way does it call?" });
 }
 
 /** Press Next (each step is a form, so this is its submit). */
@@ -275,8 +284,11 @@ describe("what the form promises about the agent it is about to build", () => {
 
     await buildNamed("Front desk");
 
-    await screen.findByText("Front desk is created");
-    expect(container.textContent).toContain("Switched off. Next: give it a job.");
+    // Its voice comes next whichever form made it, and can be skipped to the one finish.
+    expect(await screen.findByRole("heading", { name: "Pick a voice" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(await screen.findByRole("heading", { name: "Front desk is set up" })).toBeTruthy();
+    expect(container.textContent).toContain("It is made, and switched off.");
     // What it says is written on its job, an Inbound line or a campaign, not on the agent.
     expect(screen.getByRole("button", { name: /New Inbound line/ })).toBeTruthy();
     const campaign = screen.getByRole("link", { name: /New campaign/ });
@@ -293,6 +305,7 @@ describe("what the form promises about the agent it is about to build", () => {
       routes({ "POST /v1/agents": created(), "POST /v1/inbound-lines": { id: "line-1" } }),
     );
     await buildNamed("Front desk");
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
     const make = await screen.findByRole("button", { name: /New Inbound line/ });
     fireEvent.click(make);
     fireEvent.click(make);
@@ -346,6 +359,7 @@ describe("the call cap is the server's, or it is not offered", () => {
       }),
     );
 
+    await opened();
     await screen.findByRole("alert");
     expect(container.querySelector('[role="spinbutton"]')).toBeNull();
   });
@@ -393,7 +407,48 @@ describe("failure paths a person can act on", () => {
       await screen.findByText("Give this agent a name of at least two characters."),
     ).toBeTruthy();
     expect(screen.getByText("What is it called, and what does it speak?")).toBeTruthy();
+    // Said at the name, which is marked and has focus.
+    const name = screen.getByRole("textbox", { name: /^Name/ });
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(name);
     expect(calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it("brings the name to the last step, marked, when the name is what was refused", async () => {
+    const table = routes({
+      "POST /v1/agents": problem(409, { type: "https://whybvoice.com/problems/agent_name_taken", detail: "You already have an agent called Front desk." }),
+    });
+    const { calls } = await renderClientPage(page, table);
+    await buildNamed("Front desk");
+    expect(await screen.findByText("You already have an agent called Front desk.")).toBeTruthy();
+    const name = screen.getByRole("textbox", { name: /^Name/ });
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(name));
+    (table as Record<string, unknown>)["POST /v1/agents"] = created({ name: "Asha" });
+    fireEvent.change(name, { target: { value: "Asha" } });
+    expect(name.getAttribute("aria-invalid")).toBeNull();
+    fireEvent.click(await pressable(/Build this agent/));
+    expect(await screen.findByRole("heading", { name: "Pick a voice" })).toBeTruthy();
+    const sent = calls.filter((call) => call.method === "POST").map((call) => JSON.parse(call.body ?? "{}").name);
+    expect(sent).toEqual(["Front desk", "Asha"]);
+  });
+
+  it("keeps the name typed on the way to this flow and on the way back", async () => {
+    await renderClientPage(page, routes());
+    await fillName("Asha");
+    await toDetails();
+    expect((screen.getByRole("textbox", { name: /^Name/ }) as HTMLInputElement).value).toBe("Asha");
+    await fillName("Asha Rao");
+    fireEvent.click(screen.getByRole("button", { name: "Back to the short form" }));
+    expect(((await screen.findByRole("textbox", { name: /^Name/ })) as HTMLInputElement).value).toBe("Asha Rao");
+  });
+
+  it("reads the longest call back before it is built", async () => {
+    await renderClientPage(page, routes());
+    await toDetails();
+    await next();
+    await screen.findByText("Check and build");
+    expect(screen.getByText("Longest call").parentElement?.textContent).toContain("10 minutes (standard)");
   });
 
   it("lets an operator in view-as build one, because D-587 made `org:manage` writable", async () => {

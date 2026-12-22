@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, Clock, MapPin, Plus, RotateCw, SkipForward, Sparkles, X } from "lucide-react";
+import { ArrowRight, Clock, MapPin, Plus, RotateCw, X } from "lucide-react";
 
 import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import {
@@ -120,6 +120,7 @@ export function QuestionsStep({
         onBack={onBack}
         primary="Continue"
         status={status}
+        pendingLabel="Saving…"
         onSubmit={() => go(kept)}
         aside={
           <ActionButton
@@ -144,19 +145,15 @@ export function QuestionsStep({
     return (
       <StepScreen
         title={writing ? "A few details next" : "Your description covers it"}
-        hint={
-          writing
-            ? FIRST.readingBrief
-            : "Nothing else is needed. Next, name your agent."
-        }
+        hint={writing ? undefined : "Nothing else is needed. Next, name your agent."}
         onBack={onBack}
         primary={writing ? undefined : "Continue"}
         status={status}
+        pendingLabel="Saving…"
         onSubmit={() => go(kept)}
         aside={
           writing ? (
             <ActionButton variant="text" status={status} pendingLabel="Starting…" onClick={() => go(kept)}>
-              <SkipForward aria-hidden className="h-4 w-4" />
               Skip the questions
             </ActionButton>
           ) : null
@@ -194,14 +191,11 @@ export function QuestionsStep({
       primary={
         <>
           {last ? "Continue" : "Next"}
-          {last ? (
-            <Sparkles aria-hidden className="h-4 w-4" />
-          ) : (
-            <ArrowRight aria-hidden className="h-4 w-4" />
-          )}
+          <ArrowRight aria-hidden className="h-4 w-4" />
         </>
       }
       status={faceFor("next")}
+      pendingLabel="Saving…"
       onSubmit={() => {
         setPressed("next");
         next(true);
@@ -211,19 +205,20 @@ export function QuestionsStep({
           <ActionButton
             variant="text"
             status={faceFor("skip")}
+            pendingLabel="Skipping…"
             disabled={pending && pressed !== "skip"}
             onClick={() => {
               setPressed("skip");
               next(false);
             }}
           >
-            <SkipForward aria-hidden className="h-4 w-4" />
             Skip this question
           </ActionButton>
           {last ? null : (
             <ActionButton
               variant="text"
               status={faceFor("rest")}
+              pendingLabel="Skipping…"
               disabled={pending && pressed !== "rest"}
               onClick={() => {
                 setPressed("rest");
@@ -260,7 +255,7 @@ function Errors({ errors }: { errors: readonly (Error | null)[] }) {
 function QuestionProgress({ at, total }: { at: number; total: number }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="text-meta font-medium tabular-nums text-brand-strong">
+      <span className="text-meta font-semibold tabular-nums text-brand-strong">
         Question {at + 1} of {total}
       </span>
       <span aria-hidden className="flex gap-1">
@@ -601,7 +596,7 @@ function HoursAnswerField({ answer, onChange }: { answer: DraftAnswer; onChange:
             return (
               <label
                 key={day.id}
-                className={`press grid min-h-11 cursor-pointer select-none place-items-center rounded-md border text-meta font-medium transition-colors duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${
+                className={`press grid min-h-11 cursor-pointer select-none place-items-center rounded-md border text-meta font-emphasis transition-colors duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${
                   open
                     ? "border-brand-strong bg-brand-soft text-brand-strong shadow-[inset_0_0_0_1px_var(--brand-strong)]"
                     : "border-line bg-surface text-ink-faint line-through decoration-ink-faint/60 hover:border-ink/30"

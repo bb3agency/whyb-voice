@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, Clock3 } from "lucide-react";
 
+import { TICK_BOX } from "@/components/businessProfile/fields";
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { Section } from "@/components/console/section";
@@ -360,18 +361,19 @@ function Marker({ status, next }: { status: StepStatus; next: boolean }) {
 /** The details as saved, once they can no longer be changed (with us, or verified). */
 function SavedDetails({ record }: { record: KycRecord }) {
   const rows = [
-    { label: "Legal name", value: record.legal_business_name, wide: true },
+    { label: "Legal name", value: record.legal_business_name },
     { label: "Registered as", value: entityTypeLabel(record.entity_type) },
     { label: "GSTIN", value: record.gst_registered ? record.gstin : record.gst_registered === false ? "Not registered for GST" : null },
     { label: "Owner or signatory", value: record.signatory_name },
   ].filter((row) => row.value);
   if (rows.length === 0) return <p className="text-body text-ink">Checked by our team.</p>;
   return (
-    <dl className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-4 gap-y-3">
+    // The legal name, always there and first, has the whole row: it is the long one.
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-4 gap-y-3 *:first:col-span-full">
       {rows.map((row) => (
-        <div key={row.label} className={row.wide ? "col-span-full" : undefined}>
-          <Fact label={row.label}>{row.value}</Fact>
-        </div>
+        <Fact key={row.label} label={row.label}>
+          {row.value}
+        </Fact>
       ))}
     </dl>
   );
@@ -782,20 +784,21 @@ function ManualPath({
 
   return (
     <div className="space-y-4">
-      {/* What we collect and why stays in view at the point of collection, in short lines;
-          the full wording is one tap away. */}
-      <div className="space-y-1 text-body text-ink">
-        <p>A clear photo or scan of the PAN card. No Aadhaar.</p>
-        <p>We check it with the Income Tax Department.</p>
-        {record.self_verification_available && <p>For Aadhaar, use DigiLocker instead.</p>}
+      {/* What to send stays in view; what it is checked against and how long it is kept is one
+          tap away, right where it is collected. */}
+      <div>
+        <p className="text-body text-ink">A clear photo or scan of the PAN card. No Aadhaar.</p>
+        <Disclosure variant="inline" headingLevel={4} title="How we use it">
+          <p className="pt-2 text-body text-ink-muted">
+            We check the PAN, the name and the date of birth with the Income Tax Department. We
+            keep only a masked form, like XXXXX1234X. The PAN card file is deleted as soon as our
+            review is done, and after 30 days if it is not reviewed.
+          </p>
+          {record.self_verification_available && (
+            <p className="pt-2 text-body text-ink-muted">For Aadhaar, use DigiLocker instead.</p>
+          )}
+        </Disclosure>
       </div>
-      <Disclosure variant="inline" headingLevel={4} title="How we use it">
-        <p className="pt-2 text-body text-ink-muted">
-          We check the PAN, the name and the date of birth with the Income Tax Department. We
-          keep only a masked form, like XXXXX1234X. The PAN card file is deleted as soon as our
-          review is done, and after 30 days if it is not reviewed.
-        </p>
-      </Disclosure>
       {owner && <FileSummary name={owner.filename} type={owner.content_type} size={owner.size_bytes} />}
       <KycFileDrop
         disabled={!access.upload.allowed || upload.isPending}
@@ -977,7 +980,7 @@ function PledgeBody({
           <label className="flex items-start gap-3 text-body text-ink touch:min-h-11">
             <input
               type="checkbox"
-              className="mt-0.5 h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5"
+              className={`${TICK_BOX} mt-0.5`}
               checked={read}
               disabled={!access.allowed}
               onChange={(event) => setRead(event.target.checked)}

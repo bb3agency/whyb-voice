@@ -34,6 +34,7 @@ export function FirstWordsPlayer({
   work,
   lang,
   version,
+  boxed = true,
 }: {
   session: Session;
   agentId: string;
@@ -42,6 +43,8 @@ export function FirstWordsPlayer({
   lang?: string;
   /** What the work says first now, so a rewritten script is read again. */
   version: string | null;
+  /** False on a panel of its own, where a second box would sit inside the first. */
+  boxed?: boolean;
 }) {
   const known = useFirstWords(session, agentId, work, version);
   const speak = useSpeakFirstWords(session, agentId, work);
@@ -136,7 +139,7 @@ export function FirstWordsPlayer({
   const words = parts;
 
   return (
-    <div className="min-w-0 rounded-card border border-line bg-surface-muted/60 px-3 py-3 sm:px-4">
+    <div className={`min-w-0 ${boxed ? "rounded-card border border-line bg-surface-muted/60 px-3 py-3 sm:px-4" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <ActionButton
           variant="secondary-sm"

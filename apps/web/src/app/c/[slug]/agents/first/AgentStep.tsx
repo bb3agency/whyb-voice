@@ -1,16 +1,19 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
 import { ClientEngineVoices } from "@/components/engineCatalogueList";
+import { Field } from "@/components/arc/field";
 import { FIELD, ProblemNotice } from "@/components/ui";
+import { agentNameProblem } from "@/lib/agentNameProblem";
 import { useAgentLanguages } from "@/lib/api/agentLanguages";
 import type { Agent } from "@/lib/api/agents";
 import { workspaceKey } from "@/lib/api/campaignWorkspace";
+import { useEngineCatalogue } from "@/lib/api/engineCatalogue";
 import { inboundLineKeys } from "@/lib/api/inboundLines";
 import { useSaveFirstAgent, useStartFirstWork, type FirstRun } from "@/lib/api/firstRun";
 import { useClientSession } from "@/lib/api/session";
@@ -27,8 +30,6 @@ import {
 import { ChipChoice, StepScreen } from "./shell";
 import { FIRST } from "../../_ui/copy";
 import { AGENT_NAME_MAX_CHARS } from "@/lib/textLimits";
-
-/** The server's bound (`first_run/schemas.AgentIn.name`). */
 
 /**
  * STEP 2, NAME AND VOICE (Phase 3b, founder 16 Nov 2026): the agent is staff, a name, a
@@ -72,15 +73,46 @@ export function AgentStep({
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   const start = useStartFirstWork(session);
   const startFeedback = useActionFeedback(start, { errorDisplay: "inline" });
-  // Continue pressed while the job posted on the agent's creation is still on its way.
-  const goWhenStarted = useRef(false);
+  // Continue pressed while the job posted on the agent's creation is still on its way: the voices
+  // can be heard meanwhile, so the button only waits once it is pressed.
+  const [quiet, setQuiet] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (!leaving) return;
+    if (start.isSuccess) onDone("hear");
+    else if (start.isError) setLeaving(false);
+  }, [leaving, start.isSuccess, start.isError, onDone]);
   const nameId = useId();
   const [name, setName] = useState(agent?.name ?? run.default_agent.name);
   const [primary, setPrimary] = useState(agent?.language_primary ?? run.language_primary ?? defaultLanguage);
   const [extra, setExtra] = useState<string[]>(
     agent?.reply_languages.slice(1) ?? (run.language_primary ? run.languages_extra : languages.extraFor(defaultLanguage)),
   );
+  const [nameless, setNameless] = useState(false);
   const trimmed = name.trim();
+  // A refusal about the name stands at the name, until it is changed.
+  const refusedName = save.variables?.name === trimmed ? agentNameProblem(save.error) : null;
+  const nameError = nameless && trimmed === "" ? "Give it a name." : refusedName;
+  const nameBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (refusedName !== null) nameBox.current?.focus();
+  }, [refusedName]);
+
+  const catalogue = useEngineCatalogue(session);
+  const voiceListed =
+    agent?.engine_voice_id != null &&
+    catalogue.data?.voices.some((voice) => voice.voice_id === agent.engine_voice_id) === true;
+  // The voices are drawn below the fields once the agent is made: the press leads to them.
+  const voiceHeading = useRef<HTMLHeadingElement>(null);
+  const made = agent !== null;
+  const wasMade = useRef(made);
+  useEffect(() => {
+    if (made && !wasMade.current) {
+      voiceHeading.current?.focus({ preventScroll: true });
+      voiceHeading.current?.scrollIntoView?.({ block: "start" });
+    }
+    wasMade.current = made;
+  }, [made]);
   const changed =
     agent === null ||
     trimmed !== agent.name ||
@@ -97,14 +129,14 @@ export function AgentStep({
       {
         onSuccess: () => {
           forgetCardPick(slug);
-          if (then) then();
-          else if (goWhenStarted.current) onDone("hear");
+          then?.();
         },
       },
     );
   const finish = () => {
+    setQuiet(false);
     if (start.isPending) {
-      goWhenStarted.current = true;
+      setLeaving(true);
       return;
     }
     const job = jobToPost(readCardPick(slug).job, run, work);
@@ -112,6 +144,11 @@ export function AgentStep({
     else post(job, () => onDone("hear"));
   };
   const submit = () => {
+    if (trimmed === "") {
+      setNameless(true);
+      nameBox.current?.focus();
+      return;
+    }
     if (!changed) {
       finish();
       return;
@@ -137,17 +174,22 @@ export function AgentStep({
           // A new agent stays on this step, so its voice can be heard and changed first;
           // its job goes to the server now, so the script is written meanwhile.
           const job = jobToPost(readCardPick(slug).job, run, work);
-          if (job !== null) post(job);
+          if (job !== null) {
+            setQuiet(true);
+            post(job);
+          }
         },
       },
     );
   };
-  const status = start.isPending || start.isError ? startFeedback.status : saveFeedback.status;
+  const starting = start.isPending && quiet ? "idle" : startFeedback.status;
+  const status = start.isPending || start.isError ? starting : saveFeedback.status;
 
   return (
     <StepScreen
-      // The voice picker is a form of its own, so with it on screen the step is not one.
-      asForm={agent === null}
+      // The voice picker is a form of its own, so the step is never one: changing from one to the
+      // other when the agent is made would draw the whole step again, from the top.
+      asForm={false}
       title="Name your agent and pick its voice"
       hint={FIRST.agentHint}
       onBack={onBack}
@@ -158,23 +200,33 @@ export function AgentStep({
         </>
       }
       status={status}
-      waitingFor={trimmed === "" ? "Give it a name." : null}
+      pendingLabel={agent === null ? "Getting its voices…" : "Saving…"}
       onSubmit={submit}
     >
-      <div>
-        <label htmlFor={nameId} className="text-heading text-ink">
-          Its name
-        </label>
-        <p className="text-meta text-ink-muted">{FIRST.nameHint}</p>
-        <input
-          id={nameId}
-          value={name}
-          maxLength={AGENT_NAME_MAX_CHARS}
-          autoComplete="off"
-          onChange={(event) => setName(event.target.value)}
-          className={`${FIELD} mt-2 w-full text-[16px] sm:max-w-xs`}
-        />
-      </div>
+      <Field
+        id={nameId}
+        label={<span className="text-heading text-ink">Its name</span>}
+        hint={<span className="text-ink-muted">{FIRST.nameHint}</span>}
+        error={nameError}
+      >
+        {(control) => (
+          <input
+            {...control}
+            ref={nameBox}
+            value={name}
+            maxLength={AGENT_NAME_MAX_CHARS}
+            autoComplete="off"
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => {
+              // Not while an Indian-language keyboard is still composing the letter.
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (status !== "pending") submit();
+            }}
+            className={`${FIELD} mt-2 w-full text-[16px] sm:max-w-xs`}
+          />
+        )}
+      </Field>
 
       <fieldset>
         <legend className="text-heading text-ink">Which language does it speak first?</legend>
@@ -193,7 +245,7 @@ export function AgentStep({
 
       <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <legend className="sr-only">It also speaks</legend>
-        <span aria-hidden className="text-body font-medium text-ink">
+        <span aria-hidden className="text-body font-semibold text-ink">
           It also speaks
         </span>
         <div className="flex flex-wrap gap-2">
@@ -221,15 +273,22 @@ export function AgentStep({
 
       {agent ? (
         <section aria-labelledby="first-agent-voice">
-          <h3 id="first-agent-voice" className="text-heading text-ink">
+          <h3
+            ref={voiceHeading}
+            id="first-agent-voice"
+            tabIndex={-1}
+            className="scroll-mt-4 text-heading text-ink focus:outline-none"
+          >
             Its voice
           </h3>
-          <p className="mb-2 text-meta text-ink-muted">Play a few. The one ticked is its voice now.</p>
+          <p className="mb-2 text-meta text-ink-muted">
+            {voiceListed ? "Play a few. The one ticked is its voice now." : "Play a few, then pick one."}
+          </p>
           <ClientEngineVoices session={session} agentId={agent.id} />
         </section>
       ) : null}
 
-      {save.error ? <ProblemNotice error={save.error} /> : null}
+      {save.error && refusedName === null ? <ProblemNotice error={save.error} /> : null}
       {start.error ? <ProblemNotice error={start.error} /> : null}
     </StepScreen>
   );
@@ -247,7 +306,7 @@ function LanguageTile({ tag, checked, onChange }: { tag: string; checked: boolea
       <span
         aria-hidden
         lang={tag}
-        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[15px] font-semibold transition-colors duration-(--duration-fast) ${
+        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-body font-semibold transition-colors duration-(--duration-fast) ${
           checked ? "bg-brand-strong text-white" : "bg-brand-soft text-brand-strong"
         }`}
       >

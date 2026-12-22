@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Field } from "@/components/arc/field";
 import { TEXT_ACTION } from "@/components/console/section";
 import { Panel } from "@/components/console/panel";
-import { FIELD, FIELD_LABEL, ProblemNotice, RestrictionNote } from "@/components/ui";
+import { ANY_LENGTH_LABEL, ProblemNotice, RestrictionNote } from "@/components/ui";
+import { agentNameProblem } from "@/lib/agentNameProblem";
 import { LANGUAGE_NAMES } from "@/lib/agentState";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
 import { useCreateAgent, type AgentLanguage } from "@/lib/api/agents";
@@ -18,8 +18,8 @@ import { asText } from "@/lib/copilot/types";
 import { hasKey } from "@/lib/lookup";
 
 import { ComplianceFloor } from "./BuildAgentForm";
+import { LanguageField, NAME_FIELD_ID, NAME_HELP, NameField, nameProblem, type TypedAgent } from "./details";
 import { NEW_AGENT } from "../../_ui/copy";
-import { AGENT_NAME_MAX_CHARS } from "@/lib/textLimits";
 
 /**
  * STEP 1 OF A NEW AGENT: ITS NAME AND LANGUAGE (founder, 16 Nov 2026: name, voice, done).
@@ -40,10 +40,14 @@ const DEFAULT_NAME = "Front desk";
 
 export function NameStep({
   slug,
+  typed,
+  onTyped,
   onMore,
   onCreated,
 }: {
   slug: string;
+  typed: TypedAgent;
+  onTyped: (next: TypedAgent) => void;
   onMore: () => void;
   onCreated: (agent: CreatedAgent) => void;
 }) {
@@ -52,17 +56,24 @@ export function NameStep({
   // are in, so the picker never settles on a language the account was not offered).
   const languageChoices = useAgentLanguageChoices(session);
   const startLanguage = useBusinessLanguage();
-  const [picked, setLanguage] = useState<AgentLanguage | null>(null);
-  const language = picked ?? startLanguage;
-  const [typedName, setName] = useState<string | null>(null);
-  const name = typedName ?? DEFAULT_NAME;
+  const language = typed.language ?? startLanguage;
+  const setLanguage = (next: AgentLanguage) => onTyped({ ...typed, language: next });
+  const name = typed.name ?? DEFAULT_NAME;
+  const setName = (next: string) => onTyped({ ...typed, name: next });
   const trimmed = name.trim();
-  const nameProblem = trimmed.length < 2 ? "Give this agent a name of at least two characters." : null;
   const [tried, setTried] = useState(false);
   const create = useCreateAgent(session);
   const createFeedback = useActionFeedback(create, { errorDisplay: "inline" });
+  // A refusal about the name stands at the name, until it is changed.
+  const refusedName = create.variables?.name === trimmed ? agentNameProblem(create.error) : null;
+  const shownNameProblem = (tried ? nameProblem(name) : null) ?? refusedName;
+  useEffect(() => {
+    if (refusedName !== null) document.getElementById(NAME_FIELD_ID)?.focus();
+  }, [refusedName]);
   /* `org:manage` is what POST /v1/agents requires (the owner's permission). */
   const write = useWriteAccess(session, "org:manage", "create an agent");
+  // Known to be refused: nothing here is theirs to fill in. While it is not known, only the button waits.
+  const locked = !write.allowed && !write.unknown;
 
   useCopilotSurface({
     route: `/c/${slug}/agents/new`,
@@ -74,7 +85,7 @@ export function NameStep({
         label: "Name",
         type: "text",
         value: name,
-        help: "2-80 characters. Only the client sees it; callers never hear it.",
+        help: NAME_HELP,
       },
       {
         id: "new-agent-language",
@@ -92,19 +103,26 @@ export function NameStep({
       },
     ],
     apply: (items) => {
+      // One write for all of them: each is a part of the same value.
+      const next = { ...typed };
       for (const item of items) {
         const text = asText(item.value);
-        if (item.field_id === "new-agent-name") setName(text);
-        else if (item.field_id === "new-agent-language" && hasKey(LANGUAGE_NAMES, text)) setLanguage(text);
+        if (item.field_id === "new-agent-name") next.name = text;
+        else if (item.field_id === "new-agent-language" && hasKey(LANGUAGE_NAMES, text)) next.language = text;
       }
+      onTyped(next);
     },
-    unsaved: typedName !== null || language !== startLanguage,
+    unsaved: typed.name !== null || language !== startLanguage,
   });
 
   const submit = () => {
     setTried(true);
     // A created agent moves the flow on to its voice: a second press would make a second one.
-    if (!write.allowed || nameProblem || language === null || create.isPending || create.isSuccess) return;
+    if (nameProblem(name)) {
+      document.getElementById(NAME_FIELD_ID)?.focus();
+      return;
+    }
+    if (!write.allowed || language === null || create.isPending || create.isSuccess) return;
     create.mutate(
       { name: trimmed, direction: "both", language_primary: language },
       { onSuccess: (agent) => onCreated({ id: agent.id, name: agent.name }) },
@@ -118,74 +136,39 @@ export function NameStep({
         <p className="mt-1 text-body text-ink-muted">{NEW_AGENT.nameStepHint}</p>
       </div>
       <RestrictionNote reason={write.reason} />
-      {/* What it says about itself is read before the agent is made: beside the fields where
-          there is room, between them and the button where there is not. */}
-      <div className="@container">
-        <form
-          noValidate
-          className="grid gap-x-10 gap-y-5 @2xl:grid-cols-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit();
-          }}
-        >
-          <div className="space-y-5">
-            <Field
-              id="new-agent-name"
-              className="max-w-sm"
-              label="Name"
-              hint={NEW_AGENT.nameHint}
-              error={tried ? nameProblem : null}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  value={name}
-                  maxLength={AGENT_NAME_MAX_CHARS}
-                  onChange={(event) => setName(event.target.value)}
-                  className={FIELD}
-                />
-              )}
-            </Field>
-            <label className="block max-w-sm">
-              <span className={FIELD_LABEL}>Language</span>
-              <select
-                id="new-agent-language"
-                value={language ?? ""}
-                onChange={(event) => {
-                  if (hasKey(LANGUAGE_NAMES, event.target.value)) setLanguage(event.target.value);
-                }}
-                className={FIELD}
-              >
-                {languageChoices.map((choice) => (
-                  <option key={choice.value} value={choice.value}>
-                    {choice.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <ComplianceFloor className="border-t border-line pt-4 @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1 @2xl:border-t-0 @2xl:border-l @2xl:pt-0 @2xl:pl-10" />
-          <div className="space-y-2">
-            {create.error ? <ProblemNotice error={create.error} /> : null}
-            <ActionButton
-              type="submit"
-              status={createFeedback.status}
-              disabled={!write.allowed || language === null || create.isSuccess}
-              pendingLabel="Creating…"
-              successLabel="Created"
-            >
-              Create agent
-            </ActionButton>
-            <p className="text-meta text-ink-muted">{NEW_AGENT.createdOff}</p>
-          </div>
-        </form>
-      </div>
-      <div className="border-t border-line pt-3">
-        <button type="button" className={TEXT_ACTION} onClick={onMore}>
-          {NEW_AGENT.moreChoices}
-        </button>
-      </div>
+      <form
+        noValidate
+        className="space-y-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <NameField value={name} onChange={setName} error={shownNameProblem} disabled={locked} />
+        <LanguageField value={language} onChange={setLanguage} disabled={locked} />
+        {create.error && refusedName === null ? <ProblemNotice error={create.error} /> : null}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ActionButton
+            type="submit"
+            status={createFeedback.status}
+            disabled={!write.allowed || language === null || create.isSuccess}
+            pendingLabel="Creating…"
+            successLabel="Created"
+          >
+            Create agent
+          </ActionButton>
+          <p className="text-meta text-ink-muted">{NEW_AGENT.createdOff}</p>
+        </div>
+      </form>
+      <ComplianceFloor />
+      {/* No way on for someone who cannot create one. */}
+      {locked ? null : (
+        <div className="border-t border-line pt-3">
+          <button type="button" className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`} onClick={onMore}>
+            {NEW_AGENT.moreChoices}
+          </button>
+        </div>
+      )}
     </Panel>
   );
 }

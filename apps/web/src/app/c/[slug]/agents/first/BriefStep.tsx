@@ -5,7 +5,6 @@ import { ArrowRight, Check, Lightbulb, Plus } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
-import { CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
 import { PipMark } from "@/components/illustration/pip";
 import { FIELD, FIELD_INLINE, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { VoiceButton } from "@/components/voiceButton";
@@ -31,13 +30,14 @@ import {
   languageShortLabel,
   readCardPick,
   type FirstWorkJob,
-  type JobCard,
 } from "@/lib/firstAgent";
 import { lookup } from "@/lib/lookup";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useBriefExamples, useVerticalExamples, type BriefExample } from "@/lib/useVerticalExamples";
 
-import { AddFileButton, BriefDocumentList, BriefFileDrop, FilesWhy, useBriefDocuments } from "./BriefDocuments";
+import { AddFileButton, BriefDocumentList, BriefFileDrop, FILES_FULL, useBriefDocuments } from "./BriefDocuments";
+import { JobChoice } from "./JobChoice";
 import { StepScreen } from "./shell";
 import { FIRST } from "../../_ui/copy";
 import { Why } from "@/components/why";
@@ -172,6 +172,7 @@ export function BriefStep({
           </>
         }
         status={saveFeedback.status}
+        pendingLabel="Saving…"
         waitingFor={waitingFor}
         onSubmit={submit}
         aside={
@@ -259,6 +260,19 @@ function LanguagePick({
   );
 }
 
+const PHONE_BUTTONS = "max-sm:[&>button]:px-1 max-sm:[&>button>svg]:hidden";
+/** A line among the buttons: on a phone it takes the row under them. */
+const PHONE_LINE = "max-sm:order-1 max-sm:col-span-full";
+/** The microphone's button with its own lines, laid out as if they stood in the row themselves. */
+const PHONE_VOICE = `contents ${PHONE_BUTTONS} max-sm:[&>:not(button)]:order-1 max-sm:[&>:not(button)]:col-span-full`;
+
+/** The phone's columns for one, two or three buttons (literal, so Tailwind sees them). */
+const PHONE_ROW: Readonly<Record<number, string>> = {
+  1: "max-sm:grid-cols-1",
+  2: "max-sm:grid-cols-2",
+  3: "max-sm:grid-cols-3",
+};
+
 /** The card's one row of tools: speak it, add a file, and the account's own examples. */
 function BriefTools({
   run,
@@ -281,18 +295,27 @@ function BriefTools({
 }) {
   const examples = useBriefExamples();
   const [open, setOpen] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const panelId = useId();
+  const canSpeak = run.recordings_left > 0;
+  const buttons = [canSpeak, !files.full, examples.length > 0].filter(Boolean).length;
+  const spent = [canSpeak ? null : FIRST.briefDone, files.full ? FILES_FULL : null].filter((line) => line !== null);
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
+      {/* On a phone the buttons share one row equally, words only, and what they say while they
+          work takes the line under them. */}
+      <div
+        className={`flex flex-wrap items-center gap-2 max-sm:grid ${PHONE_BUTTONS} ${PHONE_ROW[buttons] ?? ""}`}
+      >
         <SpokenBrief
           language={language}
           piecesLeft={run.recordings_left}
           onHeard={onHeard}
           onTypeInstead={onTypeInstead}
           onBusy={onHearing}
+          onSpeaking={() => setSpeaking(true)}
         />
-        <AddFileButton files={files} />
+        {files.full ? null : <AddFileButton files={files} />}
         {examples.length > 0 ? (
           <button
             type="button"
@@ -306,10 +329,22 @@ function BriefTools({
           </button>
         ) : null}
       </div>
-      <p className="text-meta text-ink-faint">
-        {run.recordings_left > 0 ? FIRST.sayIt(languageLabel(language), run.recordings_left) : FIRST.briefDone}{" "}
-        {FIRST.audioNotKept} <FilesWhy run={run} />
-      </p>
+      {/* About speaking, so it comes when speaking is chosen. */}
+      {speaking && canSpeak ? (
+        <p className="text-meta text-ink-muted">
+          {FIRST.sayIt(languageLabel(language), run.recordings_left)} {FIRST.audioNotKept}
+        </p>
+      ) : null}
+      {spent.length > 0 ? (
+        <p className="text-meta text-ink-muted">
+          {spent.map((line, index) => (
+            <span key={line}>
+              {index > 0 ? " " : null}
+              {line}
+            </span>
+          ))}
+        </p>
+      ) : null}
       <BriefFileDrop files={files} />
       {open && examples.length > 0 ? (
         <ExampleList id={panelId} examples={examples} text={text} onPick={onExample} />
@@ -364,7 +399,7 @@ function ExampleList({
   );
 }
 
-/** What it does first: two rows, each with its job as three small pictures. */
+/** What it does first: the two jobs side by side. */
 function JobPick({
   job,
   suggested,
@@ -380,50 +415,13 @@ function JobPick({
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {FIRST_WORKS.map((entry) => {
           const card = jobCard(entry);
-          return card ? <JobRow key={entry} card={card} checked={job === entry} onChange={() => onPick(entry)} /> : null;
+          return card ? (
+            <JobChoice key={entry} name="first-job" card={card} checked={job === entry} onChange={() => onPick(entry)} />
+          ) : null;
         })}
       </div>
       {suggested ? <p className="mt-2 text-meta text-ink-muted">{FIRST.workSuggested}</p> : null}
     </fieldset>
-  );
-}
-
-function JobRow({ card, checked, onChange }: { card: JobCard; checked: boolean; onChange: () => void }) {
-  const Icon = card.icon;
-  return (
-    <label
-      className={`press flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 rounded-card border px-3 py-2.5 transition-[border-color,box-shadow] duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-app ${
-        checked ? CHOICE_ON : CHOICE_OFF
-      }`}
-    >
-      <input type="radio" name="first-job" value={card.job} checked={checked} onChange={onChange} className="sr-only" />
-      <span
-        aria-hidden
-        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors duration-(--duration-fast) ${
-          checked ? "bg-brand-strong text-white" : "bg-brand-soft text-brand-strong"
-        }`}
-      >
-        <Icon className="h-4 w-4" strokeWidth={1.75} />
-      </span>
-      <span className="min-w-0 text-body font-semibold text-ink">{card.title}</span>
-      {/* The pictures say the job's line again, so they are hidden from the radio's name. */}
-      <span aria-hidden className="flex basis-full flex-wrap items-center gap-1">
-        {/* No arrows between them: in half a card the three wrap, and an arrow left at the
-            start of a line reads as a fourth step. */}
-        {card.flow.map((link) => {
-          const LinkIcon = link.icon;
-          return (
-            <span
-              key={link.label}
-              className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-1.5 py-px text-[11px] leading-5 text-ink-muted"
-            >
-              <LinkIcon className="h-3 w-3 shrink-0 text-brand-strong" />
-              {link.label}
-            </span>
-          );
-        })}
-      </span>
-    </label>
   );
 }
 
@@ -437,6 +435,7 @@ function SpokenBrief({
   onHeard,
   onTypeInstead,
   onBusy,
+  onSpeaking,
 }: {
   language: string;
   piecesLeft: number;
@@ -444,6 +443,8 @@ function SpokenBrief({
   onTypeInstead: () => void;
   /** Whether a piece is still being turned into words, for the step's Continue. */
   onBusy: (busy: boolean) => void;
+  /** Speaking was chosen, so what is kept of it is said. */
+  onSpeaking: () => void;
 }) {
   const session = useClientSession();
   const record = useRecordBrief(session);
@@ -462,35 +463,47 @@ function SpokenBrief({
   }, [heard.data, onHeard]);
 
   const busy = record.isPending || isRecordingBusy(status);
+  // The Stop button leaves with the recording, so focus goes to the line that says what happens to it.
+  const { ref: heardLine, arrive } = useArrivalFocus<HTMLSpanElement>();
   useEffect(() => onBusy(busy), [busy, onBusy]);
   return (
     <>
       {piecesLeft > 0 ? (
-        <VoiceButton
-          label={current === null ? "Say it" : "Say more"}
-          why="Tell your agent about your business. Your browser will ask to use the microphone; choose Allow."
-          disabled={busy}
-          onRecorded={(audio) => record.mutate({ audio, language }, { onSuccess: (started) => setCurrent(started.id) })}
-          onTypeInstead={onTypeInstead}
-        />
+        <span className={PHONE_VOICE} onClickCapture={onSpeaking}>
+          <VoiceButton
+            label={current === null ? "Say it" : "Say more"}
+            why="Tell your agent about your business. Your browser will ask to use the microphone; choose Allow."
+            disabled={busy}
+            onRecorded={(audio) => {
+              arrive();
+              record.mutate({ audio, language }, { onSuccess: (started) => setCurrent(started.id) });
+            }}
+            onTypeInstead={onTypeInstead}
+          />
+        </span>
       ) : null}
-      {busy ? (
-        <span role="status" className="text-meta text-ink-muted">
+      <span
+        ref={heardLine}
+        role="status"
+        tabIndex={-1}
+        className={`inline-flex items-center gap-1 text-meta text-ink-muted empty:hidden focus:outline-none ${PHONE_LINE}`}
+      >
+        {busy ? (
           <span className="text-shimmer">Turning your words into text…</span>
-        </span>
-      ) : status === "heard" ? (
-        <span role="status" className="inline-flex items-center gap-1 text-meta text-ink-muted">
-          <Check aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
-          Added to the box
-        </span>
-      ) : null}
+        ) : status === "heard" ? (
+          <>
+            <Check aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
+            Added to the box
+          </>
+        ) : null}
+      </span>
       {status === "failed" ? (
-        <p role="alert" className="basis-full text-meta text-ink">
+        <p role="alert" className={`basis-full text-meta text-ink ${PHONE_LINE}`}>
           {lookup(HEARD_FAILURES, heard.data?.error_code ?? "") ?? "Couldn't hear that. Type it instead."}
         </p>
       ) : null}
       {record.error ? (
-        <div className="basis-full">
+        <div className={`basis-full ${PHONE_LINE}`}>
           <ProblemNotice error={record.error} />
         </div>
       ) : null}
