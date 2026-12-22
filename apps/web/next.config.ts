@@ -7,7 +7,7 @@ import type { NextConfig } from "next";
 import packageJson from "./package.json";
 
 /**
- * THIS BUILD'S IDENTITY (global rule 8): the version in package.json, the commit it was built
+ * THIS BUILD'S IDENTITY (global rule 8): its version (`appVersion`), the commit it was built
  * from and when. Inlined into the bundle as `NEXT_PUBLIC_APP_*` and served live by
  * `/version.json`, so a page can tell that the server now runs a newer build than the one it
  * loaded. The commit is read from git at build time (the deploy builds inside the checkout);
@@ -21,7 +21,22 @@ function buildCommit(): string {
     return "unknown";
   }
 }
-const APP_VERSION: string = packageJson.version;
+/**
+ * package.json's major and minor, then how many commits the build holds: a number typed by hand
+ * stayed at 0.13.0 for two weeks of releases. Counted from git and not from the deploy run, so a
+ * deploy by hand counts too and a rollback shows the number it had. A shallow clone cannot count
+ * (CI's compile check), and shows package.json's version as it stands.
+ */
+function appVersion(): string {
+  const git = (args: string) => execSync(`git ${args}`, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  try {
+    if (git("rev-parse --is-shallow-repository") !== "false") return packageJson.version;
+    const [major, minor] = packageJson.version.split(".");
+    return `${major}.${minor}.${Number.parseInt(git("rev-list --count HEAD"), 10)}`;
+  } catch {
+    return packageJson.version;
+  }
+}
 
 /**
  * The build-time refusal for the browser tier's configuration.
@@ -151,7 +166,7 @@ const nextConfig: NextConfig = {
     ? { typescript: { ignoreBuildErrors: true }, eslint: { ignoreDuringBuilds: true } }
     : {}),
   env: {
-    NEXT_PUBLIC_APP_VERSION: APP_VERSION,
+    NEXT_PUBLIC_APP_VERSION: appVersion(),
     NEXT_PUBLIC_APP_COMMIT: buildCommit(),
     NEXT_PUBLIC_APP_BUILT_AT: new Date().toISOString(),
   },

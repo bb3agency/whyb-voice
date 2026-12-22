@@ -94,7 +94,11 @@ async def test_answering_a_question_through_pip_saves_the_fact_and_closes_the_ga
         tenant_id,
         user_id,
         "knowledge_question_settle",
-        {"question_key": "delivery", "answer": "  We deliver across Hyderabad. "},
+        {
+            "question_key": "delivery",
+            "answer": "  We deliver across Hyderabad. ",
+            "answers_question": True,
+        },
     )
     assert proposal.proposed == "We deliver across Hyderabad."
     await _confirm(tenant_id, user_id, proposal.token)
@@ -107,6 +111,23 @@ async def test_answering_a_question_through_pip_saves_the_fact_and_closes_the_ga
         ).scalar()
     assert status == "taught"
     assert ("teach_question.answer", "teach_question", "delivery") in await _audit(tenant_id)
+
+
+async def test_a_fact_about_something_else_never_settles_a_question() -> None:
+    """Who made a product was saved as the answer to "Which places do you serve?"."""
+    tenant_id, _agent_id, _ = await _tenant()
+    user_id = await _member(tenant_id)
+    for said in ({"answers_question": False}, {}):
+        with pytest.raises(WriteRefusedError) as refused:
+            await _propose(
+                tenant_id,
+                user_id,
+                "knowledge_question_settle",
+                {"question_key": "location", "answer": "The app was made in Guntur.", **said},
+            )
+        assert "propose_knowledge" in refused.value.reason
+        assert "was not saved there" in refused.value.plain
+    assert await _facts(tenant_id) == []
 
 
 async def test_a_null_answer_dismisses_and_an_unknown_key_is_refused() -> None:

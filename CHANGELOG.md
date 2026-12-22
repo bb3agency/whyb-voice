@@ -1,9 +1,10 @@
 # Changelog
 
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
-page (`apps/web/package.json` holds the version). Dates are IST.
+page. The first two numbers are `apps/web/package.json`'s; the last counts the changes in the build
+and rises by itself with every release (`apps/web/next.config.ts`). Dates are IST.
 
-## 0.13.0 — not released
+## 0.13
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 

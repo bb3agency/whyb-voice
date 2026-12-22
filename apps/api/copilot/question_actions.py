@@ -100,6 +100,9 @@ class _SettleArgs(BaseModel):
 
     question_key: Annotated[str, Field(max_length=MAX_QUESTION_KEY_CHARS)]
     answer: Annotated[str, Field(max_length=MAX_FACT_CHARS + 1)] | None
+    #: The model's own check, asked beside the words. Answering takes the question off the
+    #: list for good, so a fact about something else would hide what callers still need.
+    answers_question: bool | None
 
 
 async def _plan_settle(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
@@ -121,7 +124,13 @@ async def _plan_settle(session: AsyncSession, actor: ToolActor, args: Mapping[st
             proposed="Dismissed",
             cost=None,
             reversal="If a caller asks it again, it comes back on the list.",
-            args={"question_key": question.key, "answer": None},
+            args={"question_key": question.key, "answer": None, "answers_question": None},
+        )
+    if parsed.answers_question is not True:
+        raise WriteRefusedError(
+            f"those words do not answer “{question.question}”; add them as a fact of their own "
+            "with `propose_knowledge`",
+            plain=f"That does not answer “{question.question}”, so it was not saved there.",
         )
     answer = _owner_words(parsed.answer, limit=MAX_FACT_CHARS, what="answer")
     if holding_answer(answer):
@@ -134,14 +143,14 @@ async def _plan_settle(session: AsyncSession, actor: ToolActor, args: Mapping[st
         object_id=question.key,
         title="Answer this question",
         summary=(
-            f"“{question.question}” is answered, and every agent uses the answer from its "
+            f"Callers who ask “{question.question}” are told this, by every agent, from its "
             "next call."
         ),
         current=None,
         proposed=answer,
         cost=None,
         reversal=f"Edit or remove the fact {_WHERE_KNOWLEDGE} at any time.",
-        args={"question_key": question.key, "answer": answer},
+        args={"question_key": question.key, "answer": answer, "answers_question": True},
     )
 
 
@@ -192,8 +201,16 @@ KNOWLEDGE_QUESTION_SETTLE: Final = ActionTool(
     schema=action_schema(
         "knowledge_question_settle",
         "Answer a `knowledge_questions` question in the person's words, or null to dismiss "
-        "it. Never invent; use a draft only if they accept it." + PROPOSES_ONLY,
-        {"question_key": {"type": "string"}, "answer": _NULLABLE_TEXT},
+        "it. Never invent; use a draft only if they accept it. Any other fact: "
+        "`propose_knowledge`." + PROPOSES_ONLY,
+        {
+            "question_key": {"type": "string"},
+            "answer": _NULLABLE_TEXT,
+            "answers_question": {
+                "anyOf": [{"type": "boolean"}, {"type": "null"}],
+                "description": "True only if it answers that exact question.",
+            },
+        },
     ),
     plan=_plan_settle,
     execute=_execute_settle,

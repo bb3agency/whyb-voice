@@ -413,10 +413,7 @@ def test_every_action_argument_is_a_uuid_a_closed_set_or_a_bounded_string() -> N
     (`service._with_tool_result`). So every string argument has to be bounded in the schema
     that parses it, not merely validated later.
 
-    `topic_key` was the one that was not: `kb.proposals.gap_refusal` answers an unrecognised
-    key by quoting it, so an arbitrarily long attacker-chosen slug came straight back into
-    the prompt. It is now bounded by the longest key that could ever be legitimate, derived
-    from the closed set itself.
+    `topic_key` was the one that was not.
 
     FAILS IF: a new action takes a free-text argument with no `max_length`.
     """

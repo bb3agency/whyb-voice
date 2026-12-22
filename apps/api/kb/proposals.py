@@ -43,7 +43,7 @@ right answer is — only the business owner does. So the split is:
 
 Nothing in this module reads `transcript_turns`, `calls.summary`, a phone column, or the
 `example_question_redacted` / `example_answer_redacted` columns that `knowledge_gaps`
-carries in the very row `gap_refusal` selects from. `tests/kb_proposals_test.py` asserts
+carries in the very row `gap_is_open` selects from. `tests/kb_proposals_test.py` asserts
 that by SOURCE INVENTORY over this module AND over the adapter in `copilot/write_tools.py`
 — the technique `tests/kb_aggregate_guard_test.py` documents, because a leak added to an
 existing SELECT changes no route and trips no behavioural test.
@@ -166,50 +166,28 @@ def proposable_refusal(name: str, body: str) -> str | None:
     return None
 
 
-#: How much of a rejected `topic_key` this module is willing to repeat. Long enough that
-#: every canonical key and any ordinary phrase-derived `q_*` key reads in full, short enough
-#: that a maximal one cannot flood the turn that quotes it.
-_ECHO_CHARS: Final = 64
-
-
-async def gap_refusal(session: AsyncSession, *, agent_id: UUID, topic_key: str) -> str | None:
-    """A cited gap must be CANONICALLY named, this agent's, and still open — or the reason.
+async def gap_is_open(session: AsyncSession, *, agent_id: UUID, topic_key: str) -> bool:
+    """Is this a canonically named gap, this agent's, and still open?
 
     SELECTS A LITERAL AND NO COLUMN. `example_question_redacted` and
     `example_answer_redacted` sit in the row this statement matches and are exactly what
     somebody enriching a proposal ("show them what the caller asked") would reach for; they
     are caller-derived, and this lane may not carry them. The `topic_key` allowlist is the
-    second half of the same rule — see `CITABLE_TOPIC_KEYS`.
+    second half of the same rule: see `CITABLE_TOPIC_KEYS`.
 
     RLS does the tenancy: the session is already scoped, so there is no `tenant_id`
-    predicate here and there must not be one (hard rule 1 — a WHERE clause a caller can
-    forget is not isolation).
+    predicate here and there must not be one (hard rule 1).
     """
     if topic_key not in CITABLE_TOPIC_KEYS:
-        # QUOTED BACK, SO QUOTED SHORT. This sentence becomes a tool result and therefore
-        # the next turn's prompt, and `topic_key` is the one argument here a model could be
-        # talked into making arbitrarily long. The ECHO is where the bound belongs rather
-        # than the input: a `q_*` key is phrase-derived from a caller's question
-        # (`insights/detection._topic`) and is a REAL shape this system generates, so
-        # refusing it on length would answer a legitimate input with the wrong reason —
-        # "wrong shape" instead of the actionable "not recognised, stop citing it".
-        return (
-            f"`{topic_key[:_ECHO_CHARS]}` is not a recognised knowledge-gap topic — a "
-            "suggestion may only refer to a recognised topic, never to the wording of one "
-            "caller's question"
-        )
-    found = (
-        await session.execute(
-            text(
-                "SELECT 1 FROM knowledge_gaps WHERE agent_id = :aid AND topic_key = :tk "
-                "AND status = 'open'"
-            ),
-            {"aid": agent_id, "tk": topic_key},
-        )
-    ).scalar()
-    if found is None:
-        return f"no `{topic_key}` knowledge gap is open on that agent"
-    return None
+        return False
+    found = await session.execute(
+        text(
+            "SELECT 1 FROM knowledge_gaps WHERE agent_id = :aid AND topic_key = :tk "
+            "AND status = 'open'"
+        ),
+        {"aid": agent_id, "tk": topic_key},
+    )
+    return found.scalar() is not None
 
 
 async def submit_proposed_source(
@@ -251,7 +229,7 @@ __all__ = [
     "MIN_BODY_CHARS",
     "PROPOSAL_ORIGINS",
     "ProposalOrigin",
-    "gap_refusal",
+    "gap_is_open",
     "proposable_refusal",
     "submit_proposed_source",
 ]

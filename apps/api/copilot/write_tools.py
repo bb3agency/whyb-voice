@@ -633,27 +633,8 @@ async def _execute_campaign_pause(
 # and `campaigns` keep theirs above.
 
 
-#: The longest `topic_key` that could ever be legitimate, DERIVED from the closed set
-#: `gap_refusal` judges against rather than chosen — so it can never be set too small, and
-#: a key added to that set carries its own bound with it.
-#:
-#: BOUNDED HERE BECAUSE THE REFUSAL QUOTES IT. `gap_refusal` answers an unrecognised key
-#: with "`<key>` is not a recognised knowledge-gap topic", and that sentence becomes a tool
-#: result and then part of the next turn's prompt (`service._with_tool_result`). Every
-#: OTHER argument on this tool is already bounded — `name` and `body` by
-#: `proposable_refusal`, the rest by their types — so this was the one place a model could
-#: be talked into putting an arbitrarily long attacker-chosen string into its own next
-#: prompt. `parse_args`' refusal names the FIELD and never the value, which is the whole
-#: point of routing it through Pydantic instead of through the echo.
-#: ⚠ DERIVED FROM THE CANONICAL KEYS ALONE, THIS WAS TOO TIGHT AND REFUSED A REAL INPUT.
-#: `insights/detection._topic` emits `q_<up to three caller words>` when no canonical
-#: keyword matches, and those are longer than any canonical key. Bounding the INPUT at the
-#: longest canonical key made a legitimate `q_*` citation fail as "missing or the wrong
-#: shape" instead of "not a recognised topic" — the wrong reason, and the one that does not
-#: tell the model to stop citing caller wording. The real risk was never the input's length
-#: but the ECHO's, and that is bounded where the echo happens
-#: (`kb/proposals._ECHO_CHARS`). This cap stays as a sanity bound on an argument that
-#: reaches a query, generous enough to admit anything this system can itself produce.
+#: Longer than any topic key `insights/detection._topic` makes, a caller-worded `q_*` one
+#: included; bounded because a model can be talked into sending any length of text.
 _MAX_TOPIC_KEY: Final = 128
 
 
@@ -669,9 +650,9 @@ class _ProposeKnowledgeArgs(BaseModel):
     #: no gate. It is signed into the token as part of `args`, so the browser cannot
     #: relabel a conversation as a detection between the proposal and the confirm.
     origin: kb_proposals.ProposalOrigin
-    #: The canonical knowledge-gap topic this answers, or null. REQUIRED when `origin` is
-    #: `gap_digest`: a provenance claim with nothing to point at is one the system cannot
-    #: support. Length-bounded — see `_MAX_TOPIC_KEY`; membership is `gap_refusal`'s
+    #: The canonical knowledge-gap topic this answers, or null. `gap_digest` without an open one
+    #: is recorded as `copilot`: a provenance claim with nothing to point at is one the system
+    #: cannot support. Length-bounded, see `_MAX_TOPIC_KEY`; membership is `gap_is_open`'s
     #: question and is deliberately not asked twice.
     topic_key: Annotated[str, Field(max_length=_MAX_TOPIC_KEY)] | None
 
@@ -679,13 +660,12 @@ class _ProposeKnowledgeArgs(BaseModel):
 async def _plan_propose_knowledge(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
-    """READ ONLY, and the reads are authorization reads: the agent must be visible to this
-    tenant's session, and a cited gap must be open on it.
+    """READ ONLY: the agent must be visible to this tenant's session, and a cited gap that is
+    not open on it is dropped, which leaves the fact as something the person said to Pip.
 
     Every refusal here is a `WriteRefusedError` rather than a `ProblemError`, EXCEPT the
     404 `assert_visible` raises — and that split is the one this module already draws. A
-    body carrying a phone number, a title too long for a card, a `q_*` topic slugged out of
-    a caller's question, a gap that is not open: all of those the model can fix inside the
+    body carrying a phone number or a title too long for a card the model can fix inside the
     turn by asking the person a better question. An agent id that names nothing this tenant
     can see is a fact about the world, and it is `crm_service.get_lead`'s 404 by another
     name.
@@ -695,21 +675,22 @@ async def _plan_propose_knowledge(
     the browser renders from `proposed`, not in a sentence that is also logged.
     """
     parsed = parse_args(_ProposeKnowledgeArgs, args)
-    if parsed.origin == "gap_digest" and parsed.topic_key is None:
-        raise WriteRefusedError(
-            "a suggestion presented as something the agent noticed must name the topic "
-            "it noticed, so pass `topic_key` or use the `copilot` origin"
-        )
     refusal = kb_proposals.proposable_refusal(parsed.name, parsed.body)
     if refusal is not None:
-        raise WriteRefusedError(refusal)
-    await assert_visible(session, "agent", parsed.agent_id)
-    if parsed.topic_key is not None:
-        gap = await kb_proposals.gap_refusal(
-            session, agent_id=parsed.agent_id, topic_key=parsed.topic_key
+        raise WriteRefusedError(
+            refusal,
+            plain="Tell me the fact in a sentence or two, without a phone number or an email "
+            "address. You can type those yourself on What your agents know.",
         )
-        if gap is not None:
-            raise WriteRefusedError(gap)
+    await assert_visible(session, "agent", parsed.agent_id)
+    # The label never costs the person their fact: refused for it, the model went looking for an
+    # open question and saved who made a product as the answer to "Which places do you serve?".
+    topic_key = parsed.topic_key
+    if topic_key is not None and not await kb_proposals.gap_is_open(
+        session, agent_id=parsed.agent_id, topic_key=topic_key
+    ):
+        topic_key = None
+    origin: kb_proposals.ProposalOrigin = parsed.origin if topic_key is not None else "copilot"
     name = strip_invisible(parsed.name.strip())
     live = _goes_live(actor)
     return Plan(
@@ -741,8 +722,8 @@ async def _plan_propose_knowledge(
             "agent_id": str(parsed.agent_id),
             "name": name,
             "body": strip_invisible(parsed.body.strip()),
-            "origin": parsed.origin,
-            "topic_key": parsed.topic_key,
+            "origin": origin,
+            "topic_key": topic_key,
         },
     )
 

@@ -444,41 +444,29 @@ async def test_a_drafted_contact_detail_is_refused_before_anything_is_signed() -
 # --- 6. the gap citation, and what it may not carry ---------------------------
 
 
-async def test_a_gap_origin_must_name_the_gap_it_answers() -> None:
-    """ "Your agent noticed this" with nothing to point at is a provenance claim the system
-    cannot support, so it is refused structurally rather than trusted."""
+@pytest.mark.parametrize(
+    "topic_key",
+    [
+        pytest.param(None, id="none named"),
+        pytest.param("timings", id="none open on it"),
+        # `insights/detection._topic` slugs these out of the CALLER'S question, so citing one
+        # would carry a caller's words into a proposal and an audit summary.
+        pytest.param("q_saturday_dental_cleaning", id="a caller's words"),
+    ],
+)
+async def test_a_fact_is_kept_when_the_gap_it_cites_is_not_open(topic_key: str | None) -> None:
+    """ "Your agent noticed this" with nothing to point at is a claim the system cannot support,
+    so the claim goes and the person's fact stays."""
+    import jwt
+
     tenant, agent = await _tenant()
-    with pytest.raises(write_tools.WriteRefusedError) as refused:
-        await write_tools.plan_write(
-            TOOL, _args(agent, origin="gap_digest"), actor=_actor(_principal(tenant))
-        )
-    assert "topic_key" in refused.value.reason
-
-
-async def test_a_phrase_derived_topic_cannot_be_cited() -> None:
-    """`insights/detection._topic` slugs three content words out of the CALLER'S question
-    when no canonical keyword matches. Those `q_*` keys are caller-derived text, so citing
-    one would carry a caller's words into a proposal and an audit summary — refused before
-    the row is even looked for."""
-    tenant, agent = await _tenant()
-    with pytest.raises(write_tools.WriteRefusedError) as refused:
-        await write_tools.plan_write(
-            TOOL,
-            _args(agent, origin="gap_digest", topic_key="q_saturday_dental_cleaning"),
-            actor=_actor(_principal(tenant)),
-        )
-    assert "recognised" in refused.value.reason
-
-
-async def test_a_canonical_topic_with_no_open_gap_is_refused() -> None:
-    tenant, agent = await _tenant()
-    with pytest.raises(write_tools.WriteRefusedError) as refused:
-        await write_tools.plan_write(
-            TOOL,
-            _args(agent, origin="gap_digest", topic_key="timings"),
-            actor=_actor(_principal(tenant)),
-        )
-    assert "no `timings` knowledge gap is open" in refused.value.reason
+    proposal = await write_tools.plan_write(
+        TOOL,
+        _args(agent, origin="gap_digest", topic_key=topic_key),
+        actor=_actor(_principal(tenant)),
+    )
+    args = jwt.decode(proposal.token, options={"verify_signature": False})["args"]
+    assert (args["origin"], args["topic_key"]) == ("copilot", None)
 
 
 async def test_a_cited_gap_is_this_agents_and_still_open() -> None:
@@ -519,7 +507,7 @@ def test_the_citable_topic_set_still_matches_the_detector() -> None:
 # --- 7. the source inventory --------------------------------------------------
 
 #: Columns that hold what a caller said. The first two are the near miss and the reason
-#: this net exists: they sit in the very `knowledge_gaps` row `gap_refusal` matches, and
+#: this net exists: they sit in the very `knowledge_gaps` row `gap_is_open` matches, and
 #: they are exactly what somebody enriching a proposal ("show them what the caller asked")
 #: would reach for. A leak added to that existing SELECT changes no route, raises no
 #: exception and passes every behavioural test in this file.
