@@ -21,7 +21,6 @@ export const QUALITY_COPY = {
   blankHint: "Missed, not wrong",
   blankTip: "The agent missed it. Nothing was saved wrong.",
   sinceLast: "Since last month:",
-  noChange: "no change to report.",
 
   testedTitle: "What we tested",
   trickyTip:

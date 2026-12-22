@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import QualityPage from "@/app/c/[slug]/quality/page";
@@ -149,6 +149,22 @@ describe("the client's quality report", () => {
     // A SegmentedControl since the round-2 redesign (D-655: each month is a complete
     // report and the reader picks one), so the picker is a radiogroup of radios.
     expect(screen.getByRole("radiogroup", { name: "Choose a month" })).toBeTruthy();
+  });
+
+  it("offers a year of months as one list, not a chip each", async () => {
+    await renderClientPage(<QualityPage />, {
+      "/v1/me": ME,
+      "/v1/quality/reports": [
+        report(),
+        report({ as_of: "2026-06-30", defects: 2 }),
+        report({ as_of: "2026-05-31" }),
+        report({ as_of: "2026-04-30" }),
+      ],
+    });
+    const months = await screen.findByRole("combobox", { name: "Choose a month" });
+    expect(screen.queryByRole("radiogroup", { name: "Choose a month" })).toBeNull();
+    fireEvent.change(months, { target: { value: "2026-06-30" } });
+    await screen.findByText("2 of 58 practice calls had a problem");
   });
 
   /**

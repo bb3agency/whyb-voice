@@ -9,7 +9,6 @@ import { Section } from "@/components/console/section";
 import { BASIS_NOTE, renderMeasurement, type QaReport } from "@/lib/api/quality";
 import { StatusPill } from "@/components/console/statusPill";
 
-import { WhyTip } from "../agreements/_ui/WhyTip";
 import { QUALITY_COPY as COPY, monthEnding, tricky, verdictLine } from "./copy";
 
 type ScenarioRow = NonNullable<QaReport["scenario_classes"]>[number];
@@ -70,7 +69,8 @@ export function QualityReport({ report }: { report: QaReport }) {
       <Section panel title={monthEnding(monthEndLabel(report.as_of))}>
         <div className="space-y-4">
           {report.defects > 0 && <p className="text-body text-danger">{COPY.fixing}</p>}
-          <MetricRow>
+          {/* Three figures: two to a line on a phone left a hole beside the third. */}
+          <MetricRow className="max-sm:grid-cols-1!">
             <Metric label={COPY.problems} value={String(report.defects)} />
             <Metric label={COPY.captured} value={renderMeasurement(report.everything_captured)} />
             <Metric
@@ -90,33 +90,38 @@ export function QualityReport({ report }: { report: QaReport }) {
             {report.everything_captured.basis !== "measured" && (
               <p>{BASIS_NOTE[report.everything_captured.basis]}</p>
             )}
-            <p>
-              {COPY.sinceLast} {BASIS_NOTE[report.trend] || COPY.noChange}
-            </p>
+            {BASIS_NOTE[report.trend] ? (
+              <p>
+                {COPY.sinceLast} {BASIS_NOTE[report.trend]}
+              </p>
+            ) : null}
           </div>
         </div>
       </Section>
 
       <PageColumns
         side={
-          <Section panel title={COPY.limitsTitle}>
+          <Section
+            panel
+            title={COPY.limitsTitle}
+            info={
+              knownLimits.length > 0 ? (
+                <>
+                  <p>{COPY.limitsIntro}</p>
+                  <p>{COPY.limitsWhy}</p>
+                </>
+              ) : undefined
+            }
+          >
             {knownLimits.length === 0 ? (
               <p className="text-body text-ink-muted">{COPY.limitsNone}</p>
             ) : (
-              <div className="space-y-3">
-                <p className="flex flex-wrap items-center gap-x-1 text-meta text-ink-muted">
-                  {COPY.limitsIntro}
-                  <WhyTip about="blank details" label="Why?" className="-my-2.5">
-                    <p>{COPY.limitsWhy}</p>
-                  </WhyTip>
-                </p>
-                <DataTable
-                  label={COPY.limitsLabel}
-                  columns={LIMIT_COLUMNS}
-                  rows={knownLimits}
-                  getRowId={(row) => row.label}
-                />
-              </div>
+              <DataTable
+                label={COPY.limitsLabel}
+                columns={LIMIT_COLUMNS}
+                rows={knownLimits}
+                getRowId={(row) => row.label}
+              />
             )}
           </Section>
         }
@@ -142,9 +147,9 @@ export function QualityReport({ report }: { report: QaReport }) {
         </Section>
       </PageColumns>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-(--panel-gap)">
         <FoldPanel title={COPY.defectTitle} hint={COPY.defectSubtitle} defaultOpen={false}>
-          <ul className="max-w-prose list-disc space-y-1 pl-5 text-body text-ink-muted">
+          <ul className="max-w-prose list-disc space-y-1 pl-6 text-body text-ink-muted">
             <li>
               A detail saved <strong>wrong</strong>, like a wrong number
             </li>
@@ -160,7 +165,7 @@ export function QualityReport({ report }: { report: QaReport }) {
           </ul>
         </FoldPanel>
         <FoldPanel title={COPY.notTitle} hint={COPY.notSubtitle} defaultOpen={false}>
-          <ul className="max-w-prose list-disc space-y-2 pl-5 text-body text-ink-muted">
+          <ul className="max-w-prose list-disc space-y-2 pl-6 text-body text-ink-muted">
             <li>
               <strong>Not your live calls.</strong> Your dashboard shows those.
             </li>

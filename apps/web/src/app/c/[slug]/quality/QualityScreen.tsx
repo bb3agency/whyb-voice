@@ -9,7 +9,7 @@ import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { RotateCw } from "lucide-react";
 
-import { NoticeBox, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { FIELD_INLINE, NoticeBox, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { useQualityReports } from "@/lib/api/quality";
 import { useClientSession } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -17,6 +17,9 @@ import { asText } from "@/lib/copilot/types";
 
 import { QualityReport, VerdictPill, monthLabel } from "./QualityReport";
 import { QUALITY_COPY as COPY } from "./copy";
+
+/** More months than this are one list: a report comes every month, and chips would fill the head. */
+const MONTHS_AS_CHIPS = 3;
 
 /**
  * The monthly quality report, in-app (SURFACES §2 trust surfaces, D-15).
@@ -145,15 +148,30 @@ export function QualityScreen() {
         actions={
           shown && all.length > 1 ? (
             /* D-655: each month is a complete report and the reader picks one. */
-            <SegmentedControl
-              label={COPY.monthPicker}
-              value={shown.as_of}
-              onValueChange={setMonth}
-              options={all.map((report) => ({
-                value: report.as_of,
-                label: monthLabel(report.as_of),
-              }))}
-            />
+            all.length <= MONTHS_AS_CHIPS ? (
+              <SegmentedControl
+                label={COPY.monthPicker}
+                value={shown.as_of}
+                onValueChange={setMonth}
+                options={all.map((report) => ({
+                  value: report.as_of,
+                  label: monthLabel(report.as_of),
+                }))}
+              />
+            ) : (
+              <select
+                aria-label={COPY.monthPicker}
+                value={shown.as_of}
+                onChange={(event) => setMonth(event.target.value)}
+                className={FIELD_INLINE}
+              >
+                {all.map((report) => (
+                  <option key={report.as_of} value={report.as_of}>
+                    {monthLabel(report.as_of)}
+                  </option>
+                ))}
+              </select>
+            )
           ) : undefined
         }
       />
