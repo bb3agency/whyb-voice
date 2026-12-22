@@ -544,6 +544,10 @@ class Settings(BaseSettings):
     mayna_hearing_test_tenant_ids: str | None = Field(default=None, max_length=2000)
     mayna_connection_limit: int = Field(default=50, ge=1, le=10_000)
     mayna_connections_spare: int = Field(default=5, ge=0, le=100)
+    #: When Mayna is failing for everybody and new calls stop asking it (`worker/hearing_rest`).
+    mayna_failures_to_rest: int = Field(default=3, ge=1, le=100)
+    mayna_failure_window_seconds: int = Field(default=120, ge=10, le=3600)
+    mayna_rest_seconds: int = Field(default=60, ge=10, le=3600)
     #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
     #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
     #: switched to.

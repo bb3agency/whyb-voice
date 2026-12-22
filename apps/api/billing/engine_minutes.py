@@ -50,6 +50,7 @@ from apps.api.billing import rates
 from apps.api.billing.cost_attestations import (
     COMPANY_VOICE_SUBJECTS,
     LOOP_SESSION_SUBJECT,
+    SARVAM_HEARING_SUBJECT,
     attested_cost,
     attested_costs,
 )
@@ -360,7 +361,7 @@ class MinuteCost:
     rate_key: str
     billed_minutes: Decimal
     #: The attested rate. None when the rate key is unattested: the minute is UNPRICED, not
-    #: free.
+    #: free. Less Sarvam's hearing on a call another heard.
     inr_per_min: Decimal | None
     cost: CostBreakdown
     #: The rate key the CLIENT rung is read from: the agent's own, also on a carrier-only call.
@@ -427,6 +428,7 @@ async def engine_minute_cost(
     transferred: TransferredLine | None = None,
     hosted_seconds: Decimal = Decimal(0),
     voice_apart: bool = False,
+    heard_apart: bool = False,
 ) -> MinuteCost:
     """This call's supplier cost at the rate attested for its vendor agent's rate key, or
     for the carrier's fee when it ended before the agent spoke (`carrier_only`).
@@ -456,6 +458,10 @@ async def engine_minute_cost(
     `voice_apart`: the voice was paid for by the character and is metered beside the minute
     (`CallBilling.voice_apart`), so a Clear call costs the minute without a voice, which is the one
     the Studio rung is costed at. The client's rung stays Clear.
+
+    `heard_apart` is the same for the hearing. Every attested minute holds Sarvam's, so its attested
+    price comes off each minute, and who heard the call is metered beside it. With no price attested
+    for Sarvam's hearing nothing comes off: a call is costed too dear and never too cheap.
     """
     _require_engine(engine)
     # `currency_stated=True` on both returns below: the figure is an operator-attested
@@ -521,9 +527,14 @@ async def engine_minute_cost(
             line_minutes=line_minutes,
             hosted_minutes=hosted_minutes,
         )
+    per_minute = price.inr_per_min
+    if heard_apart and not carrier_only:
+        hearing = await attested_cost(session, subject=SARVAM_HEARING_SUBJECT, at=at)
+        if hearing is not None:
+            per_minute = max(Decimal(0), per_minute - hearing.value)
     line_inr = line_minutes * line.inr_per_min if line is not None else Decimal(0)
     hosted_inr = hosted_minutes * hosted if hosted is not None else Decimal(0)
-    total = (minutes * price.inr_per_min + line_inr + hosted_inr).quantize(
+    total = (minutes * per_minute + line_inr + hosted_inr).quantize(
         rates.MONEY_Q, rounding=rates.ROUNDING
     )
     return MinuteCost(
@@ -531,7 +542,7 @@ async def engine_minute_cost(
         client_rate_key=route_key,
         own_model=own_model,
         billed_minutes=minutes,
-        inr_per_min=price.inr_per_min,
+        inr_per_min=per_minute,
         cost=CostBreakdown(
             total_inr=total, platform_inr=total, source_currency="INR", currency_stated=True
         ),

@@ -1144,7 +1144,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Only accounts you own or that agreed: their callers' voices go to Plivo to be heard.",
         _OWN_LOOP,
         details="Mayna hears these accounts' calls before it is on for every client. Needs the "
-        "speech account and both prices. Taken off, Sarvam hears their next call.",
+        "speech account and both prices. Taken off, Sarvam hears their next call. Saving the "
+        "switch above, on or off, empties this list.",
     ),
     "mayna_connection_limit": _m(
         "voice-engine",
@@ -1162,6 +1163,28 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Kept out of use for a call that has to connect again.",
         _OWN_LOOP,
         details="A dropped connection and the new one may count together for a moment.",
+    ),
+    "mayna_failures_to_rest": _m(
+        "voice-engine",
+        "own-loop",
+        "Mayna failures before it rests",
+        "Calls Mayna fails, one soon after another, before Sarvam hears every new call.",
+        _OWN_LOOP,
+        details="A refused key or an empty account rests it after one call.",
+    ),
+    "mayna_failure_window_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Mayna failures counted over",
+        "How close together those failed calls must be, in seconds.",
+        _OWN_LOOP,
+    ),
+    "mayna_rest_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Mayna rests for",
+        "Seconds Sarvam hears every new call before one call tries Mayna again.",
+        _OWN_LOOP,
     ),
     "own_loop_stop_repeats": _m(
         "voice-engine",

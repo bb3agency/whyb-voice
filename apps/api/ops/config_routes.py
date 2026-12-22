@@ -152,6 +152,7 @@ from apps.api.ops.config_service import (
     WriteResult,
     audit_config_write,
     clear_value,
+    end_hearing_test,
     propagate,
     read_rows,
     read_sentinel,
@@ -819,6 +820,16 @@ async def set_config(
         # reason the audit entry is: a rate change nobody can place in time re-prices every
         # month rendered after it.
         await _record_card(session, result, actor_id=principal.user_id, reason=payload.reason)
+    ended = await end_hearing_test(session, key=key, actor_id=principal.user_id)
+    if ended is not None:
+        await audit_config_write(
+            session,
+            ended,
+            actor=principal,
+            ip=client_request_ip(request),
+            action="platform.config_reverted",
+            reason=payload.reason,
+        )
     return _write_out(response, result, tasks)
 
 

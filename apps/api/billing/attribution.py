@@ -215,11 +215,13 @@ ResidualReason = Literal["prepaid_wallet_vs_panel", "no_billable_minutes"]
 _CALL_ROWS_SQL: Final = f"""
 WITH priced AS (
   SELECT call_id,
-         -- A voice metered apart from its minute (Gnani's, Koyal's, or a stand-in's) is its own
-         -- unit: its thousands of characters do not add up with the corrections also filed as
-         -- `other`.
+         -- A voice or a hearing metered apart from its minute (Gnani's, Koyal's, Mayna's, or a
+         -- stand-in's) is its own unit: its quantity does not add up with the corrections also
+         -- filed as `other`.
          CASE WHEN unit_type = 'other' AND meta ->> 'backup_component' = 'voice'
               THEN concat(meta ->> 'backup_provider', '_voice_kchars')
+              WHEN unit_type = 'other' AND meta ->> 'backup_component' = 'hearing'
+              THEN concat(meta ->> 'backup_provider', '_hearing_min')
               ELSE unit_type END AS unit_type,
          {_ROW_TIER_SQL} AS tier,
          {_SURCHARGED_MODEL_SQL} AS llm_model,

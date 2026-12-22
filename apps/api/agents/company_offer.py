@@ -1,14 +1,15 @@
-"""What is still to do before clients can be given Gnani's or Koyal's voices, and the gate of each
-switch (`engine/clear_companies.ClearCompany`).
+"""What is still to do before clients can be given Gnani's or Koyal's voices or be heard by Mayna,
+and the gate of each switch (`engine/clear_companies.SpeechCompany`).
 
-Five things come first, and saving it on is refused
+Five things come first for a voice, and saving it on is refused
 while one is missing, because each failure is one nobody would see on a screen: without the key or a
 voice nothing is offered; without a price a call is costed wrong (hard rule 7); and without the
 clients having been told, a company they never heard of is sent what their agents say (DPA clause
-5). Switching it off is never refused.
+5). Mayna needs no voice, and both prices of hearing: Sarvam's comes off the minute when Mayna's
+is charged beside it. Switching either off is never refused.
 
-A setting of each company names accounts that may use the voices first, so that they can be
-judged on a phone. It asks for the same four things and not for the clients having been told:
+A setting of each company names accounts that may use it first, so that it can be judged on a
+phone. It asks for the same things and not for the clients having been told:
 only our own accounts, or ones that agreed, may be named.
 """
 
@@ -23,7 +24,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.hosted_voices import clear_company, list_hosted_voices
-from apps.api.billing.cost_attestations import attested_costs
+from apps.api.billing.cost_attestations import SARVAM_HEARING_SUBJECT, attested_costs
 from apps.api.billing.engine_minutes import (
     attested_rate_keys,
     clear_rate_key,
@@ -32,7 +33,8 @@ from apps.api.billing.engine_minutes import (
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session
-from apps.api.engine.clear_companies import ClearCompany
+from apps.api.engine.clear_companies import ClearCompany, SpeechCompany
+from apps.api.engine.mayna_calls import MAYNA
 
 #: The one engine that speaks them (`hosted_voices.speaks_here`).
 _ENGINE = "pipecat"
@@ -94,6 +96,56 @@ async def company_readiness(session: AsyncSession, company: ClearCompany) -> Com
     )
 
 
+@dataclass(frozen=True, slots=True)
+class HearingReadiness:
+    enabled: bool
+    key_saved: bool
+    mayna_inr_per_min: Decimal | None
+    sarvam_inr_per_min: Decimal | None
+    disclosed: bool
+
+    @property
+    def missing(self) -> list[str]:
+        told = f"Tell clients that {MAYNA.name} hears calls, then record it below."
+        return [*self.missing_to_test, *([] if self.disclosed else [told])]
+
+    @property
+    def missing_to_test(self) -> list[str]:
+        steps = [
+            (self.key_saved, "Save our Plivo speech account."),
+            (self.mayna_inr_per_min is not None, "Attest what Mayna's hearing costs."),
+            (
+                self.sarvam_inr_per_min is not None,
+                "Attest what Sarvam's hearing costs.",
+            ),
+        ]
+        return [step for done, step in steps if not done]
+
+
+async def hearing_readiness(session: AsyncSession) -> HearingReadiness:
+    prices = await attested_costs(session, at=datetime.now(UTC))
+    mayna, sarvam = prices.get(MAYNA.subject), prices.get(SARVAM_HEARING_SUBJECT)
+    return HearingReadiness(
+        enabled=MAYNA.switched_on(),
+        key_saved=MAYNA.key_saved(),
+        mayna_inr_per_min=None if mayna is None else mayna.value,
+        sarvam_inr_per_min=None if sarvam is None else sarvam.value,
+        disclosed=bool(getattr(get_settings(), MAYNA.disclosed)),
+    )
+
+
+async def _readiness(
+    session: AsyncSession, company: SpeechCompany
+) -> CompanyReadiness | HearingReadiness:
+    if isinstance(company, ClearCompany):
+        return await company_readiness(session, company)
+    return await hearing_readiness(session)
+
+
+def _called(company: SpeechCompany) -> str:
+    return f"{company.name} voices" if isinstance(company, ClearCompany) else company.name
+
+
 def _not_ready(missing: list[str], what: str) -> ProblemError:
     return ProblemError.business_rule(
         "clear_company_not_ready", what, remediation=" ".join(missing)
@@ -109,7 +161,7 @@ async def _accounts(wanted: set[UUID]) -> dict[UUID, str]:
         return {row[0]: str(row[1]) for row in rows.all()}
 
 
-async def named_test_accounts(company: ClearCompany) -> list[tuple[UUID, str]]:
+async def named_test_accounts(company: SpeechCompany) -> list[tuple[UUID, str]]:
     """The accounts named for testing, by name. One closed since is left out."""
     named = company.allowed_to_test()
     found = await _accounts(set(named)) if named else {}
@@ -117,7 +169,7 @@ async def named_test_accounts(company: ClearCompany) -> list[tuple[UUID, str]]:
 
 
 async def assert_may_be_tested(
-    session: AsyncSession, company: ClearCompany, stored: object
+    session: AsyncSession, company: SpeechCompany, stored: object
 ) -> None:
     """Refuse naming an account that is not a client's, or one more before its calls could be
     spoken and costed. Taking accounts off is never refused."""
@@ -133,25 +185,27 @@ async def assert_may_be_tested(
             "One of these is not a client account.",
             remediation=f"Pick the accounts by name on the {company.name} card of the Voices page.",
         )
-    missing = (await company_readiness(session, company)).missing_to_test if added else []
+    missing = (await _readiness(session, company)).missing_to_test if added else []
     if missing:
-        raise _not_ready(missing, f"{company.name} voices cannot be tested yet.")
+        raise _not_ready(missing, f"{_called(company)} cannot be tested yet.")
 
 
 async def assert_may_switch_on(
-    session: AsyncSession, company: ClearCompany, stored: object
+    session: AsyncSession, company: SpeechCompany, stored: object
 ) -> None:
     if stored is not True:
         return
-    missing = (await company_readiness(session, company)).missing
+    missing = (await _readiness(session, company)).missing
     if missing:
-        raise _not_ready(missing, f"{company.name} voices cannot be switched on yet.")
+        raise _not_ready(missing, f"{_called(company)} cannot be switched on yet.")
 
 
 __all__ = [
     "CompanyReadiness",
+    "HearingReadiness",
     "assert_may_be_tested",
     "assert_may_switch_on",
     "company_readiness",
+    "hearing_readiness",
     "named_test_accounts",
 ]

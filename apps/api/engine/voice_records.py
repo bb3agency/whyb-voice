@@ -326,6 +326,8 @@ class CallFacts(BaseModel):
     spoken_by: str = ""
     #: That company's model, for a voice charged apart from the minute.
     spoken_model: str = ""
+    #: Who heard the call when it opened; empty on one from before there was a choice.
+    heard_by: str = ""
     #: The account had no credit when the call came in: say the neutral line and end.
     no_credit: bool = False
     #: The call opened on the stopped words (no credit, or an agent that is stopped), not on the

@@ -58,20 +58,22 @@ _CARRIER_PREFIXES: Final = ("plivo_", "exotel_")
 #: Our keys a failing call can be checked against, for nothing or under a paisa
 #: (`secret_probes.PROBES`).
 _GNANI_KEY: Final = "gnani_api_key"
-_KOYAL_KEY: Final = "plivo_speech_auth_token"
+_PLIVO_SPEECH_KEY: Final = "plivo_speech_auth_token"
 _PROVIDER_KEYS: Final = (
     "sarvam_voice_api_key",
     "gemini_api_key",
     "cartesia_api_key",
     _GNANI_KEY,
-    _KOYAL_KEY,
+    _PLIVO_SPEECH_KEY,
 )
 _CARRIER_KEY: Final = "plivo_auth_token"
-#: A Gnani or Koyal voice gave way to its Sarvam stand-in (`worker/voice_places`), and the key to
-#: ask about.
+#: Gnani, Koyal or Mayna gave way to Sarvam on a call (`worker/voice_places`), and the key to ask
+#: about.
 _STOOD_IN: Final = {
     "gnani_voice_stood_in": _GNANI_KEY,
-    "koyal_voice_stood_in": _KOYAL_KEY,
+    "koyal_voice_stood_in": _PLIVO_SPEECH_KEY,
+    "mayna_hearing_stood_in": _PLIVO_SPEECH_KEY,
+    "mayna_hearing_down": _PLIVO_SPEECH_KEY,
 }
 
 

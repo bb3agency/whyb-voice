@@ -413,6 +413,10 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "gnani_voice_stood_in": "attention",
     "koyal_places_short": "attention",
     "koyal_voice_stood_in": "attention",
+    # Sarvam heard every word (`worker/voice_places`).
+    "mayna_places_short": "attention",
+    "mayna_hearing_stood_in": "attention",
+    "mayna_hearing_down": "attention",
     "voice_stand_in_spoke": "attention",
     "voice_calls_not_settled": "attention",
     # Plivo's calls against ours (`workers/carrier_reconcile`). A call on our account that no

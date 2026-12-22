@@ -18,6 +18,7 @@
     GET    /v1/ops/voices/studio-voices       whether Studio can be sold
     GET    /v1/ops/voices/gnani-voices        what is left to do before Gnani's voices are offered
     GET    /v1/ops/voices/koyal-voices        the same for Plivo's Koyal
+    GET    /v1/ops/voices/mayna-hearing       the same for Plivo's Mayna, which hears calls
     GET    /v1/ops/voices/own-model/cache-shares  the cached share of listed calls' input
 
 The operator plays a preview from `GET /v1/ops/voices/hosted/preview`, for any hosted voice
@@ -39,6 +40,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, Final, Literal, Self, cast
 from uuid import UUID
 
@@ -57,8 +59,9 @@ from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.company_offer import company_readiness, named_test_accounts
+from apps.api.agents.company_offer import company_readiness, hearing_readiness, named_test_accounts
 from apps.api.agents.engine_catalogue_routes import PREVIEW_RESPONSES, stored_preview_response
+from apps.api.agents.hearing_offer import AGENTS_LISTED, agents_sarvam_hears
 from apps.api.agents.hosted_voices import (
     MAX_AGENTS_ON_VOICE,
     AgentOnVoice,
@@ -99,6 +102,7 @@ from apps.api.agents.voice_curation import (
 )
 from apps.api.agents.voices import TONE_TAGS, CurationState, GenderTag, VoiceTone
 from apps.api.billing.own_stack_costs import (
+    PUBLISHED_HEARING,
     PUBLISHED_SPEECH,
 )
 from apps.api.billing.plans import IST
@@ -115,11 +119,12 @@ from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import joined_tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostedVoiceBand, HostsVoices, OwnVoiceKeyState
-from apps.api.engine.clear_companies import COMPANIES, GNANI, KOYAL, ClearCompany
+from apps.api.engine.clear_companies import COMPANIES, GNANI, KOYAL, ClearCompany, SpeechCompany
 from apps.api.engine.hosted_platform import engine_platform_label
+from apps.api.engine.mayna_calls import MAYNA
 from apps.api.engine.own_stack import CLEAR_PROVIDER, STUDIO_PROVIDER
 from apps.api.ops.own_model_cache import call_cache_shares
-from apps.api.worker import voice_places
+from apps.api.worker import hearing_rest, voice_places
 
 log = get_logger(__name__)
 
@@ -455,6 +460,47 @@ class ClearCompanyOut(Strict):
     #: Agents set to one of its voices their account may not use: their calls speak in a Sarvam
     #: voice until somebody changes it. At most `MAX_AGENTS_ON_VOICE`.
     agents_to_change: list[HostedVoiceAgentOut]
+
+
+class AgentSarvamHearsOut(Strict):
+    tenant_id: str
+    tenant_name: str
+    agent_id: str
+    agent_name: str
+    #: Its languages by name, its own first.
+    languages: list[str]
+
+
+class MaynaHearingOut(Strict):
+    """Mayna hearing calls: the switch and what stands before it."""
+
+    enabled: bool
+    #: Everything is done, so the switch can be turned on.
+    ready: bool
+    key_saved: bool
+    #: What an operator attested, in rupees per minute; null while nobody has.
+    price_inr_per_min: str | None
+    #: Sarvam's, which comes off the minute of a call Mayna hears.
+    sarvam_inr_per_min: str | None
+    #: What Plivo publishes, before GST, and the day it was read. Never metered (hard rule 7).
+    published_inr_per_min: str
+    published_read_on: str
+    published_source: str
+    disclosed: bool
+    missing: list[str]
+    #: Calls it hears now, and the most it may at once; null while nobody can say.
+    live_calls: int | None
+    places: int
+    #: Everything but telling clients is done, so accounts may be named for testing.
+    can_test: bool
+    #: The accounts it hears before it hears every client.
+    test_accounts: list[ClearCompanyAccountOut]
+    #: It fails for everybody, so Sarvam hears every new call for now; null while nobody can say.
+    resting: bool | None
+    #: Live agents with a language it lacks, or more than four: Sarvam goes on hearing them. The
+    #: list stops at `hearing_offer.AGENTS_LISTED`, and the count does not.
+    agents_sarvam_hears: list[AgentSarvamHearsOut]
+    agents_sarvam_hears_count: int
 
 
 class HostedVoicesOut(Strict):
@@ -1200,14 +1246,64 @@ async def koyal_voices(session: GlobalSession, _: VoiceCurator) -> ClearCompanyO
     return await _company_out(session, KOYAL)
 
 
+def _figure(price: Decimal | None) -> str | None:
+    return None if price is None else f"{price.normalize():f}"
+
+
+async def _test_accounts(company: SpeechCompany) -> list[ClearCompanyAccountOut]:
+    return [
+        ClearCompanyAccountOut(tenant_id=str(tenant_id), name=name)
+        for tenant_id, name in await named_test_accounts(company)
+    ]
+
+
+@router.get(
+    "/mayna-hearing",
+    response_model=MaynaHearingOut,
+    openapi_extra=permission_meta("ops:manage"),
+    summary="What is left to do before Plivo's Mayna can hear calls",
+)
+async def mayna_hearing(session: GlobalSession, _: VoiceCurator) -> MaynaHearingOut:
+    found, published = await hearing_readiness(session), PUBLISHED_HEARING[MAYNA.provider]
+    unheard = await agents_sarvam_hears()
+    return MaynaHearingOut(
+        enabled=found.enabled,
+        ready=not found.missing,
+        key_saved=found.key_saved,
+        price_inr_per_min=_figure(found.mayna_inr_per_min),
+        sarvam_inr_per_min=_figure(found.sarvam_inr_per_min),
+        published_inr_per_min=str(published.inr_per_min),
+        published_read_on=published.read_on.isoformat(),
+        published_source=published.page,
+        disclosed=found.disclosed,
+        missing=found.missing,
+        live_calls=await voice_places.live(MAYNA),
+        places=voice_places.places(MAYNA),
+        can_test=not found.missing_to_test,
+        test_accounts=await _test_accounts(MAYNA),
+        resting=await hearing_rest.resting(),
+        agents_sarvam_hears=[
+            AgentSarvamHearsOut(
+                tenant_id=str(agent.tenant_id),
+                tenant_name=agent.tenant_name,
+                agent_id=str(agent.agent_id),
+                agent_name=agent.agent_name,
+                languages=[accent_name(tag) or tag for tag in agent.languages],
+            )
+            for agent in unheard[:AGENTS_LISTED]
+        ],
+        agents_sarvam_hears_count=len(unheard),
+    )
+
+
 async def _company_out(session: AsyncSession, company: ClearCompany) -> ClearCompanyOut:
     found = await company_readiness(session, company)
-    price, published = found.price_inr_per_kchar, PUBLISHED_SPEECH[company.provider]
+    published = PUBLISHED_SPEECH[company.provider]
     return ClearCompanyOut(
         enabled=found.enabled,
         ready=found.ready,
         key_saved=found.key_saved,
-        price_inr_per_kchar=None if price is None else f"{price.normalize():f}",
+        price_inr_per_kchar=_figure(found.price_inr_per_kchar),
         published_inr_per_kchar=str(published.inr_per_kchar),
         published_read_on=published.read_on.isoformat(),
         published_source=published.page,
@@ -1218,10 +1314,7 @@ async def _company_out(session: AsyncSession, company: ClearCompany) -> ClearCom
         live_calls=await voice_places.live(company),
         places=voice_places.places(company),
         can_test=not found.missing_to_test,
-        test_accounts=[
-            ClearCompanyAccountOut(tenant_id=str(tenant_id), name=name)
-            for tenant_id, name in await named_test_accounts(company)
-        ],
+        test_accounts=await _test_accounts(company),
         agents_to_change=[
             HostedVoiceAgentOut.of(agent) for agent in await agents_without_their_voice(company)
         ],

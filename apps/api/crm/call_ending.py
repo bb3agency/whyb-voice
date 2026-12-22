@@ -50,6 +50,8 @@ async def read_ending(session: AsyncSession, call_id: UUID) -> CallEndingOut | N
         broke=told.broke or None,
         agent_spoke=told.agent_spoke,
         stood_in=told.stood_in,
+        heard_by=told.heard_by or None,
+        heard_instead=told.heard_instead,
         before_our_loop_s=before_s,
         recording=recording,
         not_charged=told.unserved,

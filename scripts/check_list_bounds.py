@@ -1596,6 +1596,11 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/voices/koyal-voices": BoundedByConstruction(
         by="the same answer as `GET /v1/ops/voices/gnani-voices`, for the other company."
     ),
+    "GET /v1/ops/voices/mayna-hearing": BoundedByConstruction(
+        by="`missing` is at most the four steps in `HearingReadiness.missing`; `test_accounts` is "
+        "the accounts an operator named, at most 54 ids in the setting's 2,000 characters; "
+        "`agents_sarvam_hears` stops at `hearing_offer.AGENTS_LISTED` beside its count."
+    ),
     # Studio per-client BYOK (D-717): an operator's switch-off decision reads the whole set.
     "GET /v1/ops/voices/studio-voices": BoundedByConstruction(
         by="`missing` is at most the five readiness steps in `StudioReadiness.missing`; "
