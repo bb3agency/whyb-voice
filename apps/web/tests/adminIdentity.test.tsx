@@ -189,8 +189,9 @@ describe("the admin nav, once the console knows who it is", () => {
 
     // Not a link — the click that only ever produced a 403 is no longer offered.
     await waitFor(() =>
-      expect(operationsEntry(container)?.tagName).toBe("SPAN"),
+      expect(operationsEntry(container)?.getAttribute("aria-disabled")).toBe("true"),
     );
+    expect(operationsEntry(container)?.tagName).toBe("SPAN");
     expect(operationsEntry(container)?.getAttribute("aria-disabled")).toBe(
       "true",
     );
@@ -215,8 +216,9 @@ describe("the admin nav, once the console knows who it is", () => {
     );
 
     await waitFor(() =>
-      expect(operationsEntry(container)?.tagName).toBe("SPAN"),
+      expect(operationsEntry(container)?.getAttribute("aria-disabled")).toBe("true"),
     );
+    expect(operationsEntry(container)?.tagName).toBe("SPAN");
     expect(container.textContent).toContain("Operations");
     // And the entries this session CAN use are untouched — one refusal, not a blanket.
     for (const label of [
@@ -264,8 +266,9 @@ describe("the admin nav, once the console knows who it is", () => {
     );
 
     await waitFor(() =>
-      expect(operationsEntry(container)?.tagName).toBe("SPAN"),
+      expect(operationsEntry(container)?.getAttribute("aria-disabled")).toBe("true"),
     );
+    expect(operationsEntry(container)?.tagName).toBe("SPAN");
     expect(navEntry(container, "Platform configuration")).toBeNull();
     expect(container.querySelector('a[href="/admin/ops/config"]')).toBeNull();
     // Not hidden AND explained — hidden means hidden. A leftover sentence naming the
@@ -335,7 +338,7 @@ describe("the admin nav, once the console knows who it is", () => {
     );
 
     await waitFor(() => expect(container.textContent).toContain("superadmin"));
-    expect(container.textContent).toContain("superadmin · all clients");
+    expect(screen.getByText("superadmin")).toBeTruthy();
   });
 
   /**
@@ -369,10 +372,10 @@ describe("the admin nav, once the console knows who it is", () => {
 
     const line = [...container.querySelectorAll("span")]
       .map((el) => el.textContent ?? "")
-      .find((text) => text.startsWith("superadmin · "));
+      .find((text) => text.startsWith("superadmin"));
     expect(
       line,
-      "the identity line no longer names the role first",
+      "the identity line no longer names the role",
     ).toBeTruthy();
     expect(line!.length).toBeLessThanOrEqual(IDENTITY_LINE_MAX_CHARS);
 
@@ -406,8 +409,9 @@ describe("the admin nav, once the console knows who it is", () => {
     );
 
     await waitFor(() =>
-      expect(operationsEntry(container)?.tagName).toBe("SPAN"),
+      expect(operationsEntry(container)?.getAttribute("aria-disabled")).toBe("true"),
     );
+    expect(operationsEntry(container)?.tagName).toBe("SPAN");
     const identity = calls.filter((call) => call.path === ADMIN_ME_PATH);
     // The sidebar and the identity footer both read it; one request answers both.
     expect(identity).toHaveLength(1);
@@ -452,10 +456,9 @@ describe("the client directory's create gate", () => {
     expect(container.textContent).toContain("Sri Traders");
   });
 
-  it("still disables creation when the directory could not be read", async () => {
-    // Unchanged and NOT a permission fact: a directory we could not read is one whose
-    // slug collisions we cannot see, so the wizard stays shut whatever the role.
-    const { container } = renderAdminPage(<AdminClientsPage />, {
+  it("still offers New client when the directory could not be read", async () => {
+    // Adding a client does not need the list: an address that is taken is refused by the server.
+    renderAdminPage(<AdminClientsPage />, {
       "/v1/admin/onboarding/unfinished": NO_UNFINISHED,
       [ADMIN_ME_PATH]: OPERATOR,
       [TENANTS_PATH]: problem(503, {
@@ -464,10 +467,8 @@ describe("the client directory's create gate", () => {
       }),
     });
 
-    await screen.findByText(/Can't add clients until the list loads/);
-    expect(screen.queryByRole("link", { name: /New client/ })).toBeNull();
-    // …and it must not read as a refusal aimed at the operator.
-    expect(container.textContent).not.toContain("does not have permission to");
+    expect(await screen.findByText(/Clients did not load/)).toBeTruthy();
+    expect((await screen.findByRole("link", { name: /New client/ })).getAttribute("href")).toBe("/admin/new");
   });
 
   it("offers nothing and explains nothing until an answer is in hand", () => {

@@ -59,7 +59,7 @@ async function mount(routes: Routes = {}) {
 }
 
 async function openWithButton() {
-  const trigger = screen.getByRole("button", { name: "Search clients and pages" });
+  const trigger = screen.getByRole("button", { name: "Find a client or page" });
   trigger.focus();
   await act(async () => fireEvent.click(trigger));
   return trigger;
@@ -74,7 +74,7 @@ describe("the admin command palette", () => {
   it("opens on Ctrl+K and Cmd+K, as a labelled modal with focus in the search box", async () => {
     await mount();
     await act(async () => fireEvent.keyDown(document, { key: "k", ctrlKey: true }));
-    const dialog = screen.getByRole("dialog", { name: "Search clients and pages" });
+    const dialog = screen.getByRole("dialog", { name: "Find a client or page" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(document.activeElement?.getAttribute("role")).toBe("combobox");
 

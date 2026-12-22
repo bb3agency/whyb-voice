@@ -104,6 +104,17 @@ describe("the console behind a live operator session", () => {
   });
 });
 
+describe("the console while its session is checked", () => {
+  it("draws its frame and this screen's name, with nothing in it to press", () => {
+    const { container } = renderShell({ [SESSION_ROUTE]: () => new Promise<Response>(() => undefined) });
+    expect(container.textContent).toContain("Operator console");
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+    expect(container.querySelector("main")?.id).toBe("main-content");
+    expect(container.querySelectorAll("a, button")).toHaveLength(0);
+    expect(container.textContent).not.toContain("console body");
+  });
+});
+
 describe("the console with no session", () => {
   it("is REPLACED by the gate, and asks the API for nothing else", async () => {
     /**

@@ -82,7 +82,7 @@ async function renderShell(me: AdminMe = SUPERADMIN) {
       { ...ROUTES, [ADMIN_ME_PATH]: me },
     );
   });
-  await screen.findByText(`${me.role} · all clients`);
+  await screen.findByText(me.role);
   return result;
 }
 
@@ -122,7 +122,7 @@ describe("the admin sidebar's groups", () => {
     await act(async () => {
       renderAdminPage(<AdminCommandPalette />, ROUTES);
     });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Search clients and pages" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find a client or page" })));
     const pages = within(await screen.findByRole("group", { name: "Pages" }));
     await pages.findByRole("option", { name: /Platform configuration/ });
     expect(pages.getAllByRole("option")).toHaveLength(SCREENS.length);

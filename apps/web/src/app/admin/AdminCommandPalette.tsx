@@ -63,12 +63,12 @@ export function AdminCommandPalette() {
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
-        aria-label="Search clients and pages"
-        className="press flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-body text-ink-muted hover:bg-ink/[0.04] touch:h-11 touch:min-w-11 justify-center dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 sm:w-56 sm:justify-start"
+        aria-label="Find a client or page"
+        className="press flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 dark:hover:bg-white/5 lg:w-52 lg:justify-start lg:border lg:border-line lg:bg-surface lg:px-2.5"
       >
         <Search aria-hidden className="h-4 w-4 shrink-0" />
-        <span className="hidden flex-1 text-left sm:inline">Search</span>
-        <kbd aria-hidden className="hidden rounded border border-line px-1.5 font-mono text-meta text-ink-faint sm:inline">
+        <span className="hidden flex-1 text-left text-body lg:inline">Find</span>
+        <kbd aria-hidden className="hidden rounded border border-line px-1.5 font-mono text-meta text-ink-faint lg:inline">
           {shortcut}
         </kbd>
       </button>
@@ -179,8 +179,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   return (
     <CommandPalette
-      label="Search clients and pages"
-      placeholder="Search clients, pages and actions"
+      label="Find a client or page"
+      placeholder="Client, page or action"
       emptyLabel="Nothing matches. Try a client name or slug."
       items={items}
       groups={groups}

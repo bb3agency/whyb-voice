@@ -9,9 +9,11 @@ import { ChevronRight, Lock, Menu, ShieldCheck } from "lucide-react";
 import { adminAccess, useAdminMe } from "@/app/admin/access";
 import { ADMIN_NAV as NAV, type NavItem } from "@/app/admin/adminNav";
 import { AdminCommandPalette } from "@/app/admin/AdminCommandPalette";
+import { AdminShellFallback } from "@/app/admin/AdminShellFallback";
 import { useNavFolds } from "@/app/admin/navFolds";
 import { Providers } from "@/app/providers";
 import { ToastProvider } from "@/components/arc/toast";
+import { BrandIcon } from "@/components/brand";
 import { NavDrawer } from "@/components/navDrawer";
 import {
   SIDEBAR_FOOTER_CLASS,
@@ -61,6 +63,7 @@ import { adminAuthn, ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
 import {
   AdminSessionGate,
   AdminSessionProvider,
+  useAdminSession,
   useAdminSessionRow,
 } from "@/lib/authn/adminSession";
 
@@ -375,8 +378,7 @@ function useCurrentRowInView(nav: RefObject<HTMLElement | null>, href: string | 
  */
 function IdentityFooter({ isCollapsed, onToggle }: { isCollapsed: boolean; onToggle: () => void }) {
   // Same query key as the nav's, so this shares that request rather than adding one.
-  const me = useAdminMe();
-  const role = me.data?.role;
+  const role = useAdminMe().data?.role;
 
   return (
     <div className={SIDEBAR_FOOTER_CLASS}>
@@ -408,16 +410,9 @@ function IdentityFooter({ isCollapsed, onToggle }: { isCollapsed: boolean; onTog
             <span className="block truncate text-sm font-semibold">
               Admin console
             </span>
-            {/* SHORT ENOUGH TO READ, rather than long and cut. This said `${role} · signed
-                in across every client`, which is 42 characters in a label that has ~171px
-                (255px panel less the footer's `px-3`, the row's `p-1.5`, the 36px glyph and
-                the gap) — so what an operator actually read was "superadmin · signed in
-                acros…", a phrase that ends mid-word and conveys nothing after the role. The
-                fix is the copy, not a `title`: a tooltip on a sentence nobody can read is a
-                workaround, and the cut fact — that this session is not inside any single
-                client — is sayable in three words. */}
+            {/* One of the two, never both: the 171px there is cut "superadmin · all clients". */}
             <span className="block truncate text-xs text-ink-muted">
-              {role ? `${role} · all clients` : "All clients"}
+              {role ?? "All clients"}
             </span>
           </SidebarLabel>
         </div>
@@ -591,6 +586,8 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
   const pathname = usePathname();
   const look = useLook();
   const tenantId = tenantIdOf(pathname);
+  // Find stands at the left as in the client console, unless this bar still holds the page's title.
+  const findFirst = look !== undefined || tenantId !== null;
 
   return (
     // Same rail as the client shell's header, for the same reason and in the same place —
@@ -604,6 +601,9 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
           className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-3`}
         >
           <div className="flex min-w-0 items-center gap-3">
+            <span className="shrink-0 sm:hidden">
+              <BrandIcon size={32} />
+            </span>
             <button
               type="button"
               onClick={onMenuToggle}
@@ -615,6 +615,7 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
             {/* The screens themselves carry no `<h1>`: the title lives here, derived from the
                 nav, so it cannot say one thing in the sidebar and another on the page. A
                 client's pages are the exception — see `TenantCrumb`. */}
+            {findFirst && <AdminCommandPalette />}
             {tenantId ? (
               <TenantCrumb tenantId={tenantId} />
             ) : look ? null : (
@@ -628,7 +629,7 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 lg:gap-4">
-            <AdminCommandPalette />
+            {!findFirst && <AdminCommandPalette />}
             <AttentionBell />
           </div>
         </div>
@@ -743,6 +744,13 @@ function AdminMfaGate({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** The frame of the console while the session is checked; every other answer is the gate's own. */
+function AdminConsoleGate({ children }: { children: React.ReactNode }) {
+  const { status } = useAdminSession();
+  if (status === "restoring") return <AdminShellFallback />;
+  return <AdminSessionGate landmark>{children}</AdminSessionGate>;
+}
+
 export default function AdminLayout({
   children,
 }: {
@@ -756,7 +764,7 @@ export default function AdminLayout({
       <LookMarker />
       {/* `landmark`: the gate replaces the entire shell, so it owns the document's
           `main` and its heading while it is on screen. See `SessionGate`. */}
-      <AdminSessionGate landmark>
+      <AdminConsoleGate>
         <ViewAsGrantsOwner />
         <Providers>
           <AdminIdleWarning />
@@ -827,7 +835,7 @@ export default function AdminLayout({
             </ToastProvider>
           </AdminMfaGate>
         </Providers>
-      </AdminSessionGate>
+      </AdminConsoleGate>
     </AdminSessionProvider>
   );
 }
