@@ -1884,6 +1884,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/calls/{call_id}/words-so-far": BoundedByConstruction(
         by="the turns of ONE running call: `CallReport.turns` holds 2,000 at the most."
     ),
+    "GET /v1/calls/{call_id}/hearing/words": BoundedByConstruction(
+        by="the words of ONE recording heard twice, bounded by `CALL_CAP_MAX_S` (3600)."
+    ),
     "GET /v1/calls/{call_id}/transcript/raw": BoundedByConstruction(
         by="the turns of ONE call, bounded by `CALL_CAP_MAX_S` (3600) like the redacted twin."
     ),

@@ -262,6 +262,8 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.copilot.plan_routes import router as copilot_plans_router
     from apps.api.copilot.routes import router as copilot_router
     from apps.api.copilot.routine_routes import router as copilot_routines_router
+    from apps.api.crm.hearing_hook_routes import router as hearing_hook_router
+    from apps.api.crm.hearing_routes import router as hearing_router
     from apps.api.crm.import_column_routes import router as import_columns_router
     from apps.api.crm.routes import router as crm_router
     from apps.api.crm.stage_routes import router as lead_stages_router
@@ -487,6 +489,8 @@ def _mount_routers(application: FastAPI) -> None:
     # `/v1/admin/tenants/{tenant_id}` and would swallow a literal segment beside it.
     application.include_router(number_pricing_router)
     application.include_router(crm_router)
+    application.include_router(hearing_router)
+    application.include_router(hearing_hook_router)
     application.include_router(swipe_router)
     application.include_router(lead_stages_router)
     application.include_router(import_columns_router)

@@ -168,6 +168,9 @@ PROFILES: dict[str, LimitProfile] = {
     # Pipecat Cloud and Cloudflare saying our account is near a limit (D-1168): a few a month, so
     # more than this from one address is a flood. Its own name is what an operator reads off a 429.
     "webhook_service": LimitProfile("webhook_service", per_client=120, per_tenant=None),
+    # The words of a recording Plivo heard for an operator (D-1175): one an asking, at most three
+    # tries each.
+    "webhook_heard": LimitProfile("webhook_heard", per_client=60, per_tenant=None),
     # Browser-tier violation reports (D-541). Its own profile because the caller is a
     # BROWSER with no session and no tenant, and because the traffic shape is unlike every
     # other unauthenticated surface here: one page load that trips a policy can emit a
@@ -303,6 +306,7 @@ RULES: tuple[Rule, ...] = (
     Rule("/hooks/v1/resend", "webhook_email"),
     Rule("/hooks/v1/pipecat-cloud", "webhook_service"),
     Rule("/hooks/v1/cloudflare", "webhook_service"),
+    Rule("/hooks/v1/plivo/heard/**", "webhook_heard"),
     # No method set, deliberately: this is a FAMILY rule (like `/hooks/v1/razorpay`
     # above) and not a cost weight over one. `tests/rate_limit_census_test` reads
     # `Rule.methods` as the structural difference between the two, and a cost weight is
@@ -399,6 +403,7 @@ RULES: tuple[Rule, ...] = (
     # the AI allowance, which bounds the money but not the rate: at `client_api` (240/min)
     # one session could queue a model call every quarter second.
     Rule("/v1/calls/*/translation", "costly", _m("POST")),
+    Rule("/v1/calls/*/hearing", "costly", _m("POST")),
     Rule("/v1/agents/*/script/tests", "costly", _m("POST")),
     Rule("/v1/agents/*/try-chat", "costly", _m("POST")),
     Rule("/v1/campaigns/*/rehearse", "costly", _m("POST")),

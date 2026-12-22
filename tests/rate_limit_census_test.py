@@ -120,6 +120,7 @@ def test_every_rule_names_a_profile_that_exists() -> None:
         ("/hooks/v1/razorpay", "POST", "webhook_payment"),
         ("/hooks/v1/pipecat-cloud", "POST", "webhook_service"),
         ("/hooks/v1/cloudflare", "POST", "webhook_service"),
+        ("/hooks/v1/plivo/heard/{tenant_id}/{hearing_id}", "POST", "webhook_heard"),
         # Cost weighting: the expensive route and its cheap neighbour under one prefix.
         ("/v1/leads/export.csv", "GET", "bulk_read"),
         ("/v1/leads/{lead_id}", "GET", "client_api"),
@@ -133,6 +134,7 @@ def test_every_rule_names_a_profile_that_exists() -> None:
         # Every one-click LLM or engine round trip a client can start (security pass,
         # 11 Oct 2026): these sat at `client_api`, 240/min.
         ("/v1/calls/{call_id}/translation", "POST", "costly"),
+        ("/v1/calls/{call_id}/hearing", "POST", "costly"),
         ("/v1/agents/{agent_id}/script/tests", "POST", "costly"),
         ("/v1/agents/{agent_id}/script/tests", "GET", "client_api"),
         ("/v1/agents/{agent_id}/try-chat", "POST", "costly"),

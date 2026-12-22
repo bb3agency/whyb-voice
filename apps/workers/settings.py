@@ -432,6 +432,12 @@ from apps.workers.razorpay_jobs import (
     settle_waiting_refunds,
     sweep_auto_recharge,
 )
+from apps.workers.recording_hearings import CLOSE_MINUTES as HEARING_CLOSE_MINUTES
+from apps.workers.recording_hearings import (
+    close_unanswered_hearings,
+    send_recording_hearing,
+    take_recording_hearing,
+)
 from apps.workers.recording_watch import (
     RECORDING_WATCH_MINUTE,
     recopy_call_recording,
@@ -706,6 +712,9 @@ FUNCTIONS: list[Any] = [
         # A warm hand-over nobody joined, ended (`engine/plivo_mpc`): queued at its deadline by
         # the api and when voice-runtime hears the person or the caller leave.
         settle_warm_hand_over,
+        # A recorded call an operator has heard again, and its words when they come (D-1175).
+        send_recording_hearing,
+        take_recording_hearing,
         # D-841. One call's failed reading read again, queued by `sweep_failed_extractions`.
         reread_call_extraction,
         notify_hot_lead,
@@ -1236,6 +1245,14 @@ CRON_JOBS = [
         walk=bounded("one scan function over settled calls, capped per batch"),
         hour={VOICE_CALL_PRUNE_HOUR},
         minute={VOICE_CALL_PRUNE_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # A recording sent to be heard again whose words never came: Plivo tries three times, and
+    # tells nobody of a job it lost.
+    _cron(
+        traced_job(close_unanswered_hearings),
+        walk=bounded("one scan function over open askings, nearly always none"),
+        minute=HEARING_CLOSE_MINUTES,
         max_tries=WORKER_MAX_TRIES,
     ),
     # Plivo's live calls, queued dials and yesterday's call records against ours: an orphan call

@@ -3,7 +3,7 @@
 voice-runtime deliberately holds no `PLATFORM_KEK` (`compose.prod.yml`: "THE KEK STAYS OUT OF
 THE INTERNET-FACING SERVICE"), yet it must prove every delivery before it acks and must not
 put a caller's words on the queue in the clear. So a second, narrower key,
-`ENGINE_INTAKE_KEK`, is used for exactly four things:
+`ENGINE_INTAKE_KEK`, is used for exactly five things:
 
 * the secret in the address an engine that signs nothing is given (Bolna, Exotel; Plivo signs and
   carries it as well), derived rather than stored (`engine_callback_secret`);
@@ -11,7 +11,9 @@ put a caller's words on the queue in the clear. So a second, narrower key,
 * a verified delivery's body, sealed by the receiver for the queue and opened by the worker,
   so it crosses Redis as ciphertext rather than as a caller's words (hard rule 6);
 * the token a carrier that signs (Plivo) signs its requests with, sealed by the workers for
-  voice-runtime (`reliability/carrier_signing`).
+  voice-runtime (`reliability/carrier_signing`);
+* the signature on the address the words of one recorded call are sent to
+  (`reliability/heard_address`).
 
 Holding it opens one vendor credential and no other: the carrier's signing token, which checking
 the carrier's signature needs (HMAC is symmetric). Every other credential stays under
@@ -139,10 +141,8 @@ def callback_secret_matches(engine: str, presented: str | None, *, ring: KekRing
 _CLAIM_SIGNATURE_BYTES: Final = 16
 
 
-def _claim_signature(key: Kek, claim: str) -> str:
-    whole = hmac.new(
-        key.material, b"calevate/call-claim/v2\x00" + claim.encode(), hashlib.sha256
-    ).digest()
+def _claim_signature(key: Kek, claim: str, *, label: bytes = b"calevate/call-claim/v2") -> str:
+    whole = hmac.new(key.material, label + b"\x00" + claim.encode(), hashlib.sha256).digest()
     return base64.urlsafe_b64encode(whole[:_CLAIM_SIGNATURE_BYTES]).decode().rstrip("=")
 
 
@@ -162,6 +162,26 @@ def call_claim_key(claim: str, signature: str) -> Kek | None:
         if hmac.compare_digest(_claim_signature(key, claim).encode(), signature.encode()):
             return key
     return None
+
+
+_HEARD_ADDRESS_LABEL: Final = b"whyb/heard-address/v1"
+
+
+def sign_heard_address(claim: str) -> str:
+    """The signature of the address one recorded call's words are sent to. A label of its own, so
+    no call claim can pass for one."""
+    return _claim_signature(intake_ring().active, claim, label=_HEARD_ADDRESS_LABEL)
+
+
+def heard_address_signed(claim: str, signature: str) -> bool:
+    """Did we sign this, under the active key or one being rotated out?"""
+    ring = intake_ring()
+    return any(
+        hmac.compare_digest(
+            _claim_signature(key, claim, label=_HEARD_ADDRESS_LABEL).encode(), signature.encode()
+        )
+        for key in (ring.active, *ring.retired)
+    )
 
 
 # --- sealed deliveries ----------------------------------------------------------------
@@ -261,10 +281,12 @@ __all__ = [
     "callback_secret_matches",
     "delivery_context",
     "engine_callback_secret",
+    "heard_address_signed",
     "intake_ring",
     "open_carrier_tokens",
     "open_delivery",
     "seal_carrier_tokens",
     "seal_delivery",
     "sign_call_claim",
+    "sign_heard_address",
 ]

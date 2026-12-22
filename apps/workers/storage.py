@@ -1429,6 +1429,31 @@ async def object_exists(key: str) -> bool:
         raise StorageUnavailableError(f"object head failed: {type(exc).__name__}") from exc
 
 
+async def recording_size(key: str) -> int | None:
+    """The bytes in one recording of ours; None when it is gone. RAISES when the store did not
+    answer."""
+    bucket = get_settings().object_store_bucket
+
+    def _size() -> int | None:
+        try:
+            return int(_client().head_object(Bucket=bucket, Key=key)["ContentLength"])
+        except ClientError as exc:
+            if str(exc.response.get("Error", {}).get("Code")) in _ABSENT_CODES:
+                return None
+            raise
+
+    try:
+        return await _in_thread(_size, deadline_s=STORE_CALL_DEADLINE_S)
+    except (BotoCoreError, ClientError) as exc:
+        raise StorageUnavailableError(f"recording head failed: {type(exc).__name__}") from exc
+
+
+async def read_recording(key: str) -> bytes | None:
+    """One recording's sound, or None when it is gone (`read_kb_object`'s contract). The whole file
+    is held in memory, so the caller looks at `recording_size` first."""
+    return await read_kb_object(key)
+
+
 async def seen_recording(key: str) -> str:
     """The key of a recording that was put in our own store, once a HEAD shows sound in it.
     RAISES as a failed copy does, so a missing one is retried and alarmed on like any other."""

@@ -187,6 +187,10 @@ ALLOWED_ROUTES: dict[str, RawDisclosure] = {
     "/v1/calls/{call_id}/transcript/raw": RawDisclosure(
         "requires calls:read_raw AND writes audit_log in the same transaction"
     ),
+    "/v1/calls/{call_id}/hearing/words": RawDisclosure(
+        "the same words heard twice (D-1175), for an operator in a view-as session. Requires "
+        "calls:read_raw AND writes audit_log in the same transaction"
+    ),
     "/v1/integrations/deliveries/{delivery_id}/payload": RawDisclosure(
         "the delivered CRM body, byte for byte — a lead's name and number in whatever "
         "form the endpoint's own opt-in produced. Requires calls:read_raw AND writes "

@@ -564,6 +564,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "service_webhook_rejected": "attention",
     "service_webhook_not_configured": "attention",
     "service_hook_deferred": "attention",
+    # An operator asked for these words and the card says when they do not come.
+    "hearing_deferred": "record",
     "carrier_balance_low": "attention",
     "carrier_balance_critical": "page",
     "carrier_balance_unread": "attention",
