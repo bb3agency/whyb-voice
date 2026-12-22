@@ -314,7 +314,7 @@ export function LiveActivity({
                 setPeeking(false);
               } else onDismiss?.();
             }}
-            className="pointer-events-auto relative overflow-hidden rounded-[11px] border border-line bg-surface shadow-[inset_0_1.5px_0_rgba(255,255,255,0.95),0_1px_2px_rgba(28,25,23,0.07),0_16px_36px_-18px_rgba(28,25,23,0.5)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_2px_12px_rgba(0,0,0,0.55)]"
+            className="pointer-events-auto relative overflow-hidden rounded-md border border-line bg-surface shadow-raised"
           >
             <motion.div
               ref={compactRef}
@@ -357,7 +357,7 @@ export function LiveActivity({
                     type="button"
                     tabIndex={expanded ? 0 : -1}
                     onClick={activity.action.onClick}
-                    className="inline-flex h-[24px] shrink-0 select-none items-center whitespace-nowrap rounded-[6px] border border-line bg-surface px-2 text-[11px] font-medium text-ink shadow-[inset_0_1.5px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(28,25,23,0.06),0_1px_2px_rgba(28,25,23,0.08)] outline-none transition-[background-color,border-color,box-shadow] duration-150 hover:bg-ink/[0.04] focus-visible:border-brand active:translate-y-px dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_1px_2px_rgba(0,0,0,0.4)] dark:focus-visible:border-brand-bright"
+                    className="inline-flex h-[24px] shrink-0 select-none items-center whitespace-nowrap rounded-[6px] border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none transition-[background-color,border-color,box-shadow] duration-150 hover:bg-ink/[0.04] focus-visible:border-brand active:translate-y-px dark:focus-visible:border-brand-bright"
                   >
                     {activity.action.label}
                   </button>

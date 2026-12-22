@@ -177,10 +177,14 @@ export function NumberField({
             }}
             onBlur={commitDraft}
             onKeyDown={onKeyDown}
-            className="min-w-0 flex-1 border-0 bg-transparent px-2 py-1.5 text-center text-sm tabular-nums text-ink outline-none focus:outline-none disabled:text-ink-faint"
+            className={clsx(
+              "min-w-0 flex-1 border-0 bg-transparent py-1.5 text-sm tabular-nums text-ink outline-none focus:outline-none disabled:text-ink-faint",
+              // The number and its unit meet in the middle, where a plain number stands.
+              unit ? "min-w-10 pl-2 pr-1 text-right" : "px-2 text-center",
+            )}
           />
           {unit ? (
-            <span aria-hidden className="flex items-center pr-2 text-sm text-ink-muted">
+            <span aria-hidden className="flex grow basis-0 items-center pr-2 text-sm text-ink-muted">
               {unit}
             </span>
           ) : null}

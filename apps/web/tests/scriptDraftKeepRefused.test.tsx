@@ -110,7 +110,7 @@ describe("other refusals of Keep", () => {
     );
     await pressKeep({ kind: "campaign", id: "c1" });
     const keep = await screen.findByRole("button", { name: "Keep" });
-    await vi.waitFor(() => expect(keep.getAttribute("data-status")).toBe("error"));
+    await vi.waitFor(() => expect(keep.getAttribute("data-status")).toBe("refused"));
     expect(keep.textContent).not.toContain("Try again");
   });
 });

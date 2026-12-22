@@ -101,7 +101,7 @@ export function Metric({
         <p className={`text-title tabular-nums [overflow-wrap:anywhere] sm:text-figure ${VALUE_TONES[tone]}`}>
           {compared === undefined ? shown : <FlashValue value={compared}>{shown}</FlashValue>}
         </p>
-        {trend ? <div className="mb-1.5 shrink-0">{trend}</div> : null}
+        {trend ? <div className="mb-1.5 shrink-0 max-xl:basis-full">{trend}</div> : null}
         {status ? <StatusPill tone={status.tone} className="mb-1.5">{status.label}</StatusPill> : null}
       </div>
       {delta ? (

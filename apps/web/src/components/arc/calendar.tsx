@@ -147,11 +147,11 @@ export function Calendar({
           <ChevronRight aria-hidden className="h-4 w-4" />
         </button>
       </div>
-      <table role="grid" aria-label={`${label}, ${formatMonth(focus)}`} className="w-full border-collapse">
+      <table role="grid" aria-label={`${label}, ${formatMonth(focus)}`} className="w-full table-fixed border-collapse">
         <thead>
           <tr>
             {names.map((name) => (
-              <th key={name} scope="col" abbr={name} className="pb-1 text-center text-[11px] font-medium text-ink-faint">
+              <th key={name} scope="col" abbr={name} className="pb-1 text-center text-[12px] text-ink-faint">
                 {name}
               </th>
             ))}
@@ -169,7 +169,14 @@ export function Calendar({
                 const inside = range !== null && day > range.start && day < range.end;
                 const picked = single || edge || day === rangeAnchor;
                 return (
-                  <td key={day} role="gridcell" aria-selected={picked || inside || undefined} className="p-0 text-center">
+                  <td key={day} role="gridcell" aria-selected={picked || inside || undefined} className={clsx(
+                      "p-0 text-center",
+                      inside && "bg-brand-soft",
+                      // Half a cell of colour behind each end, so the chosen days are one band.
+                      range !== null && range.start !== range.end && day === range.start && "bg-linear-to-r from-transparent from-50% to-brand-soft to-50%",
+                      range !== null && range.start !== range.end && day === range.end && "bg-linear-to-l from-transparent from-50% to-brand-soft to-50%",
+                    )}
+                  >
                     <button
                       ref={(node) => {
                         if (node) cells.current.set(day, node);
@@ -195,7 +202,7 @@ export function Calendar({
                         picked
                           ? "bg-brand-strong font-semibold text-white"
                           : inside
-                            ? "rounded-none bg-brand-soft text-ink"
+                            ? "text-ink"
                             : off
                               ? "cursor-not-allowed text-ink-faint/60 line-through decoration-ink-faint/40"
                               : outside
@@ -218,6 +225,10 @@ export function Calendar({
 }
 
 const TRIGGER = clsx(FIELD_FLUSH, "flex items-center gap-2 text-left disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-faint");
+
+/** Inside the field's right end, so a date with something to clear is as wide as one without. */
+const CLEAR =
+  "absolute inset-y-0 right-0.5 my-auto grid h-8 w-8 place-items-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11";
 
 export type DatePickerProps = {
   label: string;
@@ -257,7 +268,7 @@ export function DatePicker({
   return (
     <Field label={label} hideLabel={hideLabel} hint={hint} error={error} className={className}>
       {(control) => (
-        <div className="relative mt-1 flex max-w-64 items-center gap-1">
+        <div className="relative mt-1 max-w-64">
           <Popover
             label={label}
             open={open}
@@ -265,7 +276,7 @@ export function DatePicker({
             align="start"
             className="w-[min(20rem,calc(100vw-1rem))]"
             trigger={
-              <button type="button" {...control} disabled={disabled} className={TRIGGER}>
+              <button type="button" {...control} disabled={disabled} className={clsx(TRIGGER, clearable && value && "pr-9 touch:pr-12")}>
                 <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
                 <span className={clsx("min-w-0 flex-1 truncate", !value && "text-ink-muted")}>
                   {value ? formatDateShort(value) : placeholder}
@@ -291,7 +302,7 @@ export function DatePicker({
               type="button"
               aria-label={clearLabel}
               onClick={() => onChange(null)}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
+              className={CLEAR}
             >
               <X aria-hidden className="h-4 w-4" />
             </button>
@@ -375,7 +386,7 @@ export function DateRangePicker({
   return (
     <Field label={label} hideLabel={hideLabel} hint={hint} error={error} className={className}>
       {(control) => (
-        <div className="relative mt-1 flex max-w-80 items-center gap-1">
+        <div className="relative mt-1 max-w-80">
           <Popover
             label={label}
             open={open}
@@ -386,7 +397,7 @@ export function DateRangePicker({
             align="start"
             className="w-[min(32rem,calc(100vw-1rem))]"
             trigger={
-              <button type="button" {...control} disabled={disabled} className={TRIGGER}>
+              <button type="button" {...control} disabled={disabled} className={clsx(TRIGGER, value && "pr-9 touch:pr-12")}>
                 <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
                 <span className={clsx("min-w-0 flex-1 truncate", !value && "text-ink-muted")}>
                   {value ? formatDateRange(value.start, value.end) : placeholder}
@@ -432,7 +443,7 @@ export function DateRangePicker({
               type="button"
               aria-label={clearLabel}
               onClick={() => onChange(null)}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
+              className={CLEAR}
             >
               <X aria-hidden className="h-4 w-4" />
             </button>

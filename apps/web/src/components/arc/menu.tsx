@@ -101,7 +101,7 @@ export function Menu({
           )}
         >
           {items.map((item) => (
-            <MenuRow key={item.id} item={item} />
+            <MenuRow key={item.id} item={item} keepIconRoom={items.some((each) => each.icon)} />
           ))}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -109,13 +109,13 @@ export function Menu({
   );
 }
 
-function MenuRow({ item }: { item: MenuItem }) {
+function MenuRow({ item, keepIconRoom }: { item: MenuItem; keepIconRoom: boolean }) {
   const uid = useId();
   const hintId = item.hint ? `${uid}-hint` : undefined;
   const body = (
     <>
-      {item.icon && (
-        <span aria-hidden className="shrink-0 text-ink-faint">
+      {keepIconRoom && (
+        <span aria-hidden className="min-w-4 shrink-0 text-ink-faint">
           {item.icon}
         </span>
       )}

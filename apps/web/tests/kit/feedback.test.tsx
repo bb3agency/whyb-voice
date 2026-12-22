@@ -150,7 +150,7 @@ describe("useActionFeedback", () => {
   it("puts a failure on the button and in an assertive toast with the server's words, never its code", async () => {
     render(wrap(<Rename fail />));
     fireEvent.click(screen.getByRole("button", { name: "Rename agent" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Rename agent" }).dataset.status).toBe("error"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Rename agent" }).dataset.status).toBe("refused"));
     const toast = await screen.findByRole("group", { name: "Error: That name is taken" });
     expect(toast.textContent).toContain("Another agent is already called Reception.");
     expect(toast.textContent).not.toContain("agent_name_taken");
@@ -286,7 +286,7 @@ describe("useActionFeedback", () => {
   it("raises no toast when the screen shows the failure inline", async () => {
     render(wrap(<Rename fail inline />));
     fireEvent.click(screen.getByRole("button", { name: "Rename agent" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Rename agent" }).dataset.status).toBe("error"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Rename agent" }).dataset.status).toBe("refused"));
     expect(screen.queryByRole("group", { name: /Error/ })).toBeNull();
   });
 });

@@ -400,3 +400,30 @@
     height: 1rem;
   }
 }
+
+/* A SWITCH: grey when off, so the whole of it is seen on a white panel (3.5:1), and the look's own
+   green when on, like everything else that is chosen. */
+:root:has([data-look="whyb"]) [data-switch] {
+  border-color: transparent;
+  background-color: #7f8b85;
+}
+:root:has([data-look="whyb"]) [data-switch]::after {
+  background-color: #ffffff;
+}
+:root:has([data-look="whyb"]) .peer:checked ~ [data-switch] {
+  background-color: var(--action);
+}
+
+/* The gap inside a focus ring is the colour of what the control stands on. White alone drew a band
+   on the page's green-grey. The library registers its own variable as not inherited, hence two. */
+@layer base {
+  :root:has([data-look="whyb"]) {
+    --ring-ground: var(--page);
+  }
+  :root:has([data-look="whyb"]) :is([data-slot="panel"], [role="dialog"], [role="alertdialog"], header, aside) {
+    --ring-ground: var(--surface);
+  }
+  :root:has([data-look="whyb"]) :is(a, button, input, select, textarea, summary, span, [tabindex]) {
+    --tw-ring-offset-color: var(--ring-ground);
+  }
+}

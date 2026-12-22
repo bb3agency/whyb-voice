@@ -299,8 +299,8 @@ describe("the account's default model tier", () => {
     expect(refusal.textContent).toContain("Plus isn't switched on for your account yet.");
     // Nothing moved: the account still follows WHYB Voice's default, which is what runs now.
     expect(radio(/^WHYB Voice's default/).closest("label")?.textContent).toContain("the model running now");
-    // The bar stays, its button on the error face; no saved tick anywhere.
-    expect(screen.getByRole("button", { name: /Save model/ }).getAttribute("data-status")).toBe("error");
+    // The bar stays, its button on the refused face; no saved tick anywhere.
+    expect(screen.getByRole("button", { name: /Save model/ }).getAttribute("data-status")).toBe("refused");
     expect(container.querySelector('[data-status="success"]')).toBeNull();
     expect(screen.queryAllByRole("status").some((s) => /saved/i.test(s.textContent ?? ""))).toBe(false);
   });

@@ -197,7 +197,7 @@ export function ChartFrame({
   const key = legend && legend.length > 1 && plotState === "ready" ? <Legend items={legend} /> : null;
   return (
     <figure aria-labelledby={titleId} className={clsx("min-w-0 space-y-3", className)}>
-      <div className={clsx("flex flex-wrap justify-between gap-x-4 gap-y-1", heading ? "items-start" : "items-center")}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         {heading ? (
           <figcaption className="flex min-w-0 flex-1 basis-40 flex-wrap items-baseline gap-x-3">
             <Heading id={titleId} className="text-heading text-ink [overflow-wrap:anywhere]">

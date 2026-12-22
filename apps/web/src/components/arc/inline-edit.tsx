@@ -228,7 +228,7 @@ export function InlineEdit({
             if (!busy) commit();
           }}
           className={clsx(
-            "min-w-0 flex-1 rounded-md border bg-surface px-1.5 py-0.5 text-ink focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25",
+            "touch:min-h-11 min-w-0 flex-1 rounded-md border bg-surface px-1.5 py-0.5 text-ink focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25",
             problem ? "border-danger" : "border-line",
             textClassName,
           )}

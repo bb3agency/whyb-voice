@@ -277,7 +277,7 @@ export function WizardSteps({
           const tile = (
             <motion.span
               aria-hidden
-              className={`grid size-7 place-items-center rounded-[8px] border text-[11.5px] font-medium tabular-nums transition-colors duration-150 ${
+              className={`grid size-7 place-items-center rounded-md border text-[11.5px] font-medium tabular-nums transition-colors duration-150 ${
                 done
                   ? "border-brand-strong bg-brand-strong text-white"
                   : here
@@ -337,7 +337,7 @@ export function WizardSteps({
                     intent.current = "list";
                     goTo(i);
                   }}
-                  className="inline-flex items-center justify-center rounded-[8px] outline-none touch:min-h-11 touch:min-w-11 focus-visible:ring-2 focus-visible:ring-brand"
+                  className="inline-flex items-center justify-center rounded-md outline-none touch:min-h-11 touch:min-w-11 focus-visible:ring-2 focus-visible:ring-brand"
                 >
                   {tile}
                   {name}
@@ -375,7 +375,7 @@ export function WizardSteps({
         style={auto ? undefined : { height }}
         className={`relative outline-none ${auto ? "" : "overflow-hidden"} ${
           framed
-            ? "rounded-[11px] border border-line bg-surface transition-[border-color] duration-150 focus-visible:border-brand dark:focus-visible:border-brand-bright"
+            ? "rounded-md border border-line bg-surface transition-[border-color] duration-150 focus-visible:border-brand dark:focus-visible:border-brand-bright"
             : "rounded-sm focus-visible:ring-2 focus-visible:ring-brand"
         }`}
       >
@@ -448,7 +448,7 @@ export function WizardSteps({
                 intent.current = "panel";
                 back();
               }}
-              className="button-words h-9 touch:h-11 rounded-[9px] border border-line bg-surface px-3 text-[13px] font-emphasis text-ink outline-none transition-[border-color] duration-150 hover:border-ink/20 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              className="button-words h-9 touch:h-11 rounded-md border border-line bg-surface px-3 text-[13px] font-emphasis text-ink outline-none transition-[border-color] duration-150 hover:border-ink/20 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             >
               {backLabel}
             </motion.button>
@@ -473,7 +473,7 @@ export function WizardSteps({
                   : { duration: 0.14, ease: EXIT_EASE },
               }}
               transition={reduced ? { duration: 0 } : CROSSFADE}
-              className={`${extraActions ? "" : "ml-auto"} button-words grid h-9 touch:h-11 place-items-center rounded-[9px] bg-action px-3.5 text-[13px] font-emphasis text-on-action outline-none transition-colors duration-150 [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2`}
+              className={`${extraActions ? "" : "ml-auto"} button-words grid h-9 touch:h-11 place-items-center rounded-md bg-action px-3.5 text-[13px] font-emphasis text-on-action outline-none transition-colors duration-150 [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2`}
             >
               <span aria-hidden className="invisible col-start-1 row-start-1">
                 {finishLabel.length > nextLabel.length ? finishLabel : nextLabel}

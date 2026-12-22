@@ -218,7 +218,7 @@ export function ToggleSwitch({
             onChange(event.target.checked);
           }}
         />
-        <span aria-hidden className={SWITCH_TRACK} />
+        <span aria-hidden data-switch className={SWITCH_TRACK} />
         <span className="min-w-0">
           <span className="block text-sm font-emphasis text-ink">{label}</span>
           {hint && <span className="block text-xs text-ink-muted">{hint}</span>}
@@ -561,7 +561,7 @@ export function StatTile({
         >
           {value ?? "—"}
         </p>
-        {hint && <div className="mt-1 text-[11px] text-ink-muted">{hint}</div>}
+        {hint && <div className="mt-1 text-[12px] text-ink-muted">{hint}</div>}
       </div>
     </div>
   );

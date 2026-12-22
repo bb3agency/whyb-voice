@@ -521,6 +521,12 @@
       transform: scale(0.97);
     }
   }
+  /* The press still answers where nothing may move. */
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled):not([aria-disabled="true"]) {
+      filter: brightness(0.93);
+    }
+  }
 }
 
 /*

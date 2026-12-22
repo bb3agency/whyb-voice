@@ -225,7 +225,7 @@ function Track({
       <div
         role="radiogroup"
         aria-label={label}
-        className={`relative inline-grid ${wrap ? "w-full sm:w-max" : fill ? "w-full min-w-max sm:w-max" : "w-max"} select-none rounded-[10px] bg-ink/[0.05] p-[3px] shadow-[inset_0_0_0_1px_var(--line)]`}
+        className={`relative inline-grid ${wrap ? "w-full sm:w-max" : fill ? "w-full min-w-max sm:w-max" : "w-max"} select-none rounded-md bg-ink/[0.05] p-[3px] shadow-[inset_0_0_0_1px_var(--line)]`}
         style={{ gridTemplateColumns: `repeat(${count}, ${wrap ? "minmax(0, 1fr)" : "1fr"})`, touchAction: "manipulation" }}
       >
         <motion.div

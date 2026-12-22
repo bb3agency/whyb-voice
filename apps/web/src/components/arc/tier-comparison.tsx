@@ -106,7 +106,7 @@ export function TierComparison({
               )}
             >
               <div className="space-y-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
                   <h3 className="text-heading text-ink">{tier.name}</h3>
                   {current ? (
                     <span className="rounded-full bg-brand-soft px-2 py-0.5 text-meta font-emphasis text-brand-strong">

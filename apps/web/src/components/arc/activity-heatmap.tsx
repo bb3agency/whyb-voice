@@ -87,7 +87,7 @@ export function ActivityHeatmap({
         <div className="grid grid-cols-[2rem_repeat(24,minmax(0,1fr))] gap-[2px]">
           {grid.map((row, d) => (
             <div key={d} className="contents">
-              <span className="pr-1 text-[11px] leading-none text-ink-faint self-center">{weekdays[d] ?? DAYS[d]}</span>
+              <span className="pr-1 text-[12px] leading-none text-ink-faint self-center">{weekdays[d] ?? DAYS[d]}</span>
               {row.map((v, h) => (
                 <span
                   key={h}
@@ -105,7 +105,7 @@ export function ActivityHeatmap({
           ))}
           <span />
           {Array.from({ length: 24 }, (_, h) => (
-            <span key={h} className="whitespace-nowrap text-[10px] text-ink-faint">
+            <span key={h} className="whitespace-nowrap text-[11px] text-ink-faint">
               {h % 6 === 0 ? hourWords(h) : ""}
             </span>
           ))}
@@ -119,7 +119,7 @@ export function ActivityHeatmap({
             {formatCount(grid[hover.d][hover.h])} {unit}
           </ChartTooltip>
         ) : null}
-        <div className="mt-3 flex items-center justify-end gap-1.5 text-[11px] text-ink-faint">
+        <div className="mt-3 flex items-center justify-end gap-1.5 text-[12px] text-ink-faint">
           <span>{fewerLabel}</span>
           {[0, 1, 2, 3, 4].map((s) => (
             <span key={s} className="h-2.5 w-2.5 rounded-[2px]" style={{ background: fill(s) }} />

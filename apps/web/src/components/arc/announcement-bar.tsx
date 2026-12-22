@@ -116,8 +116,8 @@ export function AnnouncementBar({
       data-tone={tone}
       className="border-b border-line bg-surface px-4 text-ink lg:px-8"
     >
-      <div className={clsx(SHELL_RAIL_CLASS, "flex items-center gap-3 py-1 text-sm")}>
-        <span aria-hidden className={clsx("h-2 w-2 shrink-0 rounded-full", TONE_DOT[tone])} />
+      <div className={clsx(SHELL_RAIL_CLASS, "flex items-start gap-x-3 py-1 text-sm max-sm:flex-wrap sm:items-center")}>
+        <span aria-hidden className={clsx("h-2 w-2 shrink-0 rounded-full max-sm:mt-2.5", TONE_DOT[tone])} />
         <div className="min-w-0 flex-1 py-1">
           <p ref={text} className={clsx("break-words", !expanded && "max-sm:line-clamp-2")}>
             <span className="font-semibold">{title}</span>
@@ -135,7 +135,7 @@ export function AnnouncementBar({
           ) : null}
         </div>
         {action ? (
-          <Link href={action.href} className={clsx(TEXT_ACTION, "max-w-[40%] shrink-0 whitespace-normal")}>
+          <Link href={action.href} className={clsx(TEXT_ACTION, "shrink-0 whitespace-normal max-sm:order-last max-sm:ml-3 sm:max-w-[40%]")}>
             {/* Cut to two lines like the headline, and opened by the same "More": a long
                 link label used to stay cut with no way to read it. */}
             <span ref={link} className={clsx("break-words", !expanded && "line-clamp-2")}>
@@ -151,7 +151,7 @@ export function AnnouncementBar({
             onClick={() => {
               if (!busy) onDismiss();
             }}
-            className="press -mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
+            className="press -mr-2 flex h-8 w-8 max-sm:-mt-0.5 max-sm:touch:-mt-2 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
           >
             <X aria-hidden className={clsx("h-4 w-4", busy && "opacity-40")} />
           </button>

@@ -198,7 +198,7 @@ function Columns({
               y={y(t)}
               dy="0.32em"
               textAnchor={inPanel ? "start" : "end"}
-              className="fill-ink-faint text-[11px] tabular-nums"
+              className="fill-ink-faint text-[12px] tabular-nums"
             >
               {formatTick(t)}
             </text>
@@ -221,7 +221,7 @@ function Columns({
                 return d ? <path key={s.label} d={d} fill={fillOf(s, si)} /> : null;
               })}
               {i % every === 0 || i === categories.length - 1 ? (
-                <text x={margin.left + band * i + band / 2} y={height - 6} textAnchor="middle" className="fill-ink-faint text-[11px]">
+                <text x={margin.left + band * i + band / 2} y={height - 6} textAnchor="middle" className="fill-ink-faint text-[12px]">
                   {c}
                 </text>
               ) : null}

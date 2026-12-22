@@ -44,8 +44,9 @@ const LOOK = readFileSync(join(SRC, "app", "look.css"), "utf8").replace(/\/\*[\s
 describe("look.css", () => {
   it("scopes every rule to a marked page", () => {
     const loose: string[] = [];
-    for (const [, prelude] of LOOK.matchAll(/(?:^|[{};])\s*([^{};]+)\{/g)) {
-      if (/^@(utility chip|media )/.test(prelude.trim())) continue;
+    // Looked behind, not consumed: the first rule inside an at-rule is read like any other.
+    for (const [, prelude] of LOOK.matchAll(/(?<=^|[{};])\s*([^{};]+)\{/g)) {
+      if (/^@(utility chip|media |layer base)/.test(prelude.trim())) continue;
       // Split on the commas between selectors, not the ones inside :not(...).
       for (const selector of prelude.split(/,(?![^(]*\))/)) {
         if (!selector.trim().startsWith(':root:has([data-look="whyb"])')) loose.push(selector.trim());
