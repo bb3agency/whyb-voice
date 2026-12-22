@@ -222,6 +222,7 @@ export function PerformanceScreen() {
     <>
       <PageTop
         status={<Updating busy={busy} />}
+        summaryPending={(stats.isPending || !wordsKnown) && "128 calls, 82% answered, 34 interested."}
         summary={
           <>
             {periodHeadline(rangeWords)}

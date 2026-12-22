@@ -216,9 +216,8 @@ function RuleRow({
       <div className="min-w-0">
         <p className="text-body font-semibold text-ink">
           {row.title}
-          {"\u2060"}
           {/* The rule code is for engineers and support, so it sits behind the ⓘ. */}
-          <InfoTip label={row.title} className="-my-1 ml-1">
+          <InfoTip label={row.title} afterWords>
             <p>Its code, for support:</p>
             <p className="break-all font-mono">{row.rule}</p>
           </InfoTip>

@@ -360,15 +360,20 @@ export function ChecklistRows({
   className?: string;
 }) {
   const Heading = headingLevel === 2 ? "h2" : headingLevel === 4 ? "h4" : "h3";
+  const size = headingLevel === 2 ? "text-heading" : "text-body";
   return (
     <section
       aria-label={heading}
       data-notice={tone ?? "checklist"}
       className={`${tone ? `border-l-2 pl-3 ${NOTICE_BAR[tone]}` : ""} ${className}`}
     >
-      <div className="flex items-center gap-1">
-        <Heading className="text-body font-semibold text-ink">{heading}</Heading>
-        {info && <InfoTip label={heading}>{info}</InfoTip>}
+      <div className={`${size} [overflow-wrap:anywhere]`}>
+        <Heading className={`inline ${size} font-semibold text-ink`}>{heading}</Heading>
+        {info && (
+          <InfoTip label={heading} afterWords>
+            {info}
+          </InfoTip>
+        )}
       </div>
       {summary && <p className="mt-0.5 text-body text-ink-muted">{summary}</p>}
       <ul className="mt-2 divide-y divide-line border-y border-line">
@@ -380,14 +385,10 @@ export function ChecklistRows({
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="min-w-0 text-body text-ink max-sm:basis-full">
                   <span className="font-emphasis">{row.label}</span>
-                  {/* Held to the name's last word by the word joiner. */}
                   {row.info && (
-                    <>
-                      {"\u2060"}
-                      <InfoTip label={typeof row.label === "string" ? row.label : heading} className="-my-1 ml-1">
-                        {row.info}
-                      </InfoTip>
-                    </>
+                    <InfoTip label={typeof row.label === "string" ? row.label : heading} afterWords>
+                      {row.info}
+                    </InfoTip>
                   )}
                 </span>
                 <StatusPill tone={status.tone}>{row.statusText ?? status.text}</StatusPill>

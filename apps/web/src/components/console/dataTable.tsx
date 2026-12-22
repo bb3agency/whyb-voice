@@ -591,6 +591,7 @@ export function DataTable<T>({
                   <th
                     key={column.id}
                     scope="col"
+                    data-hide={column.hideBelow}
                     aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : undefined}
                     className={`whitespace-nowrap px-3 py-2 text-[12px] text-ink-faint ${
                       column.align === "right" ? "text-right" : ""
@@ -672,6 +673,7 @@ export function DataTable<T>({
                     <td
                       key={column.id}
                       data-label={column.header}
+                      data-hide={column.hideBelow}
                       className={`px-3 py-3 align-middle ${column.align === "right" ? "text-right" : ""} ${
                         index === 0 && column.card !== "none"
                           ? // Clear of the tick box, which stands in the card's top corner.

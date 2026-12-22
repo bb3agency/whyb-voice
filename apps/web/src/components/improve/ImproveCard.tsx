@@ -45,12 +45,9 @@ export function ImproveCard({
     <div className={`${size} [overflow-wrap:anywhere]`}>
       <Heading className={`inline ${size} text-ink`}>{title}</Heading>
       {info ? (
-        <>
-          {"\u2060"}
-          <InfoTip label={title.toLowerCase()} align="start" className="-my-1 ml-1">
-            {info}
-          </InfoTip>
-        </>
+        <InfoTip label={title.toLowerCase()} align="start" afterWords>
+          {info}
+        </InfoTip>
       ) : null}
     </div>
   );

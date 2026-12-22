@@ -316,6 +316,24 @@ describe("StepFlow", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it("says what it is doing while it works, in the flow's own words", () => {
+    const flow = (pendingLabel?: string) => (
+      <StepFlow
+        label="New agent"
+        steps={[]}
+        review={{ content: <p>Review</p> }}
+        submitLabel="Build this agent"
+        pendingLabel={pendingLabel}
+        onSubmit={vi.fn()}
+        status="pending"
+      />
+    );
+    const { rerender } = render(flow());
+    expect(screen.getByText("Saving…").closest("button")).toBeTruthy();
+    rerender(flow("Building…"));
+    expect(screen.getByText("Building…").closest("button")).toBeTruthy();
+  });
+
   it("adds no words of its own where the field already says what is wrong", () => {
     render(
       <StepFlow
@@ -631,6 +649,36 @@ describe("Drawer: closing over unsaved typing", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.getByText("closed")).toBeTruthy();
   });
+  it("takes its question back when the typing is saved instead", async () => {
+    function Note() {
+      const [note, setNote] = useState("");
+      const [saved, setSaved] = useState(false);
+      useUnsavedGuard(note !== "" && !saved);
+      return (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSaved(true);
+          }}
+        >
+          <input aria-label="Note" value={note} onChange={(event) => setNote(event.target.value)} />
+          <button type="submit">Save</button>
+        </form>
+      );
+    }
+    render(
+      <Drawer open onClose={vi.fn()} title="Edit note">
+        <Note />
+      </Drawer>,
+    );
+    fireEvent.change(await screen.findByLabelText("Note"), { target: { value: "Call after 5" } });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.getByText(/Close without saving/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByText(/Close without saving/)).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Edit note" })).toBeTruthy();
+  });
+
 });
 
 describe("reduced motion paints the final frame", () => {

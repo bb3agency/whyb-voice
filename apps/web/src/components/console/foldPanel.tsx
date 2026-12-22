@@ -188,16 +188,12 @@ export function FoldPanel({
                   {title}
                 </span>
               </h2>
-              {/* Held to the title's last word by the word joiner. */}
               {info ? (
-                <>
-                  {"\u2060"}
-                  <span className="relative">
-                    <InfoTip label={title.toLowerCase()} className="-my-1 ml-1">
-                      {info}
-                    </InfoTip>
-                  </span>
-                </>
+                <span className="relative">
+                  <InfoTip label={title.toLowerCase()} afterWords>
+                    {info}
+                  </InfoTip>
+                </span>
               ) : null}
             </div>
             {hint ? (

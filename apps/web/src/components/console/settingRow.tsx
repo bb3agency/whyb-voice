@@ -57,20 +57,16 @@ export function SettingRow({
   return (
     <div data-setting-row className={`@container py-3.5 ${className}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 @md:flex-nowrap @md:gap-x-6">
-        <div className={`min-w-0 ${valued ? "basis-full @md:max-w-md @md:shrink-0 @md:basis-2/5" : "flex-1 basis-48 @md:basis-0"}`}>
+        <div className={`min-w-0 ${valued ? "basis-full @md:max-w-md @md:shrink-0 @md:basis-2/5" : `flex-1 ${hint ? "basis-48" : "basis-32"} @md:basis-0`}`}>
           <div className="text-body [overflow-wrap:anywhere]">
             {icon ? <span className="mr-2 inline-flex align-middle">{icon}</span> : null}
             <Label {...(htmlFor ? { htmlFor } : {})} className="font-emphasis text-ink">
               {label}
             </Label>
-            {/* The word joiner keeps the ⓘ on the line of the label's last word. */}
             {info && (
-              <>
-                {"\u2060"}
-                <InfoTip label={label} className="-my-1 ml-1">
-                  {info}
-                </InfoTip>
-              </>
+              <InfoTip label={label} afterWords>
+                {info}
+              </InfoTip>
             )}
           </div>
           {hint && <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>}

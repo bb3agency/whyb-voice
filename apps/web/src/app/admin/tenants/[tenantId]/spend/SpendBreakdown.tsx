@@ -253,8 +253,7 @@ function UnitsTable({ rows }: { rows: UnitSpend[] }) {
       cell: (unit) => (
         <>
           {unitName(unit.unit_type)}
-          {"\u2060"}
-          <InfoTip label={unitName(unit.unit_type)} className="-my-1 ml-1">
+          <InfoTip label={unitName(unit.unit_type)} afterWords>
             In the ledger as <span className="font-mono">{unit.unit_type}</span>.
           </InfoTip>
         </>

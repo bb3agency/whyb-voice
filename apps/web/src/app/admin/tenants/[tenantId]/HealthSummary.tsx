@@ -475,12 +475,9 @@ function ProblemLine({
           <span>
             {label}
             {info && (
-              <>
-                {"\u2060"}
-                <InfoTip label={label} className="-my-1 ml-1">
-                  {info}
-                </InfoTip>
-              </>
+              <InfoTip label={label} afterWords>
+                {info}
+              </InfoTip>
             )}
           </span>
         </p>

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
-import { FIELD_NOTE, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
+import { FIELD_NOTE, PRIMARY_BUTTON } from "@/components/ui";
 
 import { useInDrawer } from "./drawer";
 import { useUnderPageTop } from "./pageTop";
@@ -64,6 +64,7 @@ export function StepFlow({
   steps,
   review,
   submitLabel,
+  pendingLabel = "Saving…",
   onSubmit,
   pending = false,
   status,
@@ -79,6 +80,8 @@ export function StepFlow({
   review: { title?: string; content: ReactNode };
   /** The consequence as a verb: "Create campaign", never "Submit". */
   submitLabel: string;
+  /** The button's words while it works: "Building…". */
+  pendingLabel?: string;
   onSubmit: () => void;
   /** Read only when `status` is not given: `true` is the pending face. */
   pending?: boolean;
@@ -228,14 +231,14 @@ export function StepFlow({
           } ${fullScreen && !inDrawer ? "sticky bottom-0 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:static sm:pb-3" : ""}`}
         >
           {index > 0 ? (
-            <button type="button" className={SECONDARY_BUTTON} onClick={() => go(index - 1)} disabled={busy}>
+            <ActionButton variant="secondary" onClick={() => go(index - 1)} disabled={busy}>
               Back
-            </button>
+            </ActionButton>
           ) : (
             <span />
           )}
           {last ? (
-            <ActionButton type="submit" status={shown}>
+            <ActionButton type="submit" status={shown} pendingLabel={pendingLabel}>
               {submitLabel}
             </ActionButton>
           ) : (

@@ -251,6 +251,7 @@ function BlankAgentFlow({
         onCancel={onBack}
         cancelLabel="Back to the short form"
         submitLabel="Build this agent"
+        pendingLabel="Building…"
         status={createFeedback.status}
         error={create.error && refusedName === null ? <ProblemNotice error={create.error} /> : undefined}
         onSubmit={() => {

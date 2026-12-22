@@ -82,22 +82,15 @@ export function Section({
           <div className="text-heading [overflow-wrap:anywhere]">
             {icon ? <span className="mr-2 inline-flex align-middle">{icon}</span> : null}
             <Heading className="inline text-heading text-ink">{title}</Heading>
-            {/* In the flow of the words, held to the last of them by the word joiner. */}
             {info ? (
-              <>
-                {"\u2060"}
-                <InfoTip label={label} className="-my-1 ml-1">
-                  {folded ? <p className="sm:hidden">{description}</p> : null}
-                  {info}
-                </InfoTip>
-              </>
+              <InfoTip label={label} afterWords>
+                {folded ? <p className="sm:hidden">{description}</p> : null}
+                {info}
+              </InfoTip>
             ) : folded ? (
-              <>
-                {"\u2060"}
-                <InfoTip label={label} className="-my-1 ml-1 sm:hidden">
-                  {description}
-                </InfoTip>
-              </>
+              <InfoTip label={label} afterWords className="sm:hidden">
+                {description}
+              </InfoTip>
             ) : null}
           </div>
           {description ? (

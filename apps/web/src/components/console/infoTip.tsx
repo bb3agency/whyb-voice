@@ -26,16 +26,20 @@ export function InfoTip({
   label,
   children,
   align,
+  afterWords = false,
   className = "",
 }: {
   /** What the tip is about — the button reads "About <label>". */
   label: string;
   children: ReactNode;
   align?: PopoverAlign;
+  /** It ends a title or a name that can wrap: written straight after the words, in the same line,
+   *  it stays beside the last of them. */
+  afterWords?: boolean;
   className?: string;
 }) {
   const usual = useContext(TipAlign);
-  return (
+  const tip = (
     <Popover
       toRead
       label={label}
@@ -48,7 +52,7 @@ export function InfoTip({
           type="button"
           data-slot="info-tip"
           aria-label={`About ${label}`}
-          className={`press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full align-middle text-ink-faint hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-ink/[0.06] data-[state=open]:text-ink touch:-my-2.5 touch:h-11 touch:w-11 ${className}`}
+          className={`press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full align-middle text-ink-faint hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-ink/[0.06] data-[state=open]:text-ink touch:-my-2.5 touch:h-11 touch:w-11 ${afterWords ? "-my-1 ml-1" : className}`}
         >
           <Info aria-hidden className="h-4 w-4" />
         </button>
@@ -56,5 +60,16 @@ export function InfoTip({
     >
       <div className="space-y-2 text-[13px] text-ink-muted">{children}</div>
     </Popover>
+  );
+  if (!afterWords) return tip;
+  // A line can break before a button whatever character stands there, so the button's own width is
+  // held as padding on a word joiner, which cannot leave the word before it. The button lies in it.
+  return (
+    <>
+      <span aria-hidden className={`pr-7 touch:pr-12 ${className}`}>
+        {"\u2060"}
+      </span>
+      <span className={`-ml-7 touch:-ml-12 ${className}`}>{tip}</span>
+    </>
   );
 }

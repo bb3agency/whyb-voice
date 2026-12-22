@@ -209,11 +209,11 @@ function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: str
           className="max-w-full rounded-sm text-left text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
         >
           {voice.label}
-          {/* The word joiner keeps the arrow with the name's last word. */}
-          <span aria-hidden className="text-ink-faint">
+          {/* The arrow lies in room held by the name's last word, as `InfoTip afterWords` does. */}
+          <span aria-hidden className="pr-[1.125rem] text-ink-faint">
             {"\u2060"}
-            <ChevronRight className="ml-1 inline-block h-3.5 w-3.5 align-[-2px]" />
           </span>
+          <ChevronRight aria-hidden className="-ml-3.5 inline-block h-3.5 w-3.5 align-[-2px] text-ink-faint" />
         </button>
         <p id={metaId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
           {meta && <span>{meta}</span>}

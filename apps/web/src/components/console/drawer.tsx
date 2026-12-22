@@ -154,6 +154,7 @@ function DrawerPanel({
   const panel = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const keepEditing = useRef<HTMLButtonElement>(null);
+  const question = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
   const [asking, setAsking] = useState(false);
@@ -171,6 +172,7 @@ function DrawerPanel({
         guarded.current = true;
         if (isDirty) drafts.current.add(id);
         else drafts.current.delete(id);
+        if (drafts.current.size === 0) answered.current();
         parent?.report(id, isDirty);
       },
     }),
@@ -188,6 +190,16 @@ function DrawerPanel({
     if (left instanceof HTMLElement && left.isConnected) left.focus();
     else panel.current?.focus();
   };
+  // The question leaves with its reason: the draft was saved, or taken back.
+  const answered = useRef(() => {});
+  answered.current = () => {
+    if (!asking || dirty === true) return;
+    if (question.current?.contains(document.activeElement)) keepOpen();
+    else setAsking(false);
+  };
+  useEffect(() => {
+    if (dirty === false) answered.current();
+  }, [dirty]);
   const requestClose = () => {
     if (asking) keepOpen();
     else if (unsaved()) {
@@ -266,6 +278,7 @@ function DrawerPanel({
         <div
           ref={body}
           onFocusCapture={typed.onFocusCapture}
+          onSubmitCapture={() => setAsking(false)}
           // Room under the box being typed in, so it is never left against the pinned foot. On a
           // phone lying on its side the title and the foot would leave a strip to work in, so there
           // they scroll away with the body.
@@ -277,6 +290,7 @@ function DrawerPanel({
         </div>
         {asking ? (
           <div
+            ref={question}
             role="group"
             aria-label="Unsaved changes"
             className={FOOT}

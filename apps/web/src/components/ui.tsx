@@ -87,11 +87,13 @@ export function Card({
           }
         >
           {title && (
-            <div className="flex min-w-0 items-center gap-1">
-              <h2 className={compact ? "text-[15px] font-semibold text-ink" : "text-[17px] font-semibold text-ink"}>
-                {title}
-              </h2>
-              {info && <InfoTip label={title}>{info}</InfoTip>}
+            <div className={`min-w-0 ${compact ? "text-[15px]" : "text-[17px]"}`}>
+              <h2 className="inline font-semibold text-ink">{title}</h2>
+              {info && (
+                <InfoTip label={title} afterWords>
+                  {info}
+                </InfoTip>
+              )}
             </div>
           )}
           {action}
@@ -1462,10 +1464,16 @@ export function NoticeBox({
       <div className="min-w-0 flex-1 basis-60">
         {/* A div, not a p: callers pass a heading (FailureScreen's <h1>), and a p cannot hold one. */}
         {title && (
-          <div data-notice-title className="flex items-center gap-2 font-emphasis text-ink">
+          <div data-notice-title className="flex items-baseline gap-2 font-emphasis text-ink">
             {dot && <span aria-hidden className={clsx("h-2 w-2 shrink-0 rounded-full", NOTICE_DOT[tone])} />}
-            <div className="min-w-0">{title}</div>
-            {info && <InfoTip label={tipLabel}>{info}</InfoTip>}
+            <div className={clsx("min-w-0", info && "[&>:is(h1,h2,h3,h4)]:inline")}>
+              {title}
+              {info && (
+                <InfoTip label={tipLabel} afterWords>
+                  {info}
+                </InfoTip>
+              )}
+            </div>
           </div>
         )}
         {children && (
