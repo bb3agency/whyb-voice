@@ -1,6 +1,6 @@
 "use client";
 
-import { SavedNote } from "@/components/admin/kit";
+import { SavedNote, sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import Link from "next/link";
@@ -8,6 +8,7 @@ import { use, useState } from "react";
 
 import {
   FIELD_LABEL,
+  Fact,
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
@@ -141,14 +142,8 @@ export default function LlmModelPage({
   return (
     <PageStack>
       <PageTop
-        summary="Which model this client's agents use, and what it costs."
+        summary="Which model this client's agents use."
       />
-      {defaults.error && (
-        <Panel>
-          <ProblemNotice error={defaults.error} onRetry={() => defaults.refetch()} />
-        </Panel>
-      )}
-
       {defaults.isLoading ? (
         <Panel>
           <Skeleton rows={5} />
@@ -160,18 +155,12 @@ export default function LlmModelPage({
            same request — and unlike a compliance decision, nothing downstream refuses it.
            `/commercials` withholds its own form for the same reason. */
         <Panel>
-        <NoticeBox
-          tone="warn"
-          title="Cannot change the model while the current one is unreadable"
-        >
-          <p className="text-meta">
-            Retry the read above; the controls come back with it.{" "}
-            <InfoTip label="the withheld model change">
-              A change replaces whatever is on file, so making one blind could undo a
-              colleague&apos;s and move this client&apos;s per-minute charge unseen.
-            </InfoTip>
-          </p>
-        </NoticeBox>
+          <ProblemNotice
+            what="The language model did not load."
+            error={defaults.error ?? new Error("No answer came back.")}
+            onRetry={() => defaults.refetch()}
+            note="You can change it once it loads: a blind change could undo a colleague's and move this client's per-minute charge."
+          />
         </Panel>
       ) : defaults.data.chosen_on !== "account" ? (
         <ChosenElsewhere
@@ -205,12 +194,6 @@ export default function LlmModelPage({
             status={setFeedback.status}
             write={write}
           />
-          {(set.error != null || set.isSuccess) && (
-            <Panel className="space-y-3">
-              {set.error != null && <WriteFailure error={set.error} actionLabel="Save this model" />}
-              {set.isSuccess && <Recorded sent={set.variables} defaults={defaults.data} />}
-            </Panel>
-          )}
         </>
       )}
     </PageStack>
@@ -236,7 +219,7 @@ function ChosenElsewhere({
 }) {
   const everyAgent = defaults.chosen_on === "engine";
   return (
-    <Panel className="space-y-8">
+    <Panel className="space-y-6">
       <div className="space-y-3">
         <p className="max-w-prose text-body text-ink">
           {everyAgent
@@ -268,6 +251,7 @@ function ChosenElsewhere({
           {set.error != null && <WriteFailure error={set.error} actionLabel="Clear it" />}
         </div>
       )}
+      {defaults.default_llm_model === null && set.isSuccess && <SavedNote>Cleared.</SavedNote>}
     </Panel>
   );
 }
@@ -307,7 +291,7 @@ function Resolution({ defaults }: { defaults: OrganizationLlmDefaults }) {
           <dt className="text-ink-muted">This client&apos;s own default</dt>
           <dd className="mt-0.5 font-semibold text-ink">
             {chosen === null ? (
-              "None — follows the platform default"
+              "None, follows the platform default"
             ) : (
               <>
                 {chosen}
@@ -355,8 +339,8 @@ function MoneyWarning() {
     >
       <ul className="mt-1 list-disc space-y-1 pl-5 text-meta">
         <li>
-          Each model shows <span className="font-medium">what it adds to their bill</span> and{" "}
-          <span className="font-medium">what it costs us</span>.{" "}
+          Each model shows <span className="font-semibold">what it adds to their bill</span> and{" "}
+          <span className="font-semibold">what it costs us</span>.{" "}
           <InfoTip label="model charges">
             The bill figure is their plan&apos;s model surcharge, set on Commercials. &ldquo;No
             extra charge&rdquo; means a dearer model is margin we give up. Past calls keep the
@@ -385,7 +369,7 @@ function PerMinute({ option }: { option: LlmModelOption }) {
     <span className="ml-1 font-normal text-ink-muted">
       ·{" "}
       {free
-        ? "no extra charge"
+        ? "No extra charge"
         : `+${formatRupeeRateExact(option.client_surcharge_inr_per_minute)}/min client`}{" "}
       · {formatRupeeRateExact(option.platform_cost_inr_per_minute)}/min ours
     </span>
@@ -414,6 +398,9 @@ function priceChangeSentence(from: string | undefined, to: string | undefined): 
   if (difference === null) return null;
   return `${formatRupeeRateExact(difference)} per minute ${order === "dearer" ? "more" : "less"} than now`;
 }
+
+/** Our green, on the row's first line, and large enough for a finger. */
+const RADIO = "mt-0.5 h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5";
 
 /** The inherit row's description, referenced by `aria-describedby`. */
 const INHERIT_DETAIL_ID = "llm-option-inherit-detail";
@@ -464,6 +451,8 @@ function ChoiceForm({
 
   const draft: SetOrganizationLlmDefaultIn = { default_llm_model: choice };
   const blocked = adminLlmDefaultBlockReason(draft, typed, defaults);
+  // The warning, the record and the typed name are about a change, so they wait for one.
+  const changing = choice !== defaults.default_llm_model;
   const confirmation = adminLlmDefaultConfirmation(draft, defaults);
   const platform = platformDefaultOption(defaults.available);
   // WHAT THIS CLIENT PAYS TODAY — through the shared rule, because an account FOLLOWING
@@ -634,14 +623,14 @@ function ChoiceForm({
                 </div>
               );
             })}
-            <label className={`-mx-2 flex cursor-pointer gap-2 rounded-md px-2 py-2.5 text-meta hover:bg-ink/[0.03] dark:hover:bg-white/5 ${choice === null ? "bg-brand-soft" : ""}`}>
+            <label className={`flex cursor-pointer gap-2 rounded-md px-2 py-2.5 text-meta hover:bg-ink/[0.03] dark:hover:bg-white/5 ${choice === null ? "bg-brand-soft" : ""}`}>
               <input
                 type="radio"
                 name="llm-default"
                 checked={choice === null}
                 disabled={!write.allowed}
                 onChange={() => pick(null)}
-                className="mt-0.5"
+                className={RADIO}
                 // Split for `ModelOption`'s reason — see the comment there.
                 aria-label="Follow the platform default"
                 aria-describedby={INHERIT_DETAIL_ID}
@@ -658,69 +647,65 @@ function ChoiceForm({
           </div>
         </fieldset>
 
-        {/* WHAT THE BUTTON DOES, ABOVE THE BUTTON — blast radius first, then the money,
-            then that it is recorded. The order `admin/ops/page.tsx` established: an
-            operator who reads only the first line has read the part that matters. */}
-        <MoneyWarning />
+        {changing && (
+          <>
+            {/* What the button does stands above it: who it reaches, then the money. */}
+            <MoneyWarning />
+            <div className="border-l-2 border-line py-1 pl-3">
+              <p className="text-meta font-semibold text-ink">This will record, against {tenantName}:</p>
+              <dl className="mt-2 grid gap-x-4 gap-y-3 sm:grid-cols-2">
+                <Fact label="Their agents run on">
+                  {projected === null
+                    ? "Unknown: no platform default is set."
+                    : `${projected}, ${
+                        draft.default_llm_model === null
+                          ? "the platform default."
+                          : "their own choice. Later default changes skip them."
+                      }`}
+                </Fact>
+                <Fact label="Reaches">Every agent without its own model.</Fact>
+                <Fact label="They are charged extra">
+                  {projectedSurcharge === undefined
+                    ? "Unknown: this model has no price."
+                    : `${
+                        compareRates(projectedSurcharge, "0") === "same"
+                          ? "Nothing per minute"
+                          : `${formatRupeeRateExact(projectedSurcharge)} per minute`
+                      }${surchargeChange === null ? "" : `, ${surchargeChange}`}.`}
+                </Fact>
+                <Fact label="It costs us">
+                  {projectedOption === undefined
+                    ? "Unknown: this model has no price."
+                    : `${formatRupeeRateExact(projectedOption.platform_cost_inr_per_minute)} per minute of a five-minute call${costChange === null ? "" : `, ${costChange}`}.`}
+                </Fact>
+                <Fact label="Undo">None. Change it back instead.</Fact>
+              </dl>
+            </div>
 
-        <div className="border-l-2 border-line py-1 pl-3 text-meta text-ink-muted">
-          <p className="font-semibold text-ink">This will record, against {tenantName}:</p>
-          <ul className="mt-1.5 space-y-1">
-            <li>
-              <span className="text-ink-muted">Their agents run on</span> —{" "}
-              {projected === null
-                ? "unknown, no platform default is set."
-                : `${projected}, ${
-                    draft.default_llm_model === null
-                      ? "the platform default."
-                      : "their own choice. Later default changes skip them."
-                  }`}
-            </li>
-            <li>
-              <span className="text-ink-muted">They are charged extra</span> —{" "}
-              {projectedSurcharge === undefined
-                ? "unknown, this model has no price."
-                : compareRates(projectedSurcharge, "0") === "same"
-                  ? `nothing per minute${surchargeChange === null ? "" : `, ${surchargeChange}`}.`
-                  : `${formatRupeeRateExact(projectedSurcharge)} per minute${surchargeChange === null ? "" : `, ${surchargeChange}`}.`}
-            </li>
-            <li>
-              <span className="text-ink-muted">It costs us</span> —{" "}
-              {projectedOption === undefined
-                ? "unknown, this model has no price."
-                : `${formatRupeeRateExact(projectedOption.platform_cost_inr_per_minute)} per minute of a five-minute call${costChange === null ? "" : `, ${costChange}`}.`}
-            </li>
-            <li>
-              <span className="text-ink-muted">Scope</span> — every agent without its own model.
-            </li>
-            <li>
-              <span className="text-ink-muted">Undo</span> — none; change it back instead.
-            </li>
-          </ul>
-        </div>
-
-        <TypedConfirmation
-          id="llm-default-confirm"
-          phrase={confirmation ?? ""}
-          label={confirmation === null ? "Confirm" : undefined}
-          value={typed}
-          disabled={!write.allowed || confirmation === null}
-          onChange={(next) => {
-            setTyped(next);
-            resetIfSettled(set);
-          }}
-          hint={
-            <span className="flex items-start gap-1">
-              <span>Type the model they end up on.</span>
-              <InfoTip label="Why type it">
-                The model this client ends up on — not the option you clicked, which is the
-                same thing only when you are setting one explicitly. Typing it is what
-                separates &ldquo;I meant this client, on this model&rdquo; from a mis-click on
-                a row.
-              </InfoTip>
-            </span>
-          }
-        />
+            <TypedConfirmation
+              id="llm-default-confirm"
+              phrase={confirmation ?? ""}
+              label={confirmation === null ? "Confirm" : undefined}
+              value={typed}
+              disabled={!write.allowed || confirmation === null}
+              onChange={(next) => {
+                setTyped(next);
+                resetIfSettled(set);
+              }}
+              hint={
+                <span className="flex items-start gap-1">
+                  <span>Type the model they end up on.</span>
+                  <InfoTip label="Why type it">
+                    The model this client ends up on — not the option you clicked, which is the
+                    same thing only when you are setting one explicitly. Typing it is what
+                    separates &ldquo;I meant this client, on this model&rdquo; from a mis-click on
+                    a row.
+                  </InfoTip>
+                </span>
+              }
+            />
+          </>
+        )}
 
         <div className="flex flex-wrap items-center gap-3">
           <ActionButton
@@ -731,8 +716,15 @@ function ChoiceForm({
           >
             Save this model
           </ActionButton>
-          {blocked && <span className="text-meta text-warn">{blocked}</span>}
+          {set.isSuccess ? (
+            <Recorded sent={set.variables} defaults={defaults} />
+          ) : changing ? (
+            blocked && <span className="text-meta text-warn">{blocked}</span>
+          ) : (
+            <span className="text-meta text-ink-muted">Pick another model to change it.</span>
+          )}
         </div>
+        {set.error != null && <WriteFailure error={set.error} actionLabel="Save this model" />}
       </form>
     </Section>
   );
@@ -770,9 +762,9 @@ function ModelOption({
   const describedBy = `llm-option-${option.model}-detail`;
   return (
     <label
-      className={`-mx-2 flex gap-2 rounded-md px-2 py-2.5 text-meta ${
+      className={`flex gap-2 rounded-md px-2 py-2.5 text-meta ${
         undeployed
-          ? "cursor-not-allowed opacity-60"
+          ? "cursor-not-allowed"
           : "cursor-pointer hover:bg-ink/[0.03] dark:hover:bg-white/5"
       } ${checked ? "bg-brand-soft" : ""}`}
     >
@@ -782,7 +774,7 @@ function ModelOption({
         checked={checked}
         disabled={disabled || undeployed}
         onChange={onPick}
-        className="mt-0.5"
+        className={RADIO}
         // NAME AND DESCRIPTION SPLIT, and this is a deliberate departure from the wrapped
         // label the flag screen uses — measured rather than assumed. Text nodes concatenate
         // with NO separator in the accessible-name computation, so the wrapped form here
@@ -799,15 +791,15 @@ function ModelOption({
         aria-describedby={describedBy}
       />
       <span id={describedBy}>
-        <span className="font-semibold text-ink">{option.model}</span>
+        <span className={`font-semibold ${undeployed ? "text-ink-muted" : "text-ink"}`}>{option.model}</span>
         {/* The provider is the group heading above this row now (D-456), so the money line
             leads with what the operator came for — both per-minute figures. */}
         <span className="mt-0.5 block text-ink-muted">
           {compareRates(option.client_surcharge_inr_per_minute, "0") === "same"
-            ? "no extra charge to them"
+            ? "No extra charge to them"
             : `+${formatRupeeRateExact(option.client_surcharge_inr_per_minute)} per minute to them`}{" "}
           · {formatRupeeRateExact(option.platform_cost_inr_per_minute)} per minute to us
-          {option.is_platform_default ? " · what the platform runs by default" : ""}
+          {option.is_platform_default ? " · the platform default" : ""}
         </span>
         {/* Only when there IS a comparison to make. `priceChangeSentence` returns null
             rather than "the same price" for a pair it cannot compare exactly, so a rate
@@ -816,16 +808,16 @@ function ModelOption({
             the same sentence on every option, and the summary below says it once, about
             the option actually selected. */}
         {change === null ? null : (
-          <span className="mt-0.5 block text-ink-muted">{change}</span>
+          <span className="mt-0.5 block text-ink-muted">{sentenceCase(change)}</span>
         )}
         {undeployed && (
-          <span className="mt-0.5 block font-medium text-warn">
+          <span className="mt-0.5 block font-semibold text-warn">
             {/* One sentence for a row the platform cannot run, shared with the client
                 picker's rendering of the same fact: this was written out here and again
                 in `MODEL_UNAVAILABLE_FALLBACK`, and two spellings of one refusal is how
                 an operator and the client they are on the phone to end up reading
                 different explanations of the same greyed-out row. */}
-            Cannot be selected — {option.unavailable_reason ?? MODEL_UNAVAILABLE_FALLBACK}
+            Cannot be selected. {option.unavailable_reason ?? MODEL_UNAVAILABLE_FALLBACK}
           </span>
         )}
       </span>
@@ -836,11 +828,8 @@ function ModelOption({
 /**
  * What was just written, said from what was SENT.
  *
- * Deliberately not read out of the mutation's response body: the contract this lane was
- * given names the request and stops, so a screen that rendered `set.data.effective_default`
- * would be asserting a shape nobody agreed to. The panel above is the SERVER's answer — it
- * is re-read the moment this returns — and this sentence is only a receipt for the request
- * the operator made.
+ * Not read from the response body: the panel above is re-read the moment the write returns
+ * and is the server's answer; this is only a receipt for what the operator asked.
  */
 function Recorded({
   sent,
@@ -856,12 +845,11 @@ function Recorded({
         {sent.default_llm_model === null ? (
           <>
             Cleared. This client follows the platform default again
-            {landed === null ? "" : ` — ${landed}`}, and a future change to it reaches them.
+            {landed === null ? "" : ` (${landed})`}, and a future change to it reaches them.
           </>
         ) : (
           <>
-            Saved. This client&apos;s agents default to{" "}
-            <span className="font-medium">{sent.default_llm_model}</span>, whatever the
+            Saved. This client&apos;s agents default to {sent.default_llm_model}, whatever the
             platform default becomes.
           </>
         )}

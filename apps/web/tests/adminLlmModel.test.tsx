@@ -191,9 +191,7 @@ describe("the per-client language-model screen", () => {
       }),
     });
 
-    await screen.findByText(
-      "Cannot change the model while the current one is unreadable",
-    );
+    await screen.findByText("The language model did not load.");
 
     // Not a disabled radio and not an empty form: no choice control exists at all,
     // because a blind write here replaces a colleague's change AND re-prices the client.
@@ -211,7 +209,7 @@ describe("the per-client language-model screen", () => {
   it("renders a client with NO choice as following the platform default", async () => {
     const { container } = await render();
 
-    await screen.findByText("None — follows the platform default");
+    await screen.findByText("None, follows the platform default");
     // Three separate facts, never collapsed into one verdict.
     expect(container.textContent).toContain("Platform default");
     expect(container.textContent).toContain("from the platform default");
@@ -222,7 +220,7 @@ describe("the per-client language-model screen", () => {
 
     await screen.findByText(/from this client's own choice/);
     expect(container.textContent).not.toContain(
-      "None — follows the platform default",
+      "None, follows the platform default",
     );
   });
 
@@ -242,7 +240,7 @@ describe("the per-client language-model screen", () => {
     );
     // A plan quoting no surcharge for the base model says so in words, on the operator's
     // screen as on the client's: "₹0.0000" is a rupee amount of nothing.
-    expect(container.textContent).toContain("no extra charge to them");
+    expect(container.textContent).toContain("No extra charge to them");
     // The dearer option, against what this client is on today. A ROW compares the figure
     // an operator is moving on their behalf — what they will be CHARGED — and both
     // deltas appear in the summary above the button, where the decision is confirmed.
@@ -264,10 +262,10 @@ describe("the per-client language-model screen", () => {
     // be one of the two, and the screen's own prose contradicted itself about which for
     // as long as there was only one figure.
     expect(container.textContent).toContain(
-      `They are charged extra — ₹${PREMIUM_SURCHARGE} per minute, ₹${PREMIUM_SURCHARGE} per minute more than now.`,
+      `They are charged extra₹${PREMIUM_SURCHARGE} per minute, ₹${PREMIUM_SURCHARGE} per minute more than now.`,
     );
     expect(container.textContent).toContain(
-      `It costs us — ₹${PREMIUM_RATE} per minute of a five-minute call, ${EXACT_DIFFERENCE} per minute more than now.`,
+      `It costs us₹${PREMIUM_RATE} per minute of a five-minute call, ${EXACT_DIFFERENCE} per minute more than now.`,
     );
   });
 
@@ -351,31 +349,47 @@ describe("the per-client language-model screen", () => {
   });
 
   it("says where the model is set when no call reads this choice, and clears an old one", async () => {
-    const { calls } = await render({
+    const routes: Routes = {
+      [TENANT_PATH]: tenant(),
+      [ADMIN_ME_PATH]: OPERATOR,
       [DEFAULTS_PATH]: { ...pinned(), chosen_on: "engine" },
       [`PUT ${DEFAULTS_PATH}`]: { ...inheriting(), chosen_on: "engine" },
-    });
+    };
+    const { calls } = await renderAdminRoute(
+      <LlmModelPage params={routeParams({ tenantId: TENANT })} />,
+      routes,
+    );
     expect(
       (await screen.findByRole("link", { name: "Open Switch engine" })).getAttribute("href"),
     ).toBe("/admin/ops/engine");
     expect(screen.queryByRole("radio")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Clear it" }));
+    const clear = screen.getByRole("button", { name: "Clear it" });
+    routes[DEFAULTS_PATH] = { ...inheriting(), chosen_on: "engine" };
+    fireEvent.click(clear);
     await waitFor(() => {
       const write = calls.find((call) => call.method === "PUT");
       expect(JSON.parse(write?.body ?? "{}")).toEqual({ default_llm_model: null });
     });
+    // The row goes with the old choice; the receipt stands in its place.
+    expect(await screen.findByText("Cleared.")).toBeTruthy();
   });
 
   it("refuses to clear a choice this client does not have", async () => {
     await render();
     // The form opens on the stored position, so the button is dead until something moves.
-    await screen.findByText(/no choice of their own to clear/);
+    // Nothing is asked and nothing is warned about before there is a change to make.
+    await screen.findByText("Pick another model to change it.");
     expect(saveButton().disabled).toBe(true);
+    expect(screen.queryByLabelText(/to confirm$/)).toBeNull();
+    expect(screen.queryByText(/This changes what this client is billed/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: "gpt-4.1-mini" }));
+    expect(screen.getByText(/This changes what this client is billed/)).toBeTruthy();
   });
 
   it("refuses to re-send the model already on file", async () => {
     await render({ [DEFAULTS_PATH]: pinned() });
-    await screen.findByText(/already this client's own default/);
+    await screen.findByText("Pick another model to change it.");
     expect(saveButton().disabled).toBe(true);
   });
 
@@ -564,14 +578,12 @@ describe("the per-client language-model screen", () => {
     await screen.findByText(/does not have permission to/);
     for (const radio of screen.getAllByRole("radio"))
       expect((radio as HTMLInputElement).disabled).toBe(true);
-    // The form opens on the STORED choice, so that is the model the confirmation names.
-    expect(confirmField(PREMIUM.model).disabled).toBe(true);
     expect(saveButton().disabled).toBe(true);
   });
 
   it("reads this client's row with the ADMIN session, never through impersonation", async () => {
     const { calls } = await render();
-    await screen.findByText("None — follows the platform default");
+    await screen.findByText("None, follows the platform default");
 
     const read = calls.find((call) => call.path === DEFAULTS_PATH);
     expect(read, "the screen must read the defaults").toBeTruthy();
