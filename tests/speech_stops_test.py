@@ -955,3 +955,46 @@ def test_a_why_in_the_middle_of_a_step_leaves_the_step_alone() -> None:
 )
 def test_the_agent_may_hang_up_on_a_no_however_long_it_is(said: str, kept: bool) -> None:
     assert watching().ends_too_soon(talk("who is this", "We repair cycles.", said)) is kept
+
+
+# --- an offer that was passed over (22 Dec 2026) -------------------------------------------
+
+HELP = "Do you need help installing the app?"
+HELP_SAID = "If you need help installing the app, tell me and I will guide you."
+
+
+def test_an_offer_passed_over_is_not_heard_again_as_a_question_or_a_statement() -> None:
+    spoken = talk("you rang me yesterday", HELP, "So this is just a promotion, is it?")
+    for again in (HELP_SAID, "Shall I help you with installing it?"):
+        got = reply(spoken, "It is free for every farmer.", again)
+        assert got.whole == ["It is free for every farmer."]
+        assert got.stopped("asked_again")
+
+
+def test_a_reply_that_is_only_the_offer_is_asked_for_again() -> None:
+    gate = watching().reply(talk("hello", HELP, "Is there some fee on it?"))
+    assert gate.offer(HELP_SAID) == [] and gate.needs_another
+    assert "an offer they have passed over" in gate.again_note()
+
+
+def test_the_model_is_told_which_offer_to_let_be() -> None:
+    note = watching().note(talk("hello", HELP, "Is there some fee on it?"))
+    assert note is not None and HELP in note.text and "Do not offer" in note.text
+    taken = watching().note(talk("hello", HELP, "yes, please help me"))
+    assert taken is None or HELP not in taken.text
+
+
+def test_an_offer_is_free_again_once_taken_up_or_where_the_rule_is_off() -> None:
+    taken = talk("hello", HELP, "is it free?", "Yes, it is free.", "okay good")
+    assert HELP_SAID in reply(taken, HELP_SAID).whole
+    passed = talk("hello", HELP, "is it free?")
+    assert HELP_SAID in reply(passed, "It is free.", HELP_SAID, rules=OFF).whole
+
+
+def test_a_third_telling_in_the_same_words_is_not_heard() -> None:
+    about = "The app keeps the farm expenses and sales of small farmers."
+    spoken = talk("what is it?", about, "and what does it do?", about, "who has made this for us?")
+    got = reply(spoken, about, "Our own team has made it.")
+    assert got.whole == ["Our own team has made it."]
+    once = talk("what is it?", about, "and what does it do for a farmer?")
+    assert about in reply(once, about).whole

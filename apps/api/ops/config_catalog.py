@@ -537,6 +537,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Only on Pipecat Cloud, and only when no copy of the service is ready. The person "
         "is not rung until one is. 0 rings them at once, and they hear silence until it starts.",
     ),
+    "own_loop_answer_hold_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Let a caller's phone ring while it starts",
+        "How long a caller hears ringing while the call service starts, before we pick up.",
+        _OWN_LOOP,
+        details="Only on Pipecat Cloud, and only when no copy of the service is ready. We pick up "
+        "as soon as one is. 0 picks up at once, and they hear silence until it starts.",
+    ),
     "plivo_lookup_on": _m(
         "voice-engine",
         "carrier",
@@ -3560,6 +3569,9 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "own_loop_ring_seconds": ControlHint(kind="duration", unit="seconds", help="15 to 60."),
     "own_loop_wake_wait_seconds": ControlHint(
         kind="duration", unit="seconds", help="0 to 45. 0 never waits."
+    ),
+    "own_loop_answer_hold_seconds": ControlHint(
+        kind="duration", unit="seconds", help="0 to 14. 0 never waits."
     ),
     "plivo_calls_per_second": ControlHint(unit="calls a second", help="1 to 100."),
     "plivo_lookup_keep_days": ControlHint(unit="days", help="7 to 730."),

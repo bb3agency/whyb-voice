@@ -1,8 +1,9 @@
 """How often one question has been put on a call, and whether it may be put again.
 
 A question passed over is let be: the caller leads, and an agent that puts it a third time is heard
-as pushing. One implementation for the call loop, which stops it before it is heard, for the check
-that counts it after a call, and for what we measure.
+as pushing. An offer is let be sooner: answered with a question, a doubt or a no, it is not made
+again in any words. One implementation for the call loop, which stops it before it is heard, for
+the check that counts it after a call, and for what we measure.
 
 A question the caller spoke over counts: they heard it begin. Its line then ends in the middle of a
 sentence, which is how it is told here, so a kept transcript is read as a live call is.
@@ -10,13 +11,17 @@ sentence, which is how it is told here, so a kept transcript is read as a live c
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from os.path import commonprefix
 from typing import Final, Literal
 
+from whyb_shared import call_words
 from whyb_shared import turn_checks as checks
+from whyb_shared.call_moments import is_confused, lets_go
+from whyb_shared.spoken_moves import names_caller_action
 
 #: A question may be put so many times on a call, whatever the caller says.
 MOST_ASKED: Final = 2
@@ -141,6 +146,62 @@ def may_ask(
     return checks._asks_or_requests(said)
 
 
+#: An offer is as often a statement ("if you need help, tell me") as a question, so its words are
+#: listed (`call_words.json`) and its mark is not asked for.
+_OFFERS: Final = call_words.LivePattern(
+    lambda: call_words.extend(
+        call_words.say("asked_questions.offers.english"), "asked_questions.offers"
+    ),
+    re.IGNORECASE,
+)
+
+
+@lru_cache(maxsize=4096)
+def _offered(sentence: str) -> frozenset[str]:
+    """What `sentence` offers to do, by the names in it; empty when it offers nothing. "How can I
+    help you?" and "anything else?" offer no one thing, and one with a figure in it is a time or a
+    price being agreed."""
+    if (
+        not _OFFERS.search(sentence)
+        or checks._asks_wh(sentence)
+        or checks.offers_more(sentence)
+        or any(ch.isdigit() for ch in sentence)
+        or checks._number_values(sentence)
+    ):
+        return frozenset()
+    return frozenset(checks._word_keys(sentence))
+
+
+def _passes_over(said: str) -> bool:
+    """`said` answers an offer with something else. "How do I install it?" takes one up."""
+    if checks.asks_question(said):
+        return not names_caller_action(said)
+    return is_confused(said) or lets_go(said) or bool(checks._CALLER_NOT.search(said))
+
+
+def offers_passed_over(lines: Sequence[tuple[Speaker, str]]) -> list[str]:
+    """The offers of a call so far that the caller did not take up, oldest first. Whatever they say
+    that is no question, doubt or no may be a yes, and lets every offer be made again."""
+    waiting: list[str] = []
+    passed: list[str] = []
+    for speaker, text in lines:
+        if speaker == "agent":
+            waiting += [part for part in checks.sentences(text) if _offered(part)]
+        elif speaker == "caller" and text.strip():
+            if _passes_over(text):
+                passed += waiting
+            else:
+                passed.clear()
+            waiting = []
+    return passed
+
+
+def presses(sentence: str, passed_over: Sequence[str]) -> bool:
+    """`sentence` makes one of the offers `passed_over` again, in whatever words."""
+    names = _offered(sentence)
+    return any(checks._share(set(names), _offered(offer)) for offer in passed_over)
+
+
 @dataclass(frozen=True, slots=True)
 class PutAgain:
     """A question the agent put when it should have been let be."""
@@ -155,7 +216,8 @@ class PutAgain:
 def asked_too_often(
     lines: Sequence[tuple[Speaker, str]], *, steps: Sequence[str] = ()
 ) -> list[PutAgain]:
-    """Every question of a whole call that `may_ask` would not have let through, in order."""
+    """Every question of a whole call that `may_ask` would not have let through, and every offer
+    made again after it was passed over, in order."""
     agent: list[str] = []
     out: list[PutAgain] = []
     said, found = "", False
@@ -182,6 +244,13 @@ def asked_too_often(
                     cut=cut,
                 ):
                     out.append(PutAgain(question, times_asked(question, agent, cut=cut) + 1, at))
+            if not any(checks._gives_step(line, step) for line in agent[-1:] for step in steps):
+                passed = offers_passed_over(lines[:at])
+                out += [
+                    PutAgain(part, 1 + sum(presses(part, [offer]) for offer in passed), at)
+                    for part in checks.sentences(text)
+                    if presses(part, passed) and not any(p.question == part for p in out)
+                ]
             agent.append(text)
     return out
 
@@ -193,6 +262,8 @@ __all__ = [
     "asked_too_often",
     "counts",
     "may_ask",
+    "offers_passed_over",
+    "presses",
     "same_question",
     "times_asked",
 ]

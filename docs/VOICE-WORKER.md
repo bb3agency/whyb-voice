@@ -152,6 +152,11 @@ before a release", says what it covers.
   askings counted, it is dropped from a reply. A third asking is said when the caller names it again,
   asks for something to be done, or asks something whose whole reply it is. The script's ordered
   steps, figures said back and what a tool found are not counted.
+- **An offer passed over** is let be sooner (D-1177, the same file): answered with a question, a doubt or
+  a no, it is not made again, as a question or as a statement ("if you need help, tell me"), until the
+  caller says yes, says something that is none of those, or asks how to do it. The next request names
+  the offer to let be. Its words are `asked_questions.offers` on Ops > How agents speak; English, Telugu
+  and Hindi. A sentence that explains one thing a third time in the same words is dropped too.
 - **The caller talks over the agent**: the next request says how much of the line they heard, except
   of an opening or a line with a notice in it.
 - **Words about the call itself** (`whyb_shared/call_moments.py`): "hello?", "are you there?", "can you

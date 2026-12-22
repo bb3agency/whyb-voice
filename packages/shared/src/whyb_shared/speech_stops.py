@@ -29,7 +29,15 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from whyb_shared import turn_checks as checks
-from whyb_shared.asked_questions import MOST_ASKED, answers_one_of, may_ask, times_asked
+from whyb_shared.asked_questions import (
+    MOST_ASKED,
+    Speaker,
+    answers_one_of,
+    may_ask,
+    offers_passed_over,
+    presses,
+    times_asked,
+)
 from whyb_shared.call_moments import (
     LINE_CHECKS,
     Moment,
@@ -248,9 +256,20 @@ _ONLY_ANSWER_AGAIN: Final = (
 )
 #: What a second request is told of a question that is to be let be.
 _LEAVE_IT: Final = (
-    "puts a question they have passed over already. Leave it. Answer what they just said, or say "
-    "in a few words that you are listening. Ask nothing."
+    "puts a question or an offer they have passed over already. Leave it. Answer what they just "
+    "said, or say in a few words that you are listening. Ask nothing."
 )
+#: An offer they answered with a question or a doubt. On the call of 22 Dec 2026 (14:20) the same
+#: help was offered four times, twice as a statement, and the caller asked why it kept being said.
+_OFFERED: Final = (
+    "You have offered this already and they have not taken it up:",
+    "Do not offer or suggest it again in any words. Answer just what they said, in new words, or "
+    "say you do not know it. Then stop; they will ask for it.",
+)
+#: In how many replies one thing may be explained in the same words.
+_MOST_TOLD: Final = 2
+#: Two sentences explain one thing when the other has this share of the shorter one's words.
+_TOLD_SHARE: Final = 0.75
 
 #: What a second request says was wrong with the first answer, and what to do instead.
 _AGAIN: Final[Mapping[str, str]] = {
@@ -294,6 +313,7 @@ NOTE_LINES: Final = (
     *_UNCLEAR.values(),
     *_AT_MOMENT.values(),
     *_SPOKEN_OVER,
+    *_OFFERED,
     _LEAVE_IT,
     _CONFUSED_NOTE,
     _ONLY_ANSWER,
@@ -347,6 +367,10 @@ def has_figure(text: str) -> bool:
         or checks._number_values(text)
         or checks._HOUR_SAID.search(text)
     )
+
+
+def _figures(text: str) -> tuple[list[str], object]:
+    return re.findall(r"\d+", text), checks._number_values(text)
 
 
 def wants_it_again(said: str) -> bool:
@@ -429,6 +453,8 @@ class _Talk:
     tool_answered: bool = False
     #: Every line of the agent's before this turn, the opening and those spoken over too.
     lines: list[str] = field(default_factory=list)
+    #: Every line of both sides before this turn, and the caller's last words.
+    turns: list[tuple[Speaker, str]] = field(default_factory=list)
     #: The lines whose questions were dropped, because the caller asked to be heard out.
     dropped: list[str] = field(default_factory=list)
     #: What the caller's last words are, when they are about the call itself and nothing else.
@@ -461,6 +487,7 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
             if reply:
                 text = " ".join(reply)
                 talk.lines.append(text)
+                talk.turns += [("caller", " ".join(said)), ("agent", text)]
                 if opened:
                     if not cut:
                         talk.exchanges.append((" ".join(said), text))
@@ -483,6 +510,7 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
         # Nobody has answered the agent yet: what it has said is its opening.
         talk.opening = " ".join(reply)
     talk.said, talk.pieces, talk.tool_answered = " ".join(said), said, tool
+    talk.turns.append(("caller", talk.said))
     talk.moment = moment_of(talk.said)
     return talk
 
@@ -576,7 +604,7 @@ class SpeechWatch:
             at = "hear_us" if self._cannot_hear_us(talk) else at
             return Note(f"{_NOTE_LEAD} {_AT_MOMENT[at]}", ())
         if self.only_answers(talk):
-            return Note(f"{_NOTE_LEAD} {_ONLY_ANSWER}", ())
+            return Note(f"{_NOTE_LEAD} {_ONLY_ANSWER}{self._offered_line(talk)}", ())
         lines: list[tuple[str, str]] = []
         if self.rules.steps:
             lines += self._step_lines(talk)
@@ -594,6 +622,7 @@ class SpeechWatch:
             heard = talk.previous[-_HEARD_CHARS:].partition(" ")[2] or talk.previous
             heard = talk.previous if len(talk.previous) <= _HEARD_CHARS else heard
             text = f'{text} {_SPOKEN_OVER[0]} "{heard}". {_SPOKEN_OVER[1]}'
+        text += self._offered_line(talk)
         if self._explains(talk) and not ask_for("clear_now", self._speaks):
             text = f"{text} {_CONFUSED_NOTE}"
         may_listen, how = self._may_listen(talk), ""
@@ -602,6 +631,18 @@ class SpeechWatch:
             text = f"{text} {_MAY_LISTEN[0]} {_UNCLEAR[how]} {_MAY_LISTEN[1]}"
         note = Note(text, tuple(kinds), may_listen, how == "line")
         return note if text != _NOTE_LEAD else None
+
+    def passed_over(self, talk: _Talk) -> list[str]:
+        """The offers that are let be. None on a step: they are doing what was offered."""
+        if not self.rules.repeats or self.open_step(talk) is not None:
+            return []
+        return offers_passed_over(talk.turns)
+
+    def _offered_line(self, talk: _Talk) -> str:
+        passed = self.passed_over(talk)
+        if not passed:
+            return ""
+        return f' {_OFFERED[0]} "{passed[-1][:_QUOTE_CHARS]}". {_OFFERED[1]}'
 
     def _how_to_ask_again(self, talk: _Talk) -> str:
         line = ask_for("say_again", self._speaks)
@@ -895,6 +936,7 @@ class ReplyGate:
         self._nothing_owed = self._moment is not None or not owed
         self._asks = checks.asks_question(said)
         self._only_answer = watch.only_answers(talk)
+        self._passed_over = watch.passed_over(talk)
         #: Nothing is stopped in an answer about being an AI or being recorded (hard rule 5).
         self._truthful = says_ai(said) or says_recorded(said)
 
@@ -1073,6 +1115,7 @@ class ReplyGate:
             return _Judged("say", text)
         stopped = (
             (self._only_answer and self._behind_the_answer(text))
+            or self._offers_it_again(text)
             or (rules.repeats and self._repeats_this_turn(text))
             or (rules.guesses and self._guesses(text))
             or (rules.steps and self._steps(text))
@@ -1090,6 +1133,39 @@ class ReplyGate:
         if checks.is_question(text) or (self.substance and orders):
             return _Judged("leave", text, "moved_on_unconfirmed")
         return None
+
+    def _offers_it_again(self, text: str) -> _Judged | None:
+        """Said again only to a caller who did not hear the line it was in."""
+        if not presses(text, self._passed_over) or (
+            self._again and any(checks.same_reply(text, s) for s in _split(self._talk.previous))
+        ):
+            return None
+        return _Judged("leave", text, "asked_again")
+
+    def _told_enough(self, text: str) -> bool:
+        """`text` explains what it explained in so many replies already, in the same words. A caller
+        who asks on wants to know something else."""
+        words = checks.content_words(_point(text))
+        if (
+            self._again
+            or len(words) < checks.RESTATED_MIN_WORDS
+            or checks.is_question(text)
+            or _gives_step(text)
+            or self._watch.open_step(self._talk) is not None
+        ):
+            return False
+
+        def same(earlier: str) -> bool:
+            told = checks.content_words(earlier)
+            shorter = min(len(words), len(told))
+            return (
+                shorter >= checks.RESTATED_MIN_WORDS
+                and len(words & told) / shorter >= _TOLD_SHARE
+                and _negative(earlier) == _negative(text)
+                and _figures(earlier) == _figures(text)
+            )
+
+        return sum(any(map(same, _split(line))) for line in self._talk.replies) >= _MOST_TOLD
 
     def _repeats_this_turn(self, text: str) -> _Judged | None:
         key = _key(text)
@@ -1188,6 +1264,8 @@ class ReplyGate:
             return self._offers_again(text)
         if checks.is_question(text) and self._is_let_be(text):
             return _Judged("leave", text, "asked_again")
+        if self._told_enough(text):
+            return _Judged("skip", text, "said_again")
         if first:
             reaction = self._stock_reaction(text)
             if reaction is not None:

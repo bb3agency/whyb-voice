@@ -270,6 +270,9 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         # D-1120. How our own loop stands, and who takes a caller it did not: one Redis read on
         # every ringing phone, and three short queries on none of those our loop takes.
         "apps.api.reliability.loop_reading",
+        # D-1176. Whether a copy of our loop is awake for a caller whose phone is ringing: Redis
+        # reads, asked only while no copy was free.
+        "apps.api.reliability.loop_awake",
         "apps.api.reliability.untaken_callers",
         # D-1122. Whether our loop still has the caller whose stream has closed: one Redis read,
         # asked only once a stream is over.

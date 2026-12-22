@@ -692,6 +692,10 @@ class Settings(BaseSettings):
     #: before it is put off and tried again (`apps/api/engine/loop_wake.py`). 0 dials at once, and
     #: whoever picks up hears silence until a copy has started.
     own_loop_wake_wait_seconds: int = Field(default=25, ge=0, le=45)
+    #: The same for a caller who rings in: how long their phone goes on ringing before we answer
+    #: (`apps/voice-runtime/carrier_routes.py`). Under the 15 s Plivo gives our answer
+    #: (plivo.com/docs/voice/xml/overview, read 22 Dec 2026) and nginx's own 15.
+    own_loop_answer_hold_seconds: int = Field(default=13, ge=0, le=14)
     #: The businesses whose callers are put through warm on Plivo (`engine/plivo_mpc`): the
     #: person hears who is calling and why, and takes the call with a key, before the caller is
     #: joined. Comma-separated account ids; empty means every hand-over is the plain transfer.

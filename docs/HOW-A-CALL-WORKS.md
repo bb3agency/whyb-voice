@@ -29,7 +29,8 @@ Nothing starts and nothing is charged by the minute. The agent is made ready:
 1. Plivo gets the call and asks our server who should answer.
 2. Our server names the agent and tells Plivo to connect the call to Pipecat.
 3. Pipecat wakes a copy. From rest this took 8.6 seconds in the one test made on production
-   (19 Dec 2026); if one is awake there is almost no wait. The caller hears silence meanwhile.
+   (19 Dec 2026); if one is awake there is almost no wait. The caller's phone keeps ringing meanwhile, for up to 13
+   seconds (setting), and is picked up as soon as the copy is awake.
 4. The copy asks our server for the agent's instructions, her voice and what we know of the caller.
 5. She says her first line.
 
