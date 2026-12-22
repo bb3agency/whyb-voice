@@ -59,6 +59,7 @@ import type { Session } from "@/lib/api/client";
 import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 
 import type { KeyKind } from "../agents/actions/params";
+import { INTEGRATION_KEYS } from "./anchors";
 import { UsedBy, WhatStops } from "./UsedBy";
 import { useAccountSignIn } from "./useAccountSignIn";
 import { WhatsAppRow } from "./whatsapp/WhatsAppRow";
@@ -208,7 +209,7 @@ export function ConnectedAccounts({
     ) ?? [];
 
   const keysPanel = (
-    <div ref={keysRef}>
+    <div id={INTEGRATION_KEYS} ref={keysRef} className="scroll-mt-5">
       <Section
         panel
         title="Keys"

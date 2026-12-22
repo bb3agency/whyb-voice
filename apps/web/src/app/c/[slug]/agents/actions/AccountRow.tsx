@@ -21,6 +21,7 @@ import type { Session } from "@/lib/api/client";
 import { useActAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
+import { INTEGRATION_KEYS } from "../../integrations/anchors";
 import { useAccountSignIn } from "../../integrations/useAccountSignIn";
 import type { CredKind } from "./params";
 import { wordsFor } from "@/lib/plainWords";
@@ -114,7 +115,7 @@ export function AccountRow({
       {mine.length ? "Connect another account" : `Connect ${service}`}
     </ActionButton>
   ) : (
-    <Link className={TEXT_ACTION} href={href(`/c/${session.orgSlug}/integrations`)}>
+    <Link className={TEXT_ACTION} href={href(`/c/${session.orgSlug}/integrations#${INTEGRATION_KEYS}`)}>
       Add one on Integrations
     </Link>
   );

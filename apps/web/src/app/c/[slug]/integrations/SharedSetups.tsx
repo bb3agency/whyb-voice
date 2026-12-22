@@ -6,7 +6,7 @@
  * or off, and a campaign or line may set it differently on its own page.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Chooser, ChooserItem } from "@/components/console/chooser";
 import { Drawer } from "@/components/console/drawer";
@@ -58,7 +58,29 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
   const caps = capabilitiesOf(useBusinessCopy(session).data);
   const [adding, setAdding] = useState<Job | "choosing" | null>(null);
   const [opened, setOpened] = useState<{ id: string; changing: boolean } | null>(null);
+  const [goTo, setGoTo] = useState<string | null>(null);
   useScrollToHash(!setups.isLoading);
+
+  // A form's "Connect WhatsApp" or "Add one" points at another part of this same page, which the
+  // drawer covers, so the drawer makes way for the section.
+  const covering = adding !== null || opened !== null;
+  useEffect(() => {
+    if (!covering) return;
+    const makeWay = (e: MouseEvent) => {
+      const link = e.target instanceof Element ? e.target.closest("a") : null;
+      if (!link?.hash || link.pathname !== window.location.pathname) return;
+      setAdding(null);
+      setOpened(null);
+      setGoTo(link.hash.slice(1));
+    };
+    document.addEventListener("click", makeWay);
+    return () => document.removeEventListener("click", makeWay);
+  }, [covering]);
+  useEffect(() => {
+    if (!goTo) return;
+    document.getElementById(goTo)?.scrollIntoView?.({ block: "start" });
+    setGoTo(null);
+  }, [goTo]);
 
   const rows = asIntegrations(setups.data ?? []);
   const kinds = new Set(setups.data?.map((s) => s.kind));

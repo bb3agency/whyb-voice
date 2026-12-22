@@ -191,6 +191,16 @@ describe("adding an integration", () => {
   });
 });
 
+describe("a link to another part of the same page", () => {
+  it("closes the drawer that covers it", async () => {
+    window.history.replaceState(null, "", "/c/acme/integrations");
+    await renderClientPage(<Shared />, routes({ "/v1/integrations/credentials": [], "/v1/whatsapp": { available: true, accounts: [] } }));
+    await add(/Send a WhatsApp message/);
+    fireEvent.click(await screen.findByRole("link", { name: "Connect WhatsApp" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
 describe("one that is set up", () => {
   const open = async () => fireEvent.click(await screen.findByRole("button", { name: "Change Look up an order" }));
 

@@ -24,6 +24,7 @@ import { useActAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { whatsappConnectPath } from "@/lib/api/whatsapp";
 
+import { INTEGRATION_KEYS } from "../../integrations/anchors";
 import { useAccountSignIn } from "../../integrations/useAccountSignIn";
 import { accountFix, type SetUpAction } from "./jobs";
 
@@ -78,7 +79,7 @@ export function AccountFixes({
       );
     }
     if (fix.onIntegrations) {
-      const to = fix.onIntegrations === "whatsapp" ? whatsappConnectPath(session.orgSlug) : `/c/${session.orgSlug}/integrations`;
+      const to = fix.onIntegrations === "whatsapp" ? whatsappConnectPath(session.orgSlug) : `/c/${session.orgSlug}/integrations#${INTEGRATION_KEYS}`;
       return (
         <Link className={SECONDARY_BUTTON_SM} aria-label={name} href={href(to)}>
           {fix.label}
