@@ -284,7 +284,10 @@ export function LeadsScreen() {
   });
 
   const plan = (planId: string, onDismiss: () => void) => (
-    <PlanCard session={session} planId={planId} onDismiss={onDismiss} />
+    // Held over the list, so it needs the selection bar's ground: rows showed through its words.
+    <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-raised">
+      <PlanCard session={session} planId={planId} onDismiss={onDismiss} />
+    </div>
   );
   const nameFor = (leadId: string) => {
     const lead = items.find((row) => row.id === leadId);
