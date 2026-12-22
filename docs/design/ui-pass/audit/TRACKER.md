@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**1319 faults: 29 A (broken or unreadable), 355 B (clearly wrong), 935 C (polish).** 13 of 21 areas are in.
+**1472 faults: 31 A (broken or unreadable), 382 B (clearly wrong), 1059 C (polish).** 14 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -15,6 +15,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [08-leads](08-leads.md) | Leads, lead page, lead sources, lead details | 3 | 46 | 79 |
 | [11-integrations](11-integrations.md) | 11 Integrations, API keys, Google/Zoho/HubSpot return page, WhatsApp, and the Integrations section on campaign | 5 | 51 | 61 |
 | [12-billing](12-billing.md) | Billing (/c/sri-clinic/billing and the old addresses /credits, /invoice, /spend, /usage) | 2 | 19 | 69 |
+| [14-admin-main](14-admin-main.md) | 14 Admin frame and main admin screens | 2 | 27 | 124 |
 | [16-admin-client-a](16-admin-client-a.md) | 16 Admin, one client (A): shared header and menu, overview, agents, agent script, numbers, KYC, before-first-c | 2 | 23 | 75 |
 | [17-admin-client-b](17-admin-client-b.md) | Admin, one client (activity, closing, account state, people, feature flags, DND scrub) and operations (alerts, | 3 | 24 | 77 |
 | [18-admin-ops-a](18-admin-ops-a.md) | Admin operations, part A (ops, configuration, engine, voices, voice comparison) | 1 | 44 | 139 |
@@ -42,6 +43,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 11-5 | A | `/integrations`, Send a payment link form, 375 | Three choices are cut and cannot be read: | open |
 | 12-1 | A | Add credit drawer, 375, after Continue with a lower pack chosen (₹50,0 | Nothing on screen changes. | open |
 | 12-2 | A | Usage, large, 1440 and 1024: Spending (Spent, Calls, Phone number rent | A rupee figure breaks in the middle: | open |
+| 14-1 | A | /admin/new, name and email filled, no business type, 1440 and 1024 | Pressing "Create and invite" does nothing you can see. | open |
+| 14-2 | A | /admin/announcements, New and Change drawer, 1440 | Pressing "Publish now" with an empty message shows nothing when the drawer is scrolled to its end: | open |
 | 16-1 | A | prompt `?section=test`, 375 | The results table breaks: | open |
 | 16-2 | A | every page here, failed read, all widths | When a read fails with an ordinary server error there is no "Try again" button, and the notice does not say what failed: | open |
 | 17-1 | A | ops/dnc, release drawer, all widths. Seen | Pressing Cancel shows a green tick: | open |
@@ -275,6 +278,33 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 12-19 | B | Spending card, table under the chart, all widths | A rupee column is headed "Calls": | open |
 | 12-20 | B | Fee table, overdue, 1440 and 375; large | Chip "Overdue — outgoing calls paused" becomes a two-line block (three with a large amount) and squeezes the month to "December / 2026". | open |
 | 12-21 | B | By agent and by call, 375 | In "Charge" the figure sits by its label and the small bar alone at the far right; in the costliest calls the agent's square is at the left and the na | open |
+| 14-3 | B | /admin, a service has stopped calls, all widths | The "Calls have stopped" panel is a heading with nothing under it (74 px box, 20 px of extra empty foot): | open |
+| 14-4 | B | Every other admin page, same state | The top bar says only "Calls have stopped. | open |
+| 14-5 | B | /admin, 375 | The client list scrolls sideways and the name does not stay: | open |
+| 14-6 | B | /admin, 375 | The first column is 120 px, so "/c/vidya-degree-college · Education or coaching · added 14 Dec 2026" takes five lines and rows are 130 to 170 px high; | open |
+| 14-7 | B | /admin, 1024 | Same squeeze: | open |
+| 14-8 | B | /admin, 1024 | The amber "Identity not filed" chip is wider than its column and touches the credit column (chip ends at 676, "₹0.00" starts at 675) | open |
+| 14-10 | B | /admin, 375 | Filter chips and the table are cut 13 and 9 px before the panel's edge, with a hard edge: | open |
+| 14-11 | B | /admin, list failed, all widths | "New client" is switched off with "Can't add clients until the list loads.", though adding does not need the list; the sidebar's own New client still  | open |
+| 14-24 | B | Failed reads: pinned charts, business types on New client, Admin accou | The notice says only "We could not load this." with no name of what failed, and the retry button passed to it is not drawn when the server calls the f | open |
+| 14-25 | B | /admin/announcements, failed | The screen passes "Announcements did not load." but it is never shown | open |
+| 14-29 | B | Sidebar, any page low in the list, 1440 and 1024 | The page you are on is hidden under the footer: | open |
+| 14-30 | B | Phone menu, 375 | "superadmin · all clie..." is cut off | open |
+| 14-43 | B | Search palette, 375 | No visible way to close it: | open |
+| 14-46 | B | Phone menu open, 375 | Pip's round button stays bright and pressable over the dimmed page beside the open menu | open |
+| 14-50 | B | /admin/new, before typing | The help under Web address reads "Left blank: | open |
+| 14-52 | B | /admin/new | Owner's Name and Mobile are optional and not marked so; what is required is not marked either. | open |
+| 14-62 | B | /admin/new, done | After success the page still says "New client. | open |
+| 14-69 | B | /admin/health, 1024 | The client column is 88 px: | open |
+| 14-89 | B | /admin/announcements | "The newest 3 of 21 are shown." and there is no way to see the others (true once there are more than one page) | open |
+| 14-103 | B | /admin/operators, Add drawer | "Cannot Cannot see or change the vendor API keys, cannot change..., cannot use..., cannot give..., cannot add": | open |
+| 14-104 | B | /admin/operators, Add drawer | An ordinary Admin gets the same red danger line as a super admin | open |
+| 14-109 | B | /admin/operators, Change tier | The act is a small 28 px, 12 px button beside a 35 px, 15 px "Cancel": | open |
+| 14-122 | B | /admin/call-complaints, proof late | A missed deadline still says "Due 14 Dec, 06:30 pm"; only the red says it is late | open |
+| 14-134 | B | /admin/assistant, 1440x900 and 1024 | The box to type in is cut by the bottom of the window (it starts at 844 of 900): | open |
+| 14-139 | B | Sidebar, an ordinary admin (not super admin), every page | Each page they may not open stays in the menu with a lock and a four-line sentence under it: | open |
+| 14-143 | B | /admin/call-complaints, Set up, the address cannot be shown, 1440 | The red notice is stuck to the button (0 px between them) and the button turns red and says "Try again" without of what | open |
+| 14-145 | B | /admin/assistant, 375 | Same as row 134 on a phone: | open |
 | 16-3 | B | prompt, every part except Live and Script | The line under the agent's name says "Each save waits for Apply to live calls." on Voice, Call handling and Reply length, where a save works at once ( | open |
 | 16-4 | B | prompt `?section=test`, running test | "Promote A", "Promote B" and "Stop, keep the control" change what callers hear on one press, though "Roll back to this", which does the same thing, as | open |
 | 16-5 | B | KYC, submitted | Approve and Reject act on one press. | open |
@@ -921,6 +951,130 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 12-88 | C | By agent and by call, costliest calls, 1440 | "13 Dec, / 10:00 am" on two lines while Direction has room | open |
 | 12-89 | C | By agent and by call, row without an agent | "Not attributed to an agent" is office language | open |
 | 12-90 | C | Credit history, large, 1440 and 1024 | "Phone number +91 98765 / 43210, December 2026": | open |
+| 14-9 | C | /admin, 1440 | "added 14 Dec / 2026" breaks onto a second line while Status has 130 to 230 px empty beside it | open |
+| 14-12 | C | /admin, loading | For the same reason the green button is faded on every visit until the list arrives, then snaps to full green. | open |
+| 14-13 | C | /admin, loading | Nothing holds the place of the balances panel, so it pushes the whole list down 94 px or more when it arrives | open |
+| 14-14 | C | /admin, list failed | 46 px of empty foot under the notice against 18 above it | open |
+| 14-15 | C | /admin, 375, balances failed | "Open balances" stands on its own line with 40 px under it against 17 above the words | open |
+| 14-16 | C | /admin, 375 | The search box's hint is 12 px beside a 16 px "Newest first" | open |
+| 14-17 | C | /admin, all widths | No line under the column heads, while Client health, Held accounts and Identity reviews have one | open |
+| 14-18 | C | /admin, all widths | "₹0.00 not in a pack yet" is printed for nothing at all. | open |
+| 14-19 | C | /admin, churned client | "Churned" is red, the colour for "broken"; Held and Capped use the same or milder. | open |
+| 14-20 | C | /admin | The word "slug" in the search hint, and `/c/...` paths on every row here, in Client health and in Held accounts, are builder's words on screens that s | open |
+| 14-21 | C | /admin, 375, pinned charts | The chart's name sits 9 px lower than its up, down and close buttons (1621 against 1612) | open |
+| 14-22 | C | /admin, pinned charts | "Calls Top 7 of 7": | open |
+| 14-23 | C | /admin, pinned charts | When loaded the heading stands on the bare page over two panels; when failed it is inside a panel | open |
+| 14-26 | C | Same | The notice hangs 40 px under the tabs with 42 px of empty foot | open |
+| 14-27 | C | Failed reads on /admin, health, holds, identity reviews | Four lines say one thing: | open |
+| 14-28 | C | Same four | Full stop on two titles ("Client list did not load.", "The review queue did not load.") and not on the other two ("Health board did not load", "Hold q | open |
+| 14-31 | C | Sidebar foot, all widths | "superadmin" is the raw code word; Admin accounts calls it "Super admin" | open |
+| 14-32 | C | Sidebar foot | "Admin console" is said again though "WHYB Voice admin, Operator console" is at the top; it never says who is signed in | open |
+| 14-33 | C | Sidebar foot | Build number `v0.13.0 · 30bf2d86b · 22-Dec-2026` in 11 px under every page, in a date style used nowhere else | open |
+| 14-34 | C | Sidebar | 12 plain entries, then five groups in 13.5 px grey; the fourth is cut in half at the fold ("Set-up and team") at 900 px high on every page | open |
+| 14-35 | C | Sidebar | A group that holds the current page loses its arrow with no reason, so one heading out of five looks different | open |
+| 14-36 | C | Sidebar | Two entries share one picture: | open |
+| 14-37 | C | Sidebar folded to a rail | About 28 bare icons in one column. | open |
+| 14-38 | C | Sidebar | Pip's icon is always green and smaller than the rest, so it looks chosen | open |
+| 14-39 | C | Top bar, all pages with the balances bar | Its dot is at x=36: | open |
+| 14-40 | C | Top bar, 375 | The balances bar takes 38 px above the 56 px bar on every page, and two lines (60 px) as soon as it names a service | open |
+| 14-41 | C | Bell, all widths | Its number is 9 px, the smallest writing in the console | open |
+| 14-42 | C | Bell list | "Raise Godavari Motors's call lines", then "2 → 5" with no unit; every waiting queue has a red dot, so nothing stands out | open |
+| 14-44 | C | Search palette | One destination twice under two names: | open |
+| 14-45 | C | Search palette | Its own sizes (15, 14, 13, 12, 11 px), corner and brown-tinted shadow | open |
+| 14-47 | C | Every admin page while scrolling | The same round button lies over what is behind it: | open |
+| 14-48 | C | Not found under /admin | The whole admin frame is gone: | open |
+| 14-49 | C | Loading, any admin page | One "Opening this screen" shape for every page; then the page's own grey bars appear in another shape | open |
+| 14-51 | C | /admin/new | "Left blank: | open |
+| 14-53 | C | /admin/new | Grey examples look like answers: | open |
+| 14-54 | C | /admin/new, Telugu name | The example address becomes "sunrise-clinic", though no clinic was picked | open |
+| 14-55 | C | /admin/new, Telugu name | "We cannot build a web address out of that business name, so choose one: | open |
+| 14-56 | C | /admin/new, 1440 | Two grids do not meet: | open |
+| 14-57 | C | /admin/new, 1440 | Cards in one row are the same height, but rows are 70 or 90 px high by turns: | open |
+| 14-58 | C | /admin/new, 375 and 1024 | 14 cards make a 1,400 px stretch at 375 (at 1024 the button is at y=1,505) between the name and the owner's email | open |
+| 14-59 | C | /admin/new, 1440 | The page's one main button stands half way up on the right while the left column goes on for 550 px more | open |
+| 14-60 | C | /admin/new, business types failed | The form still offers "Create and invite" though no type can be picked | open |
+| 14-61 | C | /admin/new, a new error appears | Errors push the owner panel down by 18 px, so the button moves under the pointer | open |
+| 14-63 | C | /admin/new, done | Steps are 49 or 57 px apart, by whether they have a "Why?", and the number stands 2 to 3 px above its words on those | open |
+| 14-64 | C | /admin/new, done | Some steps are links, some a sentence with a link, some plain words; "(by hand)" is not clear | open |
+| 14-65 | C | Notices with a title: New client done, view-as, admin confirm refusals | The title of a good, amber or grey notice is ordinary weight while a red one's is bold | open |
+| 14-66 | C | /admin/view-as | The card is 512 wide in the middle under a title at the left edge, which says "Clients" | open |
+| 14-67 | C | /admin/view-as | "Open the client from the accounts list" is the page called Clients, as a small bold link and no button | open |
+| 14-68 | C | /admin/view-as, failed | The red notice does not name what failed and "Try again" is a separate small filled button under it, unlike every other failure | open |
+| 14-70 | C | /admin/health, 1024 | When a signal's name wraps, its i flies to the far right (543) and its dot stands between the two lines | open |
+| 14-71 | C | /admin/health, 375 and 1024 | "4 sources waiting" falls under the dot (420) and not under its name (434) | open |
+| 14-72 | C | /admin/health, 375 | "down 76%" stands 4 px higher than "7 vs 29" in the same line | open |
+| 14-73 | C | /admin/health, all | "Calls, 7d vs prior" and "7 vs 29" need explaining | open |
+| 14-74 | C | /admin/health, large figures | "123456 vs 98765" has no commas, though the client list writes 12,34,567 | open |
+| 14-75 | C | /admin/health | "Calls stopped" beside "3 calls this week" reads as a contradiction | open |
+| 14-76 | C | /admin/health | Every row has two buttons of different widths; "Their integrations" is not an action. | open |
+| 14-77 | C | /admin/health | Summary has five facts: | open |
+| 14-78 | C | /admin/holds, all | The same two-line sentence on every row: | open |
+| 14-79 | C | /admin/holds, 1024 | "Held on" is 140 px, so that sentence takes four lines, while Waiting has 200 px for a date | open |
+| 14-80 | C | /admin/holds | "Identity (KYC) →" does not say what it does; Identity reviews says "Review" for the same page | open |
+| 14-81 | C | /admin/holds | All day counts are red, 10 or 12 days alike, and the red "3 waiting over a week" says it again at the top | open |
+| 14-82 | C | /admin/holds, /admin/health, /admin/kyc-reviews | "Oldest first" and "Most broken first" in the summary explain the order in words on each page | open |
+| 14-83 | C | /admin/holds | The i's text is about 45 words, about "the same predicates that refuse the client's dial and launch"; its spoken label starts with "About" already ("A | open |
+| 14-84 | C | /admin/kyc-reviews, 1440 | Business takes about 620 px for a two-word name; Check, ID, Sent and Review are pressed to the right edge | open |
+| 14-85 | C | /admin/kyc-reviews | "3 to review. | open |
+| 14-86 | C | /admin/kyc-reviews, all | Lines run 12 px past the words on both sides, and there is 32 px of foot against 18 of padding; hand-made lists on the other pages line up. | open |
+| 14-87 | C | Lists on /admin, health, holds against kyc-reviews | Column heads are 13.5 px muted on three pages and 12 px fainter on the fourth | open |
+| 14-88 | C | /admin/kyc-reviews, 375 | "Review" is at the left under values that are all at the right | open |
+| 14-90 | C | /admin/announcements | "1 showing now, 1 scheduled" is counted from the loaded rows but printed beside the full total of 21 | open |
+| 14-91 | C | /admin/announcements, all | A 16-word explanation stays in the summary for good, two lines at 1440 and three at 1024 | open |
+| 14-92 | C | /admin/announcements | State chips do not line up: | open |
+| 14-93 | C | /admin/announcements | One chip mixes two facts, "Information for every client", in four colours; the state chip at the right competes with it | open |
+| 14-94 | C | /admin/announcements | Dates read "14 Dec, 03:30 am to 18 Dec, 05:30 am IST" | open |
+| 14-95 | C | /admin/announcements, none | "0 current or scheduled." is printed over an empty list, and the empty list offers "Write an announcement" under a button called "New announcement" | open |
+| 14-96 | C | /admin/announcements, drawer | The preview is at the top and scrolls away, so the tone is chosen without seeing it. | open |
+| 14-97 | C | Same | "Screen readers announce it straight away." is a builder's note to a person writing a message | open |
+| 14-98 | C | Same | "Link label" is not marked optional beside "Link (optional)"; its hint "Up to 40 characters" gives no clue it depends on the link | open |
+| 14-99 | C | Same | "How clients will see it" is bold 13.5, all other labels 12 regular; the counter under Message is 13.5 beside 12 px help | open |
+| 14-100 | C | Drawers: Announcement; unsaved question; confirm blocks on Admin accou | "Cancel" is 35 high beside a 37 high green or red button | open |
+| 14-101 | C | /admin/announcements, Change | Opens with the ring on the close button, not on the message | open |
+| 14-102 | C | /admin/announcements, End dialog | Four lines, with the full message quoted | open |
+| 14-105 | C | Same | About 75 words of rights in the middle of the form | open |
+| 14-106 | C | Same | "Add admin" is grey until the word is typed, with no reason beside it. | open |
+| 14-107 | C | Same | "Add an admin" opens a drawer whose button is "Add admin", and becomes "Add super admin": | open |
+| 14-108 | C | Typed confirm, Add drawer and all five confirm blocks | The box already shows the exact word in grey in the same type, so it looks filled in | open |
+| 14-110 | C | All dates with a time: /admin, health, holds, kyc-reviews, announcemen | "09 Dec, 03:30 am" has leading zeros while dates without a time are "9 Dec" | open |
+| 14-111 | C | /admin/operators, confirm blocks | 50 to 70 words before the first box, then "Give a reason below." over a box called "Why", and "The phrase names this account." under the next | open |
+| 14-112 | C | /admin/operators, Change tier | What an admin can do is said twice, in two sizes, the second out of line with the first (324 against 353) | open |
+| 14-113 | C | Same blocks | A thick green ring goes round the whole block when opened by mouse, also round the red one, 2 px wider than the row | open |
+| 14-114 | C | Same blocks | Done inside the list here, but in a dialog on Announcements and a drawer for Add: | open |
+| 14-115 | C | /admin/operators | "Admin accounts" is both the page title and the panel's, "3 accounts" under "2 people", and "Who can sign in to this console, and in which tier." afte | open |
+| 14-116 | C | /admin/operators | "tier", "role", "Super admin", "superadmin", "operator" and "admin" are used for the same two things | open |
+| 14-117 | C | /admin/operators | Emails are in the code typeface; the owner's email on other pages is not | open |
+| 14-118 | C | /admin/operators, own row | A 38-word sentence with a lock on your own row | open |
+| 14-119 | C | /admin/operators, bouncing email | "Emails to them bounce" and "Try again" stand 12 px apart from the rest on their own line; "Try again" does not say of what | open |
+| 14-120 | C | /admin/operators, failed | "Why is the list hidden?" with a 45-word answer under a failed read | open |
+| 14-121 | C | /admin/operators, 375 | "Setup link outstanding" wraps under the name for one person only and makes that row taller | open |
+| 14-123 | C | /admin/call-complaints | "The first is due 14 Dec. | open |
+| 14-124 | C | /admin/call-complaints | A 36-character id in code type leads each row's second line | open |
+| 14-125 | C | /admin/call-complaints, refused proof | "Proof refused" chip, red due chip and red "Refused: | open |
+| 14-126 | C | /admin/call-complaints, opened | "Open" and "Close" on a row that also uses "closed" for a finished complaint | open |
+| 14-127 | C | /admin/call-complaints, opened | Consent rows print the raw codes for status and purpose | open |
+| 14-128 | C | /admin/call-complaints, opened | The file box's dashed line can hardly be seen on the grey ground, and "Proof" floats in it with no label above | open |
+| 14-129 | C | /admin/call-complaints | "Complaints" as the panel's heading repeats the title | open |
+| 14-130 | C | /admin/call-complaints, folds "Answered" and "Set up" | The line beside each name hangs 4 px lower, although a note in the code says this was cured | open |
+| 14-131 | C | Same, 375 | The hint falls under the arrow (33), not under the name (57) | open |
+| 14-132 | C | Same, 375 | The fold buttons are 105 x 24 and 76 x 24 as drawn; the pressing area is made bigger by an unseen layer, 44 high | open |
+| 14-133 | C | /admin/call-complaints | "Paste this on the phone company's complaints dashboard." says "this" while nothing is shown yet | open |
+| 14-135 | C | /admin/assistant | "Pip" three times: | open |
+| 14-136 | C | /admin/assistant, history failed | "Retry" here, "Try again" everywhere else | open |
+| 14-137 | C | Every button with words on these screens (New client, New announcement | Words stand 1 to 2 px above the middle while icons are centred: | open |
+| 14-138 | C | Row menus on /admin, operators, announcements | On a two or three line row the "..." is centred on /admin but at the top on the other two | open |
+| 14-140 | C | Same person on a page they may not open | The page's own sidebar row is not shown as current (grey with a lock), its sentence is hidden under the footer, and the page opens with no mark of whe | open |
+| 14-141 | C | /admin/operators, not allowed, all widths | "Admin accounts" twice, "Your admin account cannot see this", then "Your admin account does not have permission to manage who may use this console. | open |
+| 14-142 | C | Sidebar foot, ordinary admin | Reads "operator", a third name beside "Admin" (Admin accounts) and "Your admin account" (refusals) | open |
+| 14-144 | C | Pip panel and /admin/assistant, 375 | "Pip · admin console" stands 10 px higher than "Start again" and the close cross (22 against 32); 3 px at 1024 | open |
+| 14-146 | C | /admin/assistant, 375 | The conversation runs edge to edge with no sides or corners while every other panel, the Activity tab included, is a 16 px inset card | open |
+| 14-147 | C | /admin/assistant, Activity | 30 px above the first entry against 20 at the sides; "Undo" is a small button, "Show older" a full one | open |
+| 14-148 | C | /admin/announcements, 375 | The state chip and "..." take a line of their own, so rows are 160 to 180 px, and the "..." is beside the chip in the middle of the row, not at the ri | open |
+| 14-149 | C | /admin/announcements, 375 | Five lines of summary before the button | open |
+| 14-150 | C | /admin, 1024 and 375 | The dot between facts is left alone when a line breaks: | open |
+| 14-151 | C | Phone top bar, 375, every admin page | The menu icon's lines start at x=30 while the title and panels start at 16 | open |
+| 14-152 | C | /admin/operators, long email, 375 | The address breaks into three lines in code type and in the middle of words ("subrahman / yam@") | open |
+| 14-153 | C | /admin/health, first i | The i holds 50 words about "signals derived from the same rules that refuse the client's dial, meter their spend and gate their knowledge" | open |
 | 16-24 | C | numbers rows | "Answered by" is said three ways in a row (sentence, label, select). | open |
 | 16-25 | C | numbers, 1440 | The side column runs about 580px past the list, leaving the left empty; more so with no numbers. | open |
 | 16-26 | C | numbers, limited permission | "Answered by" selects look exactly like live ones though they are off. | open |
