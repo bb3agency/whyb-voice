@@ -1003,14 +1003,61 @@
  * (`local`) and hide the two shadows, which stay put (`scroll`), whenever the content is
  * at that edge. On a phone a cut-off table otherwise reads as the whole table.
  */
+@property --edge-start {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --edge-end {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes edge-start {
+  10%,
+  to {
+    --edge-start: 1;
+  }
+}
+@keyframes edge-end {
+  from,
+  90% {
+    --edge-end: 1;
+  }
+}
 @utility scroll-shadow-x {
-  background:
-    linear-gradient(to right, var(--scroll-ground) 30%, transparent) left center / 2.5rem 100% no-repeat local,
-    linear-gradient(to left, var(--scroll-ground) 30%, transparent) right center / 2.5rem 100% no-repeat local,
-    radial-gradient(farthest-side at 0 50%, var(--edge-shadow), transparent) left center / 0.75rem 100%
-      no-repeat scroll,
-    radial-gradient(farthest-side at 100% 50%, var(--edge-shadow), transparent) right center / 0.75rem
-      100% no-repeat scroll;
+  /* Longhands, never `background`: the shorthand cleared the ground a caller asked for. */
+  background-image:
+    linear-gradient(to right, var(--scroll-ground) 30%, transparent),
+    linear-gradient(to left, var(--scroll-ground) 30%, transparent),
+    radial-gradient(farthest-side at 0 50%, var(--edge-shadow), transparent),
+    radial-gradient(farthest-side at 100% 50%, var(--edge-shadow), transparent);
+  background-position: left center, right center, left center, right center;
+  background-size: 2.5rem 100%, 2.5rem 100%, 0.75rem 100%, 0.75rem 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+
+  /* Where the browser can tie a value to the scroll position there are no covers, which showed
+     as bands on any ground they did not match. With nothing to scroll the timeline is inactive
+     and both edges stay at 0. */
+  @supports (animation-timeline: scroll(self inline)) {
+    background-image:
+      radial-gradient(
+        farthest-side at 0 50%,
+        color-mix(in srgb, var(--edge-shadow) calc(var(--edge-start) * 100%), transparent),
+        transparent
+      ),
+      radial-gradient(
+        farthest-side at 100% 50%,
+        color-mix(in srgb, var(--edge-shadow) calc(var(--edge-end) * 100%), transparent),
+        transparent
+      );
+    background-position: left center, right center;
+    background-size: 0.75rem 100%;
+    background-attachment: scroll;
+    animation: edge-start linear both, edge-end linear both;
+    animation-timeline: scroll(self inline);
+  }
 }
 
 /*
