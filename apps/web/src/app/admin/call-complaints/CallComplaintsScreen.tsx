@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { StatusPill } from "@/components/admin/kit";
@@ -8,8 +8,8 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import { FoldPanel } from "@/components/console/foldPanel";
-import { PageStack } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { InfoTip } from "@/components/console/infoTip";
+import { PageStack, Panel } from "@/components/console/panel";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { FileDrop } from "@/components/fileDrop";
 import { CopyButton } from "@/components/interior/copy-button";
@@ -42,14 +42,30 @@ const STATUS: Record<string, { label: string; tone: NoticeTone }> = {
   accepted: { label: "Closed", tone: "ok" },
 };
 
+/** The consent ledger's own codes, in words. */
+const CONSENT_STATUS: Record<string, string> = { granted: "Agreed", declined: "Said no", withdrawn: "Took it back" };
+const CONSENT_PURPOSE: Record<string, string> = {
+  marketing: "marketing calls",
+  callback: "a call back",
+  messaging: "messages",
+  recording: "call recording",
+};
+
 const HOUR_MS = 3_600_000;
 
-/** How the deadline reads: past, inside a day, or just the date. */
+/** The one state a row shows: when its proof is due while proof is owed, else what became of it. */
+function rowState(complaint: AdminComplaint, now: number): { label: string; tone: NoticeTone } {
+  const status = lookup(STATUS, complaint.status) ?? { label: complaint.status, tone: "neutral" as const };
+  if (!AWAITING_PROOF.has(complaint.status)) return status;
+  const due = complaint.proof_due_at;
+  return Date.parse(due) <= now
+    ? { label: `Proof late, was due ${formatISTDate(due) ?? formatIST(due)}`, tone: "stop" }
+    : { label: `Proof due ${formatIST(due)}`, tone: dueTone(complaint, now) };
+}
+
+/** How near the deadline is: inside two days, or not. */
 function dueTone(complaint: AdminComplaint, now: number): NoticeTone {
-  if (!AWAITING_PROOF.has(complaint.status)) return "neutral";
-  const left = Date.parse(complaint.proof_due_at) - now;
-  if (left <= 0) return "stop";
-  return left <= 48 * HOUR_MS ? "warn" : "neutral";
+  return Date.parse(complaint.proof_due_at) - now <= 48 * HOUR_MS ? "warn" : "neutral";
 }
 
 /**
@@ -69,7 +85,24 @@ export function CallComplaintsScreen() {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
-  if (access.refused) return <RestrictionNote reason={access.reason} />;
+  // The complaint whose proof was just sent: it leaves this list for "Answered", and focus follows it.
+  const [sent, setSent] = useState<string | null>(null);
+  const moved = sent !== null && complaints.data?.some((c) => c.id === sent && !AWAITING_PROOF.has(c.status));
+  useEffect(() => {
+    if (!moved) return;
+    document.getElementById("answered")?.querySelector("button")?.focus();
+    setSent(null);
+  }, [moved]);
+
+  if (access.refused) {
+    return (
+      <PageStack>
+        <Panel>
+          <RestrictionNote reason={access.reason} />
+        </Panel>
+      </PageStack>
+    );
+  }
 
   const owed = (complaints.data ?? []).filter((c) => AWAITING_PROOF.has(c.status));
   const answered = (complaints.data ?? []).filter((c) => !AWAITING_PROOF.has(c.status));
@@ -90,30 +123,34 @@ export function CallComplaintsScreen() {
                   <b>
                     {owed.length} {owed.length === 1 ? "complaint needs" : "complaints need"} proof.
                   </b>{" "}
-                  The first is due <b>{formatIST(firstDue)}</b>.{" "}
+                  The first {Date.parse(firstDue) <= now ? "was" : "is"} due <b>{formatIST(firstDue)}</b>.{" "}
                 </>
-              ) : null}
-              Phone company complaints about client calls. Proof due in 7 days.
+              ) : (
+                "What phone companies pass on about our clients' calls. "
+              )}
+              <InfoTip label="call complaints">
+                A person complained to their phone company about a client&apos;s call. We have 7 days to send proof that they agreed to be called.
+              </InfoTip>
             </>
           )
         }
       />
 
-      <Section panel title="Complaints">
+      <Panel>
         {complaints.isLoading ? (
           <Skeleton rows={4} label="Loading complaints" />
         ) : owed.length > 0 ? (
           <ul aria-label="Call complaints" className="divide-y divide-line">
             {owed.map((c) => (
-              <ComplaintRow key={c.id} complaint={c} now={now} />
+              <ComplaintRow key={c.id} complaint={c} now={now} onSent={() => setSent(c.id)} />
             ))}
           </ul>
         ) : complaints.data ? (
           <EmptyState message={answered.length > 0 ? "No complaint needs proof." : "No complaints."} />
         ) : (
-          <ProblemNotice error={complaints.error} onRetry={() => void complaints.refetch()} />
+          <ProblemNotice error={complaints.error} what="Complaints did not load." onRetry={() => void complaints.refetch()} />
         )}
-      </Section>
+      </Panel>
 
       {answered.length > 0 && (
         <FoldPanel id="answered" title="Answered" aside={answered.length} hint="Proof sent, or closed." defaultOpen={false}>
@@ -130,10 +167,19 @@ export function CallComplaintsScreen() {
   );
 }
 
-function ComplaintRow({ complaint, now }: { complaint: AdminComplaint; now: number }) {
+function ComplaintRow({
+  complaint,
+  now,
+  onSent,
+}: {
+  complaint: AdminComplaint;
+  now: number;
+  onSent?: () => void;
+}) {
   const [open, setOpen] = useState(false);
-  const status = lookup(STATUS, complaint.status) ?? { label: complaint.status, tone: "neutral" as const };
-  const tone = dueTone(complaint, now);
+  const opener = useRef<HTMLButtonElement>(null);
+  const state = rowState(complaint, now);
+  const owed = AWAITING_PROOF.has(complaint.status);
   const detailId = `complaint-${complaint.id}`;
   return (
     <li className="py-3.5 first:pt-0 last:pb-0">
@@ -141,47 +187,56 @@ function ComplaintRow({ complaint, now }: { complaint: AdminComplaint; now: numb
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-ink">
             <span className="[overflow-wrap:anywhere]">{complaint.tenant_name ?? complaint.tenant_id}</span>
-            <StatusPill tone={status.tone}>{status.label}</StatusPill>
-            {AWAITING_PROOF.has(complaint.status) && (
-              <StatusPill tone={tone}>{`Due ${formatIST(complaint.proof_due_at)}`}</StatusPill>
-            )}
+            <StatusPill tone={state.tone}>{state.label}</StatusPill>
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
-            <span className="font-mono">{complaint.reference_id}</span> · from{" "}
-            <span className="font-mono">{complaint.from_number}</span> to{" "}
-            <span className="font-mono">{complaint.to_number}</span>
-            {complaint.call_date ? ` · called ${formatISTDate(complaint.call_date) ?? complaint.call_date}` : ""}
+            Call from <span className="whitespace-nowrap font-mono">{complaint.from_number}</span> to{" "}
+            <span className="whitespace-nowrap font-mono">{complaint.to_number}</span>
+            {complaint.call_date ? ` on ${formatISTDate(complaint.call_date) ?? complaint.call_date}` : ""}
           </p>
           {complaint.rejection_reason && (
-            <p className="mt-1 text-meta text-danger">Refused: {complaint.rejection_reason}</p>
+            <p className="mt-1 text-meta text-ink">Proof refused: {complaint.rejection_reason}</p>
           )}
         </div>
         <button
+          ref={opener}
           type="button"
           className={SECONDARY_BUTTON_SM}
           aria-expanded={open}
           aria-controls={detailId}
           onClick={() => setOpen((was) => !was)}
         >
-          {open ? "Close" : "Open"}
+          {open ? "Hide" : owed ? "Answer" : "Show"}
         </button>
       </div>
       {open && (
-        <div id={detailId} className="mt-4 space-y-5 rounded-card bg-surface-muted/60 px-4 py-4 sm:px-5">
-          <ComplaintDetail complaint={complaint} />
+        <div id={detailId} className="mt-4 space-y-5 border-t border-line pt-4">
+          <ComplaintDetail
+            complaint={complaint}
+            onSent={() => {
+              setOpen(false);
+              opener.current?.focus();
+              onSent?.();
+            }}
+          />
         </div>
       )}
     </li>
   );
 }
 
-function ComplaintDetail({ complaint }: { complaint: AdminComplaint }) {
+function ComplaintDetail({ complaint, onSent }: { complaint: AdminComplaint; onSent: () => void }) {
   const detail = useAdminComplaint(complaint.id);
   if (detail.isLoading) return <Skeleton rows={3} label="Reading the consent on file" />;
-  if (!detail.data) return <ProblemNotice error={detail.error} onRetry={() => void detail.refetch()} />;
+  if (!detail.data) return <ProblemNotice error={detail.error} what="This complaint did not load." onRetry={() => void detail.refetch()} />;
   const consent = detail.data.consent;
   return (
     <>
+      <div className="flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
+        Reference
+        <span className="min-w-0 font-mono text-ink [overflow-wrap:anywhere]">{complaint.reference_id}</span>
+        <CopyButton value={complaint.reference_id} label="Copy the reference" />
+      </div>
       <div>
         <h3 className="text-body font-semibold text-ink">Consent on file for this number</h3>
         {complaint.category && <p className="mt-0.5 text-meta text-ink-muted">Complaint: {complaint.category}</p>}
@@ -195,7 +250,8 @@ function ComplaintDetail({ complaint }: { complaint: AdminComplaint }) {
               <li key={`${e.captured_at}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-meta">
                 <span className="text-ink">{formatIST(e.captured_at)}</span>
                 <span className="text-ink-muted">
-                  {e.status} · {e.purpose} · {e.source ?? "source not recorded"}
+                  {lookup(CONSENT_STATUS, e.status) ?? e.status}, {lookup(CONSENT_PURPOSE, e.purpose) ?? e.purpose}.{" "}
+                  {e.source ? `From: ${e.source.replace(/_/g, " ")}` : "Source not recorded"}
                 </span>
                 {e.in_window && <StatusPill tone="ok">Inside 6 months</StatusPill>}
               </li>
@@ -203,22 +259,26 @@ function ComplaintDetail({ complaint }: { complaint: AdminComplaint }) {
           </ul>
         )}
       </div>
-      {AWAITING_PROOF.has(complaint.status) && <ProofUpload complaintId={complaint.id} />}
+      {AWAITING_PROOF.has(complaint.status) && <ProofUpload complaintId={complaint.id} onSent={onSent} />}
     </>
   );
 }
 
-function ProofUpload({ complaintId }: { complaintId: string }) {
+function ProofUpload({ complaintId, onSent }: { complaintId: string; onSent: () => void }) {
   const send = useSendComplaintProof();
   const feedback = useActionFeedback(send, { errorDisplay: "inline", successToast: "Proof sent" });
   const [file, setFile] = useState<File | null>(null);
+  const sent = useRef(onSent);
+  sent.current = onSent;
+  // From an effect, so the feedback hook has raised its toast before this closes.
   useEffect(() => {
-    if (feedback.status === "success") setFile(null);
+    if (feedback.status === "success") sent.current();
   }, [feedback.status]);
   return (
     <div className="space-y-3">
+      <h3 className="text-body font-semibold text-ink">Proof they agreed</h3>
       <FileDrop
-        label="Proof"
+        label="Proof file"
         hint="One PDF, PNG or JPEG, up to 10 MB: the client's logo, the date they agreed, their number."
         accept={PROOF_ACCEPT}
         maxBytes={PROOF_MAX_BYTES}
@@ -227,12 +287,13 @@ function ProofUpload({ complaintId }: { complaintId: string }) {
         files={file ? [file] : []}
         onRemove={() => setFile(null)}
       />
-      {send.error ? <ProblemNotice error={send.error} /> : null}
+      {send.error ? <ProblemNotice error={send.error} what="The proof was not sent." /> : null}
       <div className="flex justify-end">
         <ActionButton
           status={feedback.status}
           disabled={!file}
           pendingLabel="Sending…"
+          successLabel="Sent"
           onClick={() => file && feedback.run({ complaintId, file })}
         >
           Send proof
@@ -246,12 +307,17 @@ function CallbackAddress() {
   const show = useShowComplaintAddress();
   const feedback = useActionFeedback(show, { errorDisplay: "inline" });
   const address = show.data?.address;
+  const copy = useRef<HTMLSpanElement>(null);
+  // The button pressed is gone; the copy button in its place is what comes next.
+  useEffect(() => {
+    if (address) copy.current?.querySelector("button")?.focus();
+  }, [address]);
   return (
     // Done once for a carrier, so it stays folded under the work.
     <FoldPanel
       id="set-up"
       title="Set up"
-      hint="Paste this on the phone company's complaints dashboard."
+      hint="The address the phone company sends complaints to."
       defaultOpen={false}
     >
       {address ? (
@@ -260,15 +326,28 @@ function CallbackAddress() {
             label="Callback address"
             info="It holds our callback key. Paste it on the phone company's complaints dashboard as the UCC callback URL, and nowhere else."
             value={<MonoValue>{address}</MonoValue>}
-            action={<CopyButton value={address} label="Copy callback address" />}
+            action={
+              <span ref={copy}>
+                <CopyButton value={address} label="Copy callback address" />
+              </span>
+            }
           />
         </SettingRows>
       ) : (
-        <ActionButton variant="secondary" status={feedback.status} pendingLabel="Showing…" onClick={() => feedback.run()}>
-          Show the callback address
-        </ActionButton>
+        <div className="space-y-3">
+          <ActionButton
+            variant="secondary"
+            status={feedback.status}
+            pendingLabel="Showing…"
+            successLabel="Shown"
+            errorLabel="Show the callback address"
+            onClick={() => feedback.run()}
+          >
+            Show the callback address
+          </ActionButton>
+          {show.error ? <ProblemNotice error={show.error} what="The address could not be shown." /> : null}
+        </div>
       )}
-      {show.error ? <ProblemNotice error={show.error} /> : null}
     </FoldPanel>
   );
 }

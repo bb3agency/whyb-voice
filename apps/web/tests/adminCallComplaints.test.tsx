@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import CallComplaintsPage from "@/app/admin/call-complaints/page";
 import { complaintProofConfirmation, type AdminComplaint } from "@/lib/api/callComplaints";
@@ -52,8 +52,14 @@ const ME = {
   impersonating: false,
 };
 
+/** Two days after the deadline above. */
+const LATER = Date.parse("2026-12-18T18:30:00Z");
+
 describe("the call complaints page", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("lists a complaint, shows the consent on file and sends the proof", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(LATER);
     renderAdminPage(<CallComplaintsPage />, {
       "/v1/admin/me": ME,
       "/v1/admin/call-complaints": [
@@ -76,20 +82,26 @@ describe("the call complaints page", () => {
       },
     });
     expect((await screen.findAllByText("Sri Lakshmi Traders")).length).toBe(2);
-    expect(screen.getByText("Proof owed")).toBeTruthy();
-    expect(screen.getByText("Refused: Logo missing")).toBeTruthy();
+    // One state to a row: the deadline is past, so it says late and not "due".
+    expect(screen.getAllByText("Proof late, was due 17 Dec 2026")).toHaveLength(2);
+    expect(screen.getByText("Proof refused: Logo missing")).toBeTruthy();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+    fireEvent.click(screen.getAllByRole("button", { name: "Answer" })[0] as HTMLElement);
     expect(await screen.findByText("Inside 6 months")).toBeTruthy();
+    // The ledger's codes are said in words.
+    expect(screen.getByText(/Agreed, marketing calls\. From: web form optin/)).toBeTruthy();
     const send = screen.getByRole("button", { name: "Send proof" });
     expect(send.matches(":disabled")).toBe(true);
     const proof = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], "proof.pdf", { type: "application/pdf" });
-    fireEvent.change(screen.getByLabelText("Proof"), { target: { files: [proof] } });
+    fireEvent.change(screen.getByLabelText("Proof file"), { target: { files: [proof] } });
     await waitFor(() => expect(send.matches(":disabled")).toBe(false));
     fireEvent.click(send);
     await waitFor(() => expect(uploads).toHaveLength(1));
     expect(uploads[0]?.path).toBe(`/v1/admin/call-complaints/${ID}/proof`);
     expect(uploads[0]?.confirmAction).toBe(complaintProofConfirmation(ID));
+    // Done: the row closes and focus is on its own button, not lost with the form.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Send proof" })).toBeNull());
+    expect(document.activeElement).toBe(screen.getAllByRole("button", { name: "Answer" })[0]);
   });
 
   it("says when there is nothing, and shows the callback address only when asked", async () => {
@@ -106,6 +118,7 @@ describe("the call complaints page", () => {
     expect(await screen.findByText(/carrier\/plivo\/ucc\?callback_key=k/)).toBeTruthy();
     const shown = calls.find((call) => call.method === "POST");
     expect(shown?.headers["X-Confirm-Action"]).toBe("show_complaint_address");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Copy callback address" }));
   });
 
   it("offers the callback address, which holds our key, to a superadmin only", async () => {
