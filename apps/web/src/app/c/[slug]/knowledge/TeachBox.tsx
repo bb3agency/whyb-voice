@@ -213,7 +213,7 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
           {valid.error("teach")}
           {voice.error ? <ProblemNotice what="We did not get that recording." error={voice.error} /> : null}
           {voice.failure ? (
-            <p role="alert" className="text-sm text-ink">
+            <p role="alert" className="text-body text-ink">
               {voice.failure}
             </p>
           ) : null}
@@ -263,7 +263,7 @@ function Working() {
   const label = `${ASSISTANT_NAME} is sorting it…`;
   return (
     <div className="space-y-3">
-      <p className="flex items-center gap-2 text-sm text-ink-muted" aria-hidden>
+      <p className="flex items-center gap-2 text-body text-ink-muted" aria-hidden>
         <PipMark size={16} thinking className="shrink-0" />
         {label}
       </p>
@@ -305,7 +305,7 @@ function Review({
       </p>
       {teaching.note ? <p className="text-meta text-ink-muted">{teaching.note}</p> : null}
       {items.length === 0 ? (
-        <p className="text-sm text-ink-muted">Nothing to keep in that.</p>
+        <p className="text-body text-ink-muted">Nothing to keep in that.</p>
       ) : (
         <ul className="divide-y divide-line border-y border-line" aria-label="Check what we found">
           {items.map((item) => (
@@ -390,7 +390,7 @@ function ReviewRow({
               className={`${FIELD} mt-0`}
             />
           ) : (
-            <p className="text-sm text-ink [overflow-wrap:anywhere]">{item.text}</p>
+            <p className="text-body text-ink [overflow-wrap:anywhere]">{item.text}</p>
           )}
           {item.keep ? (
             <div className="flex flex-wrap gap-2">

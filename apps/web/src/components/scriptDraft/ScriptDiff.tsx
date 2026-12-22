@@ -77,7 +77,7 @@ function DiffLine({ op, text }: { op: "added" | "removed"; text: string }) {
     <p
       data-op={op}
       className={clsx(
-        "flex gap-2 rounded-sm border-l-2 py-1 pr-2 pl-2 text-sm text-ink [overflow-wrap:anywhere]",
+        "flex gap-2 rounded-sm border-l-2 py-1 pr-2 pl-2 text-body text-ink [overflow-wrap:anywhere]",
         added ? "border-success bg-success-soft" : "border-danger bg-danger-soft",
       )}
     >
@@ -114,7 +114,7 @@ function SameRun({ changes }: { changes: readonly DraftChange[] }) {
           {changes.map((change, index) => (
             <div key={`${change.path}-${index}`}>
               <p className="mt-1 text-meta text-ink-muted">{change.label}</p>
-              <p className="py-0.5 pl-7 text-sm text-ink-muted [overflow-wrap:anywhere]">{change.after ?? change.before}</p>
+              <p className="py-0.5 pl-7 text-body text-ink-muted [overflow-wrap:anywhere]">{change.after ?? change.before}</p>
             </div>
           ))}
         </div>

@@ -195,7 +195,7 @@ export function ScriptDraftView({
           {lines.map((line, index) => (
             <li key={line.path} className={!reduced && index === lines.length - 1 ? "live-enter" : undefined}>
               <p className="text-meta text-ink-muted">{line.label}</p>
-              <p className="text-sm text-ink [overflow-wrap:anywhere]">{line.text}</p>
+              <p className="text-body text-ink [overflow-wrap:anywhere]">{line.text}</p>
             </li>
           ))}
         </ol>

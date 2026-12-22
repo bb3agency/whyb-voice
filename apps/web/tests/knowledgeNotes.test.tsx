@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
 import { ToastProvider } from "@/components/arc/toast";
@@ -113,6 +113,33 @@ describe("typed notes", () => {
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === "/v1/kb/notes/n1/restore")).toBe(true),
     );
+  });
+
+  it("tells of the scripts a removed note left behind without moving the page, and forgets them on Undo", async () => {
+    const moved = vi.fn();
+    const own = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = moved;
+    try {
+      await renderNotes(OWNER, [PARKING], {
+        "POST /v1/kb/notes/n1/remove": {
+          ...PARKING,
+          state: "removed",
+          still_in_scripts: [{ kind: "campaign", id: "c1", name: "Diwali offer" }],
+        },
+        "POST /v1/kb/notes/n1/restore": PARKING,
+      });
+      await fromMenu("Parking", "Remove");
+      const question = await screen.findByRole("dialog", { name: "Remove Parking?" });
+      await act(async () => fireEvent.click(within(question).getByRole("button", { name: "Remove it" })));
+      expect(await screen.findByText("Diwali offer")).toBeTruthy();
+      expect(moved).not.toHaveBeenCalled();
+      await act(async () => fireEvent.click(await screen.findByRole("button", { name: "See them" })));
+      expect(moved).toHaveBeenCalled();
+      await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Undo" })));
+      await waitFor(() => expect(screen.queryByText("Diwali offer")).toBeNull());
+    } finally {
+      Element.prototype.scrollIntoView = own;
+    }
   });
 
   it("folds removed notes away and puts one back", async () => {
