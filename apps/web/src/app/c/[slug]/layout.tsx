@@ -96,10 +96,7 @@ export default function ClientRealmLayout({
                 <Notices slug={slug} />
               </ShellNotices>
               <ClientTopHeader slug={slug} onMenuToggle={() => setIsMobileOpen(true)} />
-            {/* Where there is width for both, the page stands beside Pip's open panel, not under it. Not
-                sooner: a table picks its columns by the window, and beside the panel at 1440 it had
-                half the room it counted on. */}
-            <div className="flex min-h-0 flex-1 min-[1700px]:[:root:has([data-copilot-side])_&]:pr-[26rem]">
+            <div className="flex min-h-0 flex-1">
             <ClientSidebar slug={slug} isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
               {/* Phones only: the bar has no room for the credit chip there. */}

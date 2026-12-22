@@ -26,6 +26,8 @@ import {
   type Realm,
 } from "@/lib/copilot/workspace";
 
+import { useMediaQuery } from "@/lib/useMediaQuery";
+
 import { CopilotPanel } from "../CopilotPanel";
 import { ActivityLog } from "./ActivityLog";
 import { ApprovalsInbox } from "./ApprovalsInbox";
@@ -64,6 +66,8 @@ export function ClientAssistantWorkspace({
     tasks: running,
     routines: routinesOn,
   };
+  // Where the figures stand beside the tabs, the tabs do not say them again.
+  const figuresBeside = useMediaQuery("(min-width: 1216px)");
   // "Ask Pip" pressed while another tab is open: the conversation is shown, and takes the words.
   useAssistantRequests(() => setTab("conversation"));
   const holder = useWorkspaceSurface(route, "client", [
@@ -98,7 +102,7 @@ export function ClientAssistantWorkspace({
                   <Tile label="Running now" read={jobs} value={running} onOpen={() => setTab("tasks")} />
                   <Tile label="Routines on" read={routines} value={routinesOn} onOpen={() => setTab("routines")} />
                 </div>
-                <RunningTask jobs={jobs.data?.jobs} />
+                <RunningTask jobs={jobs.data?.jobs} approvalsListed={(waiting ?? 0) > 0} />
               </Panel>
               {waiting !== undefined && waiting > 0 && tab !== "approvals" ? (
                 <Section
@@ -130,7 +134,7 @@ export function ClientAssistantWorkspace({
               label={`${ASSISTANT_NAME}'s desk`}
               items={CLIENT_TABS.map((item) => ({
                 value: item.value,
-                label: counts[item.value] ? `${item.label} (${counts[item.value]})` : item.label,
+                label: counts[item.value] && !figuresBeside ? `${item.label} (${counts[item.value]})` : item.label,
               }))}
               value={tab}
               onValueChange={setTab}
@@ -255,6 +259,10 @@ function isRunning(job: CopilotJobOut): boolean {
   return job.status === "queued" || job.status === "running";
 }
 
+function waitsForApproval(job: CopilotJobOut): boolean {
+  return job.progress[job.progress.length - 1]?.kind === "approval";
+}
+
 /** The current tab, kept in `?tab=`; an unknown value falls back to the first tab. */
 function useTabParam(tabs: readonly { value: string; label: string }[]): [string, (next: string) => void] {
   const params = useSearchParams();
@@ -342,14 +350,21 @@ function Tile({
  * The newest running task as a live pod: it says when one starts, peeks its latest step,
  * and says how it ended. Polling feeds it; it never asks the server for anything itself.
  */
-function RunningTask({ jobs }: { jobs: CopilotJobOut[] | undefined }) {
+function RunningTask({
+  jobs,
+  approvalsListed,
+}: {
+  jobs: CopilotJobOut[] | undefined;
+  /** What a stopped task waits for is in the list of approvals already. */
+  approvalsListed: boolean;
+}) {
   const live = useLiveActivity({ linger: 4000 });
   const { start, update, succeed, fail, dismiss } = live;
   const tracked = useRef<string | null>(null);
-  const current = jobs?.find(isRunning);
+  const current = jobs?.find((job) => isRunning(job) && !(approvalsListed && waitsForApproval(job)));
   const step = current?.progress[current.progress.length - 1];
   const latest = step?.text;
-  const title = step?.kind === "approval" ? "Waiting for you" : "A task is running";
+  const title = current !== undefined && waitsForApproval(current) ? "Waiting for you" : "A task is running";
   const finished = tracked.current === null ? undefined : jobs?.find((job) => job.id === tracked.current);
 
   useEffect(() => {

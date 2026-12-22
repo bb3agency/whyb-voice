@@ -138,6 +138,23 @@ describe("Pip's own page", () => {
     fireEvent.click(again);
     await waitFor(() => expect(screen.queryByText("Couldn't check")).toBeNull());
   });
+
+  it("names a task that waits for the person once, in the list of what waits", async () => {
+    const routes: Record<string, unknown> = workspaceRoutes();
+    await renderClientPage(page, routes);
+    expect(await screen.findByRole("heading", { name: "Waiting for you" })).toBeTruthy();
+    // The figure's label and the list's title, and no third one over the task.
+    expect(screen.getAllByText("Waiting for you")).toHaveLength(2);
+  });
+
+  it("says a task waits for the person when the approvals do not list it", async () => {
+    await renderClientPage(page, {
+      ...workspaceRoutes(),
+      "/v1/copilot/approvals": { actions: [], has_more: false },
+    });
+    await waitFor(() => expect(screen.getAllByText("Waiting for you")).toHaveLength(2));
+    expect(screen.queryByRole("heading", { name: "Waiting for you" })).toBeNull();
+  });
 });
 
 function PipPage() {

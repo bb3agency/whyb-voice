@@ -1,6 +1,5 @@
 "use client";
 
-import { BuildStamp } from "@/components/UpdateWatcher";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, CircleHelp } from "lucide-react";
@@ -237,12 +236,12 @@ export function ClientSidebar({
         ) : (
           <>
             {/* A business name is arbitrary ("Sri Lakshmi Multispeciality Dental Clinic") and
-                the panel is a fixed 255px, so it takes a second line, with the whole name as its
-                title. One line on the collapsed rail: wrapped in no width, its height would push
-                the footer up. */}
+                the panel is a fixed 255px, so it takes a third line at most, with the whole name as
+                its title; the drawer on a phone has no title to point at and shows all of it. One line
+                on the collapsed rail: wrapped in no width, its height would push the footer up. */}
             <span
               title={me.data?.organization?.name ?? undefined}
-              className={`text-sm font-semibold text-ink ${isCollapsed ? "block truncate" : "line-clamp-2 whitespace-normal [overflow-wrap:anywhere]"}`}
+              className={`text-sm font-semibold text-ink ${isCollapsed ? "block truncate" : "block whitespace-normal [overflow-wrap:anywhere] lg:line-clamp-3"}`}
             >
               {me.data?.organization?.name ?? "—"}
             </span>
@@ -298,46 +297,49 @@ export function ClientSidebar({
 
       <div className={SIDEBAR_FOOTER_CLASS}>
         {look ? <BalanceRow slug={slug} isCollapsed={isCollapsed} onOpen={onClose} /> : null}
-        {/* Help on a phone (W12.3), where the header has no room for its menu: the pages
-            hold the tour and the way to a person too. */}
-        <Link
-          href={href(`/c/${slug}/help`)}
-          onClick={onClose}
-          title={isCollapsed ? "Help" : undefined}
-          aria-current={onHelp ? "page" : undefined}
-          className={`${SIDEBAR_ROW_CLASS} w-full transition-colors sm:hidden ${onHelp ? selected.row : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"}`}
-        >
-          <CircleHelp aria-hidden className="h-4 w-4 shrink-0" />
-          <SidebarLabel isCollapsed={isCollapsed}>Help</SidebarLabel>
-        </Link>
-        {/* ONE STRIP: whose account this is, which opens your own login, then the way out. The same
-            for the owner and for staff. Your account is not in `clientNavigation()`: that list is
-            the business's screens, and this is about the person. */}
+        {/* Whose account this is, which opens your own login. The same for the owner and for staff.
+            Your account is not in `clientNavigation()`: that list is the business's screens, and
+            this is about the person. A line of its own, so a long business name has the width. */}
+        {viewing ? (
+          // An operator has no login here, so there is no account page of theirs to open.
+          <div className={SIDEBAR_IDENTITY_ROW_CLASS}>{identity}</div>
+        ) : (
+          <Link
+            href={accountHref}
+            onClick={onClose}
+            title={isCollapsed ? ACCOUNT_LABEL : undefined}
+            aria-current={onAccount ? "page" : undefined}
+            className={`${SIDEBAR_IDENTITY_ROW_CLASS} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${onAccount ? selected.row : "hover:bg-ink/[0.04]"}`}
+          >
+            <span className="sr-only">{ACCOUNT_LABEL}:</span>
+            {identity}
+          </Link>
+        )}
+        {/* The last line: Help in the drawer (W12.3), where a phone's header has no room for its
+            menu; the collapse button beside the page, with no version, which Help shows; then
+            another business and the way out. */}
         <SidebarSignOut
           authn={clientAuthn}
           signInPath={CLIENT_SIGN_IN_PATH}
           isCollapsed={isCollapsed}
           beside={<BusinessSwitch slug={slug} name={me.data?.organization?.name ?? null} viewing={viewing} />}
         >
-          {viewing ? (
-            // An operator has no login here, so there is no account page of theirs to open.
-            <div className={SIDEBAR_IDENTITY_ROW_CLASS}>{identity}</div>
-          ) : (
-            <Link
-              href={accountHref}
-              onClick={onClose}
-              title={isCollapsed ? ACCOUNT_LABEL : undefined}
-              aria-current={onAccount ? "page" : undefined}
-              className={`${SIDEBAR_IDENTITY_ROW_CLASS} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${onAccount ? selected.row : "hover:bg-ink/[0.04]"}`}
-            >
-              <span className="sr-only">{ACCOUNT_LABEL}:</span>
-              {identity}
-            </Link>
-          )}
+          <Link
+            href={href(`/c/${slug}/help`)}
+            onClick={onClose}
+            aria-current={onHelp ? "page" : undefined}
+            className={`${SIDEBAR_ROW_CLASS} transition-colors lg:hidden ${onHelp ? selected.row : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"}`}
+          >
+            <CircleHelp aria-hidden className="h-4 w-4 shrink-0" />
+            <span>Help</span>
+          </Link>
+          {/* Level with the buttons beside it, and on the icons' own centre line. */}
+          <div className="max-lg:hidden [&>div]:mt-0 [&>div]:pl-1.5">
+            <SidebarCollapseRow isCollapsed={isCollapsed} onToggle={toggle}>
+              {null}
+            </SidebarCollapseRow>
+          </div>
         </SidebarSignOut>
-        <SidebarCollapseRow isCollapsed={isCollapsed} onToggle={toggle}>
-          <BuildStamp className="min-w-0 truncate max-lg:hidden" />
-        </SidebarCollapseRow>
       </div>
     </NavDrawer>
   );
