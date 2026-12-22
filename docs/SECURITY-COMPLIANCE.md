@@ -305,6 +305,22 @@ cite the same string:
   - **OPS.** The client-health board reports `calling_numbers_undeclared` for every
     account that places calls and is not covered: `warn` before the date, `stop` from it.
   - Nothing here tells a client it is compliant; the pledge v2 disclosure (D-762) stays.
+- **A finance business calls out only from a 1600 number (D-1181).** TRAI's directions of 19
+  Nov 2025 and 16 Dec 2025 order entities regulated by RBI, SEBI, PFRDA and IRDAI to place
+  service and transactional calls only from the 1600 series; every date in them has passed
+  (`docs/evidence/trai-1600-series-2026-12-23.md`). `compliance/regulated_caller` refuses
+  every other outgoing call of such a client as **`regulated_number_required`**: in
+  `check_dispatch`, again at the dial, and on the launch screen. We supply no 1600 number, so
+  today such a client answers calls and places none.
+  - **WHO.** The business types marked `regulated_finance` in `whyb_shared/verticals.json`
+    (insurance, finance) until an operator records what they checked on the client's Identity
+    & approval page, either way, with a reason
+    (`POST /v1/admin/tenants/{id}/regulated-caller`, `admin:tenants`, audited; any answer
+    that can lift the block takes a fresh second factor). The directions do not define an
+    agent or a broker, so the untouched answer is the strict one: the penalty is the client's.
+  - **NOT GATED:** inbound, WhatsApp sends, and the owner's test call to their own attested
+    phone. Transient: a campaign contact refused here stays pending.
+  - **OPS.** The client-health board shows it as ours until somebody records the answer.
 - Contact list DNC-scrubbed (national DND + tenant `dnc_list`) with scrub timestamp; a
   list with nothing left after the scrub is `all_contacts_dnc`, an empty one
   `no_contacts`. **The two scrubs are separate facts and this bullet used to claim a

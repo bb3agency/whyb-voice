@@ -561,7 +561,9 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # of one agent, bound to the rule.
     # ONE MORE sends to an operator's bouncing address again (D-1130, `admin/operator_routes.py`,
     # `operator_email_retry_confirmation`, bound to the operator), as every act beside it does.
-    assert sites == 102, f"found {sites} step-up call sites, expected 102; the census went stale"
+    # ONE MORE lifts the 1600 block on a finance client's outgoing calls (D-1181,
+    # `admin/regulated_caller_routes.py`, `lift_confirmation`, bound to the client).
+    assert sites == 103, f"found {sites} step-up call sites, expected 103; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.

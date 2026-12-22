@@ -11,6 +11,7 @@ import {
 import { useReviewKyc, useSetDigiLockerRequirement } from "@/lib/api/kycReview";
 import { useSetNumberEngineRef } from "@/lib/api/numbers";
 import { usePostStatus, useResolveIncident } from "@/lib/api/opsHealer";
+import { useSetRegulatedCaller } from "@/lib/api/regulatedCaller";
 
 import { problem, renderAdminPage } from "./harness";
 
@@ -127,6 +128,16 @@ const CASES: Case[] = [
     useRun: () => {
       const m = useSetDigiLockerRequirement(TENANT);
       return () => m.mutateAsync({ required: false, reason: null });
+    },
+  },
+  {
+    name: "let a finance client call from an ordinary number",
+    method: "POST",
+    path: `/v1/admin/tenants/${TENANT}/regulated-caller`,
+    confirm: `lift_regulated_caller:${TENANT}`,
+    useRun: () => {
+      const m = useSetRegulatedCaller(TENANT);
+      return () => m.mutateAsync({ decision: false, reason: "No licence" });
     },
   },
   {

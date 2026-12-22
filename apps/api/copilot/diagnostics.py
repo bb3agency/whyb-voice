@@ -206,11 +206,14 @@ async def platform_outbound(session: AsyncSession) -> Check:
 
 async def account_outbound(session: AsyncSession, tenant_id: UUID) -> Check:
     """The account half of the dial gate, in its own order: lifecycle first."""
+    from apps.api.compliance.regulated_caller import account_regulated_blocker
     from apps.api.compliance.service import account_dial_blockers, account_stopped_blocker
 
     label = "Your account may place calls"
     stopped = await account_stopped_blocker(session, tenant_id=tenant_id)
     found = [stopped] if stopped is not None else []
+    regulated = await account_regulated_blocker(session, tenant_id=tenant_id)
+    found += [regulated] if regulated is not None else []
     found += await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
     if not found:
         return ok("account", label, "Nothing on the account is stopping calls.", "organizations")

@@ -192,6 +192,7 @@ const CAUSE_LABELS: Record<string, string> = {
   // changed document, so the wording fits both.
   agreements_not_accepted: "Needs to accept the updated agreements",
   spend_cap: "Monthly spend cap reached",
+  regulated_number_required: "Check if a finance regulator licenses them",
   payment_dispute: "Payment dispute open",
   platform_fee_overdue: "Platform fee unpaid",
   no_credits: "Prepaid wallet empty",
@@ -208,6 +209,7 @@ const CAUSE_LABELS: Record<string, string> = {
 const KYC_SCREEN_CAUSES = new Set([
   "outbound_pledge_missing",
   "outbound_pledge_outdated",
+  "regulated_number_required",
 ]);
 
 /**

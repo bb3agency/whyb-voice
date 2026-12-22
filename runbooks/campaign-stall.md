@@ -375,6 +375,7 @@ campaign before any tenant dialled:
 | `trial_campaigns_unavailable` / `trial_ended` / `trial_minutes_used` / `trial_daily_cap` | non-terminal — a free-trial account; campaigns open after the first payment |
 | `call_lines_busy` | non-terminal — the account's own calls-at-once are all in use (`organizations.call_lines`) |
 | `a2p_declaration_missing` / `a2p_declaration_not_yet_effective` / `a2p_number_undeclared` | non-terminal — the calling number is not on the account's effective declaration (D-941) |
+| `regulated_number_required` | non-terminal — an insurance, bank or finance business and a number outside the 1600 series (D-1181); check its licence on the client's Identity & approval page and record the answer |
 | `campaign_not_running` / `campaign_window_closed` | non-terminal — the campaign itself was paused/cancelled, or its own narrowed window closed mid-batch |
 | `dnc` | TERMINAL: contact set to `dnc_blocked` |
 | `no_consent` | TERMINAL: contact set to `dnc_blocked` — they withdrew or never gave permission (D-117) |

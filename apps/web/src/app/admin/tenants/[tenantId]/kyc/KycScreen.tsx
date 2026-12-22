@@ -22,6 +22,7 @@ import { StatusPill } from "@/components/admin/kit";
 import { FactList, SubHeading } from "./FactList";
 import { KycRecordForm } from "./KycRecordForm";
 import { DigiLockerPanel, KycReviewPanel, awaitsDecision } from "./KycReviewPanel";
+import { RegulatedCallerPanel } from "./RegulatedCallerPanel";
 import { recordStamp } from "./kycDraft";
 
 /**
@@ -147,6 +148,7 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
           )}
         </div>
       </Section>
+            <RegulatedCallerPanel tenantId={tenantId} access={write} />
             <DigiLockerPanel tenantId={tenantId} access={write} />
           </>
         }

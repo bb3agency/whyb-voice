@@ -42,6 +42,7 @@ const SHARED = [
   "src/components/giveCallersTimeRow.tsx",
   "src/app/c/[slug]/TestCallStatus.tsx",
   "src/app/c/[slug]/TrialLockNotice.tsx",
+  "src/app/c/[slug]/CallingOutNotice.tsx",
   "src/app/c/[slug]/HeldNumberNotice.tsx",
   "src/app/c/[slug]/agents/actions/KindFields.tsx",
   "src/app/c/[slug]/agents/actions/BookingSetup.tsx",

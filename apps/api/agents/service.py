@@ -235,6 +235,10 @@ from apps.api.compliance.dnc_recall import (
     enqueue_erasure_recall,
 )
 from apps.api.compliance.pacing import PERSON_ON_A_CALL_RULE, hold_person
+from apps.api.compliance.regulated_caller import (
+    REGULATED_NUMBER_RULE,
+    refuse_number_outside_series,
+)
 from apps.api.compliance.trial_access import (
     TRIAL_MIN_CALL_SECONDS,
     TRIAL_STUDIO_MINUTES_USED_RULE,
@@ -358,11 +362,13 @@ DIAL_NOT_PLACED_CODES = frozenset(
         # (`resolve_caller_id`). Raised before the intent row, so no line was seized.
         CAMPAIGN_NUMBER_UNAVAILABLE_CODE,
         # The number the dial would present is not covered by the client's calling-number
-        # declaration (D-941, `_refuse_undeclared_caller`). Raised before the intent row; an
+        # declaration (D-941, `_refuse_unlawful_caller`). Raised before the intent row; an
         # account-level fact the client fixes, so the contact keeps its place.
         A2P_DECLARATION_MISSING_RULE,
         A2P_DECLARATION_NOT_YET_EFFECTIVE_RULE,
         A2P_NUMBER_UNDECLARED_RULE,
+        # A finance business and a number outside the 1600 series (D-1181), raised there too.
+        REGULATED_NUMBER_RULE,
         # The dial arrived without the truthful-answer rule on it, or reached an engine
         # that has nowhere to put one (D-282). Refused inside the adapter before the
         # request is built, so no line was seized and the contact keeps its place — the
@@ -5646,18 +5652,20 @@ async def _presented_here(
     return await agent_calling_numbers(session, agent_id=agent_id)
 
 
-async def _refuse_undeclared_caller(
+async def _refuse_unlawful_caller(
     session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, line: CallerLine | None
 ) -> None:
     """The declaration asked of the number this dial actually presents, at the one place it
     is known. `check_dispatch` asks it before the dial of the number its caller named (a
     campaign's), so a number chosen since the gate, or one chosen here when the caller named
-    none, is caught here. Raised before the intent row, so nothing was seized."""
-    if not enforcement_active():
-        return
+    none, is caught here. Raised before the intent row, so nothing was seized. The 1600
+    series (D-1181) is asked of the same number, first, as the gate orders them."""
     presented = (
         [line.e164] if line is not None else await agent_calling_numbers(session, agent_id=agent_id)
     )
+    await refuse_number_outside_series(session, tenant_id=tenant_id, presented=presented)
+    if not enforcement_active():
+        return
     undeclared = await a2p_declaration_blocker(session, tenant_id=tenant_id, caller_ids=presented)
     if undeclared is not None:
         rule, reason = undeclared
@@ -6426,7 +6434,7 @@ async def dispatch_call(
         )
     if trial is None and owner_test is None:
         # A test call is asked by the gate itself (`a2p_dial_blocker(trial_call=True)`).
-        await _refuse_undeclared_caller(
+        await _refuse_unlawful_caller(
             session, tenant_id=tenant_id, agent_id=agent_id, line=caller
         )
     from_e164 = trial.from_e164 if trial is not None else caller.e164 if caller else None

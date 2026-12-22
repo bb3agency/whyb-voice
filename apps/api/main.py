@@ -144,6 +144,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.admin.members_routes import router as tenant_members_router
     from apps.api.admin.number_routes import router as number_supply_router
     from apps.api.admin.operator_routes import router as operator_router
+    from apps.api.admin.regulated_caller_routes import router as regulated_caller_router
     from apps.api.admin.routes import router as admin_router
     from apps.api.agents.call_handling_routes import admin_router as call_handling_admin_router
     from apps.api.agents.call_handling_routes import router as call_handling_router
@@ -473,6 +474,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(call_outcomes_router)
     application.include_router(call_outcomes_agent_router)
     application.include_router(business_type_router)
+    application.include_router(regulated_caller_router)
     application.include_router(campaigns_router)
     application.include_router(campaign_workspace_router)
     application.include_router(campaign_improve_router)

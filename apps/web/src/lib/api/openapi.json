@@ -48748,6 +48748,17 @@
             ],
             "title": "Name"
           },
+          "needs_1600_number": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs 1600 Number"
+          },
           "organization": {
             "anyOf": [
               {
@@ -63944,6 +63955,79 @@
         "title": "RegisterTemplateIn",
         "type": "object"
       },
+      "RegulatedCallerOut": {
+        "additionalProperties": false,
+        "properties": {
+          "by_business_type": {
+            "title": "By Business Type",
+            "type": "boolean"
+          },
+          "calls_blocked": {
+            "title": "Calls Blocked",
+            "type": "boolean"
+          },
+          "covered": {
+            "title": "Covered",
+            "type": "boolean"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "talks_about_money": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Talks About Money"
+          }
+        },
+        "required": [
+          "covered",
+          "by_business_type",
+          "decision",
+          "reason",
+          "decided_at",
+          "calls_blocked",
+          "talks_about_money"
+        ],
+        "title": "RegulatedCallerOut",
+        "type": "object"
+      },
       "RehearseIn": {
         "additionalProperties": false,
         "properties": {
@@ -69038,6 +69122,39 @@
           "person_clone"
         ],
         "title": "SetPersonCloneIn",
+        "type": "object"
+      },
+      "SetRegulatedCallerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "SetRegulatedCallerIn",
         "type": "object"
       },
       "SetStatusStep": {
@@ -100711,6 +100828,111 @@
           }
         },
         "summary": "Refund a captured payment \u2014 provider refund + a compensating ledger entry",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/tenants/{tenant_id}/regulated-caller": {
+      "get": {
+        "operationId": "read_regulated_caller_state_v1_admin_tenants__tenant_id__regulated_caller_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegulatedCallerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Whether the client may call out only from a 1600 number",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "org:read"
+      },
+      "post": {
+        "description": "`true` holds the client's outgoing calls to a 1600 number, `false` lets it call from an ordinary one, and null follows its business type. A reason is required with an answer. Incoming calls are never affected. Audited. Any answer but `true` can lift an outbound block, so it needs `X-Confirm-Action: lift_regulated_caller:<tenant_id>` and a fresh second factor.",
+        "operationId": "record_regulated_caller_v1_admin_tenants__tenant_id__regulated_caller_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRegulatedCallerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegulatedCallerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Record whether the client is regulated for finance or insurance",
         "tags": [
           "admin"
         ],

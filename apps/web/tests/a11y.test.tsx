@@ -6134,7 +6134,19 @@ const ADMIN_SCREENS: Screen[] = [
         <TenantKycPage params={tenant} />
       </PageTopFrame>
     ),
-    routes: { ...TENANT_ROUTES, "/v1/admin/tenants/t1/kyc": ADMIN_KYC },
+    routes: {
+      ...TENANT_ROUTES,
+      "/v1/admin/tenants/t1/kyc": ADMIN_KYC,
+      "/v1/admin/tenants/t1/regulated-caller": {
+        covered: true,
+        by_business_type: true,
+        decision: null,
+        reason: null,
+        decided_at: null,
+        calls_blocked: true,
+        talks_about_money: null,
+      },
+    },
   },
   {
     file: "admin/tenants/[tenantId]/invoice/page.tsx",

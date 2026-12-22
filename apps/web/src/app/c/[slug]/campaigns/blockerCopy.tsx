@@ -94,6 +94,15 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
     why: "Nobody is left to call. Add other people.",
     owner: "client",
   },
+  // D-1181: insurance, bank and finance businesses. No number we sell clears it, so the row
+  // offers none.
+  regulated_number_required: {
+    text: "Your business can only answer calls for now.",
+    why:
+      "Insurance, bank and finance businesses may call out only from a number starting 1600, " +
+      "and we cannot supply one yet. If no finance or insurance regulator licenses you, contact us and we will check.",
+    owner: "whyb",
+  },
   number_not_on_carrier: {
     text: "Your number can't make calls any more.",
     why: "Get a new number and the campaign goes on by itself.",

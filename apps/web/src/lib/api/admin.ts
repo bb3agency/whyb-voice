@@ -115,6 +115,7 @@ export const kycReviewConfirmation = (tenantId: string, decision: "approve" | "r
   `kyc_review:${tenantId}:${decision}`;
 export const clearDigiLockerConfirmation = (tenantId: string) =>
   `clear_digilocker_requirement:${tenantId}`;
+export const liftRegulatedCallerConfirmation = (tenantId: string) => `lift_regulated_caller:${tenantId}`;
 export const engineRefConfirmation = (tenantId: string, numberId: string) =>
   `set_engine_ref:${tenantId}:${numberId}`;
 export const memberRoleConfirmation = (tenantId: string, userId: string) =>

@@ -47,6 +47,7 @@ from apps.api.billing.platform_fee import PLATFORM_FEE_RULE
 from apps.api.campaigns.service import CAMPAIGN_STOPPED_RULE, CAMPAIGN_WINDOW_CLOSED_RULE
 from apps.api.compliance import service as gate_module
 from apps.api.compliance.pacing import RECENTLY_CALLED_RULE
+from apps.api.compliance.regulated_caller import REGULATED_NUMBER_RULE
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_RULE,
     MAINTENANCE_DRAIN_RULE,
@@ -146,6 +147,10 @@ TRANSIENT_REFUSALS: dict[str, str] = {
     "a2p_declaration_missing": "the client declares its calling numbers",
     "a2p_declaration_not_yet_effective": "the declared date arrives",
     "a2p_number_undeclared": "the client adds the agent's number to its declaration",
+    REGULATED_NUMBER_RULE: (
+        "the client gets a 1600 number, or an operator records that no finance regulator "
+        "licenses it"
+    ),
     "a2p_test_call_own_number_only": "the owner places the test call to their own number",
     CAMPAIGN_STOPPED_RULE: "the client resumes the campaign",
     CAMPAIGN_WINDOW_CLOSED_RULE: "the clock reaches the campaign's own narrowed window",

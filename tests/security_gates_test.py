@@ -186,6 +186,13 @@ def _admin_gates(t: str) -> list[tuple[str, str, dict[str, Any] | None, str]]:
             {"required": False},
             f"clear_digilocker_requirement:{t}",
         ),
+        # Any answer but "regulated" can lift the 1600 block on outgoing calls (D-1181).
+        (
+            "POST",
+            f"/v1/admin/tenants/{t}/regulated-caller",
+            {"decision": False, "reason": "No licence"},
+            f"lift_regulated_caller:{t}",
+        ),
         # The handle decides which phone line rings this client's agent.
         (
             "POST",
@@ -196,7 +203,7 @@ def _admin_gates(t: str) -> list[tuple[str, str, dict[str, Any] | None, str]]:
     ]
 
 
-GATE_COUNT = 19
+GATE_COUNT = 20
 
 
 def test_the_gate_list_is_the_one_this_file_claims() -> None:
