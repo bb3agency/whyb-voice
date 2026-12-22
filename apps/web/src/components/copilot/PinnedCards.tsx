@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X } from "lucide-react";
 
 import { problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { InlineEdit } from "@/components/arc/inline-edit";
@@ -26,7 +26,7 @@ import { ChartView } from "./ChartView";
 /**
  * The charts people pinned from Pip (D-934), on the client home or the admin home. Each
  * card re-runs its chart for whoever is looking, so a card the viewer may not see says so
- * instead of showing a figure. Rename in place, move up or down, remove with Undo — each at
+ * instead of showing a figure. Rename in place, move earlier or later, remove with Undo — each at
  * once. Nothing renders until something is pinned: an empty section is homework.
  */
 export function PinnedCards({
@@ -47,7 +47,7 @@ export function PinnedCards({
   if (pins.isError) {
     return (
       <Section panel title="Pinned charts">
-        <ProblemNotice error={pins.error} onRetry={() => void pins.refetch()} />
+        <ProblemNotice what="Your pinned charts did not load." error={pins.error} onRetry={() => void pins.refetch()} />
       </Section>
     );
   }
@@ -71,8 +71,8 @@ export function PinnedCards({
               realm={realm}
               pin={pin}
               canEdit={canEdit}
-              onUp={index > 0 ? () => move(index, -1) : undefined}
-              onDown={index < list.length - 1 ? () => move(index, 1) : undefined}
+              onEarlier={index > 0 ? () => move(index, -1) : undefined}
+              onLater={index < list.length - 1 ? () => move(index, 1) : undefined}
             />
           </li>
         ))}
@@ -86,15 +86,15 @@ function PinnedCard({
   realm,
   pin,
   canEdit,
-  onUp,
-  onDown,
+  onEarlier,
+  onLater,
 }: {
   session: Session;
   realm: ChartRealm;
   pin: Pin;
   canEdit: boolean;
-  onUp?: () => void;
-  onDown?: () => void;
+  onEarlier?: () => void;
+  onLater?: () => void;
 }) {
   const card = usePinCard(session, realm, pin.id);
   const rename = useRenamePin(session, realm);
@@ -112,7 +112,9 @@ function PinnedCard({
 
   return (
     <Panel className={look ? "h-full" : "rounded-card border border-line bg-surface p-4"}>
-      <div className="mb-3 flex items-start justify-between gap-2">
+      {/* While the name is a field it has the row to itself: beside its own Save and Cancel, a second
+          cross removed the card. */}
+      <div className="group/name mb-3 flex min-h-8 items-center justify-between gap-2 touch:min-h-11">
         {canEdit ? (
           <InlineEdit
             value={pin.title}
@@ -120,6 +122,7 @@ function PinnedCard({
             maxLength={80}
             textClassName="text-body font-semibold"
             wrap
+            className="group-has-[form]/name:flex-1"
             status={renameFeedback.status}
             errorMessage={problemToast(rename.error, "That name did not save").description}
             onSave={(title) => renameFeedback.run({ id: pin.id, title })}
@@ -128,24 +131,28 @@ function PinnedCard({
           <h3 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{pin.title}</h3>
         )}
         {canEdit ? (
-          <div className={`flex shrink-0 gap-1 ${look ? "-my-1 -mr-2 touch:-my-2.5" : ""}`}>
+          <div data-slot="card-actions"
+            className={`flex shrink-0 gap-1 group-has-[form]/name:hidden ${look ? "-mr-2" : ""}`}>
             <button
               type="button"
               className={QUIET_ICON_BUTTON}
-              onClick={onUp}
-              disabled={onUp === undefined}
-              aria-label={`Move “${pin.title}” up`}
+              onClick={onEarlier}
+              disabled={onEarlier === undefined}
+              aria-label={`Move “${pin.title}” earlier`}
             >
-              <ArrowUp aria-hidden className="h-4 w-4" />
+              {/* The way it moves: along the row where two stand side by side, else up the list. */}
+              <ArrowUp aria-hidden className="h-4 w-4 page-lg:hidden" />
+              <ArrowLeft aria-hidden className="hidden h-4 w-4 page-lg:block" />
             </button>
             <button
               type="button"
               className={QUIET_ICON_BUTTON}
-              onClick={onDown}
-              disabled={onDown === undefined}
-              aria-label={`Move “${pin.title}” down`}
+              onClick={onLater}
+              disabled={onLater === undefined}
+              aria-label={`Move “${pin.title}” later`}
             >
-              <ArrowDown aria-hidden className="h-4 w-4" />
+              <ArrowDown aria-hidden className="h-4 w-4 page-lg:hidden" />
+              <ArrowRight aria-hidden className="hidden h-4 w-4 page-lg:block" />
             </button>
             <button
               type="button"
@@ -161,7 +168,7 @@ function PinnedCard({
       {card.isPending ? (
         <Skeleton rows={4} label="Loading the chart…" />
       ) : card.isError ? (
-        <ProblemNotice error={card.error} onRetry={() => void card.refetch()} />
+        <ProblemNotice what="This chart did not load." error={card.error} onRetry={() => void card.refetch()} />
       ) : spec ? (
         <ChartView spec={spec} hideTitle />
       ) : (

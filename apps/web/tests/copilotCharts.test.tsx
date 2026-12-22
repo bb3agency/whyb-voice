@@ -194,7 +194,7 @@ describe("pinned cards on the home", () => {
         "POST /v1/copilot/pins/p1/restore": { id: "p1", chart: "calls_by_day", args: { days: 3 }, title: "Daily calls", position: 0 },
       },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Move “Hot” up" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move “Hot” earlier" }));
     await waitFor(() => {
       const put = calls.find((c) => c.method === "PUT");
       expect(JSON.parse(String(put?.body))).toEqual({ ids: ["p2", "p1"] });
@@ -222,7 +222,13 @@ describe("renaming a pinned card", () => {
         "PATCH /v1/copilot/pins/p1": problem(404, { title: "Card not found", detail: "This card was removed meanwhile." }),
       },
     );
+    const actions = (await screen.findByRole("button", { name: "Remove “Daily calls”" })).closest(
+      '[data-slot="card-actions"]',
+    ) as HTMLElement;
     fireEvent.click(await screen.findByRole("button", { name: "Edit Card name: Daily calls" }));
+    // The rename's own cross is the only one on the row: beside it, the card's cross removed the card.
+    expect(actions.className).toContain("group-has-[form]/name:hidden");
+    expect(actions.parentElement?.querySelector("form")).toBeTruthy();
     const box = screen.getByRole("textbox", { name: "Card name" });
     fireEvent.change(box, { target: { value: "Calls per day" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
