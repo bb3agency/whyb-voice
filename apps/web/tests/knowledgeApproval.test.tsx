@@ -156,7 +156,10 @@ async function renderKnowledge(
     ...over,
   });
   // The teach box is the teach card's "Type or say it" (D-968).
-  fireEvent.click(await screen.findByRole("radio", { name: "Type or say it" }));
+  // Someone who can add nothing gets one sentence instead of the ways in.
+  await screen.findByRole("heading", { name: "Teach your agents" });
+  const way = screen.queryByRole("radio", { name: "Type or say it" });
+  if (way) fireEvent.click(way);
   return page;
 }
 

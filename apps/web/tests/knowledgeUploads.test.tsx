@@ -111,7 +111,10 @@ async function renderKnowledge(
     ...over,
   });
   // The Add area opens on writing; its File view holds the upload control (D-874).
-  fireEvent.click(await screen.findByRole("radio", { name: "Photo or file" }));
+  // Someone who can add nothing gets one sentence instead of the ways in.
+  await screen.findByRole("heading", { name: "Teach your agents" });
+  const way = screen.queryByRole("radio", { name: "Photo or file" });
+  if (way) fireEvent.click(way);
   return rendered;
 }
 
@@ -317,7 +320,7 @@ describe("the control the founder could not find", () => {
       name: /sending your file/i,
     });
     await waitFor(() => expect(bar.getAttribute("aria-valuenow")).toBe("25"));
-    expect(screen.getByText(/Sending menu\.pdf/)).toBeTruthy();
+    expect(screen.getByText("Sending… 25%")).toBeTruthy();
 
     // And it goes away when the request settles: a bar left on screen after the answer
     // has landed is the screen saying the file is still going.
