@@ -37,17 +37,17 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 01-3 | A | Top bar at 1024 with a live call and low or stopped credit | The Find magnifier and the green live dot are drawn on top of each other: | open |
 | 02-4 | A | A drawer with a form: 1440 and 375 | Typing is thrown away without a word when the person presses Escape, taps beside the drawer, or drags the sheet down. | fixed ef25eb1 |
 | 03-1 | A | /c, staff, all widths | "Add credit" in Credit and spend is offered to staff, and leads to a page that only says "Only the account owner can see spending." The page head hide | open |
-| 03-2 | A | /performance, phone | Three tables lose a fact on a phone with nothing in its place: | open |
+| 03-2 | A | /performance, phone | Three tables lose a fact on a phone with nothing in its place: | fixed ff14e79 |
 | 03-5 | A | /c, pinned card, renaming | On a phone the name field is left 73px wide (28 high): | open |
 | 04-116 | A | /setup (/settings/business?mode=steps), address, offer and staff steps | Long answers are cut inside one-line boxes and cannot be read back: | open |
 | 05-1 | A | Actions tab, 375, every row with its own settings (Tool 1, 2, 3), payi | "Has its own settings. | open |
 | 05-2 | A | Voice tab, How it sounds, Speed and Loudness, all widths, keyboard and | Arrow keys cannot move the slider off Normal. | open |
-| 07-1 | A | /callbacks, 1024, owner, default data | The Move and Cancel buttons sit past the right edge of the table: | open |
+| 07-1 | A | /callbacks, 1024, owner, default data | The Move and Cancel buttons sit past the right edge of the table: | fixed ff14e79 |
 | 08-1 | A | /leads table, a person whose name is one long unbroken word (an email) | The name runs over Phone, Stage and Owner; four columns print on top of each other and cannot be read | open |
 | 08-2 | A | /leads table and phone cards, any choice or many-part detail, all widt | A choice prints in its stored form ("site_visit"), several answers run together ("Braces,Cleaning"), a detail in parts prints "[object Object]". | open |
 | 08-3 | A | /settings/lead-details, How calls end, all widths | The bin deletes an outcome at once: | open |
 | 09-1 | A | `/campaigns/{id}?tab=calls`, 375 | Calls cannot be read on a phone. | open |
-| 09-2 | A | `/campaigns/{id}?tab=checks`, 375 (draft with checks left) | The open tab is cut off at the right edge: | open |
+| 09-2 | A | `/campaigns/{id}?tab=checks`, 375 (draft with checks left) | The open tab is cut off at the right edge: | fixed 567adfa |
 | 10-1 | A | /phone-number?section=existing → /phone-number/existing-number, all wi | "Add another" cannot add another. | open |
 | 11-1 | A | `/integrations`, any width, when one WhatsApp field is missing | The whole page is replaced by the error screen ("Cannot destructure property 'total' of 'e.messages'"): | open |
 | 11-2 | A | `/integrations`, Send results to, 1024 | The words run out of the buttons: | open |
@@ -55,18 +55,18 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 11-4 | A | `/integrations`, Recent deliveries, View, 1440 and 375 | Pressing View changes the word to Hide and nothing else on the screen moves: | open |
 | 11-5 | A | `/integrations`, Send a payment link form, 375 | Three choices are cut and cannot be read: | open |
 | 12-1 | A | Add credit drawer, 375, after Continue with a lower pack chosen (₹50,0 | Nothing on screen changes. | open |
-| 12-2 | A | Usage, large, 1440 and 1024: Spending (Spent, Calls, Phone number rent | A rupee figure breaks in the middle: | open |
+| 12-2 | A | Usage, large, 1440 and 1024: Spending (Spent, Calls, Phone number rent | A rupee figure breaks in the middle: | fixed ff14e79 |
 | 13-1 | A | Business profile, 1440 (and any width with a menu) | Typed answers are lost without a word when the owner presses a link in the sidebar. | fixed ef25eb1 |
 | 13-2 | A | Messaging consent > Record drawer, 'They do not want messages', 375 | The chosen words are cut off in the drop-down: | open |
 | 14-1 | A | /admin/new, name and email filled, no business type, 1440 and 1024 | Pressing "Create and invite" does nothing you can see. | open |
 | 14-2 | A | /admin/announcements, New and Change drawer, 1440 | Pressing "Publish now" with an empty message shows nothing when the drawer is scrolled to its end: | open |
-| 15-1 | A | /admin/spend, large figures (12 lakh), 1024 and 375 | The Margin figure breaks. | open |
-| 15-2 | A | T/spend, large figures, 375 | The Margin figure has its minus sign alone on the line above "₹12,73,638.82". | open |
+| 15-1 | A | /admin/spend, large figures (12 lakh), 1024 and 375 | The Margin figure breaks. | fixed ff14e79 |
+| 15-2 | A | T/spend, large figures, 375 | The Margin figure has its minus sign alone on the line above "₹12,73,638.82". | fixed ff14e79 |
 | 15-3 | A | T/spend, Agents, 375, large figures | The line "₹12,74,856.93 trial covered" runs past the panel edge and is cut ("trial covere"). | open |
 | 15-5 | A | T/spend, Costliest, 1440 | Eight columns in a 728px panel: | open |
-| 15-7 | A | /admin/balances, services table, 1024 | The second button of every row ("Pay") is cut at the right edge of the panel. | open |
-| 15-8 | A | T/credits, Wallet history, 1024 | Seven columns do not fit; the Actions menu, the only way to correct an entry, is off screen until you scroll sideways. | open |
-| 15-9 | A | T/credits, Wallet history, 375 | The phone card drops Reference, Balance after and Left to take back altogether. | open |
+| 15-7 | A | /admin/balances, services table, 1024 | The second button of every row ("Pay") is cut at the right edge of the panel. | fixed ff14e79 |
+| 15-8 | A | T/credits, Wallet history, 1024 | Seven columns do not fit; the Actions menu, the only way to correct an entry, is off screen until you scroll sideways. | fixed ff14e79 |
+| 15-9 | A | T/credits, Wallet history, 375 | The phone card drops Reference, Balance after and Left to take back altogether. | fixed ff14e79 |
 | 15-12 | A | T/invoice, 375 (the client sees the same sheet) | The lines table shows only Description, SAC and part of Qty. | open |
 | 15-73 | A | T/commercials Agree new terms, waiver and bank-transfer forms; /admin/ | What was typed is lost without a question when the drawer is closed or the page left. | open |
 | 16-1 | A | prompt `?section=test`, 375 | The results table breaks: | open |
@@ -76,13 +76,13 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 17-3 | A | ops/maintenance, read-only operator. Seen | An operator without the permission gets a live green "Schedule a window", and live Change / Call it off / End now. | open |
 | 18-1 | A | config, any Change drawer longer than the window (seen: Shared trial n | Save change and Use the default are cut by the bottom of the window: | open |
 | 19-1 | A | /admin/ops/reply-times · 1440 and 1024 · all eight tables (By client,  | Every table is wider than its panel, so the figure it is sorted by is off the screen. | open |
-| 19-2 | A | /admin/ops/reply-times · 375 · By client, By agent, By day, By voice,  | A phone shows no wait at all in the breakdowns. | open |
+| 19-2 | A | /admin/ops/reply-times · 375 · By client, By agent, By day, By voice,  | A phone shows no wait at all in the breakdowns. | fixed ff14e79 |
 | 19-3 | A | /admin/ops/how-agents-speak #words and #sound · every width · a save,  | The reason a save failed is shown far off screen. | open |
 | 20-1 | A | Both sidebars (client and operator), Sign out when the request fails;  | The strip says "Signed out on this device only", which is not true: | open |
-| 21-1 | A | /legal/* tables, all widths; /pricing rate table left edge from 768px; | A grey-green band about 40px wide lies over the first and last words of the text on white, full height. | open |
-| 21-2 | A | /developers, first sample and all endpoint tables, all widths | The white (or tinted) ground asked for never paints. | open |
+| 21-1 | A | /legal/* tables, all widths; /pricing rate table left edge from 768px; | A grey-green band about 40px wide lies over the first and last words of the text on white, full height. | fixed 816bb40 |
+| 21-2 | A | /developers, first sample and all endpoint tables, all widths | The white (or tinted) ground asked for never paints. | fixed 816bb40 |
 | 21-3 | A | /developers endpoint tables, 375 | Only the Request column shows; What it does and Permission are off screen. | open |
-| 31-6 | A | Account, mobile number: save, then Change and "Remove number" within 2 | The red button in "Remove your mobile number?" reads "✓ Done" before anything is removed, and stays so: | open |
+| 31-6 | A | Account, mobile number: save, then Change and "Remove number" within 2 | The red button in "Remove your mobile number?" reads "✓ Done" before anything is removed, and stays so: | fixed 2c40b33 |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open: the logo stays in the bar (founder, 22 Dec 2026), only the balance moves |
 | 01-5 | B | Pip panel open, any screen, 1440 and 1024 | The 416px panel lies over the page and nothing moves aside: | open |
 | 01-6 | B | Pip panel header, 375 (and /assistant) | The title is not level with its buttons: | open |
@@ -96,7 +96,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 01-14 | B | 'Start again' in Pip, all widths | One press forgets a conversation that is otherwise kept across devices. | open |
 | 01-15 | B | Several strips at once (offline, maintenance, phone service, announcem | They stack with no limit: | open |
 | 01-16 | B | Announcement that has a link, 375 | The link takes up to 40% of the row, so the message is squeezed to about 130px and cut ('is doing planned...'), and the link is cut too ('means for yo | open |
-| 01-17 | B | /assistant tabs, 375 | The open tab is not brought into view: | open |
+| 01-17 | B | /assistant tabs, 375 | The open tab is not brought into view: | fixed 567adfa |
 | 01-18 | B | /assistant Tasks and Approvals; Pip's plan and suggestion cards, all w | Amber-outlined cards sit inside a white panel (box in a box), each with its own filled Approve, so one screen has several main buttons; the Tasks page | open |
 | 01-19 | B | /assistant Approvals, a plan opened, all widths | Approve is inside the amber card and Decline is outside it, under it and 12px further left, in another size. | open |
 | 01-20 | B | Pip, an answer that holds a table, 1440 and 375 | The table is printed as raw signs: | open |
@@ -107,12 +107,12 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 01-25 | B | New routine, Next with no name, all widths | 'Give the routine a name.' appears at the foot, about 230px below the Name field at 375; the field is not marked and gets no focus. | open |
 | 02-1 | B | Every button, chip, pill and field, all widths | Words sit 1.5 to 2.3 px above the middle. | fixed 2a4293d |
 | 02-2 | B | Any row with two kinds of control, desktop | Heights never match: | fixed 2a4293d |
-| 02-3 | B | Every confirm dialog and every ActionButton, desktop | A short label floats in a wide button: | open |
+| 02-3 | B | Every confirm dialog and every ActionButton, desktop | A short label floats in a wide button: | fixed 2c40b33 |
 | 02-5 | B | Labels, table heads, small buttons, all widths | Every "medium" weight shows as ordinary text, because Nilo has only 200, 400 and 600. | open |
 | 02-6 | B | Every form, all widths | Labels, help and error sentences are 12 px, while the look's small text is 13.5 and table text 15. | fixed 2a4293d |
 | 02-7 | B | Disabled text fields, all widths | A switched-off text field looks exactly like a live one: | fixed 2a4293d |
 | 02-9 | B | Tick boxes and round buttons, desktop and phone | 88 hand-made ones in 12, 13, 14, 16 and 20 px; about 25 name no colour, so the browser draws them blue; the rest come in two greens. | fixed fdead54 |
-| 02-10 | B | Lists with tick boxes on a phone (Leads, Callbacks) | In a card the first value stops 44 px short of the edge ("Hot" at 688, "3:12" at 732 under it), so the right column is ragged | open |
+| 02-10 | B | Lists with tick boxes on a phone (Leads, Callbacks) | In a card the first value stops 44 px short of the edge ("Hot" at 688, "3:12" at 732 under it), so the right column is ragged | fixed ff14e79 |
 | 02-11 | B | Copy button with words, 1024 and 375 | "Copy phone number" breaks in two: | open |
 | 02-12 | B | Calendar and date range, all widths | Day columns are uneven: | open |
 | 02-13 | B | Pointer over any button, desktop | The arrow stays an arrow on all buttons, menus, tabs and chips, but turns into a hand on links with the same look. | fixed fdead54 |
@@ -205,7 +205,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 06-4 | B | /knowledge, reads failed, all widths | Four identical red notices that do not say what failed. | open |
 | 06-5 | B | /knowledge, all tabs, 375 | The Teach card is 720px tall and comes before the tabs, so a link to `?tab=questions` or `?tab=training` opens about 990px above what it points to | open |
 | 06-6 | B | /knowledge, staff who cannot add, 375 | The same card comes first, all of it dead | open |
-| 06-7 | B | /knowledge, tabs, 375 | "Company training" is cut to "Cc". | open |
+| 06-7 | B | /knowledge, tabs, 375 | "Company training" is cut to "Cc". | fixed 567adfa |
 | 06-8 | B | /inbound/<line>, save refused, all widths | The refusal is drawn above the whole editor, not at the part being saved: | open |
 | 06-9 | B | /inbound/<line>, Pip failed, all widths | Two filled "Try again" buttons for one thing in one section | open |
 | 06-10 | B | /inbound/<line>, "A line needs fixing", all widths | Three filled buttons at once: | open |
@@ -422,8 +422,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 12-4 | B | `/credits`, `/invoice`, `/spend`, `/usage`, 1440 and 375 | They land right (`?tab=credits`, `statements`, `usage`, `usage`), but first an empty cream page in the old look headed "Dashboard" shows for 340 to 82 | open |
 | 12-5 | B | All three views, 1440 and 375, when a payment is unfinished or a refun | The balance is not on the first screen. | open |
 | 12-6 | B | Usage, spending limit, Minutes, large (12,34,567), 1440 and 375 | The number is cut: | open |
-| 12-7 | B | Receipt and statement, on screen and printed: "Received on 13 Dec, 08: | A money document carries a date with no year | open |
-| 12-8 | B | Your credit, by purchase ("Bought 01 Sept, 10:00 am"); Transactions "W | No year either. | open |
+| 12-7 | B | Receipt and statement, on screen and printed: "Received on 13 Dec, 08: | A money document carries a date with no year | fixed f496720 |
+| 12-8 | B | Your credit, by purchase ("Bought 01 Sept, 10:00 am"); Transactions "W | No year either. | fixed f496720 |
 | 12-9 | B | Statement document: "Billing month 2026-11" | A machine date; everywhere else it is "November 2026" | open |
 | 12-10 | B | Statement document, lines with a negative or large unit price | "₹-1234.50" in Unit beside "-₹1,234.50" in Amount: | open |
 | 12-11 | B | Statement drawer, 375 | The line table is 600px wide in a 279px space: | open |
@@ -519,7 +519,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 15-28 | B | T/commercials facts, 375 | Long labels (Monthly retainer, Base overage rate / min, Second overage rate / min, AI model surcharge / min, Most campaign calls at once) wrap, so the | open |
 | 15-29 | B | T/spend figures, 1440, 1024 and 375 | Five figures in three columns: | open |
 | 15-31 | B | T/invoice, tax lines, 1440 and 375 | The rate falls alone on a second line ("Invoice tax component 1 @" / "52.0%"). | open |
-| 15-33 | B | T/invoice, sheet head | "Date of issue" reads "12 Dec, 10:30 am" with no year, on a document for accountants. | open |
+| 15-33 | B | T/invoice, sheet head | "Date of issue" reads "12 Dec, 10:30 am" with no year, on a document for accountants. | fixed f496720 |
 | 15-34 | B | T/commercials (In effect from, Until, Recorded, every agreement row, p | No year on any date. | open |
 | 15-41 | B | /admin/spend, Voice cost model (two places) | Sends the reader to "the ops model-prices panel", which is not the name of any page, and gives no link. | open |
 | 15-59 | B | /admin/payments, Disputes | "held —" is shown with no meaning when nothing is held; "reason goods not received" runs on as if one phrase. | open |
@@ -552,7 +552,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 16-6 | B | KYC, document review | Approve is grey until the PAN box is ticked and nothing says why. | open |
 | 16-7 | B | KYC | Two checks on one page seem to disagree: | open |
 | 16-8 | B | every page here, 375 | Too much before the page: | open |
-| 16-9 | B | prompt, 375, opened on Model, Call handling or A/B test | The open part's pill is off the right edge, so the strip shows no chosen part (Model is cut in half). | open |
+| 16-9 | B | prompt, 375, opened on Model, Call handling or A/B test | The open part's pill is off the right edge, so the strip shows no chosen part (Model is cut in half). | fixed 567adfa |
 | 16-10 | B | prompt, state read failed | A card "Voice platform" with a title and nothing under it. | open |
 | 16-11 | B | call handling, prompt limits, numbers side card, all widths | Setting rows add their own 14px above the first and below the last row, so these cards have about 32px above and 32-36px below the words; every other  | open |
 | 16-12 | B | numbers, 1440, "Account ceiling" | In the narrow side card the label gets about 75px: | open |
@@ -591,7 +591,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 17-23 | B | lifecycle, suspended or closed. Seen | Under "Account state: | open |
 | 17-24 | B | People, role list on every member row, all widths. Seen | Choosing a role saves at once, with no question. | open |
 | 17-25 | B | ops/whatsapp, Clients table, 1024. Seen | Two of six columns, Templates and Status, are off the right edge; "No end date from Meta" is cut by the fade. | open |
-| 17-26 | B | Dates on activity, closure, erasure, people, dnc, alerts, maintenance, | No year anywhere: | open |
+| 17-26 | B | Dates on activity, closure, erasure, people, dnc, alerts, maintenance, | No year anywhere: | fixed f496720 |
 | 17-27 | B | ops/dnc suppress and release drawers, save failed, all widths. Seen | The failure appears at the top of the drawer, above the fields (release: | open |
 | 18-2 | B | config, every short Change drawer; voices: Test Koyal, Choose accounts | Save floats mid-drawer (y 460-810) at the LEFT, with a tick, no Cancel, and blank white under it. | open |
 | 18-3 | B | config > Credentials > Key management, after a failed re-lock | "Try again" does nothing: | open |
@@ -608,7 +608,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 18-14 | B | config, plivo_tax_pct | A ₹ stands in front of a percentage | open |
 | 18-15 | B | config, every number and duration form (97 settings also carry the ran | Range said twice and the value echoed: | open |
 | 18-16 | B | every md Drawer with unsaved words (config Change, voices account draw | "Close without saving?" strip: | open |
-| 18-17 | B | config, 375, every section after the first few | The row of section pills never scrolls to the selected one: | open |
+| 18-17 | B | config, 375, every section after the first few | The row of section pills never scrolls to the selected one: | fixed 567adfa |
 | 18-18 | B | config, broken | Two notices for one failure, bare on the canvas, no Try again, search bar gone | open |
 | 18-19 | B | config > Exchange rate and Vendor credentials, broken | Same double notice inside each panel | open |
 | 18-20 | B | config, no permission | Five panels repeat the same two sentences, each with its own "What is hidden?", bare on the canvas (157 words to say one thing) | open |
@@ -661,7 +661,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 19-25 | B | /admin/ops/reply-times · every table with a client, voice or setting n | Names are squeezed to one word a line while figures have room: | open |
 | 19-26 | B | /admin/ops/reply-times · 375 · every table card | One value is torn into two. | open |
 | 19-27 | B | /admin/ops/how-agents-speak, its review, /admin/ops/reply-times, /admi | Pip's round button covers things in use: | open |
-| 20-2 | B | Main button after any refusal, all widths: /auth/sign-in, /auth/admin/ | The button's words change to "Try again" with a retry arrow and a 1px red ring, also for refusals another press cannot cure: | open |
+| 20-2 | B | Main button after any refusal, all widths: /auth/sign-in, /auth/admin/ | The button's words change to "Try again" with a retry arrow and a 1px red ring, also for refusals another press cannot cure: | fixed 2c40b33 |
 | 20-3 | B | /signup business step and its success screen, all widths; /auth/sign-i | Text stands on the ASCII voice pattern. | open |
 | 20-4 | B | All 11 /auth/** pages, all widths, whenever the page is taller than th | The build number stands in its own 48px strip under the scrolling page (y 852 to 900 at 1440x900; 764 to 812 at 375x812). | open |
 | 20-5 | B | Grey main buttons: sign-in (both realms), both code steps, reset passw | The button is dead with no reason given. | open |
@@ -723,7 +723,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 31-3 | B | /signup, server busy (503) and email not verified | "Try again" and "I have done that" only bring the form back. | open |
 | 31-4 | B | /signup, web address taken (409) | The reason stands at the top of the page (y about 185 of 900 at 1440), the pressed button about 450px lower; on a phone the reason is off the screen. | open |
 | 31-7 | B | Agreements changed while the page was open (409 "Read it again"): /agr | The button says "Try again" and would send the same old wording; nothing is read again. | open |
-| 31-8 | B | Any refusal that a second press cannot cure: brief 403 and 409, name t | The button loses its name and says "Try again", though the same press can only be refused again. | open |
+| 31-8 | B | Any refusal that a second press cannot cure: brief 403 and 409, name t | The button loses its name and says "Try again", though the same press can only be refused again. | fixed 2c40b33 |
 | 31-9 | B | /agents/first, new account, "Skip for now" refused | The owner ends on the same step again (page redrawn, focus on its heading) with a red "Could not put this away". | open |
 | 31-10 | B | /setup, save refused and then skip refused | Two notices one above the other and two "Try again" buttons side by side; Skip has lost its name, so nobody can tell which is which. | open |
 | 31-11 | B | /verify-business, DigiLocker return | (a) On arrival with "not finished yet", "Check again" wears a green "Checked" though nobody pressed it. | open |
@@ -1275,7 +1275,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-101 | C | /lead-sources, source rows, 375 | Send test lead is only a flask picture among three icons | open |
 | 08-102 | C | /lead-sources, source rows | "Turn on" sits by itself under "Leads arrive but nobody calls them" at 15px, larger than the chip it answers, beside a Receiving switch already On | open |
 | 08-103 | C | /lead-sources, Waiting for you | The coloured letter is the agent's (R beside Suresh, L beside Priya) but stands where the person's would | open |
-| 08-104 | C | /lead-sources, Waiting for you and lists | Dates carry a leading zero, "09 Dec, 05:30 pm" | open |
+| 08-104 | C | /lead-sources, Waiting for you and lists | Dates carry a leading zero, "09 Dec, 05:30 pm" | fixed f496720 |
 | 08-105 | C | /lead-sources, hours written two ways | "9am to 9pm", "Between 9am and 9pm only", "9 AM and 9 PM Indian time", "09:00 AM" in one panel | open |
 | 08-106 | C | /lead-sources, Page title | The menu and title say "Leads & hours"; its address, links and buttons say lead sources | open |
 | 08-107 | C | /lead-sources, hand-made controls | Boxes and quiet buttons copied from the kit instead of used | open |
@@ -1615,7 +1615,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 11-102 | C | `/integrations`, Recent deliveries | Two facts are only in a hover label, which a phone cannot show: | open |
 | 11-103 | C | `/integrations`, What we sent | One unbroken block of text: | open |
 | 11-104 | C | `/integrations`, What we sent | "The full body was 8,12,341 bytes." | open |
-| 11-105 | C | Times on every list here | "09:50 am" with a leading zero beside "10:50 am"; hour choices in the booking form say "9 am". | open |
+| 11-105 | C | Times on every list here | "09:50 am" with a leading zero beside "10:50 am"; hour choices in the booking form say "9 am". | fixed f496720 |
 | 11-106 | C | `/integrations`, Used by with long names, 1440 and 375 | Three long agent names take three lines in every row. | open |
 | 11-107 | C | Emphasised words on these screens | Words meant to stand out show as ordinary: | open |
 | 11-108 | C | `/integrations/developers`, 1440 and 375 | The panel's title "API keys" repeats the page's title right above it. | open |
@@ -1686,7 +1686,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 12-77 | C | Empty, Spending chart | 91px empty under "No spending on any day in this period." and 16px added inside the 20px panel (89 and 16 at 375) | open |
 | 12-78 | C | Spending chart, empty and "Show as table" | "No spending in the last 30 days." and "No spending on any day in this period." are two wordings for one state | open |
 | 12-79 | C | Unfinished payments | While loading or failed the title is "Payments in progress", then "Unfinished payments" | open |
-| 12-80 | C | Unfinished payments and Refunds, all widths | Dates "09 Dec", "04 Dec", "01 Sept" with a zero; the chart and expiry lines say "9 Dec", "1 Sept 2027" | open |
+| 12-80 | C | Unfinished payments and Refunds, all widths | Dates "09 Dec", "04 Dec", "01 Sept" with a zero; the chart and expiry lines say "9 Dec", "1 Sept 2027" | fixed f496720 |
 | 12-81 | C | Refunds, 375 | In the third row the date sits at the right of the chip; in the first two it drops to its own line | open |
 | 12-82 | C | Unfinished payments | Every row says "No final answer yet." or "Nothing was charged." under a chip saying the same, plus Details and Reference: | open |
 | 12-83 | C | Fee card, due | "Why?" appears twice (three times when overdue) in one small card | open |
@@ -1902,7 +1902,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 14-106 | C | Same | "Add admin" is grey until the word is typed, with no reason beside it. | open |
 | 14-107 | C | Same | "Add an admin" opens a drawer whose button is "Add admin", and becomes "Add super admin": | open |
 | 14-108 | C | Typed confirm, Add drawer and all five confirm blocks | The box already shows the exact word in grey in the same type, so it looks filled in | open |
-| 14-110 | C | All dates with a time: /admin, health, holds, kyc-reviews, announcemen | "09 Dec, 03:30 am" has leading zeros while dates without a time are "9 Dec" | open |
+| 14-110 | C | All dates with a time: /admin, health, holds, kyc-reviews, announcemen | "09 Dec, 03:30 am" has leading zeros while dates without a time are "9 Dec" | fixed f496720 |
 | 14-111 | C | /admin/operators, confirm blocks | 50 to 70 words before the first box, then "Give a reason below." over a box called "Why", and "The phrase names this account." under the next | open |
 | 14-112 | C | /admin/operators, Change tier | What an admin can do is said twice, in two sizes, the second out of line with the first (324 against 353) | open |
 | 14-113 | C | Same blocks | A thick green ring goes round the whole block when opened by mouse, also round the red one, 2 px wider than the row | open |
