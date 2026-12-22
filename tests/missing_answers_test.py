@@ -471,7 +471,9 @@ async def test_pip_is_told_why_such_an_answer_is_refused(monkeypatch: pytest.Mon
     async with tenant_session(tenant_id) as session:
         with pytest.raises(question_actions.WriteRefusedError, match="real answer"):
             await question_actions._plan_settle(
-                session, actor, {"question_key": "t_app_fee", "answer": HOLDING}
+                session,
+                actor,
+                {"question_key": "t_app_fee", "answer": HOLDING, "answers_question": True},
             )
 
 
