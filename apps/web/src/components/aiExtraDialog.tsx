@@ -4,6 +4,7 @@ import { ActionButton } from "./arc/feedback";
 import { ModalDialog } from "./modalDialog";
 import { ProblemNotice, formatCount, formatINR } from "./ui";
 import type { AiQuota } from "@/lib/api/aiQuota";
+import { formatBillingMonth } from "@/lib/billingMonth";
 
 /**
  * G-5's acceptance dialog — the ONE thing in this console that debits a wallet, and
@@ -62,13 +63,13 @@ export function AcceptChargeDialog({
             </strong>{" "}
             will be taken from your calling credit. It covers about{" "}
             {formatCount(quota.extra_block_requests)} more uses of AI help for the rest of{" "}
-            {quota.month}.
+            {formatBillingMonth(quota.month)}.
           </p>
           <p>
             Unused help is not refunded and does not carry into next month. Once a month
             only.
           </p>
-          <p className="font-medium text-ink">Nothing has been charged yet.</p>
+          <p className="font-semibold text-ink">Nothing has been charged yet.</p>
         </>
       }
       actions={
