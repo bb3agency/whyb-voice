@@ -125,9 +125,9 @@ describe("formatISTStamp — a time read as text names IST and the year (D-709)"
 });
 
 describe("a time in India", () => {
-  it("has no leading zeros, and the year where a record needs one", () => {
-    expect(formatIST("2026-12-09T03:30:00Z")).toBe("9 Dec, 9:00 am");
-    expect(formatIST("2026-12-09T03:30:00Z", { year: true })).toBe("9 Dec 2026, 9:00 am");
+  it("has no leading zeros, the year where a record needs one, and its am or pm beside it", () => {
+    expect(formatIST("2026-12-09T03:30:00Z")).toBe("9 Dec, 9:00\u00a0am");
+    expect(formatIST("2026-12-09T03:30:00Z", { year: true })).toBe("9 Dec 2026, 9:00\u00a0am");
     expect(formatIST(null, { year: true })).toBe("—");
   });
 });

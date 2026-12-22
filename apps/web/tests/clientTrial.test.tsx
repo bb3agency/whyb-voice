@@ -163,7 +163,7 @@ describe("the trial chip in the top bar", () => {
     expect(chip.getAttribute("aria-expanded")).toBe("true");
     const panel = screen.getByRole("dialog", { name: "Your free trial" });
     const text = panel.textContent ?? "";
-    expect(text).toContain("10 Oct, 10:58 pm IST");
+    expect(text).toContain("10 Oct, 10:58\u00a0pm IST");
     expect(text).toContain("3 of 1,000");
     expect(text).toContain("2 of 10");
     expect(text).toContain("Add credit to open your number, incoming calls");
@@ -223,6 +223,6 @@ describe("the wallet's trial state", () => {
       lastDay: true,
       text: "1 hour left",
     });
-    expect(trialEndsAt(trial)).toBe("10 Oct, 10:58 pm IST");
+    expect(trialEndsAt(trial)).toBe("10 Oct, 10:58\u00a0pm IST");
   });
 });

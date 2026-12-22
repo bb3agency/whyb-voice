@@ -952,7 +952,7 @@ describe("the calling credit tile", () => {
 
     const tile = (await screen.findByText("Calling credit left")).parentElement;
     expect(tile?.textContent).toContain(
-      "Free trial until 10 Oct, 10:58 pm IST",
+      "Free trial until 10 Oct, 10:58\u00a0pm IST",
     );
     expect(tile?.textContent).not.toContain("Running low");
     expect(tile?.textContent).not.toContain("stopped");

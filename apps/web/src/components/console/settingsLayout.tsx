@@ -250,6 +250,7 @@ export function SettingsLayout({
         <nav aria-label={label} className={row ? "mb-5" : "mb-5 lg:sticky lg:top-2 lg:mb-0 lg:self-start"}>
           <ScrollRegion
             label={label}
+            edgeCue="fade"
             className={`-mx-1 px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${row ? "" : "lg:mx-0 lg:overflow-visible lg:p-0"}`}
           >
             <ul ref={menuRef} className={row ? "flex w-max gap-1" : "flex w-max gap-1 lg:w-auto lg:flex-col lg:gap-0.5"}>
@@ -272,14 +273,14 @@ export function SettingsLayout({
                         }
                         picked.current = true;
                       }}
-                      className={`press flex min-h-9 items-center justify-center gap-2 whitespace-nowrap lg:py-1.5 rounded-full px-3.5 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:min-w-11 ${row ? "" : "lg:justify-between lg:rounded-md lg:px-3 lg:text-[14px]"} ${
+                      className={`press flex min-h-9 items-center justify-center gap-2 whitespace-nowrap lg:py-1.5 rounded-md px-3 text-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:min-w-11 ${row ? "" : "lg:justify-between lg:text-body"} ${
                         on
                           ? row
                             ? "bg-ink text-surface"
                             : "bg-ink text-surface lg:bg-ink/[0.06] lg:text-ink"
                           : row
                             ? "text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
-                            : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink lg:font-normal"
+                            : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
                       }`}
                     >
                       <span className="min-w-0">
@@ -291,7 +292,7 @@ export function SettingsLayout({
                           <span
                             id={`${param}-${section.id}-detail`}
                             aria-hidden
-                            className="hidden break-words text-[12px] font-normal text-ink-faint lg:block"
+                            className="hidden break-words text-(length:--field-note) text-ink-faint lg:block"
                           >
                             {section.detail}
                           </span>
@@ -370,6 +371,7 @@ function TabbedSections({
         {aside ? <div className="mb-1 @5xl:order-last @5xl:mb-1.5 @5xl:shrink-0">{aside}</div> : null}
         <ScrollRegion
           label={label}
+          edgeCue="fade"
           className="-mx-4 min-w-0 border-b border-line px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 @5xl:border-b-0 [&::-webkit-scrollbar]:hidden"
         >
           <div
@@ -390,14 +392,14 @@ function TabbedSections({
                       : "border-transparent text-ink-muted hover:text-ink"
                   }`}
                 >
-                  <span className={`rounded-md px-2.5 py-1 ${selected ? "bg-brand-soft" : ""}`}>
+                  <span className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 ${selected ? "bg-brand-soft" : ""}`}>
                     {section.label}
+                    {section.badge !== undefined && (
+                      <span className="rounded-full bg-warn-soft px-1.5 text-[12px] leading-5 font-semibold tabular-nums text-warn">
+                        {section.badge}
+                      </span>
+                    )}
                   </span>
-                  {section.badge !== undefined && (
-                    <span className="rounded-full bg-warn/15 px-1.5 text-[12px] font-medium tabular-nums text-ink">
-                      {section.badge}
-                    </span>
-                  )}
                 </button>
               );
             })}

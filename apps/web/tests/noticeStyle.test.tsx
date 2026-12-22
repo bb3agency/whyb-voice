@@ -112,6 +112,25 @@ describe("ProblemNotice", () => {
     rerender(<ProblemNotice error={problem("Try again in a minute.", false)} />);
     expect(screen.getByText("Try again in a minute.")).toBeTruthy();
   });
+
+  it("says a failed read once: what it was, and the button", () => {
+    const general = new ApiProblem(500, {
+      type: "https://whybvoice.com/problems/internal",
+      title: "We could not finish that",
+      detail: "Something on our side stopped this from going through.",
+      remediation: "Try again in a moment. If it keeps happening, contact us.",
+      retryable: true,
+      kind: "transient",
+    });
+    const { container, rerender } = render(
+      <ProblemNotice what="Your calls did not load." error={general} onRetry={() => undefined} />,
+    );
+    expect(container.textContent).toBe("Your calls did not load.If it keeps happening, contact us.Try again");
+    // A sentence that says more than "it failed" stays.
+    const told = new ApiProblem(503, { ...general, title: "Paused", detail: "Calls are being moved.", status: 503 } as never);
+    rerender(<ProblemNotice what="Your calls did not load." error={told} onRetry={() => undefined} />);
+    expect(container.textContent).toContain("Calls are being moved.");
+  });
 });
 
 describe("ChecklistRows", () => {

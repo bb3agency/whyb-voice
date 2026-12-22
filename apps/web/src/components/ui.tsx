@@ -11,7 +11,7 @@
  */
 
 import clsx from "clsx";
-import { Check, ChevronDown, ChevronRight, LoaderCircle } from "lucide-react";
+import { Check, ChevronDown, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -207,7 +207,13 @@ export function ToggleSwitch({
   const off = disabled || status === "pending";
   return (
     <div className={className}>
-      <label className="flex cursor-pointer items-start gap-3 touch:min-h-11 touch:py-2.5">
+      <label
+        className={clsx(
+          "flex cursor-pointer items-start gap-3 touch:min-h-11 touch:py-2.5 has-[>[data-words]>span>.sr-only:first-child]:gap-0",
+          // What explains the switch stands at its name, over the foot of the touch target.
+          children && "touch:-mb-2.5",
+        )}
+      >
         <input
           type="checkbox"
           role="switch"
@@ -229,7 +235,7 @@ export function ToggleSwitch({
           }}
         />
         <span aria-hidden data-switch className={SWITCH_TRACK} />
-        <span className="min-w-0">
+        <span data-words className="min-w-0">
           <span className="block text-sm font-emphasis text-ink">
             {label}
             <span role="status" className="ml-2 inline-flex items-center gap-1 align-middle text-meta font-normal text-ink-muted empty:hidden">
@@ -260,7 +266,7 @@ export function ToggleSwitch({
  * bare switch (no label block) still gets the same pixels rather than a fourth copy.
  */
 const SWITCH_TRACK =
-  "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border border-line bg-surface transition-colors peer-checked:border-brand peer-checked:bg-brand peer-disabled:opacity-50 peer-aria-disabled:opacity-50 peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:h-3.5 after:w-3.5 after:rounded-full after:bg-ink-faint after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-white";
+  "relative h-5 w-9 shrink-0 rounded-full border border-line bg-surface transition-colors peer-checked:border-brand peer-checked:bg-brand peer-disabled:opacity-50 peer-aria-disabled:opacity-50 peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:h-3.5 after:w-3.5 after:rounded-full after:bg-ink-faint after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-white";
 
 /**
  * `defaultOpen` as an opener, never a closer. Handed to `<details open>` directly it was
@@ -276,6 +282,18 @@ function useOpenedBy(defaultOpen: boolean) {
     if (defaultOpen && !was.current && ref.current) ref.current.open = true;
     was.current = defaultOpen;
   }, [defaultOpen]);
+  // In a drawer the opened part can land under the pinned foot, and the press then seems to do nothing.
+  useEffect(() => {
+    const details = ref.current;
+    const summary = details?.querySelector(":scope > summary");
+    if (!details || !summary) return;
+    const onPress = () =>
+      requestAnimationFrame(() => {
+        if (details.open && details.closest("[data-drawer]")) details.scrollIntoView?.({ block: "nearest" });
+      });
+    summary.addEventListener("click", onPress);
+    return () => summary.removeEventListener("click", onPress);
+  }, []);
   return { ref, initial };
 }
 
@@ -333,13 +351,16 @@ function useOpenedBy(defaultOpen: boolean) {
  * ## `variant="row"` — one row of a stacked list of panels
  *
  * For several disclosed sections stacked as one list (`DISCLOSURE_LIST` is the frame: one
- * border, a rule between rows). A stack of full-width cards each with "Show" pinned to the
- * far edge put the affordance a screen's width away from the title it opens, across dead
- * space. Here the chevron sits at the start of the row, beside the title, as the folded
- * groups inside those panels already do, and the subtitle (the FACT, §3) shows at every
- * width: on a phone it is the only thing the closed row says. The words "Show"/"Hide" are
- * dropped because the row is visibly a list of openable items and the native `summary`
- * announces its state; a lone panel keeps `card` and its words.
+ * border, a rule between rows). The subtitle (the FACT, §3) shows at every width: on a phone it
+ * is the only thing the closed row says. There are no words "Show"/"Hide", because the row is
+ * visibly one of a list of openable items and the native `summary`
+ * announces its state.
+ *
+ * ## One look for every fold
+ *
+ * All three, and `FoldPanel`, have the title, the hint beside it (under it where there is no room)
+ * and the body on ONE left edge, and the arrow at the right. In the WHYB look the arrow stands
+ * without "Show"/"Hide"; a caller's own words ("Change", "Open") stay, because they say more.
  */
 export function Disclosure({
   title,
@@ -397,22 +418,22 @@ export function Disclosure({
         data-slot="disclosure-row"
         className={clsx("group", className)}
       >
-        <summary className="flex cursor-pointer list-none items-start gap-3 rounded-card px-4 py-3.5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5 [&::-webkit-details-marker]:hidden">
-          <ChevronRight
-            aria-hidden
-            className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none [details[open]>summary>&]:rotate-90 [summary:hover>&]:text-ink"
-          />
-          <span className="min-w-0 flex-1">
+        <summary className="flex cursor-pointer list-none items-baseline gap-3 rounded-card px-4 py-3.5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5 [&::-webkit-details-marker]:hidden">
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <Heading className="text-[15px] font-semibold leading-5 text-ink">{title}</Heading>
-            {subtitle && <span className="mt-0.5 block text-meta text-ink-muted">{subtitle}</span>}
+            {subtitle && <span className="min-w-0 text-meta text-ink-muted">{subtitle}</span>}
           </span>
           {/* Capped and wrapping, not shrink-0: a long status ("Call when you open") held its
               full width and squeezed the title to a word a line on a phone. */}
           {status !== undefined && status !== null && (
             <span className="max-w-[45%] text-right text-meta tabular-nums text-ink-muted">{status}</span>
           )}
+          <ChevronDown
+            aria-hidden
+            className="mt-0.5 h-4 w-4 shrink-0 self-start text-ink-muted transition-transform motion-reduce:transition-none [details[open]>summary>&]:rotate-180 [summary:hover>&]:text-ink"
+          />
         </summary>
-        <div className="px-4 pb-6 pt-1 sm:pl-12 sm:pr-5">{children}</div>
+        <div className="px-4 pb-4 pt-1 sm:px-5">{children}</div>
       </details>
     );
   }
@@ -488,7 +509,10 @@ export function Disclosure({
             read "Hide" while closed. Muted ink,
             not brand green: green is the console's colour for the one action on a screen,
             and a stack of closed panels each wearing it read as a column of calls to act. */}
-        <span className="shrink-0 text-meta font-emphasis text-ink-muted [summary:hover_&]:text-ink">
+        <span
+          data-fold-words={showLabel === "Show" ? "usual" : undefined}
+          className="shrink-0 text-meta font-emphasis text-ink-muted [summary:hover_&]:text-ink"
+        >
           <span className="[details[open]>summary_&]:hidden">{showLabel}</span>
           <span className="hidden [details[open]>summary_&]:inline">{hideLabel}</span>
         </span>
@@ -631,7 +655,7 @@ export function Avatar({
     <span
       aria-hidden
       className={clsx(
-        "flex shrink-0 items-center justify-center rounded-full bg-brand-soft text-[11px] font-bold text-brand-strong",
+        "flex shrink-0 items-center justify-center rounded-full bg-brand-soft [:where(&)]:text-[12px] font-bold text-brand-strong",
         className ?? "h-9 w-9",
       )}
     >
@@ -991,6 +1015,12 @@ export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "tran
  * host. One 300-character token with no space in it walked a 320px card off the screen,
  * and `overflow-wrap` does not inherit past a child that sets its own.
  */
+/** A sentence that says only that something failed: nothing beside a notice that already names what. */
+const SAYS_ONLY_THAT_IT_FAILED =
+  /^(we could not (load|finish|complete|read) (this|that)|something went wrong( (at our end|on our side))?|something on our side stopped this from going through|please wait a moment|we are busy just now)\.?$/i;
+/** "Try again in a minute.", whatever follows it. */
+const TRY_AGAIN = /^((wait a few seconds, then )?try again( in a (minute|moment|few seconds))?|reload the page)\.?(\s+|$)/i;
+
 /** "Not found" and "Not found." are one sentence: a title its detail repeats is not printed twice. */
 export function sameSentence(a: string, b: string): boolean {
   const bare = (text: string) => text.trim().replace(/[.!]+$/, "").toLowerCase();
@@ -1049,10 +1079,8 @@ export function ProblemNotice({
     Boolean(onRetry) &&
     (what !== undefined || problem === null || problem.retryable || (problem.wasRead && ours));
   // Beside "Try again" a sentence that says only that is the button read twice.
-  const remediation =
-    canRetry && /^try again( in a (minute|moment))?\.?$/i.test(problem?.remediation?.trim() ?? "")
-      ? null
-      : problem?.remediation;
+  const advice = problem?.remediation?.trim() ?? "";
+  const remediation = canRetry && (what !== undefined || TRY_AGAIN.exec(advice)?.[0] === advice) ? advice.replace(TRY_AGAIN, "") : advice;
   // A RESPONSE THAT ARRIVED speaks for itself: its own headline above its own sentence.
   // Only a received problem (`status > 0`) gets the headline — the browser's own problems
   // (`status: 0`: no reply, a timeout, a local auth refusal) restate their title in their
@@ -1065,10 +1093,12 @@ export function ProblemNotice({
     <div role="alert" data-notice="stop" className={clsx(NOTICE_BASE, NOTICE_BAR.stop)}>
       {what && <p className="break-words font-semibold text-ink">{what}</p>}
       {note && <p className="break-words text-ink-muted">{note}</p>}
-      {headline && <p className={what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{headline}</p>}
-      <p className={headline || what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>
-        {title}
-      </p>
+      {headline && !(what && SAYS_ONLY_THAT_IT_FAILED.test(headline)) && (
+        <p className={what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{headline}</p>
+      )}
+      {!(what && SAYS_ONLY_THAT_IT_FAILED.test(title.trim())) && (
+        <p className={headline || what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{title}</p>
+      )}
       {remediation && (
         <p className="break-words text-ink-muted">{remediation}</p>
       )}
@@ -1077,7 +1107,7 @@ export function ProblemNotice({
            (those arrive as `TransportProblem`). So it names no cause and promises no
            outcome: the screen's own sentence above says what did not happen. */
         <p className="break-words text-ink-muted">
-          Try again in a moment. If it keeps happening, contact us.
+          {what && canRetry ? null : "Try again in a moment. "}If it keeps happening, contact us.
         </p>
       )}
       {listed.length ? (
@@ -1229,7 +1259,7 @@ export const NOTICE_BASE = "space-y-1 border-l-2 bg-surface py-1 pl-3 text-body 
  * `<select>` at its own line height, 5px shorter, so the two sat out of line side by side.
  */
 export const FIELD =
-  "[:where(&)]:mt-1 w-full rounded-md border border-line bg-surface px-3 py-1.5 text-sm [&:not(textarea)]:min-h-[calc(var(--text-sm)*var(--text-sm--line-height)+0.75rem+2px)] text-ink placeholder:text-ink-faint touch:[&:not(textarea)]:min-h-11 transition-[border-color] duration-(--duration-fast) ease-out focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-faint";
+  "[:where(&)]:mt-1 [:where(&)]:block w-full rounded-md border border-line bg-surface px-3 py-1.5 text-sm [&:not(textarea)]:min-h-[calc(var(--text-sm)*var(--text-sm--line-height)+0.75rem+2px)] text-ink placeholder:text-ink-faint touch:[&:not(textarea)]:min-h-11 transition-[border-color] duration-(--duration-fast) ease-out focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-faint";
 /**
  * The same control for a FLEX ROW, where `FIELD`'s `w-full` would be wrong.
  *
@@ -1296,7 +1326,7 @@ export const FIELD_HINT = `mt-1 block ${FIELD_NOTE} text-ink-faint`;
 // `[&:not(:disabled)]:hover` rather than `enabled:hover`: `:enabled` never matches an `<a>`,
 // so these constants on a `<Link>` would have no hover state at all.
 export const PRIMARY_BUTTON =
-  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-transparent shadow-(--button-primary-shadow) disabled:shadow-none [&:not(:disabled)]:active:shadow-none bg-action px-4 py-1.5 text-sm font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-transparent shadow-(--button-primary-shadow) disabled:shadow-none [&:not(:disabled)]:active:shadow-none bg-action px-3 py-1.5 text-sm font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 
 /**
  * The primary button at HERO size — the one action a screen exists for.
@@ -1342,7 +1372,7 @@ export const QUIET_ICON_BUTTON =
   "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink disabled:cursor-not-allowed disabled:text-ink-faint disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11";
 
 export const DANGER_BUTTON =
-  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-transparent shadow-(--button-primary-shadow) disabled:shadow-none [&:not(:disabled)]:active:shadow-none bg-danger px-4 py-1.5 text-sm font-semibold text-white dark:text-app [&:not(:disabled)]:hover:bg-danger/90 disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 press";
+  "button-words inline-flex items-center justify-center gap-2 rounded-md border border-transparent shadow-(--button-primary-shadow) disabled:shadow-none [&:not(:disabled)]:active:shadow-none bg-danger px-3 py-1.5 text-sm font-semibold text-white dark:text-app [&:not(:disabled)]:hover:bg-danger/90 disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 press";
 
 /**
  * A MODAL: a bottom sheet on a phone, a centred card from `sm`. Class strings rather than
@@ -1414,7 +1444,7 @@ export function NoticeBox({
       <div className="min-w-0 flex-1 basis-60">
         {/* A div, not a p: callers pass a heading (FailureScreen's <h1>), and a p cannot hold one. */}
         {title && (
-          <div className="flex items-center gap-2 font-emphasis text-ink">
+          <div data-notice-title className="flex items-center gap-2 font-emphasis text-ink">
             {dot && <span aria-hidden className={clsx("h-2 w-2 shrink-0 rounded-full", NOTICE_DOT[tone])} />}
             <div className="min-w-0">{title}</div>
             {info && <InfoTip label={tipLabel}>{info}</InfoTip>}
@@ -1466,7 +1496,8 @@ export function NoticeBox({
  * The edge shadow (`scroll-shadow-x`, globals.css) is on by default: on a phone, where a
  * swipe is the only way to find a column past the right edge, a table cut cleanly at a
  * column boundary reads as complete. The shadow shows only on a side with more to scroll,
- * so a table that fits shows none. `edgeCue={false}` is for a region drawn on a ground
+ * so a table that fits shows none. `edgeCue="fade"` thins the content out instead, for a row of
+ * tabs or pills, on which a shadow reads as a smudge. `edgeCue={false}` is for a region drawn on a ground
  * other than `--surface`, where the shadow's cover gradient would show as a pale band.
  */
 export function ScrollRegion({
@@ -1479,7 +1510,7 @@ export function ScrollRegion({
   label: string;
   className?: string;
   style?: CSSProperties;
-  edgeCue?: boolean;
+  edgeCue?: boolean | "fade";
   children: ReactNode;
 }) {
   // A stop for Tab only while there is something to scroll: a table that fits is one more
@@ -1489,7 +1520,8 @@ export function ScrollRegion({
   useEffect(() => {
     const element = region.current;
     if (!element || typeof ResizeObserver === "undefined") return;
-    const measure = () => setScrolls(element.scrollWidth > element.clientWidth + 1);
+    const measure = () =>
+      setScrolls(element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(element);
@@ -1501,7 +1533,11 @@ export function ScrollRegion({
       ref={region}
       role="region"
       aria-label={label}
-      className={clsx("overflow-x-auto", edgeCue && "scroll-shadow-x", className)}
+      className={clsx(
+        "overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-strong",
+        edgeCue === "fade" ? "scroll-fade-x" : edgeCue && "scroll-shadow-x",
+        className,
+      )}
       style={style}
       // The one place a non-interactive element must take focus — see above. The lint
       // rule's default allowed-roles list knows only `tabpanel` and predates the WAI
@@ -1569,7 +1605,7 @@ export function SkipLink() {
   return (
     <a
       href={`#${MAIN_CONTENT_ID}`}
-      className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-toast focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink focus:shadow-raised"
+      className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-toast focus:rounded-md focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink focus:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong"
     >
       Skip to main content
     </a>
@@ -1725,7 +1761,7 @@ export function formatCallCap(seconds: number): string {
   if (!Number.isFinite(seconds)) return "—";
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
-  if (minutes === 0) return `${rest} seconds`;
+  if (minutes === 0) return `${rest} second${rest === 1 ? "" : "s"}`;
   if (rest === 0) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
   return `${minutes} min ${rest} s`;
 }
@@ -1855,7 +1891,7 @@ export function formatIST(value: string | null | undefined, { year = false }: { 
   if (!value) return "—";
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return "—";
-  return at.toLocaleString("en-IN", {
+  const said = at.toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
     day: "numeric",
     month: "short",
@@ -1863,6 +1899,8 @@ export function formatIST(value: string | null | undefined, { year = false }: { 
     hour: "numeric",
     minute: "2-digit",
   });
+  // The time never parts from its am or pm in a narrow cell.
+  return said.replace(/\s(?=[ap]m$)/i, "\u00a0");
 }
 
 /**

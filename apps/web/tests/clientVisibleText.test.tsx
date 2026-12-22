@@ -67,8 +67,8 @@ describe("a server key as words", () => {
 
   it("reads a captured day, time and list of choices as words", () => {
     expect(capturedValue({ type: "date", value: "2026-12-19" })).toBe("19 Dec 2026");
-    expect(capturedValue({ type: "text", value: "2026-12-19T15:30:00+05:30" })).toMatch(/^19 Dec 2026, 3:30 pm$/i);
-    expect(capturedValue({ type: "text", value: "2026-12-19T15:30" })).toMatch(/^19 Dec 2026, 3:30 pm$/i);
+    expect(capturedValue({ type: "text", value: "2026-12-19T15:30:00+05:30" })).toMatch(/^19 Dec 2026, 3:30\u00a0pm$/i);
+    expect(capturedValue({ type: "text", value: "2026-12-19T15:30" })).toMatch(/^19 Dec 2026, 3:30\u00a0pm$/i);
     expect(capturedValue({ type: "enum", value: ["site_visit", "Braces"] })).toBe("Site visit, Braces");
     expect(capturedValue({ type: "text", value: "19-12 or 20-12" })).toBe("19-12 or 20-12");
   });

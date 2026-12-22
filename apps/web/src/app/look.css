@@ -127,6 +127,14 @@
   --panel-gap: 1.25rem;
   --cell-x: 0.75rem;
   --figure-min: 8rem;
+  /* The icon set's chevron; a picture takes no token, so its grey is `--text-muted`'s. */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5b53' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+/* Words beside a 44px button are read at its size. */
+@media (pointer: coarse) {
+  :root:has([data-look="whyb"]):not(.dark) {
+    --button-sm: 0.875rem;
+  }
 }
 
 @media (min-width: 40rem) {
@@ -199,6 +207,34 @@
   padding-inline-start: 0.5rem;
 }
 
+/* A message that is all its panel says needs no rule of its own: the panel is the frame. */
+:root:has([data-look="whyb"]) [data-slot="panel"] > [data-notice]:only-child {
+  margin-inline-start: 0;
+  border: 0;
+  padding: 0;
+}
+
+/* The title of a notice is as bold in every tone. */
+:root:has([data-look="whyb"]) [data-notice-title] {
+  font-weight: 600;
+}
+
+/* The arrow says that a fold opens. */
+:root:has([data-look="whyb"]) summary > [data-fold-words="usual"] {
+  display: none;
+}
+
+/* A list to choose from draws its own arrow, and its words start where a text box's do: the browser
+   insets them by 4px more and stands its arrow against the edge. */
+:root:has([data-look="whyb"]) select.border-line.bg-surface:not([multiple]) {
+  appearance: none;
+  background-image: var(--select-arrow);
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  padding-inline-end: 2.25rem;
+}
+
 /* Why the controls are off is a plain line, and never a white panel of its own. */
 :root:has([data-look="whyb"]) [data-notice][data-restriction] {
   margin-inline-start: 0;
@@ -235,10 +271,41 @@
   border-bottom: 0;
 }
 
-/* On a phone the first cell is its card's title; Nilo has no 500, so it looked like its values. */
+/* A row's line begins and ends with its words, not with its hover ground, as the lines of every other
+   list do. It is drawn on the cells, or a pinned one would lie over it. */
+:root:has([data-look="whyb"]) [data-slot="table"] :is(thead, tbody) > tr {
+  border: 0;
+}
+:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > td, thead > tr > th) {
+  background-image: linear-gradient(var(--line), var(--line));
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 100% 1px;
+}
+:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > td, thead > tr > th):is(:first-child, :last-child) {
+  background-size: calc(100% - var(--cell-x)) 1px;
+}
+:root:has([data-look="whyb"]) [data-slot="table"] :is(tbody > tr:not(:last-child) > td, thead > tr > th):first-child:not(:last-child) {
+  background-position: right bottom;
+}
 @media (max-width: 39.9375rem) {
-  :root:has([data-look="whyb"]) [data-slot="table"] .max-sm\:font-medium {
-    font-weight: 600;
+  :root:has([data-look="whyb"]) [data-slot="table"] tbody > tr:not(:last-child) > td {
+    background-image: none;
+  }
+  :root:has([data-look="whyb"]) [data-slot="table"] tbody > tr:not(:last-child) {
+    background-image: linear-gradient(var(--line), var(--line));
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    background-size: calc(100% - 2 * var(--cell-x)) 1px;
+  }
+  /* The cards are the panel's own lines: it is as full above the first as under the last. */
+  :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="table"]:first-child {
+    margin-top: -0.75rem;
+  }
+  :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="table"]:last-child,
+  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > [data-slot="table"]:last-child,
+  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:last-child > [data-slot="table"]:last-child {
+    margin-bottom: -0.75rem;
   }
 }
 
@@ -250,6 +317,14 @@
 /* A list's own outer hairlines are the panel's job once it sits in one. */
 :root:has([data-look="whyb"]) [data-slot="panel"] .divide-y.border-y {
   border-block-width: 0;
+}
+
+/* A list of settings starts and ends on its panel's own padding. */
+:root:has([data-look="whyb"]) [data-slot="panel"] .divide-y > [data-setting-row]:first-child {
+  padding-top: 0;
+}
+:root:has([data-look="whyb"]) [data-slot="panel"] .divide-y:last-child > [data-setting-row]:last-child {
+  padding-bottom: 0;
 }
 
 /* A row of figures closes its panel; on the bare page it needs its own rule under it. */
@@ -284,7 +359,7 @@
 }
 
 /* A block's heading inside a panel stands one step under the panel's own. */
-:root:has([data-look="whyb"]) [data-slot="panel"] h3.text-heading {
+:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card-body"]) h3.text-heading {
   font-size: var(--type-body);
   line-height: 1.375rem;
 }
@@ -295,10 +370,23 @@
   line-height: var(--text-heading--line-height);
 }
 
-/* An empty state inside a panel: the panel is already the frame. */
-:root:has([data-look="whyb"]) [data-slot="panel"] [data-empty="first-use"] {
+/* An empty state inside a panel: the panel is already the frame, and its padding the room. */
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-empty] {
   border: 0;
-  padding: 0.5rem 0;
+  padding: 0;
+}
+
+/* A text action is taller than its word, for the pointer; the last line of a panel gives that room
+   back, or the panel is fuller at the top than at the foot. */
+:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > :is(a, button).button-words:not(.border):last-child,
+:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:has(> :is(a, button).button-words:not(.border):only-child):last-child {
+  margin-bottom: -0.3125rem;
+}
+@media (pointer: coarse) {
+  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > :is(a, button).button-words:not(.border):last-child,
+  :root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:has(> :is(a, button).button-words:not(.border):only-child):last-child {
+    margin-bottom: -0.6875rem;
+  }
 }
 
 /* A bar is flat and round-ended: no groove, no bevel. */
@@ -468,6 +556,17 @@
 }
 :root:has([data-look="whyb"]) .peer:checked ~ [data-switch] {
   background-color: var(--action);
+}
+
+/* One focus ring: 2px of one green, 2px off what it goes round, red where the control deletes. A row
+   that would clip it wears the same ring inside its edge, and a box being typed in a pale one. */
+:root:has([data-look="whyb"]) :is(.focus-visible\:ring-brand-strong, .focus-visible\:ring-action):focus-visible,
+:root:has([data-look="whyb"]) .has-\[\:focus-visible\]\:ring-brand-strong:has(:focus-visible) {
+  --tw-ring-color: var(--brand);
+}
+:root:has([data-look="whyb"]) .focus-visible\:ring-2:not(.focus-visible\:ring-inset, .focus-visible\:ring-brand\/25):focus-visible {
+  --tw-ring-offset-width: 2px;
+  --tw-ring-offset-shadow: 0 0 0 2px var(--tw-ring-offset-color);
 }
 
 /* The gap inside a focus ring is the colour of what the control stands on. White alone drew a band

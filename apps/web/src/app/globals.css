@@ -1078,6 +1078,27 @@
   }
 }
 
+/* Nothing scrolls on paper, so nothing is shaded there. */
+@media print {
+  [class*="scroll-shadow-x"] {
+    background-image: none !important;
+  }
+}
+
+/* The same for a row of tabs or pills: the content thins out towards the side that has more. */
+@utility scroll-fade-x {
+  @supports (animation-timeline: scroll(self inline)) {
+    mask-image: linear-gradient(
+      to right,
+      rgb(0 0 0 / calc(1 - var(--edge-start))),
+      #000 2.5rem calc(100% - 2.5rem),
+      rgb(0 0 0 / calc(1 - var(--edge-end)))
+    );
+    animation: edge-start linear both, edge-end linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
 /*
  * A POPOVER, MENU OR TOOLTIP's entry (components/arc/popover.tsx, menu.tsx, tooltip.tsx):
  * it grows from the edge of its trigger (Radix sets `--radix-popper-transform-origin` to
