@@ -6,7 +6,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Eye } from "lucide-react";
 
 import { CreditLeft } from "@/components/admin/credit";
-import { StatusPill, sentenceCase } from "@/components/admin/kit";
+import { StatusPill } from "@/components/admin/kit";
 import { Panel } from "@/components/console/panel";
 import { PageTopFrame } from "@/components/console/pageTop";
 import {
@@ -30,7 +30,7 @@ import {
   currentTenantSection,
   tenantSectionHref,
 } from "./tenantSections";
-import { TENANT_STATUS_TONE } from "./statePill";
+import { TENANT_STATUS_TONE, tenantStateLabel } from "./statePill";
 import { onboardingRemaining } from "./accountFacts";
 
 /**
@@ -57,14 +57,22 @@ export function TenantShell({ tenantId, children }: { tenantId: string; children
     if (isErasedClosureRead(tenantQuery.error, tenantId, pathname)) {
       return <ErasedClientShell tenantId={tenantId}>{children}</ErasedClientShell>;
     }
-    return framed(<ProblemNotice error={tenantQuery.error} onRetry={() => void tenantQuery.refetch()} />);
+    return framed(<ProblemNotice what="This client did not load." error={tenantQuery.error} onRetry={() => void tenantQuery.refetch()} />);
   }
   // Loading, and also a read the browser has parked while offline (the shell's offline
   // strip says why): neither is "no such client", so neither says it.
   if (!tenant) return framed(<Skeleton rows={6} />);
 
   return (
-    <div className={look ? "space-y-5" : "space-y-8 pb-12"}>
+    // A grey chip's own ground is the canvas's, so beside the client's name and beside the page's
+    // title it takes the hairline's grey.
+    <div
+      className={
+        look
+          ? "space-y-5 [&_:is([data-tenant-header],[data-slot=page-top])]:[--chip-neutral:var(--line)]"
+          : "space-y-8 pb-12"
+      }
+    >
       <TenantHeader tenant={tenant} />
       <div className="space-y-6">
         <TenantSectionNav tenantId={tenantId} />
@@ -124,15 +132,21 @@ function ErasedClientShell({ tenantId, children }: { tenantId: string; children:
     </div>
   );
 }
+/** The plan as a phrase that stands without a label: "Credits" alone read as a heading for
+ *  nothing. */
+function planInHeader(tier: string): string {
+  const label = planLabel(tier);
+  return label.startsWith("Credits") ? `On credits${label.slice("Credits".length)}` : label;
+}
+
 function TenantHeader({ tenant }: { tenant: TenantSummary }) {
   const labelOf = useBusinessTypeLabel();
   const look = useLook();
   const typeLabel = tenant.vertical_template ? labelOf(tenant.vertical_template) : "";
   return (
-    // A grey chip's own ground is the canvas's, so here it takes the hairline's grey.
     // A div, not a <header>: the console's own header is the page banner, and a second one is a duplicate landmark (axe).
-    <div data-tenant-header className={`flex flex-wrap items-start justify-between gap-x-6 gap-y-3 ${look ? "[--chip-neutral:var(--line)]" : ""}`}>
-      <div className="min-w-0 flex-1 basis-64">
+    <div data-tenant-header className="flex items-start justify-between gap-x-4 sm:gap-x-6">
+      <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h1
             className={
@@ -143,13 +157,13 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
             }
           >{tenant.name}</h1>
           <StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>
-            {sentenceCase(tenant.status)}
+            {tenantStateLabel(tenant.status)}
           </StatusPill>
           {/* Outbound is refused pre-dispatch at the ceiling (TRD §9). */}
           {tenant.capped && <StatusPill tone="stop">Capped</StatusPill>}
         </div>
         <p className="mt-1 text-meta text-ink-muted">
-          /c/{tenant.slug} · {planLabel(tenant.plan_tier)}
+          /c/{tenant.slug} · {planInHeader(tenant.plan_tier)}
           {typeLabel ? ` · ${typeLabel}` : ""}
         </p>
         {tenant.status === "onboarding" && <OnboardingNote tenantId={tenant.id} />}
@@ -170,10 +184,11 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
         href={viewAsHref(tenant.slug)}
         // Bordered, not filled: every section below owns its own one primary action, and
         // a green button in the header of every page would be a second one on each.
-        className={`${SECONDARY_BUTTON} max-sm:w-full max-sm:justify-center`}
+        // On a phone the eye alone, beside the name: a full-width button pushed the page down.
+        className={`${SECONDARY_BUTTON} shrink-0 max-sm:size-11 max-sm:justify-center max-sm:px-0`}
       >
         <Eye aria-hidden className="h-4 w-4" />
-        View as client
+        <span className="max-sm:sr-only">View as client</span>
       </Link>
     </div>
   );
@@ -201,22 +216,13 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
   const openGroup = TENANT_SECTION_GROUPS.find((group) =>
     group.items.some((item) => item === current),
   );
-  const activeRef = useRef<HTMLAnchorElement>(null);
+  const groupRef = useRef<HTMLAnchorElement>(null);
+  const pageRef = useRef<HTMLAnchorElement>(null);
 
-  // On a phone the open group can sit off the end of the row; scroll the ROW to it. Not
-  // `scrollIntoView`: with `block: "nearest"` it also scrolls the page whenever the item is
-  // below the fold. No smooth scroll: it runs on every navigation.
+  // On a phone the open group or page can sit off the end of its row.
   useEffect(() => {
-    const link = activeRef.current;
-    let row = link?.parentElement ?? null;
-    while (row && !(row.scrollWidth > row.clientWidth && /auto|scroll/.test(getComputedStyle(row).overflowX))) {
-      row = row.parentElement;
-    }
-    if (!link || !row) return;
-    const item = link.getBoundingClientRect();
-    const box = row.getBoundingClientRect();
-    if (item.left < box.left) row.scrollLeft += item.left - box.left - 8;
-    else if (item.right > box.right) row.scrollLeft += item.right - box.right + 8;
+    scrollRowTo(groupRef.current);
+    scrollRowTo(pageRef.current);
   }, [current]);
 
   return (
@@ -233,10 +239,10 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
             return (
               <li key={group.label}>
                 <Link
-                  ref={open ? activeRef : undefined}
+                  ref={open ? groupRef : undefined}
                   href={tenantSectionHref(tenantId, target)}
                   aria-current={open && single ? "true" : undefined}
-                  className={`-mb-px flex h-10 items-center whitespace-nowrap border-b-2 text-body outline-none transition-colors duration-(--duration-fast) focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand touch:h-11 ${
+                  className={`-mb-px flex h-10 items-center whitespace-nowrap border-b-2 text-body outline-none transition-colors duration-(--duration-fast) focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:h-11 ${
                     open
                       ? look
                         ? "border-brand-strong font-semibold text-brand-strong"
@@ -252,15 +258,22 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
         </ul>
       </ScrollRegion>
       {openGroup && openGroup.items.length > 1 && (
-        <ul aria-label={openGroup.label} className={`flex flex-wrap gap-1 ${look ? "-mx-3" : ""}`}>
+        // One row at every width, scrolled sideways like the groups above it, so the page under
+        // it starts at the same height whichever group is open.
+        <ScrollRegion
+          label={`${openGroup.label} pages`}
+          className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+        <ul aria-label={openGroup.label} className="flex w-max gap-1">
           {openGroup.items.map((section) => {
             const on = section === current;
             return (
               <li key={section.path}>
                 <Link
+                  ref={on ? pageRef : undefined}
                   href={tenantSectionHref(tenantId, section)}
                   aria-current={on ? "true" : undefined}
-                  className={`press flex h-8 items-center whitespace-nowrap ${look ? "rounded-md" : "rounded-full"} px-3 text-meta font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 ${
+                  className={`press flex h-8 items-center whitespace-nowrap ${look ? "rounded-md" : "rounded-full"} px-3 text-meta font-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 ${
                     on ? chosen : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
                   }`}
                 >
@@ -270,9 +283,27 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
             );
           })}
         </ul>
+        </ScrollRegion>
       )}
     </nav>
   );
+}
+
+/**
+ * Brings a link into view in the row that scrolls it. Not `scrollIntoView`: with
+ * `block: "nearest"` it also scrolls the page whenever the item is below the fold. No smooth
+ * scroll: it runs on every navigation.
+ */
+function scrollRowTo(link: HTMLAnchorElement | null) {
+  let row = link?.parentElement ?? null;
+  while (row && !(row.scrollWidth > row.clientWidth && /auto|scroll/.test(getComputedStyle(row).overflowX))) {
+    row = row.parentElement;
+  }
+  if (!link || !row) return;
+  const item = link.getBoundingClientRect();
+  const box = row.getBoundingClientRect();
+  if (item.left < box.left) row.scrollLeft += item.left - box.left - 8;
+  else if (item.right > box.right) row.scrollLeft += item.right - box.right + 8;
 }
 
 /**

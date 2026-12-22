@@ -16,10 +16,10 @@ const TIERS = [
 describe("credit left", () => {
   it("puts the minutes before the rupees", () => {
     const { container } = render(
-      <CreditLeft credit={{ plan_tier: "prepaid", credit_inr: "3400.00", minutes_left: TIERS }} />,
+      <CreditLeft compact credit={{ plan_tier: "prepaid", credit_inr: "3400.00", minutes_left: TIERS }} />,
     );
     const text = container.textContent ?? "";
-    expect(text).toContain("Clear 240 min · Studio 80 min");
+    expect(text).toContain("Clear 240 min, Studio 80 min");
     expect(text.indexOf("240 min")).toBeLessThan(text.indexOf("₹"));
   });
 
@@ -28,7 +28,7 @@ describe("credit left", () => {
       <CreditLeft compact credit={{ plan_tier: "prepaid", credit_inr: "3400.00", minutes_left: TIERS }} />,
     );
     const unbreakable = [...container.querySelectorAll(".whitespace-nowrap")].map((el) => el.textContent);
-    expect(unbreakable).toEqual(["Clear 240 min", "Studio 80 min"]);
+    expect(unbreakable).toEqual(["Clear 240 min", "Studio 80 min", "₹3,400.00"]);
   });
 
   it("says Moving to credits for an account still on the retired invoiced motion, never ₹0", () => {

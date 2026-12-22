@@ -40,14 +40,14 @@ export function CreditLeft({ credit, compact = false }: { credit: Credit; compac
   const empty = tiers !== null && tiers.every((tier) => tier.minutes <= 0);
   return (
     <span className={compact ? "inline" : "block"}>
-      <span className={`tabular-nums ${empty ? "font-medium text-warn" : "text-ink"}`}>
+      <span className={`tabular-nums ${empty ? "font-semibold text-warn" : "text-ink"}`}>
         {tiers
           ? tiers.map((tier, index) => (
-              // One quality's figure never breaks across a line: "Studio 80 / min" read as
-              // two facts in the narrow column of the roster.
+              // One quality to a line in the list, where a dot between two was left alone at the
+              // end of a line; one sentence in a client's header.
               <Fragment key={tier.voice_tier}>
-                {index > 0 ? " · " : ""}
-                <span className="whitespace-nowrap">
+                {compact && index > 0 ? ", " : ""}
+                <span className={compact ? "whitespace-nowrap" : "block whitespace-nowrap"}>
                   {tier.label} {formatCount(tier.minutes)} min
                 </span>
               </Fragment>
@@ -56,17 +56,20 @@ export function CreditLeft({ credit, compact = false }: { credit: Credit; compac
       </span>
       {rupees && (
         <span
-          className={`tabular-nums ${compact ? "ml-2" : "block"} text-meta ${overdrawn ? "font-medium text-danger" : "text-ink-muted"}`}
+          className={`tabular-nums ${compact ? "ml-2" : "block"} text-meta ${overdrawn ? "font-semibold text-danger" : "text-ink-muted"}`}
         >
           {/* Visible, not screen-reader only: red alone is not a state a sighted
               colour-blind operator can read (WCAG 1.4.1). */}
           {overdrawn && "Overdrawn: "}
-          {rupees}
+          {/* The minus never ends one line with its amount on the next: a debt would then read
+              as money left. */}
+          <span className="whitespace-nowrap">{rupees}</span>
+          {compact && !overdrawn && " balance"}
         </span>
       )}
       {/* Minutes are priced pack by pack, so rupees in no pack show no minutes. Saying so
           keeps "0 min" and a positive balance from reading as a contradiction. */}
-      {credit.credit_unpacked_inr && (
+      {credit.credit_unpacked_inr && /[1-9]/.test(credit.credit_unpacked_inr) && (
         <span className={`tabular-nums ${compact ? "ml-2" : "block"} text-meta text-ink-muted`}>
           {formatINRExact(credit.credit_unpacked_inr)} not in a pack yet
         </span>
