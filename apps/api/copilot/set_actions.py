@@ -630,6 +630,7 @@ async def _prepare_dial(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> plans.Prepared:
     from apps.api.compliance.registration import refuse_promotional_without_registration
+    from apps.api.compliance.regulated_caller import account_regulated_blocker
     from apps.api.compliance.service import account_dial_blockers
 
     change = parse_args(_DialChange, args)
@@ -648,7 +649,9 @@ async def _prepare_dial(
             "that agent only answers calls; pick one that places them",
             plain="That agent only answers calls. Pick one that makes them.",
         )
-    blockers = await account_dial_blockers(session, tenant_id=actor.tenant_id, trial_call=False)
+    regulated = await account_regulated_blocker(session, tenant_id=actor.tenant_id)
+    blockers = [regulated] if regulated is not None else []
+    blockers += await account_dial_blockers(session, tenant_id=actor.tenant_id, trial_call=False)
     if blockers:
         reasons = " ".join(reason for _, reason in blockers)
         raise WriteRefusedError(

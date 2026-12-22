@@ -4132,6 +4132,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/tenants/{tenant_id}/regulated-caller": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the client may call out only from a 1600 number */
+        get: operations["read_regulated_caller_state_v1_admin_tenants__tenant_id__regulated_caller_get"];
+        put?: never;
+        /**
+         * Record whether the client is regulated for finance or insurance
+         * @description `true` holds the client's outgoing calls to a 1600 number, `false` lets it call from an ordinary one, and null follows its business type. A reason is required with an answer. Incoming calls are never affected. Audited. Any answer but `true` can lift an outbound block, so it needs `X-Confirm-Action: lift_regulated_caller:<tenant_id>` and a fresh second factor.
+         */
+        post: operations["record_regulated_caller_v1_admin_tenants__tenant_id__regulated_caller_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/tenants/{tenant_id}/spend": {
         parameters: {
             query?: never;
@@ -35799,6 +35820,8 @@ export interface components {
             impersonating: boolean;
             /** Name */
             name?: string | null;
+            /** Needs 1600 Number */
+            needs_1600_number?: boolean | null;
             organization?: components["schemas"]["OrganizationOut"] | null;
             /** Permissions */
             permissions: string[];
@@ -41078,6 +41101,23 @@ export interface components {
             /** Dlt Ref */
             dlt_ref?: string | null;
         };
+        /** RegulatedCallerOut */
+        RegulatedCallerOut: {
+            /** By Business Type */
+            by_business_type: boolean;
+            /** Calls Blocked */
+            calls_blocked: boolean;
+            /** Covered */
+            covered: boolean;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decision */
+            decision: boolean | null;
+            /** Reason */
+            reason: string | null;
+            /** Talks About Money */
+            talks_about_money: boolean | null;
+        };
         /** RehearseIn */
         RehearseIn: {
             /** Message */
@@ -42984,6 +43024,13 @@ export interface components {
             person_clone: boolean;
             /** Voice Id */
             voice_id: string;
+        };
+        /** SetRegulatedCallerIn */
+        SetRegulatedCallerIn: {
+            /** Decision */
+            decision: boolean | null;
+            /** Reason */
+            reason?: string | null;
         };
         /** SetStatusStep */
         SetStatusStep: {
@@ -57752,6 +57799,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefundOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_regulated_caller_state_v1_admin_tenants__tenant_id__regulated_caller_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegulatedCallerOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    record_regulated_caller_v1_admin_tenants__tenant_id__regulated_caller_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetRegulatedCallerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegulatedCallerOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

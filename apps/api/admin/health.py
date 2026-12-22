@@ -176,6 +176,7 @@ from apps.api.billing.caps import read_caps, read_spend_counters
 from apps.api.campaigns.service import account_outbound_blockers
 from apps.api.compliance.a2p_filing import filing_alarm_active, filing_status
 from apps.api.compliance.autodialer import enforcement_active
+from apps.api.compliance.regulated_caller import REGULATED_NUMBER_RULE, read_regulated_caller
 from apps.api.compliance.service import account_dial_blockers, account_stopped_blocker
 from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.errors import ProblemError
@@ -261,9 +262,11 @@ CAUSE_OWNER: Final[dict[str, Owner | None]] = {
     "trial_minutes_used": "client",
     "no_credits": "client",
     "platform_fee_overdue": "client",
-    # Ours. A filed identity record waits for our review;
+    # Ours. An operator checks whether a finance regulator really licenses the client
+    # (D-1181); a filed identity record waits for our review;
     # a spend cap that has bitten is raised from the account page; a payment dispute is
     # ours to settle with the provider.
+    REGULATED_NUMBER_RULE: "whyb",
     "kyc_not_verified": "whyb",
     "spend_cap": "whyb",
     "payment_dispute": "whyb",
@@ -501,6 +504,12 @@ async def _outbound_signals(
         refusals += await account_dial_blockers(session, tenant_id=tenant_id, trial_call=True)
     else:
         refusals = await account_outbound_blockers(session, tenant_id=tenant_id)
+        # Once an operator has confirmed the client is regulated, answering only is its state
+        # and not a fault; until then somebody here owes the check (D-1181).
+        if any(rule == REGULATED_NUMBER_RULE for rule, _ in refusals):
+            checked = await read_regulated_caller(session, tenant_id=tenant_id)
+            if checked.decision is not None:
+                refusals = [r for r in refusals if r[0] != REGULATED_NUMBER_RULE]
     ours = tuple(rule for rule, _ in refusals if cause_owner(rule) == "whyb")
     theirs = tuple(rule for rule, _ in refusals if cause_owner(rule) == "client")
     signals: list[HealthSignal] = []

@@ -57,6 +57,11 @@ from apps.api.compliance.autodialer import (
     outbound_presented_numbers,
 )
 from apps.api.compliance.preference_scrub import campaigns_awaiting_scrub
+from apps.api.compliance.regulated_caller import (
+    REGULATED_NUMBER_REMEDIATION,
+    REGULATED_NUMBER_RULE,
+    account_regulated_blocker,
+)
 from apps.api.compliance.service import (
     NO_CREDITS_REASON,
     SPEND_CAP_REASON,
@@ -159,6 +164,11 @@ ROW_COPY: dict[str, _Copy] = {
             "Open Verify your business and complete DigiLocker. Outbound calls resume as "
             "soon as it is done; inbound calls are not affected."
         ),
+    ),
+    REGULATED_NUMBER_RULE: _Copy(
+        title="Outgoing calls need a 1600 number",
+        actor="whyb",
+        next_step=REGULATED_NUMBER_REMEDIATION,
     ),
     # D-941. The reason already says incoming calls still work; these say what to do.
     "a2p_declaration_missing": _Copy(
@@ -329,6 +339,10 @@ async def readiness_rows(
     stopped = await account_stopped_blocker(session, tenant_id=tenant_id)
     if stopped is not None:
         rows.append(_row(*stopped))
+
+    regulated = await account_regulated_blocker(session, tenant_id=tenant_id)
+    if regulated is not None and await outbound_in_use(session):
+        rows.append(_row(*regulated))
 
     blocked_on_kyc = await kyc_blocker(session, tenant_id=tenant_id)
     if blocked_on_kyc is not None:

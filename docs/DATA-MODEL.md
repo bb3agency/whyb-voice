@@ -96,6 +96,11 @@ organizations(id, name, slug UNIQUE CHECK (slug ~ '^[a-z0-9-]{3,40}$') IMMUTABLE
   -- acceptances before the revision were backfilled to 1, new ones record 2. NULL = never
   -- accepted. An account still on 1 is asked to accept 2 and its caller memory pauses until
   -- it does (D-900).
+  -- calls_from_1600_only BOOL NULL, calls_from_1600_reason TEXT NULL,
+  -- calls_from_1600_set_at TIMESTAMPTZ NULL (a7d3e1f94c26, D-1181): an operator's answer on
+  -- whether this business may call out only from a 1600 number, with what they checked. All
+  -- three are set or none is (CHECK). NULL follows the business type
+  -- (`compliance/regulated_caller`).
   -- erasure_sweep_attempted_at, erasure_sweep_failures INT NOT NULL DEFAULT 0
   -- (c7e4a9d2f513): each hourly attempt to file this account's erasure is stamped, so
   -- `tenancy/closure.due_erasures` tries untried accounts first; three failures in a row

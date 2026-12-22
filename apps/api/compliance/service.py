@@ -50,6 +50,9 @@ Checks, in the order that fails cheapest-first:
    the agent can present (`autodialer.a2p_dial_blocker`). Before that day nothing is
    refused. A WhatsApp message is not a call and does not ask it (`places_call=False`).
 
+7c. **The 1600 series (D-1181).** An insurance, bank or finance business may start calls only
+   from a 1600 number, so every other dial of its is refused (`compliance/regulated_caller`).
+
 Inbound calls never reach this function: the caller initiated them, which is the
 consent-clean property D-38 leads with.
 """
@@ -122,6 +125,7 @@ from apps.api.compliance.pacing import (
     person_pacing_opens_at,
 )
 from apps.api.compliance.pacing import PERSON_ON_A_CALL_RULE as _PERSON_ON_A_CALL_RULE
+from apps.api.compliance.regulated_caller import regulated_dial_blocker
 from apps.api.compliance.trial_access import (
     NOT_ON_TRIAL_REASON,
     NOT_ON_TRIAL_RULE,
@@ -1166,11 +1170,11 @@ async def check_dispatch(
     disabled — SURFACES §2b asks for blocked features to be visibly explained instead
     of silently missing.
 
-    Voice and WhatsApp callers ask the same checks but one: the calling-number declaration
-    (7b) governs calls, so a WhatsApp send passes `places_call=False`. The default is the
-    stricter one, so a caller that forgets the flag gets more checks, not fewer. The
-    messaging leg's own consent gate (`resolve_escalation_destination`'s opt-in) runs at its
-    call site, beside this one.
+    Voice and WhatsApp callers ask the same checks but two: the calling-number declaration
+    (7b) and the 1600 series (7c) govern calls, so a WhatsApp send passes
+    `places_call=False`. The default is the stricter one, so a caller that forgets the flag
+    gets more checks, not fewer. The messaging leg's own consent gate
+    (`resolve_escalation_destination`'s opt-in) runs at its call site, beside this one.
 
     `trial_call` marks a TEST CALL to the owner's phone (D-697, `agents/trial_calls.py`). A
     trial account is refused every other outbound call; a test call is placed by a trial
@@ -1355,6 +1359,34 @@ async def check_dispatch(
         rule, reason = truthful
         return DispatchDecision(allowed=False, rule=rule, reason=reason)
 
+    # A FINANCE BUSINESS CALLS OUT ONLY FROM THE 1600 SERIES (D-1181). Before the paperwork
+    # and the money, because neither clears it: a client must not be told to top up first.
+    campaign_ref = None
+    if places_call:
+        campaign_ref = (
+            None
+            if campaign_id is None or trial_call
+            else (
+                await session.execute(
+                    text("SELECT engine_agent_ref FROM campaigns WHERE id = :cid"),
+                    {"cid": campaign_id},
+                )
+            ).scalar_one_or_none()
+        )
+        regulated = await regulated_dial_blocker(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            trial_call=trial_call,
+            own_number_attested=own_number_attested,
+            number_id=number_id,
+            campaign_ref=str(campaign_ref) if campaign_ref else None,
+            line=line,
+        )
+        if regulated is not None:
+            rule, reason = regulated
+            return DispatchDecision(allowed=False, rule=rule, reason=reason)
+
     # The account's paperwork and money, in the order `account_dial_blockers` asks them.
     # After the agent checks, so a test call still meets hard rule 5.
     account_refusals = await account_dial_blockers(
@@ -1418,16 +1450,6 @@ async def check_dispatch(
     # an account-level one: a client should read "do not call this person" first, and a
     # campaign contact refused here stays pending rather than settled (it is transient).
     if places_call:
-        campaign_ref = (
-            None
-            if campaign_id is None or trial_call
-            else (
-                await session.execute(
-                    text("SELECT engine_agent_ref FROM campaigns WHERE id = :cid"),
-                    {"cid": campaign_id},
-                )
-            ).scalar_one_or_none()
-        )
         undeclared = await a2p_dial_blocker(
             session,
             tenant_id=tenant_id,

@@ -89,6 +89,10 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   renaming it; now it can.
 - **It cannot go live by accident**: the database step refuses until the server has been moved to
   the new names, and the website build refuses until the Udyam certificate shows the new name.
+- **Insurance, bank and finance businesses only answer calls for now.** TRAI lets them call out only
+  from a number starting 1600, which we cannot supply yet, so their outgoing calls are refused and the
+  campaign screens say why. Our team records on Identity & approval when a business holds no such
+  licence, and its calls open (D-1181).
 
 ## 0.12.0 — 11-Dec-2026
 

@@ -25,7 +25,7 @@ import { useCampaignLimits, useCreateCampaign } from "@/lib/api/campaigns";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
-import { TrialLockNotice } from "../TrialLockNotice";
+import { CallingOutNotice } from "../CallingOutNotice";
 import { NoAgentYet } from "./NewCampaignSteps";
 import { clampConcurrency, concurrencyCap, nameFromGoal } from "./campaignForm";
 
@@ -88,7 +88,7 @@ export function NewCampaignScreen({ slug }: { slug: string }) {
   return (
     <div className="max-w-6xl space-y-5 pb-12">
       <PageHeader back={{ href: href(`/c/${slug}/campaigns`), label: "All campaigns" }} title="New campaign" />
-      <TrialLockNotice lock="campaigns" />
+      <CallingOutNotice />
       <RestrictionNote reason={write.reason} />
       {agents.error ? (
         <ProblemNotice error={agents.error} onRetry={() => agents.refetch()} />

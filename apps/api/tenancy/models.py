@@ -177,6 +177,11 @@ class Organization(PKMixin, TimestampMixin, Base):
             name="caller_memory_attestation_version",
         ),
         CheckConstraint(
+            "(calls_from_1600_only IS NULL) = (calls_from_1600_reason IS NULL) "
+            "AND (calls_from_1600_only IS NULL) = (calls_from_1600_set_at IS NULL)",
+            name="calls_from_1600_answered",
+        ),
+        CheckConstraint(
             "low_balance_alert_inr IS NULL OR (low_balance_alert_inr >= 0 "
             f"AND low_balance_alert_inr <= {LOW_BALANCE_ALERT_MAX_INR})",
             name="low_balance_alert_range",
@@ -220,6 +225,11 @@ class Organization(PKMixin, TimestampMixin, Base):
     )
     #: Which `compliance/caller_memory.CALLER_MEMORY_ATTESTATIONS` statement was accepted.
     caller_memory_attestation_version: Mapped[int | None] = mapped_column(SmallInteger)
+    #: An operator's answer on whether this business may call out only from a 1600 number
+    #: (D-1181); NULL follows its business type (`compliance/regulated_caller.py`).
+    calls_from_1600_only: Mapped[bool | None] = mapped_column(Boolean)
+    calls_from_1600_reason: Mapped[str | None] = mapped_column(Text)
+    calls_from_1600_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Which motion this org belongs to (D-34/D-39/D-521). NOT a feature flag: it decides
     # whether credits gate dispatch and whether the self-serve screens render. The
     # server default moved `managed` -> `prepaid` with D-521 (migration `a8d3f61c04e7`);

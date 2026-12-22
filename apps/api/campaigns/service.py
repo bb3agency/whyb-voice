@@ -98,6 +98,12 @@ from apps.api.compliance.pacing import recently_called_waiting
 from apps.api.compliance.preference_scrub import national_dnd_blocker, read_current_scrub
 from apps.api.compliance.promo_checks import script_promotional_blocker
 from apps.api.compliance.registration import refuse_promotional_without_registration
+from apps.api.compliance.regulated_caller import (
+    REGULATED_NUMBER_RULE,
+    account_regulated_blocker,
+    is_covered,
+    regulated_dial_blocker,
+)
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_REASON,
     BIG_RED_SWITCH_RULE,
@@ -680,8 +686,9 @@ async def campaigns_stopped_by_their_number(
     """The running campaigns with people left to call that ring nobody because of the number
     they would ring from: their own stayed on an engine they have left and the client has no
     other (D-1097), or the one that took its place is not among the calling numbers the client
-    confirmed (D-941). The gates decide; nothing is asked for an account whose numbers are all
-    where calls are made now and confirmed."""
+    confirmed (D-941) or is outside the series a finance business must call from (D-1181). The
+    gates decide; nothing is asked for an account whose numbers are all where calls are made
+    now and confirmed."""
     if not await _a_number_may_stop_calls(session, tenant_id=tenant_id):
         return []
     rows = (
@@ -707,6 +714,8 @@ async def campaigns_stopped_by_their_number(
 
 
 async def _a_number_may_stop_calls(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    if await is_covered(session, tenant_id=tenant_id):
+        return True
     numbers = (
         await session.execute(
             text(
@@ -745,19 +754,36 @@ async def _number_stops_it(
     session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
 ) -> LaunchBlocker | None:
     """Why the number this campaign rings from stops every one of its calls, or None."""
+    regulated = await account_regulated_blocker(session, tenant_id=tenant_id)
+    if regulated is not None:
+        return LaunchBlocker(*regulated)
     facts = await _campaign_facts(session, campaign_id)
     for blocker in _channel_blockers(facts):
         if blocker.rule in NEEDS_A_NUMBER_RULES:
             return blocker
-    return await _unconfirmed_number(session, tenant_id=tenant_id, campaign_id=campaign_id)
+    return await _number_refused(session, tenant_id=tenant_id, campaign_id=campaign_id)
 
 
-async def _unconfirmed_number(
+def _no_number_would_help(blockers: list[LaunchBlocker]) -> list[LaunchBlocker]:
+    """Without "get a number" for a business no number we supply lets call out (D-1181): it
+    would pay for one and still place no call."""
+    if not any(blocker.rule == REGULATED_NUMBER_RULE for blocker in blockers):
+        return blockers
+    return [blocker for blocker in blockers if blocker.rule not in NEEDS_A_NUMBER_RULES]
+
+
+async def _number_refused(
     session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
 ) -> LaunchBlocker | None:
-    """The dial gate's question about the number itself (D-941), which `check_dispatch` asks per
-    contact and which refuses every contact alike. Asked on the engine the campaign is on."""
+    """The dial gate's questions about the number itself (D-1181, D-941), which
+    `check_dispatch` asks per contact and which refuses every contact alike. Asked on the
+    engine the campaign is on."""
     facts = await _campaign_facts(session, campaign_id)
+    regulated = await regulated_dial_blocker(
+        session, tenant_id=tenant_id, agent_id=facts.agent_id, number_id=facts.number_id
+    )
+    if regulated is not None:
+        return LaunchBlocker(*regulated)
     undeclared = await a2p_dial_blocker(
         session,
         tenant_id=tenant_id,
@@ -769,7 +795,7 @@ async def _unconfirmed_number(
     return None if undeclared is None else LaunchBlocker(*undeclared)
 
 
-_asked_where_it_calls = _where_it_calls_from(_unconfirmed_number)
+_asked_where_it_calls = _where_it_calls_from(_number_refused)
 
 
 @_where_it_calls_from
@@ -806,6 +832,9 @@ async def not_calling_reasons(
     stopped = await account_stopped_blocker(session, tenant_id=tenant_id)
     if stopped is not None:
         found.append(LaunchBlocker(*stopped))
+    regulated = await account_regulated_blocker(session, tenant_id=tenant_id)
+    if regulated is not None:
+        found.append(LaunchBlocker(*regulated))
     found.extend(
         LaunchBlocker(*b)
         for b in await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
@@ -825,7 +854,7 @@ async def not_calling_reasons(
         found.extend([stopped_there] if stopped_there is not None else [])
     # The agreements are asked by both halves; one line per rule.
     unique: dict[str, LaunchBlocker] = {}
-    for blocker in found:
+    for blocker in _no_number_would_help(found):
         unique.setdefault(blocker.rule, blocker)
     return list(unique.values())
 
@@ -1496,6 +1525,11 @@ async def account_outbound_blockers(
     on_trial = await trial_blocker(session, tenant_id=tenant_id, locked="campaigns")
     if on_trial is not None:
         found.append(on_trial)
+    # A finance business holding no 1600 number (D-1181), before anything it could spend time
+    # or money clearing.
+    regulated = await account_regulated_blocker(session, tenant_id=tenant_id)
+    if regulated is not None:
+        found.append(regulated)
     # KYC next, for the reason `check_dispatch` orders it before the money: telling an unverified
     # account to top up when topping up will not let them dial is a worse answer than
     # no answer. Not in `dispatch_blockers`: `check_dispatch` already asks it per dial,
@@ -1668,6 +1702,13 @@ async def launch_blockers(
     # With no number to call from there is none to confirm: the one fix is to get one.
     if undeclared is not None and not any(b.rule in NEEDS_A_NUMBER_RULES for b in blockers):
         blockers.append(LaunchBlocker(*undeclared))
+    # An account holding a 1600 number may still have chosen another for this campaign.
+    if not any(b.rule == REGULATED_NUMBER_RULE for b in blockers):
+        regulated = await regulated_dial_blocker(
+            session, tenant_id=tenant_id, agent_id=facts.agent_id, number_id=facts.number_id
+        )
+        if regulated is not None:
+            blockers.append(LaunchBlocker(*regulated))
 
     # SEC-COMP §3, third bullet, NATIONAL half. Refused rather than warned about,
     # because the bullet is a legal claim: a promotional campaign dialled without a
@@ -1716,7 +1757,7 @@ async def launch_blockers(
             )
         )
 
-    return blockers
+    return _no_number_would_help(blockers)
 
 
 async def _why_not_launchable(session: AsyncSession, campaign_id: UUID) -> ProblemError:

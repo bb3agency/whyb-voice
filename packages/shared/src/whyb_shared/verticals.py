@@ -96,6 +96,9 @@ class Vertical:
     hint: str
     #: Gives health or medical care: cross-call memory is refused (D-507(b)).
     health: bool
+    #: Usually licensed by a finance or insurance regulator: outgoing calls ring only from a
+    #: 1600 number unless an operator recorded otherwise (`compliance/regulated_caller`).
+    regulated_finance: bool
     #: The lead details its agents start with, as `ExtractionField` dicts, notes removed.
     fields: tuple[Mapping[str, Any], ...]
     starter: Mapping[str, str]
@@ -156,6 +159,9 @@ def _vertical(raw: Mapping[str, Any]) -> Vertical:
     health = raw.get("health")
     if not isinstance(health, bool):
         raise ValueError(f"verticals.json: {key}.health must be true or false")
+    regulated_finance = raw.get("regulated_finance")
+    if not isinstance(regulated_finance, bool):
+        raise ValueError(f"verticals.json: {key}.regulated_finance must be true or false")
     fields = tuple(
         MappingProxyType({k: v for k, v in f.items() if k != "note"}) for f in raw["fields"]
     )
@@ -174,6 +180,7 @@ def _vertical(raw: Mapping[str, Any]) -> Vertical:
         label=label,
         hint=hint,
         health=health,
+        regulated_finance=regulated_finance,
         fields=fields,
         starter=MappingProxyType({k: str(starter[k]) for k in STARTER_KEYS}),
         examples=MappingProxyType({k: str(v) for k, v in examples.items()}),

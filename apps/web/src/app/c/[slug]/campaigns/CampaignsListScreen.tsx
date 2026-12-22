@@ -39,7 +39,7 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { usePhoneServiceDown } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
 
-import { TrialLockNotice } from "../TrialLockNotice";
+import { CallingOutNotice } from "../CallingOutNotice";
 import { listBlockerNote } from "./blockerCopy";
 import { CampaignStatusPill } from "./campaignStatus";
 import { FROM_LIST } from "./jobBack";
@@ -187,7 +187,7 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
         description="Your agent calls a list of people for you."
         actions={firstRun ? undefined : newButton}
       />
-      <TrialLockNotice lock="campaigns" />
+      <CallingOutNotice />
       <RestrictionNote reason={write.reason} />
 
       {/* A failed first read leaves nothing to filter; a filter in use stays, so it can be let go. */}

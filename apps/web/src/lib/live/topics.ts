@@ -482,6 +482,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "admin/kyc",
     "admin/kyc-reviews",
     "admin/tenant-kyc",
+    // An operator's answer on the 1600 rule is on `organizations` (D-1181).
+    "admin/regulated-caller",
     "admin/holds",
     "admin/business-profile",
     "admin/business-type",

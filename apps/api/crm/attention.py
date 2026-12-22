@@ -46,6 +46,7 @@ from apps.api.campaigns.cut_short import WAITING_CALLS_SQL
 from apps.api.campaigns.service import campaigns_stopped_by_their_number
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL
 from apps.api.compliance.models import RIGHTS_REMINDER_DAYS
+from apps.api.compliance.regulated_caller import REGULATED_NUMBER_REASON, REGULATED_NUMBER_RULE
 from apps.api.core.logging import get_logger
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
 from apps.api.crm.schemas import AttentionKind
@@ -141,6 +142,7 @@ BLOCK_REMEDIES: dict[str, str] = {
         "This enquiry reached us more than seven days after it was made, which is too late "
         "to call about it."
     ),
+    REGULATED_NUMBER_RULE: f"{REGULATED_NUMBER_REASON} Ring this person yourself.",
     "big_red_switch": "Outgoing calls are paused platform-wide. We are on it.",
     "disclosure_missing": "The agent has no AI disclosure line, so it may not dial.",
 }
@@ -588,13 +590,21 @@ async def stalled_campaigns(
             id=str(campaign.id),
             title=f"Campaign “{campaign.name}” is not making calls",
             detail=(
-                "It has no number that can make calls. It goes on by itself once you have one."
+                REGULATED_NUMBER_REASON
+                if campaign.rule == REGULATED_NUMBER_RULE
+                else "It has no number that can make calls. It goes on by itself once you have one."
                 if campaign.rule in NEEDS_A_NUMBER_RULES
                 else "Confirm the number it calls from, and it goes on by itself."
             ),
             rule=campaign.rule,
             occurred_at=campaign.since,
-            href=("/phone-number" if campaign.rule in NEEDS_A_NUMBER_RULES else "/verify-business"),
+            href=(
+                f"/campaigns/{campaign.id}"
+                if campaign.rule == REGULATED_NUMBER_RULE
+                else "/phone-number"
+                if campaign.rule in NEEDS_A_NUMBER_RULES
+                else "/verify-business"
+            ),
         )
         for campaign in stopped
     ]

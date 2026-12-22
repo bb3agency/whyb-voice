@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.regulated_caller import account_regulated_blocker
 from apps.api.core.auth import (
     PermissionDependency,
     assert_view_as_may,
@@ -84,6 +85,9 @@ class MeOut(BaseModel):
     #: that reads like a restriction on them.
     withheld_acts: list[str] = []
     organization: OrganizationOut | None = None
+    #: A finance business with no 1600 number (D-1181): it answers calls and places none, so
+    #: the screens say so before anybody builds a campaign. None when no account is named.
+    needs_1600_number: bool | None = None
     #: The signed-in person's own address and name, for the account page's "signed in as".
     #:
     #: Here rather than on `SessionOut`: the session read is a bootstrap poll that declares
@@ -194,6 +198,9 @@ async def me(session: Session, principal: Principal = Depends(requires("org:read
         impersonating=principal.impersonating,
         withheld_acts=withheld_acts,
         organization=org,
+        needs_1600_number=None
+        if org is None
+        else await account_regulated_blocker(session, tenant_id=org.id) is not None,
         email=email,
         name=name,
         phone=phone,
