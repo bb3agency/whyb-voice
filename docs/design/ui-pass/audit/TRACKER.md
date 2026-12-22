@@ -3,12 +3,13 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**90 faults: 4 A (broken or unreadable), 29 B (clearly wrong), 57 C (polish).** 2 of 21 areas are in.
+**190 faults: 6 A (broken or unreadable), 52 B (clearly wrong), 132 C (polish).** 3 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
 | [02-kit](02-kit.md) | The shared kit (key 02-kit) | 1 | 11 | 22 |
 | [03-dashboard-results](03-dashboard-results.md) | Dashboard and results: /c/sri-clinic, /attention, /improve, /performance, /quality; components/improve, compon | 3 | 18 | 35 |
+| [16-admin-client-a](16-admin-client-a.md) | 16 Admin, one client (A): shared header and menu, overview, agents, agent script, numbers, KYC, before-first-c | 2 | 23 | 75 |
 
 | # | Severity | Where | What is wrong | Status |
 |---|---|---|---|---|
@@ -16,6 +17,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-1 | A | /c, staff, all widths | "Add credit" in Credit and spend is offered to staff, and leads to a page that only says "Only the account owner can see spending." The page head hide | open |
 | 03-2 | A | /performance, phone | Three tables lose a fact on a phone with nothing in its place: | open |
 | 03-5 | A | /c, pinned card, renaming | On a phone the name field is left 73px wide (28 high): | open |
+| 16-1 | A | prompt `?section=test`, 375 | The results table breaks: | open |
+| 16-2 | A | every page here, failed read, all widths | When a read fails with an ordinary server error there is no "Try again" button, and the notice does not say what failed: | open |
 | 02-1 | B | Every button, chip, pill and field, all widths | Words sit 1.5 to 2.3 px above the middle. | open |
 | 02-2 | B | Any row with two kinds of control, desktop | Heights never match: | open |
 | 02-3 | B | Every confirm dialog and every ActionButton, desktop | A short label floats in a wide button: | open |
@@ -45,6 +48,29 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-19 | B | /improve and campaign / line Improve, phone and side column | When a card's small line wraps, its i jumps to the far right edge and hangs between the two lines, away from the words (4 of 9 cards at 375, two at 14 | open |
 | 03-20 | B | Fields in a row: What it knows chat, performance filters, answer forms | A field meant to have no top margin keeps 4px: | open |
 | 03-53 | B | What it knows and /knowledge, answering a question | One row of three buttons at three heights and two word sizes: | open |
+| 16-3 | B | prompt, every part except Live and Script | The line under the agent's name says "Each save waits for Apply to live calls." on Voice, Call handling and Reply length, where a save works at once ( | open |
+| 16-4 | B | prompt `?section=test`, running test | "Promote A", "Promote B" and "Stop, keep the control" change what callers hear on one press, though "Roll back to this", which does the same thing, as | open |
+| 16-5 | B | KYC, submitted | Approve and Reject act on one press. | open |
+| 16-6 | B | KYC, document review | Approve is grey until the PAN box is ticked and nothing says why. | open |
+| 16-7 | B | KYC | Two checks on one page seem to disagree: | open |
+| 16-8 | B | every page here, 375 | Too much before the page: | open |
+| 16-9 | B | prompt, 375, opened on Model, Call handling or A/B test | The open part's pill is off the right edge, so the strip shows no chosen part (Model is cut in half). | open |
+| 16-10 | B | prompt, state read failed | A card "Voice platform" with a title and nothing under it. | open |
+| 16-11 | B | call handling, prompt limits, numbers side card, all widths | Setting rows add their own 14px above the first and below the last row, so these cards have about 32px above and 32-36px below the words; every other  | open |
+| 16-12 | B | numbers, 1440, "Account ceiling" | In the narrow side card the label gets about 75px: | open |
+| 16-13 | B | all pages with a warning | Warning titles show in the same regular weight as the text under them ("Business type not confirmed", "This account is suspended.", "Callers still hea | open |
+| 16-14 | B | prompt, call handling, all widths | Our own name in small letters: | open |
+| 16-15 | B | header and overview, overdrawn, 375 and 1440 | The minus sign stays at the end of one line and the amount starts the next ("Overdrawn: | open |
+| 16-16 | B | numbers, add-a-number, all widths | Rent has no Indian grouping: | open |
+| 16-17 | B | numbers (Existing number), call handling | Staff read the client's voice: | open |
+| 16-18 | B | lead details, all widths | The page draws the campaign's own editor: | open |
+| 16-19 | B | business details, 1440/375 | Hints of 22 to 45 words with NOT and NEW in capitals. | open |
+| 16-20 | B | overview, business type warning | At 1440 the select and button take about 355px, so the text wraps into 270px. | open |
+| 16-21 | B | prompt, call handling | Two filled buttons on one screen, in two sizes: | open |
+| 16-22 | B | KYC, Record a verification, 1440 | The chosen Status is cut: | open |
+| 16-23 | B | language model, per-account choice (patched) | A model that cannot be chosen fades its own reason to 60%, so the one sentence that explains it is the hardest to read. | open |
+| 16-45 | B | KYC and language model, record read failed | The warning says "Retry the read above; the form comes back with it", but no retry is drawn above (see 2), so the form cannot be brought back without  | open |
+| 16-46 | B | KYC, Require DigiLocker on | "Stop requiring DigiLocker" acts on one press and asks no reason, though turning it on needs one and it is what holds outgoing calls. | open |
 | 02-8 | C | Switch, all widths | An off switch is a white track with a 1 px pale line on a white panel, so only the grey knob shows; when it cannot be used it is half see-through and  | open |
 | 02-14 | C | Menus with one icon | Words do not line up: | open |
 | 02-15 | C | NumberField with a unit | "600" sits left of the middle and "seconds" hangs by the + sign, while a plain number is centred | open |
@@ -102,3 +128,78 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-54 | C | /c, trial, test call | Half a number (98765) is answered with "Tick that this number is your own.", not "Finish the number". | open |
 | 03-55 | C | /improve, Past weeks | "Past weeks" is offered with none to show; pressed, it says "No earlier weeks yet." 4px under the button. | open |
 | 03-56 | C | An Inbound line's Improve fold, 1440 | Cards side by side end at different heights: | open |
+| 16-24 | C | numbers rows | "Answered by" is said three ways in a row (sentence, label, select). | open |
+| 16-25 | C | numbers, 1440 | The side column runs about 580px past the list, leaving the left empty; more so with no numbers. | open |
+| 16-26 | C | numbers, limited permission | "Answered by" selects look exactly like live ones though they are off. | open |
+| 16-27 | C | add a number | The first switch has no visible name ("Our own call loop / Bolna"), nor does "One we have / Buy a new one". | open |
+| 16-28 | C | setting rows, 375 | When a name wraps, ⓘ floats at the far right between the lines and "Change" sits 11px below the first line. | open |
+| 16-29 | C | section menu | The chosen link's tint hangs 12px outside the page edge; on a phone it starts 4px from the screen edge. | open |
+| 16-30 | C | KYC, language model, numbers, script | Six hand-made fact lists: | open |
+| 16-31 | C | before their first call | The browser's own "Details" triangle, 57x20px on a phone. | open |
+| 16-32 | C | overview, What is wrong now | Each reason is 20 to 30 words, four lines at 1440. | open |
+| 16-33 | C | overview | "Record a payment" twice and "View as client" twice; Quick actions only repeats links. | open |
+| 16-34 | C | overview, knowledge | Three looks for three actions in one row (green words, red words, 30px bordered button). | open |
+| 16-35 | C | overview, business examples, 375 | Each question takes about 123px with "No Why?" on its own line; 45px under the last row against 18. | open |
+| 16-36 | C | script, history | The version callers hear now also offers "Roll back to this" while a change waits; Undo is the right action there. | open |
+| 16-37 | C | script | Save sits in the middle right with its sentence after it; every other form here has Save at the left. | open |
+| 16-38 | C | prompt, wording | Menu "A/B test", card "Script test"; "Arm", "the control", "tokens", "The voice platform holds this", "What the voice platform was confirmed to be run | open |
+| 16-39 | C | prompt, limited permission | The same refusal is printed in each card of the page (twice on Live). | open |
+| 16-40 | C | lead details | "Replace on 0" as a button name before anything is ticked. | open |
+| 16-41 | C | business details | "Nothing has changed yet." always shows in warning colour on an untouched form. | open |
+| 16-42 | C | buttons and fields side by side | Main button 37px beside a bordered 35px ("Save names / Cancel", "Replace / Close") or a small 30px ("Apply to live calls / Undo"). | open |
+| 16-43 | C | agents, none yet | The empty page has no next step and still offers "Check what would move" with nothing to move. | open |
+| 16-44 | C | KYC, Require DigiLocker | A reason typed with a full stop shows two: | open |
+| 16-47 | C | overview, KnowledgeQueue | Approve acts on one press while Reject asks for a reason. | open |
+| 16-48 | C | language model, set elsewhere | "Clear it" acts on one press; in the code this view has no success line of its own (the per-account view has one), so the row simply disappears. | open |
+| 16-49 | C | language model, set elsewhere | About 30px empty under the last button against 18 at the top; the page line promises "what it costs" but the page shows no cost; two bordered buttons  | open |
+| 16-50 | C | language model, per account | Before anything is chosen the page already shows the billing warning, "This will record" with "the same per-minute price as now", an open confirmation | open |
+| 16-51 | C | language model, per account | "This will record" is a list of half sentences: | open |
+| 16-52 | C | language model, per account | The chosen row's tint hangs 8px outside the words' edge on both sides. | open |
+| 16-53 | C | section menu, keyboard focus, all widths | The green focus frame around a first-row tab is cut: | open |
+| 16-54 | C | Account pages, 1024 (Business details, Call handling) | The seven Account links do not fit: | open |
+| 16-55 | C | prompt, below 1024 | The third menu uses fully round pills while the row above it uses 6px corners, so two menus of the same kind look different one under the other. | open |
+| 16-56 | C | prompt, all parts | The part's name is said three times: | open |
+| 16-57 | C | prompt, Live | Button heights 37 and 30 side by side (Apply to live calls, Undo); the third, "Check the voice platform now", is 30 on its own. | open |
+| 16-58 | C | prompt, Live | With no change waiting the card still shows an amber "Callers still hear the previous version" when the server sends a reason, and "No changes waiting | open |
+| 16-59 | C | prompt, call handling | Raw seconds: | open |
+| 16-60 | C | prompt, call handling | "Give callers time" uses a bordered "Turn on" button in a list where every other row has a "Change" link. | open |
+| 16-61 | C | prompt, call handling | "Your agent speaks as soon as the call connects." (client's voice again, see 17); the same setting's source is named two ways, "WHYB Voice default" an | open |
+| 16-62 | C | prompt, Voice, 1440 | Voice cards are one narrow column of 420px in an 848px card, with half the card empty; "2 of 2 voices can be chosen today." says nothing when all can. | open |
+| 16-63 | C | prompt, Voice | When the voice callers hear is not on the shelf (or is no longer offered), no card is marked and nothing says why. | open |
+| 16-64 | C | prompt, Voice | Current voice said three times in one block: | open |
+| 16-65 | C | prompt, What it is told | The folds are in two lists with an unexplained larger gap between "Truthful answers" and "First words". | open |
+| 16-66 | C | prompt, What it is told | Times end in "IST" here ("25 Oct, 09:30 am IST") and nowhere else on these pages. | open |
+| 16-67 | C | prompt, A/B test | Column names "Arm", "Dialled (outbound)", "Rate (95% range)" and the line "Gap between the arms: | open |
+| 16-68 | C | numbers, Calls at once, Change | The editor for "Limit" opens under "Account ceiling", the next row, not under the row whose Change was pressed. | open |
+| 16-69 | C | numbers, Calls at once | "11 at once; other clients hold up to 28" is hard to follow: | open |
+| 16-70 | C | numbers, Buy confirm | The dialog names the number but not the client it is bought for; "If it fails, check this client's numbers before you try again" is shown before anyth | open |
+| 16-71 | C | numbers, Existing number | "Forwarding: | open |
+| 16-72 | C | numbers, 375 | Number rows are 165 to 210px high for one number, so three numbers fill the screen. | open |
+| 16-73 | C | agents, 375 | In "Move agents onto their lines and campaigns" the ⓘ stands alone at the far right, centred between two title lines. | open |
+| 16-74 | C | agents, before first call, lead details | Section titles name our tidy-up in our words: | open |
+| 16-75 | C | overview, holds card, 375 | The ⓘ after "Identity (KYC) Not verified" drops alone onto a second line. | open |
+| 16-76 | C | overview, reject a document | The whole explanation is a red paragraph of 26 words, and "Write the reason in your own words first" is already red before anything was typed. | open |
+| 16-77 | C | overview, reject a document | Reject… becomes "Cancel reject" (longer), so the three controls move sideways and no longer line up with the rows below. | open |
+| 16-78 | C | overview, preview of a document | "#1 … (39 chars)" is storage talk. | open |
+| 16-79 | C | overview, Cost and margin | Pip's ₹1,273.17 and the month's ₹4,775.68 are each shown twice in one card. | open |
+| 16-80 | C | overview, Cost and margin | "Cost by overage rung" and "the AI we absorb" are our words. | open |
+| 16-81 | C | overview, business examples | "No Why?" reads as one phrase; the closed answer, the link and the select say the same thing three ways in one row, for six rows. | open |
+| 16-82 | C | overview, credit figures | Four figures in a row with two sizes (26px and 17px for the date) and a link under only one of them, so the bottoms do not line up. | open |
+| 16-83 | C | overview, last calls | An unfinished call shows "incoming · —"; direction words start small. | open |
+| 16-84 | C | overview, business type, 375 | Suggest again, the select and Confirm are three different widths, one under another. | open |
+| 16-85 | C | overview, closed account (patched) | A closed client still shows "Pause the account", a filled "Record a payment", and "Business type not confirmed" to answer. | open |
+| 16-86 | C | KYC, after a refused decision | The pressed button changes its name from Reject to "Try again" with a red edge, so beside Approve it no longer says what it will do. | open |
+| 16-87 | C | KYC, our identity check | The ⓘ text is one 27-word sentence in our words ("re-recording is what happens on every re-verification, and moving off verified clears the verificati | open |
+| 16-88 | C | KYC | Page title "Identity verification (KYC)" but the menu says "Identity & approval". | open |
+| 16-89 | C | KYC, no-permission and document review | The PAN tick box is the browser's own small box, 13px at 1440. | open |
+| 16-90 | C | before their first call | Next step links are plain text of the same weight as the reason above them when no screen is known; three chips in three colours all read "1 of 3". | open |
+| 16-91 | C | before their first call and call handling | Page name and menu name differ in the assistant's own title: | open |
+| 16-92 | C | call handling, 1440 | Seven rows repeat "WHYB Voice default" as the hint; one of them runs it into a sentence ("How long before your agent fills a slow answer. | open |
+| 16-93 | C | lead details | The page line is 29 words in five sentences ("Every call becomes a lead. | open |
+| 16-94 | C | lead details, Always captured | Each detail shows its name twice, one under the other, when it was never renamed. | open |
+| 16-95 | C | lead details, 375 | "Why?" is a 32x16px touch target; "Collapse all / Expand all" shows above a single line. | open |
+| 16-96 | C | call handling, saving two rows quickly | "Waiting for your other change to save." and the client words of 17 come from a piece shared with the client console. | open |
+| 16-97 | C | business details, business profile | "0 (0 of 0 asked for its type)", "8 of 8 steps answered or skipped", "1 of 7 days answered" are counts with no meaning for the reader. | open |
+| 16-98 | C | business details, address changed, 375 | The confirm box comes after Business type, two fields below the address it confirms, and the example text inside is the exact phrase, so the empty box | open |
+| 16-99 | C | header, all pages | Meta lines at 13px run together: | open |
+| 16-100 | C | all pages, 375 | The dark Pip button sits on the last card's lower right edge or just under it, over the page's last line on long pages. | open |
