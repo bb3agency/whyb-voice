@@ -3,10 +3,11 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**321 faults: 6 A (broken or unreadable), 76 B (clearly wrong), 239 C (polish).** 4 of 21 areas are in.
+**410 faults: 9 A (broken or unreadable), 98 B (clearly wrong), 303 C (polish).** 5 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
+| [01-client-shell](01-client-shell.md) | Client shell | 3 | 22 | 64 |
 | [02-kit](02-kit.md) | The shared kit (key 02-kit) | 1 | 11 | 22 |
 | [03-dashboard-results](03-dashboard-results.md) | Dashboard and results: /c/sri-clinic, /attention, /improve, /performance, /quality; components/improve, compon | 3 | 18 | 35 |
 | [06-script-knowledge](06-script-knowledge.md) | Script, test and knowledge (06-script-knowledge) | 0 | 24 | 107 |
@@ -14,12 +15,37 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 
 | # | Severity | Where | What is wrong | Status |
 |---|---|---|---|---|
+| 01-1 | A | /assistant (375, 1440) and /agents/first | The phone bar's Pip tab, Help > Ask Pip, and Find > 'Ask Pip: | open |
+| 01-2 | A | /assistant, Conversation (1440x900, 375x812) | The ask box is below the fold. | open |
+| 01-3 | A | Top bar at 1024 with a live call and low or stopped credit | The Find magnifier and the green live dot are drawn on top of each other: | open |
 | 02-4 | A | A drawer with a form: 1440 and 375 | Typing is thrown away without a word when the person presses Escape, taps beside the drawer, or drags the sheet down. | open |
 | 03-1 | A | /c, staff, all widths | "Add credit" in Credit and spend is offered to staff, and leads to a page that only says "Only the account owner can see spending." The page head hide | open |
 | 03-2 | A | /performance, phone | Three tables lose a fact on a phone with nothing in its place: | open |
 | 03-5 | A | /c, pinned card, renaming | On a phone the name field is left 73px wide (28 high): | open |
 | 16-1 | A | prompt `?section=test`, 375 | The results table breaks: | open |
 | 16-2 | A | every page here, failed read, all widths | When a read fails with an ordinary server error there is no "Try again" button, and the notice does not say what failed: | open |
+| 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open |
+| 01-5 | B | Pip panel open, any screen, 1440 and 1024 | The 416px panel lies over the page and nothing moves aside: | open |
+| 01-6 | B | Pip panel header, 375 (and /assistant) | The title is not level with its buttons: | open |
+| 01-7 | B | /assistant, a task running, all widths | The running task is a floating card inside the panel: | open |
+| 01-8 | B | /assistant, --as broken, all widths | The three figures stay grey loading bars for ever when their reads fail. | open |
+| 01-9 | B | /assistant and Pip side panel, no messages yet, 1440 and 375 | Grey-green bands are painted at both ends of the row of suggested questions, on white, even when nothing scrolls (about 40px wide on the right at 1440 | open |
+| 01-10 | B | /account and every settings list, 375 | The action is 11px lower than its own label ('Password' y=513, 'Change' y=524; 'This browser' 647, 'Sign out' 658), and leaves 20px of empty space und | open |
+| 01-11 | B | Update bar (new version), all widths | A pale blue bar fixed at the bottom. | open |
+| 01-12 | B | Unknown address under /c/<business>/..., all widths | The whole shell disappears: | open |
+| 01-13 | B | Mobile preview (bar > Mobile), 1440x900 | The phone (864px plus its label) does not fit a 900px window: | open |
+| 01-14 | B | 'Start again' in Pip, all widths | One press forgets a conversation that is otherwise kept across devices. | open |
+| 01-15 | B | Several strips at once (offline, maintenance, phone service, announcem | They stack with no limit: | open |
+| 01-16 | B | Announcement that has a link, 375 | The link takes up to 40% of the row, so the message is squeezed to about 130px and cut ('is doing planned...'), and the link is cut too ('means for yo | open |
+| 01-17 | B | /assistant tabs, 375 | The open tab is not brought into view: | open |
+| 01-18 | B | /assistant Tasks and Approvals; Pip's plan and suggestion cards, all w | Amber-outlined cards sit inside a white panel (box in a box), each with its own filled Approve, so one screen has several main buttons; the Tasks page | open |
+| 01-19 | B | /assistant Approvals, a plan opened, all widths | Approve is inside the amber card and Decline is outside it, under it and 12px further left, in another size. | open |
+| 01-20 | B | Pip, an answer that holds a table, 1440 and 375 | The table is printed as raw signs: | open |
+| 01-21 | B | Pip, an answer that only started a background task, all widths | It says 'Done.' directly above a card that says 'Working on it'. | open |
+| 01-22 | B | Pip's running task card, all widths | 'Working on it' is written three times plus 'In progress', over an empty grey bar. | open |
+| 01-23 | B | Client console closed for maintenance, all widths | The notice stands on the bare page, not in a panel, and is centred in a 672px column: | open |
+| 01-24 | B | AI help > See what more AI help costs, dialog, all widths | The month is printed as a machine code: | open |
+| 01-25 | B | New routine, Next with no name, all widths | 'Give the routine a name.' appears at the foot, about 230px below the Name field at 375; the field is not marked and gets no focus. | open |
 | 02-1 | B | Every button, chip, pill and field, all widths | Words sit 1.5 to 2.3 px above the middle. | open |
 | 02-2 | B | Any row with two kinds of control, desktop | Heights never match: | open |
 | 02-3 | B | Every confirm dialog and every ActionButton, desktop | A short label floats in a wide button: | open |
@@ -96,6 +122,70 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 16-23 | B | language model, per-account choice (patched) | A model that cannot be chosen fades its own reason to 60%, so the one sentence that explains it is the hardest to read. | open |
 | 16-45 | B | KYC and language model, record read failed | The warning says "Retry the read above; the form comes back with it", but no retry is drawn above (see 2), so the form cannot be brought back without  | open |
 | 16-46 | B | KYC, Require DigiLocker on | "Stop requiring DigiLocker" acts on one press and asks no reason, though turning it on needs one and it is what holds outgoing calls. | open |
+| 01-26 | C | Sidebar, bell, dashboard, 1440 | One idea, three numbers: | open |
+| 01-27 | C | Sidebar collapsed, 1440 and 1024 | The same badge is red when open and a brown dot when collapsed. | open |
+| 01-28 | C | Sidebar, collapsed most of all | Inbound, Make a call, Phone numbers, Call logs and Call-backs are five nearly identical phone outlines; Agents and Call notices share one robot. | open |
+| 01-29 | C | Sidebar and phone drawer footer, all widths | The build stamp 'v0.13.0 . | open |
+| 01-30 | C | Phone, every client screen | Two buttons open the same drawer: | open |
+| 01-31 | C | Phone bar, every screen | The Pip tab is always green, so it looks chosen beside the real tab, and it is not marked on /assistant. | open |
+| 01-32 | C | Top bar on a phone | Bell and Ask Pip stand 2px apart (others 12px). | open |
+| 01-33 | C | Wide / Mobile switch, 1440 and 1024 | Its options are 28px tall at 1440 and 22px at 1024, beside 36px buttons; round pill, not the kit's switch. | open |
+| 01-34 | C | /assistant figures, 375 | 'Waiting for you' wraps to two lines, so its figure stands about 10px lower than the other two. | open |
+| 01-35 | C | Shell and floating kit, all widths | Sizes off the scale (body 15, meta 13.5): | open |
+| 01-36 | C | Any screen | font-medium (500) does not exist in Nilo, so announcement leads, 'Ask Pip', setting labels, toast titles, tile labels and proposal titles draw as plai | open |
+| 01-37 | C | Find (Ctrl K), all widths | Hand-made dialog: | open |
+| 01-38 | C | Strips over the bar, 1440 | The announcement's dot starts at x=32 and its words at 52, over a sidebar whose logo starts at 18 and words at 66. | open |
+| 01-39 | C | Error toast, 375 | It lies over the whole top bar and announcement and, for an error, stays until closed, so menu, search and bell cannot be reached. | open |
+| 01-40 | C | Loading frame, 375 and 1440 | The frame drawn while the account loads is not the real one: | open |
+| 01-41 | C | Page with buttons in the head, 1440 | Filled buttons are 37px tall and outlined ones 35px in the same row ('See calls' beside 'Add credit'; 'Open your console' beside 'Go to the homepage') | open |
+| 01-42 | C | /assistant, 375 and 1440 | The name is written three times (page title, panel heading, tab bar) and the page summary is 14 words. | open |
+| 01-43 | C | Bell, nothing new | 'Nothing new. | open |
+| 01-44 | C | Trial popover | '14 of 20 left' stands over a bar filled 30% (what is used), so words and bar say opposite things. | open |
+| 01-45 | C | Small text buttons in strips, 375 | 'Details' on the phone-service strip and the buttons in the offline and maintenance strips have no 44px target; the view-as band is 12px. | open |
+| 01-46 | C | Phone-service strip against the announcement, 1440 and 375 | 'Details' is 48x21. | open |
+| 01-47 | C | /assistant, every tab, 375 and 1440 | The figures and task card stand above every tab, so each tab's content starts at y of about 460 on a phone. | open |
+| 01-48 | C | /assistant, no task running | About 48px of empty space stays under the three figures. | open |
+| 01-49 | C | /assistant Approvals rows, all widths | The words start 4px inside the panel's edge line. | open |
+| 01-50 | C | Pip's plans, suggestions and fallback words, all widths | Dashes join words: | open |
+| 01-51 | C | Pip's plan card, 375 | Approve and Cancel stack at different widths (about 141 and 136px) and neither fills the card. | open |
+| 01-52 | C | Pip's suggestion card, all widths | The button says only 'Confirm' in red; the name of the action is far above it. | open |
+| 01-53 | C | Pip, a run waiting for the owner | 'Waiting for you 2s' counts seconds at a person. | open |
+| 01-54 | C | Pip conversation, 375 | The thumbs, 'Checked 1 thing' and '1 of 2 other checks passed' each take a 44px row, so 40-50px gaps open between lines that belong together. | open |
+| 01-55 | C | Pip conversation | Up and down thumbs stand under every answer, also under 'Done.'; a chosen thumb is filled green and is the strongest thing in the panel. | open |
+| 01-56 | C | Pip, no messages yet, 375 | Suggested questions run off the right edge and are cut mid-word ('Summarise today'); about 420px of empty white follows. | open |
+| 01-57 | C | Pip off, seen by staff | 'The account owner needs to turn Pip on first. | open |
+| 01-58 | C | Pip consent for the owner, all widths | 'Turn on Pip' is followed by 'Tick the box above first.' 12-15px lower; heading, sub-heading and body are all 15px, so nothing leads. | open |
+| 01-59 | C | /assistant Settings | Three sentences of explanation stand in view under the switch. | open |
+| 01-60 | C | /assistant Activity | The first row has about 12px extra space above it; 'Undo' is small text; 'Waiting for you' and 'Not allowed' share one amber. | open |
+| 01-61 | C | /assistant Routines list, 375 | The switch and the row menu drop to a line of their own at the left, 45px apart; the menu then opens over the routine's own words, 8px outside the pan | open |
+| 01-62 | C | /assistant Routines list, all widths | The instruction is cut at two lines ('not been calle...') and can only be read by editing it. | open |
+| 01-63 | C | /assistant Routines, none yet | No picture, while Approvals, Tasks and Activity have one. | open |
+| 01-64 | C | Routine history drawer | 'Outcome' is repeated on every row for one word at the far right; the drawer is 704px wide for two short facts. | open |
+| 01-65 | C | Every kit drawer (seen: New, Edit and History of a routine) | The title is 5px (1440) or 11px (375) higher than its close cross, with about 24px empty under it at 375; the title is 16px, off the scale. | open |
+| 01-66 | C | New / Edit routine drawer, all widths | The title is written twice ('Edit routine' in the drawer and above 'Step 2 of 3'). | open |
+| 01-67 | C | New routine, step 1 | Two example pills, 12px, have no visible heading; 'Start from an example' is only spoken by a screen reader. | open |
+| 01-68 | C | Edit routine, days, 375 | Seven day buttons wrap 5 + 2, and widths differ (44 to 50px). | open |
+| 01-69 | C | Edit routine, last step | The drawer footer is not at the foot: | open |
+| 01-70 | C | View-as (admin looking at a client), Pip panel | Title 'Pip is unavailable in view-as' and 'off in a view-as session' are jargon; text is 12px; the cross is not level with the title. | open |
+| 01-71 | C | View-as, /assistant | The summary says 'What Pip did for this client.' and the page then says 'Pip is not available while you view this account.' | open |
+| 01-72 | C | View-as band, 375 | 76px tall, three lines at 12px. | open |
+| 01-73 | C | Low or stopped credit, 375 | Said twice, one under the other: | open |
+| 01-74 | C | Find, 375 | Ask Pip is the last row, under every match. | open |
+| 01-75 | C | Unknown address and signed-out screens, 375 | 'Page not found' is followed by 'We could not connect you to that page.', the same thing in stranger words. | open |
+| 01-76 | C | Could not check the sign-in, 375 | Three sentences in a row say one thing ('We could not check your session', 'We do not know whether your session is still good.', 'Nothing on this scre | open |
+| 01-77 | C | /ai-assist, all widths | 'Preparing your files and facts' and 'Extra added' appear both as figures and as bill lines; 'none left this month' follows 'Rs 0 left'; 'part of the  | open |
+| 01-78 | C | /ai-assist, month used up | 'AI help is off until next month.' stands over a button that sells more this month. | open |
+| 01-79 | C | /ai-assist seen by staff | The whole page is one grey line, 'AI help and its cost are limited to the account owner.', with nowhere to go, while the sidebar still lists it. | open |
+| 01-80 | C | /account | 'Sessions' and 'Every device' are system words. | open |
+| 01-81 | C | /account, changing the mobile number or password, 375 and 1440 | The gap from the main button to Cancel is 18px in one form and 40px in the other; 'Mobile number' is written twice; 'Remove number' stands alone 50px  | open |
+| 01-82 | C | /c account chooser, all widths | The hairlines start 12px left of the heading and names and stop 12px right of the chips; the rows are not tied to the card's edge line. | open |
+| 01-83 | C | Sidebar footer, long business name, 1440 and 375 | The name gets about 100px and is cut after its first word and a half ('Sri Venkateswa...'); no way to read it whole on a phone. | open |
+| 01-84 | C | Sidebar footer while the account loads, or its read fails | A '?' avatar over two lone dashes. | open |
+| 01-85 | C | Bell, open, all widths | The heading (13.5px) is smaller than the rows under it (15px). | open |
+| 01-86 | C | Sidebar controls on a mouse, 1440 and 1024 | Switch business, Sign out and Collapse are 32x32; group fold buttons are 20px high. | open |
+| 01-87 | C | Toast, all widths | The title is drawn at regular weight and an 'Error code' line is 11px monospace. | open |
+| 01-88 | C | Campaign screens, sidebar badge | The badge is a brown filled disc there and a pale red chip everywhere else. | open |
+| 01-89 | C | Mobile preview | The phone inside shows no logo until the drawer opens, and the owner's choice is kept for the next visit, so the console can open in preview. | open |
 | 02-8 | C | Switch, all widths | An off switch is a white track with a 1 px pale line on a white panel, so only the grey knob shows; when it cannot be used it is half see-through and  | open |
 | 02-14 | C | Menus with one icon | Words do not line up: | open |
 | 02-15 | C | NumberField with a unit | "600" sits left of the middle and "seconds" hangs by the + sign, while a plain number is centred | open |
