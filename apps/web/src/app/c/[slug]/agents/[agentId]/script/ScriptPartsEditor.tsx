@@ -129,9 +129,14 @@ export function ScriptPartsEditor({
 }) {
   const rows = useMemo(() => rowsOf(script, leaveOut, steps), [script, leaveOut, steps]);
   // The steps are listed apart and numbered: they are what happens on the call, in order.
+  // Parts with words in them come first, so a new script does not open on a list of "Not set".
+  const parts = rows.filter((r) => r.kind === "part");
+  const written = parts.filter((r) => r.preview.trim() !== "");
+  const empty = parts.filter((r) => r.preview.trim() === "");
   const groups = [
-    { name: null, rows: rows.filter((r) => r.kind === "part") },
+    { name: null, rows: written },
     { name: "Steps", rows: rows.filter((r) => r.kind === "step") },
+    { name: written.length > 0 ? "Not written yet" : null, rows: empty },
   ].filter((g) => g.rows.length > 0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<CallScript>(script);
@@ -243,7 +248,7 @@ export function ScriptPartsEditor({
     <section aria-labelledby="script-parts-heading" className="space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 id="script-parts-heading" className="text-heading text-ink">
+          <h3 id="script-parts-heading" className="text-body font-semibold text-ink">
             Edit your script
           </h3>
           <p className="mt-1 text-meta text-ink-muted">Tap a part to change it.</p>
@@ -255,6 +260,9 @@ export function ScriptPartsEditor({
       {groups.map((group) => (
         <div key={group.name ?? "parts"} className="space-y-1">
           {group.name && <h4 className="pt-2 text-body font-semibold text-ink">{group.name}</h4>}
+          {group.rows === empty && (
+            <p className="text-meta text-ink-muted">Open one to write it. Pip can fill these too.</p>
+          )}
           <ul className="divide-y divide-line border-y border-line">
             {group.rows.map((row, index) => {
               const isOpen = row.id === openId;
@@ -278,14 +286,14 @@ export function ScriptPartsEditor({
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block text-body font-emphasis text-ink">
-                        {group.name && (
+                        {group.name === "Steps" && (
                           <span aria-hidden className="tabular-nums text-ink-muted">{`${index + 1}. `}</span>
                         )}
                         {row.label}
                       </span>
-                      {!isOpen && (
+                      {!isOpen && row.preview.trim() !== "" && (
                         <span className="line-clamp-2 text-meta text-ink-muted [overflow-wrap:anywhere]">
-                          {firstLine(row.preview) || "Not set"}
+                          {firstLine(row.preview)}
                         </span>
                       )}
                     </span>

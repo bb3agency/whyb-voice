@@ -6,7 +6,7 @@ import { fixInstruction, STAYED_QUIET } from "@/components/rehearse/rehearseMode
 import type { Me } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
 
-import { renderClientPage } from "./harness";
+import { problem, renderClientPage } from "./harness";
 
 /**
  * Rehearse (W3.2) and What it is told (W3.15) on a campaign's Script tab. Each test names the
@@ -69,9 +69,9 @@ describe("Rehearse", () => {
     const did = within(dialog).getByRole("list", { name: "What it did" });
     const rows = within(did).getAllByRole("listitem");
     expect(rows[0]?.textContent).toContain("Would book a call-back for 5 PM on 3 Dec");
-    expect(rows[0]?.textContent).toContain("not run");
+    expect(rows[0]?.textContent).toContain("Only shown, not done");
     // A lookup reaches nobody, so it really ran and is not marked.
-    expect(rows[1]?.textContent).not.toContain("not run");
+    expect(rows[1]?.textContent).not.toContain("Only shown, not done");
     expect(within(dialog).getByText("It gave two things to do in one turn.")).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Fix this in the script" }));
@@ -92,6 +92,22 @@ describe("Rehearse", () => {
     fireEvent.change(within(dialog).getByLabelText("What the caller says"), { target: { value: "put it there" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
     expect(await within(dialog).findByText(STAYED_QUIET)).toBeTruthy();
+  });
+
+  it("clears the box as it sends, and puts the line back when it did not reach the agent", async () => {
+    await renderClientPage(<Dock />, {
+      "/v1/me": ME,
+      "POST /v1/campaigns/camp-1/rehearse": problem(503, { title: "Service unavailable" }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Rehearse" }));
+    const dialog = await screen.findByRole("dialog");
+    const box = within(dialog).getByLabelText("What the caller says") as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "Hello?" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(box.value).toBe("");
+    expect(document.activeElement).toBe(box);
+    expect(await within(dialog).findByRole("alert")).toBeTruthy();
+    expect(box.value).toBe("Hello?");
   });
 
   it("keeps the conversation when closed and opened again, and goes on with its session", async () => {

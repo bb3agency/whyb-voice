@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION_SM } from "@/components/console/section";
@@ -47,17 +47,20 @@ export function RehearsePanel({
   const sendFeedback = useActionFeedback(send, { errorDisplay: "inline" });
   const [message, setMessage] = useState("");
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const { turns } = rehearsal;
 
   const submit = () => {
     const text = message.trim();
     if (!text || sendFeedback.status === "pending") return;
     onChange((was) => ({ ...was, turns: [...was.turns, { from: "you", text }] }));
+    setMessage("");
+    // Back in the box, so the next question can be typed at once.
+    inputRef.current?.focus();
     send.mutate(
       { message: text, chatSession: rehearsal.chat },
       {
         onSuccess: (reply) => {
-          setMessage((current) => (current.trim() === text ? "" : current));
           onChange((was) => ({
             chat: reply.session,
             note: reply.cost_note,
@@ -74,14 +77,17 @@ export function RehearsePanel({
             ],
           }));
         },
-        // The line never reached the agent, so it leaves the conversation; it stays in the box.
-        onError: () => onChange((was) => ({ ...was, turns: was.turns.slice(0, -1) })),
+        // The line never reached the agent, so it goes back to the box, unless a new one is there.
+        onError: () => {
+          onChange((was) => ({ ...was, turns: was.turns.slice(0, -1) }));
+          setMessage((current) => (current.trim() === "" ? text : current));
+        },
       },
     );
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-full flex-col gap-4">
       <p className="text-meta text-ink-muted">
         {rehearsal.runs === "live"
           ? "It answers with the script callers hear now."
@@ -106,9 +112,7 @@ export function RehearsePanel({
                     <li key={i} className="flex flex-wrap items-baseline gap-x-2 text-meta text-ink-muted">
                       <span>{action.said}</span>
                       {!action.ran && (
-                        <span className="rounded-sm border border-line px-1 text-[0.6875rem] uppercase tracking-wide text-ink-faint">
-                          not run
-                        </span>
+                        <span className="font-semibold">Only shown, not done</span>
                       )}
                     </li>
                   ))}
@@ -123,7 +127,7 @@ export function RehearsePanel({
                       flag.in_script && onFix ? (
                         <button
                           type="button"
-                          className={TEXT_ACTION_SM}
+                          className={`${TEXT_ACTION_SM} -mx-2`}
                           disabled={!canWrite}
                           title={refusal}
                           onClick={() => onFix(fixInstruction(flag, turn.said, turn.text))}
@@ -148,8 +152,29 @@ export function RehearsePanel({
         <p className="text-body text-ink-muted">Type what a caller would say. No one is called.</p>
       )}
       {send.error ? <ProblemNotice error={send.error} /> : null}
+      {rehearsal.note || turns.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {rehearsal.note ? <p className="text-meta text-ink-muted">{rehearsal.note}</p> : <span />}
+          {turns.length > 0 && (
+            <ActionButton
+              variant="text"
+              className="-mx-2 text-meta"
+              // The reply still on its way would land in the cleared chat, under the old session.
+              disabled={sendFeedback.status === "pending"}
+              onClick={() => {
+                onChange(EMPTY_REHEARSAL);
+                send.reset();
+                inputRef.current?.focus();
+              }}
+            >
+              Start over
+            </ActionButton>
+          )}
+        </div>
+      ) : null}
       <form
-        className="flex gap-2"
+        // At the drawer's foot, so a new line above does not push it out from under the finger.
+        className="sticky -bottom-4 z-sticky -mx-1 mt-auto flex items-center gap-2 bg-surface px-1 py-2"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -160,6 +185,7 @@ export function RehearsePanel({
           What the caller says
         </label>
         <input
+          ref={inputRef}
           id={inputId}
           value={message}
           maxLength={1000}
@@ -173,29 +199,13 @@ export function RehearsePanel({
           type="submit"
           variant="secondary-sm"
           status={sendFeedback.status}
+          pendingLabel="Sending…"
           successLabel="Sent"
           disabled={!canWrite || !message.trim()}
         >
           Send
         </ActionButton>
       </form>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {rehearsal.note ? <p className="text-meta text-ink-faint">{rehearsal.note}</p> : <span />}
-        {turns.length > 0 && (
-          <ActionButton
-            variant="text"
-            // Held, not pending: Send is the button that is working and carries the spinner.
-            // The reply still on its way would land in the cleared chat, under the old session.
-            disabled={sendFeedback.status === "pending"}
-            onClick={() => {
-              onChange(EMPTY_REHEARSAL);
-              send.reset();
-            }}
-          >
-            Start over
-          </ActionButton>
-        )}
-      </div>
     </div>
   );
 }

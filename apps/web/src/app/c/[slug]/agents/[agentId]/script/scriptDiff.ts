@@ -80,6 +80,13 @@ export function renamedOnly(change: Change): boolean {
   return before.name.trim() !== after.name.trim() && same(before) === same(after);
 }
 
+/** How much English the agent mixes in, in the words its editor and its summary share. */
+export const CODE_MIX_WORDS: Record<CallScript["style"]["code_mix"], string> = {
+  light: "Mostly local",
+  natural: "Everyday mix",
+  heavy: "Lots of English",
+};
+
 export function partText(script: CallScript, key: PartKey): string {
   switch (key) {
     case "style": {
@@ -88,7 +95,7 @@ export function partText(script: CallScript, key: PartKey): string {
       return [
         s.tone && `Tone: ${s.tone}`,
         s.address_form && `Calls them: ${s.address_form}`,
-        `English words: ${s.code_mix}`,
+        `English words: ${CODE_MIX_WORDS[s.code_mix]}`,
         ...s.pronunciations.map((p) => `${p.word} → ${p.say_as}`),
       ]
         .filter(Boolean)

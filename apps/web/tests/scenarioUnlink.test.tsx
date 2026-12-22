@@ -266,6 +266,7 @@ describe("undo after an unlink", () => {
           stamp="digest-1"
           onSave={() => {}}
           mapping={false}
+          asking={false}
           languages={["te-IN"]}
           campaignId="campaign-1"
           versions={undefined}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ProblemNotice, ScrollRegion, Skeleton } from "@/components/ui";
+import { ProblemNotice, Skeleton } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useTold } from "@/lib/api/rehearse";
 import type { ScriptHolder } from "@/lib/api/scriptChecks";
@@ -13,20 +13,19 @@ import type { ScriptHolder } from "@/lib/api/scriptChecks";
 export function ToldView({ session, holder, script }: { session: Session; holder: ScriptHolder; script: unknown }) {
   const told = useTold(session, holder, script, true);
   if (told.isPending) return <Skeleton rows={6} label="Reading what the agent is told" />;
-  if (told.isError) return <ProblemNotice error={told.error} onRetry={() => void told.refetch()} />;
+  if (told.isError) return <ProblemNotice what="What it is told did not load." error={told.error} onRetry={() => void told.refetch()} />;
   return (
     <div className="space-y-3">
       <p className="text-meta text-ink-muted">
         Your script as the agent reads it. Our safety lines are added but not shown.
       </p>
       {told.data.told ? (
-        <ScrollRegion
-          label="What the agent is told"
-          edgeCue={false}
-          className="max-h-[60dvh] overflow-y-auto rounded-md border border-line bg-surface-muted p-3"
+        <pre
+          aria-label="What the agent is told"
+          className="whitespace-pre-wrap border-t border-line pt-3 font-sans text-body text-ink [overflow-wrap:anywhere]"
         >
-          <pre className="whitespace-pre-wrap font-sans text-sm text-ink [overflow-wrap:anywhere]">{told.data.told}</pre>
-        </ScrollRegion>
+          {told.data.told}
+        </pre>
       ) : (
         <p className="text-body text-ink-muted">There is no saved script yet.</p>
       )}

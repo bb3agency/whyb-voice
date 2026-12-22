@@ -19,9 +19,9 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { FIELD, FIELD_HINT, FIELD_LABEL, QUIET_ICON_BUTTON } from "@/components/ui";
 import { languageLabel } from "@/lib/languageNames";
-import { OPENING_LINE_MAX, type CallScript, type CodeMix, type ExampleLine, type SpeakingStyle } from "@/lib/api/script";
+import { OPENING_LINE_MAX, type CallScript, type ExampleLine, type SpeakingStyle } from "@/lib/api/script";
 
-import type { PartKey } from "./scriptDiff";
+import { CODE_MIX_WORDS, type PartKey } from "./scriptDiff";
 import { saysInstruction, type Issue, type Limits, type Section } from "./scriptModel";
 import { examplesAsk, exampleLanguages, type LineWarning } from "./stepExamples";
 import { StepExamplesEditor } from "./StepExamplesEditor";
@@ -72,6 +72,7 @@ function Text({
   label,
   labelHidden,
   hint,
+  placeholder,
   value,
   long,
   maxLength,
@@ -84,6 +85,7 @@ function Text({
   /** The row already names the part: the label is for a screen reader only. */
   labelHidden?: boolean;
   hint?: string;
+  placeholder?: string;
   value: string;
   long?: boolean;
   maxLength?: number;
@@ -95,8 +97,10 @@ function Text({
   const invalid = issues.length > 0;
   const control = {
     id,
-    className: FIELD,
+    // A line of prose is as wide as it reads well; the panel can be a thousand pixels.
+    className: `${FIELD} max-w-prose`,
     value,
+    placeholder,
     maxLength,
     "aria-invalid": invalid || undefined,
     "aria-describedby": [invalid ? `${id}-err` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ") || undefined,
@@ -113,7 +117,7 @@ function Text({
         // Grows with its text where the browser can (`field-sizing`); elsewhere `rows` fits it.
         <textarea
           {...control}
-          className={`${FIELD} field-sizing-content max-h-80 min-h-16`}
+          className={`${FIELD} max-w-prose field-sizing-content max-h-80 min-h-16`}
           rows={rowsFor(value)}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -147,11 +151,9 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
-const CODE_MIX: { value: CodeMix; label: string }[] = [
-  { value: "light", label: "Mostly local" },
-  { value: "natural", label: "Everyday mix" },
-  { value: "heavy", label: "Lots of English" },
-];
+const CODE_MIX = (["light", "natural", "heavy"] as const).map((value) => ({ value, label: CODE_MIX_WORDS[value] }));
+
+const RADIO = "h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5";
 
 /** One part of the script (`scriptDiff`'s PARTS), as the builder edits it. */
 export function PartEditor({
@@ -204,52 +206,55 @@ export function PartEditor({
       );
     case "style":
       return <StyleEditor style={script.style} idBase={idBase} issues={issues} onChange={(s) => set("style", s)} />;
-    case "objections":
+    case "objections": {
+      // An empty part opens on one pair ready to type in, kept only once something is typed.
+      const objections = script.objections.length > 0 ? script.objections : [{ objection: "", response: "" }];
       return (
         <div className="space-y-4">
-          {script.objections.length > 0 && <p className={FIELD_HINT}>Write the answers in plain English.</p>}
-          {script.objections.map((o, i) => (
+          <p className={FIELD_HINT}>Write the answers in plain English.</p>
+          {objections.map((o, i) => (
             <div key={i} className="space-y-2">
               <Text id={id(`objection-${i}-said`)} label={`If they say no or not now ${i + 1}: what they say`} maxLength={300}
                 value={o.objection}
-                remove={
+                remove={script.objections.length > 0 &&
                   <RemoveButton what={`“no or not now” ${i + 1}`}
                     onClick={() => set("objections", script.objections.filter((_, j) => j !== i))} />
                 }
-                onChange={(v) => set("objections", script.objections.map((x, j) => (j === i ? { ...x, objection: v } : x)))} />
+                onChange={(v) => set("objections", objections.map((x, j) => (j === i ? { ...x, objection: v } : x)))} />
               <Text id={id(`objection-${i}`)} label="How to answer" long maxLength={1000}
                 value={o.response} issues={on(`objection-${i}`)}
-                onChange={(v) => set("objections", script.objections.map((x, j) => (j === i ? { ...x, response: v } : x)))} />
+                onChange={(v) => set("objections", objections.map((x, j) => (j === i ? { ...x, response: v } : x)))} />
             </div>
           ))}
           <AddButton label="Add what they might say"
-            onClick={() => set("objections", [...script.objections, { objection: "", response: "" }])} />
+            onClick={() => set("objections", [...objections, { objection: "", response: "" }])} />
         </div>
       );
-    case "faqs":
+    }
+    case "faqs": {
+      const faqs = script.faqs.length > 0 ? script.faqs : [{ question: "", answer: "" }];
       return (
         <div className="space-y-4">
-          {script.faqs.length > 0 && (
-            <p className={FIELD_HINT}>{`Write the answers in ${language}, as callers should hear them.`}</p>
-          )}
-          {script.faqs.map((f, i) => (
+          <p className={FIELD_HINT}>{`Write the answers in ${language}, as callers should hear them.`}</p>
+          {faqs.map((f, i) => (
             <div key={i} className="space-y-2">
               <Text id={id(`fact-${i}-question`)} label={`Quick fact ${i + 1}: what callers ask`} maxLength={300}
                 value={f.question}
-                remove={
+                remove={script.faqs.length > 0 &&
                   <RemoveButton what={`quick fact ${i + 1}`}
                     onClick={() => set("faqs", script.faqs.filter((_, j) => j !== i))} />
                 }
-                onChange={(v) => set("faqs", script.faqs.map((x, j) => (j === i ? { ...x, question: v } : x)))} />
+                onChange={(v) => set("faqs", faqs.map((x, j) => (j === i ? { ...x, question: v } : x)))} />
               <Text id={id(`fact-${i}`)} label="The answer" long
                 maxLength={1000} value={f.answer} issues={on(`fact-${i}`)}
-                onChange={(v) => set("faqs", script.faqs.map((x, j) => (j === i ? { ...x, answer: v } : x)))} />
+                onChange={(v) => set("faqs", faqs.map((x, j) => (j === i ? { ...x, answer: v } : x)))} />
             </div>
           ))}
           <AddButton label="Add a question and answer"
-            onClick={() => set("faqs", [...script.faqs, { question: "", answer: "" }])} />
+            onClick={() => set("faqs", [...faqs, { question: "", answer: "" }])} />
         </div>
       );
+    }
     case "step_outcomes":
       return (
         <div className="space-y-3">
@@ -284,7 +289,7 @@ export function PartEditor({
           <div className="flex flex-wrap gap-x-4">
             {(["flexible", "strict"] as const).map((value) => (
               <label key={value} className="flex cursor-pointer items-center gap-2 text-body text-ink touch:min-h-11">
-                <input type="radio" name={id("adherence")} checked={(script.adherence ?? "flexible") === value}
+                <input type="radio" className={RADIO} name={id("adherence")} checked={(script.adherence ?? "flexible") === value}
                   onChange={() => set("adherence", value)} />
                 {value === "strict" ? "Closely" : "Loosely"}
               </label>
@@ -310,15 +315,15 @@ function StyleEditor({
   const id = (field: string) => `${idBase}-${field}`;
   return (
     <div className="space-y-3">
-      <Text id={id("tone")} label="Tone" hint="In plain English." maxLength={300} value={style.tone} onChange={(v) => patch({ tone: v })} />
-      <Text id={id("address")} label="How it addresses callers" hint="In plain English." maxLength={200}
+      <Text id={id("tone")} label="Tone" placeholder="For example: warm and polite" hint="In plain English." maxLength={300} value={style.tone} onChange={(v) => patch({ tone: v })} />
+      <Text id={id("address")} label="How it addresses callers" placeholder="For example: sir or madam" hint="In plain English." maxLength={200}
         value={style.address_form} onChange={(v) => patch({ address_form: v })} />
       <fieldset>
         <legend className={FIELD_LABEL}>English words in its speech</legend>
         <div className="mt-1 flex flex-wrap gap-x-4">
           {CODE_MIX.map((option) => (
             <label key={option.value} className="flex cursor-pointer items-center gap-2 text-body text-ink touch:min-h-11">
-              <input type="radio" name={id("code-mix")} checked={style.code_mix === option.value}
+              <input type="radio" className={RADIO} name={id("code-mix")} checked={style.code_mix === option.value}
                 onChange={() => patch({ code_mix: option.value })} />
               {option.label}
             </label>

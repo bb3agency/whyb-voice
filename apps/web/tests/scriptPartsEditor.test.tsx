@@ -39,7 +39,10 @@ describe("a saved script, edited one part at a time", () => {
     expect(goal.getAttribute("aria-expanded")).toBe("false");
     expect(goal.textContent).toContain("Book a service visit.");
     expect(goal.textContent).not.toContain("Then confirm the day.");
-    expect(toggle("Its role").textContent).toContain("Not set");
+    // Parts with nothing in them stand together, after the written ones.
+    const empty = screen.getByRole("heading", { name: "Not written yet" });
+    expect(empty.compareDocumentPosition(toggle("Its role")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(empty.compareDocumentPosition(goal) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
     await expectNoA11yViolations(container, "script parts list");
   });
