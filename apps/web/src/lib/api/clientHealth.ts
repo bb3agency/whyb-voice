@@ -86,8 +86,7 @@ export const SIGNAL_COPY: Record<string, SignalCopy> = {
   calls_stopped: {
     label: "Calls stopped",
     meaning:
-      "This account was taking calls last week and has all but stopped. Either the number " +
-      "is no longer routing to us, or they have stopped using it — both are a phone call today.",
+      "Last week they had calls; now there are few or none. Phone them today.",
     screen: (tenantId) => `/admin/tenants/${tenantId}`,
     cta: "Open the account",
   },
@@ -109,56 +108,55 @@ export const SIGNAL_COPY: Record<string, SignalCopy> = {
   spend_cap_near: {
     label: "Spend cap about to bite",
     meaning:
-      "Most of the ceiling in force is gone. Raising it now costs a conversation; " +
-      "raising it after it binds costs an outage the client noticed first.",
+      "Most of this month's spend ceiling is used. Calls stop when it is reached.",
     screen: (tenantId) => `/admin/tenants/${tenantId}`,
     cta: "Open the account",
   },
   deliveries_failing: {
     label: "Leads not arriving",
     meaning:
-      "Outbound deliveries to this client's own CRM or spreadsheet are failing. To them " +
-      "this looks like the product having quietly stopped working.",
+      "Leads we send to their CRM or spreadsheet are failing. To them it looks like we stopped.",
     screen: (_tenantId, slug) => `/c/${slug}/integrations`,
-    cta: "Their integrations",
+    cta: "Fix deliveries",
   },
   knowledge_waiting: {
     label: "Knowledge waiting on us",
     meaning:
-      "This client submitted knowledge and nobody here has approved it. Their agent is " +
-      "answering without it, and this one is entirely ours to clear.",
+      "They sent knowledge and nobody here has approved it. Their agent answers without it.",
     screen: (tenantId) => `/admin/tenants/${tenantId}`,
     cta: "Approve knowledge",
   },
   calling_numbers_undeclared: {
     label: "Calling numbers not confirmed",
     meaning:
-      "This account places calls from numbers it has not confirmed. From the enforcement " +
-      "date, calls from unconfirmed numbers are refused; only the client can confirm, on " +
-      "Verify your business. Amber before that date, red after it.",
+      "They call from numbers they have not confirmed. Only they can confirm, on Verify your business; after the enforcement date these calls are refused.",
     screen: (tenantId) => `/admin/tenants/${tenantId}`,
     cta: "Open the account",
   },
   calling_numbers_unfiled: {
     label: "Calling numbers not filed by us",
     meaning:
-      "The client authorised us to register these numbers with the telephone company and " +
-      "nobody here has marked them filed. Their calls still go out; from the enforcement " +
-      "date each one is undeclared. Ours to clear. Amber from a week before, red after.",
+      "They asked us to register these numbers and we have not marked them filed. After the enforcement date each one counts as undeclared.",
     screen: () => "/admin/calling-numbers",
     cta: "Open calling numbers",
   },
   calls_unmetered: {
     label: "Calls billed to us and to nobody",
     meaning:
-      "Completed calls on this account produced no usage row, so they are missing from " +
-      "the client's usage panel, their invoice, their spend cap and their wallet — while " +
-      "the engine has already charged us for them. The reconciliation poller treats them " +
-      "as settled and will not come back, so this does not clear itself.",
+      "Finished calls were charged to us and are not on this client's usage, bill or wallet. This does not clear by itself.",
     screen: (tenantId) => `/admin/tenants/${tenantId}`,
     cta: "Open the account",
   },
 };
+
+/**
+ * What a row calls the signal. `calls_stopped` also fires while a few calls still come in, and
+ * "Calls stopped" beside "3 calls this week" reads as a contradiction.
+ */
+export function signalLabel(signal: HealthSignal): string {
+  if (signal.rule === "calls_stopped" && signal.severity !== "stop") return "Calls almost stopped";
+  return signalCopy(signal.rule)?.label ?? signal.rule;
+}
 
 /** The copy for a signal, or `null` when this build cannot name it. */
 export function signalCopy(rule: string): SignalCopy | null {
@@ -247,7 +245,7 @@ export function causeHref(cause: string, tenantId: string): string {
 export function causeCta(cause: string): string {
   const hold = holdRule(cause);
   if (hold) return hold.cta;
-  return KYC_SCREEN_CAUSES.has(cause) ? "Identity (KYC)" : "Open the account";
+  return KYC_SCREEN_CAUSES.has(cause) ? "Check identity" : "Open the account";
 }
 
 export type TrendClaim =

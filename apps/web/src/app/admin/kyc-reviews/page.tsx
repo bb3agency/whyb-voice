@@ -18,7 +18,6 @@ const COLUMNS: DataColumn<KycReviewItem>[] = [
   {
     id: "business",
     header: "Business",
-    width: "grow",
     cell: (item) => (
       <Link
         href={`/admin/tenants/${item.tenant_id}/kyc`}
@@ -41,7 +40,6 @@ const COLUMNS: DataColumn<KycReviewItem>[] = [
   {
     id: "id",
     header: "ID",
-    width: "fit",
     cell: (item) =>
       item.owner_id_type ? (lookup(ID_TYPE_LABEL, item.owner_id_type) ?? item.owner_id_type) : null,
   },
@@ -49,9 +47,9 @@ const COLUMNS: DataColumn<KycReviewItem>[] = [
     id: "sent",
     header: "Sent",
     width: "fit",
-    cell: (item) => (item.submitted_at ? formatIST(item.submitted_at) : null),
+    cell: (item) => (item.submitted_at ? <span className="whitespace-nowrap">{formatIST(item.submitted_at)}</span> : null),
   },
-  { id: "open", header: "Review", renderHeader: () => null, width: "fit", align: "right", card: "block", cell: () => <RowActionFace>Review</RowActionFace> },
+  { id: "open", header: "Review", renderHeader: () => null, width: "fit", align: "right", card: "block", cell: () => <span className="flex justify-end"><RowActionFace>Review</RowActionFace></span> },
 ];
 
 /**
@@ -68,19 +66,12 @@ export default function KycReviewsPage() {
       <PageTop
         summaryPending={queue.isLoading}
         summary={
-          queue.isLoading ? undefined : (
-            <>
-              {items && items.length > 0 ? (
-                <>
-                  <b>
-                    {items.length}
-                    {full ? " or more" : ""} to review.
-                  </b>{" "}
-                </>
-              ) : null}
-              Identity checks to review, oldest first.
-            </>
-          )
+          items && items.length > 0 ? (
+            <b>
+              {items.length}
+              {full ? " or more" : ""} to review.
+            </b>
+          ) : undefined
         }
       />
       <Panel className="space-y-3">

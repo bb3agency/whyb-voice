@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { LIST_HEAD, StatusPill } from "@/components/admin/kit";
-import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
+import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, formatISTDate } from "@/components/ui";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
@@ -112,12 +112,9 @@ export function HoldsScreen() {
                 . Longest wait: <b>{waitedFor(longestWait(rows), now)}</b>.{" "}
               </>
             ) : null}
-            Accounts that cannot dial until we act. Oldest first.{" "}
-            <InfoTip label="About this queue">
-              Read-only: every decision is made on the account&apos;s own screen. A row leaves this list when the gate that held it is cleared — the
-              list is built from the same predicates that refuse the client&apos;s dial and
-              launch, so it cannot say an account is clear while the client is staring at a
-              refusal.
+            {answered && rows.length === 0 ? null : "These clients cannot call out until we act. "}
+            <InfoTip label="this list">
+              The longest wait comes first. A row leaves when its hold is cleared.
             </InfoTip>
           </>
           )
@@ -130,7 +127,7 @@ export function HoldsScreen() {
         ) : queue.error ? (
           <ProblemNotice
             error={queue.error}
-            what="Hold queue did not load"
+            what="Hold queue did not load."
             note="Someone may still be waiting."
             onRetry={() => void queue.refetch()}
           />
@@ -157,7 +154,7 @@ function longestWait(rows: HeldTenant[]): string {
 
 /** The heads and each row are separate grids, so no track may be `auto`: it would be sized from
  *  each row's own button and the heads would stand beside their columns. */
-const GRID = "md:grid md:grid-cols-[minmax(0,1.1fr)_12rem_minmax(0,1.6fr)_11rem] md:items-start md:gap-5";
+const GRID = "md:grid md:grid-cols-[minmax(0,1.2fr)_10rem_minmax(0,1.2fr)_10rem] md:items-start md:gap-5";
 
 /**
  * A list rather than a table: each row is a short work item (who, how long, why, the next
@@ -210,18 +207,15 @@ function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
         </div>
       </div>
       <div>
-        <WaitPill row={row} band={band} now={now} />
+        <WaitCell row={row} band={band} now={now} />
       </div>
       <ul className="space-y-2">
         {row.holds.map((rule) => {
           const copy = holdRule(rule);
           return (
             <li key={rule} className="text-meta">
-              <span className="text-body text-ink">{copy?.label ?? rule}</span>
-              <div className="text-ink-muted">
-                {copy?.blocks ??
-                  "Unknown hold. Open the account."}
-              </div>
+              <span className="text-body text-ink [overflow-wrap:anywhere]">{copy?.label ?? rule}</span>
+              {copy ? null : <div className="text-ink-muted">Unknown hold. Open the account.</div>}
             </li>
           );
         })}
@@ -249,7 +243,7 @@ function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
   );
 }
 
-function WaitPill({
+function WaitCell({
   row,
   band,
   now,
@@ -258,11 +252,14 @@ function WaitPill({
   band: ReturnType<typeof waitBand>;
   now: number;
 }) {
-  // The duration is the fact; the signup instant under it is its evidence.
+  // The duration is the fact; the signup day under it is its evidence. In plain ink: how many are
+  // over a week is said once, in red, at the top.
   return (
     <div title={`Signed up ${formatIST(row.signed_up_at)} IST`}>
-      <StatusPill tone={band}>{waitedFor(row.signed_up_at, now)}</StatusPill>
-      <div className="mt-1 text-meta text-ink-muted">Signed up {formatIST(row.signed_up_at)}</div>
+      <span className={`text-body text-ink ${band === "stop" ? "font-semibold" : ""}`}>
+        {waitedFor(row.signed_up_at, now)}
+      </span>
+      <div className="text-meta text-ink-muted">Signed up {formatISTDate(row.signed_up_at)}</div>
     </div>
   );
 }

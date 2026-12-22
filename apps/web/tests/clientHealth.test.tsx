@@ -76,7 +76,7 @@ describe("the client health board", () => {
     // The three ways a guess could get onto the screen, each excluded by name.
     expect(container.textContent).not.toContain("down ");
     expect(container.textContent).not.toContain("up ");
-    expect(container.textContent).not.toContain("0 vs 0");
+    expect(container.textContent).not.toContain("0, was 0");
   });
 
   it("tells a thin baseline apart from a new account, because the next step differs", async () => {
@@ -116,7 +116,9 @@ describe("the client health board", () => {
 
     await screen.findByText("Sri Traders");
     expect(container.textContent).toContain("down 95%");
-    expect(container.textContent).toContain("Calls stopped");
+    // Two calls did come in, so it does not say that they stopped.
+    expect(container.textContent).toContain("Calls almost stopped");
+    expect(container.textContent).toContain("2, was 40");
     expect(container.textContent).not.toContain("Too new to compare");
   });
 
@@ -169,7 +171,7 @@ describe("the client health board", () => {
     expect(container.textContent).toContain("Prepaid wallet empty");
     // D-692 retired the DLT entity chain; the board must not ask for it.
     expect(container.textContent).not.toContain("DLT");
-    expect(screen.getByRole("link", { name: "Identity (KYC)" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "Check identity" })).toBeDefined();
     expect(screen.getByRole("link", { name: "Open the account" })).toBeDefined();
   });
 

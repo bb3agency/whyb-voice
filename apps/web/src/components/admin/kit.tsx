@@ -37,8 +37,8 @@ export const ADMIN_PAGE_WIDE = "max-w-5xl space-y-10 pb-12";
 /** A list between hairlines. Rows inside it pad themselves (`py-3`). */
 export const HAIRLINE_LIST = "divide-y divide-line border-y border-line";
 
-/** The column labels above a list: visual only, so pass `aria-hidden` when each cell names itself. */
-export const LIST_HEAD = "text-meta font-medium text-ink-muted";
+/** The column labels above a list, in the size and ink of `DataTable`'s own: visual only, so pass `aria-hidden` when each cell names itself. */
+export const LIST_HEAD = "text-[12px] font-medium text-ink-faint";
 
 /** A list row's hover wash, the same 3% ink the chooser uses. */
 export const ROW_HOVER = "transition-colors duration-(--duration-fast) hover:bg-ink/[0.03]";

@@ -90,7 +90,7 @@ describe("the hold queue", () => {
     expect(container.textContent).toContain("Identity not filed");
     expect(container.textContent).toContain("Identity not verified");
     expect(
-      screen.getAllByRole("link", { name: "Identity (KYC)" }),
+      screen.getAllByRole("link", { name: "Check identity" }),
     ).toHaveLength(1);
   });
 

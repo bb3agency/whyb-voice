@@ -14,6 +14,7 @@ import {
   ProblemNotice,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCount,
   formatINRExact,
   formatIST,
 } from "@/components/ui";
@@ -27,6 +28,7 @@ import {
   rowStatus,
   signalCopy,
   signalCount,
+  signalLabel,
   signalStatus,
   trendClaim,
   type ClientHealth,
@@ -153,15 +155,9 @@ export default function ClientHealthPage() {
                 <b>{attentionHeadline(attention.length)}</b>.{" "}
               </>
             ) : null}
-            Most broken first. Healthy clients are not listed.
-            {board.data ? ` Worked out ${formatIST(board.data.computed_at)}.` : ""}{" "}
-            <InfoTip label="how this board works">
-              <p>
-                Every signal is derived from the same rules that refuse the client&apos;s dial,
-                meter their spend and gate their knowledge, so this board cannot say an
-                account is fine while the client is looking at a refusal.
-              </p>
-              <p>A row leaves the list when the thing behind it is fixed. The full roster is on Clients.</p>
+            {board.data ? `Worked out ${formatIST(board.data.computed_at)}.` : ""}{" "}
+            <InfoTip label="this list">
+              The worst come first. A row leaves when its problem is fixed. Healthy clients are on Clients.
             </InfoTip>
           </>
           )
@@ -187,7 +183,7 @@ export default function ClientHealthPage() {
              world, and a failed read is not evidence for it. */
           <ProblemNotice
             error={board.error}
-            what="Health board did not load"
+            what="Health board did not load."
             note="Client status is unknown until it loads."
             onRetry={() => void board.refetch()}
           />
@@ -210,11 +206,11 @@ export default function ClientHealthPage() {
           <>
             <div
               aria-hidden
-              className={`hidden gap-5 border-b border-line pb-2 lg:grid ${COLUMNS} ${LIST_HEAD}`}
+              className={`hidden gap-5 border-b border-line pb-2 xl:grid ${COLUMNS} ${LIST_HEAD}`}
             >
               <span>Client</span>
               <span>What is wrong</span>
-              <span>Calls, 7d vs prior</span>
+              <span>Calls this week</span>
               <span>Next step</span>
             </div>
             <ul aria-label="Client health board" className="divide-y divide-line">
@@ -231,14 +227,14 @@ export default function ClientHealthPage() {
 
 /** One template for the heads and every row, with no `auto` track: an `auto` one is sized per
  *  grid, and the heads would stand beside their columns rather than over them. */
-const COLUMNS = "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_11.5rem_minmax(0,12rem)]";
+const COLUMNS = "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_11.5rem_minmax(0,12rem)]";
 
 function HealthRow({ row }: { row: ClientHealth }) {
   const trend = trendClaim(row);
   const status = rowStatus(row.signals);
 
   return (
-    <li className={`grid grid-cols-1 gap-x-5 gap-y-3 py-4 last:pb-0 max-lg:first:pt-0 ${COLUMNS}`}>
+    <li className={`grid grid-cols-1 gap-x-5 gap-y-3 py-4 last:pb-0 max-xl:first:pt-0 ${COLUMNS}`}>
       <div className="min-w-0">
         {/* Wrapped, not truncated: at 1024px this column is about 140px wide, and a cut-off
             name or slug is the one fact the row exists to give. */}
@@ -260,37 +256,38 @@ function HealthRow({ row }: { row: ClientHealth }) {
         ))}
       </ul>
       <div className="text-meta">
-        <span className="text-ink-muted lg:sr-only">Calls, 7 days vs prior: </span>
+        <span className="text-ink-muted xl:sr-only">Calls this week: </span>
         {/* An unearned basis prints the REASON we cannot say, never a dash and never a 0%
             that reads as measured. */}
         {trend.kind === "measured" ? (
           <>
             <span className="tabular-nums text-body font-semibold text-ink">
-              {trend.to} <span className="font-normal text-ink-faint">vs {trend.from}</span>
+              {formatCount(trend.to)},{" "}
+              <span className="font-normal text-ink-muted">was {formatCount(trend.from)}</span>
             </span>
             {/* A differential: arrow, word and colour together. Fewer calls is the bad
                 direction on this board, so a drop is warn and a rise is success. */}
             {trend.droppedPct === 0 ? (
-              <span className="ml-1.5 text-ink-muted lg:ml-0 lg:block">no change</span>
+              <span className="ml-1.5 text-ink-muted xl:ml-0 xl:block">no change</span>
             ) : (
               <span
-                className={`ml-1.5 inline-flex items-center gap-1 font-semibold lg:ml-0 lg:flex ${trend.droppedPct > 0 ? "text-warn" : "text-success"}`}
+                className={`ml-1.5 inline-flex items-baseline gap-1 font-semibold xl:ml-0 xl:flex ${trend.droppedPct > 0 ? "text-warn" : "text-success"}`}
               >
                 {trend.droppedPct > 0 ? (
-                  <TrendingDown aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                  <TrendingDown aria-hidden className="h-3.5 w-3.5 shrink-0 self-center" />
                 ) : (
-                  <TrendingUp aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                  <TrendingUp aria-hidden className="h-3.5 w-3.5 shrink-0 self-center" />
                 )}
                 {trend.droppedPct > 0 ? `down ${trend.droppedPct}%` : `up ${Math.abs(trend.droppedPct)}%`}
               </span>
             )}
           </>
         ) : (
-          <span className="text-ink-muted lg:block">{trend.why}</span>
+          <span className="text-ink-muted xl:block">{trend.why}</span>
         )}
         <span className="mt-0.5 block text-ink-faint">Last call {formatIST(row.last_call_at)}</span>
       </div>
-      <div className="flex flex-wrap items-start gap-2 lg:flex-col">
+      <div className="grid w-fit max-w-full grid-cols-2 gap-2 max-sm:w-full xl:w-auto xl:grid-cols-1">
         {[...remedies(row)].map(([href, cta]) => (
           <Link key={href} href={href} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
             <span className="min-w-0">{cta}</span>
@@ -347,29 +344,30 @@ function SignalCell({ signal, row }: { signal: HealthSignal; row: ClientHealth }
   const spend = signal.rule === "spend_cap_near" ? spendLine(row) : null;
 
   return (
-    <li className="text-meta">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {/* A signal added after this build keeps its row and prints as itself. */}
-        <span className="inline-flex min-w-0 items-center text-body text-ink">
-          <span aria-hidden className={`mr-2 size-1.5 shrink-0 rounded-full ${NOTICE_DOT[signalStatus(signal).tone]}`} />
-          <span className="min-w-0 [overflow-wrap:anywhere]">{copy?.label ?? signal.rule}</span>
-          {copy && (
-            <InfoTip label={copy.label} align="start">
-              {copy.meaning}
-            </InfoTip>
-          )}
-        </span>
-        {count && <span className="text-ink-muted">{count}</span>}
-      </div>
+    <li className="relative pl-3.5 text-meta">
+      {/* On the first line, whatever the name wraps to; everything under it lines up with the name. */}
+      <span
+        aria-hidden
+        className={`absolute left-0 top-2 size-1.5 rounded-full ${NOTICE_DOT[signalStatus(signal).tone]}`}
+      />
+      {/* A signal added after this build keeps its row and prints as itself. */}
+      <span className="text-body text-ink [overflow-wrap:anywhere]">{signalLabel(signal)}</span>
+      {copy && (
+        <InfoTip label={signalLabel(signal)} align="start">
+          {copy.meaning}
+        </InfoTip>
+      )}
+      {count && " "}
+      {count && <span className="inline-block text-ink-muted">{count}</span>}
       {/* The unknown signal's sentence stays visible: it is the instruction, not help. */}
       {!copy && (
-        <p className="mt-0.5 pl-3.5 text-ink-muted">
+        <p className="mt-0.5 text-ink-muted">
           Unknown check. Open the account.
         </p>
       )}
-      {spend && <div className="mt-0.5 pl-3.5 tabular-nums text-ink-muted">{spend}</div>}
+      {spend && <div className="mt-0.5 tabular-nums text-ink-muted">{spend}</div>}
       {signal.causes.length > 0 && (
-        <ul className="mt-0.5 space-y-0.5 pl-3.5">
+        <ul className="mt-0.5 space-y-0.5">
           {signal.causes.map((cause) => (
             <li key={cause} className="text-ink-muted">
               {causeLabel(cause)}
