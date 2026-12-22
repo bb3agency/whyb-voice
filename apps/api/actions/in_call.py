@@ -39,9 +39,11 @@ from apps.api.actions.execution import (
     execute_action,
     may_have_acted,
 )
+from apps.api.actions.jobs import in_call_tool
 from apps.api.actions.schema import SheetsConfig
-from apps.api.actions.service import LoadedTool, in_call_tool
+from apps.api.actions.service import LoadedTool
 from apps.api.actions.whatsapp import SPOKEN_CONSENT_ARGS, spoken_consent_from_args
+from apps.api.campaigns.job_ref import Job
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue
 from apps.api.core.redis import get_redis
@@ -284,18 +286,24 @@ async def _give_back_limit(tool: LoadedTool, call: CallFacts) -> None:
 
 
 async def run_in_call_action(
-    *, tenant_id: UUID, agent_id: UUID, name: str, args: dict[str, Any], call: CallFacts
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    name: str,
+    args: dict[str, Any],
+    call: CallFacts,
+    job: Job | None,
 ) -> InCallAnswer:
     """Run (or accept) the client action `name` on this agent's call, once per call and
     arguments: a repeat answers with the first answer (`reliability/in_call_once.py`)."""
     if not call.call_ref:
         return await _run_in_call_action(
-            tenant_id=tenant_id, agent_id=agent_id, name=name, args=args, call=call
+            tenant_id=tenant_id, agent_id=agent_id, name=name, args=args, call=call, job=job
         )
 
     async def _run() -> dict[str, Any]:
         answer = await _run_in_call_action(
-            tenant_id=tenant_id, agent_id=agent_id, name=name, args=args, call=call
+            tenant_id=tenant_id, agent_id=agent_id, name=name, args=args, call=call, job=job
         )
         return answer.body()
 
@@ -337,13 +345,19 @@ async def _tell_the_team(
 
 
 async def _run_in_call_action(
-    *, tenant_id: UUID, agent_id: UUID, name: str, args: dict[str, Any], call: CallFacts
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    name: str,
+    args: dict[str, Any],
+    call: CallFacts,
+    job: Job | None,
 ) -> InCallAnswer:
     if name == team_alerts.TEAM_ACTION_NAME:
         return await _tell_the_team(tenant_id=tenant_id, agent_id=agent_id, args=args, call=call)
     ids = {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}
     async with tenant_session(tenant_id) as session:
-        tool = await in_call_tool(session, agent_id=agent_id, name=name)
+        tool = await in_call_tool(session, agent_id=agent_id, job=job, name=name)
         if tool is None:
             log.info("client_action_not_live", extra=ids)
             return InCallAnswer("unavailable", NOT_AVAILABLE_SAY)
@@ -363,6 +377,7 @@ async def _run_in_call_action(
                     "tenant_id": str(tenant_id),
                     "tool_id": str(tool.id),
                     "call_ref": call.call_ref,
+                    "job": None if job is None else {"kind": job.kind, "id": str(job.id)},
                     "args": {k: str(v)[:1000] for k, v in args.items()},
                 },
             )

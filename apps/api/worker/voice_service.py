@@ -70,6 +70,7 @@ from apps.api.agents.service import (
     INBOUND_SILENCE_TRUTHFUL_ANSWER,
     credit_stop_prompt,
 )
+from apps.api.campaigns.job_ref import Job
 from apps.api.compliance.service import credits_exhausted
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -712,7 +713,11 @@ async def _take(
     if request.announces:
         await held_callers.hold(request.carrier_call_id, ref=row.ref, again=facts.may_return)
     if route is not None and not facts.no_credit:
-        make_ready_soon(tenant_id, route.agent_id)
+        make_ready_soon(
+            tenant_id,
+            route.agent_id,
+            Job.of(campaign_id=route.campaign_id, inbound_line_id=route.inbound_line_id),
+        )
     log.info("voice_session_opened", extra={**ids, "direction": row.direction})
     if (
         agent.forward is not None

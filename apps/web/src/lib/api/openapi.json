@@ -383,7 +383,7 @@
       },
       "ActionsSettingsOut": {
         "additionalProperties": false,
-        "description": "The agent's master switch and its tools, for the Actions tab in one read.",
+        "description": "What an agent may use, for its Actions tab in one read.",
         "properties": {
           "api_actions_enabled": {
             "title": "Api Actions Enabled",
@@ -20763,6 +20763,25 @@
         "title": "CollectedItemOut",
         "type": "object"
       },
+      "ColumnOut": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "heading"
+        ],
+        "title": "ColumnOut",
+        "type": "object"
+      },
       "CommercialTermsIn": {
         "additionalProperties": false,
         "description": "The terms an operator agreed, as they cross the wire.\n\n**Every amount is a STRING** (`\"9999.00\"`), never a JSON number: `2500.10` has\nalready been through a binary float by the time Pydantic sees it, and these are\nexact NUMERIC rupee amounts (hard rule 7). The two rate fields carry FOUR decimal\nplaces and the fees two, matching their columns and the invoice's own arithmetic \u2014\n`qty x unit = amount` only holds if the rate is published unrounded.\n\n**`null` means UNSET on every field, and unset is not zero.** An `overage_rate` of\n0 is free minutes; an absent one is a plan that quotes no overage at all. Nothing\nhere is defaulted to a number: this endpoint refuses to invent a price.",
@@ -25944,6 +25963,11 @@
             "title": "Events",
             "type": "array"
           },
+          "every_call": {
+            "default": true,
+            "title": "Every Call",
+            "type": "boolean"
+          },
           "include_raw_transcript": {
             "default": false,
             "title": "Include Raw Transcript",
@@ -26102,6 +26126,11 @@
             "title": "Events",
             "type": "array"
           },
+          "every_call": {
+            "default": true,
+            "title": "Every Call",
+            "type": "boolean"
+          },
           "fields": {
             "additionalProperties": {
               "maxLength": 48,
@@ -26217,6 +26246,14 @@
       "CreateSheetEndpointIn": {
         "additionalProperties": false,
         "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/SheetColumnIn"
+            },
+            "maxItems": 40,
+            "title": "Columns",
+            "type": "array"
+          },
           "credential_id": {
             "format": "uuid",
             "title": "Credential Id",
@@ -26242,6 +26279,33 @@
             "minItems": 1,
             "title": "Events",
             "type": "array"
+          },
+          "every_call": {
+            "default": true,
+            "title": "Every Call",
+            "type": "boolean"
+          },
+          "for_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForJobIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "spreadsheet": {
             "maxLength": 512,
@@ -28501,6 +28565,35 @@
         "title": "DeliveryResendOut",
         "type": "object"
       },
+      "DestinationJobOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "campaign",
+              "line"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "DestinationJobOut",
+        "type": "object"
+      },
       "DiagnosisStepOut": {
         "additionalProperties": false,
         "properties": {
@@ -29837,6 +29930,13 @@
             "title": "Auto Subscribe New Events",
             "type": "boolean"
           },
+          "chosen_by": {
+            "items": {
+              "$ref": "#/components/schemas/DestinationJobOut"
+            },
+            "title": "Chosen By",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -29848,6 +29948,11 @@
             },
             "title": "Events",
             "type": "array"
+          },
+          "every_call": {
+            "default": true,
+            "title": "Every Call",
+            "type": "boolean"
           },
           "failing_since": {
             "anyOf": [
@@ -29890,6 +29995,17 @@
             "default": false,
             "title": "Managed By Api Key",
             "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "paused_at": {
             "anyOf": [
@@ -29936,6 +30052,17 @@
               }
             ],
             "title": "Url"
+          },
+          "worksheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worksheet"
           }
         },
         "required": [
@@ -31515,6 +31642,20 @@
           "left"
         ],
         "title": "EveryAgentOut",
+        "type": "object"
+      },
+      "EveryCallIn": {
+        "additionalProperties": false,
+        "properties": {
+          "every_call": {
+            "title": "Every Call",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "every_call"
+        ],
+        "title": "EveryCallIn",
         "type": "object"
       },
       "ExampleLimitsOut": {
@@ -35559,6 +35700,43 @@
         "title": "FollowUpsOut",
         "type": "object"
       },
+      "ForJobIn": {
+        "additionalProperties": false,
+        "description": "The one campaign or line a new destination is for.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instead_of": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instead Of"
+          },
+          "kind": {
+            "enum": [
+              "campaign",
+              "line"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "ForJobIn",
+        "type": "object"
+      },
       "ForgetCallerOut": {
         "additionalProperties": false,
         "properties": {
@@ -39302,24 +39480,6 @@
         "title": "InFlightOut",
         "type": "object"
       },
-      "InboundLineActionsIn": {
-        "additionalProperties": false,
-        "properties": {
-          "off": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 100,
-            "title": "Off",
-            "type": "array"
-          }
-        },
-        "required": [
-          "off"
-        ],
-        "title": "InboundLineActionsIn",
-        "type": "object"
-      },
       "InboundLineNumberIn": {
         "additionalProperties": false,
         "properties": {
@@ -39338,13 +39498,6 @@
       "InboundLineOut": {
         "additionalProperties": false,
         "properties": {
-          "actions_off": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Actions Off",
-            "type": "array"
-          },
           "agent_id": {
             "format": "uuid",
             "title": "Agent Id",
@@ -39454,7 +39607,6 @@
           "published_at",
           "live",
           "awaits_put_live",
-          "actions_off",
           "source_ids",
           "numbers",
           "call_languages",
@@ -41063,6 +41215,168 @@
         "title": "InvoiceUsageOut",
         "type": "object"
       },
+      "JobActionOut": {
+        "additionalProperties": false,
+        "description": "One integration of the agent's, as this campaign or line uses it.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "changed_here": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Here",
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "credential_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "params": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Params",
+            "type": "array"
+          },
+          "pre_call_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pre Call Message"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
+          },
+          "tool_id": {
+            "format": "uuid",
+            "title": "Tool Id",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool_id",
+          "kind",
+          "provider",
+          "name",
+          "description",
+          "trigger",
+          "pre_call_message",
+          "credential_id",
+          "params",
+          "config",
+          "enabled",
+          "allowed",
+          "changed_here",
+          "stopped"
+        ],
+        "title": "JobActionOut",
+        "type": "object"
+      },
+      "JobIntegrationsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/JobActionOut"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnOut"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ResultDestinationOut"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "agent_id",
+          "agent_name",
+          "actions",
+          "results",
+          "columns"
+        ],
+        "title": "JobIntegrationsOut",
+        "type": "object"
+      },
       "JobNotesIn": {
         "additionalProperties": false,
         "description": "A campaign's or an inbound line's whole \"What it notes\" list (D-1028).",
@@ -41138,6 +41452,35 @@
           "applied_now"
         ],
         "title": "JobNotesOut",
+        "type": "object"
+      },
+      "JobRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "campaign",
+              "line"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "JobRef",
         "type": "object"
       },
       "JobRefIn": {
@@ -48244,20 +48587,6 @@
         "title": "MarkFiledIn",
         "type": "object"
       },
-      "MasterSwitchIn": {
-        "additionalProperties": false,
-        "properties": {
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "enabled"
-        ],
-        "title": "MasterSwitchIn",
-        "type": "object"
-      },
       "MaynaHearingOut": {
         "additionalProperties": false,
         "description": "Mayna hearing calls: the switch and what stands before it.",
@@ -49708,6 +50037,29 @@
           "inr_per_month"
         ],
         "title": "NewNumberOut",
+        "type": "object"
+      },
+      "NewSpreadsheetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "worksheet": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Worksheet",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "worksheet"
+        ],
+        "title": "NewSpreadsheetIn",
         "type": "object"
       },
       "NewStatusPostIn": {
@@ -65240,6 +65592,104 @@
         "title": "RestoreIn",
         "type": "object"
       },
+      "ResultDestinationOut": {
+        "additionalProperties": false,
+        "description": "Somewhere this business's results are sent, and whether this job's are.",
+        "properties": {
+          "credential_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "every_call": {
+            "title": "Every Call",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "webhook",
+              "google_sheets",
+              "leadsquared"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "worksheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worksheet"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "url",
+          "worksheet",
+          "name",
+          "credential_id",
+          "events",
+          "enabled",
+          "every_call",
+          "shared"
+        ],
+        "title": "ResultDestinationOut",
+        "type": "object"
+      },
       "RetentionLineOut": {
         "additionalProperties": false,
         "properties": {
@@ -69114,7 +69564,7 @@
       },
       "SetupOut": {
         "additionalProperties": false,
-        "description": "A set-up of the business this agent does not use.",
+        "description": "An action as the business set it up, shared by whichever agents may use it.",
         "properties": {
           "config": {
             "additionalProperties": true,
@@ -69137,6 +69587,10 @@
             "title": "Description",
             "type": "string"
           },
+          "every_agent": {
+            "title": "Every Agent",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -69145,6 +69599,10 @@
           "kind": {
             "title": "Kind",
             "type": "string"
+          },
+          "may_be_every_agent": {
+            "title": "May Be Every Agent",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -69157,6 +69615,17 @@
             },
             "title": "Params",
             "type": "array"
+          },
+          "pre_call_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pre Call Message"
           },
           "provider": {
             "anyOf": [
@@ -69173,6 +69642,13 @@
             "title": "Trigger",
             "type": "string"
           },
+          "twins": {
+            "items": {
+              "$ref": "#/components/schemas/SetupTwinOut"
+            },
+            "title": "Twins",
+            "type": "array"
+          },
           "used_by": {
             "items": {
               "$ref": "#/components/schemas/AgentRef"
@@ -69188,10 +69664,14 @@
           "name",
           "description",
           "trigger",
+          "pre_call_message",
           "credential_id",
           "params",
           "config",
-          "used_by"
+          "used_by",
+          "every_agent",
+          "may_be_every_agent",
+          "twins"
         ],
         "title": "SetupOut",
         "type": "object"
@@ -69218,6 +69698,165 @@
           "said"
         ],
         "title": "SetupProbeOut",
+        "type": "object"
+      },
+      "SetupSavedOut": {
+        "additionalProperties": false,
+        "description": "The set-up after a save, and what the save did to the agents that use it.",
+        "properties": {
+          "changed_agents": {
+            "title": "Changed Agents",
+            "type": "integer"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "credential_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "every_agent": {
+            "title": "Every Agent",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kept": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "may_be_every_agent": {
+            "title": "May Be Every Agent",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "params": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Params",
+            "type": "array"
+          },
+          "pre_call_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pre Call Message"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "switched_off": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Switched Off",
+            "type": "array"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "twins": {
+            "items": {
+              "$ref": "#/components/schemas/SetupTwinOut"
+            },
+            "title": "Twins",
+            "type": "array"
+          },
+          "used_by": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRef"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "provider",
+          "name",
+          "description",
+          "trigger",
+          "pre_call_message",
+          "credential_id",
+          "params",
+          "config",
+          "used_by",
+          "every_agent",
+          "may_be_every_agent",
+          "twins",
+          "changed_agents",
+          "kept",
+          "switched_off"
+        ],
+        "title": "SetupSavedOut",
+        "type": "object"
+      },
+      "SetupTwinOut": {
+        "additionalProperties": false,
+        "description": "Another set-up of the business that is exactly the same.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "used_by": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRef"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "used_by"
+        ],
+        "title": "SetupTwinOut",
         "type": "object"
       },
       "SetupVoiceIn": {
@@ -69367,6 +70006,28 @@
         "title": "SharedRuleOut",
         "type": "object"
       },
+      "SheetColumnIn": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "maxLength": 48,
+            "title": "Field",
+            "type": "string"
+          },
+          "heading": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Heading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "heading"
+        ],
+        "title": "SheetColumnIn",
+        "type": "object"
+      },
       "SheetEndpointOut": {
         "additionalProperties": false,
         "properties": {
@@ -69413,6 +70074,23 @@
           "credential_attached"
         ],
         "title": "SheetEndpointOut",
+        "type": "object"
+      },
+      "SheetTabsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "tabs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tabs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tabs"
+        ],
+        "title": "SheetTabsOut",
         "type": "object"
       },
       "SheetsPickerOut": {
@@ -70905,6 +71583,30 @@
           "languages"
         ],
         "title": "SpokenStyleOut",
+        "type": "object"
+      },
+      "SpreadsheetOut": {
+        "additionalProperties": false,
+        "properties": {
+          "spreadsheet_id": {
+            "title": "Spreadsheet Id",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "worksheet": {
+            "title": "Worksheet",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spreadsheet_id",
+          "url",
+          "worksheet"
+        ],
+        "title": "SpreadsheetOut",
         "type": "object"
       },
       "StaffCurationIn": {
@@ -73493,20 +74195,6 @@
           "trying"
         ],
         "title": "SwitchFailureOut",
-        "type": "object"
-      },
-      "SwitchIn": {
-        "additionalProperties": false,
-        "properties": {
-          "on": {
-            "title": "On",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "on"
-        ],
-        "title": "SwitchIn",
         "type": "object"
       },
       "SwitchPreviewOut": {
@@ -77977,119 +78665,8 @@
         "title": "ToldOut",
         "type": "object"
       },
-      "ToolEditIn": {
+      "ToolFields": {
         "additionalProperties": false,
-        "properties": {
-          "config": {
-            "additionalProperties": true,
-            "title": "Config",
-            "type": "object"
-          },
-          "credential_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Credential Id"
-          },
-          "description": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Description",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "custom_api",
-              "whatsapp",
-              "calendar",
-              "sheets",
-              "payment_link",
-              "crm",
-              "caller_lookup"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "params": {
-            "items": {
-              "$ref": "#/components/schemas/ParamIn"
-            },
-            "maxItems": 50,
-            "title": "Params",
-            "type": "array"
-          },
-          "pre_call_message": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pre Call Message"
-          },
-          "provider": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider"
-          },
-          "scope": {
-            "anyOf": [
-              {
-                "enum": [
-                  "this_agent",
-                  "all_agents"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scope"
-          },
-          "trigger": {
-            "default": "during_call",
-            "enum": [
-              "during_call",
-              "after_call"
-            ],
-            "title": "Trigger",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "name",
-          "description",
-          "config"
-        ],
-        "title": "ToolEditIn",
-        "type": "object"
-      },
-      "ToolIn": {
-        "additionalProperties": false,
-        "description": "A new action.",
         "properties": {
           "config": {
             "additionalProperties": true,
@@ -78180,11 +78757,12 @@
           "description",
           "config"
         ],
-        "title": "ToolIn",
+        "title": "ToolFields",
         "type": "object"
       },
       "ToolOut": {
         "additionalProperties": false,
+        "description": "One integration on one agent: may this agent use it, and who would notice if not.",
         "properties": {
           "agent_id": {
             "format": "uuid",
@@ -78216,10 +78794,6 @@
             "title": "Enabled",
             "type": "boolean"
           },
-          "every_agent": {
-            "title": "Every Agent",
-            "type": "boolean"
-          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -78228,10 +78802,6 @@
           "kind": {
             "title": "Kind",
             "type": "string"
-          },
-          "may_be_every_agent": {
-            "title": "May Be Every Agent",
-            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -78308,11 +78878,11 @@
             "title": "Trigger",
             "type": "string"
           },
-          "twins": {
+          "used_in": {
             "items": {
-              "$ref": "#/components/schemas/TwinOut"
+              "$ref": "#/components/schemas/JobRef"
             },
-            "title": "Twins",
+            "title": "Used In",
             "type": "array"
           }
         },
@@ -78332,9 +78902,7 @@
           "setup_id",
           "own_settings",
           "shared_with",
-          "every_agent",
-          "may_be_every_agent",
-          "twins",
+          "used_in",
           "stopped"
         ],
         "title": "ToolOut",
@@ -78366,185 +78934,6 @@
           "figures"
         ],
         "title": "ToolQuality",
-        "type": "object"
-      },
-      "ToolSavedOut": {
-        "additionalProperties": false,
-        "description": "The action after a save, and what the save did to the other agents that use it.",
-        "properties": {
-          "agent_id": {
-            "format": "uuid",
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "changed_agents": {
-            "title": "Changed Agents",
-            "type": "integer"
-          },
-          "config": {
-            "additionalProperties": true,
-            "title": "Config",
-            "type": "object"
-          },
-          "credential_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Credential Id"
-          },
-          "description": {
-            "title": "Description",
-            "type": "string"
-          },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          },
-          "every_agent": {
-            "title": "Every Agent",
-            "type": "boolean"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kept": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Kept",
-            "type": "array"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "may_be_every_agent": {
-            "title": "May Be Every Agent",
-            "type": "boolean"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "own_settings": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Own Settings",
-            "type": "array"
-          },
-          "params": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Params",
-            "type": "array"
-          },
-          "pre_call_message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pre Call Message"
-          },
-          "provider": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider"
-          },
-          "setup_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Setup Id"
-          },
-          "shared_with": {
-            "items": {
-              "$ref": "#/components/schemas/AgentRef"
-            },
-            "title": "Shared With",
-            "type": "array"
-          },
-          "stopped": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stopped"
-          },
-          "switched_off": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Switched Off",
-            "type": "array"
-          },
-          "trigger": {
-            "title": "Trigger",
-            "type": "string"
-          },
-          "twins": {
-            "items": {
-              "$ref": "#/components/schemas/TwinOut"
-            },
-            "title": "Twins",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "agent_id",
-          "kind",
-          "provider",
-          "name",
-          "description",
-          "enabled",
-          "trigger",
-          "pre_call_message",
-          "credential_id",
-          "params",
-          "config",
-          "setup_id",
-          "own_settings",
-          "shared_with",
-          "every_agent",
-          "may_be_every_agent",
-          "twins",
-          "stopped",
-          "changed_agents",
-          "kept",
-          "switched_off"
-        ],
-        "title": "ToolSavedOut",
         "type": "object"
       },
       "TopUpAttemptOut": {
@@ -80805,30 +81194,6 @@
           "model_asked_ms"
         ],
         "title": "TurnTimingOut",
-        "type": "object"
-      },
-      "TwinOut": {
-        "additionalProperties": false,
-        "description": "Another set-up of the business that is exactly the same as this agent's.",
-        "properties": {
-          "agents": {
-            "items": {
-              "$ref": "#/components/schemas/AgentRef"
-            },
-            "title": "Agents",
-            "type": "array"
-          },
-          "setup_id": {
-            "format": "uuid",
-            "title": "Setup Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "setup_id",
-          "agents"
-        ],
-        "title": "TwinOut",
         "type": "object"
       },
       "UnattributedSpendOut": {
@@ -87440,6 +87805,20 @@
         "title": "WritePromptIn",
         "type": "object"
       },
+      "apps__api__actions__job_routes__SwitchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "SwitchIn",
+        "type": "object"
+      },
       "apps__api__admin__routes__KycRecordOut": {
         "additionalProperties": false,
         "properties": {
@@ -87571,6 +87950,20 @@
           "reply"
         ],
         "title": "TestTurnOut",
+        "type": "object"
+      },
+      "apps__api__campaigns__improve_routes__SwitchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "SwitchIn",
         "type": "object"
       },
       "apps__api__compliance__kyc_routes__KycRecordOut": {
@@ -89984,6 +90377,74 @@
         ]
       }
     },
+    "/v1/action-setups": {
+      "get": {
+        "operationId": "list_action_setups_v1_action_setups_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SetupOut"
+                  },
+                  "title": "Response List Action Setups V1 Action Setups Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Every action set up for the business, and which agents use each",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:read"
+      },
+      "post": {
+        "operationId": "create_action_setup_v1_action_setups_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Set an action up for the business; no agent uses it until one is allowed to",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
     "/v1/action-setups/{setup_id}": {
       "delete": {
         "operationId": "delete_setup_v1_action_setups__setup_id__delete",
@@ -90011,6 +90472,54 @@
           }
         },
         "summary": "Delete a set-up no agent uses",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      },
+      "put": {
+        "operationId": "update_action_setup_v1_action_setups__setup_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "setup_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Setup Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupSavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Change a shared set-up, for everything that has not changed it for itself",
         "tags": [
           "actions"
         ],
@@ -90061,6 +90570,56 @@
           }
         },
         "summary": "Make a set-up one for every agent, new ones too, or stop",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/action-setups/{setup_id}/merge/{into_id}": {
+      "post": {
+        "operationId": "merge_action_setups_v1_action_setups__setup_id__merge__into_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "setup_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Setup Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "into_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Into Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Keep one set-up where two are exactly the same",
         "tags": [
           "actions"
         ],
@@ -101170,109 +101729,11 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "The Actions tab: master switch + configured tools",
+        "summary": "What an agent may use, and what the business has ready for it",
         "tags": [
           "actions"
         ],
         "x-whyb-permission": "org:read"
-      },
-      "post": {
-        "operationId": "create_action_v1_agents__agent_id__actions_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ToolIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ToolOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Add an in-call action to an agent (off when set up in view-as)",
-        "tags": [
-          "actions"
-        ],
-        "x-whyb-permission": "org:manage"
-      }
-    },
-    "/v1/agents/{agent_id}/actions/enabled": {
-      "put": {
-        "operationId": "set_master_switch_v1_agents__agent_id__actions_enabled_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MasterSwitchIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActionsSettingsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "The master 'Enable actions' switch \u2014 live calls follow at once",
-        "tags": [
-          "actions"
-        ],
-        "x-whyb-permission": "org:manage"
       }
     },
     "/v1/agents/{agent_id}/actions/use/{setup_id}": {
@@ -101366,64 +101827,6 @@
           "actions"
         ],
         "x-whyb-permission": "org:manage"
-      },
-      "put": {
-        "operationId": "update_action_v1_agents__agent_id__actions__tool_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "tool_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tool Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ToolEditIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ToolSavedOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Edit an in-call action, for this agent or for every agent that uses it",
-        "tags": [
-          "actions"
-        ],
-        "x-whyb-permission": "org:manage"
       }
     },
     "/v1/agents/{agent_id}/actions/{tool_id}/enabled": {
@@ -101480,66 +101883,6 @@
           }
         },
         "summary": "Switch one action on or off \u2014 live calls follow at once",
-        "tags": [
-          "actions"
-        ],
-        "x-whyb-permission": "org:manage"
-      }
-    },
-    "/v1/agents/{agent_id}/actions/{tool_id}/join/{setup_id}": {
-      "post": {
-        "operationId": "join_setups_v1_agents__agent_id__actions__tool_id__join__setup_id__post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "tool_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tool Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "setup_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Setup Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ToolOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Keep one set-up where two are exactly the same",
         "tags": [
           "actions"
         ],
@@ -110873,7 +111216,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SwitchIn"
+                "$ref": "#/components/schemas/apps__api__campaigns__improve_routes__SwitchIn"
               }
             }
           },
@@ -112829,7 +113172,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SwitchIn"
+                "$ref": "#/components/schemas/apps__api__campaigns__improve_routes__SwitchIn"
               }
             }
           },
@@ -120498,56 +120841,6 @@
         "x-whyb-permission": "org:manage"
       }
     },
-    "/v1/inbound-lines/{line_id}/actions": {
-      "put": {
-        "operationId": "set_actions_v1_inbound_lines__line_id__actions_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "line_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Line Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InboundLineActionsIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InboundLineOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Switch the agent's actions on or off for this line",
-        "tags": [
-          "inbound"
-        ],
-        "x-whyb-permission": "org:manage"
-      }
-    },
     "/v1/inbound-lines/{line_id}/archive": {
       "post": {
         "operationId": "archive_line_v1_inbound_lines__line_id__archive_post",
@@ -122960,6 +123253,57 @@
         "x-whyb-permission": "org:manage"
       }
     },
+    "/v1/integrations/endpoints/{endpoint_id}/every-call": {
+      "put": {
+        "description": "No code: the destination was approved with one, and only which calls it is told about\nchanges.",
+        "operationId": "set_every_call_v1_integrations_endpoints__endpoint_id__every_call_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "endpoint_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Endpoint Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EveryCallIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send every call there, or only the campaigns and lines that choose it",
+        "tags": [
+          "integrations"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
     "/v1/integrations/endpoints/{endpoint_id}/resume": {
       "post": {
         "description": "An endpoint whose every delivery failed for three days is paused, not deactivated: what it would have been sent is kept (`status: held`). Resume sends every held delivery and every delivery that failed since the failures began, oldest first, each under its own envelope `id`. Idempotent: an endpoint that is not paused answers `resumed: false`. 422 `endpoint_inactive` for a deactivated endpoint.",
@@ -123166,6 +123510,106 @@
           }
         },
         "summary": "Open Google's file picker on the connected Google account",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/integrations/google-sheets/{credential_id}/spreadsheets": {
+      "post": {
+        "operationId": "create_spreadsheet_v1_integrations_google_sheets__credential_id__spreadsheets_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSpreadsheetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpreadsheetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Make a new spreadsheet in the connected Google account's own Drive",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/tabs": {
+      "get": {
+        "operationId": "spreadsheet_tabs_v1_integrations_google_sheets__credential_id__spreadsheets__spreadsheet_id__tabs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spreadsheet_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{20,200}$",
+              "title": "Spreadsheet Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetTabsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The tabs of a spreadsheet the account chose",
         "tags": [
           "actions"
         ],
@@ -123450,6 +123894,415 @@
         "summary": "Send a pending invitation again (owner only)",
         "tags": [
           "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/job-integrations/{kind}/{job_id}": {
+      "get": {
+        "operationId": "read_job_integrations_v1_job_integrations__kind___job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "campaign",
+                "line"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobIntegrationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What a campaign or line uses during its calls, and where its results go",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:read"
+      }
+    },
+    "/v1/job-integrations/{kind}/{job_id}/actions/{tool_id}": {
+      "put": {
+        "operationId": "change_job_action_v1_job_integrations__kind___job_id__actions__tool_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "campaign",
+                "line"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobIntegrationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Set an integration differently for this campaign or line",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/job-integrations/{kind}/{job_id}/actions/{tool_id}/enabled": {
+      "put": {
+        "operationId": "switch_job_action_v1_job_integrations__kind___job_id__actions__tool_id__enabled_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "campaign",
+                "line"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/apps__api__actions__job_routes__SwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobIntegrationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Use an integration on this campaign's or line's calls, or stop",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/job-integrations/{kind}/{job_id}/actions/{tool_id}/test": {
+      "post": {
+        "description": "`actions/routes.test_action` for one job, held to the same view-as rule: a stored key\ngoes nowhere the owner has not switched on.",
+        "operationId": "test_job_action_v1_job_integrations__kind___job_id__actions__tool_id__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "campaign",
+                "line"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestActionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Run it once for real, as this campaign or line set it up",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/job-integrations/{kind}/{job_id}/actions/{tool_id}/use-shared": {
+      "post": {
+        "operationId": "job_action_use_shared_v1_job_integrations__kind___job_id__actions__tool_id__use_shared_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "campaign",
+                "line"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobIntegrationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Go back to the shared settings",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/job-integrations/{kind}/{job_id}/results/{endpoint_id}": {
+      "put": {
+        "operationId": "choose_result_destination_v1_job_integrations__kind___job_id__results__endpoint_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "campaign",
+                "line"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "endpoint_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Endpoint Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/apps__api__actions__job_routes__SwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobIntegrationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send this campaign's or line's results there, or stop",
+        "tags": [
+          "actions"
         ],
         "x-whyb-permission": "org:manage"
       }

@@ -9,7 +9,7 @@
  */
 
 import { livePoll } from "@/lib/live/liveStatus";
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { lookup } from "@/lib/lookup";
 
@@ -287,7 +287,7 @@ export function useCreateEndpoint(session: Session) {
         }),
       );
     },
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["endpoints", session.orgSlug] }),
+    onSuccess: () => void refreshDestinations(client, session),
   });
 }
 
@@ -373,8 +373,27 @@ export function useCreateSheetsEndpoint(session: Session) {
         }),
       );
     },
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["endpoints", session.orgSlug] }),
+    onSuccess: () => void refreshDestinations(client, session),
   });
+}
+
+/** For every call of the business, or only the campaigns and lines that chose it (D-1178). */
+export function useSetEveryCall(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ endpointId, everyCall }: { endpointId: string; everyCall: boolean }) =>
+      apiRequest<Endpoint>(session, `/v1/integrations/endpoints/${encodeURIComponent(endpointId)}/every-call`, {
+        method: "PUT",
+        body: { every_call: everyCall },
+      }),
+    onSuccess: () => refreshDestinations(client, session),
+  });
+}
+
+/** The business's list of destinations, and every campaign's and line's choice from it. */
+function refreshDestinations(client: QueryClient, session: Session) {
+  void client.invalidateQueries({ queryKey: actionKeys.jobs(session.orgSlug) });
+  return client.invalidateQueries({ queryKey: ["endpoints", session.orgSlug] });
 }
 
 export function useDeactivateEndpoint(session: Session) {
@@ -382,7 +401,7 @@ export function useDeactivateEndpoint(session: Session) {
   return useMutation({
     mutationFn: (endpointId: string) =>
       apiRequest<void>(session, `/v1/integrations/endpoints/${endpointId}`, { method: "DELETE" }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["endpoints", session.orgSlug] }),
+    onSuccess: () => void refreshDestinations(client, session),
   });
 }
 
@@ -407,7 +426,7 @@ export function useUpdateEndpoint(session: Session) {
         }),
       );
     },
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["endpoints", session.orgSlug] }),
+    onSuccess: () => void refreshDestinations(client, session),
   });
 }
 
@@ -429,7 +448,7 @@ export function useRotateEndpointSecret(session: Session) {
         method: "POST",
         body: graceMinutes === undefined ? {} : { grace_minutes: graceMinutes },
       }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["endpoints", session.orgSlug] }),
+    onSuccess: () => void refreshDestinations(client, session),
   });
 }
 

@@ -34,8 +34,10 @@ from apps.api.actions.execution import (
     execute_action,
     may_have_acted,
 )
+from apps.api.actions.jobs import tool_for, tools_for
 from apps.api.actions.schema import ParamSpec, lead_field_key
-from apps.api.actions.service import LoadedTool, actions_enabled, get_tool, list_tools
+from apps.api.actions.service import LoadedTool, actions_enabled
+from apps.api.campaigns.job_ref import Job, job_of_call
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
@@ -78,6 +80,14 @@ def _transient(status: str, payload: dict[str, Any]) -> bool:
     return status in _TRANSIENT_CODES and (code == 429 or (isinstance(code, int) and code >= 500))
 
 
+def _job_of(named: Any) -> Job | None:
+    """The campaign or line a queued action ran for. One the release before D-1178 queued
+    names none."""
+    if not isinstance(named, dict):
+        return None
+    return Job("campaign" if named["kind"] == "campaign" else "line", UUID(str(named["id"])))
+
+
 async def run_client_action(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     tool_id = UUID(str(payload["tool_id"]))
@@ -87,7 +97,7 @@ async def run_client_action(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     attempt = job_try(ctx)
     ids = {"tenant_id": str(tenant_id), "tool_id": str(tool_id)}
     async with tenant_session(tenant_id) as session:
-        tool = await get_tool(session, tool_id=tool_id)
+        tool = await tool_for(session, tool_id=tool_id, job=_job_of(payload.get("job")))
         if tool is None:
             log.info("client_action_background_tool_gone", extra=ids)
             return "tool_gone"
@@ -173,10 +183,9 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
             await session.execute(
                 text(
                     "SELECT c.agent_id, c.engine_call_id, c.direction, c.from_e164, c.to_e164, "
-                    "e.data, l.actions_off, c.caller_id_hidden, p.phone_e164, "
+                    "e.data, c.caller_id_hidden, p.phone_e164, "
                     "c.forwarding_test_id IS NOT NULL FROM calls c "
                     "LEFT JOIN call_extractions e ON e.call_id = c.id "
-                    "LEFT JOIN inbound_lines l ON l.id = c.inbound_line_id "
                     "LEFT JOIN leads p ON p.id = c.lead_id "
                     "WHERE c.id = :cid"
                 ),
@@ -185,15 +194,15 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
         ).first()
         if row is None or not await actions_enabled(session, agent_id=UUID(str(row[0]))):
             return "none"
-        if row[9]:
+        if row[8]:
             # Our own check that a forwarded number reaches the agent: nobody called.
             return "forwarding_test"
-        # The actions the inbound line that took the call switched off (D-997).
-        off = set(row[6] or ())
+        # As the campaign or line of the call uses them (D-1178).
+        job = await job_of_call(session, call_id)
         tools = [
             tool
-            for tool in await list_tools(session, agent_id=UUID(str(row[0])))
-            if tool.enabled and tool.trigger == "after_call" and tool.name not in off
+            for tool in await tools_for(session, agent_id=UUID(str(row[0])), job=job)
+            if tool.enabled and tool.trigger == "after_call"
         ]
         # A call whose reading failed is read again for a day (`workers/extraction_reread`),
         # which queues this job once more: an action that carries its details waits for that
@@ -202,7 +211,7 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
             tools = [tool for tool in tools if not _says_what_was_read(tool)]
     # A forwarded call that showed the business's own number is filed under the call-back
     # number the caller gave, or under nobody (D-746).
-    caller = row[4] if row[2] == "outbound" else row[8] if row[7] else row[3]
+    caller = row[4] if row[2] == "outbound" else row[7] if row[6] else row[3]
     # `call_id` lets a CRM push note the call's summary on the record it saved.
     facts = CallFacts(
         call_ref=row[1] or str(call_id), caller_e164=caller, direction=row[2], call_id=call_id

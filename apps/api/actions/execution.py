@@ -381,6 +381,7 @@ async def execute_action(
                 "status": result.status,
                 "source": source,
                 "call_ref": facts.call_ref or "",
+                "credential_id": None if tool.credential_id is None else str(tool.credential_id),
                 "duration_ms": int((time.monotonic() - started) * 1000),
             },
         )

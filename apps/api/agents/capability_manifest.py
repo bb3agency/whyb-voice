@@ -15,11 +15,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
-from apps.api.actions import service as action_service
+from apps.api.actions import jobs as action_jobs
 from apps.api.agents import hot_facts, script_builder
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit
 from apps.api.agents.script_lint import CapabilityManifest, LintContext, owner_prohibitions
 from apps.api.agents.starters import TRADES
+from apps.api.campaigns.job_ref import Job
 from apps.api.core.errors import ProblemError
 from apps.api.teach import pinned as pinned_store
 from apps.api.team_alerts import service as team_alerts
@@ -33,12 +34,13 @@ MAX_FACT_CHARS: Final = 3_000
 
 
 async def manifest_for(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, job: Job | None = None
 ) -> CapabilityManifest:
-    """This agent's capability manifest, from its live in-call actions, the account's call
+    """What this agent can do, on one campaign's or line's calls when `job` names it, from its
+    live in-call actions, the account's call
     backs, its hand-over switch and calling direction, its team alerts and its leads'
     sources."""
-    tools = await action_service.in_call_tools(session, agent_id=agent_id)
+    tools = await action_jobs.in_call_tools(session, agent_id=agent_id, job=job)
     kinds = {tool.kind for tool in tools}
     agent = (
         await session.execute(
@@ -92,7 +94,7 @@ async def owner_facts(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID)
 
 
 async def lint_context_for(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, job: Job | None = None
 ) -> LintContext:
     """What this agent's script is checked against (`script_lint.script_problems`)."""
     row = (
@@ -110,7 +112,7 @@ async def lint_context_for(
         raise ProblemError.not_found("Agent")
     facts = await owner_facts(session, tenant_id=tenant_id, agent_id=agent_id)
     return LintContext(
-        manifest=await manifest_for(session, tenant_id=tenant_id, agent_id=agent_id),
+        manifest=await manifest_for(session, tenant_id=tenant_id, agent_id=agent_id, job=job),
         facts=" ".join(facts),
         owner_rules=owner_prohibitions(facts),
         agent_name=str(row[0] or ""),

@@ -553,7 +553,7 @@ async def test_the_dial_waits_for_no_lookup_when_the_agent_has_none(
 ) -> None:
     from apps.api.actions import pre_dial
 
-    async def _none(session: Any, *, agent_id: Any) -> list[LoadedTool]:
+    async def _none(session: Any, *, agent_id: Any, job: Any) -> list[LoadedTool]:
         return [_tool(kind="calendar")]
 
     monkeypatch.setattr(pre_dial, "in_call_tools", _none)
@@ -561,6 +561,7 @@ async def test_the_dial_waits_for_no_lookup_when_the_agent_has_none(
         object(),  # type: ignore[arg-type]
         tenant_id=uuid.uuid4(),
         agent_id=uuid.uuid4(),
+        job=None,
         phone_e164=CALLER,
     )
     assert got == pre_dial.CallerPrefill()

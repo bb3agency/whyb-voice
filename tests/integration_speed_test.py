@@ -490,7 +490,7 @@ async def test_a_call_opening_renews_the_token_and_opens_the_connection_without_
     async def _session(_: Any) -> AsyncIterator[object]:
         yield object()
 
-    async def _tools(session: Any, *, agent_id: Any) -> list[LoadedTool]:
+    async def _tools(session: Any, *, agent_id: Any, job: Any) -> list[LoadedTool]:
         return [calendar, link, own]
 
     async def _resolve(session: Any, *, tenant_id: Any, credential_id: Any) -> ResolvedCredential:
@@ -505,7 +505,7 @@ async def test_a_call_opening_renews_the_token_and_opens_the_connection_without_
         "egress_client",
         lambda **_: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
     )
-    await ready.make_ready(uuid.uuid4(), uuid.uuid4())
+    await ready.make_ready(uuid.uuid4(), uuid.uuid4(), None)
 
     opened = {r.url.host: r for r in sent if r.method == "HEAD"}
     assert set(opened) == {"www.googleapis.com", "api.razorpay.com", "api.interakt.ai"}
@@ -519,6 +519,6 @@ async def test_getting_ready_never_breaks_the_call(monkeypatch: pytest.MonkeyPat
         raise RuntimeError("no database")
 
     monkeypatch.setattr(ready, "tenant_session", _down)
-    await ready.make_ready(uuid.uuid4(), uuid.uuid4())
-    ready.make_ready_soon(uuid.uuid4(), uuid.uuid4())
+    await ready.make_ready(uuid.uuid4(), uuid.uuid4(), None)
+    ready.make_ready_soon(uuid.uuid4(), uuid.uuid4(), None)
     await asyncio.gather(*ready._READYING)

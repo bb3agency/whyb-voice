@@ -257,6 +257,7 @@ class AgentRoute:
 
     agent_id: UUID
     inbound_line_id: UUID | None
+    campaign_id: UUID | None
     secret: str | None
 
 
@@ -276,9 +277,9 @@ async def read_route(ref: EngineAgentRef, session: AsyncSession | None = None) -
         await session.execute(
             text(
                 "SELECT agent_id, inbound_line_id, action_secret_ciphertext, action_secret_nonce, "
-                "action_secret_dek_wrapped, action_secret_dek_nonce, action_secret_kek_version "
-                "FROM engine_agent_routes WHERE engine = :engine AND engine_agent_ref = :ref "
-                "AND active"
+                "action_secret_dek_wrapped, action_secret_dek_nonce, action_secret_kek_version, "
+                "campaign_id FROM engine_agent_routes WHERE engine = :engine "
+                "AND engine_agent_ref = :ref AND active"
             ),
             {"engine": ENGINE, "ref": ref},
         )
@@ -289,6 +290,7 @@ async def read_route(ref: EngineAgentRef, session: AsyncSession | None = None) -
     return AgentRoute(
         agent_id=UUID(str(row[0])),
         inbound_line_id=UUID(str(row[1])) if row[1] is not None else None,
+        campaign_id=UUID(str(row[7])) if row[7] is not None else None,
         secret=open_action_secret(envelope, engine=ENGINE, engine_agent_ref=ref)
         if envelope is not None
         else None,

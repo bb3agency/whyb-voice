@@ -59,7 +59,7 @@ def wired(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
     monkeypatch.setattr(client_actions, "tenant_session", _session)
     monkeypatch.setattr(client_actions, "actions_enabled", _enabled)
-    monkeypatch.setattr(client_actions, "list_tools", _tools)
+    monkeypatch.setattr(client_actions, "tools_for", _tools)
     monkeypatch.setattr(client_actions, "execute_action", _execute)
     monkeypatch.setattr(
         client_actions, "alert", lambda _st, code, **_kw: state["alarms"].append(code)

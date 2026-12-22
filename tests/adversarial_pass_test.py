@@ -805,6 +805,10 @@ _TOMORROW_NOON_IST = (
     + timedelta(days=1)
 ).isoformat() + "T12:00:00+05:30"
 
+#: `{kind}` and `{job_id}` name other things on other routes; here they are a line and its id.
+_JOB_PATH = "/v1/job-integrations/{kind}/{job_id}"
+
+
 #: Routes in `_IDOR_ROUTES` that take a multipart form rather than JSON: a JSON body would be
 #: refused as a missing file (422) before the handler reads the id, so the sweep sends this
 #: smallest valid upload instead.
@@ -995,7 +999,41 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("GET", "/v1/inbound-lines/{line_id}", {}, {}),
     ("PATCH", "/v1/inbound-lines/{line_id}", {"name": "Taken"}, {}),
     ("PUT", "/v1/inbound-lines/{line_id}/sources", {"source_ids": []}, {}),
-    ("PUT", "/v1/inbound-lines/{line_id}/actions", {"off": []}, {}),
+    # D-1178: a job's own integrations, as a line's (`_JOB_PATH`). The campaign or line is
+    # read under RLS first.
+    ("GET", "/v1/job-integrations/{kind}/{job_id}", {}, {}),
+    (
+        "PUT",
+        "/v1/job-integrations/{kind}/{job_id}/actions/{tool_id}/enabled",
+        {"enabled": False},
+        {},
+    ),
+    (
+        "PUT",
+        "/v1/job-integrations/{kind}/{job_id}/actions/{tool_id}",
+        {"kind": "custom_api", "name": "sweep_tool", "description": "d", "config": {}},
+        {},
+    ),
+    ("POST", "/v1/job-integrations/{kind}/{job_id}/actions/{tool_id}/use-shared", {}, {}),
+    ("POST", "/v1/job-integrations/{kind}/{job_id}/actions/{tool_id}/test", {}, {}),
+    (
+        "PUT",
+        "/v1/job-integrations/{kind}/{job_id}/results/{endpoint_id}",
+        {"enabled": False},
+        {},
+    ),
+    (
+        "POST",
+        "/v1/integrations/google-sheets/{credential_id}/spreadsheets",
+        {"title": "idor sweep", "worksheet": "Calls"},
+        {},
+    ),
+    (
+        "GET",
+        "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/tabs",
+        {},
+        {},
+    ),
     ("GET", "/v1/inbound-lines/{line_id}/notes", {}, {}),
     ("PUT", "/v1/inbound-lines/{line_id}/notes", {"fields": []}, {}),
     ("GET", "/v1/inbound-lines/{line_id}/lead-suggestions", {}, {}),
@@ -1117,6 +1155,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("POST", "/v1/integrations/endpoints/{endpoint_id}/test", {}, {}),
     ("POST", "/v1/integrations/endpoints/{endpoint_id}/resume", {}, {}),
     ("PATCH", "/v1/integrations/endpoints/{endpoint_id}", {"events": ["lead.created"]}, {}),
+    ("PUT", "/v1/integrations/endpoints/{endpoint_id}/every-call", {"every_call": False}, {}),
     ("DELETE", "/v1/invitations/{invitation_id}", {}, {}),
     ("POST", "/v1/invitations/{invitation_id}/resend", {}, {}),
     ("DELETE", "/v1/lead-sources/{webhook_id}", {}, {}),
@@ -1218,19 +1257,12 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # even the `{tool_id}` ones refuse a neighbour's agent at 404 before the tool is touched;
     # the tool is seeded anyway so the neighbour's real tool id drives the path.
     ("GET", "/v1/agents/{agent_id}/actions", {}, {}),
-    ("PUT", "/v1/agents/{agent_id}/actions/enabled", {"enabled": False}, {}),
     # D-1164. Whether a neighbour's agent may look public facts up on its calls.
     ("GET", "/v1/agents/{agent_id}/public-lookups", {}, {}),
     ("PUT", "/v1/agents/{agent_id}/public-lookups", {"enabled": False}, {}),
     (
-        "POST",
-        "/v1/agents/{agent_id}/actions",
-        {"kind": "custom_api", "name": "sweep_tool", "description": "d", "config": {}},
-        {},
-    ),
-    (
         "PUT",
-        "/v1/agents/{agent_id}/actions/{tool_id}",
+        "/v1/action-setups/{setup_id}",
         {"kind": "custom_api", "name": "sweep_tool", "description": "d", "config": {}},
         {},
     ),
@@ -1240,7 +1272,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # neighbour's is absent (404).
     ("POST", "/v1/agents/{agent_id}/actions/use/{setup_id}", {}, {}),
     ("POST", "/v1/agents/{agent_id}/actions/{tool_id}/use-shared", {}, {}),
-    ("POST", "/v1/agents/{agent_id}/actions/{tool_id}/join/{setup_id}", {}, {}),
+    ("POST", "/v1/action-setups/{setup_id}/merge/{setup_id}", {}, {}),
     ("PUT", "/v1/action-setups/{setup_id}/every-agent", {"enabled": False}, {}),
     ("DELETE", "/v1/action-setups/{setup_id}", {}, {}),
     ("POST", "/v1/agents/{agent_id}/actions/{tool_id}/test", {}, {}),
@@ -1518,6 +1550,8 @@ async def test_a_neighbours_object_id_is_not_found_and_never_forbidden(
     _user_b, token_b = await _make_member(uuid.UUID(str(org_b["id"])))
     ids = await _seed_one_of_everything(tenant_a, user_a)
     ids["kind"] = next(iter(LESSONS))
+    # Google's own id for a file: the connection in front of it is what a neighbour owns.
+    ids["spreadsheet_id"] = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg"
 
     headers = {"Authorization": f"Bearer {token_b}", "X-Org-Slug": str(org_b["slug"])}
     offenders: list[str] = []
@@ -1530,6 +1564,8 @@ async def test_a_neighbours_object_id_is_not_found_and_never_forbidden(
         for index, (method, template, body, extra_headers) in enumerate(_IDOR_ROUTES):
             monkeypatch.setattr(ratelimit, "KEY_PREFIX", f"{prefix}:r{index}")
             path = template
+            if template.startswith(_JOB_PATH):
+                path = path.replace(_JOB_PATH, f"/v1/job-integrations/line/{ids['line_id']}")
             for key, value in ids.items():
                 path = path.replace("{" + key + "}", value)
             assert "{" not in path, f"{template}: the sweep has no id for this parameter"
@@ -1763,7 +1799,7 @@ _BODY_REFERENCE_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str],
     ),
     (
         "POST",
-        "/v1/agents/{agent_id}/actions",
+        "/v1/action-setups",
         {
             "kind": "custom_api",
             "name": "body_ref_tool",

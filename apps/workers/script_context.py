@@ -32,6 +32,7 @@ from apps.api.agents.script_lint import LintContext, agent_lines, instruction_fi
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, ExampleLimits
 from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.campaigns import workspace
+from apps.api.campaigns.job_ref import Job
 from apps.api.campaigns.script_history import pip_owns
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
@@ -343,13 +344,22 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         # dialled (`JobDetails.placed`).
         details = (await campaign_details(session, campaign_id)).placed()
         brief = await script_proposals.brief_for(
-            session, tenant_id, space.agent_id, language=part_language or row.main_language
+            session,
+            tenant_id,
+            space.agent_id,
+            language=part_language or row.main_language,
+            job=Job("campaign", campaign_id),
         )
         brief = replace(
             brief.on_calls(placed=True),
             collect=collect_labels(details.asked),
         )
-        lint = await lint_context_for(session, tenant_id=tenant_id, agent_id=space.agent_id)
+        lint = await lint_context_for(
+            session,
+            tenant_id=tenant_id,
+            agent_id=space.agent_id,
+            job=Job("campaign", campaign_id),
+        )
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "campaign", campaign_id)
@@ -413,10 +423,12 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         focus = row.focus if asked and isinstance(row.focus, dict) else None
         part_language = focus.get("language") if focus is not None else None
         brief = await script_proposals.brief_for(
-            session, tenant_id, line.agent_id, language=part_language
+            session, tenant_id, line.agent_id, language=part_language, job=Job("line", line_id)
         )
         brief = replace(brief.on_calls(placed=False), collect=collect_labels(details.asked))
-        lint = await lint_context_for(session, tenant_id=tenant_id, agent_id=line.agent_id)
+        lint = await lint_context_for(
+            session, tenant_id=tenant_id, agent_id=line.agent_id, job=Job("line", line_id)
+        )
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "line", line_id)

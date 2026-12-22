@@ -13,7 +13,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, Protocol
 from uuid import UUID
 
 from sqlalchemy import text
@@ -176,6 +176,27 @@ class LoadedTool:
     own_settings: tuple[str, ...] = ()
 
 
+class Configured(Protocol):
+    """An action as somebody keeps it: a `LoadedTool`, or the business's `setups.Setup`."""
+
+    @property
+    def kind(self) -> str: ...
+    @property
+    def provider(self) -> str | None: ...
+    @property
+    def description(self) -> str: ...
+    @property
+    def trigger(self) -> str: ...
+    @property
+    def pre_call_message(self) -> str | None: ...
+    @property
+    def credential_id(self) -> UUID | None: ...
+    @property
+    def params(self) -> list[dict[str, Any]]: ...
+    @property
+    def config(self) -> dict[str, Any]: ...
+
+
 def normal_config(kind: str, config: Mapping[str, Any]) -> dict[str, Any]:
     """A stored config with every setting of its kind present, for comparing two. One its
     model no longer reads is compared as it stands."""
@@ -218,7 +239,7 @@ def _is_sheet_record(kind: str, config: Mapping[str, Any]) -> bool:
 
 
 def _assert_not_after_call_work(
-    *, kind: str, trigger: str, config: Mapping[str, Any], previous: LoadedTool | None
+    *, kind: str, trigger: str, config: Mapping[str, Any], previous: Configured | None
 ) -> None:
     """What happens after a call has one home each: a Follow-up started by "call ended"
     does the work, and an Integrations destination receives the results (a sheet row, the
@@ -254,7 +275,7 @@ def _validate(
     trigger: str,
     params_raw: list[dict[str, Any]],
     config_raw: dict[str, Any],
-    previous: LoadedTool | None,
+    previous: Configured | None,
 ) -> tuple[list[ParamSpec], ActionConfig]:
     """Every rule a tool must satisfy before it can be stored, as actionable refusals.
     `previous` is the stored tool an edit replaces, None for a new one."""
@@ -371,7 +392,7 @@ def check_definition(
     trigger: str,
     params: list[dict[str, Any]],
     config: dict[str, Any],
-    previous: LoadedTool | None,
+    previous: Configured | None,
 ) -> None:
     """The stored-tool rules, asked before anything is written — so a card describing an
     action that `create_tool` or `update_tool` would refuse is never shown."""
@@ -387,17 +408,58 @@ def check_definition(
     )
 
 
-async def agent_field_keys(session: AsyncSession, *, agent_id: UUID) -> set[str]:
-    """The keys of the details this agent's calls note, for validating `field:<key>`
-    bindings: what any campaign or line in its voice notes (D-1028), and the core every call
-    notes (`whyb_shared.lead_fields`). RLS scopes the read to this tenant."""
+async def assert_usable(
+    session: AsyncSession,
+    *,
+    agent_id: UUID | None,
+    previous: Configured | None,
+    vet_urls: bool = True,
+    kind: str,
+    provider: str | None,
+    name: str,
+    description: str,
+    trigger: str,
+    pre_call_message: str | None,
+    credential_id: UUID | None,
+    params: list[dict[str, Any]],
+    config: dict[str, Any],
+) -> tuple[list[ParamSpec], ActionConfig]:
+    """Every rule an action must meet before it is stored, whoever keeps it: an agent, the
+    business's shared set-up (`agent_id=None`) or one campaign or line."""
+    del pre_call_message
+    # Proved this tenant's before anything else (`_assert_credential_fits` says why).
+    await assert_visible(session, "credential", credential_id)
+    parsed_params, parsed_config = _validate(
+        kind=kind,
+        provider=provider,
+        name=name,
+        description=description,
+        trigger=trigger,
+        params_raw=params,
+        config_raw=config,
+        previous=previous,
+    )
+    await _assert_lead_fields(session, agent_id=agent_id, params=parsed_params)
+    await _assert_credential_fits(
+        session, kind=kind, provider=provider, credential_id=credential_id, config=parsed_config
+    )
+    if vet_urls:
+        await _vet_urls(parsed_config)
+    return parsed_params, parsed_config
+
+
+async def agent_field_keys(session: AsyncSession, *, agent_id: UUID | None) -> set[str]:
+    """The keys of the details this agent's calls note (any agent's, for None), for
+    validating `field:<key>` bindings: what any campaign or line in its voice notes (D-1028),
+    and the core every call notes (`whyb_shared.lead_fields`). RLS scopes the read to this
+    tenant."""
     from apps.api.campaigns.notes import account_fields
 
     return set(CORE_KEYS) | {f.key for f in await account_fields(session, agent_id=agent_id)}
 
 
 async def _assert_lead_fields(
-    session: AsyncSession, *, agent_id: UUID, params: list[ParamSpec]
+    session: AsyncSession, *, agent_id: UUID | None, params: list[ParamSpec]
 ) -> None:
     """A `field:<key>` binding must name a detail THIS agent captures. Checked on write, so a
     binding to another agent's field, or to one never defined, is refused with its name rather
@@ -647,19 +709,20 @@ async def create_tool(
 ) -> LoadedTool:
     """One action on one agent. `setup_id` is the business's set-up it uses; without one, a
     new set-up with these values is made for it (D-1155)."""
-    # Proved this tenant's before anything else (`_assert_credential_fits` says why).
-    await assert_visible(session, "credential", credential_id)
-    parsed_params, parsed_config = _validate(
+    parsed_params, parsed_config = await assert_usable(
+        session,
+        agent_id=agent_id,
+        previous=None,
         kind=kind,
         provider=provider,
         name=name,
         description=description,
         trigger=trigger,
-        params_raw=params,
-        config_raw=config,
-        previous=None,
+        pre_call_message=pre_call_message,
+        credential_id=credential_id,
+        params=params,
+        config=config,
     )
-    await _assert_lead_fields(session, agent_id=agent_id, params=parsed_params)
     # A per-agent ceiling so the tool list a tenant can mint (and that every Actions-tab read
     # materialises) cannot grow without bound. Counted under RLS, so it is this tenant's own
     # tools for this agent. Checked before the INSERT rather than trusting the UI, and under a
@@ -679,10 +742,6 @@ async def create_tool(
             f"An agent may have at most {MAX_TOOLS_PER_AGENT} actions.",
             remediation="Remove an unused action before adding another.",
         )
-    await _assert_credential_fits(
-        session, kind=kind, provider=provider, credential_id=credential_id, config=parsed_config
-    )
-    await _vet_urls(parsed_config)
     tool_id = uuid7()
     await session.execute(
         text(
@@ -714,6 +773,8 @@ async def create_tool(
         text("UPDATE action_tools SET setup_id = :setup WHERE id = :id"),
         {"setup": setup_id, "id": tool_id},
     )
+    if enabled:
+        await _settle_jobs(session, tool_id=tool_id, enabled=False)
     loaded = await get_tool(session, tool_id=tool_id)
     assert loaded is not None
     return loaded
@@ -721,17 +782,7 @@ async def create_tool(
 
 async def insert_setup(session: AsyncSession, *, tool_id: UUID, tenant_id: UUID) -> UUID:
     """A set-up of the business's with the values this agent's action has."""
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:lock, 0))"),
-        {"lock": f"action-setups:{tenant_id}"},
-    )
-    held = (await session.execute(text("SELECT count(*) FROM action_setups"))).scalar_one()
-    if held >= MAX_SETUPS_PER_TENANT:
-        raise ProblemError.business_rule(
-            "action_setup_limit",
-            f"Your business may keep at most {MAX_SETUPS_PER_TENANT} set-ups.",
-            remediation="Delete one no agent uses, on any agent's Actions tab.",
-        )
+    await room_for_a_setup(session, tenant_id=tenant_id)
     setup_id = uuid7()
     await session.execute(
         text(
@@ -744,6 +795,64 @@ async def insert_setup(session: AsyncSession, *, tool_id: UUID, tenant_id: UUID)
         {"setup": setup_id, "tool": tool_id},
     )
     return setup_id
+
+
+async def room_for_a_setup(session: AsyncSession, *, tenant_id: UUID) -> None:
+    """Refuse one more over the ceiling, under a lock so two adds cannot both read room."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:lock, 0))"),
+        {"lock": f"action-setups:{tenant_id}"},
+    )
+    held = (await session.execute(text("SELECT count(*) FROM action_setups"))).scalar_one()
+    if held >= MAX_SETUPS_PER_TENANT:
+        raise ProblemError.business_rule(
+            "action_setup_limit",
+            f"Your business may keep at most {MAX_SETUPS_PER_TENANT} set-ups.",
+            remediation="Delete one no agent uses, on the Integrations page.",
+        )
+
+
+async def write_setup(
+    session: AsyncSession,
+    *,
+    setup_id: UUID,
+    tenant_id: UUID,
+    kind: str,
+    provider: str | None,
+    name: str,
+    description: str,
+    trigger: str,
+    pre_call_message: str | None,
+    credential_id: UUID | None,
+    params: list[ParamSpec],
+    config: ActionConfig,
+) -> None:
+    """The business's own row, made or replaced, from values `assert_usable` has passed."""
+    await session.execute(
+        text(
+            "INSERT INTO action_setups (id, tenant_id, kind, provider, name, description, "
+            "trigger, pre_call_message, credential_id, config, params) VALUES (:id, :tid, :kind, "
+            ":prov, :name, :desc, :trig, :pcm, :cid, CAST(:config AS jsonb), "
+            "CAST(:params AS jsonb)) ON CONFLICT (id) DO UPDATE SET provider = EXCLUDED.provider, "
+            "name = EXCLUDED.name, description = EXCLUDED.description, "
+            "trigger = EXCLUDED.trigger, pre_call_message = EXCLUDED.pre_call_message, "
+            "credential_id = EXCLUDED.credential_id, config = EXCLUDED.config, "
+            "params = EXCLUDED.params, updated_at = now()"
+        ),
+        {
+            "id": setup_id,
+            "tid": tenant_id,
+            "kind": kind,
+            "prov": provider,
+            "name": name,
+            "desc": description,
+            "trig": trigger,
+            "pcm": pre_call_message,
+            "cid": credential_id,
+            "config": config.model_dump_json(),
+            "params": json.dumps([p.model_dump() for p in params]),
+        },
+    )
 
 
 async def update_tool(
@@ -761,30 +870,27 @@ async def update_tool(
     config: dict[str, Any],
     vet_urls: bool = True,
 ) -> LoadedTool:
-    """Write one agent's row. `setups.edit` is the door: it also settles what the change
-    means for the set-up the row comes from. `vet_urls` is False only when it copies an
-    address it has just vetted on another row."""
+    """Write one agent's row, for `setups`, which settles what the change means for the
+    campaigns and lines that use it. `vet_urls` is False only when it copies an address it has
+    just vetted."""
     existing = await get_tool(session, tool_id=tool_id)
     if existing is None:
         raise ProblemError.not_found("Action")
-    # Proved this tenant's before anything else (`_assert_credential_fits` says why).
-    await assert_visible(session, "credential", credential_id)
-    parsed_params, parsed_config = _validate(
+    parsed_params, parsed_config = await assert_usable(
+        session,
+        agent_id=existing.agent_id,
+        previous=existing,
+        vet_urls=vet_urls,
         kind=kind,
         provider=provider,
         name=name,
         description=description,
         trigger=trigger,
-        params_raw=params,
-        config_raw=config,
-        previous=existing,
+        pre_call_message=pre_call_message,
+        credential_id=credential_id,
+        params=params,
+        config=config,
     )
-    await _assert_lead_fields(session, agent_id=existing.agent_id, params=parsed_params)
-    await _assert_credential_fits(
-        session, kind=kind, provider=provider, credential_id=credential_id, config=parsed_config
-    )
-    if vet_urls:
-        await _vet_urls(parsed_config)
     await session.execute(
         text(
             "UPDATE action_tools SET kind = :kind, provider = :prov, name = :name, "
@@ -845,15 +951,65 @@ def _write_params(
 async def set_enabled(
     session: AsyncSession, *, agent_id: UUID, tool_id: UUID, enabled: bool
 ) -> bool:
-    """`agent_id` is REQUIRED and is in the WHERE clause — see `get_agent_tool`."""
-    result = await session.execute(
+    """Is this agent allowed to use it. False when the agent has no such action. `agent_id` is
+    REQUIRED and is in the WHERE clause — see `get_agent_tool`."""
+    changed = await session.execute(
         text(
             "UPDATE action_tools SET enabled = :en, updated_at = now() "
-            "WHERE id = :id AND agent_id = :agent"
+            "WHERE id = :id AND agent_id = :agent AND enabled <> :en"
         ),
         {"en": enabled, "id": tool_id, "agent": agent_id},
     )
-    return rowcount_of(result) == 1
+    if rowcount_of(changed) == 1:
+        await _settle_jobs(session, tool_id=tool_id, enabled=not enabled)
+        return True
+    return await get_agent_tool(session, agent_id=agent_id, tool_id=tool_id) is not None
+
+
+async def wake(session: AsyncSession, *, agent_id: UUID, keep: UUID) -> None:
+    """Turn an agent's actions on for the sake of one, where its owner had them all off.
+
+    The others were set on under a switch that kept them off, so callers never met them: they
+    are switched off by name first, or allowing one would quietly bring back the rest. Neither
+    they nor `keep` were on any call, so its campaigns and lines hold them all as off."""
+    if await actions_enabled(session, agent_id=agent_id):
+        return
+    for tool in await list_tools(session, agent_id=agent_id):
+        if not tool.enabled:
+            continue
+        await _settle_jobs(session, tool_id=tool.id, enabled=False)
+        if tool.id != keep:
+            await session.execute(
+                text("UPDATE action_tools SET enabled = false, updated_at = now() WHERE id = :id"),
+                {"id": tool.id},
+            )
+    await set_actions_enabled(session, agent_id=agent_id, enabled=True)
+
+
+async def _settle_jobs(session: AsyncSession, *, tool_id: UUID, enabled: bool) -> None:
+    """Write down what each campaign and line that has said nothing about an action was doing,
+    as the agent's switch moves (D-1178). Going on: they were not using it, so it stays off
+    there until somebody chooses it. Going off: they were, so it comes back there if the switch
+    does. One made afterwards has no row, and uses what its agent may."""
+    for column, table in (("campaign_id", "campaigns"), ("inbound_line_id", "inbound_lines")):
+        await session.execute(
+            text(
+                f"INSERT INTO job_actions (id, tenant_id, tool_id, {column}, enabled) "
+                "SELECT gen_random_uuid(), j.tenant_id, t.id, j.id, :on "
+                f"FROM {table} j JOIN action_tools t ON t.agent_id = j.agent_id "
+                "WHERE t.id = :tool ON CONFLICT DO NOTHING"
+            ),
+            {"on": enabled, "tool": tool_id},
+        )
+    await session.execute(
+        text(
+            "UPDATE inbound_lines l SET actions_off = ARRAY("
+            "SELECT o.name FROM job_actions j JOIN action_tools o ON o.id = j.tool_id "
+            "WHERE j.inbound_line_id = l.id AND NOT j.enabled ORDER BY o.name) "
+            "FROM action_tools t WHERE t.id = :tool AND l.agent_id = t.agent_id"
+        ),
+        {"tool": tool_id},
+    )
 
 
 async def delete_tool(session: AsyncSession, *, agent_id: UUID, tool_id: UUID) -> bool:
@@ -887,74 +1043,28 @@ async def set_actions_enabled(session: AsyncSession, *, agent_id: UUID, enabled:
     return rowcount_of(result) == 1
 
 
-async def declare(
-    session: AsyncSession, *, agent_id: UUID, direction: str
-) -> tuple[ActionToolSpec, ...]:
-    """The DURING-CALL tools to declare to the engine at publish, or empty.
-
-    Empty when the master switch is off — the adapter then emits no `api_tools` at all.
-    After-call tools are NOT declared here: they are not engine functions, they run in the
-    post-call pipeline. Disabled tools are skipped.
-    """
-    if not await actions_enabled(session, agent_id=agent_id):
-        return ()
-    specs: list[ActionToolSpec] = []
-    for tool in await list_tools(session, agent_id=agent_id):
-        if not tool.enabled or tool.trigger != "during_call":
-            continue
-        specs.append(_to_spec(tool, direction=direction))
-    return tuple(specs)
-
-
-def _to_spec(tool: LoadedTool, *, direction: str) -> ActionToolSpec:
+def to_spec(tool: LoadedTool) -> ActionToolSpec:
     """One stored tool → the engine-facing `ActionToolSpec`.
 
     Only `ai` params become parameters the model fills. `static` and `lead_var` params are
     applied by our executor and never declared: a lead variable is the call's own data (the
     other party's number, the call id), which an executing route supplies from our record
-    of the call rather than trusting a runtime to substitute it. `direction` is kept in the
-    signature because it is the declaration's own context, and the caller already has it.
-    """
-    del direction
-    engine_params = [
-        ActionToolParam(
-            name=spec.name,
-            type=spec.type,
-            description=spec.description,
-            required=spec.required,
-        )
-        for spec in (ParamSpec.model_validate(raw) for raw in tool.params)
-        if spec.source == "ai"
-    ]
-    # The (agent, name) unique index guarantees the function name is unique within the one
-    # agent this declaration is for, which is the scope the engine resolves calls in.
+    of the call rather than trusting a runtime to substitute it. The (agent, name) unique index
+    makes the function name unique within the one agent the declaration is for."""
     return ActionToolSpec(
         name=tool.name,
         description=tool.description,
         pre_call_message=tool.pre_call_message,
-        params=tuple(engine_params),
-    )
-
-
-async def in_call_tools(session: AsyncSession, *, agent_id: UUID) -> list[LoadedTool]:
-    """The during-call actions live on this agent's calls: master switch on, the action
-    enabled. THE set an engine registers as the agent's tools (`reliability/engine_actions.py`)
-    and the set an in-call door will execute from."""
-    if not await actions_enabled(session, agent_id=agent_id):
-        return []
-    return [
-        tool
-        for tool in await list_tools(session, agent_id=agent_id)
-        if tool.enabled and tool.trigger == "during_call"
-    ]
-
-
-async def in_call_tool(session: AsyncSession, *, agent_id: UUID, name: str) -> LoadedTool | None:
-    """One live during-call action by its name on this agent, or None. A disabled action, or
-    one whose agent has the master switch off, is not callable even if a stale vendor
-    registration still points at it."""
-    return next(
-        (t for t in await in_call_tools(session, agent_id=agent_id) if t.name == name), None
+        params=tuple(
+            ActionToolParam(
+                name=spec.name,
+                type=spec.type,
+                description=spec.description,
+                required=spec.required,
+            )
+            for spec in (ParamSpec.model_validate(raw) for raw in tool.params)
+            if spec.source == "ai"
+        ),
     )
 
 
@@ -965,8 +1075,11 @@ async def agents_using_credential(session: AsyncSession, *, credential_id: UUID)
     rows = (
         await session.execute(
             text(
-                "SELECT DISTINCT agent_id FROM action_tools WHERE credential_id = :cid "
-                "OR config -> 'message' ->> 'credential_id' = :cid_text"
+                "SELECT agent_id FROM action_tools WHERE credential_id = :cid "
+                "OR config -> 'message' ->> 'credential_id' = :cid_text "
+                "UNION SELECT t.agent_id FROM job_actions j JOIN action_tools t "
+                "ON t.id = j.tool_id WHERE j.credential_id = :cid "
+                "OR j.settings -> 'config.message' ->> 'credential_id' = :cid_text"
             ),
             {"cid": credential_id, "cid_text": str(credential_id)},
         )
@@ -989,6 +1102,21 @@ _RECONNECT_PAYMENT_LINKS: Final = (
     "WHERE t.kind = 'payment_link' AND t.config -> 'message' ->> 'provider' = :kind "
     "AND NOT EXISTS (SELECT 1 FROM integration_credentials c "
     "WHERE c.id::text = t.config -> 'message' ->> 'credential_id') RETURNING t.{returning}"
+)
+#: The same two for a campaign or line that chose its own account (D-1178).
+_RECONNECT_JOBS: Final = (
+    "UPDATE job_actions j SET credential_id = :cid, updated_at = now() FROM action_tools t "
+    "JOIN unnest(CAST(:kinds AS text[]), CAST(:providers AS text[])) AS k(kind, provider) "
+    "ON t.kind = k.kind WHERE t.id = j.tool_id AND j.credential_id IS NULL "
+    "AND 'credential_id' = ANY(j.own_settings) "
+    "AND COALESCE(j.settings ->> 'provider', t.provider, '') = k.provider RETURNING t.agent_id"
+)
+_RECONNECT_JOB_PAYMENT_LINKS: Final = (
+    "UPDATE job_actions j SET settings = jsonb_set(j.settings, '{config.message,credential_id}', "
+    "to_jsonb(CAST(:cid_text AS text))), updated_at = now() FROM action_tools t "
+    "WHERE t.id = j.tool_id AND j.settings -> 'config.message' ->> 'provider' = :kind "
+    "AND NOT EXISTS (SELECT 1 FROM integration_credentials c "
+    "WHERE c.id::text = j.settings -> 'config.message' ->> 'credential_id') RETURNING t.agent_id"
 )
 _RECONNECT_SHEETS: Final = (
     "UPDATE outbound_webhooks w SET secret_ref = :cid_text, updated_at = now() "
@@ -1028,6 +1156,9 @@ async def reconnect_lost(session: AsyncSession, *, kind: str, credential_id: UUI
         touched |= {UUID(str(r[0])) for r in rows}
         if table == "action_tools":
             agents = touched
+    for statement, values in ((_RECONNECT_JOBS, needed), (_RECONNECT_JOB_PAYMENT_LINKS, params)):
+        rows = await session.execute(text(statement), values)
+        agents |= {UUID(str(r[0])) for r in rows}
     sheets = (
         rowcount_of(await session.execute(text(_RECONNECT_SHEETS), params))
         if kind == "google_sheets"
@@ -1040,23 +1171,26 @@ __all__ = [
     "MAX_SETUPS_PER_TENANT",
     "RESERVED_ACTION_NAMES",
     "ActionConfig",
+    "Configured",
     "LoadedTool",
     "Reconnected",
     "actions_enabled",
     "agents_using_credential",
+    "assert_usable",
     "create_tool",
-    "declare",
     "delete_tool",
     "get_agent_tool",
     "get_tool",
-    "in_call_tool",
-    "in_call_tools",
     "insert_setup",
     "list_tools",
     "normal_config",
     "normal_params",
     "reconnect_lost",
+    "room_for_a_setup",
     "set_actions_enabled",
     "set_enabled",
+    "to_spec",
     "update_tool",
+    "wake",
+    "write_setup",
 ]

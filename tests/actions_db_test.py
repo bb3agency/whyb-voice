@@ -14,7 +14,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.actions import credentials as creds
-from apps.api.actions import service
+from apps.api.actions import jobs, service
 from apps.api.actions.credentials import credential_context
 from apps.api.agents import lifecycle as agent_lifecycle
 from apps.api.core.errors import ProblemError
@@ -183,11 +183,11 @@ async def test_declare_respects_master_switch_and_trigger() -> None:
         await _legacy_after_call_tool(s, tenant, agent)
 
         # Master switch OFF (default): nothing declared.
-        assert await service.declare(s, agent_id=agent, direction="inbound") == ()
+        assert await jobs.declare(s, agent_id=agent, job=None) == ()
 
         # Master switch ON: only the during-call tool, declaring only what the model fills.
         await service.set_actions_enabled(s, agent_id=agent, enabled=True)
-        specs = await service.declare(s, agent_id=agent, direction="inbound")
+        specs = await jobs.declare(s, agent_id=agent, job=None)
         assert len(specs) == 1
         spec = specs[0]
         assert spec.name == "get_status"

@@ -18,6 +18,9 @@ the reusable credential it uses. Mutable: editing a tool is an UPDATE; the chang
 live calls at the next publish (the "Apply to live calls" action), exactly as a voice or
 cap change does.
 
+`job_actions` — what one campaign or inbound line does with one of its agent's actions
+(D-1178): its switch, and only the settings it changed.
+
 All are tenant-scoped with FORCEd RLS (hard rule 1). The migration ships the policy and a
 cross-tenant zero-rows test lives beside it.
 
@@ -40,6 +43,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -255,6 +259,52 @@ class ActionTool(PKMixin, TimestampMixin, Base):
     )
 
 
+class JobActionSetting(PKMixin, TimestampMixin, Base):
+    """One campaign's or line's say over one of its agent's actions. No row means on, with the
+    agent's settings (`actions/jobs.py`)."""
+
+    __tablename__ = "job_actions"
+    __table_args__ = (
+        CheckConstraint("(campaign_id IS NULL) <> (inbound_line_id IS NULL)", name="one_job"),
+        Index(
+            "uq_job_actions_campaign_id",
+            "campaign_id",
+            "tool_id",
+            unique=True,
+            postgresql_where=text("campaign_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_job_actions_inbound_line_id",
+            "inbound_line_id",
+            "tool_id",
+            unique=True,
+            postgresql_where=text("inbound_line_id IS NOT NULL"),
+        ),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    tool_id: Mapped[UUID] = mapped_column(
+        ForeignKey("action_tools.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    campaign_id: Mapped[UUID | None] = mapped_column(ForeignKey("campaigns.id", ondelete="CASCADE"))
+    inbound_line_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("inbound_lines.id", ondelete="CASCADE")
+    )
+    enabled: Mapped[bool] = mapped_column(nullable=False)
+    #: The settings it changed, by `settings.settings_of`'s names. Their values are in
+    #: `settings`, except the connected account, which is a column so that disconnecting the
+    #: account clears it.
+    own_settings: Mapped[list[str]] = mapped_column(
+        ARRAY(String), nullable=False, server_default="{}"
+    )
+    settings: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    credential_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("integration_credentials.id", ondelete="SET NULL")
+    )
+
+
 #: Where an invocation came from: a call, the background job that
 #: finished a slow in-call write, the post-call pipeline, or the client's Test button.
 INVOCATION_SOURCES = ("in_call", "background", "after_call", "test")
@@ -286,6 +336,8 @@ class ActionInvocation(PKMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String, nullable=False)
     duration_ms: Mapped[int | None] = mapped_column(Integer)
     call_ref: Mapped[str | None] = mapped_column(String)
+    #: The account it ran on: a campaign or line may use another than its agent's (D-1178).
+    credential_id: Mapped[UUID | None] = mapped_column()
 
 
 __all__ = [
@@ -299,4 +351,5 @@ __all__ = [
     "ActionSetup",
     "ActionTool",
     "IntegrationCredential",
+    "JobActionSetting",
 ]

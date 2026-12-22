@@ -64,6 +64,7 @@ from whyb_shared.lead_fields import business_only
 
 from apps.api.agents import call_outcomes
 from apps.api.authn import codes
+from apps.api.campaigns.job_ref import job_of_call
 from apps.api.compliance.audit import write_audit
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -761,13 +762,10 @@ async def save_job_rule(session: AsyncSession, job: HolderRef, rule: Rule) -> Jo
 async def _job_rule_for_call(session: AsyncSession, call_id: UUID, agent_id: UUID) -> Rule | None:
     """The rule the call is judged by: its job's saved one, else `default_rule`; None for a
     call with no job."""
-    # Local: `campaigns.notes` reaches this module through `agents.service`, a cycle at import.
-    from apps.api.campaigns.notes import call_job
-
-    found = await call_job(session, call_id)
+    found = await job_of_call(session, call_id)
     if found is None:
         return None
-    job = HolderRef(found[0], found[1])
+    job = HolderRef(found.kind, found.id)
     raw = (
         await session.execute(text(_job_sql(job, "team_alert_rule")), {"id": job.id})
     ).scalar_one_or_none()
@@ -779,7 +777,7 @@ async def _job_rule_for_call(session: AsyncSession, call_id: UUID, agent_id: UUI
 
 async def _assert_room_for_action(session: AsyncSession, agent_id: UUID) -> None:
     """The in-call action shares the agent's action budget with the client's own actions."""
-    from apps.api.actions.service import in_call_tools
+    from apps.api.actions.jobs import in_call_tools
     from apps.api.agents.where_it_works import engine_of_agent
     from apps.api.reliability.engine_actions import (
         client_actions_max,
@@ -787,7 +785,8 @@ async def _assert_room_for_action(session: AsyncSession, agent_id: UUID) -> None
     )
 
     engine = await engine_of_agent(session, agent_id=agent_id)
-    count = len(await in_call_tools(session, agent_id=agent_id)) + 1
+    # The agent's own set: a campaign or line only ever uses some of it.
+    count = len(await in_call_tools(session, agent_id=agent_id, job=None)) + 1
     if count > client_actions_max(engine):
         raise too_many_client_actions(engine)
 

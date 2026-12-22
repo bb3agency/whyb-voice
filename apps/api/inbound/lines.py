@@ -42,8 +42,6 @@ from apps.api.kb.picks import LINE_PICKS, read_picks, replace_picks
 from apps.api.reliability.service import enqueue_outbox
 
 NAME_MAX: Final = 80
-#: An action slug as `agent_tools` names it; a line can only switch off what an agent has.
-ACTION_SLUG_MAX: Final = 64
 #: The job that writes a line's script (`workers/campaign_script.draft_line_script`).
 LINE_SCRIPT_JOB: Final = "draft_line_script"
 DEFAULT_NAME: Final = "Calls to your number"
@@ -76,7 +74,6 @@ class Line:
     #: Live, but callers still hear what it said before its last script save or change of
     #: voice, whose put-live was refused or has not run yet. The owner's Put it live clears it.
     awaits_put_live: bool
-    actions_off: tuple[str, ...]
     sources: tuple[UUID, ...]
     numbers: tuple[LineNumber, ...]
     #: The languages its calls are in: the agent's main one first, then its others.
@@ -91,7 +88,7 @@ class Line:
 
 _LINES_SQL: Final = """
 SELECT l.id, l.name, l.agent_id, a.name AS agent_name, l.main_task, l.script,
-       l.script_proposal, l.version, l.published_at, l.engine_agent_ref, l.actions_off,
+       l.script_proposal, l.version, l.published_at, l.engine_agent_ref,
        l.created_at, a.language_primary, a.languages_extra,
        l.published_at IS NOT NULL AND l.engine_agent_ref IS NOT NULL AND (
          EXISTS (SELECT 1 FROM script_versions v
@@ -157,7 +154,6 @@ async def _lines(session: AsyncSession, line_id: UUID | None = None) -> list[Lin
             published_at=row.published_at,
             engine_agent_ref=row.engine_agent_ref,
             awaits_put_live=bool(row.awaits_put_live),
-            actions_off=tuple(row.actions_off or ()),
             sources=tuple(sources[row.id]),
             numbers=tuple(numbers[row.id]),
             call_languages=tuple(
@@ -377,18 +373,6 @@ async def set_sources(
         holder_id=line_id,
         kb_source_ids=kb_source_ids,
         created_by=created_by,
-    )
-
-
-async def set_actions_off(session: AsyncSession, line_id: UUID, slugs: list[str]) -> None:
-    """Which of its agent's actions this line does not use; every other one is on."""
-    await _lock(session, line_id)
-    cleaned = sorted({s.strip() for s in slugs if s.strip()})
-    if any(len(s) > ACTION_SLUG_MAX for s in cleaned):
-        raise _invalid("action_unknown", "Unknown action", "Choose from the agent's actions.")
-    await session.execute(
-        text("UPDATE inbound_lines SET actions_off = :a, updated_at = now() WHERE id = :lid"),
-        {"a": cleaned, "lid": line_id},
     )
 
 
@@ -659,7 +643,6 @@ __all__ = [
     "request_proposal",
     "restore_version",
     "save_script",
-    "set_actions_off",
     "set_sources",
     "update_line",
 ]

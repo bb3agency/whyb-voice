@@ -262,7 +262,7 @@ async def test_a_repeated_client_action_is_done_once(
     tool = _Tool(kind)
     done: list[dict[str, Any]] = []
 
-    async def in_call_tool(_session: Any, *, agent_id: uuid.UUID, name: str) -> _Tool:
+    async def in_call_tool(_session: Any, *, agent_id: uuid.UUID, job: Any, name: str) -> _Tool:
         return tool
 
     async def execute_action(_session: Any, **kwargs: Any) -> ExecutionResult:
@@ -275,11 +275,12 @@ async def test_a_repeated_client_action_is_done_once(
     tenant, agent = uuid.uuid4(), uuid.uuid4()
     args = {"start": "2026-10-12T11:00", "amount": "500"}
     first = await in_call.run_in_call_action(
-        tenant_id=tenant, agent_id=agent, name="act", args=args, call=call
+        tenant_id=tenant, job=None, agent_id=agent, name="act", args=args, call=call
     )
     # The backup model re-runs the turn: the same action, the same values, its own spacing.
     again = await in_call.run_in_call_action(
         tenant_id=tenant,
+        job=None,
         agent_id=agent,
         name="act",
         args={"start": " 2026-10-12T11:00 ", "amount": "500"},
@@ -294,7 +295,7 @@ async def test_the_per_call_message_cap_still_applies_to_new_requests(
 ) -> None:
     tool = _Tool("whatsapp")
 
-    async def in_call_tool(_session: Any, *, agent_id: uuid.UUID, name: str) -> _Tool:
+    async def in_call_tool(_session: Any, *, agent_id: uuid.UUID, job: Any, name: str) -> _Tool:
         return tool
 
     async def execute_action(_session: Any, **kwargs: Any) -> ExecutionResult:
@@ -307,7 +308,7 @@ async def test_the_per_call_message_cap_still_applies_to_new_requests(
     statuses = [
         (
             await in_call.run_in_call_action(
-                tenant_id=tenant, agent_id=agent, name="wa", args={"t": str(i)}, call=call
+                tenant_id=tenant, job=None, agent_id=agent, name="wa", args={"t": str(i)}, call=call
             )
         ).status
         for i in range(3)
@@ -332,7 +333,7 @@ async def test_a_refusal_that_sent_nothing_does_not_spend_the_per_call_message_c
         ]
     )
 
-    async def in_call_tool(_session: Any, *, agent_id: uuid.UUID, name: str) -> _Tool:
+    async def in_call_tool(_session: Any, *, agent_id: uuid.UUID, job: Any, name: str) -> _Tool:
         return tool
 
     async def execute_action(_session: Any, **kwargs: Any) -> ExecutionResult:
@@ -345,7 +346,7 @@ async def test_a_refusal_that_sent_nothing_does_not_spend_the_per_call_message_c
     statuses = [
         (
             await in_call.run_in_call_action(
-                tenant_id=tenant, agent_id=agent, name="wa", args={"t": str(i)}, call=call
+                tenant_id=tenant, job=None, agent_id=agent, name="wa", args={"t": str(i)}, call=call
             )
         ).status
         for i in range(5)

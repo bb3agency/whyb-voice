@@ -43,6 +43,7 @@ export function AccountRow({
   onChange,
   session,
   optional = false,
+  onlyWhenChoice = false,
   service: named,
 }: {
   label: string;
@@ -52,6 +53,8 @@ export function AccountRow({
   session: Session;
   /** A custom API may run with no key at all. */
   optional?: boolean;
+  /** Say nothing while there is one account and it is the one in use: nothing to choose. */
+  onlyWhenChoice?: boolean;
   /** What to call the service here, with its logo, where the account kind's own name is jargon. */
   service?: { name: string; logo: string };
 }) {
@@ -92,6 +95,8 @@ export function AccountRow({
       </div>
     );
   }
+
+  if (onlyWhenChoice && mine.length === 1 && chosen) return null;
 
   const service = named?.name ?? SERVICE[kind] ?? wordsFor(PROVIDER_LABELS, kind);
   const logo = named?.logo ?? kind;

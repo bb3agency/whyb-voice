@@ -694,6 +694,7 @@ async def test_the_agent_can_tell_the_team_only_when_it_has_the_action(
 
     refused = await in_call._run_in_call_action(
         tenant_id=t.tenant_id,
+        job=None,
         agent_id=t.agent_id,
         name=service.TEAM_ACTION_NAME,
         args=args,
@@ -711,6 +712,7 @@ async def test_the_agent_can_tell_the_team_only_when_it_has_the_action(
 
     first = await in_call._run_in_call_action(
         tenant_id=t.tenant_id,
+        job=None,
         agent_id=t.agent_id,
         name=service.TEAM_ACTION_NAME,
         args=args,
@@ -718,6 +720,7 @@ async def test_the_agent_can_tell_the_team_only_when_it_has_the_action(
     )
     again = await in_call._run_in_call_action(
         tenant_id=t.tenant_id,
+        job=None,
         agent_id=t.agent_id,
         name=service.TEAM_ACTION_NAME,
         args=args,

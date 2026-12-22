@@ -1455,8 +1455,9 @@ async def _send_whatsapp(run: Run, step: d.WhatsAppStep) -> StepResult:
 
 
 async def _run_action(run: Run, step: d.ActionStep) -> StepResult:
-    from apps.api.actions import service as actions
+    from apps.api.actions import jobs
     from apps.api.actions.execution import CallFacts, execute_action
+    from apps.api.campaigns.job_ref import job_of_call
     from apps.api.db.session import tenant_session
 
     async with tenant_session(run.tenant_id) as session:
@@ -1467,7 +1468,13 @@ async def _run_action(run: Run, step: d.ActionStep) -> StepResult:
         # It may have run before a crash; an outside effect is never repeated.
         return StepResult.go("failed", "failed:unconfirmed")
     async with tenant_session(run.tenant_id) as session:
-        tool = await actions.get_tool(session, tool_id=step.action_id)
+        # With the settings of the campaign or line the person's call was on (D-1178). Its own
+        # switch is about calls: a Follow-up that names an action has chosen it.
+        tool = await jobs.tool_for(
+            session,
+            tool_id=step.action_id,
+            job=None if run.last_call_id is None else await job_of_call(session, run.last_call_id),
+        )
         if tool is None or not tool.enabled:
             return StepResult.go("failed", "failed:action_off")
         call = None

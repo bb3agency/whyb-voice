@@ -258,7 +258,11 @@ export function WhatsAppMessage({
                         {`What they told us: ${d.label}`}
                       </option>
                     ))}
-                    {known ? null : <option value={choice}>A detail your agent no longer notes</option>}
+                    {known ? null : (
+                      <option value={choice}>
+                        {fields === null ? "What they told us" : "A detail your agent no longer notes"}
+                      </option>
+                    )}
                   </select>
                 </label>
                 {param.source === "static" ? (

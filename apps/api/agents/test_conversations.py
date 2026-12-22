@@ -83,7 +83,7 @@ from whyb_shared.engine import placed_call_line
 from whyb_shared.opening_notices import denies_ai, says_ai, says_recorded
 from whyb_shared.spoken_style import style_for
 
-from apps.api.actions import service as action_service
+from apps.api.actions import jobs as action_jobs
 from apps.api.agents import handoff, script_builder, trial_results
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit, business_fit
 from apps.api.agents.call_rules import OwnerRule, broken_rule_in, broken_rule_reason, owner_rules
@@ -1340,7 +1340,7 @@ async def load_brief(session: AsyncSession, agent_id: UUID) -> AgentBrief:
         ),
         actions=tuple(
             (tool.kind, (tool.description or tool.name)[:160])
-            for tool in await action_service.in_call_tools(session, agent_id=agent_id)
+            for tool in await action_jobs.in_call_tools(session, agent_id=agent_id, job=None)
         ),
         real_questions=tuple(
             (str(s.gap_id), s.topic[:100], s.question)

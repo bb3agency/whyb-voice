@@ -102,7 +102,7 @@ from apps.api.core.spreadsheet_safety import disarm_for_sheets
 from apps.api.crm.turn_times import TimedLine, line_times, stored_timeline
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
-from apps.api.integrations import leadsquared
+from apps.api.integrations import job_destinations, leadsquared
 from apps.api.integrations.egress_guard import (
     EgressRefusedError,
     assert_public_http_url,
@@ -638,12 +638,20 @@ async def enqueue_events(
         await session.execute(
             text(
                 "SELECT w.id, w.mapping, w.include_transcript, "
-                "w.include_raw_transcript, w.include_recording_url "
+                "w.include_raw_transcript, w.include_recording_url, w.every_call "
                 "FROM outbound_webhooks w WHERE " + subscribed_endpoint_sql("w")
             ),
             {"event": event, "kinds": list(DELIVERABLE_KINDS)},
         )
     ).all()
+
+    if not endpoints:
+        return 0
+    # Each campaign and line chooses its own destinations (D-1178).
+    jobs = await job_destinations.jobs_of(session, [data for data, _ in fresh])
+    for_whom = await job_destinations.choices(
+        session, every_call={e[0]: bool(e[5]) for e in endpoints}, jobs={j for j in jobs if j}
+    )
 
     is_call_completed = event == CALL_COMPLETED_EVENT
     is_recording_ready = event == RECORDING_READY_EVENT
@@ -654,7 +662,7 @@ async def enqueue_events(
     occurred_at = datetime.now(UTC).isoformat()
 
     written = 0
-    for endpoint_id, mapping, inc_transcript, inc_raw_transcript, inc_recording in endpoints:
+    for endpoint_id, mapping, inc_transcript, inc_raw_transcript, inc_recording, _ in endpoints:
         if is_recording_ready and not inc_recording:
             # The event exists to carry the recording link, so it goes only where the
             # client opted into that link. Subscribing without the opt-in is refused at
@@ -662,7 +670,9 @@ async def enqueue_events(
             continue
         opted_in = raw_phone_opted_in(mapping)
         captured = captured_fields_opted_in(mapping)
-        for data, event_id in fresh:
+        for (data, event_id), job in zip(fresh, jobs, strict=True):
+            if not for_whom.takes(endpoint_id, job):
+                continue
             payload_data = lead_payload(data, include_raw_phone=opted_in)
             if not captured:
                 payload_data.pop(FIELDS_KEY, None)
@@ -981,6 +991,7 @@ async def create_webhook_endpoint(
     role: str | None,
     auto_subscribe_new_events: bool = False,
     managed_by_key_id: UUID | None = None,
+    every_call: bool = True,
 ) -> CreatedEndpoint:
     """Register a webhook endpoint: `POST /v1/integrations/endpoints`, Pip's
     `crm_endpoint_create` and a key's `/api/v1` create (`integrations/machine.py`). The
@@ -1004,9 +1015,9 @@ async def create_webhook_endpoint(
         text(
             "INSERT INTO outbound_webhooks (id, tenant_id, kind, url, secret_ref, events, "
             "include_recording_url, include_transcript, include_raw_transcript, "
-            "auto_subscribe_new_events, managed_by_key_id, "
+            "auto_subscribe_new_events, managed_by_key_id, every_call, "
             "active, created_at, updated_at) VALUES (:id, :tid, 'webhook', :url, :secret, "
-            ":events, :inc_recording, :inc_transcript, :inc_raw_transcript, :auto, :key, "
+            ":events, :inc_recording, :inc_transcript, :inc_raw_transcript, :auto, :key, :every, "
             "true, now(), now())"
         ),
         {
@@ -1020,6 +1031,7 @@ async def create_webhook_endpoint(
             "inc_raw_transcript": include_raw_transcript,
             "auto": auto_subscribe_new_events,
             "key": managed_by_key_id,
+            "every": every_call,
         },
     )
     return CreatedEndpoint(
@@ -2030,6 +2042,16 @@ def parse_spreadsheet_ref(url: str | None) -> str | None:
     return candidate if _SHEET_ID_RE.match(candidate) else None
 
 
+#: Every field some event writes to a sheet: what a chosen column may name.
+SHEET_FIELDS: Final[frozenset[str]] = frozenset(
+    name for layout in DEFAULT_SHEET_COLUMNS.values() for name in layout
+)
+
+
+#: Where `mapping` keeps the spreadsheet's name. For screens only; nothing is sent by it.
+SHEET_NAME_KEY: Final = "spreadsheet_name"
+
+
 def sheet_worksheet(mapping: dict[str, Any]) -> str:
     """The tab to append to. One default, so an endpoint configured with no worksheet
     lands somewhere predictable rather than wherever the API considers first."""
@@ -2037,6 +2059,12 @@ def sheet_worksheet(mapping: dict[str, Any]) -> str:
     if isinstance(worksheet, str) and worksheet.strip():
         return worksheet.strip()
     return DEFAULT_WORKSHEET
+
+
+def sheet_name(mapping: dict[str, Any]) -> str | None:
+    """What the owner calls the file, where the screen that chose it knew."""
+    name = mapping.get(SHEET_NAME_KEY)
+    return name if isinstance(name, str) and name else None
 
 
 def sheet_columns(event: str, mapping: dict[str, Any]) -> tuple[str, ...]:
@@ -2142,6 +2170,7 @@ __all__ = [
     "RECORDING_READY_EVENT",
     "SHEET_DELIVERY_HEADER",
     "SHEET_KIND",
+    "SHEET_NAME_KEY",
     "SIGNATURE_HEADER",
     "TIMESTAMP_HEADER",
     "WEBHOOK_KIND",
@@ -2168,6 +2197,7 @@ __all__ = [
     "secret_fingerprint",
     "sheet_columns",
     "sheet_header",
+    "sheet_name",
     "sheet_row",
     "sheet_worksheet",
     "sign_payload",

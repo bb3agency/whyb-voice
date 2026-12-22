@@ -24,12 +24,12 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, Path, Query, Request
 from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.actions import agent_tools, crm, oauth, service, setups
+from apps.api.actions import agent_tools, crm, jobs, oauth, service, setups
 from apps.api.actions import credentials as creds
 from apps.api.actions import payment_links as rzp
 from apps.api.actions import sheets as gsheets
@@ -43,6 +43,7 @@ from apps.api.actions.execution import (
     access_token_for,
     execute_action,
 )
+from apps.api.actions.schema import PreparedRequest
 from apps.api.authn.subjects import load_subject
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
@@ -839,32 +840,10 @@ async def connections_status(_: Principal = Depends(requires("org:read"))) -> Co
     )
 
 
-class SheetsPickerOut(Strict):
-    """What Google's Picker needs in the browser to show this owner their spreadsheets.
-
-    The access token is short-lived and carries only `drive.file`, which is what the
-    Picker uses to share the picked file with WHYB Voice; it is minted from the account's
-    own connection and shown only to the owner who connected it.
-    """
-
-    developer_key: str
-    app_id: str
-    access_token: str
-
-
-@router.post(
-    "/integrations/google-sheets/{credential_id}/picker",
-    response_model=SheetsPickerOut,
-    openapi_extra=permission_meta("org:manage"),
-    summary="Open Google's file picker on the connected Google account",
-)
-async def sheets_picker(
-    credential_id: UUID,
-    session: Session,
-    principal: Principal = Depends(requires("org:manage")),
-) -> SheetsPickerOut:
+async def _sheets_token(session: AsyncSession, principal: Principal, credential_id: UUID) -> str:
+    """A live token for the account's own Google Sheets connection, or the refusal that says
+    what to do."""
     tenant_id = _owner_only(principal)
-    settings = get_settings()
     # Ownership before configuration, so a neighbour's id is a 404 on every deployment.
     kind = await creds.credential_kind(session, credential_id=credential_id)
     if kind != "google_sheets":
@@ -900,14 +879,145 @@ async def sheets_picker(
             kind="business_rule",
             code="sheets_connection_lapsed",
             title="Google Sheets needs reconnecting",
-            detail="Your Google account no longer lets WHYB Voice open its file picker.",
+            detail="Your Google account no longer lets WHYB Voice open its files.",
             remediation="Disconnect Google Sheets and connect it again.",
         )
+    return token
+
+
+class SheetsPickerOut(Strict):
+    """What Google's Picker needs in the browser to show this owner their spreadsheets.
+
+    The access token is short-lived and carries only `drive.file`, which is what the
+    Picker uses to share the picked file with WHYB Voice; it is minted from the account's
+    own connection and shown only to the owner who connected it.
+    """
+
+    developer_key: str
+    app_id: str
+    access_token: str
+
+
+@router.post(
+    "/integrations/google-sheets/{credential_id}/picker",
+    response_model=SheetsPickerOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Open Google's file picker on the connected Google account",
+)
+async def sheets_picker(
+    credential_id: UUID,
+    session: Session,
+    principal: Principal = Depends(requires("org:manage")),
+) -> SheetsPickerOut:
+    settings = get_settings()
+    token = await _sheets_token(session, principal, credential_id)
     return SheetsPickerOut(
         developer_key=settings.google_picker_api_key or "",
         app_id=settings.google_cloud_project_number or "",
         access_token=token,
     )
+
+
+class NewSpreadsheetIn(Strict):
+    title: str = Field(min_length=1, max_length=120)
+    worksheet: str = Field(min_length=1, max_length=100)
+
+
+class SpreadsheetOut(Strict):
+    spreadsheet_id: str
+    url: str
+    worksheet: str
+
+
+class SheetTabsOut(Strict):
+    tabs: list[str]
+
+
+async def _ask_sheets(request: PreparedRequest) -> Any:
+    """One request to Google Sheets for an owner who is waiting on it."""
+    try:
+        async with egress_client(timeout=10.0) as http:
+            response = await http.request(
+                request.method, request.url, headers=request.headers, json=request.json_body
+            )
+    except (httpx.HTTPError, TimeoutError) as exc:
+        log.warning("google_sheets_unreachable", extra={"error": type(exc).__name__})
+        raise vendor_unreachable(oauth.label("google_sheets")) from exc
+    if _vendor_busy(response):
+        raise vendor_unreachable(oauth.label("google_sheets"))
+    if response.status_code != 200:
+        log.warning("google_sheets_refused", extra={"status": response.status_code})
+        raise ProblemError(
+            kind="business_rule",
+            code="spreadsheet_not_opened",
+            title="Google did not open that spreadsheet",
+            detail="It may have been deleted, or WHYB Voice was not given access to it.",
+            remediation="Choose it again from Google, or make a new one.",
+        )
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise vendor_unreachable(oauth.label("google_sheets")) from exc
+
+
+@router.post(
+    "/integrations/google-sheets/{credential_id}/spreadsheets",
+    response_model=SpreadsheetOut,
+    status_code=201,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Make a new spreadsheet in the connected Google account's own Drive",
+)
+async def create_spreadsheet(
+    credential_id: UUID,
+    payload: NewSpreadsheetIn,
+    session: Session,
+    request: Request,
+    principal: CredentialOwner,
+) -> SpreadsheetOut:
+    token = await _sheets_token(session, principal, credential_id)
+    title, worksheet = payload.title.strip(), payload.worksheet.strip()
+    if not title or not worksheet:
+        raise ProblemError(
+            kind="validation",
+            code="spreadsheet_name_required",
+            title="Give the spreadsheet a name",
+            detail="A new spreadsheet needs a name and a tab name.",
+        )
+    made = await _ask_sheets(gsheets.new_spreadsheet(title=title, worksheet=worksheet, token=token))
+    if not isinstance(made, dict) or not made.get("spreadsheetId"):
+        raise vendor_unreachable(oauth.label("google_sheets"))
+    await write_audit(
+        session,
+        action="integration.spreadsheet_created",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="integration_credential",
+        object_id=str(credential_id),
+        ip=client_request_ip(request),
+        summary={"spreadsheet_id": str(made["spreadsheetId"])},
+    )
+    return SpreadsheetOut(
+        spreadsheet_id=str(made["spreadsheetId"]),
+        url=str(made.get("spreadsheetUrl") or ""),
+        worksheet=worksheet,
+    )
+
+
+@router.get(
+    "/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/tabs",
+    response_model=SheetTabsOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="The tabs of a spreadsheet the account chose",
+)
+async def spreadsheet_tabs(
+    credential_id: UUID,
+    spreadsheet_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{20,200}$")],
+    session: Session,
+    principal: CredentialOwner,
+) -> SheetTabsOut:
+    token = await _sheets_token(session, principal, credential_id)
+    body = await _ask_sheets(gsheets.read_tabs(spreadsheet_id=spreadsheet_id, token=token))
+    return SheetTabsOut(tabs=gsheets.tabs_of(body))
 
 
 # =================================================================== tools ====
@@ -940,24 +1050,15 @@ class ToolFields(Strict):
     config: dict[str, Any]
 
 
-class ToolIn(ToolFields):
-    """A new action."""
-
-
-class ToolEditIn(ToolFields):
-    #: Who the change is for, when other agents use the same set-up. Absent, it is for this
-    #: agent alone, or for the set-up itself where no other agent uses it.
-    scope: setups.Scope | None = None
-
-
-class TwinOut(Strict):
-    """Another set-up of the business that is exactly the same as this agent's."""
-
-    setup_id: UUID
-    agents: list[AgentRef]
+class JobRef(Strict):
+    kind: Literal["campaign", "line"]
+    id: UUID
+    name: str
 
 
 class ToolOut(Strict):
+    """One integration on one agent: may this agent use it, and who would notice if not."""
+
     id: UUID
     agent_id: UUID
     kind: str
@@ -971,32 +1072,25 @@ class ToolOut(Strict):
     params: list[dict[str, Any]]
     config: dict[str, Any]
     setup_id: UUID | None
-    #: The settings this agent keeps for itself; empty is "Same for all".
+    #: Settings this agent was given for itself before D-1178; empty is "as shared".
     own_settings: list[str]
     #: The other agents that use the same set-up.
     shared_with: list[AgentRef]
-    #: It is one for every agent, so a new agent starts with it.
-    every_agent: bool
-    #: Whether an owner may make it one for every agent (`setups.may_be_for_every_agent`).
-    may_be_every_agent: bool
-    twins: list[TwinOut]
+    #: The open campaigns and lines that use it: switching it off stops it in each.
+    used_in: list[JobRef]
     #: Why it cannot run on a call now ("Google Calendar is not connected"), or null.
     stopped: str | None
 
 
-class ToolSavedOut(ToolOut):
-    """The action after a save, and what the save did to the other agents that use it."""
+class SetupTwinOut(Strict):
+    """Another set-up of the business that is exactly the same."""
 
-    #: Agents the change reached, this one included.
-    changed_agents: int
-    #: By name: kept what they had, because the change would not work for them.
-    kept: list[str]
-    #: By name: switched off by the change, until their owner switches it on again.
-    switched_off: list[str]
+    id: UUID
+    used_by: list[AgentRef]
 
 
 class SetupOut(Strict):
-    """A set-up of the business this agent does not use."""
+    """An action as the business set it up, shared by whichever agents may use it."""
 
     id: UUID
     kind: str
@@ -1004,104 +1098,149 @@ class SetupOut(Strict):
     name: str
     description: str
     trigger: str
+    pre_call_message: str | None
     credential_id: UUID | None
     params: list[dict[str, Any]]
     config: dict[str, Any]
     used_by: list[AgentRef]
+    #: It is one for every agent, so a new agent starts with it.
+    every_agent: bool
+    #: Whether an owner may make it one for every agent (`setups.may_be_for_every_agent`).
+    may_be_every_agent: bool
+    twins: list[SetupTwinOut]
+
+
+class SetupSavedOut(SetupOut):
+    """The set-up after a save, and what the save did to the agents that use it."""
+
+    changed_agents: int
+    #: By name: kept what they had, because the change would not work for them.
+    kept: list[str]
+    #: By name: switched off by the change, until their owner switches it on again.
+    switched_off: list[str]
 
 
 class _Shared:
     """The business's set-ups and who uses them, read once for a whole answer."""
 
-    def __init__(
-        self,
-        held: list[setups.Setup],
-        uses: dict[UUID, list[setups.Use]],
-        stopped: dict[UUID, str],
-    ) -> None:
+    def __init__(self, held: list[setups.Setup], uses: dict[UUID, list[setups.Use]]) -> None:
         self.setups = {s.id: s for s in held}
         self.uses = uses
-        self.stopped = stopped
 
     @classmethod
     async def read(cls, session: AsyncSession) -> _Shared:
-        return cls(
-            await setups.list_setups(session),
-            await setups.live_uses(session),
-            await stopped_actions(session),
-        )
+        return cls(await setups.list_setups(session), await setups.live_uses(session))
 
-    def agents(self, setup_id: UUID, *, besides: UUID | None = None) -> list[AgentRef]:
+    def switched_on(self, setup_id: UUID) -> list[AgentRef]:
+        return [
+            AgentRef(id=u.agent_id, name=u.agent_name)
+            for u in self.uses.get(setup_id, [])
+            if u.enabled
+        ]
+
+    def agents(self, setup_id: UUID | None, *, besides: UUID | None = None) -> list[AgentRef]:
+        if setup_id is None:
+            return []
         return [
             AgentRef(id=u.agent_id, name=u.agent_name)
             for u in self.uses.get(setup_id, [])
             if u.agent_id != besides
         ]
 
-    def twins(self, tool: service.LoadedTool) -> list[TwinOut]:
-        """Never one this agent itself also uses, nor one no agent uses."""
+    def _twins(self, setup: setups.Setup) -> list[SetupTwinOut]:
+        """Never one an agent uses beside this one: the two could not become one there."""
+        mine = {a.id for a in self.agents(setup.id)}
         return [
-            TwinOut(setup_id=s.id, agents=self.agents(s.id))
+            SetupTwinOut(id=s.id, used_by=self.agents(s.id))
             for s in self.setups.values()
-            if s.id != tool.setup_id
-            and (users := self.agents(s.id))
-            and all(u.id != tool.agent_id for u in users)
-            and setups.same_set_up(tool, s)
+            if s.id != setup.id
+            and setups.alike(setup, s)
+            and mine.isdisjoint(a.id for a in self.agents(s.id))
         ]
 
-    def ready(self, agent_id: UUID, tools: list[service.LoadedTool]) -> list[SetupOut]:
-        """The set-ups this agent could start using. One that is the same as an action it
-        already has is offered as a twin instead."""
+    def out(self, setup: setups.Setup) -> SetupOut:
+        offerable = setups.offerable(setup.kind, setup.trigger, setup.config)
+        return SetupOut(
+            id=setup.id,
+            kind=setup.kind,
+            provider=setup.provider,
+            name=setup.name,
+            description=setup.description,
+            trigger=setup.trigger,
+            pre_call_message=setup.pre_call_message,
+            credential_id=setup.credential_id,
+            params=setup.params,
+            config=setup.config,
+            used_by=self.switched_on(setup.id),
+            every_agent=setup.every_agent,
+            may_be_every_agent=offerable
+            and setups.may_be_for_every_agent(setup.kind, setup.config),
+            twins=self._twins(setup),
+        )
+
+    def ready(self, tools: list[service.LoadedTool]) -> list[SetupOut]:
+        """The set-ups an agent with these actions may start using."""
         held = {t.setup_id for t in tools}
         return [
-            SetupOut(
-                id=s.id,
-                kind=s.kind,
-                provider=s.provider,
-                name=s.name,
-                description=s.description,
-                trigger=s.trigger,
-                credential_id=s.credential_id,
-                params=s.params,
-                config=s.config,
-                used_by=self.agents(s.id, besides=agent_id),
-            )
+            self.out(s)
             for s in self.setups.values()
-            if s.id not in held
-            and setups.offerable(s.kind, s.trigger, s.config)
-            and not any(setups.same_set_up(t, s) for t in tools)
+            if s.id not in held and setups.offerable(s.kind, s.trigger, s.config)
         ]
 
 
-def _tool_out(t: service.LoadedTool, shared: _Shared) -> ToolOut:
-    setup = shared.setups.get(t.setup_id) if t.setup_id is not None else None
-    return ToolOut(
-        setup_id=t.setup_id,
-        own_settings=list(t.own_settings),
-        shared_with=[] if setup is None else shared.agents(setup.id, besides=t.agent_id),
-        every_agent=setup is not None and setup.every_agent,
-        may_be_every_agent=setups.may_be_for_every_agent(t.kind, t.config)
-        and setups.offerable(t.kind, t.trigger, t.config),
-        twins=shared.twins(t),
-        stopped=shared.stopped.get(t.id),
-        id=t.id,
-        agent_id=t.agent_id,
-        kind=t.kind,
-        provider=t.provider,
-        name=t.name,
-        description=t.description,
-        enabled=t.enabled,
-        trigger=t.trigger,
-        pre_call_message=t.pre_call_message,
-        credential_id=t.credential_id,
-        params=t.params,
-        config=t.config,
-    )
+async def _tools_out(session: AsyncSession, tools: list[service.LoadedTool]) -> list[ToolOut]:
+    if not tools:
+        return []
+    shared = await _Shared.read(session)
+    stopped = await stopped_actions(session)
+    used = await jobs.used_in(session, agent_id=tools[0].agent_id)
+    return [
+        ToolOut(
+            id=t.id,
+            agent_id=t.agent_id,
+            kind=t.kind,
+            provider=t.provider,
+            name=t.name,
+            description=t.description,
+            enabled=t.enabled,
+            trigger=t.trigger,
+            pre_call_message=t.pre_call_message,
+            credential_id=t.credential_id,
+            params=t.params,
+            config=t.config,
+            setup_id=t.setup_id,
+            own_settings=list(t.own_settings),
+            shared_with=shared.agents(t.setup_id, besides=t.agent_id),
+            used_in=[JobRef(kind=u.kind, id=u.id, name=u.name) for u in used.get(t.id, [])],
+            stopped=stopped.get((t.id, None)),
+        )
+        for t in tools
+    ]
+
+
+async def _tool_out(session: AsyncSession, tool: service.LoadedTool) -> ToolOut:
+    return (await _tools_out(session, [tool]))[0]
+
+
+def values_of(payload: ToolFields) -> dict[str, Any]:
+    return {
+        "kind": payload.kind,
+        "provider": payload.provider,
+        "name": payload.name,
+        "description": payload.description,
+        "trigger": payload.trigger,
+        "pre_call_message": payload.pre_call_message,
+        "credential_id": payload.credential_id,
+        "params": [p.model_dump() for p in payload.params],
+        "config": payload.config,
+    }
 
 
 class ActionsSettingsOut(Strict):
-    """The agent's master switch and its tools, for the Actions tab in one read."""
+    """What an agent may use, for its Actions tab in one read."""
 
+    #: False when every action is off for this agent whatever its own switch says; allowing
+    #: one again turns this on and leaves the others off.
     api_actions_enabled: bool
     tools: list[ToolOut]
     #: Set up for the business already, and not used by this agent.
@@ -1110,10 +1249,6 @@ class ActionsSettingsOut(Strict):
     warn_above: int
     # Whether Google Calendar can be offered on this deployment (an OAuth client exists).
     calendar_available: bool
-
-
-class MasterSwitchIn(Strict):
-    enabled: bool
 
 
 class EnableIn(Strict):
@@ -1127,7 +1262,7 @@ _assert_agent = agent_tools.assert_agent
     "/agents/{agent_id}/actions",
     response_model=ActionsSettingsOut,
     openapi_extra=permission_meta("org:read"),
-    summary="The Actions tab: master switch + configured tools",
+    summary="What an agent may use, and what the business has ready for it",
 )
 async def list_agent_actions(
     agent_id: UUID, session: Session, _: Principal = Depends(requires("org:read"))
@@ -1137,85 +1272,11 @@ async def list_agent_actions(
     shared = await _Shared.read(session)
     return ActionsSettingsOut(
         api_actions_enabled=await service.actions_enabled(session, agent_id=agent_id),
-        tools=[_tool_out(t, shared) for t in tools],
-        ready=shared.ready(agent_id, tools),
+        tools=await _tools_out(session, tools),
+        ready=shared.ready(tools),
         warn_above=get_settings().agent_actions_warn_above,
         calendar_available=calendar_configured(),
     )
-
-
-@router.put(
-    "/agents/{agent_id}/actions/enabled",
-    response_model=ActionsSettingsOut,
-    openapi_extra=permission_meta("org:manage"),
-    summary="The master 'Enable actions' switch — live calls follow at once",
-)
-async def set_master_switch(
-    agent_id: UUID,
-    payload: MasterSwitchIn,
-    session: Session,
-    request: Request,
-    principal: Principal = Depends(requires("org:manage")),
-) -> ActionsSettingsOut:
-    assert principal.tenant_id is not None
-    await _assert_agent(session, agent_id)
-    if payload.enabled:
-        assert_view_as_may(principal, "actions.switch_on")
-    await agent_tools.switch_all(session, agent_id=agent_id, enabled=payload.enabled)
-    await write_audit(
-        session,
-        action="agent_actions.master_switch",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="agent",
-        object_id=str(agent_id),
-        ip=client_request_ip(request),
-        summary={"enabled": str(payload.enabled)},
-    )
-    return await list_agent_actions(agent_id, session, principal)
-
-
-@router.post(
-    "/agents/{agent_id}/actions",
-    response_model=ToolOut,
-    status_code=201,
-    openapi_extra=permission_meta("org:manage"),
-    summary="Add an in-call action to an agent (off when set up in view-as)",
-)
-async def create_action(
-    agent_id: UUID,
-    payload: ToolIn,
-    session: Session,
-    request: Request,
-    principal: Principal = Depends(requires("org:manage")),
-) -> ToolOut:
-    assert principal.tenant_id is not None
-    tool = await agent_tools.add_action(
-        session,
-        tenant_id=principal.tenant_id,
-        agent_id=agent_id,
-        impersonating=principal.impersonating,
-        kind=payload.kind,
-        provider=payload.provider,
-        name=payload.name,
-        description=payload.description,
-        trigger=payload.trigger,
-        pre_call_message=payload.pre_call_message,
-        credential_id=payload.credential_id,
-        params=[p.model_dump() for p in payload.params],
-        config=payload.config,
-    )
-    await write_audit(
-        session,
-        action="action_tool.created",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="action_tool",
-        object_id=str(tool.id),
-        ip=client_request_ip(request),
-        summary={"kind": tool.kind, "name": tool.name, "enabled": str(tool.enabled)},
-    )
-    return _tool_out(tool, await _Shared.read(session))
 
 
 @router.post(
@@ -1250,65 +1311,7 @@ async def use_setup(
             "enabled": str(tool.enabled),
         },
     )
-    return _tool_out(tool, await _Shared.read(session))
-
-
-@router.put(
-    "/agents/{agent_id}/actions/{tool_id}",
-    response_model=ToolSavedOut,
-    openapi_extra=permission_meta("org:manage"),
-    summary="Edit an in-call action, for this agent or for every agent that uses it",
-)
-async def update_action(
-    agent_id: UUID,
-    tool_id: UUID,
-    payload: ToolEditIn,
-    session: Session,
-    request: Request,
-    principal: Principal = Depends(requires("org:manage")),
-) -> ToolSavedOut:
-    assert principal.tenant_id is not None
-    edited = await agent_tools.edit_action(
-        session,
-        scope=payload.scope,
-        agent_id=agent_id,
-        tool_id=tool_id,
-        impersonating=principal.impersonating,
-        kind=payload.kind,
-        provider=payload.provider,
-        name=payload.name,
-        description=payload.description,
-        trigger=payload.trigger,
-        pre_call_message=payload.pre_call_message,
-        credential_id=payload.credential_id,
-        params=[p.model_dump() for p in payload.params],
-        config=payload.config,
-    )
-    tool = edited.tool
-    await write_audit(
-        session,
-        action="action_tool.updated",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="action_tool",
-        object_id=str(tool_id),
-        ip=client_request_ip(request),
-        summary={
-            "kind": tool.kind,
-            "name": tool.name,
-            "enabled": str(tool.enabled),
-            "setup_id": str(tool.setup_id),
-            "shared": str(edited.shared),
-            "agents_changed": len(edited.changed),
-            "agents_switched_off": len(edited.switched_off),
-        },
-    )
-    return ToolSavedOut(
-        **_tool_out(tool, await _Shared.read(session)).model_dump(),
-        changed_agents=len(edited.changed),
-        kept=list(edited.kept),
-        switched_off=list(edited.switched_off),
-    )
+    return await _tool_out(session, tool)
 
 
 @router.put(
@@ -1340,7 +1343,7 @@ async def set_action_enabled(
         object_id=str(tool_id),
         ip=client_request_ip(request),
     )
-    return _tool_out(tool, await _Shared.read(session))
+    return await _tool_out(session, tool)
 
 
 @router.post(
@@ -1370,37 +1373,119 @@ async def use_shared_settings(
         ip=client_request_ip(request),
         summary={"setup_id": str(tool.setup_id), "enabled": str(tool.enabled)},
     )
-    return _tool_out(tool, await _Shared.read(session))
+    return await _tool_out(session, tool)
+
+
+@router.get(
+    "/action-setups",
+    response_model=list[SetupOut],
+    openapi_extra=permission_meta("org:read"),
+    summary="Every action set up for the business, and which agents use each",
+)
+async def list_action_setups(
+    session: Session, _: Principal = Depends(requires("org:read"))
+) -> list[SetupOut]:
+    shared = await _Shared.read(session)
+    return [shared.out(s) for s in shared.setups.values()]
 
 
 @router.post(
-    "/agents/{agent_id}/actions/{tool_id}/join/{setup_id}",
-    response_model=ToolOut,
+    "/action-setups",
+    response_model=SetupOut,
+    status_code=201,
     openapi_extra=permission_meta("org:manage"),
-    summary="Keep one set-up where two are exactly the same",
+    summary="Set an action up for the business; no agent uses it until one is allowed to",
 )
-async def join_setups(
-    agent_id: UUID,
-    tool_id: UUID,
-    setup_id: UUID,
+async def create_action_setup(
+    payload: ToolFields,
     session: Session,
     request: Request,
     principal: Principal = Depends(requires("org:manage")),
-) -> ToolOut:
+) -> SetupOut:
     assert principal.tenant_id is not None
-    await _assert_agent(session, agent_id)
-    tool = await setups.join(session, agent_id=agent_id, tool_id=tool_id, setup_id=setup_id)
+    setup = await setups.create(session, tenant_id=principal.tenant_id, values=values_of(payload))
+    await write_audit(
+        session,
+        action="action_setup.created",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="action_setup",
+        object_id=str(setup.id),
+        ip=client_request_ip(request),
+        summary={"kind": setup.kind, "name": setup.name},
+    )
+    return (await _Shared.read(session)).out(setup)
+
+
+@router.put(
+    "/action-setups/{setup_id}",
+    response_model=SetupSavedOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Change a shared set-up, for everything that has not changed it for itself",
+)
+async def update_action_setup(
+    setup_id: UUID,
+    payload: ToolFields,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("org:manage")),
+) -> SetupSavedOut:
+    assert principal.tenant_id is not None
+    saved = await agent_tools.save_setup(
+        session,
+        setup_id=setup_id,
+        impersonating=principal.impersonating,
+        values=values_of(payload),
+    )
+    await write_audit(
+        session,
+        action="action_setup.updated",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="action_setup",
+        object_id=str(setup_id),
+        ip=client_request_ip(request),
+        summary={
+            "kind": saved.setup.kind,
+            "name": saved.setup.name,
+            "agents_changed": len(saved.changed),
+            "agents_switched_off": len(saved.switched_off),
+        },
+    )
+    return SetupSavedOut(
+        **(await _Shared.read(session)).out(saved.setup).model_dump(),
+        changed_agents=len(saved.changed),
+        kept=list(saved.kept),
+        switched_off=list(saved.switched_off),
+    )
+
+
+@router.post(
+    "/action-setups/{setup_id}/merge/{into_id}",
+    response_model=SetupOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Keep one set-up where two are exactly the same",
+)
+async def merge_action_setups(
+    setup_id: UUID,
+    into_id: UUID,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("org:manage")),
+) -> SetupOut:
+    assert principal.tenant_id is not None
+    kept = await setups.merge(session, setup_id=setup_id, into=into_id)
     await write_audit(
         session,
         action="action_setup.joined",
         actor=principal,
         tenant_id=principal.tenant_id,
         object_type="action_setup",
-        object_id=str(setup_id),
+        object_id=str(into_id),
         ip=client_request_ip(request),
-        summary={"action_tool_id": str(tool_id), "agent_id": str(agent_id)},
+        summary={"joined": str(setup_id)},
     )
-    return _tool_out(tool, await _Shared.read(session))
+    return (await _Shared.read(session)).out(kept)
 
 
 class EveryAgentOut(Strict):
@@ -1593,4 +1678,11 @@ async def action_log(
     ]
 
 
-__all__ = ["router"]
+__all__ = [
+    "AgentRef",
+    "TestActionIn",
+    "TestActionOut",
+    "ToolFields",
+    "router",
+    "values_of",
+]

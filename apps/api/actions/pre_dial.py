@@ -25,7 +25,8 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.actions.execution import CallFacts, execute_action
-from apps.api.actions.service import in_call_tools
+from apps.api.actions.jobs import in_call_tools
+from apps.api.campaigns.job_ref import Job
 from apps.api.core.logging import get_logger
 
 log = get_logger(__name__)
@@ -91,13 +92,12 @@ def _same_name(a: str, b: str) -> bool:
 
 
 async def pre_dial_lookup(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, phone_e164: str
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, phone_e164: str, job: Job | None
 ) -> CallerPrefill:
-    """Run the agent's live caller lookup for the number about to be dialled."""
-    tool = next(
-        (t for t in await in_call_tools(session, agent_id=agent_id) if t.kind == "caller_lookup"),
-        None,
-    )
+    """Run the live caller lookup for the number about to be dialled, as this campaign or line
+    set it up."""
+    tools = await in_call_tools(session, agent_id=agent_id, job=job)
+    tool = next((t for t in tools if t.kind == "caller_lookup"), None)
     if tool is None:
         return CallerPrefill()
     result = await execute_action(

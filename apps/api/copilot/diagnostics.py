@@ -880,9 +880,9 @@ async def diagnose_delivery(
                 )
             ).first()
             if alert is None:
-                from apps.api.campaigns.notes import call_job
+                from apps.api.campaigns.job_ref import job_of_call
 
-                job = await call_job(session, call_id)
+                job = await job_of_call(session, call_id)
                 if job is None:
                     return problem(
                         "this_call",
@@ -896,7 +896,7 @@ async def diagnose_delivery(
                     label,
                     "The call did not match its campaign's or line's alerts.",
                     f"call_id {call_id}",
-                    f"{job[0]} {job[1]}",
+                    f"{job.kind} {job.id}",
                     fix=screen_fix("Check the rules", "Alerts"),
                 )
             if alert[1] == "failed":

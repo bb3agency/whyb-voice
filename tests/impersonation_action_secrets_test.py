@@ -86,7 +86,13 @@ async def test_view_as_cannot_test_a_switched_off_action_that_sends_a_stored_key
 
 
 async def test_a_view_as_edit_of_a_live_action_switches_it_off() -> None:
-    org, agent_id, tool_id, key_id = await _keyed_action(enabled=True)
+    org, _agent_id, tool_id, key_id = await _keyed_action(enabled=True)
+    async with tenant_session(UUID(str(org["id"]))) as session:
+        setup_id = (
+            await session.execute(
+                text("SELECT setup_id FROM action_tools WHERE id = :id"), {"id": tool_id}
+            )
+        ).scalar_one()
     _admin_id, token = await _make_admin()
     body = {
         "kind": "custom_api",
@@ -101,11 +107,9 @@ async def test_a_view_as_edit_of_a_live_action_switches_it_off() -> None:
     }
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
         headers = await view_as_headers(http, token, str(org["slug"]))
-        response = await http.put(
-            f"/v1/agents/{agent_id}/actions/{tool_id}", json=body, headers=headers
-        )
+        response = await http.put(f"/v1/action-setups/{setup_id}", json=body, headers=headers)
     assert response.status_code == 200, response.text
-    assert response.json()["enabled"] is False
+    assert response.json()["used_by"] == []
     async with tenant_session(UUID(str(org["id"]))) as session:
         enabled = (
             await session.execute(

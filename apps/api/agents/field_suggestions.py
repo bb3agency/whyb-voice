@@ -46,6 +46,7 @@ from apps.api.agents import agent_pass, caller_help
 from apps.api.agents.agent_pass import dead_sql
 from apps.api.agents.draft_checks import normalise
 from apps.api.agents.models import MAX_DISMISSED_SUGGESTIONS
+from apps.api.campaigns.job_ref import job_of_call
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
 from apps.api.reliability.service import enqueue_outbox
@@ -311,13 +312,10 @@ async def queue_on_repeat(
     # so it waits for the owner to turn Pip on; "Check again" is the way without it.
     if not await account_content_may_reach_models(session, tenant_id=tenant_id):
         return False
-    # Local: `campaigns.notes` imports this module's neighbours.
-    from apps.api.campaigns.notes import call_job
-
-    job = await call_job(session, call_id)
+    job = await job_of_call(session, call_id)
     if job is None:
         return False
-    kind, job_id = job
+    kind, job_id = job.kind, job.id
     rows = (
         await session.execute(
             text(

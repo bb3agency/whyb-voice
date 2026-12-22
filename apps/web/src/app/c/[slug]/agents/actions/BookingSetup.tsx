@@ -8,40 +8,31 @@
  *    Calendar   Google · sri@…   Change
  *    Length     1 hour
  *    Hours      9 am – 6 pm
- *                          [ Turn on booking ]
+ *                          [ Save ]
  *
  * A new job starts from the business profile's opening hours when it has them
  * (`jobs.bookingDefaults`); days with different hours are kept exactly until the owner sets
  * one time for every day. A closing hour at or before the opening one runs past midnight.
  *
- * Behind the button it creates (or updates) the two calendar tools `jobs.bookingTools`
- * derives, and switches this agent's actions on if they were off — the button's label is
- * the consequence (doctrine §4), so "Turn on booking" has to leave booking on.
+ * Behind the button are the two calendar halves `jobs.bookingTools` derives. The caller saves
+ * them: as the business's shared set-up, or as one campaign's or line's own (D-1178).
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
-import { ScopeChoice } from "@/components/callHandlingRows";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
+import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, FilterChip, ProblemNotice } from "@/components/ui";
-import {
-  useCreateAction,
-  useSetMasterSwitch,
-  useUpdateAction,
-  type ActionSaved,
-  type ActionTool,
-} from "@/lib/api/actions";
+import type { ActionToolInput } from "@/lib/api/actions";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
-import type { CallHandlingScope } from "@/lib/api/callHandling";
 import type { Session } from "@/lib/api/client";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { AccountRow } from "./AccountRow";
-import { isShared, scopeHints, scopeSaveLabel, sharedWith } from "./sharing";
-import { useSwitchOnWithheld } from "./viewAsWithheld";
+import type { StoredAction } from "./rows";
 import {
   CLOSE_HOUR_CHOICES,
   HOUR_CHOICES,
@@ -59,35 +50,39 @@ import {
 
 const SELECT = `${FIELD} mt-0 w-auto`;
 
+export interface BookingBodies {
+  check: ActionToolInput;
+  book: ActionToolInput;
+}
+
 export function BookingSetup({
-  agentId,
   session,
-  tools,
-  masterOn,
+  route,
+  takenNames = [],
   check,
   book,
+  onSave,
   onDone,
-  onSaved,
-  agentName = "this agent",
+  saveLabel,
+  onlyHere = false,
 }: {
-  agentId: string;
   session: Session;
-  /** Every action on this agent, so derived names never collide. */
-  tools: readonly ActionTool[];
-  masterOn: boolean;
-  /** The job's existing halves when changing it; absent when setting it up. */
-  check?: ActionTool;
-  book?: ActionTool;
+  /** The page it is open on, for the assistant that reads and fills it. */
+  route: string;
+  /** Names already used, so derived names never collide. */
+  takenNames?: readonly string[];
+  /** The halves stored now; absent when setting it up. */
+  check?: StoredAction;
+  book?: StoredAction;
+  /** Write both halves. A refusal stays under the form. */
+  onSave: (bodies: BookingBodies) => Promise<unknown>;
+  /** After a save, and on Cancel. */
   onDone: () => void;
-  /** After a change is saved, with what it did to the other agents. */
-  onSaved?: (saved: ActionSaved[]) => void;
-  agentName?: string;
+  saveLabel: string;
+  /** One campaign's or line's version: the calendar is named only where there is a choice. */
+  onlyHere?: boolean;
 }) {
   const editing = check !== undefined || book !== undefined;
-  const halves = [check, book].filter((t): t is ActionTool => t !== undefined);
-  const shared = isShared(halves);
-  const others = sharedWith(halves);
-  const [scope, setScope] = useState<CallHandlingScope>("agent");
   // Only a new job starts from the profile; a saved one keeps its own hours.
   const profileHours = useBusinessProfile(session, { enabled: !editing }).data?.hours;
   const [draft, setDraftState] = useState<BookingDraft>(() =>
@@ -96,8 +91,10 @@ export function BookingSetup({
   // A new job follows the profile's hours until the owner changes a setting; the profile can
   // arrive after the form opens.
   const touched = useRef(editing);
+  const [dirty, setDirty] = useState(false);
   const setDraft: typeof setDraftState = useCallback((next) => {
     touched.current = true;
+    setDirty(true);
     setDraftState(next);
   }, []);
   useEffect(() => {
@@ -105,18 +102,6 @@ export function BookingSetup({
       setDraftState((d) => ({ ...d, ...bookingDefaults(profileHours) }));
     }
   }, [profileHours]);
-  const create = useCreateAction(session, agentId);
-  const update = useUpdateAction(session, agentId);
-  const setMaster = useSetMasterSwitch(session, agentId);
-  // Under view-as the two halves are created off (`agent_tools.add_action`) and switching
-  // actions on is the owner's, so the operator sets booking up and leaves it off.
-  const onWithheld = useSwitchOnWithheld(session);
-  // The three writes run as one action (below), which owns the button's state; each
-  // refusal is the ProblemNotice under the form, so none of them toasts.
-  useActionFeedback(create, { errorDisplay: "inline" });
-  useActionFeedback(update, { errorDisplay: "inline" });
-  useActionFeedback(setMaster, { errorDisplay: "inline" });
-  const failure = create.error ?? update.error ?? setMaster.error;
   const setCredential = useCallback(
     (credentialId: string) => setDraftState((d) => ({ ...d, credentialId })),
     [],
@@ -127,7 +112,7 @@ export function BookingSetup({
   const hourOptions = HOUR_CHOICES.map((h) => ({ value: String(h), label: hourLabel(h) }));
   const closeOptions = CLOSE_HOUR_CHOICES.map((h) => ({ value: String(h), label: hourLabel(h) }));
   useCopilotSurface({
-    route: "/c/{slug}/agents/{id}",
+    route,
     title: editing ? "Change booking" : "Set up booking",
     realm: "client",
     fields: [
@@ -179,24 +164,17 @@ export function BookingSetup({
 
   const submit = useAsyncAction(
     async () => {
-      const taken = tools.map((t) => t.name);
-      const names = {
-        check: check?.name ?? uniqueName("find_free_times", taken),
-        book: book?.name ?? uniqueName("book_the_time", taken),
-      };
-      const bodies = bookingTools(draft, names);
-      const who = shared ? (scope === "all" ? "all_agents" : "this_agent") : null;
-      const saved: ActionSaved[] = [];
-      if (check) saved.push(await update.mutateAsync({ toolId: check.id, body: { ...bodies.check, scope: who } }));
-      else await create.mutateAsync(bodies.check);
-      if (book) saved.push(await update.mutateAsync({ toolId: book.id, body: { ...bodies.book, scope: who } }));
-      else await create.mutateAsync(bodies.book);
-      onSaved?.(saved);
-      if (!masterOn && onWithheld === null) await setMaster.mutateAsync(true);
+      await onSave(
+        bookingTools(draft, {
+          check: check?.name ?? uniqueName("find_free_times", takenNames),
+          book: book?.name ?? uniqueName("book_the_time", takenNames),
+        }),
+      );
       onDone();
     },
     { errorDisplay: "inline" },
   );
+  useUnsavedGuard(dirty && submit.status !== "success");
   const busy = submit.status === "pending";
 
   return (
@@ -207,7 +185,7 @@ export function BookingSetup({
         if (!blocked && !busy) submit.run();
       }}
     >
-      <Section headingLevel={3} title={editing ? "Change the settings" : "Set it up"}>
+      <div>
         <SettingRows className="border-y border-line">
           <AccountRow
             label="Calendar"
@@ -215,6 +193,7 @@ export function BookingSetup({
             value={draft.credentialId}
             onChange={setCredential}
             session={session}
+            onlyWhenChoice={onlyHere}
           />
           <SettingRow
             label="Length"
@@ -314,15 +293,9 @@ export function BookingSetup({
           </span>
         </Disclosure>
 
-        {shared ? (
-          <div className="mt-5 border-t border-line pt-5">
-            <ScopeChoice id="booking" scope={scope} onChange={setScope} hints={scopeHints(others, halves)} />
-          </div>
-        ) : null}
-
-        {failure ? (
+        {submit.error ? (
           <div className="mt-4">
-            <ProblemNotice error={failure} />
+            <ProblemNotice error={submit.error} />
           </div>
         ) : null}
 
@@ -335,18 +308,12 @@ export function BookingSetup({
             type="submit"
             status={submit.status}
             disabled={blocked !== null}
-            successLabel={editing ? "Saved" : onWithheld ? "Set up" : "Turned on"}
+            successLabel="Saved"
           >
-            {editing
-              ? shared
-                ? scopeSaveLabel(scope, others, agentName)
-                : "Save changes"
-              : onWithheld
-                ? "Set up booking"
-                : "Turn on booking"}
+            {saveLabel}
           </ActionButton>
         </div>
-      </Section>
+      </div>
     </form>
   );
 }

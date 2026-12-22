@@ -140,7 +140,7 @@ async def test_an_action_is_added_changed_switched_and_removed_through_the_tab_w
     assert {"action_tool.saved", "action_tool.switched", "action_tool.deleted"} <= audited
 
 
-async def test_pip_asks_whom_a_shared_change_is_for_and_adds_what_is_already_set_up() -> None:
+async def test_pip_says_whom_a_shared_change_reaches_and_adds_what_is_already_set_up() -> None:
     """D-1155: one set-up, two agents."""
     tenant_id, token, first, calendar = await _agent_with_calendar()
     async with tenant_session(tenant_id) as session:
@@ -160,14 +160,37 @@ async def test_pip_asks_whom_a_shared_change_is_for_and_adds_what_is_already_set
     assert (await _one(tenant_id, "SELECT count(*) FROM action_tools"))[0] == 2
 
     change = _unchanged(first, str(row[0]), description="Book once the caller picks a time.")
-    with pytest.raises(write_tools.WriteRefusedError) as ask:
-        await _propose(tenant_id, token, "agent_action_set", change)
-    assert "Kiran" in str(ask.value) and "scope" in str(ask.value)
-    await _yes(tenant_id, token, "agent_action_set", {**change, "scope": "all_agents"})
+    ask = await _propose(tenant_id, token, "agent_action_set", change)
+    assert "Kiran" in ask.summary
+    await _confirm(tenant_id, _user_of(token), ask.token)
     said = await _one(
         tenant_id, "SELECT count(DISTINCT description), min(description) FROM action_tools"
     )
     assert tuple(said) == (1, "Book once the caller picks a time.")
+
+
+async def test_pip_changes_and_switches_an_action_for_one_line_alone() -> None:
+    """D-1178: the line's own version, and the agent's shared set-up untouched."""
+    tenant_id, token, agent_id, calendar = await _agent_with_calendar()
+    await _yes(tenant_id, token, "agent_action_set", _new_action(agent_id, calendar))
+    row = await _one(tenant_id, "SELECT id FROM action_tools")
+    line_id = await _line(tenant_id)
+    owner = await _one(tenant_id, "SELECT agent_id FROM inbound_lines WHERE id = :l", l=line_id)
+    assert owner[0] == agent_id
+    change = _unchanged(agent_id, str(row[0]), description="Book site visits only.")
+    card = await _propose(tenant_id, token, "agent_action_set", {**change, "line_id": str(line_id)})
+    assert "Only for" in card.summary
+    await _confirm(tenant_id, _user_of(token), card.token)
+    own = await _one(tenant_id, "SELECT own_settings, settings FROM job_actions")
+    assert own[0] == ["description"]
+    assert own[1]["description"] == "Book site visits only."
+    shared = await _one(tenant_id, "SELECT description FROM action_tools")
+    assert shared[0] == BOOK_A_TIME["description"]
+
+    switch = {"agent_id": str(agent_id), "action_id": str(row[0]), "enabled": False}
+    await _yes(tenant_id, token, "agent_action_switch", {**switch, "line_id": str(line_id)})
+    assert (await _one(tenant_id, "SELECT enabled FROM job_actions"))[0] is False
+    assert (await _one(tenant_id, "SELECT enabled FROM action_tools"))[0] is True
 
 
 async def test_an_action_the_tab_would_refuse_is_refused_before_a_card() -> None:

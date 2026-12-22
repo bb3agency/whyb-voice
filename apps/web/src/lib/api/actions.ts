@@ -1,14 +1,16 @@
 "use client";
 
 /**
- * In-call ACTIONS — the Actions area of an agent and the account's Connections.
+ * INTEGRATIONS USED ON CALLS: the business's shared set-ups, which of them an agent may use,
+ * and the connected accounts behind them. What one campaign or line does differently is
+ * `jobIntegrations.ts` (D-1178).
  *
  * Every type here comes off the generated `schema.d.ts`, never a hand-written mirror, so a
  * server change to the tool or credential shape surfaces as a `tsc` error rather than a
  * runtime surprise (the same doctrine as `integrations.ts` and `whatsappAlerts.ts`).
  *
- * The master switch and the per-tool `enabled` are the SERVER's state, and a change reaches
- * a live agent at once (D-700): this module does not try to recompute "is it live".
+ * Every switch is the SERVER's state, and a change reaches a live agent at once (D-700): this
+ * module does not try to recompute "is it live".
  */
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
@@ -21,11 +23,10 @@ type Schemas = components["schemas"];
 
 export type ActionsSettings = Schemas["ActionsSettingsOut"];
 export type ActionTool = Schemas["ToolOut"];
-export type ActionToolInput = Schemas["ToolIn"];
-/** A save, with who it is for when other agents use the same set-up (D-1155). */
-export type ActionToolEdit = Schemas["ToolEditIn"];
-export type ActionSaved = Schemas["ToolSavedOut"];
-/** Set up for the business already, and not used by this agent. */
+export type ActionToolInput = Schemas["ToolFields"];
+/** A saved set-up, with what the change did to the agents that use it. */
+export type SetupSaved = Schemas["SetupSavedOut"];
+/** Set up once for the business (D-1155). */
 export type ActionSetup = Schemas["SetupOut"];
 export type AgentRef = Schemas["AgentRef"];
 export type CredentialUsage = Schemas["CredentialUsageOut"];
@@ -51,12 +52,23 @@ export function openSheetsPicker(session: Session, credentialId: string): Promis
   );
 }
 
+/** A campaign or an inbound line. */
+export interface JobRef {
+  kind: "campaign" | "line";
+  id: string;
+}
+
 export const actionKeys = {
   /** Every agent's actions: one set-up serves several, so a change to one page can change another. */
   all: (org: string) => ["actions", org] as const,
   agent: (org: string, agentId: string) => ["actions", org, agentId] as const,
   credentials: (org: string) => ["actions", "credentials", org] as const,
   connections: (org: string) => ["actions", "connections", org] as const,
+  setups: (org: string) => ["actions", org, "setups"] as const,
+  /** Every campaign's and line's own version: a shared change can reach any of them. */
+  jobs: (org: string) => ["actions", org, "job"] as const,
+  tabs: (org: string, credentialId: string, spreadsheetId: string) =>
+    ["actions", "sheet-tabs", org, credentialId, spreadsheetId] as const,
   log: (org: string, agentId: string, toolId: string) =>
     ["actions", org, agentId, "log", toolId] as const,
 };
@@ -190,43 +202,6 @@ export function useOAuthComplete(session: Session) {
   });
 }
 
-/** Turn the whole feature on or off for one agent. Live calls follow at once. */
-export function useSetMasterSwitch(session: Session, agentId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (enabled: boolean) =>
-      apiRequest<ActionsSettings>(session, `${agentPath(agentId)}/enabled`, {
-        method: "PUT",
-        body: { enabled },
-      }),
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
-  });
-}
-
-export function useCreateAction(session: Session, agentId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (body: ActionToolInput) =>
-      apiRequest<ActionTool>(session, agentPath(agentId), { method: "POST", body }),
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
-  });
-}
-
-export function useUpdateAction(session: Session, agentId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ toolId, body }: { toolId: string; body: ActionToolEdit }) =>
-      apiRequest<ActionSaved>(session, `${agentPath(agentId)}/${encodeURIComponent(toolId)}`, {
-        method: "PUT",
-        body,
-      }),
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
-  });
-}
-
 function putEnabled(session: Session, agentId: string, toolId: string, enabled: boolean) {
   return apiRequest<ActionTool>(session, `${agentPath(agentId)}/${encodeURIComponent(toolId)}/enabled`, {
     method: "PUT",
@@ -234,48 +209,32 @@ function putEnabled(session: Session, agentId: string, toolId: string, enabled: 
   });
 }
 
-/**
- * The refetch is awaited, not fired: a switch reads `tool.enabled`, and a mutation that
- * settled before the list came back let the switch spring back and be pressed again.
- */
-export function useSetActionEnabled(session: Session, agentId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ toolId, enabled }: { toolId: string; enabled: boolean }) =>
-      putEnabled(session, agentId, toolId, enabled),
-    onSuccess: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
-  });
+/** One integration as an agent holds it: a half it has already, or one it has yet to take. */
+export interface AllowedHalf {
+  toolId: string | null;
+  setupId: string | null;
 }
 
 /**
- * Booking is two actions (check the calendar, book a time) behind one switch. One
- * submission covers both, in turn, so its pending state and its refusal describe the
- * switch: two `mutate`s on one mutation reported only the second, and a refused first
- * half left booking half on with nothing said.
+ * Whether an agent may use an integration at all. Booking is two set-ups behind one switch, so
+ * one submission covers both in turn, and its pending state and its refusal describe the
+ * switch. The refetch is awaited: a mutation that settled before the list came back let the
+ * switch spring back and be pressed again.
  */
-export function useSetBookingEnabled(session: Session, agentId: string) {
+export function useAllowIntegration(session: Session, agentId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ toolIds, enabled }: { toolIds: readonly string[]; enabled: boolean }) => {
-      for (const toolId of toolIds) await putEnabled(session, agentId, toolId, enabled);
-    },
+    mutationFn: ({ halves, allowed }: { key: string; halves: readonly AllowedHalf[]; allowed: boolean }) =>
+      inTurn(halves, async ({ toolId, setupId }) => {
+        if (toolId) await putEnabled(session, agentId, toolId, allowed);
+        else if (allowed && setupId) await postUse(session, agentId, setupId);
+      }),
     onSettled: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
   });
 }
 
-export function useDeleteAction(session: Session, agentId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (toolId: string) =>
-      apiRequest<void>(session, `${agentPath(agentId)}/${encodeURIComponent(toolId)}`, {
-        method: "DELETE",
-      }),
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
-  });
-}
-
-const setupPath = (setupId: string) => `/v1/action-setups/${encodeURIComponent(setupId)}`;
+const SETUPS_PATH = "/v1/action-setups";
+const setupPath = (setupId: string) => `${SETUPS_PATH}/${encodeURIComponent(setupId)}`;
 
 /** One after another: booking is two set-ups, and its second half needs the first to have landed. */
 async function inTurn<T, R>(items: readonly T[], act: (item: T) => Promise<R>): Promise<R[]> {
@@ -284,14 +243,38 @@ async function inTurn<T, R>(items: readonly T[], act: (item: T) => Promise<R>): 
   return done;
 }
 
-/** This agent starts using what the business has already set up. Every half of a job at once. */
-export function useUseSetup(session: Session, agentId: string) {
+function postUse(session: Session, agentId: string, setupId: string) {
+  return apiRequest<ActionTool>(session, `${agentPath(agentId)}/use/${encodeURIComponent(setupId)}`, { method: "POST" });
+}
+
+/** Everything the business has set up for calls, once each. */
+export function useActionSetups(session: Session): UseQueryResult<ActionSetup[]> {
+  return useQuery({
+    queryKey: actionKeys.setups(session.orgSlug),
+    queryFn: () => apiRequest<ActionSetup[]>(session, SETUPS_PATH),
+  });
+}
+
+/** Save the halves of one shared set-up: a new one where `id` is null, else a change to it. */
+export function useSaveSetups(session: Session) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (setupIds: readonly string[]) =>
-      inTurn(setupIds, (id) =>
-        apiRequest<ActionTool>(session, `${agentPath(agentId)}/use/${encodeURIComponent(id)}`, { method: "POST" }),
+    mutationFn: (halves: readonly { id: string | null; body: ActionToolInput }[]) =>
+      inTurn(halves, ({ id, body }) =>
+        id
+          ? apiRequest<SetupSaved>(session, setupPath(id), { method: "PUT", body })
+          : apiRequest<ActionSetup>(session, SETUPS_PATH, { method: "POST", body }),
       ),
+    onSettled: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
+  });
+}
+
+/** One more agent may use it. Every half of a job at once. */
+export function useUseSetup(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ agentId, setupIds }: { agentId: string; setupIds: readonly string[] }) =>
+      inTurn(setupIds, (id) => postUse(session, agentId, id)),
     onSettled: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
   });
 }
@@ -310,19 +293,47 @@ export function useUseShared(session: Session, agentId: string) {
   });
 }
 
-/** Keep one set-up where two agents have exactly the same one. */
-export function useJoinSetups(session: Session, agentId: string) {
+/** Keep one of two set-ups that are exactly the same. */
+export function useMergeSetups(session: Session) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (pairs: readonly { toolId: string; setupId: string }[]) =>
-      inTurn(pairs, ({ toolId, setupId }) =>
-        apiRequest<ActionTool>(
-          session,
-          `${agentPath(agentId)}/${encodeURIComponent(toolId)}/join/${encodeURIComponent(setupId)}`,
-          { method: "POST" },
-        ),
+    mutationFn: (pairs: readonly { setupId: string; into: string }[]) =>
+      inTurn(pairs, ({ setupId, into }) =>
+        apiRequest<ActionSetup>(session, `${setupPath(setupId)}/merge/${encodeURIComponent(into)}`, {
+          method: "POST",
+        }),
       ),
     onSettled: () => client.invalidateQueries({ queryKey: actionKeys.all(session.orgSlug) }),
+  });
+}
+
+/** A new spreadsheet in the connected Google account's own Drive. */
+export function useCreateSpreadsheet(session: Session) {
+  return useMutation({
+    mutationFn: ({ credentialId, title, worksheet }: { credentialId: string; title: string; worksheet: string }) =>
+      apiRequest<Schemas["SpreadsheetOut"]>(
+        session,
+        `/v1/integrations/google-sheets/${encodeURIComponent(credentialId)}/spreadsheets`,
+        { method: "POST", body: { title, worksheet } },
+      ),
+  });
+}
+
+/** The tabs of a spreadsheet the owner chose, so a tab is picked and never typed. */
+export function useSheetTabs(
+  session: Session,
+  credentialId: string,
+  spreadsheetId: string,
+): UseQueryResult<Schemas["SheetTabsOut"]> {
+  return useQuery({
+    queryKey: actionKeys.tabs(session.orgSlug, credentialId, spreadsheetId),
+    queryFn: () =>
+      apiRequest<Schemas["SheetTabsOut"]>(
+        session,
+        `/v1/integrations/google-sheets/${encodeURIComponent(credentialId)}/spreadsheets/${encodeURIComponent(spreadsheetId)}/tabs`,
+      ),
+    enabled: Boolean(credentialId && spreadsheetId),
+    retry: false,
   });
 }
 
@@ -344,7 +355,7 @@ export function useSetEveryAgent(session: Session) {
   });
 }
 
-/** Delete a set-up no agent uses. */
+/** Delete a set-up no agent has switched on. */
 export function useDeleteSetup(session: Session) {
   const client = useQueryClient();
   return useMutation({
@@ -365,9 +376,10 @@ export function useCredentialUsage(session: Session): UseQueryResult<CredentialU
 /**
  * Run an action once with sample values. It executes the REAL external call — a WhatsApp
  * test really sends, a booking really books — so the screen must say so. A WhatsApp or
- * payment-link test goes only to one of the business's own numbers (`testPhone`).
+ * payment-link test goes only to one of the business's own numbers (`testPhone`). With `job`,
+ * it runs as that campaign or line set it up.
  */
-export function useTestAction(session: Session, agentId: string) {
+export function useTestAction(session: Session, agentId: string, job?: JobRef) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -378,11 +390,13 @@ export function useTestAction(session: Session, agentId: string) {
       toolId: string;
       values: Record<string, unknown>;
       testPhone: string | null;
-    }) =>
-      apiRequest<TestResult>(session, `${agentPath(agentId)}/${encodeURIComponent(toolId)}/test`, {
-        method: "POST",
-        body: { values, test_phone: testPhone },
-      }),
+    }) => {
+      const body = { values, test_phone: testPhone };
+      const held = job
+        ? `/v1/job-integrations/${job.kind}/${encodeURIComponent(job.id)}/actions`
+        : agentPath(agentId);
+      return apiRequest<TestResult>(session, `${held}/${encodeURIComponent(toolId)}/test`, { method: "POST", body });
+    },
     onSuccess: (_result, { toolId }) =>
       void client.invalidateQueries({
         queryKey: actionKeys.log(session.orgSlug, agentId, toolId),

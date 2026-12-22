@@ -121,11 +121,14 @@ async def holder_lint_context(
     promo off, as the put-live dialog shows the promotional wording on its own (D-943)."""
     from apps.api.agents import script_builder
     from apps.api.agents.capability_manifest import lint_context_for
+    from apps.api.campaigns.job_ref import Job
 
     tenant = await _tenant_of(session, kind, holder_id)
     if tenant is None:
         raise ProblemError.not_found("Campaign" if kind == "campaign" else "Inbound line")
-    lint = await lint_context_for(session, tenant_id=tenant, agent_id=agent_id)
+    lint = await lint_context_for(
+        session, tenant_id=tenant, agent_id=agent_id, job=Job(kind, holder_id)
+    )
     details = await (
         script_builder.campaign_details if kind == "campaign" else script_builder.line_details
     )(session, holder_id)

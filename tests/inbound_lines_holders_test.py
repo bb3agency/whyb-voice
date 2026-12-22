@@ -17,10 +17,12 @@ from collections.abc import Sequence
 from uuid import UUID
 
 import pytest
+from apps.api.actions import jobs
 from apps.api.actions import service as actions_service
 from apps.api.agents import engine_settings, lifecycle
 from apps.api.agents import service as agents_service
 from apps.api.agents.publishing import engine_drift_for
+from apps.api.campaigns.job_ref import Job
 from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
 from apps.api.inbound import lines
@@ -115,8 +117,9 @@ async def test_a_lines_engine_agent_carries_only_the_actions_it_keeps_on() -> No
     line_ref = f"ag_line_{line_id.hex}"
     async with tenant_session(tenant_id) as session:
         await actions_service.set_actions_enabled(session, agent_id=agent_id, enabled=True)
+        made = {}
         for name in ("get_status", "get_price"):
-            await actions_service.create_tool(
+            made[name] = await actions_service.create_tool(
                 session,
                 tenant_id=tenant_id,
                 agent_id=agent_id,
@@ -130,7 +133,10 @@ async def test_a_lines_engine_agent_carries_only_the_actions_it_keeps_on() -> No
                 params=[],
                 config={"method": "GET", "url": "https://api.example.com/o"},
             )
-        await lines.set_actions_off(session, line_id, ["get_price"])
+        # A line that is already there takes a new action only when it is chosen for it.
+        await jobs.switch(
+            session, job=Job("line", line_id), tool_id=made["get_status"].id, enabled=True
+        )
         await session.execute(
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "

@@ -35,6 +35,7 @@ from apps.api.agents.capability_manifest import manifest_for, owner_facts
 from apps.api.agents.script_lint import plain
 from apps.api.agents.starter_plans import stored_plans
 from apps.api.agents.starters import JOB_STEP_COUNTS
+from apps.api.campaigns.job_ref import Job
 from apps.api.core.errors import ProblemError
 from apps.api.engine import engine_capabilities
 from apps.workers.script_assist import LeftOut, ScriptBrief
@@ -131,13 +132,19 @@ def left_out_of(raw: Any) -> list[LeftOut]:
 
 
 async def brief_for(
-    session: AsyncSession, tenant_id: UUID, agent_id: UUID, *, language: str | None = None
+    session: AsyncSession,
+    tenant_id: UUID,
+    agent_id: UUID,
+    *,
+    language: str | None = None,
+    job: Job | None = None,
 ) -> ScriptBrief:
     """What every draft is written from besides the owner's words: the business, the
     agent's direction and call language with its spoken register, the details it collects
     and the knowledge titles, what it can do on a call and the owner's facts (D-945).
     `language` writes it in another language than the agent's own (a campaign's main
-    language). Tenant-authored configuration only (D-127 G-2)."""
+    language); `job` is the campaign or line whose actions it may offer. Tenant-authored
+    configuration only (D-127 G-2)."""
     row = (
         await session.execute(
             text(
@@ -175,7 +182,7 @@ async def brief_for(
             ai=bool(row[6]),
             recording=bool(row[7]) and engine_capabilities().records_audio,
         ),
-        capabilities=await manifest_for(session, tenant_id=tenant_id, agent_id=agent_id),
+        capabilities=await manifest_for(session, tenant_id=tenant_id, agent_id=agent_id, job=job),
         facts=await owner_facts(session, tenant_id=tenant_id, agent_id=agent_id),
         step_plans=tuple(
             (await stored_plans(session, tenant_id=tenant_id, shapes=JOB_STEP_COUNTS)).items()

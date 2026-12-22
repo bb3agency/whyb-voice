@@ -12,7 +12,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.agents import call_mistakes
-from apps.api.campaigns.notes import call_job
+from apps.api.campaigns.job_ref import Job, job_of_call
 from apps.api.crm.step_progress import holder_script
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -158,7 +158,7 @@ async def test_a_campaign_call_back_through_a_line_is_read_against_the_lines_scr
     assert [(m["kind"], m["fix"]) for m in mistakes] == [("said_again", "repaired")]
 
 
-async def test_call_job_names_the_campaign_a_test_call_tested() -> None:
+async def test_the_job_of_a_call_names_the_campaign_a_test_call_tested() -> None:
     tenant_id, agent_id = await _agent("job", pip_on=False)
     campaign_id = await _campaign(tenant_id, agent_id)
     line_id = await _line(tenant_id, agent_id)
@@ -166,6 +166,6 @@ async def test_call_job_names_the_campaign_a_test_call_tested() -> None:
     on_line, _ = await _call(tenant_id, agent_id, line_id=line_id)
     bare, _ = await _call(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
-        assert await call_job(session, tested) == ("campaign", campaign_id)
-        assert await call_job(session, on_line) == ("line", line_id)
-        assert await call_job(session, bare) is None
+        assert await job_of_call(session, tested) == Job("campaign", campaign_id)
+        assert await job_of_call(session, on_line) == Job("line", line_id)
+        assert await job_of_call(session, bare) is None

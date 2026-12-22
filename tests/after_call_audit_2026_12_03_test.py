@@ -259,7 +259,7 @@ def _runs(monkeypatch: pytest.MonkeyPatch, tools: list[Any]) -> list[tuple[str, 
         return ExecutionResult(ok=True, payload={}, status="delivered")
 
     monkeypatch.setattr(client_actions, "actions_enabled", _enabled)
-    monkeypatch.setattr(client_actions, "list_tools", _tools)
+    monkeypatch.setattr(client_actions, "tools_for", _tools)
     monkeypatch.setattr(client_actions, "execute_action", _execute)
     return ran
 
@@ -415,6 +415,7 @@ async def test_the_caller_is_not_told_a_crm_save_is_noted_when_there_is_no_numbe
     monkeypatch.setattr(in_call, "enqueue", _enqueue)
     answer = await in_call._run_in_call_action(
         tenant_id=tenant_id,
+        job=None,
         agent_id=uuid7(),
         name="save_to_crm",
         args={},

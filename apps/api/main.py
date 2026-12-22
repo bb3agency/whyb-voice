@@ -132,6 +132,7 @@ app.add_middleware(PublicApiMiddleware)
 
 def _mount_routers(application: FastAPI) -> None:
     """Imports are local so a router import error names the module that broke."""
+    from apps.api.actions.job_routes import router as job_integrations_router
     from apps.api.actions.routes import router as actions_router
     from apps.api.admin.account_routes import router as tenant_account_router
     from apps.api.admin.business_copy_routes import router as business_copy_admin_router
@@ -552,6 +553,7 @@ def _mount_routers(application: FastAPI) -> None:
     # ACTIONS feature: the engine-called in-call execution endpoint + the client-realm
     # Actions tab (credentials, tools, test harness, calendar OAuth).
     application.include_router(actions_router)
+    application.include_router(job_integrations_router)
     application.include_router(dnc_router)
     # The writer `dnc_list.scope='global'` never had (migration a1c8e40f27b9), and the
     # national preference-scrub record beside it. Both live in the compliance package

@@ -235,6 +235,7 @@ async def test_the_agent_never_says_nothing_happened_when_nobody_knows(
     monkeypatch.setattr(in_call, "execute_action", _execute)
     answer = await in_call.run_in_call_action(
         tenant_id=tool.tenant_id,
+        job=None,
         agent_id=tool.agent_id,
         name=tool.name,
         args={},

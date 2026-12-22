@@ -41,6 +41,7 @@ from whyb_shared.call_script import (
 )
 
 from apps.api.actions import credentials as action_credentials
+from apps.api.actions import jobs as action_jobs
 from apps.api.actions import service as actions_service
 from apps.api.actions import setups as action_setups
 from apps.api.actions.calendar import calendar_configured
@@ -584,6 +585,7 @@ async def _actions_part(session: AsyncSession, agent_id: UUID) -> list[str]:
     connections = await action_credentials.list_credentials(session)
     lines = [f"In-call actions are switched {_on(enabled)} for this agent."]
     uses = await action_setups.live_uses(session)
+    used_in = await action_jobs.used_in(session, agent_id=agent_id)
     for t in tools:
         others = [
             u.agent_name
@@ -598,6 +600,12 @@ async def _actions_part(session: AsyncSession, agent_id: UUID) -> list[str]:
         lines.append(
             f"- {t.name} ({t.kind}, {t.trigger}, {_on(t.enabled)}{shared}): "
             f"{t.description[:200]} [action_id {t.id}]"
+            + (
+                "; used in "
+                + ", ".join(f"{u.name} [{u.kind}_id {u.id}]" for u in used_in.get(t.id, []))
+                if t.enabled and used_in.get(t.id)
+                else ""
+            )
         )
     if not tools:
         lines.append("It has no actions yet.")

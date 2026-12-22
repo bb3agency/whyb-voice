@@ -537,6 +537,24 @@ async def copy_workspace(
         ),
         {"t": target_id, "s": source_id},
     )
+    # What it does with its agent's integrations and where its results go (D-1178).
+    await session.execute(
+        text(
+            "INSERT INTO job_actions (id, tenant_id, tool_id, campaign_id, enabled, "
+            "own_settings, settings, credential_id) SELECT gen_random_uuid(), tenant_id, tool_id, "
+            ":t, enabled, own_settings, settings, credential_id FROM job_actions "
+            "WHERE campaign_id = :s"
+        ),
+        {"t": target_id, "s": source_id},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO job_destinations (id, tenant_id, endpoint_id, campaign_id, enabled) "
+            "SELECT gen_random_uuid(), tenant_id, endpoint_id, :t, enabled "
+            "FROM job_destinations WHERE campaign_id = :s"
+        ),
+        {"t": target_id, "s": source_id},
+    )
     copied = _script(
         (
             await session.execute(

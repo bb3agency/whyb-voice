@@ -139,6 +139,41 @@ def cell(worksheet: str, column: int, row: int) -> str:
     return f"{a1_sheet(worksheet)}!{column_letter(column)}{row}"
 
 
+def new_spreadsheet(*, title: str, worksheet: str, token: str) -> PreparedRequest:
+    """A spreadsheet in the root of the client's own Drive, holding one tab. `drive.file` is
+    enough to make one, and reaches it from then on (…/rest/v4/spreadsheets/create, read 22
+    Dec 2026)."""
+    return PreparedRequest(
+        method="POST",
+        url=f"{SHEETS_BASE}?fields=spreadsheetId,spreadsheetUrl",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        json_body={
+            "properties": {"title": title},
+            "sheets": [{"properties": {"title": worksheet}}],
+        },
+    )
+
+
+def read_tabs(*, spreadsheet_id: str, token: str) -> PreparedRequest:
+    return PreparedRequest(
+        method="GET",
+        url=f"{SHEETS_BASE}/{quote(spreadsheet_id, safe='')}?fields=sheets.properties.title",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
+def tabs_of(body: object) -> list[str]:
+    """The tab names of a `read_tabs` answer, in the order the file shows them."""
+    held = body.get("sheets") if isinstance(body, dict) else None
+    names: list[str] = []
+    for sheet in held if isinstance(held, list) else []:
+        properties = sheet.get("properties") if isinstance(sheet, dict) else None
+        title = properties.get("title") if isinstance(properties, dict) else None
+        if isinstance(title, str) and title:
+            names.append(title)
+    return names
+
+
 def rows_of(body: object) -> list[list[str]]:
     """The `values` of a ValueRange as strings; anything else is no rows."""
     values = body.get("values") if isinstance(body, dict) else None
@@ -184,11 +219,14 @@ __all__ = [
     "digits_tail",
     "find_row",
     "forget_call_columns",
+    "new_spreadsheet",
     "picker_configured",
     "ranges_of",
     "read_range",
     "read_ranges",
+    "read_tabs",
     "remember_call_column",
     "rows_of",
+    "tabs_of",
     "write_cells",
 ]

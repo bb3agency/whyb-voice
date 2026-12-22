@@ -123,6 +123,9 @@ class OutboundWebhook(PKMixin, TimestampMixin, Base):
     auto_subscribe_new_events: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false"
     )
+    #: For every call of the business, or only for the campaigns and lines that chose it
+    #: (`job_destinations`, D-1178).
+    every_call: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     #: The breaker (D-1049, `integrations/breaker.py`): set when every delivery failed for
     #: 72 hours. Deliveries are held, not sent, until Resume clears it.
     paused_at: Mapped[datetime | None] = mapped_column()
@@ -132,6 +135,42 @@ class OutboundWebhook(PKMixin, TimestampMixin, Base):
     managed_by_key_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("api_keys.id", ondelete="SET NULL")
     )
+
+
+class JobDestination(PKMixin, TimestampMixin, Base):
+    """Does one campaign or inbound line send its results to one destination? No row means as
+    the destination says (`OutboundWebhook.every_call`)."""
+
+    __tablename__ = "job_destinations"
+    __table_args__ = (
+        CheckConstraint("(campaign_id IS NULL) <> (inbound_line_id IS NULL)", name="one_job"),
+        Index(
+            "uq_job_destinations_campaign_id",
+            "campaign_id",
+            "endpoint_id",
+            unique=True,
+            postgresql_where=text("campaign_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_job_destinations_inbound_line_id",
+            "inbound_line_id",
+            "endpoint_id",
+            unique=True,
+            postgresql_where=text("inbound_line_id IS NOT NULL"),
+        ),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    endpoint_id: Mapped[UUID] = mapped_column(
+        ForeignKey("outbound_webhooks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    campaign_id: Mapped[UUID | None] = mapped_column(ForeignKey("campaigns.id", ondelete="CASCADE"))
+    inbound_line_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("inbound_lines.id", ondelete="CASCADE")
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 
 class WebhookDelivery(PKMixin, Base):

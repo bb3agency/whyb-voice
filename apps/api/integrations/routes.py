@@ -40,6 +40,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.actions import credentials as creds
+from apps.api.campaigns.job_ref import Job
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -50,7 +51,7 @@ from apps.api.core.schemas import Strict
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.crm.attention import delivery_why
 from apps.api.db.base import uuid7
-from apps.api.integrations import breaker, service
+from apps.api.integrations import breaker, job_destinations, service
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import leadsquared as lsq
 from apps.api.integrations.service import (
@@ -161,6 +162,15 @@ class EndpointOptionsOut(Strict):
     sheets_delivery_available: bool
 
 
+class ForJobIn(Strict):
+    """The one campaign or line a new destination is for."""
+
+    kind: Literal["campaign", "line"]
+    id: UUID
+    #: The destination it sends to today that the new one takes the place of, there only.
+    instead_of: UUID | None = None
+
+
 class CreateEndpointIn(Strict):
     # HttpUrl rejects a bare hostname and anything that is not http(s) — we sign and
     # POST to whatever lands here, so "looks like a URL" is not good enough.
@@ -188,6 +198,8 @@ class CreateEndpointIn(Strict):
     # the client already asked for, never a lone switch — and the handler additionally
     # refuses it to a caller who does not hold `calls:read_raw`.
     include_raw_transcript: bool = False
+    #: False: only the campaigns and lines that choose it send to it (D-1178).
+    every_call: bool = True
 
 
 class CreateEndpointOut(Strict):
@@ -204,6 +216,16 @@ class CreateEndpointOut(Strict):
     secret: str
 
 
+#: A row wider than this is not one a person reads; the standard layouts hold at most ten.
+MAX_SHEET_COLUMNS: Final = 40
+
+
+class SheetColumnIn(Strict):
+    #: One of our event fields, or `fields.<key>` for a detail the calls note down.
+    field: str = Field(max_length=48)
+    heading: str = Field(min_length=1, max_length=80)
+
+
 class CreateSheetEndpointIn(Strict):
     # NOT `HttpUrl`: a bare document id is a legitimate answer here, and "looks like a
     # URL" is not the check that matters — `service.parse_spreadsheet_ref` is, and it
@@ -214,6 +236,13 @@ class CreateSheetEndpointIn(Strict):
     credential_id: UUID
     events: list[EventName] = Field(min_length=1)
     worksheet: str | None = Field(default=None, min_length=1, max_length=100)
+    #: The file's own name, so two sheets can be told apart on a screen.
+    name: str | None = Field(default=None, max_length=200)
+    #: What each row holds, in order. Empty writes each event's own standard columns.
+    columns: list[SheetColumnIn] = Field(default_factory=list, max_length=MAX_SHEET_COLUMNS)
+    every_call: bool = True
+    #: Made from one campaign's or line's page: it is for that one alone.
+    for_job: ForJobIn | None = None
 
 
 class SheetEndpointOut(Strict):
@@ -227,6 +256,12 @@ class SheetEndpointOut(Strict):
     active: bool
     # Whether a Google Sheets connection is attached — never its id's secret.
     credential_attached: bool
+
+
+class DestinationJobOut(Strict):
+    kind: Literal["campaign", "line"]
+    id: UUID
+    name: str
 
 
 class EndpointOut(Strict):
@@ -267,6 +302,13 @@ class EndpointOut(Strict):
     failing_since: datetime | None = None
     # Created by an API key through `/api/v1` rather than by a person.
     managed_by_api_key: bool = False
+    # For every call of the business, or only the campaigns and lines below (D-1178).
+    every_call: bool = True
+    # The open campaigns and lines that chose it for themselves.
+    chosen_by: list[DestinationJobOut] = Field(default_factory=list)
+    # A sheet's tab, and the file's name where it was given, so two can be told apart.
+    worksheet: str | None = None
+    name: str | None = None
 
 
 class DeliveryOut(Strict):
@@ -386,6 +428,25 @@ async def list_endpoints(
     return await _endpoint_rows(session, "ORDER BY created_at DESC LIMIT :limit", {"limit": limit})
 
 
+def _sheet_layout(columns: list[SheetColumnIn]) -> dict[str, Any]:
+    """The `mapping` of a sheet whose columns were chosen. The order is a list because jsonb
+    does not keep the order of an object's keys (`service.sheet_columns`)."""
+    names = [c.field for c in columns]
+    unknown = [
+        n for n in names if n not in service.SHEET_FIELDS and not _CAPTURED_FIELD_RE.fullmatch(n)
+    ]
+    if unknown or len(set(names)) != len(names):
+        raise ProblemError(
+            kind="validation",
+            code="sheet_column_unknown",
+            title="One of the columns cannot be saved",
+            detail="Each column is something a call notes down, and is used once.",
+            remediation="Choose the columns again.",
+            fields=[{"field": "columns", "rule": "known", "message": n} for n in unknown],
+        )
+    return {"columns": names, "headers": {c.field: c.heading.strip() for c in columns}}
+
+
 async def _endpoint_rows(
     session: AsyncSession, tail: str, params: dict[str, Any]
 ) -> list[EndpointOut]:
@@ -398,11 +459,12 @@ async def _endpoint_rows(
                 "include_recording_url, include_transcript, include_raw_transcript, "
                 "CASE WHEN previous_secret_expires_at > now() THEN previous_secret_expires_at END, "
                 "mapping, auto_subscribe_new_events, paused_at, failing_since, "
-                "managed_by_key_id IS NOT NULL FROM outbound_webhooks " + tail
+                "managed_by_key_id IS NOT NULL, every_call FROM outbound_webhooks " + tail
             ),
             params,
         )
     ).all()
+    chosen = await job_destinations.chosen_by(session)
     return [
         EndpointOut(
             id=r[0],
@@ -421,6 +483,13 @@ async def _endpoint_rows(
             paused_at=r[13],
             failing_since=r[14],
             managed_by_api_key=bool(r[15]),
+            every_call=bool(r[16]),
+            chosen_by=[
+                DestinationJobOut(kind="campaign" if k == "campaign" else "line", id=i, name=n)
+                for k, i, n in chosen.get(r[0], [])
+            ],
+            worksheet=service.sheet_worksheet(r[11] or {}) if r[6] == service.SHEET_KIND else None,
+            name=service.sheet_name(r[11] or {}),
         )
         for r in rows
     ]
@@ -474,6 +543,7 @@ async def create_endpoint(
         include_raw_transcript=payload.include_raw_transcript,
         role=principal.role,
         auto_subscribe_new_events=payload.auto_subscribe_new_events,
+        every_call=payload.every_call,
     )
     endpoint_id = created.id
     # AFTER the INSERT, deliberately: `write_audit` takes the chain's advisory lock and
@@ -705,6 +775,10 @@ async def create_sheets_endpoint(
     worksheet = (payload.worksheet or "").strip()
     if worksheet:
         mapping["worksheet"] = worksheet
+    if payload.name and payload.name.strip():
+        mapping[service.SHEET_NAME_KEY] = payload.name.strip()
+    if payload.columns:
+        mapping |= _sheet_layout(payload.columns)
 
     unwritable = [event for event in payload.events if not service.sheet_columns(event, mapping)]
     if unwritable:
@@ -744,8 +818,9 @@ async def create_sheets_endpoint(
     await session.execute(
         text(
             "INSERT INTO outbound_webhooks (id, tenant_id, kind, url, secret_ref, events, "
-            "mapping, active, created_at, updated_at) VALUES (:id, :tid, 'google_sheets', "
-            ":url, :secret, :events, CAST(:mapping AS jsonb), true, now(), now())"
+            "mapping, every_call, active, created_at, updated_at) VALUES (:id, :tid, "
+            "'google_sheets', :url, :secret, :events, CAST(:mapping AS jsonb), :every, true, "
+            "now(), now())"
         ),
         {
             "id": endpoint_id,
@@ -759,8 +834,16 @@ async def create_sheets_endpoint(
             "secret": credential_ref,
             "events": list(payload.events),
             "mapping": json.dumps(mapping) if mapping else None,
+            "every": payload.every_call and payload.for_job is None,
         },
     )
+    if payload.for_job is not None:
+        job = Job(payload.for_job.kind, payload.for_job.id)
+        await job_destinations.choose(session, job=job, endpoint_id=endpoint_id, enabled=True)
+        if payload.for_job.instead_of is not None:
+            await job_destinations.choose(
+                session, job=job, endpoint_id=payload.for_job.instead_of, enabled=False
+            )
     # The SAME audit action as a webhook, in the same transaction, for the same reason:
     # this is the other way a tenant starts their lead PII leaving the tenant, and an
     # investigator asking "who pointed our leads outward, and where" must not have to
@@ -848,6 +931,7 @@ class CreateLeadSquaredEndpointIn(Strict):
     #: LeadSquared attribute → our field, e.g. `{"mx_Call_Outcome": "outcome"}`. Empty
     #: writes the name on a lead event and nothing extra on a call event.
     fields: dict[str, LeadSquaredSourceField] = Field(default_factory=dict, max_length=20)
+    every_call: bool = True
 
 
 class LeadSquaredEndpointOut(Strict):
@@ -997,8 +1081,9 @@ async def create_leadsquared_endpoint(
     await session.execute(
         text(
             "INSERT INTO outbound_webhooks (id, tenant_id, kind, url, secret_ref, events, "
-            "mapping, active, created_at, updated_at) VALUES (:id, :tid, 'leadsquared', "
-            ":url, :secret, :events, CAST(:mapping AS jsonb), true, now(), now())"
+            "mapping, every_call, active, created_at, updated_at) VALUES (:id, :tid, "
+            "'leadsquared', :url, :secret, :events, CAST(:mapping AS jsonb), :every, true, "
+            "now(), now())"
         ),
         {
             "id": endpoint_id,
@@ -1009,6 +1094,7 @@ async def create_leadsquared_endpoint(
             "secret": str(credential.id),
             "events": list(payload.events),
             "mapping": json.dumps(mapping),
+            "every": payload.every_call,
         },
     )
     await write_audit(
@@ -1034,6 +1120,41 @@ async def create_leadsquared_endpoint(
         fields=fields,
         active=True,
     )
+
+
+class EveryCallIn(Strict):
+    every_call: bool
+
+
+@router.put(
+    "/endpoints/{endpoint_id}/every-call",
+    response_model=EndpointOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Send every call there, or only the campaigns and lines that choose it",
+)
+async def set_every_call(
+    endpoint_id: UUID,
+    payload: EveryCallIn,
+    session: Session,
+    request: Request,
+    principal: EndpointOwner,
+) -> EndpointOut:
+    """No code: the destination was approved with one, and only which calls it is told about
+    changes."""
+    await job_destinations.set_every_call(
+        session, endpoint_id=endpoint_id, every_call=payload.every_call
+    )
+    await write_audit(
+        session,
+        action=ENDPOINT_UPDATED,
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="outbound_webhook",
+        object_id=str(endpoint_id),
+        ip=client_request_ip(request),
+        summary={"every_call": payload.every_call},
+    )
+    return (await _endpoint_rows(session, "WHERE id = :id", {"id": endpoint_id}))[0]
 
 
 @router.delete(

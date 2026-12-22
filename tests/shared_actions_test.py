@@ -14,7 +14,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from apps.api.actions import agent_tools, service, setups
+from apps.api.actions import agent_tools, jobs, service, setups
 from apps.api.actions import credentials as creds
 from apps.api.agents import lifecycle
 from apps.api.core.errors import ProblemError
@@ -100,16 +100,24 @@ async def _key(s: AsyncSession, tenant: UUID, kind: str = "interakt") -> UUID:
 
 
 async def _add(s: AsyncSession, tenant: UUID, agent: UUID, values: dict[str, Any]) -> Any:
-    return await agent_tools.add_action(
-        s, tenant_id=tenant, agent_id=agent, impersonating=False, **values
-    )
+    """Set up on the Integrations page, then allowed for one agent."""
+    setup = await setups.create(s, tenant_id=tenant, values=values)
+    return await agent_tools.start_using(s, agent_id=agent, setup_id=setup.id, impersonating=False)
 
 
-async def _edit(
-    s: AsyncSession, agent: UUID, tool: UUID, values: dict[str, Any], scope: setups.Scope | None
-) -> setups.Edited:
-    return await agent_tools.edit_action(
-        s, agent_id=agent, tool_id=tool, impersonating=False, scope=scope, **values
+async def _edit(s: AsyncSession, setup: UUID | None, values: dict[str, Any]) -> setups.Saved:
+    assert setup is not None
+    return await agent_tools.save_setup(s, setup_id=setup, impersonating=False, values=values)
+
+
+async def _own_url(s: AsyncSession, tool: UUID, url: str) -> None:
+    """A setting an agent was given for itself by the release before D-1178, which it keeps."""
+    await s.execute(
+        text(
+            "UPDATE action_tools SET own_settings = ARRAY['config.url'], "
+            "config = jsonb_set(config, '{url}', to_jsonb(CAST(:u AS text))) WHERE id = :id"
+        ),
+        {"id": tool, "u": url},
     )
 
 
@@ -157,7 +165,7 @@ async def test_the_migration_changes_nothing_an_existing_agent_does() -> None:
                 {"a": agent},
             )
             return (
-                await service.declare(s, agent_id=agent, direction="inbound"),
+                await jobs.declare(s, agent_id=agent, job=None),
                 await client_definitions(s, "pipecat", "pipecat:x", agent),
                 await client_definitions(s, "bolna", "bolna:x", agent),
                 [r[0] for r in rows],
@@ -184,9 +192,12 @@ async def test_an_action_written_by_the_release_before_gets_its_set_up_on_the_ne
         tool = await _add(s, tenant, varsha, LOOK_UP)
         await s.execute(text("UPDATE action_tools SET setup_id = NULL"))
         await s.execute(text("DELETE FROM action_setups"))
-        edited = await _edit(s, varsha, tool.id, {**LOOK_UP, "pre_call_message": "Wait."}, None)
-        (setup,) = await setups.list_setups(s)
-        assert edited.tool.setup_id == setup.id and setup.pre_call_message == "Wait."
+        held = await service.get_tool(s, tool_id=tool.id)
+        assert held is not None
+        setup = await setups.ensure_setup(s, held)
+        await _edit(s, setup.id, {**LOOK_UP, "pre_call_message": "Wait."})
+        (after,) = await _tools(s, varsha)
+        assert after.setup_id == setup.id and after.pre_call_message == "Wait."
 
 
 # ------------------------------------------------------------------- one and all ----
@@ -202,14 +213,11 @@ async def test_an_edit_for_all_reaches_every_agent_less_what_one_keeps() -> None
                 s, agent_id=agent, setup_id=mine.setup_id, impersonating=False
             )
         (hers,) = await _tools(s, anjali)
-        own = {**LOOK_UP, "config": {**LOOK_UP["config"], "url": "https://guntur.example/o"}}
-        alone = await _edit(s, anjali, hers.id, own, "this_agent")
-        assert alone.changed == (anjali,) and alone.tool.own_settings == ("config.url",)
-        assert (await _tools(s, kiran))[0].config["url"] == LOOK_UP["config"]["url"]
+        await _own_url(s, hers.id, "https://guntur.example/o")
 
         wanted = {**LOOK_UP, "description": "Use this once the caller gives an order number."}
-        done = await _edit(s, varsha, mine.id, wanted, "all_agents")
-        assert set(done.changed) == {varsha, kiran, anjali} and done.shared
+        done = await _edit(s, mine.setup_id, wanted)
+        assert set(done.changed) == {varsha, kiran, anjali}
         for agent in (varsha, kiran, anjali):
             assert (await _tools(s, agent))[0].description == wanted["description"]
         (hers,) = await _tools(s, anjali)
@@ -220,19 +228,6 @@ async def test_an_edit_for_all_reaches_every_agent_less_what_one_keeps() -> None
             s, agent_id=anjali, tool_id=hers.id, impersonating=False
         )
         assert back.own_settings == () and back.config["url"] == LOOK_UP["config"]["url"]
-
-
-async def test_without_a_scope_a_shared_action_changes_for_this_agent_only() -> None:
-    tenant, _, _, (varsha, kiran) = await _business("Varsha", "Kiran")
-    async with tenant_session(tenant) as s:
-        mine = await _add(s, tenant, varsha, LOOK_UP)
-        await agent_tools.start_using(
-            s, agent_id=kiran, setup_id=mine.setup_id, impersonating=False
-        )
-        await _edit(s, varsha, mine.id, {**LOOK_UP, "pre_call_message": "Hold on."}, None)
-        assert (await _tools(s, kiran))[0].pre_call_message == "One moment."
-        (setup,) = await setups.list_setups(s)
-        assert setup.pre_call_message == "One moment."
 
 
 async def test_an_edit_that_would_break_another_agent_leaves_that_agent_as_it_was() -> None:
@@ -259,30 +254,10 @@ async def test_an_edit_that_would_break_another_agent_leaves_that_agent_as_it_wa
                 {"name": "budget", "source": "lead_var", "lead_var": "field:budget"},
             ],
         }
-        done = await _edit(s, varsha, mine.id, reads_budget, "all_agents")
+        done = await _edit(s, mine.setup_id, reads_budget)
         assert done.kept == ("Kiran",) and done.changed == (varsha,)
         (hers,) = await _tools(s, kiran)
         assert len(hers.params) == 1 and hers.own_settings == ("params",)
-
-
-async def test_a_rename_for_all_keeps_a_line_s_switched_off_action_off() -> None:
-    tenant, _, _, (varsha, kiran) = await _business("Varsha", "Kiran")
-    async with tenant_session(tenant) as s:
-        mine = await _add(s, tenant, varsha, LOOK_UP)
-        await agent_tools.start_using(
-            s, agent_id=kiran, setup_id=mine.setup_id, impersonating=False
-        )
-        await s.execute(
-            text(
-                "INSERT INTO inbound_lines (id, tenant_id, name, agent_id, actions_off) "
-                "VALUES (:id, :t, 'Front desk', :a, ARRAY['look_up_order'])"
-            ),
-            {"id": uuid7(), "t": tenant, "a": kiran},
-        )
-        await _edit(s, varsha, mine.id, {**LOOK_UP, "name": "find_order"}, "all_agents")
-        assert (await _tools(s, kiran))[0].name == "find_order"
-        off = (await s.execute(text("SELECT actions_off FROM inbound_lines"))).scalar_one()
-        assert list(off) == ["find_order"]
 
 
 async def test_a_name_already_on_the_agent_is_not_taken_twice() -> None:
@@ -314,10 +289,10 @@ async def test_one_for_every_agent_reaches_those_there_are_and_the_next_one() ->
         assert (await _tools(s, kiran))[0].enabled
         assert await service.actions_enabled(s, agent_id=kiran)
         fresh = await _agent(s, tenant, "Anjali")
-        assert [t.name for t in await service.in_call_tools(s, agent_id=fresh)] == ["look_up_order"]
+        assert [t.name for t in await jobs.in_call_tools(s, agent_id=fresh, job=None)] == [
+            "look_up_order"
+        ]
 
-        # Changed for one agent, the shared one stays what new agents start with.
-        await _edit(s, varsha, mine.id, {**LOOK_UP, "pre_call_message": "Wait."}, "this_agent")
         await agent_tools.set_every_agent(s, setup_id=mine.setup_id, enabled=False)
         assert (await _tools(s, kiran))[0].enabled
         assert await _tools(s, await _agent(s, tenant, "Ravi")) == []
@@ -343,8 +318,8 @@ async def test_a_look_up_turned_into_a_post_is_switched_off_everywhere_else() ->
         mine = await _add(s, tenant, varsha, LOOK_UP)
         await agent_tools.set_every_agent(s, setup_id=mine.setup_id, enabled=True)
         posts = {**LOOK_UP, "params": [], "config": {"method": "POST", "url": "https://a.in/o"}}
-        done = await _edit(s, varsha, mine.id, posts, "all_agents")
-        assert done.switched_off == ("Kiran",) and done.tool.enabled
+        done = await _edit(s, mine.setup_id, posts)
+        assert done.switched_off == ("Varsha", "Kiran")
         assert not (await _tools(s, kiran))[0].enabled
         assert not (await setups.list_setups(s))[0].every_agent
 
@@ -370,12 +345,21 @@ async def test_an_agent_with_its_own_way_of_doing_the_job_is_left_alone() -> Non
         mine = await _add(s, tenant, varsha, books(30))
         await _add(s, tenant, kiran, books(60))
         spread = await agent_tools.set_every_agent(s, setup_id=mine.setup_id, enabled=True)
-        assert spread.has_own == ["Kiran"] and spread.changed == [varsha]
+        assert spread.has_own == ["Kiran"] and spread.changed == []
         with pytest.raises(ProblemError) as refused:
             await agent_tools.start_using(
                 s, agent_id=kiran, setup_id=mine.setup_id, impersonating=False
             )
         assert refused.value.code == "action_already_on_agent"
+        # Switched off, hers is kept and out of the way; it cannot come back on beside this one.
+        hers = (await _tools(s, kiran))[0]
+        await agent_tools.switch_action(s, agent_id=kiran, tool_id=hers.id, enabled=False)
+        await agent_tools.start_using(
+            s, agent_id=kiran, setup_id=mine.setup_id, impersonating=False
+        )
+        with pytest.raises(ProblemError) as second:
+            await agent_tools.switch_action(s, agent_id=kiran, tool_id=hers.id, enabled=True)
+        assert second.value.code == "action_already_on_agent"
 
 
 # --------------------------------------------------------------- remove and join ----
@@ -404,12 +388,17 @@ async def test_two_that_are_the_same_are_joined_only_when_asked() -> None:
         mine = await _add(s, tenant, varsha, LOOK_UP)
         theirs = await _add(s, tenant, kiran, LOOK_UP)
         assert mine.setup_id != theirs.setup_id
-        joined = await setups.join(s, agent_id=kiran, tool_id=theirs.id, setup_id=mine.setup_id)
-        assert joined.setup_id == mine.setup_id and len(await setups.list_setups(s)) == 1
-        await _edit(s, kiran, theirs.id, {**LOOK_UP, "pre_call_message": "X y"}, "this_agent")
-        third = await _add(s, tenant, await _agent(s, tenant, "Anjali"), LOOK_UP)
+        kept = await setups.merge(s, setup_id=theirs.setup_id, into=mine.setup_id)
+        assert kept.id == mine.setup_id and len(await setups.list_setups(s)) == 1
+        assert (await _tools(s, kiran))[0].setup_id == mine.setup_id
+        third = await _add(
+            s,
+            tenant,
+            await _agent(s, tenant, "Anjali"),
+            {**LOOK_UP, "pre_call_message": "Hold on."},
+        )
         with pytest.raises(ProblemError) as refused:
-            await setups.join(s, agent_id=kiran, tool_id=theirs.id, setup_id=third.setup_id)
+            await setups.merge(s, setup_id=third.setup_id, into=mine.setup_id)
         assert refused.value.code == "action_setups_differ"
 
 
@@ -516,8 +505,13 @@ async def test_the_page_says_who_shares_it_and_what_is_ready() -> None:
     _, slug, token, (varsha, kiran) = await _business("Varsha", "Kiran")
     headers = {"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
-        made = await http.post(f"/v1/agents/{varsha}/actions", json=_wire(LOOK_UP), headers=headers)
+        made = await http.post("/v1/action-setups", json=_wire(LOOK_UP), headers=headers)
         assert made.status_code == 201, made.text
+        assert made.json()["used_by"] == []
+        allowed = await http.post(
+            f"/v1/agents/{varsha}/actions/use/{made.json()['id']}", headers=headers
+        )
+        assert allowed.status_code == 201, allowed.text
         page = (await http.get(f"/v1/agents/{kiran}/actions", headers=headers)).json()
         assert page["tools"] == [] and page["warn_above"] == 15
         (ready,) = page["ready"]
@@ -526,8 +520,8 @@ async def test_the_page_says_who_shares_it_and_what_is_ready() -> None:
         assert used.status_code == 201, used.text
         assert [a["name"] for a in used.json()["shared_with"]] == ["Varsha"]
         saved = await http.put(
-            f"/v1/agents/{kiran}/actions/{used.json()['id']}",
-            json=_wire(LOOK_UP, pre_call_message="Let me look.", scope="all_agents"),
+            f"/v1/action-setups/{ready['id']}",
+            json=_wire(LOOK_UP, pre_call_message="Let me look."),
             headers=headers,
         )
         assert saved.status_code == 200, saved.text
@@ -537,7 +531,7 @@ async def test_the_page_says_who_shares_it_and_what_is_ready() -> None:
         )
         assert every.status_code == 200 and every.json()["every_agent"] is True
         page = (await http.get(f"/v1/agents/{varsha}/actions", headers=headers)).json()
-        assert page["ready"] == [] and page["tools"][0]["every_agent"] is True
+        assert page["ready"] == [] and page["tools"][0]["used_in"] == []
         assert page["tools"][0]["pre_call_message"] == "Let me look."
 
 
@@ -559,14 +553,13 @@ async def test_an_operator_sets_up_and_never_switches_on() -> None:
         async with tenant_session(tenant) as s:
             await agent_tools.set_every_agent(s, setup_id=mine.setup_id, enabled=True)
         edited = await http.put(
-            f"/v1/agents/{varsha}/actions/{mine.id}",
-            json=_wire(LOOK_UP, pre_call_message="Wait.", scope="all_agents"),
+            f"/v1/action-setups/{mine.setup_id}",
+            json=_wire(LOOK_UP, pre_call_message="Wait."),
             headers=headers,
         )
         assert edited.status_code == 200, edited.text
-        assert edited.json()["enabled"] is False
-        assert edited.json()["switched_off"] == ["Kiran"]
+        assert edited.json()["switched_off"] == ["Varsha", "Kiran"]
     async with tenant_session(tenant) as s:
         assert not (await setups.list_setups(s))[0].every_agent
-        assert await service.in_call_tools(s, agent_id=kiran) == []
+        assert await jobs.in_call_tools(s, agent_id=kiran, job=None) == []
         assert await _tools(s, await _agent(s, tenant, f"A{uuid4().hex[:4]}")) == []

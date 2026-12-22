@@ -31,7 +31,9 @@ from apps.api.actions.execution import (
     keep_replaced_refresh,
     refresh_was_replaced,
 )
-from apps.api.actions.service import LoadedTool, in_call_tools
+from apps.api.actions.jobs import in_call_tools
+from apps.api.actions.service import LoadedTool
+from apps.api.campaigns.job_ref import Job
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.integrations.egress_guard import egress_client
@@ -61,17 +63,17 @@ _HOST_OF_PROVIDER: Final[dict[str, str]] = {
 _READYING: set[asyncio.Task[None]] = set()
 
 
-def make_ready_soon(tenant_id: UUID, agent_id: UUID) -> None:
+def make_ready_soon(tenant_id: UUID, agent_id: UUID, job: Job | None) -> None:
     """Beside the call and never before it: the caller is answered at once either way."""
-    task = asyncio.create_task(make_ready(tenant_id, agent_id))
+    task = asyncio.create_task(make_ready(tenant_id, agent_id, job))
     _READYING.add(task)
     task.add_done_callback(_READYING.discard)
 
 
-async def make_ready(tenant_id: UUID, agent_id: UUID) -> None:
+async def make_ready(tenant_id: UUID, agent_id: UUID, job: Job | None) -> None:
     try:
         async with asyncio.timeout(READY_BUDGET_S):
-            await _make_ready(tenant_id, agent_id)
+            await _make_ready(tenant_id, agent_id, job)
     except Exception as exc:  # the action itself meets and reports whatever this was
         log.info(
             "actions_not_made_ready",
@@ -79,9 +81,9 @@ async def make_ready(tenant_id: UUID, agent_id: UUID) -> None:
         )
 
 
-async def _make_ready(tenant_id: UUID, agent_id: UUID) -> None:
+async def _make_ready(tenant_id: UUID, agent_id: UUID, job: Job | None) -> None:
     async with tenant_session(tenant_id) as session:
-        tools = await in_call_tools(session, agent_id=agent_id)
+        tools = await in_call_tools(session, agent_id=agent_id, job=job)
         accounts: dict[UUID, tuple[LoadedTool, ResolvedCredential]] = {}
         for tool in tools:
             if tool.credential_id is None or tool.credential_id in accounts:

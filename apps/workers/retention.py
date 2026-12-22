@@ -4455,7 +4455,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         sources, connections = await _end_intake_and_connections(session)
         # What the agents could do in those services, set up once and held again per agent: sheet
         # and calendar ids, the client's own addresses and fixed values sent to them. The run log
-        # (`action_invocations`) goes with its action.
+        # (`action_invocations`) and what each campaign and line
+        # changed (`job_actions`) go with their action.
+        await session.execute(text("DELETE FROM job_destinations"))
         await session.execute(text("DELETE FROM action_tools"))
         setups = await session.execute(text("DELETE FROM action_setups"))
         counts["action_setups_deleted"] = int(rowcount_of(setups) or 0)

@@ -216,6 +216,7 @@ from apps.api.billing.engine_minutes import (
     EngineRateKey,
     record_engine_rate_key,
 )
+from apps.api.campaigns.job_ref import Job
 from apps.api.compliance.autodialer import (
     A2P_CONFIRM_REMEDIATION,
     A2P_CONFIRMABLE_RULES,
@@ -3445,14 +3446,10 @@ async def publish_agent(
     # switch is off or no during-call tool is enabled, in which case the adapter emits no
     # `api_tools` at all. Imported here rather than at module top to keep the actions
     # package off the agents-service import path except where publish actually needs it.
-    from apps.api.actions import service as actions_service
+    from apps.api.actions import jobs as action_jobs
 
     config = config.model_copy(
-        update={
-            "action_tools": await actions_service.declare(
-                session, agent_id=agent_id, direction=agent["direction"]
-            )
-        }
+        update={"action_tools": await action_jobs.declare(session, agent_id=agent_id, job=None)}
     )
     composed = config
 
@@ -4275,13 +4272,13 @@ async def line_config(
     the length measure reads (`script_builder.job_size`).
 
     `script` stands in for the saved one, for a script measured before it is stored."""
-    from apps.api.actions import service as actions_service
+    from apps.api.actions import jobs as action_jobs
     from apps.api.agents.give_callers_time import holder_row
 
     line = (
         await session.execute(
             text(
-                "SELECT agent_id, name, script, actions_off, give_callers_time FROM inbound_lines "
+                "SELECT agent_id, name, script, give_callers_time FROM inbound_lines "
                 "WHERE id = :lid AND archived_at IS NULL"
             ),
             {"lid": line_id},
@@ -4303,8 +4300,7 @@ async def line_config(
         script = CallScript.model_validate(line.script)
     speaker, script = await _line_script_row(session, line_id=line_id, agent=agent, script=script)
     handoff, _duty = await handoff_module.spec_for(session, dict(agent))
-    off = set(line.actions_off or ())
-    tools = await actions_service.declare(session, agent_id=agent_id, direction="inbound")
+    tools = await action_jobs.declare(session, agent_id=agent_id, job=Job("line", line_id))
     row = holder_row(
         dict(speaker),
         owner_choice=line.give_callers_time,
@@ -4323,7 +4319,7 @@ async def line_config(
             "direction": "inbound",
             # It also places its voice's call-backs and lead calls (D-1019 D2).
             "places_call_backs": True,
-            "action_tools": tuple(tool for tool in tools if tool.name not in off),
+            "action_tools": tools,
         },
     )
 
@@ -4843,10 +4839,10 @@ async def campaign_config(
     `_to_config` over `campaign_agent_row`, so every
     platform layer (hard rule 5, the confidentiality rule, the speech rules, the notices with
     the opening) and the company training compose exactly as on the agent, with the agent's
-    during-call actions. What `publish_campaign_agent` writes, what the drift sweep and the
-    settings repair compare, and what a knowledge attach re-sends (`kb/service`). `script`
-    stands in for the saved one, as in `campaign_agent_row`."""
-    from apps.api.actions import service as actions_service
+    during-call actions as the campaign uses them (D-1178). What `publish_campaign_agent`
+    writes, what the drift sweep and the settings repair compare, and what a knowledge attach
+    re-sends (`kb/service`). `script` stands in for the saved one, as in `campaign_agent_row`."""
+    from apps.api.actions import jobs as action_jobs
 
     holder = await _campaign_holder(session, campaign_id)
     if agent is None:
@@ -4855,7 +4851,9 @@ async def campaign_config(
         session, tenant_id=tenant_id, campaign_id=campaign_id, agent=agent, script=script
     )
     handoff, _duty = await handoff_module.spec_for(session, dict(agent))
-    tools = await actions_service.declare(session, agent_id=holder.agent_id, direction="outbound")
+    tools = await action_jobs.declare(
+        session, agent_id=holder.agent_id, job=Job("campaign", campaign_id)
+    )
     return _to_config(
         tenant_id,
         row,
@@ -6141,7 +6139,7 @@ async def _own_config(
     business_only: bool = False,
 ) -> AgentConfig:
     """`holder_config` for the agent's own engine agent, or its test copy."""
-    from apps.api.actions import service as actions_service
+    from apps.api.actions import jobs as action_jobs
     from apps.api.agents.business_only import business_row
 
     handoff, _duty = await handoff_module.spec_for(session, dict(agent))
@@ -6151,9 +6149,7 @@ async def _own_config(
         else agent
     )
     config = _to_config(tenant_id, held, engine=get_engine(), handoff=handoff)
-    tools = await actions_service.declare(
-        session, agent_id=UUID(str(agent["id"])), direction=held["direction"]
-    )
+    tools = await action_jobs.declare(session, agent_id=UUID(str(agent["id"])), job=None)
     return config.model_copy(
         update={"action_tools": tools, **({"holder": "test_copy"} if test_copy else {})}
     )
@@ -6585,7 +6581,14 @@ async def dispatch_call(
         # else of another name is not used (`for_person`).
         prefill = for_person(
             await pre_dial_lookup(
-                session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=phone_e164
+                session,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                phone_e164=phone_e164,
+                job=Job.of(
+                    campaign_id=None if campaign is None else campaign.campaign_id,
+                    inbound_line_id=None if holder_line is None else holder_line.line_id,
+                ),
             )
             if engine.name in ACTION_ENGINES and trial is None
             else CallerPrefill(),

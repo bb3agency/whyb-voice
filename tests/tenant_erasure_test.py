@@ -37,7 +37,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.actions import agent_tools
+from apps.api.actions import agent_tools, setups
 from apps.api.actions.credentials import create_credential
 from apps.api.admin import service as admin_service
 from apps.api.agents.company_training import TRAINING_DRAFT_JOB
@@ -1230,16 +1230,9 @@ async def test_what_the_agents_could_do_and_knew_by_heart_goes_with_the_account(
         },
     }
     async with tenant_session(tenant_id) as session:
-        tool = await agent_tools.add_action(
-            session, tenant_id=tenant_id, agent_id=agent_id, impersonating=False, **values
-        )
-        await agent_tools.edit_action(
-            session,
-            agent_id=agent_id,
-            tool_id=tool.id,
-            impersonating=False,
-            scope="all_agents",
-            **values,
+        setup = await setups.create(session, tenant_id=tenant_id, values=values)
+        tool = await agent_tools.start_using(
+            session, agent_id=agent_id, setup_id=setup.id, impersonating=False
         )
         await session.execute(
             text(

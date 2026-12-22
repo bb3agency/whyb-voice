@@ -107,6 +107,10 @@ TENANT_TABLES = [
     "action_tools",
     # D-1155: an action as the business set it up, which its agents use (migration d1b7e4a9c263).
     "action_setups",
+    # D-1178: what each campaign and inbound line does with its agent's actions, and which
+    # destinations its results go to (migration e4b9c2d7a615).
+    "job_actions",
+    "job_destinations",
     # D-700: the per-action run log (migration f8b3d6a2c917).
     "action_invocations",
     "campaigns",

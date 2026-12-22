@@ -74,8 +74,9 @@ async def _record_invocation(
     await session.execute(
         text(
             "INSERT INTO action_invocations (id, tenant_id, agent_id, tool_id, source, status, "
-            "duration_ms, call_ref, created_at, updated_at) SELECT :id, :tid, t.agent_id, t.id, "
-            ":src, :st, :ms, :ref, now(), now() FROM action_tools t WHERE t.id = :tool"
+            "duration_ms, call_ref, credential_id, created_at, updated_at) "
+            "SELECT :id, :tid, t.agent_id, t.id, "
+            ":src, :st, :ms, :ref, :cred, now(), now() FROM action_tools t WHERE t.id = :tool"
         ),
         {
             "id": uuid7(),
@@ -85,6 +86,7 @@ async def _record_invocation(
             "st": (str(payload.get("status") or "unknown"))[:64],
             "ms": int(duration) if isinstance(duration, int | float) else None,
             "ref": (str(payload.get("call_ref") or "") or None),
+            "cred": UUID(str(payload["credential_id"])) if payload.get("credential_id") else None,
         },
     )
     # The log is a screen of recent runs, not a record (`audit_log` is the record): rows

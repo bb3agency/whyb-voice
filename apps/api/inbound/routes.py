@@ -119,8 +119,6 @@ class InboundLineOut(_Out):
     live: bool
     #: Live, but its last script save or change of voice is not on calls yet.
     awaits_put_live: bool
-    #: The agent's actions this line does not use, by name.
-    actions_off: list[str]
     #: The sources from What your agents know this line is written from.
     source_ids: list[UUID]
     numbers: list[LineNumberOut]
@@ -148,7 +146,6 @@ def _out(line: lines.Line) -> InboundLineOut:
         published_at=line.published_at,
         live=line.live,
         awaits_put_live=line.awaits_put_live,
-        actions_off=list(line.actions_off),
         source_ids=list(line.sources),
         numbers=[LineNumberOut(id=n.id, e164=n.e164) for n in line.numbers],
         call_languages=list(line.call_languages),
@@ -375,28 +372,6 @@ async def set_sources(
             kb_source_ids=payload.source_ids,
             created_by=principal.user_id,
         )
-    return await _read(tenant_id, line_id)
-
-
-class InboundLineActionsIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    #: The agent's actions this line does not use, by name; every other one is on.
-    off: list[str] = Field(max_length=100)
-
-
-@router.put(
-    "/{line_id}/actions",
-    response_model=InboundLineOut,
-    openapi_extra=permission_meta("org:manage"),
-    summary="Switch the agent's actions on or off for this line",
-)
-async def set_actions(
-    line_id: UUID, payload: InboundLineActionsIn, principal: Writer
-) -> InboundLineOut:
-    tenant_id = _tenant(principal)
-    async with tenant_session(tenant_id) as session:
-        await lines.set_actions_off(session, line_id, payload.off)
-    await _republish_if_live(tenant_id, line_id)
     return await _read(tenant_id, line_id)
 
 

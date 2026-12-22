@@ -16,7 +16,7 @@ import { ServiceLogo } from "@/components/console/serviceLogo";
 import type { FormValidation } from "@/components/formValidation";
 import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
-import { SheetChooser } from "@/components/sheetChooser";
+import { SpreadsheetField } from "@/components/spreadsheetField";
 import { Why } from "@/components/why";
 import { useCredentials, type ActionTool } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
@@ -29,19 +29,22 @@ import { spreadsheetId, type DraftParam, type Kind, type Provider } from "./para
 
 export type KindDraft = Record<string, string>;
 
-function text(existing: ActionTool | undefined, key: string, fallback = ""): string {
+/** What a form reads back: a shared set-up's settings, or one campaign's or line's own. */
+type StoredSettings = Pick<ActionTool, "config" | "credential_id">;
+
+function text(existing: StoredSettings | undefined, key: string, fallback = ""): string {
   const value = existing?.config[key];
   if (typeof value === "string") return value;
   if (typeof value === "number") return String(value);
   return fallback;
 }
 
-function list(existing: ActionTool | undefined, key: string): string {
+function list(existing: StoredSettings | undefined, key: string): string {
   const value = existing?.config[key];
   return Array.isArray(value) ? value.filter((v) => typeof v === "string").join(", ") : "";
 }
 
-function message(existing: ActionTool | undefined, key: string, fallback = ""): string {
+function message(existing: StoredSettings | undefined, key: string, fallback = ""): string {
   const msg = existing?.config.message;
   if (msg && typeof msg === "object" && !Array.isArray(msg)) {
     const value = (msg as Record<string, unknown>)[key];
@@ -52,7 +55,7 @@ function message(existing: ActionTool | undefined, key: string, fallback = ""): 
 }
 
 /** The draft a form starts from: a stored action's config, or each kind's defaults. */
-export function initialDraft(kind: Kind, existing?: ActionTool): KindDraft {
+export function initialDraft(kind: Kind, existing?: StoredSettings): KindDraft {
   return {
     method: text(existing, "method", "POST"),
     url: text(existing, "url"),
@@ -225,6 +228,7 @@ export function KindFields({
   onChange,
   session,
   valid,
+  onlyWhenChoice = false,
 }: {
   kind: Kind;
   provider: Provider;
@@ -232,6 +236,8 @@ export function KindFields({
   onChange: (next: KindDraft) => void;
   session: Session;
   valid: FormValidation;
+  /** Name an account only where there is more than one. */
+  onlyWhenChoice?: boolean;
 }) {
   const creds = useCredentials(session);
   // A column this business would keep: its own name for what callers want.
@@ -240,27 +246,28 @@ export function KindFields({
 
   const sheetFields = (
     <>
-      <SheetChooser
+      <SpreadsheetField
         session={session}
-        value={
-          draft.spreadsheet && draft.sheet_credential
-            ? {
-                credentialId: draft.sheet_credential,
-                spreadsheetId: draft.spreadsheet,
-                name: draft.spreadsheet_name || "Chosen spreadsheet",
-              }
-            : null
-        }
-        onChange={(chosen) =>
+        onlyWhenChoice={onlyWhenChoice}
+        valid={valid}
+        value={{
+          mode: "existing",
+          title: "",
+          credentialId: draft.sheet_credential ?? "",
+          spreadsheetId: draft.spreadsheet ?? "",
+          name: draft.spreadsheet_name ?? "",
+          worksheet: draft.worksheet ?? "",
+        }}
+        onChange={(next) =>
           onChange({
             ...draft,
-            spreadsheet: chosen.spreadsheetId,
-            spreadsheet_name: chosen.name,
-            sheet_credential: chosen.credentialId,
+            spreadsheet: next.spreadsheetId,
+            spreadsheet_name: next.name,
+            sheet_credential: next.credentialId,
+            worksheet: next.worksheet,
           })
         }
       />
-      <Field label="Tab name" value={draft.worksheet} onChange={set("worksheet")} />
     </>
   );
 

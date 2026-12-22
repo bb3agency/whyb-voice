@@ -61,11 +61,16 @@ async def test_a_trial_account_saves_a_calendar_booking_action() -> None:
     body = {**BOOK_A_TIME, "credential_id": str(calendar_id)}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
         saved = await http.post(
-            f"/v1/agents/{agent_id}/actions",
+            "/v1/action-setups",
             json=body,
             headers={"Authorization": f"Bearer {token}", "X-Org-Slug": slug},
         )
-    assert saved.status_code == 201, saved.text
+        assert saved.status_code == 201, saved.text
+        used = await http.post(
+            f"/v1/agents/{agent_id}/actions/use/{saved.json()['id']}",
+            headers={"Authorization": f"Bearer {token}", "X-Org-Slug": slug},
+        )
+    assert used.status_code == 201, used.text
     async with tenant_session(tenant_id) as session:
         kinds = (await session.execute(text("SELECT kind FROM action_tools"))).scalars().all()
     assert kinds == ["calendar"]

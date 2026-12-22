@@ -35,6 +35,7 @@ from apps.api.agents.opening_notices import (
 )
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.campaigns import workspace as campaign_workspace
+from apps.api.campaigns.job_ref import Job
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.call_notices import read_account_notices
 from apps.api.core.errors import ProblemError
@@ -238,7 +239,11 @@ async def weave_holder_opening_notices(ctx: dict[str, Any], payload: dict[str, A
         # A campaign written in its own main language is woven in that language, as its
         # script was written (`workers/campaign_script`).
         brief = await script_proposals.brief_for(
-            session, tenant_id, state.agent_id, language=state.language
+            session,
+            tenant_id,
+            state.agent_id,
+            language=state.language,
+            job=Job(kind, holder_id),
         )
         if kind == "line":
             # A line answers its calls whatever its agent does, so its opening is never asked

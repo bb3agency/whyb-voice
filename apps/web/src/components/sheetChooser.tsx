@@ -33,12 +33,15 @@ export function SheetChooser({
   onChange,
   disabled = false,
   label = "Spreadsheet",
+  credentialId,
 }: {
   session: Session;
   value: ChosenSheet | null;
   onChange: (next: ChosenSheet) => void;
   disabled?: boolean;
   label?: string;
+  /** The connected Google account to open; without one, the first. */
+  credentialId?: string;
 }) {
   const { href } = useClientRealm();
   const creds = useCredentials(session);
@@ -49,7 +52,8 @@ export function SheetChooser({
     return <ProblemNotice error={creds.error} onRetry={() => void creds.refetch()} />;
   }
   const connections = creds.data.filter((c) => c.kind === "google_sheets");
-  const connection = connections.find((c) => c.id === value?.credentialId) ?? connections[0];
+  const wanted = credentialId || value?.credentialId;
+  const connection = connections.find((c) => c.id === wanted) ?? connections[0];
 
   if (!connection) {
     return (

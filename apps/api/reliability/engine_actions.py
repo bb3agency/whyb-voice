@@ -52,8 +52,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import SELECTABLE_ENGINES, EngineName
 from whyb_shared.voice_session import ARRANGE_CALL, LOOK_UP_PUBLIC
 
+from apps.api.actions.jobs import in_call_tools
 from apps.api.actions.schema import CALLER_AGREED_ARG, CALLER_WORDS_ARG, ParamSpec
-from apps.api.actions.service import LoadedTool, in_call_tools
+from apps.api.actions.service import LoadedTool
+from apps.api.campaigns.job_ref import Job
 from apps.api.core.alerting import alert
 from apps.api.core.envelope import Envelope, envelope_from_row, seal, unseal
 from apps.api.core.errors import ProblemError
@@ -370,21 +372,19 @@ async def client_definitions(
     """The client's live during-call actions as vendor actions on THIS agent. Only the
     agent-filled parameters are declared; static and call values are applied by our
     executor."""
-    tools = await in_call_tools(session, agent_id=agent_id)
-    # An inbound line's engine agent (D-997) carries the agent's actions less the ones the
-    # line switched off, as its config's `action_tools` does; the route names the line.
-    off = (
+    # A campaign's or line's engine agent carries the actions as that job uses them (D-1178), as
+    # its config's `action_tools` does; the route names the job.
+    held_for = (
         await session.execute(
             text(
-                "SELECT l.actions_off FROM engine_agent_routes r "
-                "JOIN inbound_lines l ON l.id = r.inbound_line_id "
-                "WHERE r.engine = :engine AND r.engine_agent_ref = :ref"
+                "SELECT campaign_id, inbound_line_id FROM engine_agent_routes "
+                "WHERE engine = :engine AND engine_agent_ref = :ref"
             ),
             {"engine": engine, "ref": engine_agent_ref},
         )
-    ).scalar_one_or_none()
-    if off:
-        tools = [tool for tool in tools if tool.name not in set(off)]
+    ).first()
+    job = None if held_for is None else Job.of(campaign_id=held_for[0], inbound_line_id=held_for[1])
+    tools = await in_call_tools(session, agent_id=agent_id, job=job)
     # Tell my team (D-904) shares the client's action budget: it is one more action the vendor
     # agent carries, and whether the vendor counts it against the eight is not documented.
     tell_team = await team_alerts.in_call_live(session, agent_id)

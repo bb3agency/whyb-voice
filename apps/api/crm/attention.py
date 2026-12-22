@@ -735,6 +735,9 @@ def _names(names: Sequence[str]) -> str:
     return unique[0] if len(unique) == 1 else f"{', '.join(unique[:-1])} and {unique[-1]}"
 
 
+_Version = tuple[UUID, UUID | None]
+
+
 class _Stopped(NamedTuple):
     """One thing to mend, and the agents it stops."""
 
@@ -742,26 +745,49 @@ class _Stopped(NamedTuple):
     title: str
     agents: list[str]
     at: datetime
-    tool_ids: list[UUID]
+    #: Each action it stops, with the campaign or line whose own account it is, or None.
+    versions: list[_Version]
 
 
 async def _stopped_accounts(session: AsyncSession) -> list[_Stopped]:
     """Switched-on actions that cannot run, gathered by the ACCOUNT that stops them: one lost
     account can stop every agent, and mending it once mends them all (D-1155).
 
-    An account is lost when an action's was removed (a LIVE state, like `inbound_stopped`), or
-    when the last run that used it, since it was last connected, was refused on it. A payment
-    link's run does not say which of its two accounts refused, so it speaks for itself only."""
+    A campaign or line that chose an account of its own (D-1178) is a version of the action beside
+    the agent's. An account is lost when an action's was removed (a LIVE state, like
+    `inbound_stopped`), or when the last run that used it, since it was last connected,
+    was refused on it. A payment link's run does not say which of its two accounts refused, so
+    it speaks for itself only."""
     tools = (
         await session.execute(
             text(
-                "SELECT t.id, t.name, t.kind, t.provider, t.credential_id, "
-                "t.config -> 'message' ->> 'credential_id', a.name, t.updated_at, r.status, "
-                "r.created_at FROM action_tools t JOIN agents a ON a.id = t.agent_id "
+                "WITH versions AS (SELECT id, credential_id AS account, "
+                "config -> 'message' ->> 'credential_id' AS message, CAST(NULL AS uuid) AS job, "
+                "updated_at FROM action_tools "
+                "UNION ALL SELECT t.id, CASE WHEN 'credential_id' = ANY(j.own_settings) "
+                "THEN j.credential_id ELSE t.credential_id END, "
+                "CASE WHEN 'config.message' = ANY(j.own_settings) "
+                "THEN j.settings -> 'config.message' ->> 'credential_id' "
+                "ELSE t.config -> 'message' ->> 'credential_id' END, "
+                "COALESCE(j.campaign_id, j.inbound_line_id), j.updated_at "
+                "FROM job_actions j JOIN action_tools t ON t.id = j.tool_id "
+                "LEFT JOIN campaigns c ON c.id = j.campaign_id "
+                "LEFT JOIN inbound_lines l ON l.id = j.inbound_line_id "
+                "WHERE j.enabled AND CAST(j.own_settings AS text[]) "
+                "&& ARRAY['credential_id', 'config.message'] "
+                "AND c.archived_at IS NULL AND l.archived_at IS NULL "
+                "AND COALESCE(c.status, '') NOT IN ('completed', 'cancelled')) "
+                "SELECT t.id, t.name, t.kind, t.provider, v.account, v.message, a.name, "
+                "v.updated_at, r.status, r.created_at, v.job FROM versions v "
+                "JOIN action_tools t ON t.id = v.id JOIN agents a ON a.id = t.agent_id "
                 "LEFT JOIN LATERAL (SELECT i.status, i.created_at FROM action_invocations i "
                 " WHERE i.tool_id = t.id AND i.created_at > now() - make_interval(days => :window)"
+                # A run logged before accounts were is the agent's own.
+                " AND (i.credential_id IS NOT DISTINCT FROM v.account"
+                "  OR (i.credential_id IS NULL AND v.job IS NULL))"
                 " ORDER BY i.created_at DESC LIMIT 1) r ON true "
-                "WHERE t.enabled AND a.deleted_at IS NULL ORDER BY a.created_at, t.created_at"
+                "WHERE t.enabled AND a.deleted_at IS NULL "
+                "ORDER BY a.created_at, t.created_at, v.job NULLS FIRST"
             ),
             {"window": WINDOW_DAYS},
         )
@@ -784,16 +810,20 @@ async def _stopped_accounts(session: AsyncSession) -> list[_Stopped]:
 
     groups: dict[str, _Stopped] = {}
 
-    def add(key: str, title: str, agent: str, at: datetime, tool: UUID) -> None:
+    def add(key: str, title: str, agent: str, at: datetime, tool: _Version) -> None:
         held = groups.get(key)
         if held is None:
             groups[key] = _Stopped(key, title, [agent], at, [tool])
         else:
             held.agents.append(agent)
-            held.tool_ids.append(tool)
+            held.versions.append(tool)
             groups[key] = held._replace(at=max(held.at, at))
 
-    for tool_id, name, kind, provider, credential, message, agent, updated, status, ran_at in tools:
+    for row in tools:
+        tool_id, name, kind, provider, credential, message, agent, updated, status, ran_at = row[
+            :10
+        ]
+        version = (tool_id, row[10])
         service = _service_of(kind, provider)
         word = _SERVICE_WORDS.get(service, "An account")
         needs_one = kind != "custom_api" and service != "api"
@@ -806,23 +836,24 @@ async def _stopped_accounts(session: AsyncSession) -> list[_Stopped]:
         for account, label in accounts:
             if account is None or (needs_one and account not in connected):
                 if needs_one:
-                    add(f"lost:{label}", f"{label} is not connected", agent, updated, tool_id)
+                    add(f"lost:{label}", f"{label} is not connected", agent, updated, version)
                     stopped = True
             elif account in refused:
-                add(account, f"{label} stopped working", agent, refused[account], tool_id)
+                add(account, f"{label} stopped working", agent, refused[account], version)
                 stopped = True
         since = connected.get(str(credential))
         fresh = ran_at is not None and (since is None or ran_at > since)
         own_run = kind == "payment_link" or credential is None
         if not stopped and own_run and fresh and status in _BROKEN_OUTCOMES:
-            add(str(tool_id), f"“{name}” cannot run", agent, ran_at, tool_id)
+            add(str(tool_id), f"“{name}” cannot run", agent, ran_at, version)
     return sorted(groups.values(), key=lambda g: (g.at, g.id), reverse=True)
 
 
-async def stopped_actions(session: AsyncSession) -> dict[UUID, str]:
-    """Each switched-on action that cannot run, with what is wrong, for the agent's own page:
-    the same answer Needs attention gives."""
-    return {tool: one.title for one in await _stopped_accounts(session) for tool in one.tool_ids}
+async def stopped_actions(session: AsyncSession) -> dict[tuple[UUID, UUID | None], str]:
+    """Each switched-on action that cannot run, with what is wrong: the same answer Needs
+    attention gives. Keyed by the action and None, or the campaign or line whose own account it
+    is."""
+    return {tool: one.title for one in await _stopped_accounts(session) for tool in one.versions}
 
 
 def _stopped_detail(agents: Sequence[str]) -> str:

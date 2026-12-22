@@ -19,7 +19,7 @@ import pytest
 from apps.api.actions import execution, whatsapp
 from apps.api.actions.credentials import ResolvedCredential
 from apps.api.actions.schema import CustomApiConfig, WhatsAppConfig
-from apps.api.actions.service import LoadedTool, _to_spec
+from apps.api.actions.service import LoadedTool, to_spec
 from apps.api.compliance.consent import MessagingConsent
 from apps.api.compliance.service import DispatchDecision
 
@@ -72,9 +72,8 @@ def test_to_spec_declares_only_what_the_model_fills() -> None:
         {"name": "caller", "source": "lead_var", "lead_var": "caller_phone"},
         {"name": "store", "source": "static", "value": "S1"},
     ]
-    for direction in ("inbound", "outbound"):
-        spec = _to_spec(_loaded(params=params), direction=direction)
-        assert [(p.name, p.required) for p in spec.params] == [("order_id", True)]
+    spec = to_spec(_loaded(params=params))
+    assert [(p.name, p.required) for p in spec.params] == [("order_id", True)]
 
 
 # ------------------------------------------------------------- param binding ----

@@ -2,9 +2,10 @@
 its in-call actions (the Actions tab) and its lead details (the Lead details screen).
 
 * `agent_action_set`, `agent_action_switch`, `agent_action_remove` — `actions/agent_tools`,
-  the functions the Actions tab's Save, switches and Remove call, which re-sync a live
-  agent's actions in the same request. Connecting an account (a key, an OAuth sign-in) stays
-  on the Integrations screen: Pip only points an action at a connection already made.
+  the functions behind the Integrations page's Save, the agent's switches and a campaign's or
+  line's own (D-1178), which re-sync the live agent in the same request. Connecting an
+  account (a key, an OAuth sign-in) stays on the Integrations screen: Pip only points
+  an action at a connection already made.
 * `lead_fields_keep_draft`, `lead_fields_reset` — `agents/lead_fields_writes`, the Lead
   details screen's Keep and Start-again buttons.
 * `lead_suggestion_answer` — `agents/field_suggestions.accept` / `.dismiss`.
@@ -23,14 +24,17 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.actions import agent_tools, setups
+from apps.api.actions import agent_tools, jobs, setups
 from apps.api.actions import service as actions_service
 from apps.api.actions.models import ACTION_KINDS
 from apps.api.actions.schema import ParamSpec, lead_field_key
 from apps.api.agents import field_suggestions, lead_fields_writes
 from apps.api.agents import lead_fields as lead_fields_service
+from apps.api.campaigns.job_ref import Job, job_table
+from apps.api.campaigns.notes import read_notes
 from apps.api.campaigns.notes_live import queue_put_live
 from apps.api.copilot.actions import (
     PROPOSES_ONLY,
@@ -81,12 +85,13 @@ class _ActionSetArgs(BaseModel):
     connection_id: UUID | None
     params_json: Annotated[str, Field(max_length=20_000)] | None
     config_json: Annotated[str, Field(max_length=20_000)] | None
-    #: Who a change is for when other agents use the same set-up (D-898's two choices).
-    scope: setups.Scope | None = None
+    #: One campaign or line to change it for alone; both null changes the shared set-up.
+    campaign_id: UUID | None = None
+    line_id: UUID | None = None
 
 
 def _definition(
-    parsed: _ActionSetArgs, current: actions_service.LoadedTool | None
+    parsed: _ActionSetArgs, current: actions_service.Configured | None, *, name: str | None
 ) -> dict[str, Any]:
     """The whole action as it will be stored: what the request names, the rest kept."""
 
@@ -105,7 +110,7 @@ def _definition(
     definition = {
         "kind": pick(parsed.kind, current.kind if current else None),
         "provider": pick(parsed.provider, current.provider if current else None),
-        "name": pick(parsed.name, current.name if current else None),
+        "name": pick(parsed.name, name),
         "description": pick(parsed.description, current.description if current else None),
         # Not Pip's to choose: a new action runs during the call (after-call work is a
         # Follow-up), and an older after-call one keeps running after the call.
@@ -176,7 +181,7 @@ def _definition_refused(problem: ProblemError) -> WriteRefusedError:
 
 
 async def _check_lead_fields(
-    session: AsyncSession, agent_id: UUID, params: list[dict[str, Any]]
+    session: AsyncSession, agent_id: UUID | None, params: list[dict[str, Any]]
 ) -> None:
     """A `field:<key>` binding names a detail this agent captures, asked at plan time
     because `create_tool`/`update_tool` refuse it only after the owner has confirmed."""
@@ -210,23 +215,58 @@ def _where_it_sends(definition: Mapping[str, Any]) -> str:
     return f" It sends {sent} to {urlsplit(str(url)).hostname}."
 
 
+def _job(parsed: _ActionSetArgs | _SwitchArgs) -> Job | None:
+    if parsed.campaign_id is not None and parsed.line_id is not None:
+        raise WriteRefusedError("give `campaign_id` or `line_id`, never both")
+    return Job.of(campaign_id=parsed.campaign_id, inbound_line_id=parsed.line_id)
+
+
+async def _on_job(
+    session: AsyncSession, agent_id: UUID, action_id: UUID | None, job: Job
+) -> tuple[jobs.JobAction, str]:
+    """The agent's action as this campaign or line uses it, with the job's name."""
+    notes = await read_notes(session, job.kind, job.id)
+    held = await jobs.job_actions(session, agent_id=notes.agent_id, job=job)
+    one = next((a for a in held if a.tool.id == action_id), None)
+    if one is None or notes.agent_id != agent_id:
+        raise WriteRefusedError(
+            "that `action_id` is not one this campaign or line's agent has; read them with "
+            "`agent_settings` part `actions`",
+            plain="That campaign or line's agent does not have this one yet.",
+        )
+    table = job_table(job.kind)
+    name = (
+        await session.execute(text(f"SELECT name FROM {table} WHERE id = :id"), {"id": job.id})
+    ).scalar_one()
+    return one, str(name)
+
+
 async def _plan_action_set(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
     del actor
     parsed = parse_args(_ActionSetArgs, args)
     name = await agent_name(session, parsed.agent_id)
-    current = None
-    if parsed.action_id is not None:
-        current = await actions_service.get_agent_tool(
-            session, agent_id=parsed.agent_id, tool_id=parsed.action_id
+    job = _job(parsed)
+    if job is not None and parsed.action_id is None:
+        raise WriteRefusedError(
+            "add it to the agent first (both `campaign_id` and `line_id` null), then change it "
+            "for the campaign or line",
+            plain="Set it up for the agent first. Then it can differ here.",
         )
-        if current is None:
-            raise WriteRefusedError(
-                "that `action_id` is not one of this agent's actions; read them with "
-                "`agent_settings` part `actions`"
-            )
-    definition = _definition(parsed, current)
+    tool = None
+    current: actions_service.Configured | None = None
+    current_name: str | None = None
+    where = ""
+    if parsed.action_id is not None:
+        tool = await _one_tool(session, parsed.agent_id, parsed.action_id)
+        if job is not None:
+            on_job, where = await _on_job(session, parsed.agent_id, parsed.action_id, job)
+            current, current_name = on_job.tool, tool.name
+        else:
+            shared = await setups.ensure_setup(session, tool)
+            current, current_name = shared, shared.name
+    definition = _definition(parsed, current, name=current_name)
     await assert_visible(
         session,
         "credential",
@@ -246,19 +286,18 @@ async def _plan_action_set(
     except ProblemError as problem:
         raise _definition_refused(problem) from problem
     await _check_lead_fields(session, parsed.agent_id, definition["params"])
-    others = [] if current is None else await _other_agents(session, current)
-    if others and parsed.scope is None:
-        raise WriteRefusedError(
-            f"{', '.join(others)} use this action too; ask whether the change is for just this "
-            "agent or for all of them, and call again with `scope`",
-            plain="Other agents use this too. Say if the change is for one agent or for all.",
-        )
-    reach = ""
-    if others:
+    if job is not None:
+        reach = f" Only for “{where}”; everything else keeps the shared set-up."
+    elif tool is None:
         reach = (
-            f" Changes it for {name} and {', '.join(others)}."
-            if parsed.scope == "all_agents"
-            else f" Only for {name}; {', '.join(others)} keep theirs."
+            f" It is on for {name}'s new campaigns and lines, and off on the ones {name} "
+            "already has until chosen there."
+        )
+    else:
+        others = await _other_agents(session, tool)
+        reach = (
+            f" Changes it for {name}{' and ' + ', '.join(others) if others else ''}, except "
+            "where a campaign or line has its own."
         )
     when = "during the call" if definition["trigger"] == "during_call" else "after the call"
     return Plan(
@@ -269,16 +308,21 @@ async def _plan_action_set(
             f"({definition['kind']}, {when}) on “{name}”: {definition['description']}"
             + _where_it_sends(definition)
             + reach
-            + (" Live calls use it at once." if current is None or current.enabled else "")
+            + (" Live calls use it at once." if tool is None or tool.enabled else "")
         ),
-        current=None if current is None else f"{current.name}: {current.description}",
+        current=None if current is None else f"{current_name}: {current.description}",
         proposed=f"{definition['name']}: {definition['description']}",
         cost=None,
-        reversal="Switch it off or remove it on the agent's Actions tab at any time.",
+        reversal=(
+            "“Use the shared one” puts it back."
+            if job is not None
+            else "Switch it off on the agent's Actions tab at any time."
+        ),
         args={
             "agent_id": str(parsed.agent_id),
             "action_id": None if parsed.action_id is None else str(parsed.action_id),
-            "scope": parsed.scope,
+            "campaign_id": None if parsed.campaign_id is None else str(parsed.campaign_id),
+            "line_id": None if parsed.line_id is None else str(parsed.line_id),
             **definition,
         },
     )
@@ -299,51 +343,66 @@ async def _execute_action_set(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
     agent_id = UUID(str(args["agent_id"]))
-    credential = None if args.get("credential_id") is None else UUID(str(args["credential_id"]))
-    common: dict[str, Any] = {
+    values: dict[str, Any] = {
         "kind": str(args["kind"]),
         "provider": args.get("provider"),
         "name": str(args["name"]),
         "description": str(args["description"]),
         "trigger": str(args["trigger"]),
         "pre_call_message": args.get("pre_call_message"),
-        "credential_id": credential,
+        "credential_id": (
+            None if args.get("credential_id") is None else UUID(str(args["credential_id"]))
+        ),
         "params": list(args["params"]),
         "config": dict(args["config"]),
     }
+    job = Job.of(
+        campaign_id=UUID(str(args["campaign_id"])) if args.get("campaign_id") else None,
+        inbound_line_id=UUID(str(args["line_id"])) if args.get("line_id") else None,
+    )
     said = ""
     reached = 1
     if args.get("action_id") is None:
-        tool = await agent_tools.add_action(
-            session,
-            tenant_id=actor.tenant_id,
-            agent_id=agent_id,
-            impersonating=actor.impersonating,
-            **common,
+        setup = await setups.create(session, tenant_id=actor.tenant_id, values=values)
+        tool = await agent_tools.start_using(
+            session, agent_id=agent_id, setup_id=setup.id, impersonating=actor.impersonating
         )
+        name, enabled = tool.name, tool.enabled
     else:
-        edited = await agent_tools.edit_action(
-            session,
-            scope=args.get("scope"),
-            agent_id=agent_id,
-            tool_id=UUID(str(args["action_id"])),
-            impersonating=actor.impersonating,
-            **common,
-        )
-        tool, reached = edited.tool, len(edited.changed)
-        if edited.kept:
-            said += f" {setups.names_of(edited.kept)} kept what they had: it would not work there."
-        if edited.switched_off:
-            said += f" It is now off for {setups.names_of(edited.switched_off)}."
+        tool = await _one_tool(session, agent_id, UUID(str(args["action_id"])))
+        if job is not None:
+            done = await agent_tools.change_on_job(
+                session,
+                job=job,
+                tool_id=tool.id,
+                impersonating=actor.impersonating,
+                values=values,
+            )
+            name, enabled = tool.name, done.tool.enabled
+        else:
+            shared = await setups.ensure_setup(session, tool)
+            saved = await agent_tools.save_setup(
+                session, setup_id=shared.id, impersonating=actor.impersonating, values=values
+            )
+            reached = len(saved.changed)
+            if saved.kept:
+                said += (
+                    f" {setups.names_of(saved.kept)} kept what they had: it would not work there."
+                )
+            if saved.switched_off:
+                said += f" It is now off for {setups.names_of(saved.switched_off)}."
+            after = await _one_tool(session, agent_id, tool.id)
+            name, enabled = after.name, after.enabled
     return Executed(
         applied=True,
-        detail=f"“{tool.name}” is saved and {'on' if tool.enabled else 'off'}.{said}",
+        detail=f"“{name}” is saved and {'on' if enabled else 'off'}.{said}",
         audit_summary={
             "action_tool_id": str(tool.id),
             "kind": tool.kind,
             "created": args.get("action_id") is None,
-            "enabled": tool.enabled,
+            "enabled": enabled,
             "agents_changed": reached,
+            "job": None if job is None else f"{job.kind}:{job.id}",
         },
     )
 
@@ -360,7 +419,8 @@ AGENT_ACTION_SET: Final = ActionTool(
     schema=action_schema(
         "agent_action_set",
         "Propose adding (`action_id` null) or changing one of an agent's in-call actions "
-        "(send a WhatsApp, book a slot, call a web address...). Null fields keep what the "
+        "(send a WhatsApp, book a slot, call a web address...). The set-up is shared: name a "
+        "`campaign_id` or `line_id` to change it for that one alone. Null fields keep what the "
         "action has. A wrong shape is refused naming the setting to fix. Connecting an "
         "account is done on the Integrations screen; send the person there. Actions run "
         "during the call only: something to do after a call (a thank-you WhatsApp) is a "
@@ -377,13 +437,8 @@ AGENT_ACTION_SET: Final = ActionTool(
             "connection_id": {**_NULLABLE_STR, "description": "A connection already made."},
             "params_json": {**_NULLABLE_STR, "description": "The values it sends, JSON list."},
             "config_json": {**_NULLABLE_STR, "description": "The kind's settings, JSON object."},
-            "scope": {
-                "anyOf": [
-                    {"type": "string", "enum": ["this_agent", "all_agents"]},
-                    {"type": "null"},
-                ],
-                "description": "Only when other agents use it too.",
-            },
+            "campaign_id": {**_NULLABLE_STR, "description": "Change it for this campaign only."},
+            "line_id": {**_NULLABLE_STR, "description": "Change it for this inbound line only."},
         },
     ),
     plan=_plan_action_set,
@@ -401,6 +456,9 @@ class _SwitchArgs(BaseModel):
     action_id: UUID | None
     enabled: bool
     every_agent: bool | None = None
+    #: One campaign or line to switch it for alone.
+    campaign_id: UUID | None = None
+    line_id: UUID | None = None
 
 
 async def _ready_setup(
@@ -462,7 +520,18 @@ async def _plan_switch(session: AsyncSession, actor: ToolActor, args: Mapping[st
         return await _plan_every_agent(session, parsed)
     name = await agent_name(session, parsed.agent_id)
     word = "on" if parsed.enabled else "off"
-    if parsed.action_id is None:
+    job = _job(parsed)
+    warning = ""
+    if job is not None:
+        one, where = await _on_job(session, parsed.agent_id, parsed.action_id, job)
+        if parsed.enabled and not one.shared.enabled:
+            raise WriteRefusedError(
+                "the agent is not allowed to use it: switch it on for the agent first (both "
+                "`campaign_id` and `line_id` null)",
+                plain=f"{name} is not allowed to use that yet.",
+            )
+        what, current = f"“{one.tool.name}” on “{where}”", "on" if one.on_here else "off"
+    elif parsed.action_id is None:
         held = await actions_service.actions_enabled(session, agent_id=parsed.agent_id)
         what, current = f"all of {name}'s in-call actions", "on" if held else "off"
     elif parsed.enabled and (
@@ -472,10 +541,13 @@ async def _plan_switch(session: AsyncSession, actor: ToolActor, args: Mapping[st
     else:
         tool = await _one_tool(session, parsed.agent_id, parsed.action_id)
         what, current = f"“{tool.name}” on “{name}”", "on" if tool.enabled else "off"
+        used = (await jobs.used_in(session, agent_id=parsed.agent_id)).get(tool.id, [])
+        if tool.enabled and not parsed.enabled and used:
+            warning = f" It stops in {setups.names_of([u.name for u in used])} too."
     return Plan(
         object_id=str(parsed.agent_id),
         title=f"Switch {word} an in-call action" if parsed.action_id else f"Switch actions {word}",
-        summary=f"Switch {word} {what}. Live calls follow at once.",
+        summary=f"Switch {word} {what}.{warning} Live calls follow at once.",
         current=current,
         proposed=word,
         cost=None,
@@ -484,6 +556,8 @@ async def _plan_switch(session: AsyncSession, actor: ToolActor, args: Mapping[st
             "agent_id": str(parsed.agent_id),
             "action_id": None if parsed.action_id is None else str(parsed.action_id),
             "enabled": parsed.enabled,
+            "campaign_id": None if parsed.campaign_id is None else str(parsed.campaign_id),
+            "line_id": None if parsed.line_id is None else str(parsed.line_id),
         },
     )
 
@@ -492,6 +566,20 @@ async def _execute_switch(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
     parsed = parse_args(_SwitchArgs, args)
+    job = _job(parsed)
+    if job is not None and parsed.action_id is not None:
+        await agent_tools.switch_on_job(
+            session, job=job, tool_id=parsed.action_id, enabled=parsed.enabled
+        )
+        return Executed(
+            applied=True,
+            detail=f"Switched {'on' if parsed.enabled else 'off'} there.",
+            audit_summary={
+                "action_tool_id": str(parsed.action_id),
+                "job": f"{job.kind}:{job.id}",
+                "enabled": parsed.enabled,
+            },
+        )
     if parsed.every_agent and parsed.action_id is not None:
         tool = await _one_tool(session, parsed.agent_id, parsed.action_id)
         setup = await setups.ensure_setup(session, tool)
@@ -557,12 +645,15 @@ AGENT_ACTION_SWITCH: Final = ActionTool(
         "agent_action_switch",
         "Propose switching one in-call action on or off, or all of an agent's actions "
         "(`action_id` null). An `action_id` from its ready list adds that set-up to this agent. "
-        "`every_agent` true: on for all agents and new ones." + PROPOSES_ONLY,
+        "`every_agent` true: on for all agents and new ones. `campaign_id` or `line_id`: for that "
+        "one alone." + PROPOSES_ONLY,
         {
             "agent_id": _ID,
             "action_id": _NULLABLE_STR,
             "enabled": {"type": "boolean"},
             "every_agent": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+            "campaign_id": _NULLABLE_STR,
+            "line_id": _NULLABLE_STR,
         },
     ),
     plan=_plan_switch,

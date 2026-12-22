@@ -24,7 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import Any, Final, Literal
+from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
@@ -33,14 +33,8 @@ from whyb_shared.extraction import ExtractionField
 from whyb_shared.lead_fields import business_only
 
 from apps.api.agents.extraction_routes import _validate_fields
+from apps.api.campaigns.job_ref import CALL_CAMPAIGN_SQL, Job, JobKind, job_of_call, job_table
 from apps.api.core.errors import ProblemError
-
-JobKind = Literal["campaign", "line"]
-
-
-def job_table(kind: JobKind) -> str:
-    """The job's table, as a conditional of literals so `scripts/check_raw_sql.py` can read it."""
-    return "campaigns" if kind == "campaign" else "inbound_lines"
 
 
 def _noun(kind: JobKind) -> str:
@@ -224,30 +218,6 @@ _ACCOUNT_RETIRED_SQL: Final = (
 )
 
 
-#: The campaign a call was made for: its own `campaign_id`, else the campaign whose Test call
-#: it was (`campaigns.test_call_ids`, see `CALL_JOB_JOINS`). The caller aliases `calls` as `c`.
-CALL_CAMPAIGN_SQL: Final = (
-    "COALESCE(c.campaign_id, (SELECT t.id FROM campaigns t WHERE c.campaign_id IS NULL "
-    "AND c.id = ANY (t.test_call_ids) LIMIT 1))"
-)
-
-#: The job a call was made for: its campaign, the campaign whose Test call it was, or its line.
-#: Unlike `CALL_JOB_SQL` it does not ask whether the job has a list of its own.
-_CALL_JOB_IDS_SQL: Final = (
-    f"SELECT {CALL_CAMPAIGN_SQL}, c.inbound_line_id FROM calls c WHERE c.id = :cid"
-)
-
-
-async def call_job(session: AsyncSession, call_id: UUID) -> tuple[JobKind, UUID] | None:
-    """The job a call did, whatever its list holds; None for a call with no job."""
-    row = (await session.execute(text(_CALL_JOB_IDS_SQL), {"cid": call_id})).first()
-    if row is None or not any(row):
-        return None
-    if row[0] is not None:
-        return "campaign", UUID(str(row[0]))
-    return "line", UUID(str(row[1]))
-
-
 async def account_fields(
     session: AsyncSession, *, agent_id: UUID | None = None, archived: bool = False
 ) -> list[ExtractionField]:
@@ -274,11 +244,12 @@ async def account_fields(
 
 __all__ = [
     "CALL_CAMPAIGN_SQL",
+    "Job",
     "JobKind",
     "JobNotes",
     "account_fields",
-    "call_job",
     "digest_of",
+    "job_of_call",
     "job_table",
     "read_notes",
     "save_notes",

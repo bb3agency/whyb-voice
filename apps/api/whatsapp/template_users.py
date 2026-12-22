@@ -119,6 +119,10 @@ async def holds_fixed_values(session: AsyncSession, message: Message) -> bool:
             "AND config -> 'message' ->> 'credential_id' = CAST(:c AS text) "
             "AND config -> 'message' ->> 'template' = :n "
             "AND coalesce(config -> 'message' ->> 'language', 'en') = :l) "
+            "OR EXISTS (SELECT 1 FROM job_actions "
+            "WHERE settings -> 'config.message' ->> 'credential_id' = CAST(:c AS text) "
+            "AND settings -> 'config.message' ->> 'template' = :n "
+            "AND coalesce(settings -> 'config.message' ->> 'language', 'en') = :l) "
             "OR EXISTS (SELECT 1 FROM team_alert_contacts WHERE removed_at IS NULL "
             "AND whatsapp_credential_id = :c AND whatsapp_template = :n "
             "AND coalesce(whatsapp_language, 'en') = :l)"
@@ -196,7 +200,12 @@ async def follow(
 ) -> list[UUID]:
     """Bring every WhatsApp action that sends this message, and the business's own set-up of
     each, to its new details. Returns the agents whose live actions must be synced."""
+    # Local: `actions.service` reaches this package.
+    from apps.api.actions import jobs
+
     agents: list[UUID] = []
+    # Read before the agents' own rows move, because a job's version is laid over them.
+    versions = await jobs.own_versions(session, kind="whatsapp")
     for table, owner in (("action_setups", "NULL"), ("action_tools", "agent_id")):
         rows = (
             await session.execute(
@@ -227,6 +236,20 @@ async def follow(
             )
             if row.agent_id is not None:
                 agents.append(UUID(str(row.agent_id)))
+    for job, one in versions:
+        tool = one.tool
+        moved = None
+        if (tool.credential_id, tool.config.get("template"), tool.config.get("language")) == (
+            message.credential_id,
+            message.name,
+            message.language,
+        ):
+            moved = _followed(tool.config, tool.params, before=before, after=after, details=details)
+        # One that sends another message keeps it whole, though its agent's details moved.
+        config, params = moved or (tool.config, tool.params)
+        if moved is not None or tool.agent_id in agents:
+            await jobs.keep_as(session, job=job, was=one, config=config, params=params)
+            agents.append(tool.agent_id)
     return list(dict.fromkeys(agents))
 
 

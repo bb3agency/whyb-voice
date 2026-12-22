@@ -6,12 +6,13 @@ Follow-ups and the run log read. This module is the one writer that keeps the tw
 
 THE AGENT'S ROW HOLDS VALUES, NOT A REFERENCE RESOLVED ON READ. A call never pays a join or a
 merge, and the release before this one runs on the same rows after a rollback. What it costs is
-a copy to keep in step, which is why every edit comes through `edit`.
+a copy to keep in step, which is why every edit comes through `save`.
 
-ONE AGENT MAY DIFFER. `own_settings` names the settings it keeps for itself (`settings_of`'s
-names: `description`, `credential_id`, `config.template`...). An edit for all agents reaches its
-other settings. The name on calls is not one of them: it is unique per agent, so two agents may
-need two names for one set-up.
+AN AGENT ONLY ALLOWS (D-1178). What differs belongs to a campaign or line (`actions/jobs.py`).
+An agent that was given settings of its own before that keeps them, named in `own_settings`
+(`settings.settings_of`'s names), until its owner presses "Use the shared one"; nothing gives an
+agent new ones, except an edit it could not take. The name on calls is not a setting: it is
+unique per agent, so two agents may need two names for one set-up.
 
 WHAT IS NEVER SPREAD. A WhatsApp, a payment link, and a client's own address that is POSTed to
 are switched on agent by agent (`may_be_for_every_agent`). We cannot see what a POST does at
@@ -21,26 +22,25 @@ the other end, so it is treated as one that messages or charges; a GET only read
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.actions import service
+from apps.api.actions import jobs, service
 from apps.api.actions.models import PER_AGENT_KINDS
 from apps.api.actions.service import LoadedTool
+from apps.api.actions.settings import arguments, differences, settings_of
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.db.base import uuid7
 
 if TYPE_CHECKING:
     from apps.api.whatsapp.caller_messages import CallerMessage
 
 log = get_logger(__name__)
-
-#: Who an edit is for, as call handling asks it (D-898).
-Scope = Literal["this_agent", "all_agents"]
 
 #: Jobs one agent does one way: a second calendar or a second look-up beside the first would
 #: give the model two tools for the same thing.
@@ -65,7 +65,7 @@ class Setup:
 
 @dataclass(frozen=True, slots=True)
 class Use:
-    """One live agent using a set-up."""
+    """One live agent holding a set-up; `enabled` when it may use it on calls."""
 
     agent_id: UUID
     agent_name: str
@@ -74,13 +74,12 @@ class Use:
 
 
 @dataclass(frozen=True, slots=True)
-class Edited:
-    """What a save did: the agent's action, the agents whose live actions changed, and by name
+class Saved:
+    """What a change to a shared set-up did: the agents whose live actions changed, and by name
     the ones that kept what they had or were switched off by it."""
 
-    tool: LoadedTool
+    setup: Setup
     changed: tuple[UUID, ...]
-    shared: bool
     kept: tuple[str, ...] = ()
     switched_off: tuple[str, ...] = ()
 
@@ -146,7 +145,7 @@ async def live_uses(session: AsyncSession) -> dict[UUID, list[Use]]:
     """Every set-up's live agents, by set-up. A deleted agent is not one of them."""
     rows = await session.execute(
         text(
-            "SELECT t.setup_id, a.id, a.name, t.id, t.enabled "
+            "SELECT t.setup_id, a.id, a.name, t.id, t.enabled AND a.api_actions_enabled "
             "FROM action_tools t JOIN agents a ON a.id = t.agent_id "
             "WHERE a.deleted_at IS NULL AND t.setup_id IS NOT NULL ORDER BY a.created_at, a.id"
         )
@@ -176,42 +175,9 @@ def offerable(kind: str, trigger: str, config: Mapping[str, Any]) -> bool:
 # ------------------------------------------------------- settings, compared ----
 
 
-def settings_of(one: LoadedTool | Setup) -> dict[str, Any]:
-    """An action as named settings, its config one by one, read through the kind's model so a
-    setting an older release never wrote equals that setting's default."""
-    return {
-        "provider": one.provider,
-        "description": one.description,
-        "trigger": one.trigger,
-        "pre_call_message": one.pre_call_message or None,
-        "credential_id": None if one.credential_id is None else str(one.credential_id),
-        "params": service.normal_params(one.params),
-        **{f"config.{k}": v for k, v in service.normal_config(one.kind, one.config).items()},
-    }
-
-
-def _differences(mine: Mapping[str, Any], shared: Mapping[str, Any]) -> list[str]:
-    return sorted(k for k in {*mine, *shared} if mine.get(k) != shared.get(k))
-
-
-def same_set_up(tool: LoadedTool, setup: Setup) -> bool:
+def alike(one: Setup, other: Setup) -> bool:
     """Do the two do exactly the same thing? Their names on calls may differ."""
-    return tool.kind == setup.kind and settings_of(tool) == settings_of(setup)
-
-
-def _arguments(settings: Mapping[str, Any], *, kind: str, name: str) -> dict[str, Any]:
-    """`settings_of` back into the arguments `service` writes an action from."""
-    credential = settings["credential_id"]
-    return {
-        "kind": kind,
-        "name": name,
-        **{k: settings[k] for k in ("provider", "description", "trigger", "pre_call_message")},
-        "credential_id": None if credential is None else UUID(credential),
-        "params": settings["params"],
-        "config": {
-            k.removeprefix("config."): v for k, v in settings.items() if k.startswith("config.")
-        },
-    }
+    return one.kind == other.kind and settings_of(one) == settings_of(other)
 
 
 # ---------------------------------------------------------------- writing ----
@@ -242,37 +208,6 @@ async def _reread(session: AsyncSession, tool_id: UUID) -> LoadedTool:
     return tool
 
 
-async def _store(
-    session: AsyncSession, setup: Setup, tool: LoadedTool, *, every_agent: bool
-) -> Setup:
-    """The set-up takes this agent's values."""
-    await session.execute(
-        text(
-            "UPDATE action_setups s SET kind = t.kind, provider = t.provider, name = t.name, "
-            "description = t.description, trigger = t.trigger, "
-            "pre_call_message = t.pre_call_message, credential_id = t.credential_id, "
-            "config = t.config, params = t.params, every_agent = :every, updated_at = now() "
-            "FROM action_tools t WHERE t.id = :tool AND s.id = :id"
-        ),
-        {"tool": tool.id, "id": setup.id, "every": every_agent},
-    )
-    return await _locked(session, setup.id)
-
-
-async def _renamed(session: AsyncSession, *, agent_id: UUID, old: str, new: str) -> None:
-    """An inbound line keeps its switched-off actions by name (`inbound_lines.actions_off`), so
-    a rename is carried there, or the line would start using an action its owner left out."""
-    if old != new:
-        await session.execute(
-            text(
-                "UPDATE inbound_lines SET updated_at = now(), actions_off = "
-                "array_replace(actions_off, CAST(:old AS varchar), CAST(:new AS varchar)) "
-                "WHERE agent_id = :aid AND :old = ANY(actions_off)"
-            ),
-            {"old": old, "new": new, "aid": agent_id},
-        )
-
-
 async def _names_on(session: AsyncSession, agent_id: UUID) -> set[str]:
     rows = await session.execute(
         text("SELECT name FROM action_tools WHERE agent_id = :aid"), {"aid": agent_id}
@@ -289,88 +224,73 @@ def _free_name(wanted: str, taken: set[str]) -> str:
     return name
 
 
-async def edit(
-    session: AsyncSession,
-    *,
-    agent_id: UUID,
-    tool_id: UUID,
-    scope: Scope | None,
-    leave_off: bool,
-    values: dict[str, Any],
-) -> Edited:
-    """Save a change made on one agent's page, for that agent or for every agent that uses the
-    same set-up.
-
-    An agent alone on a set-up changes the set-up itself: there is nobody to differ from, and
-    the next agent to use it should get what is on the screen. The one exception is a set-up
-    for every agent, changed for "Just this agent".
-
-    An operator's edit switches the action off wherever it lands, and takes back "every agent"
-    (D-587): otherwise view-as could re-point a live action, its address and the key sent with
-    it, without the owner ever switching that configuration on."""
-    before = await service.get_agent_tool(session, agent_id=agent_id, tool_id=tool_id)
-    if before is None:
-        raise ProblemError.not_found("Action")
-    setup = await ensure_setup(session, before)
-    others = [u for u in (await live_uses(session)).get(setup.id, []) if u.agent_id != agent_id]
-    alone = not others and not (setup.every_agent and scope == "this_agent")
-    for_all = alone or scope == "all_agents"
-    if values["kind"] != setup.kind and not alone:
-        raise ProblemError.business_rule(
-            "action_kind_shared",
-            "Other agents use this, so it cannot become a different kind of action.",
-            remediation="Add the new action to this agent instead.",
-        )
-
-    tool = await service.update_tool(session, tool_id=tool_id, **values)
-    await _renamed(session, agent_id=agent_id, old=before.name, new=tool.name)
-    if leave_off and tool.enabled:
-        await service.set_enabled(session, agent_id=agent_id, tool_id=tool_id, enabled=False)
-        tool = replace(tool, enabled=False)
-    if not for_all:
-        own = _differences(settings_of(tool), settings_of(setup))
-        await _link(session, tool_id, setup_id=setup.id, own=own)
-        return Edited(await _reread(session, tool_id), (agent_id,), shared=False)
-
-    spreads = may_be_for_every_agent(tool.kind, tool.config)
-    # A look-up that now posts is a different thing to have on: each other agent's owner
-    # switches it on again, as they would have had to.
-    became_per_agent = may_be_for_every_agent(setup.kind, setup.config) and not spreads
-    stored = await _store(
+async def create(session: AsyncSession, *, tenant_id: UUID, values: dict[str, Any]) -> Setup:
+    """Set an action up for the business. No agent uses it until one is allowed to."""
+    params, config = await service.assert_usable(session, agent_id=None, previous=None, **values)
+    await service.room_for_a_setup(session, tenant_id=tenant_id)
+    setup_id = uuid7()
+    await service.write_setup(
         session,
-        setup,
-        tool,
-        every_agent=setup.every_agent and spreads and not leave_off,
+        setup_id=setup_id,
+        tenant_id=tenant_id,
+        **{**values, "params": params, "config": config},
     )
-    await _link(session, tool_id, setup_id=setup.id, own=())
-    changed, kept, switched_off = [agent_id], list[str](), list[str]()
-    names = {u.tool_id: u.agent_name for u in others}
-    for other in await _tools_of(session, setup.id):
-        if other.id == tool_id:
-            continue
+    return await _locked(session, setup_id)
+
+
+async def save(
+    session: AsyncSession, *, setup_id: UUID, leave_off: bool, values: dict[str, Any]
+) -> Saved:
+    """Change the shared set-up. It reaches every agent, campaign and line that uses it, less
+    what each changed for itself.
+
+    An operator's edit switches the action off for every agent that has it, and takes back
+    "every agent" (D-587): otherwise view-as could re-point a live action, its address and the
+    key sent with it, without the owner ever switching that configuration on."""
+    was = await _locked(session, setup_id)
+    if values["kind"] != was.kind:
+        raise ProblemError.business_rule(
+            "action_kind_fixed",
+            "A set-up cannot become a different kind of action.",
+            remediation="Add the new one, then delete this one.",
+        )
+    params, config = await service.assert_usable(session, agent_id=None, previous=was, **values)
+    await service.write_setup(
+        session,
+        setup_id=setup_id,
+        tenant_id=was.tenant_id,
+        **{**values, "params": params, "config": config},
+    )
+    now = await _locked(session, setup_id)
+    spreads = may_be_for_every_agent(now.kind, now.config)
+    if was.every_agent and (leave_off or not spreads):
+        await session.execute(
+            text("UPDATE action_setups SET every_agent = false WHERE id = :id"), {"id": setup_id}
+        )
+        now = await _locked(session, setup_id)
+    # A look-up that now posts is a different thing to have on: each agent's owner switches it
+    # on again, as they would have had to.
+    became_per_agent = may_be_for_every_agent(was.kind, was.config) and not spreads
+    names = {u.tool_id: u.agent_name for u in (await live_uses(session)).get(setup_id, [])}
+    changed, kept, switched_off = list[UUID](), list[str](), list[str]()
+    for tool in await _tools_of(session, setup_id):
         # A deleted agent's copy follows too, in case it is restored; only live ones are told.
-        outcome = await _follow(session, other, was=setup, now=stored)
-        off = other.enabled and outcome == "changed" and (leave_off or became_per_agent)
+        outcome = await _follow(session, tool, was=was, now=now)
+        off = tool.enabled and outcome == "changed" and (leave_off or became_per_agent)
         if off:
             await service.set_enabled(
-                session, agent_id=other.agent_id, tool_id=other.id, enabled=False
+                session, agent_id=tool.agent_id, tool_id=tool.id, enabled=False
             )
-        name = names.get(other.id)
+        name = names.get(tool.id)
         if name is None:
             continue
         if outcome == "changed":
-            changed.append(other.agent_id)
+            changed.append(tool.agent_id)
         elif outcome == "kept":
             kept.append(name)
         if off:
             switched_off.append(name)
-    return Edited(
-        await _reread(session, tool_id),
-        tuple(changed),
-        shared=True,
-        kept=tuple(kept),
-        switched_off=tuple(switched_off),
-    )
+    return Saved(now, tuple(changed), kept=tuple(kept), switched_off=tuple(switched_off))
 
 
 async def _tools_of(session: AsyncSession, setup_id: UUID) -> list[LoadedTool]:
@@ -401,17 +321,17 @@ async def _follow(
             session,
             tool_id=tool.id,
             vet_urls=False,
-            **_arguments(merged, kind=now.kind, name=name),
+            **arguments(merged, kind=now.kind, name=name),
         )
     except ProblemError as refused:
         log.info(
             "action_setup_edit_not_taken",
             extra={"agent_id": str(tool.agent_id), "tool_id": str(tool.id), "code": refused.code},
         )
-        await _link(session, tool.id, setup_id=now.id, own=_differences(mine, shared))
+        await _link(session, tool.id, setup_id=now.id, own=differences(mine, shared))
         return "kept"
-    await _renamed(session, agent_id=tool.agent_id, old=tool.name, new=updated.name)
-    await _link(session, tool.id, setup_id=now.id, own=_differences(settings_of(updated), shared))
+    await jobs.keep_working(session, was=tool, now=updated)
+    await _link(session, tool.id, setup_id=now.id, own=differences(settings_of(updated), shared))
     return "changed"
 
 
@@ -423,19 +343,39 @@ async def use_shared(
     if tool is None:
         raise ProblemError.not_found("Action")
     setup = await ensure_setup(session, tool)
-    await service.update_tool(
+    updated = await service.update_tool(
         session,
         tool_id=tool_id,
-        **_arguments(settings_of(setup), kind=setup.kind, name=tool.name),
+        **arguments(settings_of(setup), kind=setup.kind, name=tool.name),
     )
+    await jobs.keep_working(session, was=tool, now=updated)
     await _link(session, tool_id, setup_id=setup.id, own=())
     if leave_off and tool.enabled:
         await service.set_enabled(session, agent_id=agent_id, tool_id=tool_id, enabled=False)
     return await _reread(session, tool_id)
 
 
-def _same_job(tool: LoadedTool, setup: Setup) -> bool:
+def _same_job(tool: LoadedTool, setup: Setup | LoadedTool) -> bool:
     return tool.kind == setup.kind and tool.config.get("operation") == setup.config.get("operation")
+
+
+async def refuse_a_second(
+    session: AsyncSession, *, agent_id: UUID, wanted: Setup | LoadedTool
+) -> None:
+    """A call books in one calendar and looks callers up in one place, so an agent has one of
+    each switched on. One switched off is kept, with its settings, and is in nobody's way; nor
+    are any while the agent's actions are off (`service.wake` switches those off by name)."""
+    if wanted.kind not in _ONE_PER_AGENT or not await service.actions_enabled(
+        session, agent_id=agent_id
+    ):
+        return
+    tools = await service.list_tools(session, agent_id=agent_id)
+    if any(t.enabled and t.id != wanted.id and _same_job(t, wanted) for t in tools):
+        raise ProblemError.business_rule(
+            "action_already_on_agent",
+            "This agent already does this with another one.",
+            remediation="Switch that one off first, then switch this one on.",
+        )
 
 
 async def use(
@@ -448,21 +388,17 @@ async def use(
     if held is not None:
         # Pressed twice, or in two tabs: the same answer as the first press.
         if enabled and not held.enabled:
+            await refuse_a_second(session, agent_id=agent_id, wanted=held)
             await service.set_enabled(session, agent_id=agent_id, tool_id=held.id, enabled=True)
         return await _reread(session, held.id)
-    if setup.kind in _ONE_PER_AGENT and any(_same_job(t, setup) for t in tools):
-        raise ProblemError.business_rule(
-            "action_already_on_agent",
-            "This agent already does this with its own set-up.",
-            remediation="Remove that one from the agent first, then add this one.",
-        )
+    await refuse_a_second(session, agent_id=agent_id, wanted=setup)
     return await service.create_tool(
         session,
         tenant_id=setup.tenant_id,
         agent_id=agent_id,
         enabled=enabled,
         setup_id=setup.id,
-        **_arguments(
+        **arguments(
             settings_of(setup),
             kind=setup.kind,
             name=_free_name(setup.name, {t.name for t in tools}),
@@ -551,34 +487,28 @@ async def give_to_new_agent(session: AsyncSession, *, agent_id: UUID) -> int:
     return given
 
 
-async def join(
-    session: AsyncSession, *, agent_id: UUID, tool_id: UUID, setup_id: UUID
-) -> LoadedTool:
-    """Two set-ups that are the same become one, when the owner says so. This agent moves to
-    the other; nothing about its action changes."""
-    tool = await service.get_agent_tool(session, agent_id=agent_id, tool_id=tool_id)
-    if tool is None:
-        raise ProblemError.not_found("Action")
-    if tool.setup_id == setup_id:
-        return tool
-    mine = await ensure_setup(session, tool)
-    other = await _locked(session, setup_id)
-    held = await service.list_tools(session, agent_id=agent_id)
-    if not same_set_up(tool, other) or any(t.setup_id == setup_id for t in held):
+async def merge(session: AsyncSession, *, setup_id: UUID, into: UUID) -> Setup:
+    """Two set-ups that are the same become one, when the owner says so. The agents of the first
+    move to the second; nothing about what they do changes."""
+    # In one order whichever was pressed, so two presses cannot each hold the other's.
+    held = {i: await _locked(session, i) for i in sorted({setup_id, into}, key=str)}
+    mine, other = held[setup_id], held[into]
+    tools = await _tools_of(session, setup_id)
+    already = {t.agent_id for t in await _tools_of(session, into)}
+    if setup_id == into or not alike(mine, other) or any(t.agent_id in already for t in tools):
         raise ProblemError.business_rule(
             "action_setups_differ",
             "The two are no longer the same, so they were not joined.",
             remediation="Open each one to see what is different.",
         )
-    await _link(session, tool_id, setup_id=setup_id, own=())
-    await session.execute(
-        text(
-            "DELETE FROM action_setups s WHERE s.id = :id AND NOT s.every_agent AND NOT EXISTS "
-            "(SELECT 1 FROM action_tools t WHERE t.setup_id = s.id)"
-        ),
-        {"id": mine.id},
-    )
-    return await _reread(session, tool_id)
+    for tool in tools:
+        await _link(session, tool.id, setup_id=into, own=tool.own_settings)
+    if mine.every_agent and not other.every_agent:
+        await session.execute(
+            text("UPDATE action_setups SET every_agent = true WHERE id = :id"), {"id": into}
+        )
+    await session.execute(text("DELETE FROM action_setups WHERE id = :id"), {"id": setup_id})
+    return await _locked(session, into)
 
 
 async def forget_if_unusable(session: AsyncSession, setup_id: UUID | None) -> None:
@@ -594,16 +524,19 @@ async def forget_if_unusable(session: AsyncSession, setup_id: UUID | None) -> No
 
 
 async def forget(session: AsyncSession, *, setup_id: UUID) -> Setup:
-    """Delete a set-up no agent uses."""
+    """Delete a set-up no agent has switched on, with the settings kept for those that had."""
     setup = await _locked(session, setup_id)
-    users = (await live_uses(session)).get(setup_id, [])
+    held = (await live_uses(session)).get(setup_id, [])
+    users = [u for u in held if u.enabled]
     if users:
         raise ProblemError.business_rule(
             "action_setup_in_use",
             f"{names_of([u.agent_name for u in users])} still "
             f"{'uses' if len(users) == 1 else 'use'} this.",
-            remediation="Remove it from each agent first.",
+            remediation="Switch it off for each agent first.",
         )
+    for use in held:
+        await service.delete_tool(session, agent_id=use.agent_id, tool_id=use.tool_id)
     await session.execute(text("DELETE FROM action_setups WHERE id = :id"), {"id": setup_id})
     return setup
 
@@ -630,6 +563,10 @@ async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
             "SELECT c.id, a.id, a.name, t.name FROM integration_credentials c "
             "JOIN action_tools t ON t.credential_id = c.id "
             "OR t.config -> 'message' ->> 'credential_id' = c.id::text "
+            # An account only a campaign or line chose for itself (D-1178).
+            "OR EXISTS (SELECT 1 FROM job_actions j WHERE j.tool_id = t.id AND "
+            "(j.credential_id = c.id "
+            "OR j.settings -> 'config.message' ->> 'credential_id' = c.id::text)) "
             "JOIN agents a ON a.id = t.agent_id AND a.deleted_at IS NULL "
             "ORDER BY c.created_at, c.id, a.created_at, a.id, t.created_at"
         )
@@ -673,26 +610,26 @@ def names_of(names: Sequence[str]) -> str:
 
 __all__ = [
     "CredentialUsage",
-    "Edited",
-    "Scope",
+    "Saved",
     "Setup",
     "Spread",
     "Use",
+    "alike",
+    "create",
     "credential_usage",
-    "edit",
     "ensure_setup",
     "forget",
     "forget_if_unusable",
     "give_to_new_agent",
-    "join",
     "list_setups",
     "live_uses",
     "may_be_for_every_agent",
+    "merge",
     "names_of",
     "offerable",
-    "same_set_up",
+    "refuse_a_second",
+    "save",
     "set_every_agent",
-    "settings_of",
     "use",
     "use_shared",
 ]
