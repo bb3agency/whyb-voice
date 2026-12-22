@@ -129,8 +129,66 @@ afterEach(() => {
 describe("Ops > Voice comparison", () => {
   it("opens on the new round while there is none to go on with", async () => {
     renderAdminPage(<VoiceComparisonPage />, routes({ [COMPARISON_ROUNDS_PATH]: { ...COMPARISON_ROUNDS, rounds: [] } }));
-    expect(await screen.findByText("No rounds yet.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "New round" }).getAttribute("aria-expanded")).toBe("true");
+    expect(await screen.findByText("No rounds yet")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Start the round" })).toBeTruthy();
+    // Already open, so the header does not offer to open it, and there is nothing to cancel back to.
+    expect(screen.queryByRole("button", { name: "New round" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+
+  it("links to the key of a provider that is not ready", async () => {
+    renderAdminPage(
+      <VoiceComparisonPage />,
+      routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, gnani_ready: false } }),
+    );
+    const link = await screen.findByRole("link", { name: "Open the Gnani key" });
+    expect(link.getAttribute("href")).toContain("gnani_api_key");
+    expect(screen.queryByRole("link", { name: "Open the Sarvam key" })).toBeNull();
+  });
+
+  it("stands the reader on the new round's title once it starts", async () => {
+    renderAdminPage(<VoiceComparisonPage />, routes());
+    fireEvent.click(await screen.findByRole("button", { name: "New round" }));
+    fireEvent.click(await screen.findByLabelText(/Priya Studio/));
+    fireEvent.click(screen.getByLabelText(/Anushka/));
+    fireEvent.click(screen.getByRole("button", { name: "Start the round" }));
+    await screen.findByRole("region", { name: "Pair 1 of 1" });
+    expect(document.activeElement?.textContent).toBe("Telugu test");
+  });
+
+  it("goes on to the next pair not rated yet, with the keyboard on its first voice", async () => {
+    const [first] = COMPARISON_ROUND.trials;
+    const trials = [1, 2, 3].map((position) => ({
+      ...first!,
+      id: position === 1 ? TRIAL_ID : `0192f0aa-0000-7000-8000-00000000b00${position}`,
+      position,
+      rated: position === 2,
+    }));
+    renderAdminPage(
+      <VoiceComparisonPage />,
+      routes({ [roundPath(ROUND_ID)]: { ...COMPARISON_ROUND, pairs: 3, rated: 1, trials } }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    const pair = await screen.findByRole("region", { name: "Pair 1 of 3" });
+    for (const [group, score] of [["Voice A: how natural?", "4"], ["Voice B: how natural?", "2"]] as const) {
+      fireEvent.click(within(within(pair).getByRole("group", { name: group })).getByLabelText(score));
+    }
+    fireEvent.click(within(pair).getByLabelText("Voice A"));
+    fireEvent.click(within(pair).getByRole("button", { name: "Save and next" }));
+    const next = await screen.findByRole("region", { name: "Pair 3 of 3" });
+    expect(document.activeElement).toBe(within(next).getByRole("button", { name: "Play Voice A" }));
+  });
+
+  it("makes finishing the main button only once every pair is rated", async () => {
+    const [trial] = COMPARISON_ROUND.trials;
+    renderAdminPage(
+      <VoiceComparisonPage />,
+      routes({ [roundPath(ROUND_ID)]: { ...COMPARISON_ROUND, rated: 1, trials: [{ ...trial!, rated: true }] } }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("button", { name: "Save this pair" })).toBeTruthy();
+    expect(screen.queryByText("Rate every pair first.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Pair 1, rated" })).toBeTruthy();
   });
 
   it("names no voice and no provider on a pair before the round is finished", async () => {

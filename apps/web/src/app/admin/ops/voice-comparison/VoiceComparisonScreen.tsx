@@ -1,20 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Pause, Play } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
+import clsx from "clsx";
+import { Check, Download, Pause, Play } from "lucide-react";
 
+import { configHref } from "@/app/admin/ops/config/configSections";
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
+import { RadioGroup } from "@/components/arc/radio-group";
+import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { EmptyState } from "@/components/console/emptyState";
 import { PageColumns } from "@/components/console/panel";
-import { FoldPanel } from "@/components/console/foldPanel";
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
   SECONDARY_BUTTON,
-  ScrollRegion,
+  SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCount,
+  formatCountOf,
   formatIST,
 } from "@/components/ui";
 import { AGENT_LANGUAGES, LANGUAGE_NAMES, baseOf, languageLabel } from "@/lib/languageNames";
@@ -41,8 +49,12 @@ import {
   type ComparisonCandidate,
   type ComparisonVoices,
   type ComparisonRound,
+  type ComparisonSummary,
   type ComparisonTrial,
 } from "@/lib/api/opsVoiceComparison";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
+
+import { ReadFailure } from "../ReadFailure";
 
 const PROVIDER_NAME: Record<string, string> = {
   cartesia: "Cartesia",
@@ -53,29 +65,56 @@ const providerName = (provider: string) =>
   lookup(PROVIDER_NAME, provider) ?? provider;
 const SCORES = [1, 2, 3, 4, 5] as const;
 
-export function VoiceComparisonScreen({ enabled }: { enabled: boolean }) {
-  const [roundId, setRoundId] = useState<string | null>(null);
-  const first = useComparisonRounds(enabled).data?.rounds.length === 0;
+/** The console's own green box: a browser's default one is small and blue. */
+const TICK =
+  "mt-0.5 h-4 w-4 shrink-0 accent-(--brand-strong) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:-mt-0.5";
+
+export function VoiceComparisonScreen({
+  enabled,
+  roundId,
+  onOpen,
+  starting,
+  onCancel,
+}: {
+  enabled: boolean;
+  /** The round being listened to, or null for the list. */
+  roundId: string | null;
+  onOpen: (id: string) => void;
+  /** The new round's form is open. */
+  starting: boolean;
+  /** Closes the form; absent while there is no round to go back to. */
+  onCancel?: () => void;
+}) {
   return (
     // The set-up is three yes-or-no lines: it stands beside the work, not above it.
     <PageColumns side={<SetupCard enabled={enabled} />}>
       {roundId ? (
-        <RoundPanel roundId={roundId} onClose={() => setRoundId(null)} />
+        <RoundPanel key={roundId} roundId={roundId} />
       ) : (
         <>
-          {/* A round in hand comes before starting another. */}
-          <RoundsCard enabled={enabled} onOpen={setRoundId} />
-          <NewRoundCard
-            // Keyed, so it opens by itself once the list arrives with no round in it.
-            key={first ? "first" : "another"}
-            enabled={enabled}
-            defaultOpen={first}
-            onStarted={setRoundId}
-          />
+          {starting && <NewRoundCard enabled={enabled} onStarted={onOpen} onCancel={onCancel} />}
+          <RoundsCard enabled={enabled} onOpen={onOpen} />
         </>
       )}
     </PageColumns>
   );
+}
+
+/** Titles take focus when their panel opens in place of what was pressed. */
+const HELD_TITLE = "scroll-mt-20 rounded-sm outline-none";
+
+/** What went wrong, under the button that was pressed, so the button stays where it was. */
+function Refusal({ error, what }: { error: unknown; what: string }) {
+  const said = useRef<HTMLDivElement>(null);
+  const failed = error != null;
+  useEffect(() => {
+    if (failed) said.current?.scrollIntoView?.({ block: "nearest" });
+  }, [failed]);
+  return failed ? (
+    <div ref={said} className="mt-3 scroll-mb-4">
+      <ProblemNotice error={error} what={what} />
+    </div>
+  ) : null;
 }
 
 // --- set-up ---------------------------------------------------------------------------
@@ -86,33 +125,56 @@ function SetupCard({ enabled }: { enabled: boolean }) {
   return (
     <Section panel title="Set-up">
       {setup.error ? (
-        <ProblemNotice
+        <ReadFailure
           error={setup.error}
+          what="The set-up could not be read"
           onRetry={() => void setup.refetch()}
         />
       ) : !data ? (
         <Skeleton rows={2} label="Checking the set-up" />
       ) : (
-        <div className="space-y-3 text-body">
-          <ul className="space-y-1">
-            <li>Sarvam voices ready: {data.sarvam_ready ? "yes" : "no"}</li>
-            <li>Cartesia voices ready: {data.cartesia_ready ? "yes" : "no"}</li>
-            <li>Gnani voices ready: {data.gnani_ready ? "yes" : "no"}</li>
+        <>
+          <ul className="-my-2 divide-y divide-line">
+            <ProviderReady name="Sarvam" ready={data.sarvam_ready} credential="sarvam_api_key" />
+            <ProviderReady name="Cartesia" ready={data.cartesia_ready} credential="cartesia_api_key" />
+            <ProviderReady name="Gnani" ready={data.gnani_ready} credential="gnani_api_key" />
           </ul>
           {data.steps.length > 0 && (
-            <ol className="list-decimal space-y-1 pl-5 text-ink-muted">
+            <ol className="mt-4 list-decimal space-y-1 border-t border-line pl-5 pt-3 text-body text-ink-muted">
               {data.steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ol>
           )}
-        </div>
+        </>
       )}
     </Section>
   );
 }
 
+function ProviderReady({ name, ready, credential }: { name: string; ready: boolean; credential: string }) {
+  return (
+    <li className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-body">
+      <span className="font-emphasis text-ink">{name} voices</span>
+      <span className="flex items-center gap-3">
+        {!ready && (
+          <Link
+            href={configHref("credentials", { credential })}
+            aria-label={`Open the ${name} key`}
+            className={TEXT_ACTION}
+          >
+            Open the key
+          </Link>
+        )}
+        <StatusPill tone={ready ? "ok" : "warn"}>{ready ? "Ready" : "Not ready"}</StatusPill>
+      </span>
+    </li>
+  );
+}
+
 // --- a new round ----------------------------------------------------------------------
+
+const sentenceCase = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 function VoicePicks({
   legend,
@@ -138,9 +200,10 @@ function VoicePicks({
             const full = !checked && picked.length >= MAX_VOICES_PER_PROVIDER;
             return (
               <li key={voice.vendor_id}>
-                <label className="flex items-center gap-2 text-body touch:min-h-11">
+                <label className="flex items-start gap-2 py-0.5 text-body touch:min-h-11 touch:py-2.5">
                   <input
                     type="checkbox"
+                    className={TICK}
                     checked={checked}
                     disabled={full}
                     onChange={() =>
@@ -154,7 +217,7 @@ function VoicePicks({
                   <span className="min-w-0 break-words">
                     {voice.label}
                     {voice.gender ? (
-                      <span className="text-ink-faint"> · {voice.gender}</span>
+                      <span className="text-ink-muted"> · {sentenceCase(voice.gender)}</span>
                     ) : null}
                   </span>
                 </label>
@@ -169,13 +232,19 @@ function VoicePicks({
 
 function NewRoundCard({
   enabled,
-  defaultOpen,
   onStarted,
+  onCancel,
 }: {
   enabled: boolean;
-  defaultOpen: boolean;
   onStarted: (id: string) => void;
+  onCancel?: () => void;
 }) {
+  const title = useRef<HTMLSpanElement>(null);
+  // Opened by the header's button, which leaves with the press.
+  const opened = onCancel !== undefined;
+  useEffect(() => {
+    if (opened) title.current?.focus();
+  }, [opened]);
   const voices = useComparisonVoices(enabled);
   // Any language an agent can be stored in, staged ones included: an operator compares
   // voices for a language before any client is offered it. No admin route lists them, so
@@ -184,7 +253,14 @@ function NewRoundCard({
   const defaults = useComparisonSentences(enabled, language);
 
   return (
-    <FoldPanel title="New round" defaultOpen={defaultOpen}>
+    <Section
+      panel
+      title={
+        <span ref={title} tabIndex={-1} className={HELD_TITLE}>
+          New round
+        </span>
+      }
+    >
       <label className="mb-5 block max-w-xs">
         <span className={FIELD_LABEL}>Language</span>
         <select className={FIELD} value={language} onChange={(event) => setLanguage(event.target.value)}>
@@ -196,13 +272,15 @@ function NewRoundCard({
         </select>
       </label>
       {voices.isError ? (
-        <ProblemNotice
+        <ReadFailure
           error={voices.error}
+          what="The voices could not be read"
           onRetry={() => void voices.refetch()}
         />
       ) : defaults.isError ? (
-        <ProblemNotice
+        <ReadFailure
           error={defaults.error}
+          what="The sentences could not be read"
           onRetry={() => void defaults.refetch()}
         />
       ) : voices.isPending || defaults.isPending ? (
@@ -215,9 +293,10 @@ function NewRoundCard({
           voices={voices.data}
           defaultSentences={defaults.data.sentences}
           onStarted={onStarted}
+          onCancel={onCancel}
         />
       )}
-    </FoldPanel>
+    </Section>
   );
 }
 
@@ -226,11 +305,13 @@ function NewRoundForm({
   voices,
   defaultSentences,
   onStarted,
+  onCancel,
 }: {
   language: string;
   voices: ComparisonVoices;
   defaultSentences: string[];
   onStarted: (id: string) => void;
+  onCancel?: () => void;
 }) {
   const start = useStartRound();
   const startFeedback = useActionFeedback(start, { errorDisplay: "inline" });
@@ -252,9 +333,10 @@ function NewRoundForm({
       : tooLong > 0
         ? `${tooLong} ${tooLong === 1 ? "sentence is" : "sentences are"} over ${MAX_SENTENCE_CHARS} characters.`
         : null;
-  const canStart =
-    sentenceProblem === null &&
-    pairs > 0 && !tooMany;
+  const canStart = sentenceProblem === null && pairs > 0 && !tooMany;
+  const reason =
+    canStart || tooMany ? null : (sentenceProblem ?? "Choose voices of two providers and at least one sentence.");
+  const reasonId = useId();
 
   return (
         <form
@@ -317,74 +399,62 @@ function NewRoundForm({
               onChange={(event) => setSentences(event.target.value)}
             />
           </label>
-          <p className="text-body text-ink-muted" aria-live="polite">
-            {pairs} pair{pairs === 1 ? "" : "s"} to rate
-            {tooMany
-              ? ` — at most ${MAX_PAIRS}. Choose fewer voices or sentences.`
-              : "."}
-          </p>
-          {start.error && <ProblemNotice error={start.error} />}
-          {/* In a box of its own: the button's reason line and its spoken status are siblings, and
-              the form's spacing gave the reason a 20px margin under it, a deeper foot than any panel's. */}
-          <div className="flex flex-col items-start gap-1.5">
-          <ActionButton
-            type="submit"
-            status={startFeedback.status}
-            pendingLabel="Starting…"
-            successLabel="Started"
-            waitingFor={
-              canStart || tooMany
-                ? null
-                : (sentenceProblem ?? "Choose voices of two providers and at least one sentence.")
-            }
-            disabled={tooMany}
-          >
-            Start the round
-          </ActionButton>
+          <div>
+            <div className="flex flex-wrap items-center justify-end gap-2 max-sm:[&>button]:flex-1">
+              <div className="min-w-0 flex-1 text-meta text-ink-muted max-sm:basis-full">
+                <p aria-live="polite">
+                  {formatCountOf(pairs, "pair")} to rate.
+                  {tooMany ? ` At most ${MAX_PAIRS}: choose fewer voices or sentences.` : ""}
+                </p>
+                {reason ? <p id={reasonId}>{reason}</p> : null}
+              </div>
+              {onCancel && (
+                <button type="button" className={SECONDARY_BUTTON} onClick={onCancel}>
+                  Cancel
+                </button>
+              )}
+              <ActionButton
+                type="submit"
+                status={startFeedback.status}
+                pendingLabel="Starting…"
+                successLabel="Started"
+                aria-describedby={reason ? reasonId : undefined}
+                disabled={!canStart}
+              >
+                Start the round
+              </ActionButton>
+            </div>
+            <Refusal error={start.error} what="The round was not started" />
           </div>
         </form>
   );
 }
 
-function RoundsCard({
-  enabled,
-  onOpen,
-}: {
-  enabled: boolean;
-  onOpen: (id: string) => void;
-}) {
+function RoundsCard({ enabled, onOpen }: { enabled: boolean; onOpen: (id: string) => void }) {
   const rounds = useComparisonRounds(enabled);
   return (
     <Section panel title="Rounds">
       {rounds.error ? (
-        <ProblemNotice
-          error={rounds.error}
-          onRetry={() => void rounds.refetch()}
-        />
+        <ReadFailure error={rounds.error} what="The rounds could not be read" onRetry={() => void rounds.refetch()} />
       ) : !rounds.data ? (
         <Skeleton rows={2} label="Loading the rounds" />
       ) : rounds.data.rounds.length === 0 ? (
-        <p className="text-body text-ink-muted">No rounds yet.</p>
+        <EmptyState align="start" message="No rounds yet" />
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="-my-2.5 divide-y divide-line">
           {rounds.data.rounds.map((round) => (
-            <li
-              key={round.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-2"
-            >
-              <span className="min-w-0 break-words text-body">
-                {round.title}{" "}
-                <span className="text-ink-faint">
-                  · {formatIST(round.created_at)} · {round.rated} of{" "}
-                  {round.pairs} rated
-                  {round.finished_at ? " · finished" : ""}
-                </span>
-              </span>
-              <button
-                type="button"
-                className={SECONDARY_BUTTON}
-                onClick={() => onOpen(round.id)}
-              >
+            <li key={round.id} className="flex items-center gap-4 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{round.title}</p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
+                  {formatIST(round.created_at)}
+                  <span>
+                    {round.rated} of {round.pairs} rated
+                  </span>
+                  {round.finished_at ? <StatusPill tone="ok">Finished</StatusPill> : null}
+                </p>
+              </div>
+              <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onOpen(round.id)}>
                 Open
               </button>
             </li>
@@ -400,7 +470,15 @@ function RoundsCard({
 /** The one clip playing: pressing play on the other side pauses the first. */
 let playing: HTMLAudioElement | null = null;
 
-function ClipButton({ trialId, side }: { trialId: string; side: "a" | "b" }) {
+function ClipButton({
+  trialId,
+  side,
+  buttonRef,
+}: {
+  trialId: string;
+  side: "a" | "b";
+  buttonRef?: Ref<HTMLButtonElement>;
+}) {
   const name = side === "a" ? "Voice A" : "Voice B";
   const [requested, setRequested] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -451,7 +529,10 @@ function ClipButton({ trialId, side }: { trialId: string; side: "a" | "b" }) {
   return (
     <div className="flex items-center gap-2">
       <ActionButton
+        ref={buttonRef}
         variant="secondary"
+        // Room for the sentence above it, when focus brings it into view.
+        className="scroll-mt-56"
         aria-label={`${isPlaying ? "Pause" : "Play"} ${name}`}
         onClick={toggle}
         status={clip.isFetching ? "pending" : "idle"}
@@ -521,6 +602,8 @@ function PairCard({
   language,
   trial,
   total,
+  last,
+  takesFocus,
   onSaved,
 }: {
   roundId: string;
@@ -528,8 +611,17 @@ function PairCard({
   language: string;
   trial: ComparisonTrial;
   total: number;
+  /** Every pair is rated: finishing the round is the main button now. */
+  last: boolean;
+  /** This pair took the place of one just saved, and the button that was pressed went with it. */
+  takesFocus: boolean;
   onSaved: () => void;
 }) {
+  const voiceA = useRef<HTMLButtonElement>(null);
+  const arrived = useRef(takesFocus);
+  useEffect(() => {
+    if (arrived.current) voiceA.current?.focus();
+  }, []);
   const rate = useRateTrial(roundId);
   const rateFeedback = useActionFeedback(rate, { errorDisplay: "inline" });
   const [a, setA] = useState<number | null>(trial.rating_a);
@@ -550,9 +642,10 @@ function PairCard({
       >
         {trial.sentence}
       </p>
+      <p className={FIELD_HINT}>1 is robotic, 5 sounds like a person.</p>
       <div className="flex flex-col gap-4 sm:flex-row sm:gap-8">
         <div className="space-y-2">
-          <ClipButton trialId={trial.id} side="a" />
+          <ClipButton trialId={trial.id} side="a" buttonRef={voiceA} />
           <ScoreChoice
             name={`a-${trial.id}`}
             legend="Voice A: how natural?"
@@ -570,53 +663,39 @@ function PairCard({
           />
         </div>
       </div>
-      <fieldset className="min-w-0">
-        <legend className={FIELD_LABEL}>
-          Which would you rather a caller heard?
-        </legend>
-        <div className="mt-1 flex flex-wrap gap-4">
-          {(
-            [
-              ["a", "Voice A"],
-              ["b", "Voice B"],
-              ["none", "No preference"],
-            ] as const
-          ).map(([value, label]) => (
-            <label
-              key={value}
-              className="flex items-center gap-1 text-body touch:min-h-11"
-            >
-              <input
-                type="radio"
-                name={`pref-${trial.id}`}
-                checked={preference === value}
-                onChange={() => setPreference(value)}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <span className={FIELD_HINT}>1 is robotic, 5 sounds like a person.</span>
-      {rate.error && <ProblemNotice error={rate.error} />}
-      <ActionButton
-        status={rateFeedback.status}
-        pendingLabel="Saving…"
-        successLabel="Saved"
-        waitingFor={complete ? null : "Score both voices and choose one first."}
-        onClick={() => {
-          if (a === null || b === null || preference === null) return;
-          rate.mutate(
-            {
-              trialId: trial.id,
-              body: { rating_a: a, rating_b: b, preference },
-            },
-            { onSuccess: onSaved },
-          );
-        }}
-      >
-        Save and next
-      </ActionButton>
+      <RadioGroup
+        inline
+        label="Which would you rather a caller heard?"
+        value={preference}
+        onChange={(value) => setPreference(value as "a" | "b" | "none")}
+        options={[
+          { value: "a", label: "Voice A" },
+          { value: "b", label: "Voice B" },
+          { value: "none", label: "No preference" },
+        ]}
+      />
+      <div className="space-y-1.5">
+        <ActionButton
+          variant={last ? "secondary" : "primary"}
+          status={rateFeedback.status}
+          pendingLabel="Saving…"
+          successLabel="Saved"
+          waitingFor={complete ? null : "Score both voices and choose one first."}
+          onClick={() => {
+            if (a === null || b === null || preference === null) return;
+            rate.mutate(
+              {
+                trialId: trial.id,
+                body: { rating_a: a, rating_b: b, preference },
+              },
+              { onSuccess: onSaved },
+            );
+          }}
+        >
+          {last ? "Save this pair" : "Save and next"}
+        </ActionButton>
+        <Refusal error={rate.error} what="This pair was not saved" />
+      </div>
     </section>
   );
 }
@@ -631,17 +710,20 @@ function inRound(round: ComparisonRound): string {
   return `${held.map(([count, name]) => `${count} ${name}`).join(" and ")} voices`;
 }
 
-function RoundPanel({
-  roundId,
-  onClose,
-}: {
-  roundId: string;
-  onClose: () => void;
-}) {
+function RoundPanel({ roundId }: { roundId: string }) {
+  const { ref: title, arrive } = useArrivalFocus<HTMLSpanElement>();
+  // The panel takes the place of the button that opened it, or of a form far down the page.
+  useEffect(() => title.current?.focus(), [title]);
   const round = useComparisonRound(roundId);
   const finish = useFinishRound(roundId);
   const finishFeedback = useActionFeedback(finish, { errorDisplay: "inline" });
+  useEffect(() => {
+    if (finishFeedback.status === "success") arrive();
+  }, [finishFeedback.status, arrive]);
   const [index, setIndex] = useState<number | null>(null);
+  const [moved, setMoved] = useState(false);
+  const [listed, setListed] = useState(false);
+  const pairsId = useId();
   const data = round.data;
 
   // Open on the first pair not yet rated.
@@ -655,21 +737,33 @@ function RoundPanel({
         : 0,
     [data],
   );
-  const current = data?.trials[index ?? firstOpen];
+  const at = index ?? firstOpen;
+  const current = data?.trials[at];
+  const allRated = data !== undefined && data.rated >= data.pairs;
+
+  /** On to the next pair not rated yet, after this one or from the start. */
+  const next = () => {
+    if (!data) return;
+    const open = data.trials.map((trial, i) => i).filter((i) => i !== at && !data.trials[i]?.rated);
+    const to = open.find((i) => i > at) ?? open[0];
+    if (to === undefined) return;
+    setMoved(true);
+    setIndex(to);
+  };
 
   return (
     <Section
       panel
-      title={data?.title ?? "Round"}
-      action={
-        <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
-          Back to rounds
-        </button>
+      title={
+        <span ref={title} tabIndex={-1} className={HELD_TITLE}>
+          {data?.title ?? "Round"}
+        </span>
       }
     >
       {round.error ? (
-        <ProblemNotice
+        <ReadFailure
           error={round.error}
+          what="The round could not be read"
           onRetry={() => void round.refetch()}
         />
       ) : !data ? (
@@ -689,42 +783,58 @@ function RoundPanel({
               language={data.language}
               trial={current}
               total={data.pairs}
-              onSaved={() => {
-                const next = (index ?? firstOpen) + 1;
-                setIndex(next < data.pairs ? next : (index ?? firstOpen));
-              }}
+              last={allRated}
+              takesFocus={moved}
+              onSaved={next}
             />
           )}
-          <nav aria-label="Pairs" className="flex flex-wrap gap-2">
-            {data.trials.map((trial, i) => (
-              <button
-                key={trial.id}
-                type="button"
-                aria-current={trial.id === current?.id ? "true" : undefined}
-                aria-label={`Pair ${trial.position}${trial.rated ? ", rated" : ""}`}
-                className={`h-9 min-w-9 rounded-md border px-2 text-meta touch:h-11 touch:min-w-11 ${
-                  trial.id === current?.id
-                    ? "border-brand text-ink"
-                    : trial.rated
-                      ? "border-line bg-ink/[0.05] text-ink-muted"
-                      : "border-line text-ink"
-                }`}
-                onClick={() => setIndex(i)}
-              >
-                {trial.position}
-              </button>
-            ))}
-          </nav>
-          {finish.error && <ProblemNotice error={finish.error} />}
-          <ActionButton
-            status={finishFeedback.status}
-            pendingLabel="Finishing…"
-            successLabel="Finished"
-            waitingFor={data.rated < data.pairs ? "Rate every pair first." : null}
-            onClick={() => finishFeedback.run()}
-          >
-            Finish and show providers
-          </ActionButton>
+          <div>
+            {/* Thirty-six buttons fill half a phone's screen between Save and Finish. */}
+            <button
+              type="button"
+              aria-expanded={listed}
+              aria-controls={pairsId}
+              className={`${TEXT_ACTION} sm:hidden`}
+              onClick={() => setListed((was) => !was)}
+            >
+              {listed ? "Hide the pairs" : "All pairs"}
+            </button>
+            <nav id={pairsId} aria-label="Pairs" className={`flex flex-wrap gap-2 max-sm:mt-2 ${listed ? "" : "max-sm:hidden"}`}>
+              {data.trials.map((trial, i) => (
+                <button
+                  key={trial.id}
+                  type="button"
+                  aria-current={trial.id === current?.id ? "true" : undefined}
+                  aria-label={`Pair ${trial.position}${trial.rated ? ", rated" : ""}`}
+                  className={clsx(
+                    "inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-md border px-2 text-meta tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:min-w-11",
+                    trial.rated ? "bg-brand-soft text-brand-strong" : "bg-surface text-ink hover:bg-ink/[0.04]",
+                    trial.id === current?.id ? "border-brand-strong font-semibold" : "border-line",
+                  )}
+                  onClick={() => {
+                    setMoved(false);
+                    setIndex(i);
+                  }}
+                >
+                  {trial.rated ? <Check aria-hidden className="h-3 w-3" /> : null}
+                  {trial.position}
+                </button>
+              ))}
+            </nav>
+          </div>
+          <div className="space-y-1.5">
+            <ActionButton
+              variant={allRated ? "primary" : "secondary"}
+              status={finishFeedback.status}
+              pendingLabel="Finishing…"
+              successLabel="Finished"
+              waitingFor={allRated ? null : "Rate every pair first."}
+              onClick={() => finishFeedback.run()}
+            >
+              Finish and show providers
+            </ActionButton>
+            <Refusal error={finish.error} what="The round was not finished" />
+          </div>
         </div>
       )}
     </Section>
@@ -734,8 +844,47 @@ function RoundPanel({
 // --- the reveal -----------------------------------------------------------------------
 
 function score(value: number | null | undefined): string {
-  return value === null || value === undefined ? "—" : value.toFixed(2);
+  return value === null || value === undefined ? "–" : value.toFixed(2);
 }
+
+type ProviderResult = ComparisonSummary["providers"][number];
+type VoiceResult = ComparisonSummary["voices"][number];
+
+const FIGURE = "tabular-nums whitespace-nowrap";
+
+function providerColumns(pairs: number): DataColumn<ProviderResult>[] {
+  return [
+    {
+      id: "provider",
+      header: "Provider",
+      className: "font-emphasis",
+      cell: (p) => providerName(p.provider),
+    },
+    { id: "natural", header: "Naturalness, of 5", align: "right", className: FIGURE, cell: (p) => score(p.mean_naturalness) },
+    { id: "preferred", header: "Preferred", align: "right", className: FIGURE, cell: (p) => `${p.preferred} of ${pairs}` },
+    {
+      id: "characters",
+      header: "Characters spoken",
+      align: "right",
+      className: FIGURE,
+      cell: (p) => formatCount(p.characters),
+    },
+  ];
+}
+
+const VOICE_COLUMNS: DataColumn<VoiceResult>[] = [
+  {
+    id: "voice",
+    header: "Voice",
+    width: "grow",
+    className: "font-emphasis",
+    cell: (v) => v.label,
+  },
+  { id: "provider", header: "Provider", cell: (v) => providerName(v.provider) },
+  { id: "natural", header: "Naturalness, of 5", align: "right", className: FIGURE, cell: (v) => score(v.mean_naturalness) },
+  { id: "preferred", header: "Preferred", align: "right", className: FIGURE, cell: (v) => `${v.preferred} of ${v.heard}` },
+  { id: "made", header: "Made in", align: "right", className: FIGURE, cell: (v) => formatMs(v.made_ms) },
+];
 
 function Reveal({ round }: { round: ComparisonRound }) {
   const summary = useComparisonSummary(round.id, true);
@@ -743,83 +892,49 @@ function Reveal({ round }: { round: ComparisonRound }) {
   const data = summary.data;
   if (summary.error) {
     return (
-      <ProblemNotice
-        error={summary.error}
-        onRetry={() => void summary.refetch()}
-      />
+      <ReadFailure error={summary.error} what="The results could not be read" onRetry={() => void summary.refetch()} />
     );
   }
   if (!data) return <Skeleton rows={4} label="Loading the results" />;
   return (
     <div className="space-y-6 text-body">
-      <ul className="space-y-2">
-        {data.providers.map((p) => (
-          <li key={p.provider}>
-            <strong>{providerName(p.provider)}</strong>: naturalness{" "}
-            {score(p.mean_naturalness)} of 5, preferred in {p.preferred} of{" "}
-            {data.pairs} pairs · {p.characters} characters spoken
-          </li>
-        ))}
-        <li>No preference: {data.no_preference}</li>
-      </ul>
-      <ScrollRegion label="Each voice, revealed">
-        <table className="w-full text-left">
-          <caption className="sr-only">Each voice, revealed</caption>
-          <thead>
-            <tr className="text-meta text-ink-muted">
-              <th scope="col" className="py-1 pr-3">
-                Voice
-              </th>
-              <th scope="col" className="py-1 pr-3">
-                Provider
-              </th>
-              <th scope="col" className="py-1 pr-3">
-                Naturalness
-              </th>
-              <th scope="col" className="py-1 pr-3">
-                Preferred
-              </th>
-              <th scope="col" className="py-1">
-                Made in
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.voices.map((v) => (
-              <tr
-                key={`${v.provider}-${v.vendor_id}`}
-                className="border-t border-line"
-              >
-                <td className="py-1 pr-3 break-words">{v.label}</td>
-                <td className="py-1 pr-3">{providerName(v.provider)}</td>
-                <td className="py-1 pr-3">{score(v.mean_naturalness)}</td>
-                <td className="py-1 pr-3">
-                  {v.preferred} of {v.heard}
-                </td>
-                <td className="whitespace-nowrap py-1 tabular-nums">
-                  {formatMs(v.made_ms)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </ScrollRegion>
-      <p className="text-ink-muted">
-        Made in: the whole clip, from this server. How soon a caller hears a voice is measured where
-        the call loop runs.
-      </p>
-      <p className="text-ink-muted">{data.cost_note}</p>
-      {download.error ? <ProblemNotice error={download.error} /> : null}
-      <ActionButton
-        variant="secondary"
-        status={download.status}
-        pendingLabel="Downloading…"
-        successLabel="Downloaded"
-        onClick={() => download.run()}
-      >
-        <Download aria-hidden className="h-4 w-4" />
-        Download CSV
-      </ActionButton>
+      <div className="space-y-2">
+        <DataTable
+          label="Each provider, revealed"
+          rows={data.providers}
+          columns={providerColumns(data.pairs)}
+          getRowId={(p) => p.provider}
+        />
+        <p className="text-meta text-ink-muted">
+          No preference in {data.no_preference} of {formatCountOf(data.pairs, "pair")}.
+        </p>
+      </div>
+      <DataTable
+        label="Each voice, revealed"
+        rows={data.voices}
+        columns={VOICE_COLUMNS}
+        getRowId={(v) => `${v.provider}-${v.vendor_id}`}
+      />
+      <div className="space-y-2 text-meta text-ink-muted">
+        <p>
+          Made in: the whole clip, from this server. How soon a caller hears a voice is measured where the call loop
+          runs.
+        </p>
+        <p>{data.cost_note}</p>
+      </div>
+      <div>
+        <ActionButton
+          variant="secondary"
+          status={download.status}
+          pendingLabel="Downloading…"
+          successLabel="Downloaded"
+          onClick={() => download.run()}
+        >
+          <Download aria-hidden className="h-4 w-4" />
+          Download CSV
+        </ActionButton>
+        <Refusal error={download.error} what="The file was not downloaded" />
+      </div>
     </div>
   );
 }

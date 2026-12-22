@@ -1,14 +1,17 @@
 "use client";
 
+import { useState } from "react";
+import { ArrowLeft, Plus } from "lucide-react";
+
 import {
   identityAnswerPending,
   useAdminAccess,
   useAdminMe,
 } from "@/app/admin/access";
 import { PageTop } from "@/components/console/pageTop";
-import { PageStack } from "@/components/console/panel";
+import { PageStack, Panel } from "@/components/console/panel";
 import { useComparisonRounds, useComparisonSetup } from "@/lib/api/opsVoiceComparison";
-import { RestrictionNote } from "@/components/ui";
+import { PRIMARY_BUTTON, RestrictionNote, SECONDARY_BUTTON, formatCountOf } from "@/components/ui";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 
 import { VoiceComparisonScreen } from "./VoiceComparisonScreen";
@@ -47,9 +50,27 @@ export default function VoiceComparisonPage() {
   const rounds = useComparisonRounds(ready).data?.rounds;
   const finished = rounds?.filter((round) => round.finished_at).length ?? 0;
 
+  const [roundId, setRoundId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  // With no round to go on with, the form is the page.
+  const starting = adding || rounds?.length === 0;
+
   return (
     <PageStack>
       <PageTop
+        actions={
+          roundId !== null ? (
+            <button type="button" className={SECONDARY_BUTTON} onClick={() => setRoundId(null)}>
+              <ArrowLeft aria-hidden className="h-4 w-4" />
+              Back to rounds
+            </button>
+          ) : rounds && !starting ? (
+            <button type="button" className={PRIMARY_BUTTON} onClick={() => setAdding(true)}>
+              <Plus aria-hidden className="h-4 w-4" />
+              New round
+            </button>
+          ) : undefined
+        }
         summary={
           <>
             {setup && rounds ? (
@@ -58,7 +79,7 @@ export default function VoiceComparisonPage() {
                   ? "Ready to compare. "
                   : ""}
                 <b>
-                  {rounds.length} {rounds.length === 1 ? "round" : "rounds"}
+                  {formatCountOf(rounds.length, "round")}
                 </b>{" "}
                 so far, {finished} finished.{" "}
               </>
@@ -68,9 +89,20 @@ export default function VoiceComparisonPage() {
         }
       />
       {access.refused ? (
-        <RestrictionNote reason={access.reason} />
+        <Panel>
+          <RestrictionNote reason={access.reason} />
+        </Panel>
       ) : (
-        <VoiceComparisonScreen enabled={ready} />
+        <VoiceComparisonScreen
+          enabled={ready}
+          roundId={roundId}
+          onOpen={(id) => {
+            setAdding(false);
+            setRoundId(id);
+          }}
+          starting={starting}
+          onCancel={adding && rounds && rounds.length > 0 ? () => setAdding(false) : undefined}
+        />
       )}
     </PageStack>
   );
