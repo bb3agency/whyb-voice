@@ -26,11 +26,11 @@ async function opened(state: object) {
 describe("turn detection for one agent", () => {
   it("offers only the ways the engine in use tells apart", async () => {
     const offered = await opened({ modes: ["timer", "ear", "timer_v2"] });
-    expect(offered).toEqual(["Console", "Silence", "Ear", "Silence + check"]);
+    expect(offered).toEqual(["Default", "Silence", "Ear", "Silence + check"]);
   });
 
   it("says the pause in force beside the mode", async () => {
     await opened({ turn_detection_effective: "timer_v2" });
-    expect(screen.getByText(/^Silence \+ check, pause 0\.25 s/)).toBeTruthy();
+    expect(screen.getByText("Silence + check, pause 0.25 seconds")).toBeTruthy();
   });
 });

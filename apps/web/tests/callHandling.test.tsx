@@ -134,13 +134,6 @@ async function pick(name: RegExp | string) {
   });
 }
 
-/** Ticks or unticks a "Use the … default" checkbox. */
-async function toggle(name: RegExp | string) {
-  await act(async () => {
-    fireEvent.click(await screen.findByRole("checkbox", { name }));
-  });
-}
-
 describe("one agent's call handling", () => {
   it("names the agent's own value and offers the organisation default by its value", async () => {
     const { calls } = await renderClientPage(<AgentCallHandlingRows agentId="agent-1" />, {
@@ -153,14 +146,16 @@ describe("one agent's call handling", () => {
         turn_silence_source: "organization",
       }),
     });
-    await screen.findByText("Unhurried (0.7 s)");
+    await screen.findByText("Unhurried (0.7 seconds)");
     expect(screen.getByText("Just this agent")).toBeTruthy();
     const [pauseChange] = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
       fireEvent.click(pauseChange);
     });
+    // Whom it is for is asked once there is a change.
+    expect(screen.queryByRole("radio", { name: /^Just this agent/ })).toBeNull();
+    await press("Use the setting your agents share: Relaxed (0.5 seconds)");
     expect(((await screen.findByRole("radio", { name: /^Just this agent/ })) as HTMLInputElement).checked).toBe(true);
-    await toggle("Use the setting your agents share: Relaxed (0.5 s)");
     await press("Save pause");
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
     // Only the pause: the hang-up is left out, so it is untouched.
@@ -181,15 +176,18 @@ describe("one agent's call handling", () => {
     await act(async () => {
       fireEvent.click(pauseChange);
     });
-    await toggle(/^Use the setting your agents share/);
+    // The named pauses first; the slider only for one of one's own.
+    expect(screen.getByText("This is the setting your agents share.")).toBeTruthy();
+    expect(screen.queryByRole("slider")).toBeNull();
+    await press("Set it exactly");
     const slider = screen.getByLabelText("Pause") as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["200", "3000", "50"]);
-    expect(screen.getByText("0.2 s")).toBeTruthy();
+    expect(screen.getByText("0.2 seconds")).toBeTruthy();
     // Past the top of the range, the slider stops at the server's maximum.
     await act(async () => {
       fireEvent.change(slider, { target: { value: "5000" } });
     });
-    expect(slider.getAttribute("aria-valuetext")).toBe("3 s");
+    expect(slider.getAttribute("aria-valuetext")).toBe("3 seconds");
     // Off the presets, none of them reads as chosen.
     const presets = screen.getByRole("radiogroup", { name: "Pause before the agent replies" });
     expect(within(presets).queryByRole("radio", { checked: true })).toBeNull();
@@ -209,19 +207,20 @@ describe("one agent's call handling", () => {
       [`PATCH ${AGENT_PATH}`]: stillLoading(),
     });
     const changes = await screen.findAllByRole("button", { name: "Change" });
-    // Open both editors, then save the hang-up row, whose answer never comes back.
+    // A change in the hang-up row, whose answer never comes back, then one in the pause row.
     await act(async () => {
-      fireEvent.click(changes[0]!);
       fireEvent.click(changes[1]!);
     });
-    await toggle("Use the WHYB Voice default: On");
     await act(async () => {
       fireEvent.click(screen.getByRole("switch", { name: /^Hang up when the agent has finished/ }));
+    });
+    await act(async () => {
+      fireEvent.click(changes[0]!);
     });
     await press("Save");
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1));
 
-    await toggle(/^Use the setting your agents share/);
+    await pick("Quick");
     const pauseSave = await screen.findByRole("button", { name: /Save pause/ });
     expect(pauseSave.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("Waiting for your other change to save.")).toBeTruthy();
@@ -246,7 +245,7 @@ describe("one agent's call handling", () => {
     await act(async () => {
       fireEvent.click(changes[1]);
     });
-    await toggle("Use the WHYB Voice default: On");
+    expect(screen.getByText("This is the WHYB Voice default.")).toBeTruthy();
     const hangUp = screen.getByRole("switch", { name: /^Hang up when the agent has finished/ });
     expect((hangUp as HTMLInputElement).checked).toBe(true);
     await act(async () => {
@@ -268,27 +267,23 @@ describe("one agent's call handling", () => {
       [AGENT_PATH]: agent(),
       [`PATCH ${AGENT_PATH}`]: agent({ opening_waits_for_caller: true }),
     });
-    await screen.findByText("Wait for them to say hello");
+    await screen.findAllByText("Wait for them to say hello");
     // Off, the row's line says what off does, never what on would.
-    expect(screen.getByText("Your agent speaks as soon as the call connects.")).toBeTruthy();
-    expect(screen.queryByText(/Your agent speaks after their hello/)).toBeNull();
-    const changes = screen.getAllByRole("button", { name: "Change" });
-    await act(async () => {
-      fireEvent.click(changes[2]);
-    });
-    // The agent's own setting: no default to follow, so no "Use the … default" box.
-    expect(screen.queryByRole("checkbox", { name: /^Use the/ })).toBeNull();
+    expect(screen.getByText("The agent speaks as soon as the call connects.")).toBeTruthy();
+    expect(screen.queryByText(/The agent speaks after their hello/)).toBeNull();
+    // The agent's own setting: a switch on its row, with nothing to open and no default to follow.
     const waits = screen.getByRole("switch", { name: /^Wait for them to say hello/ });
     expect((waits as HTMLInputElement).checked).toBe(false);
     await act(async () => {
       fireEvent.click(waits);
     });
-    await press("Save");
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
       opening_waits_for_caller: true,
     });
-    await waitFor(() => expect(screen.queryByRole("switch", { name: /^Wait for them/ })).toBeNull());
+    await waitFor(() =>
+      expect((screen.getByRole("switch", { name: /^Wait for them/ }) as HTMLInputElement).checked).toBe(true),
+    );
     expect(container.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
   });
 
@@ -324,8 +319,8 @@ describe("one agent's call handling", () => {
       [ORG_PATH]: organization(),
       [AGENT_PATH]: agent({ opening_waits_for_caller: true }),
     });
-    await screen.findByText("Wait for them to say hello");
-    expect(screen.getByText(/after their hello, or after 2 s\./)).toBeTruthy();
+    await screen.findAllByText("Wait for them to say hello");
+    expect(screen.getByText(/after their hello, or after 2 seconds\./)).toBeTruthy();
     expect(screen.queryByText("How long to wait for hello")).toBeNull();
   });
 
@@ -352,13 +347,11 @@ describe("one agent's call handling", () => {
       }),
     });
     await screen.findByText("How long to wait for hello");
-    expect(screen.getByText(/after their hello, or after 1.5 s\./)).toBeTruthy();
-    expect(screen.getByText(/If nobody speaks, your agent opens after this\. WHYB Voice default\./)).toBeTruthy();
+    expect(screen.getByText(/after their hello, or after 1.5 seconds\./)).toBeTruthy();
     const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
-      fireEvent.click(changes[3]);
+      fireEvent.click(changes[2]);
     });
-    await toggle(/^Use the WHYB Voice default: 1.5 s/);
     const slider = screen.getByLabelText("Wait") as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["500", "10000", "100"]);
     await act(async () => {
@@ -393,10 +386,10 @@ describe("one agent's call handling", () => {
     });
     // Just this agent, unchanged: nothing to save yet.
     expect(screen.queryByRole("button", { name: "Save pause" })).toBeNull();
-    await pick(/^All my agents/);
+    await press("Use this for all my agents");
     expect(screen.getByText("Every agent uses this. 2 agents that have their own setting will change too.")).toBeTruthy();
     // For every agent, the default to follow is WHYB Voice's, not the shared one being set.
-    expect(screen.getByRole("checkbox", { name: "Use the WHYB Voice default: Quick (0.25 s)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Use the WHYB Voice default: Quick (0.25 seconds)" })).toBeTruthy();
     // The same value as this agent's own is still a change: the other agents move to it.
     await press("Save for all agents");
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
@@ -420,13 +413,62 @@ describe("one agent's call handling", () => {
     await act(async () => {
       fireEvent.click(changes[1]);
     });
-    await pick(/^All my agents/);
+    await press("Use this for all my agents");
     expect(screen.getByText("Every agent uses this, and so will new ones.")).toBeTruthy();
     await press("Save for all agents");
     await screen.findAllByText("Only the account owner can change every agent.");
     // The editor stays open on the choice made, so the owner can change it and try again.
     expect((screen.getByRole("radio", { name: /^All my agents/ }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByRole("button", { name: /Save for all agents|Try again/ })).toBeTruthy();
+  });
+
+  it("keeps one editor open at a time, and never puts away one with a change in it", async () => {
+    await renderClientPage(rows(), {
+      "/v1/me": OWNER,
+      [ORG_PATH]: organization(),
+      [AGENT_PATH]: agent(),
+    });
+    const [pauseChange, hangUpChange] = await screen.findAllByRole("button", { name: "Change" });
+    await act(async () => {
+      fireEvent.click(pauseChange!);
+    });
+    // Change becomes Close where it stands.
+    expect(pauseChange!.textContent).toBe("Close");
+    await act(async () => {
+      fireEvent.click(hangUpChange!);
+    });
+    expect(screen.getAllByRole("button", { name: "Close" })).toHaveLength(1);
+    expect(screen.queryByRole("radio", { name: "Quick" })).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name: /^Hang up when the agent has finished/ }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Change" })[0]!);
+    });
+    expect(screen.getByRole("switch", { name: /^Hang up when the agent has finished/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Quick" })).toBeTruthy();
+  });
+
+  it("gives every agent the shared value this one follows, not our default under it", async () => {
+    const { calls } = await renderClientPage(rows(), {
+      "/v1/me": OWNER,
+      [ORG_PATH]: organization({ turn_silence_ms: 500, turn_silence_ms_effective: 500 }),
+      [AGENT_PATH]: agent({
+        turn_silence_ms: null,
+        turn_silence_ms_effective: 500,
+        turn_silence_source: "organization",
+      }),
+      [`POST ${ALL_PATH}`]: allAgents(organization({ turn_silence_ms: 500, turn_silence_ms_effective: 500 }), 0),
+    });
+    const [pauseChange] = await screen.findAllByRole("button", { name: "Change" });
+    await act(async () => {
+      fireEvent.click(pauseChange!);
+    });
+    await press("Use this for all my agents");
+    await press("Save for all agents");
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "POST")?.body ?? "{}")).toEqual({ turn_silence_ms: 500 });
   });
 
   it("keeps waiting for hello to this agent alone", async () => {
@@ -447,8 +489,8 @@ describe("one agent's call handling", () => {
       "/v1/me": STAFF,
       [AGENT_PATH]: agent({ opening_waits_for_caller: true }),
     });
-    await screen.findByText("Wait for them to say hello");
-    expect(screen.getByText(/Your agent speaks after their hello/)).toBeTruthy();
+    await screen.findAllByText("Wait for them to say hello");
+    expect(screen.getByText(/The agent speaks after their hello/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
   });
 });
@@ -469,14 +511,13 @@ describe("the voice settings", () => {
       [AGENT_PATH]: agent(),
       [`POST ${ALL_PATH}`]: allAgents(organization({ nudge_after_seconds: 0, nudge_after_seconds_effective: 0 }), 1),
     });
-    await screen.findByText("Asks after 15 s, once · hangs up after 20 s of silence");
+    await screen.findByText("Asks after 15 seconds, once · hangs up after 20 seconds of silence");
     const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
-      fireEvent.click(changes[3]);
+      fireEvent.click(changes[2]);
     });
-    await pick(/^All my agents/);
+    await press("Use this for all my agents");
     expect(screen.getByText("Every agent uses this. 1 agent that has its own setting will change too.")).toBeTruthy();
-    await toggle("Use the WHYB Voice default: asks after 15 s");
     await pick("Never ask");
     await press("Save for all agents");
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
@@ -506,29 +547,31 @@ describe("the voice settings", () => {
         end_after_silence_seconds_effective: 180,
       }),
     });
-    await screen.findByText("Asks after 15 s, once · hangs up after 20 s of silence");
+    await screen.findByText("Asks after 15 seconds, once · hangs up after 20 seconds of silence");
     const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
-      fireEvent.click(changes[3]);
+      fireEvent.click(changes[2]);
     });
     // Nothing is offered as a bare number box; the rule for an empty box is gone with it.
     expect(screen.queryByRole("spinbutton")).toBeNull();
     expect(screen.queryByText(/empty:/)).toBeNull();
 
-    await toggle("Use the WHYB Voice default: asks after 15 s");
     const wait = screen.getByLabelText("Quiet before asking") as HTMLInputElement;
     expect([wait.min, wait.max, wait.value]).toEqual(["10", "180", "15"]);
     await act(async () => {
       fireEvent.change(wait, { target: { value: "12" } });
     });
-    expect(wait.getAttribute("aria-valuetext")).toBe("12 s");
-    const times = screen.getByRole("radiogroup", { name: "How many times" });
-    expect(within(times).getAllByRole("radio")).toHaveLength(5);
+    expect(wait.getAttribute("aria-valuetext")).toBe("12 seconds");
+    const times = screen.getByLabelText("How many times") as HTMLInputElement;
+    expect([times.min, times.max, times.value]).toEqual(["1", "5", "1"]);
     await act(async () => {
-      fireEvent.click(within(times).getByRole("radio", { name: "3" }));
+      fireEvent.change(times, { target: { value: "3" } });
     });
+    expect(times.getAttribute("aria-valuetext")).toBe("3 times");
 
-    await toggle("Use the WHYB Voice default: the standard question");
+    // The other two parts are folded, each saying what it is set to.
+    expect(screen.getByText("Hangs up after 20 seconds of silence")).toBeTruthy();
+    fireEvent.click(screen.getByText("What it asks: the standard question"));
     await pick("Our own words");
     const question = screen.getByLabelText("The question");
     await act(async () => {
@@ -539,7 +582,6 @@ describe("the voice settings", () => {
       fireEvent.change(question, { target: { value: " Hello, still with me? " } });
     });
 
-    await toggle("Use the WHYB Voice default: hangs up after 20 s");
     await act(async () => {
       fireEvent.change(screen.getByLabelText("Silence before hanging up"), { target: { value: "999" } });
     });
@@ -567,9 +609,8 @@ describe("the voice settings", () => {
     await screen.findByText("The standard lines");
     const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
-      fireEvent.click(changes[4]);
+      fireEvent.click(changes[3]);
     });
-    await toggle("Use the WHYB Voice default: the standard lines");
     await pick("Our own lines");
     const box = screen.getByLabelText(/One line per row/);
     await act(async () => {
@@ -615,12 +656,9 @@ describe("the voice settings", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Change" }));
     });
-    const followDefault = screen.getByRole("checkbox", { name: "Use the WHYB Voice default: Off" });
-    expect((followDefault as HTMLInputElement).checked).toBe(true);
-    await act(async () => {
-      fireEvent.click(followDefault);
-    });
+    expect(screen.getByText("This is the WHYB Voice default.")).toBeTruthy();
     await pick("Office");
+    expect(screen.getByRole("button", { name: "Use the WHYB Voice default: Off" })).toBeTruthy();
     await act(async () => {
       fireEvent.change(screen.getByLabelText(/^Volume/), { target: { value: "30" } });
     });
@@ -657,22 +695,20 @@ describe("a client's call handling defaults, from the operator console", () => {
         [`PUT ${ADMIN_PATH}`]: organization({ turn_silence_ms: 700, turn_silence_ms_effective: 700 }),
       },
     );
-    await screen.findByText("Relaxed (0.5 s)");
+    await screen.findByText("Relaxed (0.5 seconds)");
     expect(screen.getByText("This client's default")).toBeTruthy();
     const [pauseChange] = await screen.findAllByRole("button", { name: "Change" });
     await act(async () => {
       fireEvent.click(pauseChange!);
     });
-    expect(
-      (screen.getByRole("checkbox", { name: /^Use the WHYB Voice default/ }) as HTMLInputElement).checked,
-    ).toBe(false);
+    expect(screen.getByRole("button", { name: /^Use the WHYB Voice default/ })).toBeTruthy();
     await pick("Unhurried");
     await press("Save pause");
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.path).toBe(ADMIN_PATH);
     expect(JSON.parse(put?.body ?? "{}")).toEqual({ turn_silence_ms: 700, end_call_on_finish: null });
-    await screen.findByText("Unhurried (0.7 s)");
+    await screen.findByText("Unhurried (0.7 seconds)");
   });
 
   it("names the agent that plays its own sound while the client's default is off, linked to it", async () => {
@@ -695,7 +731,7 @@ describe("a client's call handling defaults, from the operator console", () => {
       <TenantCallHandlingPage params={routeParams({ tenantId: TENANT })} />,
       routes(["org:read"]),
     );
-    await screen.findByText("Relaxed (0.5 s)");
+    await screen.findByText("Relaxed (0.5 seconds)");
     expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
   });
 
@@ -724,12 +760,11 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
       }),
     });
     await screen.findByText("Check after an unanswered question");
-    expect(screen.getByText("After 5 s")).toBeTruthy();
+    expect(screen.getByText("After 5 seconds")).toBeTruthy();
     const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
       fireEvent.click(changes[changes.length - 1]);
     });
-    await toggle("Use the WHYB Voice default: After 5 s");
     const slider = screen.getByLabelText("Wait before checking") as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["1500", "10000", "100"]);
     await pick("Never");
@@ -757,23 +792,40 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
     const { calls, container } = await renderClientPage(rows(), {
       "/v1/me": OWNER,
       [ORG_PATH]: organization(),
-      [AGENT_PATH]: agent(),
+      [AGENT_PATH]: agent({ nudge_after_seconds: 25 }),
+      [`PATCH ${AGENT_PATH}`]: agent({ nudge_after_seconds: 25 }),
       [`POST ${PATIENT_PATH}`]: applied,
     });
-    await screen.findByText("Give callers time");
+    await screen.findAllByText("Give callers time");
     expect(screen.getByText(/Waits while callers do something on their phone/)).toBeTruthy();
     // How it works names the agent's own question and every value the preset sets.
     await press("About Give callers time");
     const tip = await screen.findByText(/^Asks "కనిపించిందా అండి\?"/);
-    expect(tip.textContent).toBe('Asks "కనిపించిందా అండి?" after 20 s of quiet, up to 3 times.');
-    expect(screen.getByText("Hangs up only after 2 min of silence.")).toBeTruthy();
-    expect(screen.getByText("Lets a call run for at least 15 min.")).toBeTruthy();
-    await press("Turn on");
+    expect(tip.textContent).toBe('Asks "కనిపించిందా అండి?" after 20 seconds of quiet, up to 3 times.');
+    expect(screen.getByText("Hangs up only after 2 minutes of silence.")).toBeTruthy();
+    expect(screen.getByText("Lets a call run for at least 15 minutes.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name: /^Give callers time/ }));
+    });
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.endsWith(PATIENT_PATH))).toBe(true));
-    await screen.findByText("In use");
-    expect(screen.queryByRole("button", { name: "Turn on" })).toBeNull();
-    expect(screen.getByText("Asks after 20 s, 3 times · hangs up after 2 min of silence")).toBeTruthy();
+    await waitFor(() =>
+      expect((screen.getByRole("switch", { name: /^Give callers time/ }) as HTMLInputElement).checked).toBe(true),
+    );
+    expect(screen.getByText("Asks after 20 seconds, 3 times · hangs up after 2 minutes of silence")).toBeTruthy();
     expect(container.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
+
+    // Switched off again, the agent's own settings from before go back.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name: /^Give callers time/ }));
+    });
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
+      nudge_after_seconds: 25,
+      nudge_count: null,
+      nudge_phrase: null,
+      end_after_silence_seconds: null,
+      reask_after_ms: null,
+    });
   });
 
   it("offers no preset to someone who cannot change the agent's settings", async () => {
@@ -781,9 +833,9 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
       "/v1/me": STAFF,
       [AGENT_PATH]: agent(),
     });
-    await screen.findByText("Give callers time");
-    expect(screen.queryByRole("button", { name: "Turn on" })).toBeNull();
-    expect(screen.getByText("Off for this agent.")).toBeTruthy();
+    const row = await screen.findByText("Give callers time");
+    expect(screen.queryByRole("switch", { name: /^Give callers time/ })).toBeNull();
+    expect(row.closest("div.space-y-2, div")?.parentElement?.parentElement?.textContent).toContain("Off");
   });
 });
 
@@ -799,14 +851,13 @@ describe("the wait before a filler line (D-1064)", () => {
         thinking_delay_ms_source: "agent",
       }),
     });
-    await screen.findByText("Wait before a filler line");
-    expect(screen.getByText("3.5 s")).toBeTruthy();
+    await screen.findByText("How long it stays quiet before a line");
+    expect(screen.getByText("3.5 seconds")).toBeTruthy();
     // The row sits just above "Check after an unanswered question", the last one.
     const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
       fireEvent.click(changes[changes.length - 2]);
     });
-    await toggle("Use the WHYB Voice default: 3.5 s");
     const slider = screen.getByLabelText("Wait") as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["200", "5000", "100"]);
     await act(async () => {
@@ -817,6 +868,6 @@ describe("the wait before a filler line (D-1064)", () => {
     expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
       thinking_delay_ms: 1500,
     });
-    await screen.findByText("1.5 s");
+    await screen.findByText("1.5 seconds");
   });
 });

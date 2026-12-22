@@ -76,9 +76,11 @@ export const PAUSE_PRESETS: readonly { ms: number; label: string; hint: string }
   { ms: 700, label: "Unhurried", hint: "Good for callers reading out numbers." },
 ];
 
-/** "0.25 s", "0.7 s", "1.2 s": a pause as people read it. */
+const seconds = (n: number) => (n === 1 ? "1 second" : `${n} seconds`);
+
+/** "0.25 seconds", "1 second": a pause as people read it. */
 export function formatPause(ms: number): string {
-  return `${Number((ms / 1000).toFixed(3))} s`;
+  return seconds(Number((ms / 1000).toFixed(3)));
 }
 
 /** The preset's name with its seconds, or the seconds alone for a custom value. */
@@ -153,7 +155,7 @@ export function platformLabels(bounds: CallHandlingBounds): {
 /** `reask_after_ms` 0: nobody is asked if they are there after an unanswered question (D-907). */
 export const REASK_NEVER = 0;
 
-/** "After 5 s", "After 2.5 s", or "Never": when the caller is asked if they are there after a question. */
+/** "After 5 seconds", "After 2.5 seconds", or "Never": when the caller is asked if they are there after a question. */
 export function reaskLabel(ms: number): string {
   return ms === REASK_NEVER ? "Never" : `After ${formatPause(ms)}`;
 }
@@ -186,12 +188,13 @@ export function callsFollow(
   return !options.not_followed.includes(setting);
 }
 
-/** "8 s", "1 min 30 s": a wait as people read it. */
-export function formatSeconds(seconds: number): string {
-  if (seconds < 60) return `${seconds} s`;
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
-  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`;
+/** "8 seconds", "1 minute 30 seconds": a wait as people read it. */
+export function formatSeconds(total: number): string {
+  if (total < 60) return seconds(total);
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  const whole = minutes === 1 ? "1 minute" : `${minutes} minutes`;
+  return rest === 0 ? whole : `${whole} ${seconds(rest)}`;
 }
 
 /** "once", "twice", "3 times". */
@@ -201,7 +204,7 @@ export function timesLabel(count: number): string {
   return `${count} times`;
 }
 
-/** "Asks after 8 s, once · hangs up after 20 s of silence", or "Never asks · …". */
+/** "Asks after 8 seconds, once · hangs up after 20 seconds of silence", or "Never asks · …". */
 export function silenceSummary(afterSeconds: number, count: number, hangUpSeconds: number): string {
   const ask = afterSeconds === 0 ? "Never asks" : `Asks after ${formatSeconds(afterSeconds)}, ${timesLabel(count)}`;
   return `${ask} · hangs up after ${formatSeconds(hangUpSeconds)} of silence`;

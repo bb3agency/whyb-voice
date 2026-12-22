@@ -4,7 +4,8 @@
  * ONE ACCOUNT'S CALL HANDLING DEFAULTS as editable rows: the pause before replying, hanging up
  * when finished, what agents do when the caller goes quiet, how soon an unanswered question
  * is asked again, the lines said while looking something up and how long a slow reply waits
- * before one, and a background sound. "WHYB Voice default" saves `null`.
+ * before one, and a background sound. "WHYB Voice default" saves `null`. A row on ours carries
+ * no note, and the page says once what that means.
  *
  * The operator's screen (`/admin/tenants/[tenantId]/call-handling`). A client sets the same
  * values from an agent's Settings ("All my agents"); there is no client page of defaults.
@@ -19,13 +20,12 @@ import { useState, type ReactNode } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import { type FeedbackStatus } from "@/components/arc/feedback";
-import { FillerDelayRow, HangUpRow, PauseRow, ReaskRow } from "@/components/callHandlingRows";
+import { CallHandlingRows, FillerDelayRow, HangUpRow, PauseRow, ReaskRow } from "@/components/callHandlingRows";
 import {
   BackgroundSoundRow,
   FillerLinesRow,
   SilenceRow,
 } from "@/components/callHandlingVoiceRows";
-import { SettingRows } from "@/components/console/settingRow";
 import {
   agentOverrides,
   callsFollow,
@@ -43,7 +43,7 @@ import {
 const NAMED_PER_ROW = 3;
 
 const AGENT_LINK =
-  "rounded-sm font-medium text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-brand-bright touch:py-3.5";
+  "rounded-sm font-emphasis text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-brand-bright touch:py-3.5";
 
 export function CallHandlingDefaultsRows({
   data,
@@ -91,17 +91,22 @@ export function CallHandlingDefaultsRows({
   const error = (which: DefaultsRow) => (row === which ? save.error : null);
   // One write serves every row; the others wait while one saves.
   const waiting = (which: DefaultsRow) =>
-    save.isPending && row !== which ? "Waiting for your other change to save." : null;
-  const hint = (which: DefaultsRow, ...values: readonly unknown[]): ReactNode => (
-    <>
-      {ownOrOurs(ownLabel, ...values)}
-      <AgentsWithOwn agents={overrides[which]} agentHref={agentHref} />
-    </>
-  );
+    save.isPending && row !== which ? "Waiting for the other change to save." : null;
+  const hint = (which: DefaultsRow, ...values: readonly unknown[]): ReactNode => {
+    const own = values.some((value) => value !== null);
+    if (!own && overrides[which].length === 0) return null;
+    return (
+      <>
+        {own && ownLabel}
+        <AgentsWithOwn agents={overrides[which]} agentHref={agentHref} />
+      </>
+    );
+  };
 
   return (
     <div className="space-y-2">
-      <SettingRows className="border-y border-line">
+      {/* The panel keeps its own space at the top and the foot. */}
+      <CallHandlingRows className="[&>:first-child>:first-child]:pt-0 [&>:last-child>:last-child]:pb-0">
         <PauseRow
           idPrefix={idPrefix}
           effective={data.turn_silence_ms_effective}
@@ -228,7 +233,7 @@ export function CallHandlingDefaultsRows({
             onSave={(next, done) => send("reask", { reask_after_ms: next }, done)}
           />
         )}
-      </SettingRows>
+      </CallHandlingRows>
       {unlisted > 0 && (
         <p className="text-meta text-ink-muted">
           {unlisted === 1 ? "1 more agent has" : `${unlisted} more agents have`} their own settings.
@@ -237,11 +242,6 @@ export function CallHandlingDefaultsRows({
       )}
     </div>
   );
-}
-
-/** The organisation level: its own choice, or WHYB Voice's. */
-function ownOrOurs(ownLabel: string, ...values: readonly unknown[]): string {
-  return values.some((value) => value !== null) ? ownLabel : "WHYB Voice default";
 }
 
 /** "Anjali uses its own: Office at 15%", one line per agent, each name a link to it. */

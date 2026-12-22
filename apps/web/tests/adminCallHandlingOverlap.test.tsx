@@ -107,14 +107,7 @@ async function savePauseThenOpenSound(writes: () => number, pauseChoice: RegExp)
   const soundChange = changeFor("Background sound");
   await act(async () => {
     fireEvent.click(pauseChange);
-    fireEvent.click(soundChange);
   });
-  const useDefault = screen.queryByRole("checkbox", { name: /^Use the .*default: Relaxed|^Use the .*default: Unhurried/ });
-  if (useDefault && (useDefault as HTMLInputElement).checked) {
-    await act(async () => {
-      fireEvent.click(useDefault);
-    });
-  }
   await act(async () => {
     fireEvent.click(await screen.findByRole("radio", { name: pauseChoice }));
   });
@@ -122,12 +115,9 @@ async function savePauseThenOpenSound(writes: () => number, pauseChoice: RegExp)
     fireEvent.click(await screen.findByRole("button", { name: /Save pause/ }));
   });
   await waitFor(() => expect(writes()).toBe(1));
-  const followDefault = screen.getByRole("checkbox", { name: "Use the WHYB Voice default: Off" });
-  if ((followDefault as HTMLInputElement).checked) {
-    await act(async () => {
-      fireEvent.click(followDefault);
-    });
-  }
+  await act(async () => {
+    fireEvent.click(soundChange);
+  });
   await act(async () => {
     fireEvent.click(await screen.findByRole("radio", { name: "Office" }));
   });

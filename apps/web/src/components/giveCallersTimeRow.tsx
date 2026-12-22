@@ -1,21 +1,21 @@
 "use client";
 
 /**
- * "GIVE CALLERS TIME" (D-907): one row on an agent's call handling that sets it up, in one tap,
+ * "GIVE CALLERS TIME" (D-907): one switch on an agent's call handling that sets it up, in one tap,
  * for a caller who follows along on their own phone and goes quiet for long stretches while
  * they do what the agent asked. The server sets the values (`POST .../call-handling/
  * give-callers-time`); this row only shows what they are and whether they are in force, so the
  * values have one spelling. Afterwards each is an ordinary setting in the rows below.
  *
- * "In use" is the server's `applied`: the silence settings match and the longest call is at
- * least the preset's. Any change made after reads as off, and the button offers the preset
- * again. When the agent's own judgement suggests it (`lib/api/callerHelp.ts`), the hint says
+ * On is the server's `applied`: the silence settings match and the longest call is at least the
+ * preset's. Any change made after reads as off, and the switch offers the preset again. Off is
+ * the caller's `onStop`, an ordinary save of the same rows (`panels/callHandling.tsx`). When the agent's own judgement suggests it (`lib/api/callerHelp.ts`), the hint says
  * so and why, in place of the general one.
  */
 
-import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
+import { type FeedbackStatus } from "@/components/arc/feedback";
 import { SettingRow } from "@/components/console/settingRow";
-import { ProblemNotice } from "@/components/ui";
+import { ProblemNotice, ToggleSwitch } from "@/components/ui";
 import { formatSeconds, type GiveCallersTime } from "@/lib/api/callHandling";
 
 /** What the preset does, in the words of the rows it changes. */
@@ -35,6 +35,7 @@ export function GiveCallersTimeRow({
   status,
   error,
   onApply,
+  onStop,
   suggested = null,
 }: {
   preset: GiveCallersTime;
@@ -43,9 +44,12 @@ export function GiveCallersTimeRow({
   status: FeedbackStatus;
   error: Error | null;
   onApply: () => void;
+  /** Puts the quiet-caller settings back. Left out, the row can only be switched on. */
+  onStop?: () => void;
   /** "Suggested for <agent>: <why>", from the agent's own judgement; null when it is not. */
   suggested?: string | null;
 }) {
+  const switchable = canChange && (!preset.applied || onStop !== undefined);
   return (
     <div>
       <SettingRow
@@ -63,28 +67,29 @@ export function GiveCallersTimeRow({
               ))}
             </ul>
             <p className="mt-2">
-              Change any of these in the rows below. Callers following on a screen? Turn that
-              setting on too.
+              Change any of these in the rows below. Switched off, the quiet-caller settings go
+              back; the longest call stays. Callers following on a screen? Turn that setting on
+              too.
             </p>
           </>
         }
-        value={preset.applied ? "In use" : undefined}
+        value={switchable ? undefined : preset.applied ? "On" : "Off"}
         control={
-          preset.applied || !canChange ? undefined : (
-            <ActionButton
-              variant="secondary-sm"
+          switchable ? (
+            <ToggleSwitch
+              label={
+                <>
+                  <span className="sr-only">Give callers time</span>
+                  <span aria-hidden>{preset.applied ? "On" : "Off"}</span>
+                </>
+              }
+              checked={preset.applied}
               status={status}
-              pendingLabel="Turning on"
-              onClick={onApply}
-            >
-              Turn on
-            </ActionButton>
-          )
+              onChange={(on) => (on ? onApply() : onStop?.())}
+            />
+          ) : undefined
         }
       />
-      {!preset.applied && !canChange && (
-        <p className="pb-3 text-meta text-ink-muted">Off for this agent.</p>
-      )}
       {error && <ProblemNotice error={error} />}
     </div>
   );

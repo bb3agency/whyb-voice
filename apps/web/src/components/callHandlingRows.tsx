@@ -9,25 +9,29 @@
  * asks whether the change is for "Just this agent" or "All my agents" (founder, 27 Oct 2026:
  * one place for these settings, on the agent, rather than an account page beside it).
  *
- * Each row is a `SettingRow` summary (the value in force and where it comes from) with
- * "Change", which opens a compact editor and the shared save bar. "Use the default" is a
- * checkbox above the choice rather than one more option beside it: following the level above
- * is a different decision from picking a value, and as an option it sat next to the very
- * value it resolves to. Ticked, it saves `null`, so the value follows the level above rather
- * than freezing a copy of it. The server resolves every value; nothing here works out what
- * is in force.
+ * Each row is a `SettingRow` summary (the value in force, and who chose it when it is not our
+ * default) with "Change", which opens its choices below and turns into "Close" in the same
+ * place. The editor opens on the control itself, holding the value in force; whom the change is
+ * for is asked once there is a change (`ScopeField`). Following the level above is a line under
+ * the control (`DefaultLine`) rather than a tick over it or one more option beside it: it is a
+ * different decision from picking a value, and as an option it sat next to the very value it
+ * resolves to. Following saves `null`, so the value moves with the level above rather than
+ * freezing a copy of it. The server resolves every value; nothing here works out what is in force.
  *
- * `OpeningWaitsRow` (D-871) is an agent's own switch with no default to follow, shown only
- * on an agent's Call handling.
+ * Inside `CallHandlingRows` one editor stands open at a time: opening the next puts away one
+ * nothing was changed in, and never one with a change in it.
+ *
+ * `OpeningWaitsRow` (D-871) is an agent's own switch with no default to follow, so it is a
+ * switch on its row with nothing to open.
  */
 
-import { useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
-import { type FeedbackStatus } from "@/components/arc/feedback";
+import { ActionButton, retryCanCure, type FeedbackStatus } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
-import { SaveBar } from "@/components/console/saveBar";
-import { TEXT_ACTION } from "@/components/console/section";
-import { SettingRow } from "@/components/console/settingRow";
+import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
+import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { Slider } from "@/components/arc/slider";
 import { FIELD_HINT, ProblemNotice, ToggleSwitch } from "@/components/ui";
@@ -123,10 +127,10 @@ export function ScopeChoice({
   ];
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-semibold text-ink">Use this for</legend>
+      <legend className="mb-2 text-body font-semibold text-ink">Use this for</legend>
       <div className="space-y-2">
         {choices.map((choice) => (
-          <label key={choice.value} className="flex items-start gap-2 text-sm text-ink touch:min-h-11 touch:py-2.5">
+          <label key={choice.value} className="flex items-start gap-2 text-body text-ink touch:min-h-11 touch:py-2.5">
             <input
               type="radio"
               name={`${id}-scope`}
@@ -149,26 +153,227 @@ export function ScopeChoice({
   );
 }
 
-/** "Use the WHYB Voice default: Off". Ticked, the row saves `null`. */
-export function DefaultCheckbox({
-  label,
-  checked,
+/**
+ * Whom a change is for, asked once there is one. Before that, a quiet way to give every agent
+ * the value this one already has. Nothing where "All my agents" is not on offer.
+ */
+export function ScopeField({
+  id,
+  offer,
+  scope,
+  changed,
   onChange,
 }: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
+  id: string;
+  offer: ScopeOffer<unknown> | undefined;
+  scope: CallHandlingScope;
+  /** This agent's own value would change. */
+  changed: boolean;
+  onChange: (scope: CallHandlingScope) => void;
 }) {
+  if (!offer) return null;
+  if (!changed && scope !== "all") {
+    return (
+      <button type="button" className={`${TEXT_ACTION_SM} -mx-2`} onClick={() => onChange("all")}>
+        Use this for all my agents
+      </button>
+    );
+  }
+  return <ScopeChoice id={id} scope={scope} others={offer.others} onChange={onChange} />;
+}
+
+/** Where a value comes from, said only when somebody chose it: our own default under every row
+ *  told a reader nothing. */
+export function chosenBy(hint: ReactNode): ReactNode {
+  return hint === sourceLabel("platform") ? undefined : hint;
+}
+
+/**
+ * The way back to the level above, under a control: a quiet statement while the row follows it,
+ * else a button that says what it would become. `label` is "WHYB Voice default: Off".
+ */
+export function DefaultLine({
+  label,
+  following,
+  onFollow,
+}: {
+  label: string;
+  following: boolean;
+  onFollow: () => void;
+}) {
+  if (following) {
+    const [from] = label.split(": ");
+    return <p className="text-meta text-ink-muted">This is the {from}.</p>;
+  }
   return (
-    <label className="flex items-start gap-2 text-sm text-ink touch:min-h-11 touch:py-2.5">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 rounded border-line accent-brand-strong touch:h-5 touch:w-5"
-      />
-      {label}
-    </label>
+    <button type="button" onClick={onFollow} className={`${TEXT_ACTION_SM} -mx-2`}>
+      Use the {label}
+    </button>
+  );
+}
+
+type OpenRow = { editing: boolean; changed: boolean; close: () => void };
+const OpenRows = createContext<Set<RefObject<OpenRow>> | null>(null);
+
+/** The rows of one list, which keep one editor open at a time. */
+export function CallHandlingRows({ children, className }: { children: ReactNode; className?: string }) {
+  const [rows] = useState(() => new Set<RefObject<OpenRow>>());
+  return (
+    <OpenRows.Provider value={rows}>
+      <SettingRows className={className}>{children}</SettingRows>
+    </OpenRows.Provider>
+  );
+}
+
+/**
+ * One row's editor: open or not, and the draft in it, taken from the saved value each time it
+ * opens. `error` is the row's last refusal; one from before this opening is not said again.
+ */
+export function useRowEditor<F>(initial: () => F, error: Error | null) {
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState(initial);
+  const [old, setOld] = useState<Error | null>(null);
+  const rows = useContext(OpenRows);
+  const self = useRef<OpenRow>({ editing: false, changed: false, close: () => undefined });
+  useEffect(() => {
+    if (!rows) return;
+    rows.add(self);
+    return () => void rows.delete(self);
+  }, [rows]);
+  const close = () => {
+    setEditing(false);
+    setForm(initial());
+  };
+  const open = () => {
+    rows?.forEach((row) => {
+      if (row !== self && row.current.editing && !row.current.changed) row.current.close();
+    });
+    setForm(initial());
+    setOld(error);
+    setEditing(true);
+  };
+  return { editing, form, setForm, open, close, self, refusal: error === old ? null : error };
+}
+
+/** Tells the list whether this row holds a change, and guards one from being left. */
+export function useRowChange(editor: { editing: boolean; close: () => void; self: RefObject<OpenRow> }, changed: boolean) {
+  const { self, editing, close } = editor;
+  useEffect(() => {
+    self.current = { editing, changed, close };
+  });
+  useUnsavedGuard(changed);
+}
+
+/**
+ * "Change", and "Close" in the same place while the open editor holds nothing to save. A save
+ * closes the editor, so the row says "Saved" here and takes back the keyboard's place.
+ */
+export function RowAction({
+  canChange,
+  editing,
+  changed,
+  status,
+  onOpen,
+  onClose,
+}: {
+  canChange: boolean;
+  editing: boolean;
+  changed: boolean;
+  /** The row's save (`useActionFeedback(...).status`). */
+  status: FeedbackStatus;
+  onOpen: () => void;
+  onClose: () => void;
+}): ReactNode {
+  const button = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(editing);
+  useEffect(() => {
+    // Only the focus the closed editor took with it: a person who has moved on is left alone.
+    if (wasOpen.current && !editing && document.activeElement === document.body) {
+      button.current?.focus({ preventScroll: true });
+    }
+    wasOpen.current = editing;
+  }, [editing]);
+  if (!canChange || (changed && editing)) return null;
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span role="status" className="inline-flex items-center gap-1 text-meta text-ink-muted empty:hidden">
+        {!editing && status === "success" && (
+          <>
+            <Check aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
+            Saved
+          </>
+        )}
+      </span>
+      <button
+        ref={button}
+        type="button"
+        onClick={editing ? onClose : onOpen}
+        aria-expanded={editing}
+        className={TEXT_ACTION}
+      >
+        {editing ? "Close" : "Change"}
+      </button>
+    </span>
+  );
+}
+
+/** The open editor under a row: its choices, then Save and Cancel with a refusal beside them. */
+export function RowEditor({
+  children,
+  label,
+  changed,
+  disabled = false,
+  status,
+  waitingFor,
+  refusal,
+  onCancel,
+  onSave,
+}: {
+  children: ReactNode;
+  label: string;
+  changed: boolean;
+  disabled?: boolean;
+  status: FeedbackStatus;
+  waitingFor?: ReactNode;
+  refusal: Error | null;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const saving = status === "pending";
+  return (
+    <form
+      className="settings-enter space-y-4 pb-4"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!disabled) onSave();
+      }}
+    >
+      {children}
+      {(changed || saving) && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <ActionButton
+              type="submit"
+              variant="primary-sm"
+              status={status}
+              retryable={retryCanCure(refusal)}
+              pendingLabel="Saving…"
+              successLabel="Saved"
+              disabled={disabled}
+              waitingFor={waitingFor}
+              className="max-sm:flex-1"
+            >
+              {label}
+            </ActionButton>
+            <ActionButton variant="secondary-sm" disabled={saving} onClick={onCancel} className="max-sm:flex-1">
+              Cancel
+            </ActionButton>
+          </div>
+          {refusal && <ProblemNotice error={refusal} />}
+        </div>
+      )}
+    </form>
   );
 }
 
@@ -226,145 +431,208 @@ function clamp(value: number, min: number, max: number): number {
  */
 const PAUSE_STEP_MS = 50;
 
-export function PauseRow({
-  idPrefix,
-  effective,
-  source,
-  sourceHint,
-  own,
-  inheritLabel,
-  canChange,
-  status,
-  waitingFor,
-  error,
-  scope,
-  onSave,
-  minMs,
-  maxMs,
-}: RowProps<number> & {
-  minMs: number;
-  maxMs: number;
-}) {
-  const saving = status === "pending";
-  // Unticking the default starts from this level's own value, else from the one in force,
-  // which is the default's when this level has none.
-  const initial = () => ({
-    useDefault: own === null,
-    ms: clamp(own ?? effective, minMs, maxMs),
-    scope: "agent" as CallHandlingScope,
-  });
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState(initial);
-  const next: number | null = form.useDefault ? null : form.ms;
-  const save = scopeSave(form.scope, next === own, "Save pause");
-  const changed = editing && save.changed;
-  useUnsavedGuard(changed);
-  const defaultLabel = form.scope === "all" && scope ? scope.inherit : inheritLabel;
-  const id = `${idPrefix}-pause`;
-  const preset = PAUSE_PRESETS.find((p) => p.ms === form.ms);
+type Draft<T> = {
+  /**
+   * `held`: untouched, so the row keeps following when it follows. `own`: a value picked here.
+   * `default`: the level above, asked for while this level has a value of its own or while the
+   * change is for every agent; its value is not the control's, so it is named instead.
+   */
+  pick: "held" | "own" | "default";
+  value: T;
+  scope: CallHandlingScope;
+};
 
-  // From the saved value each time it opens, so a save made since is what it starts on.
-  const close = () => {
-    setEditing(false);
-    setForm(initial());
-  };
+/**
+ * One value that inherits: its summary row, and an editor whose control (`children`) is on
+ * screen from the start.
+ */
+function InheritedRow<T>({
+  row,
+  id,
+  label,
+  hint,
+  info,
+  summary,
+  saveLabel = "Save",
+  held,
+  below,
+  children,
+}: {
+  row: RowProps<T>;
+  id: string;
+  label: string;
+  hint?: ReactNode;
+  info: ReactNode;
+  /** The value in force, in words. */
+  summary: ReactNode;
+  saveLabel?: string;
+  /** What the control starts on: the value in force, inside the control's range. */
+  held: T;
+  /** Stands under the row, open or closed. */
+  below?: ReactNode;
+  children: (value: T, set: (value: T) => void) => ReactNode;
+}) {
+  const { own, source, scope, canChange, status, waitingFor, onSave } = row;
+  const editor = useRowEditor<Draft<T>>(() => ({ pick: "held", value: held, scope: "agent" }), row.error);
+  const { editing, form, setForm, close } = editor;
+  const forAll = form.scope === "all";
+  // Held at the value the agents share, "all" means that value, not our default under it.
+  const next: T | null =
+    form.pick === "default"
+      ? null
+      : form.pick === "own"
+        ? form.value
+        : (own ?? (forAll && source === "organization" ? form.value : null));
+  const differs = next !== own;
+  const save = scopeSave(form.scope, !differs, saveLabel);
+  const changed = editing && save.changed;
+  useRowChange(editor, changed);
+  const defaultLabel = forAll && scope ? scope.inherit : row.inheritLabel;
+  const following = form.pick === "held" && own === null && !(forAll && source === "organization");
 
   return (
     <div>
       <SettingRow
-        label="Pause before the agent replies"
-        hint={sourceHint ?? sourceLabel(source)}
-        info={
-          <p>
-            Short: replies fast, but may cut in while someone reads out a number. Long: waits
-            for them, but every reply comes later.
-          </p>
-        }
-        value={pauseLabel(effective)}
+        label={label}
+        hint={hint}
+        info={info}
+        value={summary}
         action={
-          editing || !canChange ? undefined : (
-            <button
-              type="button"
-              onClick={() => {
-                setForm(initial());
-                setEditing(true);
-              }}
-              className={TEXT_ACTION}
-            >
-              Change
-            </button>
-          )
+          <RowAction canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
         }
       />
-      {error && <ProblemNotice error={error} />}
+      {below}
       {editing && (
-        <form
-          className="settings-enter space-y-3 pb-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSave(next, () => setEditing(false), form.scope);
-          }}
+        <RowEditor
+          label={save.label}
+          changed={changed}
+          status={status}
+          waitingFor={waitingFor}
+          refusal={editor.refusal}
+          onCancel={close}
+          onSave={() => onSave(next, close, form.scope)}
         >
           <div className={CALL_HANDLING_EDITOR}>
-            <DefaultCheckbox
-              label={`Use the ${defaultLabel}`}
-              checked={form.useDefault}
-              onChange={(checked) => setForm((f) => ({ ...f, useDefault: checked }))}
-            />
-            {/* The presets are shortcuts onto the slider, not four segments with a "Custom" one
-                that opens it: segments are equal width, so four sized to "Unhurried" overflow a
-                375 px phone's column. A value off the presets leaves no segment selected. */}
-            {!form.useDefault && (
+            {form.pick === "default" ? (
+              <div className="flex flex-wrap items-center gap-x-2">
+                <p className="text-body text-ink">{defaultLabel}</p>
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, pick: "held", value: held }))}
+                  className={TEXT_ACTION_SM}
+                >
+                  Choose it yourself
+                </button>
+              </div>
+            ) : (
               <>
-                <div>
-                  <SegmentedControl
-                    label="Pause before the agent replies"
-                    options={PAUSE_PRESETS.map((p) => ({ value: String(p.ms), label: p.label }))}
-                    value={String(form.ms)}
-                    onValueChange={(value) => setForm((f) => ({ ...f, ms: Number(value) }))}
-                  />
-                  <p className={FIELD_HINT}>
-                    {preset ? preset.hint : "A pause of your own."}
-                  </p>
-                </div>
-                <SliderField
-                  id={`${id}-ms`}
-                  label="Pause"
-                  value={form.ms}
-                  valueText={formatPause(form.ms)}
-                  min={minMs}
-                  max={maxMs}
-                  step={PAUSE_STEP_MS}
-                  scale={[formatPause(minMs), formatPause(maxMs)]}
-                  onChange={(ms) => setForm((f) => ({ ...f, ms }))}
+                {children(form.value, (value) => setForm((f) => ({ ...f, pick: "own", value })))}
+                <DefaultLine
+                  label={defaultLabel}
+                  following={following}
+                  onFollow={() =>
+                    setForm((f) =>
+                      own === null && (f.scope === "agent" || source === "platform")
+                        ? { ...f, pick: "held", value: held }
+                        : { ...f, pick: "default" },
+                    )
+                  }
                 />
               </>
             )}
-            {scope && (
-              <ScopeChoice
-                id={id}
-                scope={form.scope}
-                others={scope.others}
-                onChange={(picked) => setForm((f) => ({ ...f, scope: picked }))}
-              />
-            )}
-          </div>
-          {(changed || saving) && (
-            <SaveBar
-              label={save.label}
-              status={status}
-              waitingFor={waitingFor}
-              onCancel={close}
-              note={CALL_HANDLING_NEXT_CALL}
+            <ScopeField
+              id={id}
+              offer={scope}
+              scope={form.scope}
+              changed={differs}
+              onChange={(picked) => setForm((f) => ({ ...f, scope: picked }))}
             />
-          )}
-          {!changed && !saving && (
-            <button type="button" onClick={close} className={TEXT_ACTION}>
-              Close
-            </button>
-          )}
-        </form>
+          </div>
+        </RowEditor>
+      )}
+    </div>
+  );
+}
+
+export function PauseRow({
+  minMs,
+  maxMs,
+  ...row
+}: RowProps<number> & {
+  minMs: number;
+  maxMs: number;
+}) {
+  const id = `${row.idPrefix}-pause`;
+  return (
+    <InheritedRow
+      row={row}
+      id={id}
+      label="Pause before the agent replies"
+      hint={row.sourceHint ?? chosenBy(sourceLabel(row.source))}
+      info={
+        <p>
+          Short: replies fast, but may cut in while someone reads out a number. Long: waits for
+          them, but every reply comes later.
+        </p>
+      }
+      summary={pauseLabel(row.effective)}
+      saveLabel="Save pause"
+      held={clamp(row.own ?? row.effective, minMs, maxMs)}
+    >
+      {(ms, set) => <PauseChoice id={id} ms={ms} minMs={minMs} maxMs={maxMs} onChange={set} />}
+    </InheritedRow>
+  );
+}
+
+/**
+ * Three named pauses, and the slider only for a pause of one's own: both at once set one number
+ * twice. A saved pause off the names opens on the slider.
+ */
+function PauseChoice({
+  id,
+  ms,
+  minMs,
+  maxMs,
+  onChange,
+}: {
+  id: string;
+  ms: number;
+  minMs: number;
+  maxMs: number;
+  onChange: (ms: number) => void;
+}) {
+  const preset = PAUSE_PRESETS.find((p) => p.ms === ms);
+  const [exact, setExact] = useState(preset === undefined);
+  return (
+    <div className="space-y-4">
+      <div>
+        <SegmentedControl
+          label="Pause before the agent replies"
+          options={PAUSE_PRESETS.map((p) => ({ value: String(p.ms), label: p.label }))}
+          value={String(ms)}
+          onValueChange={(value) => {
+            setExact(false);
+            onChange(Number(value));
+          }}
+        />
+        <p className={FIELD_HINT}>{preset ? preset.hint : "A pause of your own."}</p>
+      </div>
+      {exact ? (
+        <SliderField
+          id={`${id}-ms`}
+          label="Pause"
+          value={ms}
+          valueText={formatPause(ms)}
+          min={minMs}
+          max={maxMs}
+          step={PAUSE_STEP_MS}
+          scale={[formatPause(minMs), formatPause(maxMs)]}
+          onChange={onChange}
+        />
+      ) : (
+        <button type="button" onClick={() => setExact(true)} className={`${TEXT_ACTION_SM} -mx-2`}>
+          Set it exactly
+        </button>
       )}
     </div>
   );
@@ -375,133 +643,50 @@ const HANG_UP_INFO =
   "On: it hangs up when it has finished. Off: the call stays connected, and charged by the " +
   "minute, until the caller hangs up.";
 
-export function HangUpRow({
-  idPrefix,
-  effective,
-  source,
-  sourceHint,
-  own,
-  inheritLabel,
-  canChange,
-  status,
-  waitingFor,
-  error,
-  scope,
-  onSave,
-}: RowProps<boolean>) {
-  const saving = status === "pending";
-  const initial = () => ({
-    useDefault: own === null,
-    on: own ?? effective,
-    scope: "agent" as CallHandlingScope,
-  });
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState(initial);
-  const next: boolean | null = form.useDefault ? null : form.on;
-  const save = scopeSave(form.scope, next === own, "Save");
-  const changed = editing && save.changed;
-  useUnsavedGuard(changed);
-  const defaultLabel = form.scope === "all" && scope ? scope.inherit : inheritLabel;
-
-  const close = () => {
-    setEditing(false);
-    setForm(initial());
-  };
-
+export function HangUpRow(row: RowProps<boolean>) {
   return (
-    <div>
-      <SettingRow
-        label="Hang up when the conversation ends"
-        hint={sourceHint ?? sourceLabel(source)}
-        info={<p>{HANG_UP_INFO}</p>}
-        value={effective ? "On" : "Off"}
-        action={
-          editing || !canChange ? undefined : (
-            <button
-              type="button"
-              onClick={() => {
-                setForm(initial());
-                setEditing(true);
-              }}
-              className={TEXT_ACTION}
-            >
-              Change
-            </button>
-          )
-        }
-      />
-      {!effective && (
-        <p data-notice="neutral" className="flex items-center gap-1 pb-3 text-meta text-ink-muted">
-          Calls stay on, and charged, until the caller hangs up.
-          <InfoTip label="Calls left connected">
-            <p>{HANG_UP_INFO}</p>
-          </InfoTip>
-        </p>
+    <InheritedRow
+      row={row}
+      id={`${row.idPrefix}-hang-up`}
+      label="Hang up when the conversation ends"
+      hint={row.sourceHint ?? chosenBy(sourceLabel(row.source))}
+      info={<p>{HANG_UP_INFO}</p>}
+      summary={row.effective ? "On" : "Off"}
+      held={row.own ?? row.effective}
+      below={
+        row.effective ? undefined : (
+          <p data-notice="neutral" className="flex items-center gap-1 pb-3 text-meta text-ink-muted">
+            Calls stay on, and charged, until the caller hangs up.
+            <InfoTip label="Calls left connected">
+              <p>{HANG_UP_INFO}</p>
+            </InfoTip>
+          </p>
+        )
+      }
+    >
+      {(on, set) => (
+        <ToggleSwitch
+          label="Hang up when the agent has finished"
+          hint={
+            on
+              ? "The agent puts the phone down when it has finished."
+              : "The call stays on, and charged, until the caller hangs up."
+          }
+          checked={on}
+          onChange={set}
+        />
       )}
-      {error && <ProblemNotice error={error} />}
-      {editing && (
-        <form
-          className="settings-enter space-y-3 pb-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSave(next, () => setEditing(false), form.scope);
-          }}
-        >
-          <div className={CALL_HANDLING_EDITOR}>
-            <DefaultCheckbox
-              label={`Use the ${defaultLabel}`}
-              checked={form.useDefault}
-              onChange={(checked) => setForm((f) => ({ ...f, useDefault: checked }))}
-            />
-            {!form.useDefault && (
-              <ToggleSwitch
-                label="Hang up when the agent has finished"
-                hint={
-                  form.on
-                    ? "The agent puts the phone down when it has finished."
-                    : "The call stays on, and charged, until the caller hangs up."
-                }
-                checked={form.on}
-                onChange={(on) => setForm((f) => ({ ...f, on }))}
-              />
-            )}
-            {scope && (
-              <ScopeChoice
-                id={`${idPrefix}-hang-up`}
-                scope={form.scope}
-                others={scope.others}
-                onChange={(picked) => setForm((f) => ({ ...f, scope: picked }))}
-              />
-            )}
-          </div>
-          {(changed || saving) && (
-            <SaveBar
-              label={save.label}
-              status={status}
-              waitingFor={waitingFor}
-              onCancel={close}
-              note={CALL_HANDLING_NEXT_CALL}
-            />
-          )}
-          {!changed && !saving && (
-            <button type="button" onClick={close} className={TEXT_ACTION}>
-              Close
-            </button>
-          )}
-        </form>
-      )}
-    </div>
+    </InheritedRow>
   );
 }
 
 /** The row's one plain line (D-871), with the silence it waits through (D-901). */
 export function openingWaitsLine(waitMs: number = STANDARD_OPENING_WAIT_MS): string {
   return (
-    `Your agent speaks after their hello, or after ${formatPause(waitMs)}.`
+    `The agent speaks after their hello, or after ${formatPause(waitMs)}.`
   );
 }
-const OPENING_SPEAKS_LINE = "Your agent speaks as soon as the call connects.";
+const OPENING_SPEAKS_LINE = "The agent speaks as soon as the call connects.";
 
 const OPENING_WAITS_INFO =
   "On: it lets them say hello first, then speaks, or after the wait below if they stay " +
@@ -533,18 +718,6 @@ export function OpeningWaitsRow({
   error: Error | null;
   onSave: (next: boolean, done: () => void) => void;
 }) {
-  const saving = status === "pending";
-  const [editing, setEditing] = useState(false);
-  const [next, setNext] = useState(on);
-  const changed = editing && next !== on;
-  useUnsavedGuard(changed);
-
-  // From the saved value each time it opens, so a save made since is what it starts on.
-  const close = () => {
-    setEditing(false);
-    setNext(on);
-  };
-
   return (
     <div>
       <SettingRow
@@ -552,51 +725,33 @@ export function OpeningWaitsRow({
         // The line describes the value in force, so an agent switched off never reads as
         // one that waits.
         hint={on ? openingWaitsLine(waitMs) : OPENING_SPEAKS_LINE}
-        info={<p>{OPENING_WAITS_INFO}</p>}
-        value={on ? "On" : "Off"}
-        action={
-          editing || !canChange ? undefined : (
-            <button
-              type="button"
-              onClick={() => {
-                setNext(on);
-                setEditing(true);
-              }}
-              className={TEXT_ACTION}
-            >
-              Change
-            </button>
-          )
+        info={
+          <>
+            <p>{OPENING_WAITS_INFO}</p>
+            <p className="mt-2">{CALL_HANDLING_NEXT_CALL}</p>
+          </>
+        }
+        value={canChange ? undefined : on ? "On" : "Off"}
+        control={
+          canChange ? (
+            <span title={typeof waitingFor === "string" ? waitingFor : undefined}>
+              <ToggleSwitch
+                label={
+                  <>
+                    <span className="sr-only">Wait for them to say hello</span>
+                    <span aria-hidden>{on ? "On" : "Off"}</span>
+                  </>
+                }
+                checked={on}
+                status={status}
+                disabled={waitingFor != null}
+                onChange={(next) => onSave(next, () => undefined)}
+              />
+            </span>
+          ) : undefined
         }
       />
       {error && <ProblemNotice error={error} />}
-      {editing && (
-        <form
-          className="settings-enter space-y-3 pb-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSave(next, () => setEditing(false));
-          }}
-        >
-          <div className={CALL_HANDLING_EDITOR}>
-            <ToggleSwitch
-              label="Wait for them to say hello"
-              hint={next ? openingWaitsLine(waitMs) : OPENING_SPEAKS_LINE}
-              checked={next}
-              onChange={setNext}
-            />
-          </div>
-          {(changed || saving) && (
-            <SaveBar label="Save" status={status} waitingFor={waitingFor} onCancel={close} note={CALL_HANDLING_NEXT_CALL} />
-          )}
-          {!changed && !saving && (
-            <button type="button" onClick={close} className={TEXT_ACTION}>
-              Close
-            </button>
-          )}
-        </form>
-      )}
     </div>
   );
 }
@@ -612,22 +767,11 @@ const REASK_INFO =
  * tenths of a second between the server's bounds. Inherits like the pause.
  */
 export function ReaskRow({
-  idPrefix,
-  effective,
-  source,
-  sourceHint,
-  own,
-  inheritLabel,
-  canChange,
-  status,
-  waitingFor,
-  error,
-  scope,
-  onSave,
   minMs,
   maxMs,
   stepMs,
   seedMs,
+  ...row
 }: RowProps<number> & {
   minMs: number;
   maxMs: number;
@@ -635,131 +779,64 @@ export function ReaskRow({
   /** Where the slider starts when "never" is switched to a wait: WHYB Voice's default. */
   seedMs: number;
 }) {
-  const saving = status === "pending";
-  const initial = () => {
-    const ms = own ?? effective;
-    return {
-      useDefault: own === null,
-      pick: (ms === REASK_NEVER ? "never" : "after") as ReaskPick,
-      ms: clamp(ms === REASK_NEVER ? seedMs : ms, minMs, maxMs),
-      scope: "agent" as CallHandlingScope,
-    };
-  };
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState(initial);
-  const next: number | null = form.useDefault ? null : form.pick === "never" ? REASK_NEVER : form.ms;
-  const save = scopeSave(form.scope, next === own, "Save");
-  const changed = editing && save.changed;
-  useUnsavedGuard(changed);
-  const defaultLabel = form.scope === "all" && scope ? scope.inherit : inheritLabel;
-  const id = `${idPrefix}-reask`;
-
-  const close = () => {
-    setEditing(false);
-    setForm(initial());
-  };
-
+  const id = `${row.idPrefix}-reask`;
+  const inForce = row.own ?? row.effective;
+  // The wait a move from "Never" goes back to: the last one this row showed.
+  const [wait, setWait] = useState(() => clamp(inForce === REASK_NEVER ? seedMs : inForce, minMs, maxMs));
   return (
-    <div>
-      <SettingRow
-        label="Check after an unanswered question"
-        hint={sourceHint ?? sourceLabel(source)}
-        info={<p>{REASK_INFO}</p>}
-        value={reaskLabel(effective)}
-        action={
-          editing || !canChange ? undefined : (
-            <button
-              type="button"
-              onClick={() => {
-                setForm(initial());
-                setEditing(true);
-              }}
-              className={TEXT_ACTION}
-            >
-              Change
-            </button>
-          )
-        }
-      />
-      {error && <ProblemNotice error={error} />}
-      {editing && (
-        <form
-          className="settings-enter space-y-3 pb-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSave(next, () => setEditing(false), form.scope);
-          }}
-        >
-          <div className={CALL_HANDLING_EDITOR}>
-            <DefaultCheckbox
-              label={`Use the ${defaultLabel}`}
-              checked={form.useDefault}
-              onChange={(checked) => setForm((f) => ({ ...f, useDefault: checked }))}
-            />
-            {!form.useDefault && (
-              <div>
-                <SegmentedControl
-                  label="Check"
-                  options={[
-                    { value: "after", label: "After a wait" },
-                    { value: "never", label: "Never" },
-                  ]}
-                  value={form.pick}
-                  onValueChange={(value) => setForm((f) => ({ ...f, pick: value as ReaskPick }))}
-                />
-                {form.pick === "never" && (
-                  <p className={FIELD_HINT}>The agent waits for the answer without checking.</p>
-                )}
-              </div>
-            )}
-            {!form.useDefault && form.pick === "after" && (
+    <InheritedRow
+      row={row}
+      id={id}
+      label="Check after an unanswered question"
+      hint={row.sourceHint ?? chosenBy(sourceLabel(row.source))}
+      info={<p>{REASK_INFO}</p>}
+      summary={reaskLabel(row.effective)}
+      held={inForce === REASK_NEVER ? REASK_NEVER : clamp(inForce, minMs, maxMs)}
+    >
+      {(ms, set) => {
+        const pick: ReaskPick = ms === REASK_NEVER ? "never" : "after";
+        return (
+          <div className="space-y-4">
+            <div>
+              <SegmentedControl
+                label="Check"
+                options={[
+                  { value: "after", label: "After a wait" },
+                  { value: "never", label: "Never" },
+                ]}
+                value={pick}
+                onValueChange={(value) => set(value === "never" ? REASK_NEVER : wait)}
+              />
+              {pick === "never" && (
+                <p className={FIELD_HINT}>The agent waits for the answer without checking.</p>
+              )}
+            </div>
+            {pick === "after" && (
               <SliderField
                 id={`${id}-ms`}
                 label="Wait before checking"
-                value={form.ms}
-                valueText={formatPause(form.ms)}
+                value={ms}
+                valueText={formatPause(ms)}
                 min={minMs}
                 max={maxMs}
                 step={stepMs}
                 scale={[formatPause(minMs), formatPause(maxMs)]}
-                onChange={(ms) => setForm((f) => ({ ...f, ms }))}
-              />
-            )}
-            {scope && (
-              <ScopeChoice
-                id={id}
-                scope={form.scope}
-                others={scope.others}
-                onChange={(picked) => setForm((f) => ({ ...f, scope: picked }))}
+                onChange={(next) => {
+                  setWait(next);
+                  set(next);
+                }}
               />
             )}
           </div>
-          {(changed || saving) && (
-            <SaveBar
-              label={save.label}
-              status={status}
-              waitingFor={waitingFor}
-              onCancel={close}
-              note={CALL_HANDLING_NEXT_CALL}
-            />
-          )}
-          {!changed && !saving && (
-            <button type="button" onClick={close} className={TEXT_ACTION}>
-              Close
-            </button>
-          )}
-        </form>
-      )}
-    </div>
+        );
+      }}
+    </InheritedRow>
   );
 }
 
-const OPENING_WAIT_LINE = "If nobody speaks, your agent opens after this.";
-
 const OPENING_WAIT_INFO =
-  "Short: opens sooner, but may talk over a slow hello. Long: gives them time, but leaves " +
-  "a silence first.";
+  "If nobody speaks, the agent opens after this. Short: opens sooner, but may talk over a slow " +
+  "hello. Long: gives them time, but leaves a silence first.";
 
 /**
  * How long a waiting opening waits through silence (D-901), shown under "Wait for them to say
@@ -768,23 +845,13 @@ const OPENING_WAIT_INFO =
  */
 export function OpeningWaitRow(props: RowProps<number> & { minMs: number; maxMs: number; stepMs: number }) {
   return (
-    <DurationRow
-      {...props}
-      idSuffix="opening-wait"
-      label="How long to wait for hello"
-      line={OPENING_WAIT_LINE}
-      info={OPENING_WAIT_INFO}
-      sliderLabel="Wait"
-      saveLabel="Save wait"
-    />
+    <DurationRow {...props} idSuffix="opening-wait" label="How long to wait for hello" info={OPENING_WAIT_INFO} />
   );
 }
 
-const FILLER_DELAY_LINE = "How long before your agent fills a slow answer.";
-
 const FILLER_DELAY_INFO =
-  "Short: the caller hears a line sooner while the agent looks something up. Long: fewer " +
-  "lines before ordinary answers.";
+  "How long an answer may take before the agent says one of its lines. Short: the caller hears a " +
+  "line sooner while the agent looks something up. Long: fewer lines before ordinary answers.";
 
 /**
  * How long a slow reply waits before the agent says a filler line (D-1064). Inherits like the
@@ -796,11 +863,8 @@ export function FillerDelayRow(props: RowProps<number> & { minMs: number; maxMs:
       {...props}
       stepMs={FILLER_DELAY_STEP_MS}
       idSuffix="filler-delay"
-      label="Wait before a filler line"
-      line={FILLER_DELAY_LINE}
+      label="How long it stays quiet before a line"
       info={FILLER_DELAY_INFO}
-      sliderLabel="Wait"
-      saveLabel="Save wait"
     />
   );
 }
@@ -808,138 +872,48 @@ export function FillerDelayRow(props: RowProps<number> & { minMs: number; maxMs:
 /** A tenth of a second: finer than anyone hears on a call, and the console's own step. */
 const FILLER_DELAY_STEP_MS = 100;
 
-/**
- * One duration in milliseconds that inherits: a summary row, "Use the default", a slider
- * between the server's bounds and, on an agent's Settings, whom the change is for.
- */
+/** One duration in milliseconds that inherits, on a slider between the server's bounds. */
 function DurationRow({
-  idPrefix,
-  effective,
-  source,
-  own,
-  inheritLabel,
-  canChange,
-  status,
-  waitingFor,
-  error,
-  scope,
-  onSave,
   minMs,
   maxMs,
   stepMs,
   idSuffix,
   label,
-  line,
   info,
-  sliderLabel,
-  saveLabel,
+  ...row
 }: RowProps<number> & {
   minMs: number;
   maxMs: number;
   stepMs: number;
   idSuffix: string;
   label: string;
-  line: string;
   info: string;
-  sliderLabel: string;
-  saveLabel: string;
 }) {
-  const saving = status === "pending";
-  const initial = () => ({
-    useDefault: own === null,
-    ms: clamp(own ?? effective, minMs, maxMs),
-    scope: "agent" as CallHandlingScope,
-  });
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState(initial);
-  const next: number | null = form.useDefault ? null : form.ms;
-  const save = scopeSave(form.scope, next === own, saveLabel);
-  const changed = editing && save.changed;
-  useUnsavedGuard(changed);
-  const defaultLabel = form.scope === "all" && scope ? scope.inherit : inheritLabel;
-  const id = `${idPrefix}-${idSuffix}`;
-
-  const close = () => {
-    setEditing(false);
-    setForm(initial());
-  };
-
+  const id = `${row.idPrefix}-${idSuffix}`;
   return (
-    <div>
-      <SettingRow
-        label={label}
-        hint={`${line} ${sourceLabel(source)}.`}
-        info={<p>{info}</p>}
-        value={formatPause(effective)}
-        action={
-          editing || !canChange ? undefined : (
-            <button
-              type="button"
-              onClick={() => {
-                setForm(initial());
-                setEditing(true);
-              }}
-              className={TEXT_ACTION}
-            >
-              Change
-            </button>
-          )
-        }
-      />
-      {error && <ProblemNotice error={error} />}
-      {editing && (
-        <form
-          className="settings-enter space-y-3 pb-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSave(next, () => setEditing(false), form.scope);
-          }}
-        >
-          <div className={CALL_HANDLING_EDITOR}>
-            <DefaultCheckbox
-              label={`Use the ${defaultLabel}`}
-              checked={form.useDefault}
-              onChange={(checked) => setForm((f) => ({ ...f, useDefault: checked }))}
-            />
-            {!form.useDefault && (
-              <SliderField
-                id={`${id}-ms`}
-                label={sliderLabel}
-                value={form.ms}
-                valueText={formatPause(form.ms)}
-                min={minMs}
-                max={maxMs}
-                step={stepMs}
-                scale={[formatPause(minMs), formatPause(maxMs)]}
-                onChange={(ms) => setForm((f) => ({ ...f, ms }))}
-              />
-            )}
-            {scope && (
-              <ScopeChoice
-                id={id}
-                scope={form.scope}
-                others={scope.others}
-                onChange={(picked) => setForm((f) => ({ ...f, scope: picked }))}
-              />
-            )}
-          </div>
-          {(changed || saving) && (
-            <SaveBar
-              label={save.label}
-              status={status}
-              waitingFor={waitingFor}
-              onCancel={close}
-              note={CALL_HANDLING_NEXT_CALL}
-            />
-          )}
-          {!changed && !saving && (
-            <button type="button" onClick={close} className={TEXT_ACTION}>
-              Close
-            </button>
-          )}
-        </form>
+    <InheritedRow
+      row={row}
+      id={id}
+      label={label}
+      hint={row.sourceHint ?? chosenBy(sourceLabel(row.source))}
+      info={<p>{info}</p>}
+      summary={formatPause(row.effective)}
+      saveLabel="Save wait"
+      held={clamp(row.own ?? row.effective, minMs, maxMs)}
+    >
+      {(ms, set) => (
+        <SliderField
+          id={`${id}-ms`}
+          label="Wait"
+          value={ms}
+          valueText={formatPause(ms)}
+          min={minMs}
+          max={maxMs}
+          step={stepMs}
+          scale={[formatPause(minMs), formatPause(maxMs)]}
+          onChange={set}
+        />
       )}
-    </div>
+    </InheritedRow>
   );
 }

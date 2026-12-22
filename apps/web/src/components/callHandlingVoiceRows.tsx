@@ -19,19 +19,21 @@ import { useState, type ReactNode } from "react";
 
 import {
   CALL_HANDLING_EDITOR,
-  CALL_HANDLING_NEXT_CALL,
-  DefaultCheckbox,
-  ScopeChoice,
+  DefaultLine,
+  RowAction,
+  RowEditor,
+  chosenBy,
+  ScopeField,
   SliderField,
+  useRowChange,
+  useRowEditor,
   type ScopeOffer,
 } from "@/components/callHandlingRows";
 import { type FeedbackStatus } from "@/components/arc/feedback";
-import { SaveBar } from "@/components/console/saveBar";
-import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow } from "@/components/console/settingRow";
 import { FieldMessage } from "@/components/formValidation";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice } from "@/components/ui";
+import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/ui";
 import {
   AMBIENCE_LABELS,
   ambienceSummary,
@@ -50,7 +52,6 @@ import {
   type CallHandlingScope,
   type InheritedVoice,
 } from "@/lib/api/callHandling";
-import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 interface Common {
   idPrefix: string;
@@ -70,26 +71,6 @@ interface Common {
   scope?: ScopeOffer<InheritedVoice>;
 }
 
-/** The scope choice at the foot of an editor, when "All my agents" is on offer. */
-function ScopeField({
-  id,
-  offer,
-  scope,
-  onChange,
-}: {
-  id: string;
-  offer: ScopeOffer<InheritedVoice> | undefined;
-  scope: CallHandlingScope;
-  onChange: (scope: CallHandlingScope) => void;
-}) {
-  if (!offer) return null;
-  return (
-    <div className={CALL_HANDLING_EDITOR}>
-      <ScopeChoice id={id} scope={scope} others={offer.others} onChange={onChange} />
-    </div>
-  );
-}
-
 /** What "use the default" means for the scope picked: for every agent, WHYB Voice's. */
 function inheritedFor(
   scope: CallHandlingScope,
@@ -101,54 +82,17 @@ function inheritedFor(
 
 const ALL_AGENTS_SAVE = "Save for all agents";
 
-function ChangeButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className={TEXT_ACTION}>
-      Change
-    </button>
-  );
-}
-
-function Footer({
-  changed,
-  status,
-  label,
-  disabled,
-  waitingFor,
-  onClose,
-}: {
-  changed: boolean;
-  status: FeedbackStatus;
-  label: string;
-  disabled?: boolean;
-  waitingFor?: ReactNode;
-  onClose: () => void;
-}) {
-  if (changed || status === "pending") {
-    return (
-      <SaveBar
-        label={label}
-        status={status}
-        disabled={disabled}
-        waitingFor={waitingFor}
-        onCancel={onClose}
-        note={CALL_HANDLING_NEXT_CALL}
-      />
-    );
-  }
-  return (
-    <button type="button" onClick={onClose} className={TEXT_ACTION}>
-      Close
-    </button>
-  );
+/**
+ * What a save sends for one setting: `null` while it follows the level above, except that
+ * "All my agents" sends the value they share, so nothing on the screen moves under the choice.
+ */
+function sent<T>(following: boolean, value: T, forAll: boolean, shared: boolean, inherited: T): T | null {
+  return following && !(forAll && shared && value === inherited) ? null : value;
 }
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
-
-/** A group of one editor, named by a visible legend. */
-const LEGEND = "mb-2 text-sm font-semibold text-ink";
 
 // --- if the caller goes quiet ------------------------------------------------------------
 
@@ -169,8 +113,10 @@ const SILENCE_INFO =
 /**
  * The waits are whole seconds, step 1: the WHYB Voice default of 8 s is on no coarser grid that
  * starts at the 5 s minimum, and every whole second the server accepts stays reachable (arrow
- * keys move one at a time). The count is 1 to 5, so it is five segments, one tap each, rather
- * than a slider with five stops or a stepper that hides the other four values.
+ * keys move one at a time). The count is a slider too, so the form has one kind of number.
+ *
+ * When to ask is what the row is opened for; its words and the hang-up are folded, each saying
+ * what it is set to.
  */
 export function SilenceRow({
   idPrefix,
@@ -190,11 +136,10 @@ export function SilenceRow({
   effective: { nudge_after_seconds: number; nudge_count: number; nudge_phrase: string; end_after_silence_seconds: number };
   onSave: (next: SilenceValues, done: () => void, scope: CallHandlingScope) => void;
 }) {
-  // Unticking a default starts from that default's value, so nothing moves until changed.
   const initial = () => {
     const after = own.nudge_after_seconds ?? agentInherited.nudge_after_seconds;
-    const phrase = own.nudge_phrase ?? agentInherited.nudge_phrase;
     const afterSeed = after > 0 ? after : effective.nudge_after_seconds || bounds.platform_nudge_after_seconds;
+    const words = own.nudge_phrase ?? agentInherited.nudge_phrase;
     return {
       askDefault: own.nudge_after_seconds === null,
       ask: (after === 0 ? "never" : "after") as AskPick,
@@ -202,8 +147,8 @@ export function SilenceRow({
       // `null` until the owner picks a number, so an untouched count keeps following.
       count: own.nudge_count,
       phraseDefault: own.nudge_phrase === null,
-      phrase: (phrase === "" ? "standard" : "own") as PhrasePick,
-      words: phrase,
+      phrase: (words === "" ? "standard" : "own") as PhrasePick,
+      words,
       hangUpDefault: own.end_after_silence_seconds === null,
       hangUp: clamp(
         own.end_after_silence_seconds ?? agentInherited.end_after_silence_seconds,
@@ -213,38 +158,44 @@ export function SilenceRow({
       scope: "agent" as CallHandlingScope,
     };
   };
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState(initial);
+  const editor = useRowEditor(initial, error);
+  const { editing, form, setForm, close } = editor;
   const set = (patch: Partial<ReturnType<typeof initial>>) => setForm((f) => ({ ...f, ...patch }));
 
+  const forAll = form.scope === "all";
+  const from = agentInherited.from;
+  const shared = (key: keyof SilenceValues) => from[key] !== platformVoice(bounds).from[key];
+  const inherited = inheritedFor(form.scope, scope, agentInherited);
   const words = form.words.trim();
   const wordsValid = words.length > 0 && words.length <= bounds.nudge_phrase_max_chars;
-  const ownWords = !form.phraseDefault && form.phrase === "own";
-  const valid = !ownWords || wordsValid;
+  const ownWords = form.phrase === "own";
+  const valid = !ownWords || form.phraseDefault || wordsValid;
+  const askSeconds = form.ask === "never" ? 0 : form.after;
+  const askWords = form.phrase === "standard" ? "" : words;
   const next: SilenceValues = {
-    nudge_after_seconds: form.askDefault ? null : form.ask === "never" ? 0 : form.after,
-    nudge_count: form.count,
-    nudge_phrase: form.phraseDefault ? null : form.phrase === "standard" ? "" : words,
-    end_after_silence_seconds: form.hangUpDefault ? null : form.hangUp,
+    nudge_after_seconds: sent(form.askDefault, askSeconds, forAll, shared("nudge_after_seconds"), agentInherited.nudge_after_seconds),
+    nudge_count:
+      form.count ?? (forAll && shared("nudge_count") ? agentInherited.nudge_count : null),
+    nudge_phrase: sent(form.phraseDefault, askWords, forAll, shared("nudge_phrase"), agentInherited.nudge_phrase),
+    end_after_silence_seconds: sent(
+      form.hangUpDefault,
+      form.hangUp,
+      forAll,
+      shared("end_after_silence_seconds"),
+      agentInherited.end_after_silence_seconds,
+    ),
   };
-  const changed =
-    editing &&
-    (form.scope === "all" ||
-      next.nudge_after_seconds !== own.nudge_after_seconds ||
-      next.nudge_count !== own.nudge_count ||
-      next.nudge_phrase !== own.nudge_phrase ||
-      next.end_after_silence_seconds !== own.end_after_silence_seconds);
-  useUnsavedGuard(changed);
-  const inherited = inheritedFor(form.scope, scope, agentInherited);
+  const differs =
+    next.nudge_after_seconds !== own.nudge_after_seconds ||
+    next.nudge_count !== own.nudge_count ||
+    next.nudge_phrase !== own.nudge_phrase ||
+    next.end_after_silence_seconds !== own.end_after_silence_seconds;
+  const changed = editing && (forAll || differs);
+  useRowChange(editor, changed);
   const id = `${idPrefix}-silence`;
-  const close = () => {
-    setEditing(false);
-    setForm(initial());
-  };
   const inheritedAsk =
     inherited.nudge_after_seconds === 0 ? "never asks" : `asks after ${formatSeconds(inherited.nudge_after_seconds)}`;
-  const asks = form.askDefault ? inherited.nudge_after_seconds !== 0 : form.ask === "after";
-  const count = form.count ?? inherited.nudge_count;
+  const count = next.nudge_count ?? inherited.nudge_count;
   // Where calls ask once per silence, "how many times" is neither asked for nor claimed.
   const keepsAsking = callsFollow(bounds, "keeps_asking");
 
@@ -252,7 +203,7 @@ export function SilenceRow({
     <div>
       <SettingRow
         label="If the caller goes quiet"
-        hint={hint}
+        hint={chosenBy(hint)}
         info={<p>{SILENCE_INFO}</p>}
         value={silenceSummary(
           effective.nudge_after_seconds,
@@ -260,171 +211,182 @@ export function SilenceRow({
           effective.end_after_silence_seconds,
         )}
         action={
-          editing || !canChange ? undefined : (
-            <ChangeButton
-              onClick={() => {
-                setForm(initial());
-                setEditing(true);
-              }}
-            />
-          )
+          <RowAction canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
         }
       />
       {effective.nudge_phrase !== "" && (
         <p className="pb-3 text-meta text-ink-muted">Asks in your own words.</p>
       )}
-      {error && <ProblemNotice error={error} />}
       {editing && (
-        <form
-          className="settings-enter space-y-5 pb-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!valid) return;
-            onSave(next, () => setEditing(false), form.scope);
-          }}
+        <RowEditor
+          label={forAll ? ALL_AGENTS_SAVE : "Save"}
+          changed={changed}
+          disabled={!valid}
+          status={status}
+          waitingFor={waitingFor}
+          refusal={editor.refusal}
+          onCancel={close}
+          onSave={() => onSave(next, close, form.scope)}
         >
-          <fieldset className={CALL_HANDLING_EDITOR}>
-            <legend className={LEGEND}>Ask whether they are still there</legend>
-            <DefaultCheckbox
-              label={`Use the ${inherited.from.nudge_after_seconds}: ${inheritedAsk}`}
-              checked={form.askDefault}
-              onChange={(checked) => set({ askDefault: checked })}
-            />
-            {!form.askDefault && (
-              <div>
-                <SegmentedControl
-                  label="When to ask"
-                  options={[
-                    { value: "after", label: "After a set time" },
-                    { value: "never", label: "Never ask" },
-                  ]}
-                  value={form.ask}
-                  onValueChange={(value) => set({ ask: value as AskPick })}
-                />
-                {form.ask === "never" && (
-                  <p className={FIELD_HINT}>The agent waits without asking.</p>
-                )}
-              </div>
-            )}
-            {!form.askDefault && form.ask === "after" && (
-              <>
-                <SliderField
-                  id={`${id}-after`}
-                  label="Quiet before asking"
-                  value={form.after}
-                  valueText={formatSeconds(form.after)}
-                  min={bounds.nudge_after_min_s}
-                  max={bounds.nudge_after_max_s}
-                  step={1}
-                  scale={[formatSeconds(bounds.nudge_after_min_s), formatSeconds(bounds.nudge_after_max_s)]}
-                  onChange={(after) => set({ after })}
-                />
-                {keepsAsking && (
-                  <div>
-                    <p className={FIELD_LABEL} aria-hidden>
-                      How many times
-                    </p>
-                    <SegmentedControl
-                      label="How many times"
-                      className="mt-1.5"
-                      options={Array.from(
-                        { length: bounds.nudge_count_max - bounds.nudge_count_min + 1 },
-                        (_, i) => {
-                          const n = bounds.nudge_count_min + i;
-                          return { value: String(n), label: String(n) };
-                        },
-                      )}
-                      value={String(count)}
-                      onValueChange={(value) => set({ count: Number(value) })}
-                    />
-                    <p className={FIELD_HINT}>{`Asks ${timesLabel(count)}, then hangs up if the silence goes on.`}</p>
-                  </div>
-                )}
-              </>
-            )}
-          </fieldset>
-          {asks && (
-            <fieldset className={CALL_HANDLING_EDITOR}>
-              <legend className={LEGEND}>What the agent asks</legend>
-              <DefaultCheckbox
-                label={`Use the ${inherited.from.nudge_phrase}: ${inherited.nudge_phrase === "" ? "the standard question" : "your own words"}`}
-                checked={form.phraseDefault}
-                onChange={(checked) => set({ phraseDefault: checked })}
-              />
-              {!form.phraseDefault && (
-                <div>
-                  <SegmentedControl
-                    label="What the agent asks"
-                    options={[
-                      { value: "standard", label: "Standard question" },
-                      { value: "own", label: "Our own words" },
-                    ]}
-                    value={form.phrase}
-                    onValueChange={(value) => set({ phrase: value as PhrasePick })}
-                  />
-                  {form.phrase === "standard" && (
-                    <p className={FIELD_HINT}>Asked in the caller&apos;s language.</p>
-                  )}
-                </div>
-              )}
-              {ownWords && (
-                <div className="flex flex-col gap-1">
-                  <label htmlFor={`${id}-words`} className={FIELD_LABEL}>
-                    The question
-                  </label>
-                  <input
-                    id={`${id}-words`}
-                    type="text"
-                    maxLength={bounds.nudge_phrase_max_chars}
-                    value={form.words}
-                    onChange={(event) => set({ words: event.target.value })}
-                    placeholder="Hello, are you still there?"
-                    className={FIELD}
-                    aria-invalid={!wordsValid ? true : undefined}
-                    aria-describedby={`${id}-words-count`}
-                  />
-                  <span id={`${id}-words-count`} className="text-xs text-ink-muted tabular-nums">
-                    {`${words.length} of ${bounds.nudge_phrase_max_chars} characters`}
-                  </span>
-                </div>
-              )}
-            </fieldset>
-          )}
-          <fieldset className={CALL_HANDLING_EDITOR}>
-            <legend className={LEGEND}>Hang up after silence</legend>
-            <DefaultCheckbox
-              label={`Use the ${inherited.from.end_after_silence_seconds}: hangs up after ${formatSeconds(inherited.end_after_silence_seconds)}`}
-              checked={form.hangUpDefault}
-              onChange={(checked) => set({ hangUpDefault: checked })}
-            />
-            {!form.hangUpDefault && (
-              <SliderField
-                id={`${id}-hang-up`}
-                label="Silence before hanging up"
-                value={form.hangUp}
-                valueText={formatSeconds(form.hangUp)}
-                min={bounds.end_after_silence_min_s}
-                max={bounds.end_after_silence_max_s}
-                step={1}
-                scale={[
-                  formatSeconds(bounds.end_after_silence_min_s),
-                  formatSeconds(bounds.end_after_silence_max_s),
+          <div className={CALL_HANDLING_EDITOR}>
+            <div>
+              <SegmentedControl
+                label="Ask whether they are still there"
+                options={[
+                  { value: "after", label: "After a set time" },
+                  { value: "never", label: "Never ask" },
                 ]}
-                onChange={(hangUp) => set({ hangUp })}
+                value={form.ask}
+                onValueChange={(value) => set({ askDefault: false, ask: value as AskPick })}
+              />
+              <p className={FIELD_HINT}>
+                {form.ask === "never"
+                  ? "The agent waits without asking."
+                  : "The agent asks whether they are still there."}
+              </p>
+            </div>
+            {form.ask === "after" && (
+              <SliderField
+                id={`${id}-after`}
+                label="Quiet before asking"
+                value={form.after}
+                valueText={formatSeconds(form.after)}
+                min={bounds.nudge_after_min_s}
+                max={bounds.nudge_after_max_s}
+                step={1}
+                scale={[formatSeconds(bounds.nudge_after_min_s), formatSeconds(bounds.nudge_after_max_s)]}
+                onChange={(after) => set({ askDefault: false, after })}
               />
             )}
-          </fieldset>
-          <ScopeField id={id} offer={scope} scope={form.scope} onChange={(picked) => set({ scope: picked })} />
-          <Footer
-            changed={changed}
-            status={status}
-            waitingFor={waitingFor}
-            label={form.scope === "all" ? ALL_AGENTS_SAVE : "Save"}
-            disabled={!valid}
-            onClose={close}
-          />
-        </form>
+            {form.ask === "after" && keepsAsking && (
+              <SliderField
+                id={`${id}-count`}
+                label="How many times"
+                value={count}
+                valueText={timesLabel(count)}
+                min={bounds.nudge_count_min}
+                max={bounds.nudge_count_max}
+                step={1}
+                scale={[timesLabel(bounds.nudge_count_min), timesLabel(bounds.nudge_count_max)]}
+                onChange={(picked) => set({ count: picked })}
+              />
+            )}
+            <DefaultLine
+              label={`${inherited.from.nudge_after_seconds}: ${inheritedAsk}`}
+              following={next.nudge_after_seconds === null}
+              onFollow={() =>
+                set({
+                  askDefault: true,
+                  ask: inherited.nudge_after_seconds === 0 ? "never" : "after",
+                  after: clamp(
+                    inherited.nudge_after_seconds || form.after,
+                    bounds.nudge_after_min_s,
+                    bounds.nudge_after_max_s,
+                  ),
+                })
+              }
+            />
+            {form.ask === "after" && (
+              <Disclosure
+                variant="inline"
+                headingLevel={4}
+                title={`What it asks: ${ownWords ? "your own words" : "the standard question"}`}
+              >
+                <div className="space-y-4">
+                  <div>
+                    <SegmentedControl
+                      label="What the agent asks"
+                      options={[
+                        { value: "standard", label: "Standard question" },
+                        { value: "own", label: "Our own words" },
+                      ]}
+                      value={form.phrase}
+                      onValueChange={(value) => set({ phraseDefault: false, phrase: value as PhrasePick })}
+                    />
+                    {form.phrase === "standard" && (
+                      <p className={FIELD_HINT}>Asked in the caller&apos;s language.</p>
+                    )}
+                  </div>
+                  {ownWords && (
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor={`${id}-words`} className={FIELD_LABEL}>
+                        The question
+                      </label>
+                      <input
+                        id={`${id}-words`}
+                        type="text"
+                        maxLength={bounds.nudge_phrase_max_chars}
+                        value={form.words}
+                        onChange={(event) => set({ phraseDefault: false, words: event.target.value })}
+                        placeholder="Hello, are you still there?"
+                        className={FIELD}
+                        aria-invalid={valid ? undefined : true}
+                        aria-describedby={`${id}-words-count`}
+                      />
+                      <span id={`${id}-words-count`} className="text-meta text-ink-muted tabular-nums">
+                        {`${words.length} of ${bounds.nudge_phrase_max_chars} characters`}
+                      </span>
+                    </div>
+                  )}
+                  <DefaultLine
+                    label={`${inherited.from.nudge_phrase}: ${inherited.nudge_phrase === "" ? "the standard question" : "your own words"}`}
+                    following={next.nudge_phrase === null}
+                    onFollow={() =>
+                      set({
+                        phraseDefault: true,
+                        phrase: inherited.nudge_phrase === "" ? "standard" : "own",
+                        words: inherited.nudge_phrase,
+                      })
+                    }
+                  />
+                </div>
+              </Disclosure>
+            )}
+            <Disclosure
+              variant="inline"
+              headingLevel={4}
+              title={`Hangs up after ${formatSeconds(form.hangUp)} of silence`}
+            >
+              <div className="space-y-4">
+                <SliderField
+                  id={`${id}-hang-up`}
+                  label="Silence before hanging up"
+                  value={form.hangUp}
+                  valueText={formatSeconds(form.hangUp)}
+                  min={bounds.end_after_silence_min_s}
+                  max={bounds.end_after_silence_max_s}
+                  step={1}
+                  scale={[
+                    formatSeconds(bounds.end_after_silence_min_s),
+                    formatSeconds(bounds.end_after_silence_max_s),
+                  ]}
+                  onChange={(hangUp) => set({ hangUpDefault: false, hangUp })}
+                />
+                <DefaultLine
+                  label={`${inherited.from.end_after_silence_seconds}: hangs up after ${formatSeconds(inherited.end_after_silence_seconds)}`}
+                  following={next.end_after_silence_seconds === null}
+                  onFollow={() =>
+                    set({
+                      hangUpDefault: true,
+                      hangUp: clamp(
+                        inherited.end_after_silence_seconds,
+                        bounds.end_after_silence_min_s,
+                        bounds.end_after_silence_max_s,
+                      ),
+                    })
+                  }
+                />
+              </div>
+            </Disclosure>
+            <ScopeField
+              id={id}
+              offer={scope}
+              scope={form.scope}
+              changed={differs}
+              onChange={(picked) => set({ scope: picked })}
+            />
+          </div>
+        </RowEditor>
       )}
     </div>
   );
@@ -452,42 +414,47 @@ export function FillerLinesRow({
   effective: string[];
   onSave: (next: string[] | null, done: () => void, scope: CallHandlingScope) => void;
 }) {
-  const initial = () => {
-    const base = own ?? agentInherited.filler_lines;
-    return {
+  const draftOf = (lines: readonly string[]) => ({
+    pick: (lines.length === 0 ? "standard" : "own") as LinesPick,
+    text: lines.join("\n"),
+  });
+  const editor = useRowEditor(
+    () => ({
       useDefault: own === null,
-      pick: (base.length === 0 ? "standard" : "own") as LinesPick,
-      text: base.join("\n"),
+      ...draftOf(own ?? agentInherited.filler_lines),
       scope: "agent" as CallHandlingScope,
-    };
-  };
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState(initial);
+    }),
+    error,
+  );
+  const { editing, form, setForm, close } = editor;
   const lines = form.text
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  const ownLines = !form.useDefault && form.pick === "own";
+  const ownLines = form.pick === "own";
   const tooMany = lines.length > bounds.filler_lines_max;
   const tooLong = lines.find((line) => line.length > bounds.filler_line_max_chars);
-  const valid = !ownLines || (lines.length > 0 && !tooMany && tooLong === undefined);
-  const next: string[] | null = form.useDefault ? null : form.pick === "standard" ? [] : lines;
-  const changed =
-    editing && (form.scope === "all" || JSON.stringify(next) !== JSON.stringify(own));
-  useUnsavedGuard(changed);
+  const linesValid = lines.length > 0 && !tooMany && tooLong === undefined;
+  const valid = !ownLines || form.useDefault || linesValid;
+  const forAll = form.scope === "all";
+  const picked = ownLines ? lines : [];
+  const keepsShared =
+    forAll &&
+    agentInherited.from.filler_lines !== platformVoice(bounds).from.filler_lines &&
+    JSON.stringify(picked) === JSON.stringify(agentInherited.filler_lines);
+  const next: string[] | null = form.useDefault && !keepsShared ? null : picked;
+  const differs = JSON.stringify(next) !== JSON.stringify(own);
+  const changed = editing && (forAll || differs);
+  useRowChange(editor, changed);
   const inherited = inheritedFor(form.scope, scope, agentInherited);
   const id = `${idPrefix}-filler`;
-  const close = () => {
-    setEditing(false);
-    setForm(initial());
-  };
   const inheritedSummary = fillerSummary(inherited.filler_lines);
 
   return (
     <div>
       <SettingRow
         label="Lines the agent says while it looks something up"
-        hint={hint}
+        hint={chosenBy(hint)}
         info={
           <p>
             Short lines it says while it checks something, so the caller is not left in
@@ -496,49 +463,33 @@ export function FillerLinesRow({
         }
         value={fillerSummary(effective)}
         action={
-          editing || !canChange ? undefined : (
-            <ChangeButton
-              onClick={() => {
-                setForm(initial());
-                setEditing(true);
-              }}
-            />
-          )
+          <RowAction canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
         }
       />
-      {error && <ProblemNotice error={error} />}
       {editing && (
-        <form
-          className="settings-enter space-y-3 pb-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!valid) return;
-            onSave(next, () => setEditing(false), form.scope);
-          }}
+        <RowEditor
+          label={forAll ? ALL_AGENTS_SAVE : "Save lines"}
+          changed={changed}
+          disabled={!valid}
+          status={status}
+          waitingFor={waitingFor}
+          refusal={editor.refusal}
+          onCancel={close}
+          onSave={() => onSave(next, close, form.scope)}
         >
           <div className={CALL_HANDLING_EDITOR}>
-            <DefaultCheckbox
-              label={`Use the ${inherited.from.filler_lines}: ${inheritedSummary.charAt(0).toLowerCase()}${inheritedSummary.slice(1)}`}
-              checked={form.useDefault}
-              onChange={(checked) => setForm((f) => ({ ...f, useDefault: checked }))}
-            />
-            {!form.useDefault && (
-              <div>
-                <SegmentedControl
-                  label="Lines the agent says while it looks something up"
-                  options={[
-                    { value: "standard", label: "Standard lines" },
-                    { value: "own", label: "Our own lines" },
-                  ]}
-                  value={form.pick}
-                  onValueChange={(value) => setForm((f) => ({ ...f, pick: value as LinesPick }))}
-                />
-                {form.pick === "standard" && (
-                  <p className={FIELD_HINT}>Short lines in the caller&apos;s language.</p>
-                )}
-              </div>
-            )}
+            <div>
+              <SegmentedControl
+                label="Lines the agent says while it looks something up"
+                options={[
+                  { value: "standard", label: "Standard lines" },
+                  { value: "own", label: "Our own lines" },
+                ]}
+                value={form.pick}
+                onValueChange={(value) => setForm((f) => ({ ...f, useDefault: false, pick: value as LinesPick }))}
+              />
+              {!ownLines && <p className={FIELD_HINT}>Short lines in the caller&apos;s language.</p>}
+            </div>
             {ownLines && (
               <div className="flex flex-col gap-1">
                 <label htmlFor={`${id}-lines`} className={FIELD_LABEL}>
@@ -548,13 +499,13 @@ export function FillerLinesRow({
                   id={`${id}-lines`}
                   rows={Math.min(Math.max(lines.length + 1, 3), bounds.filler_lines_max)}
                   value={form.text}
-                  onChange={(event) => setForm((f) => ({ ...f, text: event.target.value }))}
+                  onChange={(event) => setForm((f) => ({ ...f, useDefault: false, text: event.target.value }))}
                   placeholder={"One moment please.\nLet me check that for you."}
                   className={FIELD}
-                  aria-invalid={!valid ? true : undefined}
+                  aria-invalid={valid ? undefined : true}
                   aria-describedby={`${id}-lines-help`}
                 />
-                <span id={`${id}-lines-help`} className="text-xs text-ink-muted tabular-nums">
+                <span id={`${id}-lines-help`} className="text-meta text-ink-muted tabular-nums">
                   {`${lines.length} of ${bounds.filler_lines_max} lines`}
                 </span>
                 {tooMany && (
@@ -569,22 +520,20 @@ export function FillerLinesRow({
                 )}
               </div>
             )}
+            <DefaultLine
+              label={`${inherited.from.filler_lines}: ${inheritedSummary.charAt(0).toLowerCase()}${inheritedSummary.slice(1)}`}
+              following={next === null}
+              onFollow={() => setForm((f) => ({ ...f, useDefault: true, ...draftOf(inherited.filler_lines) }))}
+            />
+            <ScopeField
+              id={id}
+              offer={scope}
+              scope={form.scope}
+              changed={differs}
+              onChange={(chosen) => setForm((f) => ({ ...f, scope: chosen }))}
+            />
           </div>
-          <ScopeField
-            id={id}
-            offer={scope}
-            scope={form.scope}
-            onChange={(picked) => setForm((f) => ({ ...f, scope: picked }))}
-          />
-          <Footer
-            changed={changed}
-            status={status}
-            waitingFor={waitingFor}
-            label={form.scope === "all" ? ALL_AGENTS_SAVE : "Save lines"}
-            disabled={!valid}
-            onClose={close}
-          />
-        </form>
+        </RowEditor>
       )}
     </div>
   );
@@ -596,8 +545,6 @@ export interface SoundValues {
   ambience: Ambience | null;
   ambience_volume_pct: number | null;
 }
-
-type SoundChoice = "inherit" | Ambience;
 
 /** Quietest first, so the control reads as a scale. */
 const SOUND_ORDER: readonly Ambience[] = ["off", "office-quiet", "office"];
@@ -630,40 +577,41 @@ export function BackgroundSoundRow({
   effective: { ambience: Ambience; ambience_volume_pct: number };
   onSave: (next: SoundValues, done: () => void, scope: CallHandlingScope) => void;
 }) {
-  const initial = () => ({
-    choice: (own.ambience ?? "inherit") as SoundChoice,
-    volume: clamp(
-      own.ambience_volume_pct ?? effective.ambience_volume_pct,
-      bounds.ambience_volume_min_pct,
-      bounds.ambience_volume_max_pct,
-    ),
-    scope: "agent" as CallHandlingScope,
-  });
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState(initial);
-  const audible = form.choice === "office" || form.choice === "office-quiet";
+  const volumeOf = (pct: number) => clamp(pct, bounds.ambience_volume_min_pct, bounds.ambience_volume_max_pct);
+  const editor = useRowEditor(
+    () => ({
+      useDefault: own.ambience === null,
+      sound: own.ambience ?? agentInherited.ambience,
+      volume: volumeOf(own.ambience_volume_pct ?? effective.ambience_volume_pct),
+      scope: "agent" as CallHandlingScope,
+    }),
+    error,
+  );
+  const { editing, form, setForm, close } = editor;
+  const forAll = form.scope === "all";
+  const audible = form.sound !== "off";
+  const keepsShared =
+    forAll &&
+    agentInherited.from.ambience !== platformVoice(bounds).from.ambience &&
+    form.sound === agentInherited.ambience;
   const next: SoundValues =
-    form.choice === "inherit"
+    form.useDefault && !keepsShared
       ? { ambience: null, ambience_volume_pct: null }
-      : { ambience: form.choice, ambience_volume_pct: audible ? form.volume : own.ambience_volume_pct };
-  const changed =
-    editing &&
-    (form.scope === "all" ||
-      next.ambience !== own.ambience ||
-      next.ambience_volume_pct !== own.ambience_volume_pct);
-  useUnsavedGuard(changed);
+      : { ambience: form.sound, ambience_volume_pct: audible ? form.volume : own.ambience_volume_pct };
+  // Opened and untouched: a volume of its own under a sound it follows is not a change.
+  const untouched = form.useDefault && own.ambience === null;
+  const differs =
+    !untouched && (next.ambience !== own.ambience || next.ambience_volume_pct !== own.ambience_volume_pct);
+  const changed = editing && (forAll || differs);
+  useRowChange(editor, changed);
   const inherited = inheritedFor(form.scope, scope, agentInherited);
   const id = `${idPrefix}-sound`;
-  const close = () => {
-    setEditing(false);
-    setForm(initial());
-  };
 
   return (
     <div>
       <SettingRow
         label="Background sound"
-        hint={hint}
+        hint={chosenBy(hint)}
         info={
           <>
             <p>
@@ -675,48 +623,32 @@ export function BackgroundSoundRow({
         }
         value={ambienceSummary(effective.ambience, effective.ambience_volume_pct)}
         action={
-          editing || !canChange ? undefined : (
-            <ChangeButton
-              onClick={() => {
-                setForm(initial());
-                setEditing(true);
-              }}
-            />
-          )
+          <RowAction canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
         }
       />
-      {error && <ProblemNotice error={error} />}
       {editing && (
-        <form
-          className="settings-enter space-y-3 pb-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSave(next, () => setEditing(false), form.scope);
-          }}
+        <RowEditor
+          label={forAll ? ALL_AGENTS_SAVE : "Save sound"}
+          changed={changed}
+          status={status}
+          waitingFor={waitingFor}
+          refusal={editor.refusal}
+          onCancel={close}
+          onSave={() => onSave(next, close, form.scope)}
         >
           <div className={CALL_HANDLING_EDITOR}>
-            <DefaultCheckbox
-              label={`Use the ${inherited.from.ambience}: ${ambienceSummary(inherited.ambience, inherited.ambience_volume_pct)}`}
-              checked={form.choice === "inherit"}
-              onChange={(checked) =>
-                setForm((f) => ({ ...f, choice: checked ? "inherit" : inherited.ambience }))
-              }
-            />
-            {form.choice !== "inherit" && (
-              <div>
-                <SegmentedControl
-                  label="Background sound"
-                  options={SOUND_ORDER.filter((a) => bounds.ambiences.includes(a)).map((a) => ({
-                    value: a,
-                    label: AMBIENCE_LABELS[a],
-                  }))}
-                  value={form.choice}
-                  onValueChange={(value) => setForm((f) => ({ ...f, choice: value as Ambience }))}
-                />
-                <p className={FIELD_HINT}>{SOUND_HINTS[form.choice]}</p>
-              </div>
-            )}
+            <div>
+              <SegmentedControl
+                label="Background sound"
+                options={SOUND_ORDER.filter((a) => bounds.ambiences.includes(a)).map((a) => ({
+                  value: a,
+                  label: AMBIENCE_LABELS[a],
+                }))}
+                value={form.sound}
+                onValueChange={(value) => setForm((f) => ({ ...f, useDefault: false, sound: value as Ambience }))}
+              />
+              <p className={FIELD_HINT}>{SOUND_HINTS[form.sound]}</p>
+            </div>
             {audible && (
               <SliderField
                 id={`${id}-volume`}
@@ -727,24 +659,30 @@ export function BackgroundSoundRow({
                 max={bounds.ambience_volume_max_pct}
                 step={1}
                 scale={["Faint", "As loud as the voice"]}
-                onChange={(volume) => setForm((f) => ({ ...f, volume }))}
+                onChange={(volume) => setForm((f) => ({ ...f, useDefault: false, volume }))}
               />
             )}
+            <DefaultLine
+              label={`${inherited.from.ambience}: ${ambienceSummary(inherited.ambience, inherited.ambience_volume_pct)}`}
+              following={next.ambience === null}
+              onFollow={() =>
+                setForm((f) => ({
+                  ...f,
+                  useDefault: true,
+                  sound: inherited.ambience,
+                  volume: volumeOf(inherited.ambience_volume_pct),
+                }))
+              }
+            />
+            <ScopeField
+              id={id}
+              offer={scope}
+              scope={form.scope}
+              changed={differs}
+              onChange={(picked) => setForm((f) => ({ ...f, scope: picked }))}
+            />
           </div>
-          <ScopeField
-            id={id}
-            offer={scope}
-            scope={form.scope}
-            onChange={(picked) => setForm((f) => ({ ...f, scope: picked }))}
-          />
-          <Footer
-            changed={changed}
-            status={status}
-            waitingFor={waitingFor}
-            label={form.scope === "all" ? ALL_AGENTS_SAVE : "Save sound"}
-            onClose={close}
-          />
-        </form>
+        </RowEditor>
       )}
     </div>
   );

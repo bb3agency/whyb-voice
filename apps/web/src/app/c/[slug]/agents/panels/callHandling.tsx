@@ -26,6 +26,7 @@ import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import {
+  CallHandlingRows,
   FillerDelayRow,
   HangUpRow,
   OpeningWaitRow,
@@ -36,8 +37,7 @@ import {
 } from "@/components/callHandlingRows";
 import { AgentVoiceRows } from "@/components/callHandlingVoiceRows";
 import { GiveCallersTimeRow } from "@/components/giveCallersTimeRow";
-import { SettingRows } from "@/components/console/settingRow";
-import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { ProblemNotice, Skeleton } from "@/components/ui";
 import {
   callsFollow,
   inheritLabels,
@@ -59,7 +59,16 @@ import { useClientSession } from "@/lib/api/session";
 import { suggestedFor } from "./callerScreen";
 
 /** Which row the last save came from, so its busy state and refusal show on that row. */
-type Row = DefaultsRow | "opening";
+type Row = DefaultsRow | "opening" | "give-time";
+
+/** Every setting Give callers time sets, put back to follow the account's or ours. */
+const NO_QUIET_SETTINGS: AgentCallHandlingIn = {
+  nudge_after_seconds: null,
+  nudge_count: null,
+  nudge_phrase: null,
+  end_after_silence_seconds: null,
+  reask_after_ms: null,
+};
 
 export function AgentCallHandlingRows({
   agentId,
@@ -76,23 +85,23 @@ export function AgentCallHandlingRows({
   // Read only for a reader who may save for every agent: it counts the agents that change.
   const account = useOrganizationCallHandling(session, { enabled: write.allowed });
   const save = useSaveCallHandling(session, agentId);
-  // The bar closes on success, so the success is a toast, worded for whom it changed.
+  // The row itself says "Saved"; a toast only where the save reached further than this page.
   const feedback = useActionFeedback(save, {
     errorDisplay: "inline",
     successToast: (_data, variables) =>
-      variables.scope === "all" ? "Saved for all your agents" : "Saved for this agent",
+      variables.scope === "all" ? "Saved for all your agents" : null,
   });
   const [row, setRow] = useState<Row | null>(null);
+  // This agent's own quiet-caller settings from before Give callers time was switched on here.
+  const [before, setBefore] = useState<AgentCallHandlingIn | null>(null);
   const giveTime = useApplyGiveCallersTime(session, agentId);
-  const giveTimeFeedback = useActionFeedback(giveTime, {
-    errorDisplay: "inline",
-    successToast: "This agent now gives callers time",
-  });
+  const giveTimeFeedback = useActionFeedback(giveTime, { errorDisplay: "inline" });
 
   if (state.isLoading) return <Skeleton rows={2} />;
   if (state.error || !state.data) {
     return (
       <ProblemNotice
+        what="How it handles calls did not load."
         error={state.error ?? new Error("Couldn't load its call settings.")}
         onRetry={() => void state.refetch()}
       />
@@ -122,16 +131,23 @@ export function AgentCallHandlingRows({
 
   return (
     <div>
-      <div className="py-3 empty:hidden">
-        <RestrictionNote reason={write.allowed ? null : write.reason} />
-      </div>
-      <SettingRows>
+      <CallHandlingRows>
         <GiveCallersTimeRow
           preset={data.give_callers_time}
           canChange={write.allowed}
-          status={giveTimeFeedback.status}
-          error={giveTime.error}
-          onApply={() => giveTime.mutate()}
+          status={rowStatus("give-time") === "idle" ? giveTimeFeedback.status : rowStatus("give-time")}
+          error={giveTime.error ?? failed("give-time")}
+          onApply={() => {
+            setBefore({
+              nudge_after_seconds: data.nudge_after_seconds,
+              nudge_count: data.nudge_count,
+              nudge_phrase: data.nudge_phrase,
+              end_after_silence_seconds: data.end_after_silence_seconds,
+              reask_after_ms: data.reask_after_ms,
+            });
+            giveTime.mutate();
+          }}
+          onStop={() => send("give-time", before ?? NO_QUIET_SETTINGS, () => undefined, "agent")}
           suggested={suggestedFor(agentName ?? "this agent", help.data?.give_time)}
         />
         <PauseRow
@@ -244,7 +260,7 @@ export function AgentCallHandlingRows({
             onSave={(next, done, scope) => send("reask", { reask_after_ms: next }, done, scope)}
           />
         )}
-      </SettingRows>
+      </CallHandlingRows>
     </div>
   );
 }

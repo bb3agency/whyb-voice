@@ -22,13 +22,18 @@
  * open this screen, so the server's 403 rendered by `ProblemNotice` is the enforcement.
  */
 
-import { useState } from "react";
-
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { NumberField } from "@/components/arc/number-field";
+import {
+  CALL_HANDLING_EDITOR,
+  DefaultLine,
+  RowAction,
+  RowEditor,
+  useRowChange,
+  useRowEditor,
+} from "@/components/callHandlingRows";
 import { AgentVoiceRows } from "@/components/callHandlingVoiceRows";
 import { ProblemNotice, RestrictionNote, Skeleton, formatCallCap } from "@/components/ui";
-import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { ClientEngineVoices } from "@/components/engineCatalogueList";
 import {
@@ -42,11 +47,7 @@ import { useEngineCatalogue } from "@/lib/api/engineCatalogue";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useLanes, useSetMyCallCap, type PendingState } from "@/lib/api/publishing";
 import { useClientSession } from "@/lib/api/session";
-import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useCopilotSurface } from "@/lib/copilot/registry";
-
-/** The call cap's promise: a save applies from the next call. */
-const NEXT_CALL_NOTE = "From the next call. A call in progress is not cut.";
 
 /**
  * The voice platform's own voices as cards, with a save that appears only once the choice
@@ -94,13 +95,14 @@ export function BackgroundSound({ agentId }: { agentId: string }) {
   const feedback = useActionFeedback(save, {
     errorDisplay: "inline",
     successToast: (_data, variables) =>
-      variables.scope === "all" ? "Saved for all your agents" : "Saved for this agent",
+      variables.scope === "all" ? "Saved for all your agents" : null,
   });
   if (state.isLoading) return <Skeleton rows={1} />;
   if (state.error || !state.data) {
     return (
       <ProblemNotice
-        error={state.error ?? new Error("Couldn't load its background sound.")}
+        what="Its background sound did not load."
+        error={state.error ?? new Error("Nothing came back.")}
         onRetry={() => void state.refetch()}
       />
     );
@@ -110,7 +112,7 @@ export function BackgroundSound({ agentId }: { agentId: string }) {
   return (
     <div className="space-y-2">
       <RestrictionNote reason={write.allowed ? null : write.reason} />
-      <SettingRows className="-my-2">
+      <SettingRows className="-my-3.5">
         <AgentVoiceRows
           idPrefix={`agent-${agentId}`}
           rows={["sound"]}
@@ -131,84 +133,84 @@ export function CallCapChoice({ agentId, state }: { agentId: string; state: Pend
   const session = useClientSession();
   const lanes = useLanes(session);
   const save = useSetMyCallCap(session, agentId);
+  // The row says "Saved" once its form has closed.
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
-  const [editing, setEditing] = useState(false);
-  const [seconds, setSeconds] = useState<string | null>(null);
-  const field =
-    seconds ?? (state.call_cap_is_platform_default ? "" : String(state.effective_call_cap_s));
-  const trimmed = field.trim();
-  const parsed = trimmed === "" ? null : Number(trimmed);
-  useUnsavedGuard(editing && seconds !== null);
-
-  const close = () => {
-    setEditing(false);
-    setSeconds(null);
-  };
+  const ours = lanes.data ? toMinutes(lanes.data.call_cap_default_s) : null;
+  // Asked in minutes, whatever the row says; the server keeps seconds. It opens on the limit in
+  // force, which is ours while the agent has none of its own.
+  const editor = useRowEditor(
+    () => ({ standard: state.call_cap_is_platform_default, minutes: toMinutes(state.effective_call_cap_s) }),
+    save.error,
+  );
+  const { editing, form, setForm, close } = editor;
+  const next = form.standard ? null : Math.round(form.minutes * 60);
+  const changed =
+    editing &&
+    (form.standard !== state.call_cap_is_platform_default ||
+      (next !== null && next !== state.effective_call_cap_s));
+  useRowChange(editor, changed);
 
   return (
     <div>
       <SettingRow
         label="Longest one call may run"
-        hint={
-          state.call_cap_is_platform_default
-            ? "WHYB Voice default"
-            : "Just this agent"
-        }
+        hint={state.call_cap_is_platform_default ? undefined : "Just this agent"}
         info={
           <p>
-            A safety limit. It never changes what the agent says. Empty means the standard
-            limit{lanes.data ? ` (${formatCallCap(lanes.data.call_cap_default_s)})` : ""}.
+            A safety limit. It never changes what the agent says. Ours
+            is {lanes.data ? formatCallCap(lanes.data.call_cap_default_s) : "used unless you set one"}.
           </p>
         }
         value={formatCallCap(state.effective_call_cap_s)}
-        action={
-          editing ? undefined : (
-            <button type="button" onClick={() => setEditing(true)} className={TEXT_ACTION}>
-              Change
-            </button>
-          )
-        }
+        action={<RowAction canChange editing={editing} changed={changed} status={saveFeedback.status} onOpen={editor.open} onClose={close} />}
       />
-      {save.error && <ProblemNotice error={save.error} />}
       {editing && (
-        <form
-          className="settings-enter flex flex-wrap items-end gap-3 pb-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (save.isPending) return;
-            save.mutate({ max_call_duration_s: parsed }, { onSuccess: close });
+        <RowEditor
+          label="Set limit"
+          changed={changed}
+          status={saveFeedback.status}
+          refusal={editor.refusal}
+          onCancel={close}
+          onSave={() => {
+            if (!save.isPending && changed) save.mutate({ max_call_duration_s: next }, { onSuccess: close });
           }}
         >
-          {/* The box keeps the limits it is given: typing past one is pulled back to it and
-              said under the box, so an out-of-range number never reaches the server. */}
-          <NumberField
-            label="Seconds"
-            unit="seconds"
-            optional
-            min={lanes.data?.call_cap_min_s ?? 1}
-            max={lanes.data?.call_cap_max_s}
-            largeStep={60}
-            value={parsed !== null && Number.isFinite(parsed) ? parsed : null}
-            onChange={(next) => setSeconds(next === null ? "" : String(next))}
-          />
-          <ActionButton type="submit" variant="primary-sm" status={saveFeedback.status} successLabel="Saved">
-            Set limit
-          </ActionButton>
-          {/* Held while Set limit works; that button carries the spinner. */}
-          <ActionButton variant="secondary-sm" onClick={close} disabled={save.isPending}>
-            Cancel
-          </ActionButton>
-          <span className="basis-full text-xs text-ink-muted">
-            {parsed === null
-              ? "Empty: the standard limit applies."
-              : `${formatCallCap(parsed)} per call.`}
+          <div className={CALL_HANDLING_EDITOR}>
+            {/* The box keeps the limits it is given: typing past one is pulled back to it and
+                said under the box, so an out-of-range number never reaches the server. */}
+            <NumberField
+              label="Minutes"
+              unit="minutes"
+              min={Math.ceil(toMinutes(lanes.data?.call_cap_min_s ?? 60))}
+              max={lanes.data ? Math.floor(toMinutes(lanes.data.call_cap_max_s)) : undefined}
+              step={Number.isInteger(form.minutes) ? 1 : 0.5}
+              largeStep={5}
+              value={form.minutes}
+              onChange={(typed) => setForm((f) => ({ standard: false, minutes: typed ?? f.minutes }))}
+            />
             {/* A failed `lanes` read removes this input's bounds, so it says so. */}
-            {lanes.isError ? " Range didn't load. Wrong values are refused on save." : ""}{" "}
-            {NEXT_CALL_NOTE}
-          </span>
-        </form>
+            {lanes.isError ? (
+              <p className="text-meta text-ink-muted">
+                The range did not load. A wrong number is refused on save.
+              </p>
+            ) : null}
+            <DefaultLine
+              label={`WHYB Voice default${ours === null ? "" : `: ${minutesWords(ours)}`}`}
+              following={form.standard}
+              onFollow={() => setForm((f) => ({ standard: true, minutes: ours ?? f.minutes }))}
+            />
+            <p className="text-meta text-ink-muted">A call in progress is not cut.</p>
+          </div>
+        </RowEditor>
       )}
     </div>
   );
+}
+
+function toMinutes(seconds: number): number {
+  return Math.round((seconds / 60) * 100) / 100;
+}
+
+function minutesWords(minutes: number): string {
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
 }
