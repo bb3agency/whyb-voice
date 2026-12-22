@@ -340,6 +340,8 @@ FORWARDING_TEST_UNIT_TYPE = "forwarding_test_min"
 #: (D-746). Nothing writes it since D-1152; the ledger is append-only, so its rows stay ours.
 #: `public_lookup`: one public fact an agent looked up on a call (D-1164), at our cost.
 PUBLIC_LOOKUP_UNIT_TYPE = "public_lookup"
+#: `recording_hearing_min`: a minute of a recorded call an operator had heard again (D-1175).
+RECORDING_HEARING_UNIT_TYPE = "recording_hearing_min"
 PLATFORM_ABSORBED_UNIT_TYPES = (
     "ai_assist_ktok_in",
     "ai_assist_ktok_out",
@@ -348,6 +350,7 @@ PLATFORM_ABSORBED_UNIT_TYPES = (
     "whatsapp_msg",
     "ai_assist_10ktok_cached_in",
     "public_lookup",
+    "recording_hearing_min",
 )
 
 

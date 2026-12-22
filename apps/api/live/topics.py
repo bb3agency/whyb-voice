@@ -166,6 +166,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "engine_voice_clone_copies": "agents",
     "pipecat_agents": "agents",
     "voice_calls": "calls",
+    "recording_hearings": "calls",
     "extraction_schemas": "agents",
     "action_tools": "agents",
     "action_setups": "agents",
