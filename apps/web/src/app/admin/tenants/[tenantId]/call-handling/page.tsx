@@ -41,9 +41,8 @@ export default function TenantCallHandlingPage({
   const tenant = useTenant(tenantId).data;
   const state = useAdminOrganizationCallHandling(tenantId);
   const save = useAdminSetOrganizationCallHandling(tenantId, tenant?.slug);
-  // The row that saved shows pending and the error face on its save bar, with the refusal
-  // beside it; the bar closes on success, so the success is a toast.
-  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Call settings saved" });
+  // The row that saved says so itself, beside its Change, with a refusal under its own button.
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const write = useAdminAccess("admin:tenants", "change a client's call handling defaults");
   const data = state.data;
 

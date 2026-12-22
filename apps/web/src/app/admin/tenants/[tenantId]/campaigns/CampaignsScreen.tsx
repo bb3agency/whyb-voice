@@ -118,7 +118,7 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
       )}
       {restore.error && <ProblemNotice error={restore.error} />}
       {page.error ? (
-        <ProblemNotice error={page.error} onRetry={() => page.refetch()} />
+        <ProblemNotice what="The campaigns did not load." error={page.error} onRetry={() => page.refetch()} />
       ) : page.isLoading || !page.data ? (
         <Skeleton rows={3} />
       ) : page.data.items.length === 0 ? (

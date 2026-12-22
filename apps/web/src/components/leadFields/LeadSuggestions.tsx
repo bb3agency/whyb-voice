@@ -115,7 +115,7 @@ export function LeadSuggestions({
           Suggested changes
         </h3>
         <div className="mt-2">
-          <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />
+          <ProblemNotice what="The suggested changes did not load." error={query.error} onRetry={() => void query.refetch()} />
         </div>
       </section>
     );
