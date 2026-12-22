@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**1939 faults: 39 A (broken or unreadable), 513 B (clearly wrong), 1387 C (polish).** 18 of 21 areas are in.
+**2158 faults: 40 A (broken or unreadable), 556 B (clearly wrong), 1562 C (polish).** 19 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -15,6 +15,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [07-calls](07-calls.md) | Calls, call-backs, Follow-ups and Make a call | 1 | 31 | 68 |
 | [08-leads](08-leads.md) | Leads, lead page, lead sources, lead details | 3 | 46 | 79 |
 | [09-campaigns](09-campaigns.md) | 09 Campaigns (client list, new, one campaign, edit; admin Campaigns and Campaign setup) | 2 | 24 | 93 |
+| [10-inbound-numbers](10-inbound-numbers.md) | Inbound lines, phone numbers, call forwarding, call handling, line protection (key 10) | 1 | 43 | 175 |
 | [11-integrations](11-integrations.md) | 11 Integrations, API keys, Google/Zoho/HubSpot return page, WhatsApp, and the Integrations section on campaign | 5 | 51 | 61 |
 | [12-billing](12-billing.md) | Billing (/c/sri-clinic/billing and the old addresses /credits, /invoice, /spend, /usage) | 2 | 19 | 69 |
 | [13-client-settings](13-client-settings.md) | Client settings | 2 | 36 | 120 |
@@ -43,6 +44,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-3 | A | /settings/lead-details, How calls end, all widths | The bin deletes an outcome at once: | open |
 | 09-1 | A | `/campaigns/{id}?tab=calls`, 375 | Calls cannot be read on a phone. | open |
 | 09-2 | A | `/campaigns/{id}?tab=checks`, 375 (draft with checks left) | The open tab is cut off at the right edge: | open |
+| 10-1 | A | /phone-number?section=existing → /phone-number/existing-number, all wi | "Add another" cannot add another. | open |
 | 11-1 | A | `/integrations`, any width, when one WhatsApp field is missing | The whole page is replaced by the error screen ("Cannot destructure property 'total' of 'e.messages'"): | open |
 | 11-2 | A | `/integrations`, Send results to, 1024 | The words run out of the buttons: | open |
 | 11-3 | A | `/integrations/developers`, Make an API key drawer, 1440 and 375 | The drawer's one main action, "Make the key", is plain black text, not a button: | open |
@@ -275,6 +277,49 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 09-24 | B | Improve, Follow up on WhatsApp, all widths | The switch is named "On", so when it is off it stands off beside the word "On", with "Sends this message after this campaign's calls." under it. | open |
 | 09-25 | B | Improve, last block, all widths | The test call (saved numbers, number, Call me) stands loose in the last place of the card grid with no card and no title, beside eleven cards that hav | open |
 | 09-26 | B | `/campaigns/{id}/edit`, saved with no name, all widths | "Give this campaign a name." shows only by Save at the foot, about 1,250px below the Name box. | open |
+| 10-2 | B | /inbound/[id] every state, all widths (same folds on every campaign pa | Fold titles too pale at 15px/600: | open |
+| 10-3 | B | /inbound/[id] Test call, 1440/1024 | Number box 35px high beside "Call me" 30px, bottom-aligned, so their middles are about 3px apart. | open |
+| 10-4 | B | /inbound/[id] Test call, all widths | Order fights the task: | open |
+| 10-5 | B | /inbound/[id], all widths, live | Five filled green buttons on one page: | open |
+| 10-6 | B | /inbound/[id] Alerts (also campaigns, Settings Alerts) | "Save alerts" is filled and pressable when nothing changed; every other Save on the page is grey until something changes. | open |
+| 10-7 | B | /inbound/[id] What it notes, all widths | "No details yet." is a tall empty box inside the fold: | open |
+| 10-8 | B | /inbound/[id] What it notes, 375 | "Why?" beside each suggestion is a 32x16px touch target; needs 44px. | open |
+| 10-9 | B | /inbound/[id] Script, no task yet | The same instruction twice, 50px apart, in two wordings: | open |
+| 10-10 | B | /inbound/[id] Voice, staff | The agent picker cannot be used by staff but looks fully live (full ink, white), while switches, ticks and buttons beside it are greyed. | open |
+| 10-11 | B | /inbound list and line header, 375, 1440, 1024 | "1 want a call back": | open |
+| 10-12 | B | /inbound list, line with several numbers, 1440 and 1024 | Phone numbers break in the middle: | open |
+| 10-13 | B | /phone-number, each number an agent uses, 1440/1024 | Agent box 35px beside Save 28px. | open |
+| 10-14 | B | /phone-number?section=existing | The same two facts are told twice in one panel: | open |
+| 10-15 | B | /settings/line-protection, 1440/1024/375 | One filled "Turn line back on" for each trouble, so several filled greens on one page (three with the sample data). | open |
+| 10-16 | B | /settings/line-protection, forwarding not available | It says callers hear "try again later" if the agent stops, then asks for a backup phone without saying what that phone would do. | open |
+| 10-17 | B | /phone-number/existing-number step 1; /settings/line-protection backup | The error shows from the first digit typed, before the owner has finished. | open |
+| 10-18 | B | /settings/call-handling → /agents?open=call-handling, account with sev | The old address lands on the plain agents list with no word about call handling or which page to open. | open |
+| 10-19 | B | call handling rows, all with a form | A refused save is drawn above the opened form, far from the Save just pressed; on a phone it is off the screen. | open |
+| 10-20 | B | /phone-number, a held number | "Released on Monday, 28 December." reads as already done, though the number is still held and can be saved by adding credit. | open |
+| 10-21 | B | /phone-number, a held number | The one action that saves the number, "Add credit", is a plain link at the far right (at 375 a link below), while weaker actions beside it are buttons | open |
+| 10-22 | B | /phone-number, choosing a number, 1440/1024 | City box 35px and digits box 36px beside "Show numbers" 30px. | open |
+| 10-23 | B | /phone-number, no numbers yet, our team buys | The page's main task ("Get a number in your business's name", "Ask for a number") is drawn as a quiet side note: | open |
+| 10-24 | B | /phone-number, buy dialog | It says "₹589 a month while you keep it." but not that the first month is taken from the credit now, nor how much credit is left. | open |
+| 10-25 | B | /phone-number, staff | The agent picker looks live while Save and Release beside it are grey. | open |
+| 10-26 | B | /phone-number?section=existing, test calls not available | "We ring your number. | open |
+| 10-27 | B | /phone-number?section=existing, none set up | The same sentence twice: | open |
+| 10-28 | B | /phone-number/existing-number, last step | "Save and show my codes" is filled and pressable with the box unticked; pressing it does nothing at all, no message. | open |
+| 10-29 | B | /phone-number/existing-number, staff | Staff can fill in all three steps under the note "Only an account owner can set up your existing number."; at the end the box is locked and the filled | open |
+| 10-30 | B | /phone-number/existing-number step 1 | Network starts as "Airtel" for everybody. | open |
+| 10-31 | B | /phone-number/existing-number, business with several WHYB numbers | The guide forwards to the first number on the list and never asks which; the owner first sees it at "Check and confirm" and cannot change it. | open |
+| 10-32 | B | /phone-number/existing-number step 1, wrong number | Two different messages for one mistake in two places: | open |
+| 10-33 | B | /settings/line-protection broken | Three failure notices say "We could not load this." without naming what, one of them in a panel with no title. | open |
+| 10-34 | B | /settings/line-protection backup phone | "Save backup phone" is pressable (filled when no line is stopped) with nothing changed. | open |
+| 10-35 | B | /settings/line-protection backup phone | "Remove" takes the backup phone away at one press with no question, though it leaves callers uncovered; the number is gone from the box. | open |
+| 10-36 | B | /inbound/[id] spreadsheet drawer | An owner whose Google cannot be connected yet still gets the whole form (choice, name, columns) under the notice "Not available on your account yet." | open |
+| 10-37 | B | /inbound/[id] Rehearse, all widths | "Send" is taller than its box and stands above it: | open |
+| 10-38 | B | /inbound/[id] Script, Pip failed | Two filled "Try again" buttons 110px apart for one action, and "Pip's last try did not finish. | open |
+| 10-39 | B | /inbound/[id] What callers will ask, answering (also wherever these qu | Three buttons in a row at three heights: | open |
+| 10-40 | B | /inbound/[id] What callers will ask, answering | "Save answer" is filled and pressable with the box empty; the like form in Improve ("Teach an answer") greys it. | open |
+| 10-41 | B | /inbound/[id] What it notes, adding a detail (also agent page, campaig | One small field shows the word optional twice: | open |
+| 10-42 | B | admin client Call handling, a row opened | "Change" opens a tick already set ("Use the WHYB Voice default: | open |
+| 10-43 | B | /inbound/[id] Edit script, "How it talks" (also agent script page) | The chosen round button is the browser's blue; every other chosen mark in the app is green. | open |
+| 10-44 | B | /inbound/[id] Integrations, "Put back to shared" refused | The error stands under the whole list, not by the row pressed, and does not say which row it is about. | open |
 | 11-6 | B | `/integrations`, Accounts your agents use; all widths | "Connect each one once. | open |
 | 11-7 | B | `/integrations`, page top and Used on calls; agent Actions tab; campai | The three steps (set up once here, allow per agent, switch on per campaign and line) are never said together. | open |
 | 11-8 | B | `/integrations`, set-up drawer; agent Actions tab after switching on;  | "For campaigns and lines you have, switch it on there." names no place and links to none; the owner has to find each campaign alone. | open |
@@ -1125,6 +1170,181 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 09-117 | C | Script tab, call steps with saved versions, 1440 and 375 | At 1440 the buttons take three lines, with "Add a step" and "Open full screen" each alone on one. | open |
 | 09-118 | C | `/campaigns/{id}/edit`, Tries per person | Up to 20 number buttons: | open |
 | 09-119 | C | Script tab, Pip's last try failed or allowance used up, all widths | Two dark "Try again" buttons show at once, one 36px in the band and one 28px in the notice about 250px below, and "See why below" points past three ot | open |
+| 10-45 | C | /inbound/[id] Test call | The same number is written two ways next to each other: | open |
+| 10-46 | C | /inbound/[id] Test call | The chosen saved number is a solid purple pill with white words; every other chosen chip in the app is soft green with green words. | open |
+| 10-47 | C | /inbound/[id] Test call | Saved-number chips have uneven sides: | open |
+| 10-48 | C | /inbound/[id] | Three shapes of Save on one page: | open |
+| 10-49 | C | /inbound/[id] What it notes, not live | Line under Save reads "When you put it live. | open |
+| 10-50 | C | /inbound/[id] Files and notes, Numbers | Two hairlines 17px apart under the section title: | open |
+| 10-51 | C | /inbound/[id] every fold | The rule under a fold title runs 4px past the content on both sides (x 52 to 1136, content 56 to 1132). | open |
+| 10-52 | C | /inbound/[id], 1440 | Content stops at different widths fold by fold: | open |
+| 10-53 | C | /inbound/[id] Improve, 1440/1024 | Cards in a row end at different heights and leave white holes (1024 heights: | open |
+| 10-54 | C | /inbound/[id] Improve | "Mistakes on these calls" 22px above the words, 38px under them (20 and 42 at 375); "Why people said no" and "Your latest test call" also end low. | open |
+| 10-55 | C | /inbound/[id] Improve, What it notes suggestions, Script card, Files f | Cards drawn inside a fold that is itself a card: | open |
+| 10-56 | C | /inbound/[id] Alerts, Test call, What callers will ask, Calls taken | Folds end with too much empty foot: | open |
+| 10-57 | C | /inbound/[id] Integrations | Switches stop 12px short of the list's right edge (704 against 716 at 1024), so they line up with nothing above. | open |
+| 10-58 | C | /inbound/[id] | Links look different for the same job: | open |
+| 10-59 | C | /inbound/[id] Integrations | Last row draws its rule, then empty space to the fold's foot (After the call); During the call ends with a rule then a link. | open |
+| 10-60 | C | /inbound/[id] Integrations, 375 | Each row stands 205px high: | open |
+| 10-61 | C | /inbound/[id] Integrations | Every action wears the same `</>` code icon, a developer's sign an owner cannot read. | open |
+| 10-62 | C | /inbound/[id] folds | Icons that say the wrong thing: | open |
+| 10-63 | C | /inbound/[id] Calls taken | "Needs you" sits about 3px higher than the date and length on its row. | open |
+| 10-64 | C | /inbound/[id] Calls taken | Hint says "The latest calls this line answered." while the list shows a "Missed" call of 0:00. | open |
+| 10-65 | C | /inbound/[id] header, 1440/1024 | "Call back" sits level with the small back link (y 145), not the title (y 168). | open |
+| 10-66 | C | /inbound/[id] long name, 1440 | When the name wraps, the pencil floats 165px right of the words, half way down both lines, and the "Live" pill drops to its own line. | open |
+| 10-67 | C | /inbound/[id] fold headings, 375 | The hint line starts at x 32, under the arrow, while the title starts at x 100; the ⓘ hangs between the two lines. | open |
+| 10-68 | C | /inbound/[id] Files and notes against Alerts | Ticks are two different greens on one page: | open |
+| 10-69 | C | /inbound/[id] Files and notes; /phone-number/existing-number | Tick boxes written without the larger touch size other ticks carry (`touch:h-5 touch:w-5`). | open |
+| 10-70 | C | /inbound/[id] Outside hours | "Never a number on your Do not call list." has no verb: | open |
+| 10-71 | C | /inbound/[id] Outside hours, one day set | Six rows of "Not set" fill 160px to say nothing; Sunday to Saturday are listed even when empty. | open |
+| 10-72 | C | /inbound/[id] Script, nothing to put back | A greyed "Put back the script from before Pip" plus "This is already your version." show when there is nothing to do. | open |
+| 10-73 | C | /inbound/[id] Script, 375 | Small label and answer pairs are evenly spaced (33px apart), so "0 facts" looks as close to the next label as to its own. | open |
+| 10-74 | C | /inbound list and line header, 375 always; 1440 with large figures | Wrapped counts leave a lone "·" at the end of the first line ("7 answered ·"). | open |
+| 10-75 | C | /inbound list, 1024 | Rows stack in four lines (167px each) with Open at the bottom left while 450px to the right is empty. | open |
+| 10-76 | C | /inbound list | "Open" beside a row that is itself a link to the same page. | open |
+| 10-77 | C | /inbound, New line open | The form that replaces the New line button has no heading and does not say the line can be named later; at 1440 a 1120px panel holds one 320px box. | open |
+| 10-78 | C | /inbound/[id]/callers | Filter says "Missed 2", the rows say "Not answered" and "Hung up quickly": | open |
+| 10-79 | C | /inbound/[id]/callers, caller with no name | The detail line starts in lower case: | open |
+| 10-80 | C | /inbound/[id]/callers | The caller's name opens the call but looks like plain bold words, and is a 22px high target on a phone; "Left you a message" gives no other way to hea | open |
+| 10-81 | C | /inbound/[id]/callers | "Everyone" carries no count while the other three do. | open |
+| 10-82 | C | /inbound, /inbound/[id], /phone-number, line protection, staff | The staff note takes a whole 68px panel for one line ("Only an account owner can set up inbound lines."), words 34px in against 20px for the rows belo | open |
+| 10-83 | C | every page here when broken (list, line, callers, numbers, protection) | Failure notice sits 34px in (30 at 375) with a coloured bar inside a panel padded 20 (16), and tells the owner to try again three ways: | open |
+| 10-84 | C | /inbound/[id]/callers broken | Back link reads "The line" when the line's name did not load. | open |
+| 10-85 | C | /phone-number, 375 | The greyed Save stretches the full 309px while "Release this number" and "Change in Inbound" under and above are only as wide as their words. | open |
+| 10-86 | C | /phone-number | Numbers are in typewriter letters at 19px, heavier than the panel title (17px) above them; the same numbers are in the normal face on /inbound and in  | open |
+| 10-87 | C | /phone-number "Ask callers to save your number", 375 | 20px above the title, 39px under "Change where it goes from"; the two links have 26px of air between them. | open |
+| 10-88 | C | /phone-number "Ask callers to save your number" | Switch is on and green while the line beside it says nothing is being sent. | open |
+| 10-89 | C | /phone-number, /settings/line-protection, /inbound | Letter in the small agent mark is 11px. | open |
+| 10-90 | C | /phone-number "Calls at once" | Panel title "Calls at once", then its first line "9 calls at once", and the page's top line says "9 calls at once" again. | open |
+| 10-91 | C | /phone-number and /phone-number?section=existing | The page's top line drops its counts on the second section, so the title area jumps in height at 375 (22px). | open |
+| 10-92 | C | /phone-number spam fold | Title wraps ("If callers see "Suspected / spam"") and the icon chip appears here only; no other panel on the page has one. | open |
+| 10-93 | C | /phone-number/existing-number, number set up | The whole page is one notice bar inside a panel: | open |
+| 10-94 | C | /phone-number?section=existing | Two buttons for one test on one screen: | open |
+| 10-95 | C | /phone-number?section=existing | "Things to try with the test" is the browser's own fold (black ▶) while "Why?" beside it uses the kit's arrow. | open |
+| 10-96 | C | /phone-number?section=existing, 375 | "Change" floats 11px lower than "Calls", away from the words it changes, and those words drop below it. | open |
+| 10-97 | C | /phone-number?section=existing, 375 | "Why?" opens a tall gap: | open |
+| 10-98 | C | /phone-number?section=existing | "Add another" (a link) and "Stop using this number" (a red link) are words only while every other action here is a button. | open |
+| 10-99 | C | /settings/line-protection backup phone | Number shown raw, "+919000000010"; everywhere else it is spaced. | open |
+| 10-100 | C | /settings/line-protection backup phone | The hint sits between the label and the box here; other fields put it under the box. | open |
+| 10-101 | C | /settings/line-protection, 375 | "Save backup phone" and "Remove" stack as two uneven widths (191 and 118px) in a column; "Turn line back on" above is full width. | open |
+| 10-102 | C | /settings/line-protection, each trouble | Foot of a trouble is 24px, top 16px; at 1440 the last button is 25px over the rule. | open |
+| 10-103 | C | /settings/line-protection ring-back buttons | Each caller to ring is a button named only by a time ("Call at 12 Dec, 09:30 am"), which also reads as if it books a call at that time. | open |
+| 10-104 | C | /settings/line-protection suggested fixes | A refused Dismiss shows its error under the whole list, not on the row pressed. | open |
+| 10-105 | C | /settings/line-protection staff | The staff note stands on the bare page, not in a panel as on the other pages here. | open |
+| 10-106 | C | call handling rows (agent Settings, admin defaults) | Raw small sizes (`text-sm`, `text-xs`) instead of the kit's words sizes. | open |
+| 10-107 | C | all routes here | `font-medium` asks for a weight the Nilo font lacks and shows as regular, so these read no stronger than plain words: | open |
+| 10-108 | C | /inbound/[id] What it notes suggestions, all widths | "Check now" ends 7px and the ✕ column 10px short of the card's inner right edge, where the row rules end (1108 and 1105 against 1115 at 1440). | open |
+| 10-109 | C | /inbound/[id] What callers will ask | Rows are lopsided: | open |
+| 10-110 | C | /settings/line-protection suggested fixes | "Dismiss" stands 29px from its neighbour button; paired buttons elsewhere are 8px apart. | open |
+| 10-111 | C | /phone-number?section=existing, 1440 | Rows put the name at the far left and the answer at the far right of a 1080px line, so the eye crosses 640px of nothing. | open |
+| 10-112 | C | /phone-number, top line with mixed numbers | "3 numbers, 1 ready, 1 stopped." does not add up; the one with no agent is left out. | open |
+| 10-113 | C | /phone-number, a held and unconfirmed number | Two side-barred notices (red, amber) and a picker stack inside one card row: | open |
+| 10-114 | C | /phone-number "Not confirmed as a calling number" | A legal tick sits above a small grey line of numbers and a grey "Tick the statement above first." under a grey button: | open |
+| 10-115 | C | /phone-number, choosing a number, 375 | City box 158px, digits box 248px and button 116px: | open |
+| 10-116 | C | /phone-number, choosing a number, 375 | In each result, price and Buy stand at the left under the city, each row 130px high, with the right half empty. | open |
+| 10-117 | C | /phone-number, choosing a number | Panel title, "3. | open |
+| 10-118 | C | /phone-number steps 1 to 3 | Finished steps keep two lines ("Your business is verified.", "Approved.") that repeat their "Done" pill. | open |
+| 10-119 | C | /phone-number steps, 375 | "Done" drops to its own line under "2. | open |
+| 10-120 | C | /phone-number, verify step | The page's next step ("Verify your business") is a small outline button, while greyed Save is the only filled shape on the page. | open |
+| 10-121 | C | /phone-number, details refused | One refusal told three ways: | open |
+| 10-122 | C | /phone-number, trial ended | "Add credit" said three times in four lines: | open |
+| 10-123 | C | /phone-number "Your new number" | "Step 1 of 4" never says what the four steps are. | open |
+| 10-124 | C | /phone-number "Your new number", certificate returned | Our message that the certificate must be sent again has the calm grey bar and the title "From us", so it reads as news. | open |
+| 10-125 | C | /phone-number "Your new number", certificate | Two labels for one choice: | open |
+| 10-126 | C | /phone-number "Your new number", certificate step and callers step | Empty foot: | open |
+| 10-127 | C | /phone-number "Your new number", callers step | "+91 98123 45678 / Still goes to your old number." does not say that this is the owner's own published number. | open |
+| 10-128 | C | /phone-number, release dialog | Three facts in a bullet list with an amber bar inside a small dialog; bullets start 30px in from the title. | open |
+| 10-129 | C | /phone-number, release button | "Release this number" is jargon; nothing beside it says the number is given up for good until it is pressed. | open |
+| 10-130 | C | /phone-number, buy dialog | The number is in the normal face in the title and in typewriter letters in the list just pressed. | open |
+| 10-131 | C | /phone-number broken | Five red-barred failure notices at once for one outage, each with four lines and its own Try again. | open |
+| 10-132 | C | /phone-number "Calls at once" broken | "Calls at once" then "Calls at once did not load." | open |
+| 10-133 | C | /phone-number, staff | The switched-off "Change where it goes from" link is pale green (2.5:1), not the grey used for other switched-off controls. | open |
+| 10-134 | C | /phone-number spam fold, open | Steps are 1.7 lines apart unevenly: | open |
+| 10-135 | C | /phone-number?section=existing, landline | An 040 landline shows as "+91 40234 56789", split like a mobile; it is 040 2345 6789. | open |
+| 10-136 | C | /phone-number?section=existing | "Things to try with the test" is the same three lines for every line, though two are about a mobile that rings first ("Switch the phone off", "after t | open |
+| 10-137 | C | /phone-number?section=existing | The test block ("We ring your number…") has no heading, so its "Working 11 Oct" reads as part of the codes fold above. | open |
+| 10-138 | C | /phone-number?section=existing, codes open | "Airtel's own page lists the all-calls code." is unclear: | open |
+| 10-139 | C | /phone-number?section=existing, codes open | Copy icons stop 8px short of the right edge where the rules end, and have no word; on a phone nothing dials the code for the owner. | open |
+| 10-140 | C | /phone-number?section=existing, changing calls, 1440 | "How long your phone rings first" is a 1080px box for "20 seconds". | open |
+| 10-141 | C | /phone-number?section=existing, changing calls | Cancel and Save are at the right; every other form in this area has its buttons at the left. | open |
+| 10-142 | C | /phone-number?section=existing, changing calls | The form opens three rows below "Calls", after "Caller's number" and "Two calls at once", and the old value stays above it. | open |
+| 10-143 | C | /phone-number?section=existing, changing calls | "0 seconds: | open |
+| 10-144 | C | /phone-number?section=existing | "Codes for your phone" and "To switch it off" folds end with a rule, other rows do not, and gaps between blocks run 27, 45, 61px. | open |
+| 10-145 | C | /phone-number?section=existing, several numbers | Two numbers' facts, tests and red links run on in one 1350px panel, parted only by a hairline; the number itself is a 15px fact, not a heading. | open |
+| 10-146 | C | /phone-number?section=existing, none set up | 22px above, 38px under. | open |
+| 10-147 | C | /phone-number?section=existing | "Forwards to: | open |
+| 10-148 | C | /phone-number/existing-number step 2 | "How long your phone rings first" is asked before either choice is picked, and stays when "Your agent answers every call" is chosen. | open |
+| 10-149 | C | /phone-number/existing-number, review | "Your number 9812345678" unspaced beside "+91 80000 00010" spaced. | open |
+| 10-150 | C | /phone-number/existing-number, 1440/1024 | "Use your existing number" is the page title and, 120px lower, the panel's title again. | open |
+| 10-151 | C | /phone-number/existing-number, all widths | The ✕ sits 13px in from the right edge of the boxes below (33px from the screen edge at 375, words are 16). | open |
+| 10-152 | C | /phone-number/existing-number, 1440 | Back is 35px high beside Next at 37px. | open |
+| 10-153 | C | /phone-number/existing-number, 375 | "Back" is 116px wide on step 2 and 110 on step 3 while Next is 66px: | open |
+| 10-154 | C | /phone-number/existing-number step 1, 375 | The Mobile / Landline / Office system control stops 12px short of the boxes above and below (347 against 359). | open |
+| 10-155 | C | /phone-number/existing-number, 1440 | Guide panel is 768px and hard left; the staff note above it is 1120px; the phone number box is 718px wide for ten digits. | open |
+| 10-156 | C | /phone-number/existing-number, no WHYB number yet | The whole page is one side-barred line "Get your WHYB Voice number first" with no reason shown (it is behind ⓘ). | open |
+| 10-157 | C | /phone-number/existing-number and /phone-number?section=existing | Three names for one thing: | open |
+| 10-158 | C | /settings/line-protection, no problems | "No problems in the last 30 days." is centred under a left-aligned title. | open |
+| 10-159 | C | /settings/line-protection, a problem open, 375 | Fold "What happened" opens on a first line that is again "What happened". | open |
+| 10-160 | C | /settings/line-protection, problems | "Ongoing"/"Fixed" stands at the right for short titles and drops to its own line for longer ones at 375. | open |
+| 10-161 | C | /settings/line-protection, problems | "Your part" is regular weight like the sentence beside it (asks for 500), "What happened" is semibold, "Ring back · 3" regular: | open |
+| 10-162 | C | /settings/line-protection, problems | Fixed problems take the same room as open ones (232px each at 1440, 500px at 375), so the open one is not set apart. | open |
+| 10-163 | C | /settings/line-protection, turn back on dialog | Button "Turn line back on", dialog "Turn Asha back on?", its button "Turn it back on": | open |
+| 10-164 | C | /settings/line-protection, suggested fix dialog | It repeats the reason but not what will change ("Go back to the script from 9 December / Callers hung up twice as often…"), and is not a question like | open |
+| 10-165 | C | /settings/line-protection suggested fixes | Same-rank buttons have different side room: | open |
+| 10-166 | C | /inbound/[id] "Give this line its own spreadsheet" drawer, Google not  | "Make the spreadsheet" is filled and pressable though the drawer itself says "Not connected"; pressing it only answers "Connect Google Sheets first.", | open |
+| 10-167 | C | /inbound/[id] spreadsheet drawer | "Connect Google" switched off is pale green (2.5:1) and reads as a faded link; at 375 it stands mid-way beside two lines while "Not connected" drops u | open |
+| 10-168 | C | /inbound/[id] spreadsheet drawer | "Spreadsheet" is a dark semibold label, "Name of the new spreadsheet" and "Columns" small grey ones, though all three name a field. | open |
+| 10-169 | C | drawers here (Spreadsheet, Rehearse, What it is told), all widths | The ✕ sits lower than the title: | open |
+| 10-170 | C | drawers and dialogs | "Cancel" 35px beside filled "Make the spreadsheet" 37px. | open |
+| 10-171 | C | /inbound/[id] Rehearse | Three grey lines say nearly one thing before the box: | open |
+| 10-172 | C | /inbound/[id] Rehearse; What it is told | Drawer is 512px wide for Rehearse and 704px for one block of words. | open |
+| 10-173 | C | /inbound/[id] What it is told | The line under the title sits in the body, 25px under the rule; other drawers put it in the header beside the title, so header heights differ (60 agai | open |
+| 10-174 | C | /inbound/[id] Script, Pip failed | "Try again" 28px beside "Dismiss" 30px. | open |
+| 10-175 | C | /inbound/[id] Edit script | "Edit your script" panel: | open |
+| 10-176 | C | /inbound/[id] Edit script | Title "Edit your script" 17px beside sister card title "Let Pip, our AI agent, write the script" 15px; card padding 16px beside other cards on the pag | open |
+| 10-177 | C | /inbound/[id] Edit script | "Close" is 103px wide with 35px sides; "Edit", "Answer", "Accept" have 13px. | open |
+| 10-178 | C | /inbound/[id] Numbers, adding one | A second filled button "Add it" in a small form; label just "Number"; list rule 448px, picker 320px. | open |
+| 10-179 | C | /inbound/[id] What this line is for, editing | Box has no label (only the fold's hint, far above) and no Pip help; Cancel is as wide as Save. | open |
+| 10-180 | C | /inbound/[id] Outside hours, calls cannot be placed | "See your agents" is 8px in from the words above it, 23px of space around it. | open |
+| 10-181 | C | /inbound/[id] Archive dialog | It says "Its calls stay in your call logs." but not that the line stops answering, nor whether it can be brought back. | open |
+| 10-182 | C | /inbound/[id] Archive | Button "Archive this line" (30px) opens "Archive" and "Keep it"; other dialogs here say "Cancel". | open |
+| 10-183 | C | /inbound/[id] Improve | The highlighted step in "Where people drop off" hangs 6px outside the bars above and below it on both sides. | open |
+| 10-184 | C | /inbound/[id] Your test calls, 375 | Buttons sit at the right under left-aligned words, leaving 85px empty at the left; "Play recording" is a box, "Open the call" an underlined link besid | open |
+| 10-185 | C | /inbound/[id] Test call | "Tick that this number is your own." is 14px beside the button at 1440, and between box and other notes at 375, three lines before the tick. | open |
+| 10-186 | C | phone service strip, 1440, details open | A blank 25px between the message and its list; the list has 16px bullets and pushes the whole page down 117px (201px at 375). | open |
+| 10-187 | C | phone service strip | "Calls are paused: | open |
+| 10-188 | C | /inbound with the phone service down | Two strips stack over the page (paused, and Sunday notice), 163px at 1440 and 323px at 375, and the lines below still say "Live" in green. | open |
+| 10-189 | C | admin client Call handling (`components/callHandlingDefaults.tsx`), 14 | 33px above the first row and 35px under the last inside the panel; panel rule is 18 to 20. | open |
+| 10-190 | C | admin client Call handling, all widths | "WHYB Voice default" repeated on all seven rows. | open |
+| 10-191 | C | admin client Call handling | "Wait before a filler line" is the only row whose explanation is in the open, joined to the default note; "filler line" is jargon; "your agent" on an  | open |
+| 10-192 | C | admin client Call handling, 375 | The answer sits under the name with no name of its own, and "Change" floats level with the middle of the title; ⓘ is apart from the words it explains  | open |
+| 10-193 | C | admin client Call handling, 375 | Seven sub-links wrap to three rows (144px), with 12px more room before the chosen one. | open |
+| 10-194 | C | admin, 1440 and 375 | Client name 17px, smaller than the page title "Call handling" 26px under it; two menus and a title before the content, 400px down (592 at 375). | open |
+| 10-195 | C | /inbound/[id] What callers will ask, answering | "Not something we answer" is a loose green link on its own line, 12px in from everything above it, with 30px of air under it; it takes the question aw | open |
+| 10-196 | C | /inbound/[id] What callers will ask, answering | The box has no label or hint; the like box in Improve says "What the agent should say". | open |
+| 10-197 | C | /inbound/[id] What it notes, adding a detail | "Required" has no word on what it does (the agent keeps asking? the call fails?), and sits 3px above the middle of its switch. | open |
+| 10-198 | C | /inbound/[id] What it notes, adding a detail | Move up, move down and delete stand 4px apart (8 is the least); delete, the one that loses work, is the only one that looks live when there is one det | open |
+| 10-199 | C | /inbound/[id] What it notes, adding a detail | A new empty detail gives an amber warning at once ("Give every detail a name.") beside Save, before anything is typed; and all "Accept" buttons above  | open |
+| 10-200 | C | /inbound/[id] What it notes | First rule stands directly under the suggestions card (17px) and "Detail 1" is a small grey label, so the new form reads as part of the card. | open |
+| 10-201 | C | /inbound/[id] What it notes, Import from another line | The menu is narrower (192px) than its button (208px) and lies over Save; items say "Draft" where the list page says "Not live yet". | open |
+| 10-202 | C | /inbound/[id] Edit script, Quick facts opened | It opens onto a bare link "+ Add a question and answer" and a greyed Save; one more press is needed before anything can be typed. | open |
+| 10-203 | C | /inbound/[id] What it notes, "Why?" pressed | The link turns into "Hide" (26x16px touch), and the reason follows in the same small grey as the count, so nothing says it is the answer. | open |
+| 10-204 | C | /inbound/[id] Teach an answer, 375 | The question to answer is 14px, smaller than the reason above and the box below. | open |
+| 10-205 | C | admin client Call handling, a row opened | The value is told three times: | open |
+| 10-206 | C | admin client Call handling, 375, a row opened | 46px above "Close", 33px under it; the tick stands beside the first of two lines. | open |
+| 10-207 | C | /inbound/[id] Edit script, "How it talks" | "In plain English." under two labels gives no example of what to type; the hint stands between label and box, other fields here put it under the box. | open |
+| 10-208 | C | /inbound/[id] Edit script, "How it talks" | The closed row says "English words: | open |
+| 10-209 | C | /inbound/[id] renaming the line | ✓ and ✕ are bare icons with no words; box edge touches the "Today" line under it (13px), title jumps from 26px text to a box, and at 375 "Live" drops  | open |
+| 10-210 | C | admin client Call handling, several rows opened | Six rows can stand open at once, each with its own tick and Close, adding 587px; labels inside ("Ask whether they are still there") are bolder than th | open |
+| 10-211 | C | agent Settings, "How it handles calls" (`/agents/[id]?section=settings | "WHYB Voice default" under seven of ten rows; "Quick (0.25 s)", "3.5 s", "15 s" use a bare s while the first row says "10 minutes". | open |
+| 10-212 | C | agent Settings, "How it handles calls" | Three kinds of control for ten like rows: | open |
+| 10-213 | C | agent Settings, "How it handles calls", 375 | ⓘ drifts to the right of wrapped names (gap up to 55px) and "Change" floats beside the name, two lines above the answer it changes. | open |
+| 10-214 | C | call handling, a row opened with own choice | A rule cuts the form from its Save and hangs 4px past the row's edges both sides (x 49 to 1136 against 53 to 1132); 28px under Save against 12 above. | open |
+| 10-215 | C | call handling "Pause", opened | One pause set three ways at once: | open |
+| 10-216 | C | call handling "Pause", opened | "Applies from the next call. | open |
+| 10-217 | C | call handling "If the caller goes quiet", opened | Three settings with three default ticks in one form, over 480px tall before Save; "15 s" beside "3 min" on one slider, "How many times" as five square | open |
+| 10-218 | C | /inbound/[id] Integrations | "Changed here: | open |
+| 10-219 | C | /inbound/[id] Integrations | An action marked "Not connected" still has a green switch that is on, so it looks as if it works. | open |
 | 11-57 | C | `/integrations`, account names, 1440 and 375 | A long email splits mid-word anywhere it does not fit. | open |
 | 11-58 | C | `/integrations`, Send results to, 1440 | The three buttons of a row stack three high, making each row about 130 px. | open |
 | 11-59 | C | `/integrations`, Send results to | "Google connection ready" and "LeadSquared keys saved" stand under a heading "Key". | open |
