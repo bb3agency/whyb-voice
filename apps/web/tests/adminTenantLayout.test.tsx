@@ -125,6 +125,10 @@ describe("the tenant read belongs to the layout", () => {
     await screen.findByText("We could not read this client.");
     expect(container.textContent).not.toContain("Sub-page body");
     expect(container.textContent).not.toContain("not found");
+    expect(screen.getByText("This client did not load.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "All clients" }).getAttribute("href")).toBe("/admin");
+    expect(screen.getByRole("navigation", { name: "Client sections" })).toBeTruthy();
   });
 });
 
@@ -223,6 +227,8 @@ describe("an erased client", () => {
     expect(container.textContent).toContain("Client not found.");
     expect(container.textContent).not.toContain("Erased client");
     expect(screen.queryByText("Sub-page body")).toBeNull();
+    expect(screen.getByRole("link", { name: "All clients" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Client sections" })).toBeNull();
   });
 
   it("leaves a non-404 failure on the Closing route exactly as it was", async () => {

@@ -57,7 +57,22 @@ export function TenantShell({ tenantId, children }: { tenantId: string; children
     if (isErasedClosureRead(tenantQuery.error, tenantId, pathname)) {
       return <ErasedClientShell tenantId={tenantId}>{children}</ErasedClientShell>;
     }
-    return framed(<ProblemNotice what="This client did not load." error={tenantQuery.error} onRetry={() => void tenantQuery.refetch()} />);
+    const missing = tenantQuery.error instanceof ApiProblem && tenantQuery.error.status === 404;
+    return (
+      <div className={look ? "space-y-5" : "space-y-8 pb-12"}>
+        <h1 className={look ? "text-heading text-ink" : "text-title text-ink"}>Client not available</h1>
+        {/* The other pages of a client that is there can be tried; those of one that is not cannot. */}
+        {!missing && <TenantSectionNav tenantId={tenantId} />}
+        {framed(
+          <div className="space-y-4">
+            <ProblemNotice what="This client did not load." error={tenantQuery.error} onRetry={() => void tenantQuery.refetch()} />
+            <Link href="/admin" className={SECONDARY_BUTTON}>
+              All clients
+            </Link>
+          </div>,
+        )}
+      </div>
+    );
   }
   // Loading, and also a read the browser has parked while offline (the shell's offline
   // strip says why): neither is "no such client", so neither says it.
@@ -289,21 +304,30 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
   );
 }
 
+/** The room left before the first word shown, which the row's edge shade falls on. */
+const EDGE = 12;
+
 /**
- * Brings a link into view in the row that scrolls it. Not `scrollIntoView`: with
- * `block: "nearest"` it also scrolls the page whenever the item is below the fold. No smooth
- * scroll: it runs on every navigation.
+ * Brings a link into view in the row that scrolls it, with the row starting on a whole word.
+ * Not `scrollIntoView`: with `block: "nearest"` it also scrolls the page whenever the item is
+ * below the fold. No smooth scroll: it runs on every navigation.
  */
 function scrollRowTo(link: HTMLAnchorElement | null) {
-  let row = link?.parentElement ?? null;
-  while (row && !(row.scrollWidth > row.clientWidth && /auto|scroll/.test(getComputedStyle(row).overflowX))) {
-    row = row.parentElement;
-  }
-  if (!link || !row) return;
-  const item = link.getBoundingClientRect();
-  const box = row.getBoundingClientRect();
-  if (item.left < box.left) row.scrollLeft += item.left - box.left - 8;
-  else if (item.right > box.right) row.scrollLeft += item.right - box.right + 8;
+  const list = link?.closest("ul");
+  const row = list?.parentElement;
+  if (!link || !list || !row) return;
+  list.style.paddingRight = "";
+  if (row.scrollWidth <= row.clientWidth) return;
+  const origin = row.getBoundingClientRect().left - row.scrollLeft;
+  const needed = link.getBoundingClientRect().right - origin - row.clientWidth;
+  const starts = [...list.querySelectorAll("a")].map(
+    (each) => each.getBoundingClientRect().left - origin + parseFloat(getComputedStyle(each).paddingLeft) - EDGE,
+  );
+  const start = needed <= 0 ? 0 : (starts.find((at) => at >= needed) ?? needed);
+  // The last links cannot reach the row's start by themselves.
+  const short = start - (row.scrollWidth - row.clientWidth);
+  if (short > 0) list.style.paddingRight = `${short}px`;
+  row.scrollLeft = start;
 }
 
 /**
