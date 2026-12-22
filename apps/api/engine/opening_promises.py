@@ -49,6 +49,17 @@ async def have_opening_made(ref: EngineAgentRef) -> None:
             await enqueue_outbox(session, job=MAKE_OPENING_JOB, payload={"ref": ref})
 
 
+async def have_names_untaught(ref: EngineAgentRef) -> None:
+    """Promise the client's dictionary without the names of an agent that is gone or archived,
+    which would go on changing how its other agents speak."""
+    tenant_id = tenant_of_pipecat_ref(ref)
+    if tenant_id is None:
+        return
+    async with joined_tenant_session(tenant_id) as session:
+        if await koyal_dictionaries.note_wanted(session, tenant_id):
+            await have_dictionary_synced(session, tenant_id)
+
+
 async def have_koyal_openings_made(tenant_id: UUID) -> int:
     """The openings of one client's Koyal agents that are not the ones kept, once its dictionary is
     what it will be. How many were asked for."""
@@ -69,5 +80,6 @@ __all__ = [
     "SYNC_DICTIONARY_JOB",
     "have_dictionary_synced",
     "have_koyal_openings_made",
+    "have_names_untaught",
     "have_opening_made",
 ]

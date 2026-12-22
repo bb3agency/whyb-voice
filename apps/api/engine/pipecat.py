@@ -122,7 +122,7 @@ from apps.api.engine.forwarding_probe import (
 )
 from apps.api.engine.loop_health import loop_reading
 from apps.api.engine.loop_wake import before_a_dial
-from apps.api.engine.opening_promises import have_opening_made
+from apps.api.engine.opening_promises import have_names_untaught, have_opening_made
 from apps.api.engine.own_stack import (
     CLEAR_PROVIDER,
     GNANI_PROVIDER,
@@ -1036,6 +1036,7 @@ class PipecatEngine:
         names = [name for label in drifted for name in _SETTING_FIELDS[label]]
         fields = {name: getattr(cfg, name) for name in names}
         await records.change_config(ref, lambda held: held.model_copy(update=fields))
+        await have_opening_made(ref)
         log.info(
             "engine_agent_settings_put_back",
             extra={"engine": self.name, "moved": list(drifted)},
@@ -1044,6 +1045,7 @@ class PipecatEngine:
     async def delete_agent(self, ref: EngineAgentRef) -> None:
         """The agent's calls stay: they are the client's record, not the agent's."""
         await records.forget_agent(ref)
+        await have_names_untaught(ref)
 
     # --- calls -------------------------------------------------------------------------
 

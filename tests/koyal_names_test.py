@@ -389,6 +389,72 @@ async def test_an_agent_that_leaves_koyal_or_teaches_nothing_takes_its_dictionar
     assert await sync(place) == "none"
 
 
+async def test_a_deleted_agents_names_are_taken_from_the_dictionary_of_the_others(
+    carrier: FakeCarrier, switched_on: None, plivo: FakeAccount
+) -> None:
+    place = await koyal_place(script('Varsha as "Varshaa"'))
+    other = config(
+        place.tenant, uuid.uuid4(), engine_voice_id=MAN, system_prompt=script('Teja as "Thayja"')
+    )
+    gone = await PipecatEngine().create_agent(other)
+    await sync(place)
+    asked = await promised(place, "sync_koyal_dictionary")
+    await PipecatEngine().delete_agent(gone)
+    assert await promised(place, "sync_koyal_dictionary") == asked + 1
+    assert (await speaking_of(place)).dictionary_id is None, "it still teaches the gone agent's"
+    assert await sync(place) == "made"
+    [held] = plivo.held.values()
+    assert [rule["word"] for rule in held["rules"]] == ["Varsha"]
+
+
+async def test_an_archived_agent_no_longer_decides_how_a_name_is_said(
+    carrier: FakeCarrier, switched_on: None, plivo: FakeAccount
+) -> None:
+    from apps.api.agents.lifecycle import archive_agent, create_agent
+
+    place = await koyal_place(script('Teja as "Tejaa"'))
+    async with tenant_session(place.tenant) as session:
+        archived = await create_agent(
+            session,
+            tenant_id=place.tenant,
+            name="Meera",
+            direction="inbound",
+            language_primary="te-IN",
+        )
+    old = config(
+        place.tenant, archived, engine_voice_id=MAN, system_prompt=script('Teja as "Thayja"')
+    )
+    ref = await PipecatEngine().create_agent(old)
+    assert await sync(place) == "removed", "taught two ways, so in no dictionary"
+    async with tenant_session(place.tenant) as session:
+        await session.execute(
+            text("UPDATE agents SET engine_agent_ref = :r WHERE id = :a"),
+            {"r": ref, "a": archived},
+        )
+        asked = await promised(place, "sync_koyal_dictionary")
+        await archive_agent(session, tenant_id=place.tenant, agent_id=archived)
+    assert await promised(place, "sync_koyal_dictionary") == asked + 1
+    assert await sync(place) == "made"
+    [held] = plivo.held.values()
+    assert held["rules"] == [{"word": "Teja", "kind": "respell", "value": "Tejaa"}]
+
+
+async def test_a_voice_put_back_by_the_settings_check_brings_its_names_and_its_opening(
+    carrier: FakeCarrier, switched_on: None, plivo: FakeAccount
+) -> None:
+    place = await make_place(system_prompt=script('Varsha as "Varshaa"'))
+    assert await promised(place, "sync_koyal_dictionary") == 0
+    engine, wanted = PipecatEngine(), on_koyal(place, script('Varsha as "Varshaa"'))
+    await engine.repair_settings(place.ref, wanted, await engine.settings_drift(place.ref, wanted))
+    assert await promised(place, "sync_koyal_dictionary") == 1
+    assert await sync(place) == "made"
+    before = await promised(place, "make_opening_sound")
+    assert await opening_sound.make(place.ref) == "made"
+    sarvam = on_koyal(place, script('Varsha as "Varshaa"'), engine_voice_id="sarvam-v3-priya")
+    await engine.repair_settings(place.ref, sarvam, await engine.settings_drift(place.ref, sarvam))
+    assert await promised(place, "make_opening_sound") == before + 1, "the kept one is Koyal's"
+
+
 async def test_an_agents_own_cartesia_dictionary_is_never_named_to_plivo(
     carrier: FakeCarrier, switched_on: None, plivo: FakeAccount
 ) -> None:

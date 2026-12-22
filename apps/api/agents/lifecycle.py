@@ -119,6 +119,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.transition import transition_status
 from apps.api.engine import get_engine
+from apps.api.engine.opening_promises import have_names_untaught
 from apps.api.tenancy.business_copy import Capabilities, capabilities_for
 from apps.api.tenancy.lifecycle import assert_account_open
 
@@ -1120,6 +1121,8 @@ async def archive_agent(
     if moved:
         ref = await _engine_agent_ref(session, agent_id)
         await retire_in_call_actions(agent_id=agent_id, ref=ref)
+        if ref is not None:
+            await have_names_untaught(ref)
     return LifecycleResult(
         agent_id=agent_id, status="archived", changed=moved, numbers_released=released
     )
