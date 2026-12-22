@@ -38,7 +38,7 @@ export function CallHeader({
   const facts = [
     detail.direction === "outbound" ? "Outgoing" : "Incoming",
     formatIST(detail.started_at),
-    detail.duration_s == null ? null : formatDuration(detail.duration_s),
+    detail.duration_s ? `Length ${formatDuration(detail.duration_s)}` : null,
     detail.agent_name ?? null,
   ].filter((fact): fact is string => Boolean(fact));
   return (
@@ -139,7 +139,7 @@ export function CallTop({
   const facts = [
     detail.direction === "outbound" ? "Outgoing" : "Incoming",
     formatIST(detail.started_at),
-    detail.duration_s == null ? null : formatDuration(detail.duration_s),
+    detail.duration_s ? `Length ${formatDuration(detail.duration_s)}` : null,
   ].filter((fact): fact is string => Boolean(fact));
   return (
     <PageTop
@@ -168,7 +168,10 @@ export function CallTop({
             {detail.caller_e164 && (
               <span role="listitem" className="inline-flex items-center gap-1 text-ink">
                 {named ? <MonoValue>{formatPhone(detail.caller_e164)}</MonoValue> : null}
-                <CopyButton value={detail.caller_e164} label="Copy phone number" />
+                {/* Its press area reaches past the line without setting the line's height. */}
+                <span className="-my-2 -mr-2 inline-flex touch:-my-3">
+                  <CopyButton value={detail.caller_e164} label="Copy phone number" />
+                </span>
               </span>
             )}
             {facts.map((fact) => (

@@ -161,7 +161,7 @@ describe("the verdict", () => {
     expect(screen.getAllByText("Lakshmi")[0].closest("section")).toBeNull();
     expect(screen.getByText("+91 98765 43210")).toBeTruthy();
     // ONE filled action, its label the consequence, and the lead one quiet link away.
-    const action = screen.getByRole("link", { name: "Call back now" });
+    const action = screen.getByRole("link", { name: "Call back" });
     // It opens Make a call, the one form, with this call filled in.
     expect(action.getAttribute("href")).toBe("/c/acme/make-a-call?call=c1");
     expect(action.className).toContain("bg-action");
@@ -171,13 +171,12 @@ describe("the verdict", () => {
     expect(verdict.compareDocumentPosition(conversation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("names a call back the caller asked for and nobody booked, in the warning tone", async () => {
+  it("names a call back the caller asked for and nobody booked", async () => {
     await renderClientPage(
       page,
       routes(detail({ outcome_tag: "needs_you", callback_requested: true, callback: null })),
     );
-    const heading = await screen.findByRole("heading", { name: "Needs you" });
-    expect(heading.className).toContain("text-warn");
+    expect(await screen.findByRole("heading", { name: "Needs you" })).toBeTruthy();
     expect(screen.getByText("They asked for a call back. None is booked.")).toBeTruthy();
   });
 
@@ -275,14 +274,14 @@ describe("the verdict", () => {
 
     await renderClientPage(page, routes(detail({ summary: null, summary_state: "failed" })));
     expect(
-      await screen.findByText("Couldn't write a summary. The full chat is below."),
+      await screen.findByText("Couldn't write a summary. Read the conversation."),
     ).toBeTruthy();
   });
 
   it("never says nothing was said over a call whose conversation it shows", async () => {
     // A reading that came back with no summary is stored `empty`; the turns are still there.
     await renderClientPage(page, routes(detail({ summary: null, summary_local: null, summary_state: "empty" })));
-    expect(await screen.findByText("No summary for this call. The full chat is below.")).toBeTruthy();
+    expect(await screen.findByText("No summary for this call. Read the conversation.")).toBeTruthy();
     expect(screen.queryByText("Nothing was said, so no summary.")).toBeNull();
   });
 
@@ -694,25 +693,25 @@ describe("a call that reached its goal and booked a call back (29 Nov 2026 call 
       business_outcome_label: "Technical assistance provided",
     });
 
-  it("leads with the goal and keeps the call back as the next step", async () => {
+  it("leads with what got done, says the goal was reached, and keeps the call back as the next step", async () => {
     nav.pathname = IN_A_CAMPAIGN;
     await renderClientPage(page, routes(goalAndCallBack()));
-    const heading = await screen.findByRole("heading", { name: "Goal reached" });
+    const heading = await screen.findByRole("heading", { name: "Technical assistance provided" });
     expect(heading.querySelector("[data-kind]")).toBeNull();
     expect(screen.getByText("They said the total on the Dashboard.")).toBeTruthy();
     expect(screen.queryByText("The caller asked to be called back, and the agent booked it.")).toBeNull();
-    // Said once, in the heading: the goal's row keeps only the aim.
+    // Said once, in the goal's own row with the goal.
     expect(screen.getAllByText("Goal reached")).toHaveLength(1);
-    expect(screen.getByText("Aim: Set-up completed")).toBeTruthy();
+    expect(screen.getByText("Set-up completed")).toBeTruthy();
     // The call back is still there, with the call log's mark for it.
     const when = screen.getByText(/^Booked for /);
     expect(when.querySelector('[data-kind="call_back"]')).not.toBeNull();
-    expect(screen.getByText("Technical assistance provided")).toBeTruthy();
+    expect(screen.queryByText(/For your business:/)).toBeNull();
   });
 
   it("on the call's own page, leaves the call back's mark to the label in the page top", async () => {
     await renderClientPage(page, routes(goalAndCallBack()));
-    const heading = await screen.findByRole("heading", { name: "Goal reached" });
+    const heading = await screen.findByRole("heading", { name: "Technical assistance provided" });
     expect(heading.querySelector("[data-kind]")).toBeNull();
     expect(screen.getAllByText("Goal reached")).toHaveLength(1);
     expect(resultChip().dataset.result).toBe("callback");
@@ -733,6 +732,7 @@ describe("a call that reached its goal and booked a call back (29 Nov 2026 call 
       heading: "App installed successfully",
       reason: "The call did what it set out to do.",
       goalLed: true,
+      goalSaid: true,
     });
   });
 
@@ -872,7 +872,7 @@ describe("what the reading says after the call (4 Nov 2026 call review)", () => 
       ),
     );
     expect(await screen.findByText("Goal reached")).toBeTruthy();
-    expect(screen.getByText("Aim: App installed successfully")).toBeTruthy();
+    expect(screen.getByText("App installed successfully")).toBeTruthy();
     expect(screen.getByText("They installed it before the call and use it.")).toBeTruthy();
   });
 
@@ -969,7 +969,7 @@ describe("what the reading says after the call (4 Nov 2026 call review)", () => 
 
   it("says plainly when the whole reading failed", async () => {
     await renderClientPage(page, routes(detail({ extraction_valid: false, unclear_fields: [] })));
-    expect(await screen.findByText("We couldn't read this call's details. Check the chat below.")).toBeTruthy();
+    expect(await screen.findByText("We couldn't read this call's details. Read the conversation.")).toBeTruthy();
   });
 
   it("tags a name that came from the campaign list", async () => {

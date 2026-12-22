@@ -49,7 +49,7 @@ export function CallMistakesCard({
           return (
             <li
               key={`${mistake.kind}-${mistake.turn_idx}`}
-              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5 first:pt-0"
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5 first:pt-0 last:pb-0"
             >
               <p className="min-w-0 flex-1 basis-48 text-body text-ink [overflow-wrap:anywhere]">
                 {mistake.label}
@@ -98,6 +98,8 @@ export function CallMistakesCard({
   );
 }
 
+const FOUND_MS = 2_000;
+
 /**
  * Brings the transcript line into view and moves focus to it, so a keyboard or screen
  * reader user lands where a sighted one looks. `data-turn` is `TranscriptCard`'s own
@@ -113,4 +115,7 @@ export function jumpToTurn(idx: number) {
     behavior: reduce ? "auto" : "smooth",
   });
   line.focus({ preventScroll: true });
+  // A press leaves no focus ring, so the line is marked for a moment for whoever looks.
+  line.dataset.found = "";
+  window.setTimeout(() => delete line.dataset.found, FOUND_MS);
 }

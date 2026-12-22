@@ -51,7 +51,7 @@ export function WordsSoFarCard({ session, callId }: { session: Session; callId: 
       {!open ? (
         <p className="text-meta text-ink-muted">Personal details are masked.</p>
       ) : said.error && !said.data ? (
-        <ProblemNotice error={said.error} onRetry={() => void said.refetch()} />
+        <ProblemNotice what="The words so far did not load." error={said.error} onRetry={() => void said.refetch()} />
       ) : !said.data ? (
         <Skeleton rows={2} />
       ) : !said.data.live ? (

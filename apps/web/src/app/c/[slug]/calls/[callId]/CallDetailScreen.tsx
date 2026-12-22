@@ -1,17 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { Link2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { ButtonGroup } from "@/components/arc/button-group";
 import { useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { CallbackControls } from "@/components/calls/callbackDialogs";
 import { useFollowUpActions } from "@/components/calls/followUpActions";
-import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { ANY_LENGTH_LABEL, Disclosure, NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { LiveCallPanel } from "@/components/console/liveCallPanel";
 import { PageHeader } from "@/components/console/pageHeader";
 import { PageTop } from "@/components/console/pageTop";
 import { Panel } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
+import { copyText } from "@/components/interior/copy-button";
 import type { CallAudioPlayerHandle } from "@/components/callAudioPlayer";
 import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
@@ -41,7 +45,7 @@ import { sourcePath } from "../callSource";
 import { CallHeader, CallTop } from "./CallHeader";
 import { CallMistakesCard } from "./CallMistakesCard";
 import { CallStepsCard, STEPS_TITLE } from "./CallStepsCard";
-import { CallTalkShare, TALK_TITLE } from "./CallTalkShare";
+import { CallTalkShare, SHARE_LABEL, TALK_TITLE } from "./CallTalkShare";
 import { CallEndingCard, ENDING_TITLE } from "./CallEndingCard";
 import { CallHearingCard, HEARING_TITLE } from "./CallHearingCard";
 import { CallQualityCard, QUALITY_TITLE } from "./CallQualityCard";
@@ -51,7 +55,7 @@ import { DisclosureNotice } from "./DisclosureNotice";
 import { CallBackAction, CallBackButton } from "./CallBackAction";
 import { CallNotesCard } from "./CallNotesCard";
 import { CardBoundary } from "./CardBoundary";
-import { INSIGHTS_TITLE, InsightsCard } from "./InsightsCard";
+import { INSIGHTS_TITLE, InsightsCard, insightRowsOf } from "./InsightsCard";
 import { KeyMomentsCard } from "./KeyMomentsCard";
 import { RecordingCard } from "./RecordingCard";
 import { TranscriptCard } from "./TranscriptCard";
@@ -235,7 +239,8 @@ export function CallDetailScreen({
    * for a reason should also be inert for that reason.
    */
   const toggleRaw = () => {
-    if (showRaw) {
+    // A refused opening shows nothing to hide: the press asks again.
+    if (showRaw && !raw.isError) {
       setShowRaw(false);
       raw.reset();
       return;
@@ -365,12 +370,13 @@ export function CallDetailScreen({
   // Under the look each block is a sheet and the shell draws the top. Without it this is also the
   // call inside a campaign's list, which stays as it was.
   const look = Boolean(useLook()) && !embedded;
-  const header = embedded ? null : look ? <PageTop back={back} /> : <PageHeader back={back} />;
+  const toasts = useToast();
+  const header = embedded ? null : look ? <PageTop back={back} title="This call" /> : <PageHeader back={back} />;
 
   if (call.isLoading)
     return look ? (
       <>
-        <PageTop back={back} summaryPending />
+        <PageTop back={back} title="This call" summaryPending />
         <CallDetailSkeleton panels />
       </>
     ) : (
@@ -439,6 +445,64 @@ export function CallDetailScreen({
 
   const leadHref = detail.lead_id ? href(`/c/${slug}/leads/${detail.lead_id}`) : null;
   const leadName = detail.lead_name?.trim();
+  const leadLabel = leadName ? `Open ${leadName}'s lead` : "Open the lead";
+
+  const live = isLive(detail);
+  const viewing = Boolean(session.impersonateOrg);
+  const copyLink = async () => {
+    const copied = await copyText(`${window.location.origin}/c/${slug}/calls/${callId}`);
+    toasts.toast(
+      copied
+        ? { kind: "success", title: "Link copied", description: "Opens only for people on your team." }
+        : { kind: "error", title: "The link was not copied" },
+    );
+  };
+
+  const notes = (
+      <CardBoundary name="Team notes">
+        <CallNotesCard session={session} callId={callId} leadId={detail.lead_id} />
+      </CardBoundary>
+  );
+  const talk = (
+      <CardBoundary name={TALK_TITLE}>
+        <CallTalkShare
+          turns={detail.transcript ?? []}
+          agentName={detail.agent_name ?? null}
+          callPath={`/c/${slug}/calls/${callId}`}
+          viewing={viewing}
+        />
+      </CardBoundary>
+  );
+  const notesAndTalk = (
+    <>
+      {notes}
+      {talk}
+    </>
+  );
+  const quality = (
+    <CardBoundary name={QUALITY_TITLE}>
+      <CallQualityCard detail={detail} operator={viewAsRequested} />
+    </CardBoundary>
+  );
+  const steps =
+    detail.steps.length > 0 ? (
+      <CardBoundary name={STEPS_TITLE}>
+        <CallStepsCard steps={detail.steps} turnsOnScreen={new Set(turns.map((turn) => turn.idx))} />
+      </CardBoundary>
+    ) : null;
+  const makeTest =
+    detail.status === "completed" && turns.length > 0 ? (
+      <Sheet on={look}>
+        <MakeCallTest callId={callId} canWrite={testWrite.allowed} />
+      </Sheet>
+    ) : null;
+  /* D-127: always offered, whatever the stored summary looks like; it carries its own
+     refusals and changes nothing already saved. */
+  const assist = (
+    <Sheet on={look}>
+      <AssistCard session={session} />
+    </Sheet>
+  );
 
   const column = look ? "flex flex-col gap-(--panel-gap)" : "space-y-8";
   const actions = (
@@ -456,17 +520,21 @@ export function CallDetailScreen({
             followUpState: (detail.follow_up_state ?? null) as "resolved" | "needs_you" | null,
             agentId: detail.agent_id,
           })
-          .filter((action) => action.id !== "call"),
+          // Nobody is called back while they are still on the line.
+          .filter((action) => action.id !== "call" && !(live && action.id === "later")),
+        ...(look && !viewing
+          ? [{ id: "link", label: SHARE_LABEL, icon: <Link2 aria-hidden className="h-4 w-4" />, onSelect: () => void copyLink() }]
+          : []),
       ]}
       phoneVisible={1}
       primaryFirst={false}
-      desktopVisible={3}
+      desktopVisible={look ? 1 : 3}
     />
   );
   const callHref = href(makeCallHref(session.orgSlug, { call: callId }));
   // The page's one filled button, at the top under the look; why a call cannot be called back stays
   // with the verdict.
-  const buttonAbove = look && eligibility.data?.eligible === true;
+  const buttonAbove = look && !live && eligibility.data?.eligible === true;
 
   return (
     <div className={embedded ? "space-y-6" : look ? "flex flex-col gap-(--panel-gap) pb-12" : "space-y-8 pb-12"}>
@@ -475,10 +543,10 @@ export function CallDetailScreen({
       {call.error ? (
         look ? (
           <Panel>
-            <ProblemNotice error={call.error} onRetry={() => void call.refetch()} />
+            <ProblemNotice what="This call may be out of date." error={call.error} onRetry={() => void call.refetch()} />
           </Panel>
         ) : (
-          <ProblemNotice error={call.error} onRetry={() => void call.refetch()} />
+          <ProblemNotice what="This call may be out of date." error={call.error} onRetry={() => void call.refetch()} />
         )
       ) : null}
 
@@ -499,14 +567,14 @@ export function CallDetailScreen({
       )}
       {followUp.dialogs}
 
-      {isLive(detail) && (
+      {live && (
         <LiveCallPanel
           startedAt={detail.started_at}
           agentName={detail.agent_name ?? null}
         />
       )}
 
-      {isLive(detail) && viewAsRequested && (
+      {live && viewAsRequested && (
         <CardBoundary name={SO_FAR_TITLE}>
           <WordsSoFarCard session={session} callId={callId} />
         </CardBoundary>
@@ -520,11 +588,12 @@ export function CallDetailScreen({
           transcript, changing the reading order a phone and a screen reader get. Below
           `page-lg` it is one page in the same order, with no scroll inside a scroll. */}
       <div
-        className={`grid grid-cols-1 items-start page-lg:grid-cols-[minmax(0,1fr)_340px] page-xl:grid-cols-[minmax(0,1fr)_380px] ${look ? "gap-(--panel-gap)" : "gap-10 page-lg:gap-12"}`}
+        className={`grid grid-cols-1 items-start page-xl:grid-cols-[minmax(0,1fr)_380px] ${look ? "gap-(--panel-gap) page-lg:grid-cols-[minmax(0,1fr)_280px]" : "gap-10 page-lg:grid-cols-[minmax(0,1fr)_340px] page-lg:gap-12"}`}
       >
         <div className={`min-w-0 page-lg:col-start-2 page-lg:row-start-1 ${column}`}>
           <CallVerdict
             detail={detail}
+            insightRows={detail.insights ? insightRowsOf(detail.insights, caps) : null}
             callbackControls={
               detail.callback && write.allowed ? (
                 <CallbackControls
@@ -534,7 +603,13 @@ export function CallDetailScreen({
                 />
               ) : null
             }
-            action={
+            action={live && look ? (
+              leadHref ? (
+                <Link href={leadHref} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+                  {leadLabel}
+                </Link>
+              ) : null
+            ) : (
               <CallBackAction
                 fix={fixDestination(eligibility.data?.rule ?? "", (path) => href(`/c/${slug}${path}`), detail.agent_id)}
                 eligibility={eligibility}
@@ -542,11 +617,12 @@ export function CallDetailScreen({
                 buttonAbove={buttonAbove}
                 write={write}
                 leadHref={leadHref}
-                leadLabel={leadName ? `Open ${leadName}'s lead` : "Open the lead"}
+                leadLabel={leadLabel}
+                spoke={detail.status === "completed" && turns.length > 0}
                 bookedShown={detail.callback != null}
                 verdictSaysDone={verdictSaysNothingToDo(detail)}
               />
-            }
+            )}
           />
           {viewAsRequested && detail.ending && (
             <CardBoundary name={ENDING_TITLE}>
@@ -564,17 +640,7 @@ export function CallDetailScreen({
           <CardBoundary name="What they told you">
             <CapturedDetails detail={detail} />
           </CardBoundary>
-          <CardBoundary name="Team notes">
-            <CallNotesCard session={session} callId={callId} leadId={detail.lead_id} />
-          </CardBoundary>
-          <CardBoundary name={TALK_TITLE}>
-            <CallTalkShare
-              turns={detail.transcript ?? []}
-              agentName={detail.agent_name ?? null}
-              callPath={`/c/${slug}/calls/${callId}`}
-              viewing={Boolean(session.impersonateOrg)}
-            />
-          </CardBoundary>
+          {look ? null : notesAndTalk}
         </div>
 
         <div
@@ -639,14 +705,8 @@ export function CallDetailScreen({
               <InsightsCard insights={detail.insights} caps={caps} />
             </CardBoundary>
           )}
-          <CardBoundary name={QUALITY_TITLE}>
-            <CallQualityCard detail={detail} operator={viewAsRequested} />
-          </CardBoundary>
-          {detail.steps.length > 0 && (
-            <CardBoundary name={STEPS_TITLE}>
-              <CallStepsCard steps={detail.steps} turnsOnScreen={new Set(turns.map((turn) => turn.idx))} />
-            </CardBoundary>
-          )}
+          {look ? null : quality}
+          {look ? null : steps}
           {mistakes.length > 0 && (
             <CardBoundary name="Mistakes on this call">
               <CallMistakesCard
@@ -667,16 +727,28 @@ export function CallDetailScreen({
               />
             </CardBoundary>
           )}
-          {detail.status === "completed" && turns.length > 0 && (
-            <Sheet on={look}>
-              <MakeCallTest callId={callId} canWrite={testWrite.allowed} />
-            </Sheet>
+          {look ? (
+            <>
+              {notes}
+              {/* Told apart from the facts above: how the call ran, and what can be made of it. */}
+              <Panel>
+                <Disclosure variant="inline" title="More about this call" defaultOpen={viewAsRequested} className="-my-2">
+                  <div className="space-y-6 pt-3">
+                    {talk}
+                    {quality}
+                    {steps}
+                    {makeTest}
+                    {assist}
+                  </div>
+                </Disclosure>
+              </Panel>
+            </>
+          ) : (
+            <>
+              {makeTest}
+              {assist}
+            </>
           )}
-          {/* D-127: always offered, whatever the stored summary looks like; it carries
-              its own refusals and changes nothing already saved. */}
-          <Sheet on={look}>
-            <AssistCard session={session} />
-          </Sheet>
         </aside>
       </div>
     </div>

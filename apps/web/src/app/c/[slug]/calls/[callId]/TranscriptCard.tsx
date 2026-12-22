@@ -103,6 +103,14 @@ export function TranscriptCard({
   const look = useLook();
   const englishCall = isEnglishCall(detail.language);
   const showEnglish = view === "english" && !englishCall;
+  // Without a word spoken there is nothing masked, and the full reading is written to the log.
+  const hasWords = turns.length > 0 || showRaw;
+  const languageSwitch =
+    turns.length > 0 ? (
+      <LanguageSwitch language={detail.language} englishCall={englishCall} view={view} onChange={onViewChange} />
+    ) : null;
+  // One row with Listen until the player opens and takes the width.
+  const beside = Boolean(look) && Boolean(player) && !audioLoaded;
   const missing = showEnglish ? englishMissing(detail.translation_state, turns) : null;
 
   return (
@@ -110,7 +118,15 @@ export function TranscriptCard({
       className={className}
       title="Conversation"
       action={
-        <RawTranscriptControl access={rawAccess} showRaw={showRaw} pending={rawPending} onToggle={onToggleRaw} />
+        hasWords ? (
+          <RawTranscriptControl
+            access={rawAccess}
+            // A refused opening shows nothing, so the button offers it again.
+            showRaw={showRaw && rawError == null}
+            pending={rawPending}
+            onToggle={onToggleRaw}
+          />
+        ) : null
       }
     >
       <div className="space-y-4">
@@ -120,7 +136,14 @@ export function TranscriptCard({
           <div
             className={`sticky -top-4 z-sticky border-b border-line bg-surface pb-3 pt-3 ${look && contained ? "-mx-(--panel-x) px-(--panel-x)" : "-mx-1 px-1"} ${contained ? "lg:top-0" : "lg:-top-8"}`}
           >
-            {player}
+            {beside ? (
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                {player}
+                {languageSwitch}
+              </div>
+            ) : (
+              player
+            )}
           </div>
         ) : noRecording ? (
           <p className="text-meta text-ink-faint">There is no recording of this call.</p>
@@ -129,7 +152,7 @@ export function TranscriptCard({
         {/* WHY THE CONTROL ABOVE IS DEAD, on the screen and not only in a tooltip.
             `RestrictionNote` renders nothing while `/v1/me` is in flight, so the sentence
             never flashes and is never retracted. */}
-        {!rawAccess.allowed && <RestrictionNote reason={rawAccess.reason} />}
+        {hasWords && !rawAccess.allowed && <RestrictionNote reason={rawAccess.reason} />}
 
         {/* Which transcript this is, said before it is read. Quiet in the default view,
             louder in the raw one, which carries personal details. */}
@@ -137,17 +160,13 @@ export function TranscriptCard({
           <NoticeBox tone="warn" title="Full transcript">
             Personal details included.
           </NoticeBox>
-        ) : (
-          <p className="text-meta text-ink-faint">
-            Personal details are hidden here.
-          </p>
-        )}
+        ) : hasWords ? (
+          <p className="text-meta text-ink-faint">Personal details are hidden here.</p>
+        ) : null}
 
-        {showRaw && rawError != null && <ProblemNotice error={rawError} onRetry={onRetryRaw} />}
+        {showRaw && rawError != null && <ProblemNotice what="The full transcript did not open." error={rawError} onRetry={onRetryRaw} />}
 
-        {turns.length > 0 && (
-          <LanguageSwitch language={detail.language} englishCall={englishCall} view={view} onChange={onViewChange} />
-        )}
+        {beside ? null : languageSwitch}
 
         {turns.length === 0 ? (
           <EmptyState {...emptyTranscript(detail)} />
@@ -168,7 +187,7 @@ export function TranscriptCard({
                       <AgentInitial name={detail.agent_name} />
                     ))}
                   <div className={`flex min-w-0 max-w-[85%] flex-col gap-1.5 sm:max-w-[75%] ${agent ? "items-start" : "items-end"}`}>
-                    <p className="max-w-full px-1 text-meta font-medium text-ink-muted [overflow-wrap:anywhere]">{speakerName(group.speaker, detail)}</p>
+                    <p className="max-w-full px-1 text-meta font-semibold text-ink-muted [overflow-wrap:anywhere]">{speakerName(group.speaker, detail)}</p>
                     {group.turns.map((turn, i) => (
                       <Bubble
                         key={turn.idx}
@@ -416,6 +435,7 @@ function Bubble({
   const lang = translated ? "en" : langAttr(turn.lang);
   const shape = [
     "block w-fit max-w-full rounded-2xl px-3.5 py-2 text-left",
+    "data-found:ring-2 data-found:ring-brand",
     "transition-[background-color,box-shadow] duration-(--duration-fast) ease-out motion-reduce:transition-none",
     agent
       ? `bg-ink/[0.045] dark:bg-white/[0.07]${plain ? " border border-transparent" : ""}`

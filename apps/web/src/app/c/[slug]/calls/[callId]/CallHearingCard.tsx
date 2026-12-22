@@ -184,7 +184,7 @@ export function CallHearingCard({ session, callId }: { session: Session; callId:
       }
     >
       {hearing.error && !held ? (
-        <ProblemNotice error={hearing.error} onRetry={() => void hearing.refetch()} />
+        <ProblemNotice what="The second hearing did not load." error={hearing.error} onRetry={() => void hearing.refetch()} />
       ) : !held ? (
         <Skeleton rows={1} />
       ) : held.state === "waiting" ? (
@@ -193,7 +193,7 @@ export function CallHearingCard({ session, callId }: { session: Session; callId:
         </p>
       ) : held.state === "heard" ? (
         words.error ? (
-          <ProblemNotice error={words.error} onRetry={() => opening.run()} />
+          <ProblemNotice what="The words did not open." error={words.error} onRetry={() => opening.run()} />
         ) : (
           <p className="text-body text-ink-muted">Heard. Shows the full words of the call.</p>
         )

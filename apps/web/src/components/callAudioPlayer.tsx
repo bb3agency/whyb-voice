@@ -382,7 +382,7 @@ export function CallAudioPlayer({
             setMuted(next);
             if (el) el.muted = next;
           }}
-          className={SECONDARY_BUTTON_SM}
+          className={`${SECONDARY_BUTTON_SM} self-stretch`}
           aria-label={muted ? "Unmute" : "Mute"}
         >
           {muted ? (

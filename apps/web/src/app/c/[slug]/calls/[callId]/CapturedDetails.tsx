@@ -100,7 +100,7 @@ const SOURCE_WORDS: Record<string, string> = {
 function Unclear({ detail, fields }: { detail: CallDetail; fields: CallDetail["unclear_fields"] }) {
   if (detail.extraction_valid) return null;
   if (!fields.length) {
-    return <p className="mt-3 text-meta text-warn">We couldn&apos;t read this call&apos;s details. Check the chat below.</p>;
+    return <p className="mt-3 text-meta text-warn">We couldn&apos;t read this call&apos;s details. Read the conversation.</p>;
   }
   return (
     <div className="mt-3">

@@ -33,7 +33,8 @@ export function CallTalkShare({
   const share = talkShare(turns);
   const agent = agentName?.trim() || "Agent";
   const look = useLook();
-  if (look && !share && viewing) return null;
+  // On a converted page the link is in the call's ⋯ menu.
+  if (look && !share) return null;
   const body = (
     <div className={look ? "space-y-4" : "space-y-6"}>
       {share ? (
@@ -54,7 +55,7 @@ export function CallTalkShare({
           </p>
         </Section>
       ) : null}
-      {viewing ? null : (
+      {viewing || look ? null : (
         <div className="space-y-1">
           <CopyButton
             variant="text"

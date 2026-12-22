@@ -242,7 +242,7 @@ describe("the call detail screen", () => {
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(
       screen.getAllByTitle(
-        "Only an account owner can open the full transcript.",
+        "The full transcript is for account owners.",
       ).length,
     ).toBeGreaterThan(0);
 
@@ -266,7 +266,7 @@ describe("the call detail screen", () => {
       routes(detail(), { "/v1/me": STAFF }),
     );
 
-    const reason = "Only an account owner can open the full transcript.";
+    const reason = "The full transcript is for account owners.";
     const shown = await screen.findByText(reason);
     expect(shown).toBeTruthy();
     // Nothing on the path from the sentence to the card may hide it below a breakpoint.
@@ -508,7 +508,7 @@ describe("the call detail screen", () => {
     // link would die and left them to do something about it. The link is now sized to
     // the audio and refreshed on expiry, so the sentence it replaces says that.
     expect(
-      await screen.findByText("Private to this page."),
+      await screen.findByText("Only your team can play this."),
     ).toBeTruthy();
     // In an <audio>, not an <a href>: a signed URL in a link is a credential handed to
     // history and to the next page's referrer.
@@ -595,7 +595,7 @@ describe("the follow-up action when the eligibility read did not answer", () => 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Service unavailable");
     expect(container.textContent).toContain(
-      "Can't call back until this loads.",
+      "We can’t tell yet if they can be called back.",
     );
     // And the action is not offered on a check that never landed.
     expect(
@@ -611,7 +611,7 @@ describe("the follow-up action when the eligibility read did not answer", () => 
     // A refusal by eligibility is a sentence, not a dead button under it.
     expect(screen.queryByRole("button", { name: /call back now/i })).toBeNull();
     expect(container.textContent).not.toContain(
-      "Can't call back until this loads.",
+      "We can’t tell yet if they can be called back.",
     );
   });
 });

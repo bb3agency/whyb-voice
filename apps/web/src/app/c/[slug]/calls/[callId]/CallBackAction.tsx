@@ -17,7 +17,7 @@ const TEST_CALL = "callback_test_call";
 /**
  * THE ONE THING THIS SCREEN OFFERS TO DO, and why it cannot when it cannot.
  *
- * "Call back now" opens Make a call, the one form for one call (founder, 5 Nov 2026), with
+ * "Call back" opens Make a call, the one form for one call (founder, 5 Nov 2026), with
  * this call filled in: it places the follow-up through the same call-back door, and shows
  * the gate's answer and the live status there. What stays here is the eligibility verdict
  * and the write gate, so a call that cannot be followed up says why beside it.
@@ -36,6 +36,7 @@ export function CallBackAction({
   bookedShown = false,
   verdictSaysDone = false,
   buttonAbove = false,
+  spoke = true,
 }: {
   /** Where the reason it cannot be called back is cleared, when a screen clears it. */
   fix?: { href: string; label: string };
@@ -51,6 +52,8 @@ export function CallBackAction({
   verdictSaysDone?: boolean;
   /** The button itself stands at the top of the page (`CallBackButton`); here is what it does. */
   buttonAbove?: boolean;
+  /** Somebody spoke, so there is a conversation for the next call to pick up. */
+  spoke?: boolean;
 }) {
   const lead = leadHref ? (
     <Link href={leadHref} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
@@ -68,8 +71,11 @@ export function CallBackAction({
   if (eligibility.error != null) {
     return (
       <div className="space-y-3">
-        <ProblemNotice error={eligibility.error} onRetry={() => void eligibility.refetch()} />
-        <p className="text-meta text-ink-muted">Can&apos;t call back until this loads.</p>
+        <ProblemNotice
+          what="We can’t tell yet if they can be called back."
+          error={eligibility.error}
+          onRetry={() => void eligibility.refetch()}
+        />
         {lead}
       </div>
     );
@@ -107,14 +113,16 @@ export function CallBackAction({
     );
   }
 
+  const picksUp = !write.allowed ? (
+    <RestrictionNote reason={write.reason} />
+  ) : spoke ? (
+    <p className="text-meta text-ink-muted">Your agent picks up where this call stopped.</p>
+  ) : null;
+
   if (buttonAbove) {
     return (
       <div className="space-y-2">
-        {write.allowed ? (
-          <p className="text-meta text-ink-muted">Your agent picks up where this call stopped.</p>
-        ) : (
-          <RestrictionNote reason={write.reason} />
-        )}
+        {picksUp}
         {lead}
       </div>
     );
@@ -126,11 +134,7 @@ export function CallBackAction({
         <CallBackButton callHref={callHref} write={write} />
         {lead}
       </div>
-      {write.allowed ? (
-        <p className="text-meta text-ink-muted">Your agent picks up where this call stopped.</p>
-      ) : (
-        <RestrictionNote reason={write.reason} />
-      )}
+      {picksUp}
     </div>
   );
 }
@@ -140,12 +144,12 @@ export function CallBackButton({ callHref, write }: { callHref: string; write: R
   return write.allowed ? (
     <Link href={callHref} className={PRIMARY_BUTTON}>
       <PhoneForwarded aria-hidden className="h-4 w-4" />
-      Call back now
+      Call back
     </Link>
   ) : (
     <button type="button" disabled title={write.reason ?? undefined} className={PRIMARY_BUTTON}>
       <PhoneForwarded aria-hidden className="h-4 w-4" />
-      Call back now
+      Call back
     </button>
   );
 }

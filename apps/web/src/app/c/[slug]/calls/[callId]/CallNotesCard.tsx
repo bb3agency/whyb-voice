@@ -29,7 +29,7 @@ export function CallNotesCard({
   return (
     <Section title="Team notes" panel={panel}>
       <div className="space-y-3">
-        {notes.error ? <ProblemNotice error={notes.error} onRetry={() => void notes.refetch()} /> : null}
+        {notes.error ? <ProblemNotice what="The notes did not load." error={notes.error} onRetry={() => void notes.refetch()} /> : null}
         {notes.isLoading ? (
           <Skeleton rows={2} label="Loading the notes" />
         ) : items.length > 0 ? (

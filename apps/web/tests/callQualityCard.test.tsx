@@ -155,7 +155,7 @@ describe("CallQualityCard", () => {
     );
     expect(screen.getByText("Typical wait for an answer")).toBeTruthy();
     expect(screen.getByText("1.5 s")).toBeTruthy();
-    expect(screen.getByText("Looked up your information when it was needed")).toBeTruthy();
+    expect(screen.getByText("Answered from your information")).toBeTruthy();
     expect(screen.getByText("2 of 2")).toBeTruthy();
     // Never a share of every reply: "3 of 9" read as a failure on a step-by-step call.
     expect(screen.queryByText("3 of 9")).toBeNull();
@@ -212,7 +212,7 @@ describe("CallQualityCard", () => {
     expect(range.getByText("Up to 2 of 2")).toBeTruthy();
     range.unmount();
     render(<CallQualityCard detail={detail({ quality: { answer_ms_median: 900, lookups_needed: 1 } })} />);
-    expect(screen.queryByText("Looked up your information when it was needed")).toBeNull();
+    expect(screen.queryByText("Answered from your information")).toBeNull();
   });
 
   it("renders nothing for a call the platform reported nothing about", () => {

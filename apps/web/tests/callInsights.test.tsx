@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { InsightsCard } from "@/app/c/[slug]/calls/[callId]/InsightsCard";
+import { InsightsCard, insightRowsOf } from "@/app/c/[slug]/calls/[callId]/InsightsCard";
 import { TURN_DETECTION_LABELS } from "@/app/admin/tenants/[tenantId]/agents/[agentId]/prompt/sections/turnDetection";
+import { UNKNOWN_CAPABILITIES } from "@/lib/businessCapabilities";
 import type { CallDetail } from "@/lib/api/client";
 
 /**
@@ -25,23 +26,28 @@ const READING: Insights = {
 };
 
 describe("InsightsCard", () => {
-  it("shows how it ended, the objections, the problems and the next step", () => {
+  it("gives the page's opening lines how it ended and the next step, once each", () => {
+    const rows = insightRowsOf(READING, UNKNOWN_CAPABILITIES);
+    expect(rows.cameTo).toBe("Not interested (price)");
+    expect(rows.step?.text).toMatch(/^Call back, /);
+    expect(rows.step?.note).toBe("After salary day");
+    expect(insightRowsOf({ ...READING, outcome: "interested", next_step: null }, UNKNOWN_CAPABILITIES)).toMatchObject({
+      cameTo: "Interested",
+      step: null,
+    });
+  });
+
+  it("shows the objections and the problems, and does not repeat how it ended", () => {
     render(<InsightsCard insights={READING} />);
-    expect(screen.getByText("Not interested (price)")).toBeTruthy();
+    expect(screen.queryByText("Not interested (price)")).toBeNull();
     expect(screen.getByText("The EMI is too high")).toBeTruthy();
     expect(screen.getByText("Payment link does not open")).toBeTruthy();
-    expect(screen.getByText(/Call back, /)).toBeTruthy();
-    expect(screen.getByText("After salary day")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/bolna/i);
   });
 
-  it("leaves out what the call did not settle", () => {
-    render(
-      <InsightsCard insights={{ ...READING, outcome: "interested", objections: [], issues: [], next_step: null }} />,
-    );
-    expect(screen.getByText("Interested")).toBeTruthy();
-    expect(screen.queryByText("Objections")).toBeNull();
-    expect(screen.queryByText("Next step")).toBeNull();
+  it("is not drawn when they raised nothing", () => {
+    const { container } = render(<InsightsCard insights={{ ...READING, objections: [], issues: [] }} />);
+    expect(container.textContent).toBe("");
   });
 });
 

@@ -101,25 +101,31 @@ const CUT_SHORT_WORDS = "Cut short by us";
  * The call page's heading and the sentence under it. A call back booked on a call that
  * reached its campaign's goal is the next step, not the result: the heading says what got
  * done and the call back stays on its own row below (29 Nov 2026 call review: a set-up call
- * whose every step was done read "Call-back booked"). The heading is the agent's own outcome
- * when it names the goal, else "Goal reached". The tag is left as it is (decision 6: a
+ * whose every step was done read "Call-back booked"). The heading is the business's own outcome
+ * when there is one, else "Goal reached"; `goalSaid` is false when neither the heading nor its
+ * wording says the goal was met, so the goal's row says it. The tag is left as it is (decision 6: a
  * promise to a caller outranks every reading), so the call log and its call-back filter
  * still file the call under the call back.
  */
-export function verdictLead(call: VerdictFields): { heading: string | null; reason: string; goalLed: boolean } {
+export function verdictLead(call: VerdictFields): {
+  heading: string | null;
+  reason: string;
+  goalLed: boolean;
+  goalSaid: boolean;
+} {
   if (call.cut_short) {
-    return { heading: CUT_SHORT_WORDS, reason: "A fault on our side ended this call early.", goalLed: false };
+    return { heading: CUT_SHORT_WORDS, reason: "A fault on our side ended this call early.", goalLed: false, goalSaid: false };
   }
   const goal = call.goal;
   if (call.outcome_tag !== "call_back_booked" || goal?.reached !== "yes") {
-    return { heading: outcomeWords(call), reason: outcomeReason(call), goalLed: false };
+    return { heading: outcomeWords(call), reason: outcomeReason(call), goalLed: false, goalSaid: false };
   }
   const label = call.business_outcome_label?.trim();
-  const named = label && goalNames(goal.goal).some((name) => name.toLowerCase() === label.toLowerCase());
   return {
-    heading: named ? label : GOAL_WORDS.yes,
+    heading: label || GOAL_WORDS.yes,
     reason: goalLine(goal)?.reason ?? "The call did what it set out to do.",
     goalLed: true,
+    goalSaid: !label || goalNames(goal.goal).some((name) => name.toLowerCase() === label.toLowerCase()),
   };
 }
 

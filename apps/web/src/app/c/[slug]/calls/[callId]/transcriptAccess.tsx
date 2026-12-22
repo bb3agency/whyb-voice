@@ -101,7 +101,7 @@ export function useRawTranscriptAccess(session: Session): RawTranscriptAccess {
   }
   if (!me.data) return { allowed: false, reason: null };
   if (!me.data.permissions.includes("calls:read_raw")) {
-    return { allowed: false, reason: "Only an account owner can open the full transcript." };
+    return { allowed: false, reason: "The full transcript is for account owners." };
   }
   return { allowed: true, reason: null };
 }
@@ -210,7 +210,7 @@ export function DownloadRecordingButton({ session, callId }: { session: Session;
         title="Download recording"
       >
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
-        Download
+        <span className="max-sm:sr-only">Download</span>
       </ActionButton>
       {download.error != null && (
         <p role="alert" className="basis-full text-meta text-danger">

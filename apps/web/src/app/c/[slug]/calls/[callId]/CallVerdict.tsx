@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { Panel } from "@/components/console/panel";
+import { ResultChip } from "@/components/console/resultChip";
 import type { CallDetail } from "@/lib/api/client";
 import {
   callOutcome,
@@ -15,8 +16,16 @@ import {
   verdictLead,
 } from "@/lib/callReview";
 import { useLook } from "@/lib/look";
+import type { ResultFamily } from "@/lib/resultTone";
 
 import { OutcomeDot, isLive } from "../callColumns";
+
+/** What the second reading adds to the verdict (`insightRowsOf`). */
+export interface InsightRows {
+  cameTo: string;
+  family: ResultFamily;
+  step: { text: string; note: string | null; callBack: boolean } | null;
+}
 
 /**
  * THE VERDICT — the screen's primary surface (UX-DOCTRINE §1): how the call ended and
@@ -33,20 +42,24 @@ import { OutcomeDot, isLive } from "../callColumns";
 export function CallVerdict({
   detail,
   action,
+  insightRows = null,
   callbackControls,
 }: {
   detail: CallDetail;
   action: ReactNode;
+  /** The second reading's own result and next step, in this business's words. */
+  insightRows?: InsightRows | null;
   /** Move and Cancel for a call back that is still waiting, when this person may use them. */
   callbackControls?: ReactNode;
 }) {
   const lead = verdictLead(detail);
   const aside = outcomeAside(detail, lead.heading);
   const warn = needsAttention(detail);
-  const heading = lead.heading ?? (isLive(detail) ? "On the line now" : detail.status === "completed" ? "Reading this call" : "No conversation");
-  const ended = callOutcome(detail);
-  // The coloured label beside the page's name already marks how the call ended (`CallTop`).
   const look = useLook();
+  const live = isLive(detail);
+  // Under the look the chip and the live band already say the call is on.
+  const heading = lead.heading ?? (live ? (look ? "After the call" : "On the line now") : detail.status === "completed" ? "Reading this call" : "No conversation");
+  const ended = callOutcome(detail);
   const verdict = (
     // The action follows the reason in the DOM, so on a phone it is above the fold and is
     // the first thing a keyboard reaches; from `sm` it is drawn after the summary and the
@@ -57,16 +70,18 @@ export function CallVerdict({
           id="call-verdict"
           // Takes the keyboard when a control it describes has gone (`CallbackControls`).
           tabIndex={-1}
-          className={`rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand flex items-center gap-2 text-heading ${warn ? "text-warn" : "text-ink"}`}
+          className={`rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand flex items-center gap-2 text-heading ${warn && !look ? "text-warn" : "text-ink"}`}
         >
           {!look && heading === ended.words && <OutcomeDot kind={ended.kind} />}
           {heading}
         </h2>
-        <p className="mt-1 max-w-prose text-body text-ink-muted [text-wrap:pretty]">{lead.reason}</p>
+        {live && look ? null : (
+          <p className="mt-1 max-w-prose text-body text-ink-muted [text-wrap:pretty]">{lead.reason}</p>
+        )}
         {aside && (
           <p className="mt-1 text-meta text-ink-muted">
             For your business:{" "}
-            <span className="inline-flex items-center gap-1.5 align-middle font-medium text-ink">
+            <span className="inline-flex items-center gap-1.5 align-middle font-semibold text-ink">
               {!look && aside === ended.words && heading !== ended.words && <OutcomeDot kind={ended.kind} />}
               {aside}
             </span>
@@ -81,7 +96,7 @@ export function CallVerdict({
       </div>
 
       <div className="empty:hidden">
-        <NextSteps detail={detail} goalLed={lead.goalLed} callbackControls={callbackControls} />
+        <NextSteps detail={detail} lead={lead} insightRows={look ? insightRows : null} callbackControls={callbackControls} />
       </div>
     </section>
   );
@@ -117,7 +132,7 @@ function Summary({ detail }: { detail: CallDetail }) {
     return (
       <p className="max-w-prose text-body text-ink-muted">
         Couldn&apos;t write a summary.
-        {detail.transcript?.length ? " The full chat is below." : ""}
+        {detail.transcript?.length ? " Read the conversation." : ""}
       </p>
     );
   }
@@ -127,7 +142,7 @@ function Summary({ detail }: { detail: CallDetail }) {
     return (
       <p className="text-body text-ink-muted">
         {detail.transcript?.length
-          ? "No summary for this call. The full chat is below."
+          ? "No summary for this call. Read the conversation."
           : "Nothing was said, so no summary."}
       </p>
     );
@@ -179,28 +194,35 @@ function EnglishOnItsWay({ state }: { state: CallDetail["translation_state"] }) 
  */
 function NextSteps({
   detail,
-  goalLed,
+  lead,
+  insightRows,
   callbackControls,
 }: {
   detail: CallDetail;
-  goalLed: boolean;
+  lead: ReturnType<typeof verdictLead>;
+  insightRows: InsightRows | null;
   callbackControls?: ReactNode;
 }) {
+  const { goalLed, goalSaid } = lead;
   const goal = goalLine(detail.goal);
   const step = nextStepLine(detail);
   const callback = detail.callback ? callbackLine(detail.callback) : null;
   const look = useLook();
-  if (!goal && !step && !callback) return null;
+  // One "Next step": the reading's date and note stand under the sentence. A call back that is
+  // booked has its own row, with its own time.
+  const also = insightRows?.step && !(callback && insightRows.step.callBack) ? insightRows.step : null;
+  const cameTo = insightRows && insightRows.cameTo !== lead.heading ? insightRows.cameTo : null;
+  if (!goal && !step && !callback && !also && !cameTo) return null;
   return (
     <dl className="max-w-2xl divide-y divide-line border-y border-line">
       {goal && (
         <Row term="Goal">
-          {!goalLed && <span className="block font-medium">{goal.verdict}</span>}
+          {!goalSaid && <span className="block font-semibold">{goal.verdict}</span>}
           {goal.goals.length === 1 ? (
-            <span className="block">Aim: {goal.goals[0]}</span>
+            <span className="block">{goal.goals[0]}</span>
           ) : goal.goals.length > 1 ? (
             <>
-              <span className="block">Aim, any of:</span>
+              <span className="block">Any of:</span>
               <ul className="list-disc pl-5">
                 {goal.goals.map((name) => (
                   <li key={name}>{name}</li>
@@ -211,15 +233,24 @@ function NextSteps({
           {goal.reason && !goalLed && <Aside>{goal.reason}</Aside>}
         </Row>
       )}
-      {step && (
+      {cameTo && insightRows && (
+        <Row term="Came to">
+          <ResultChip family={insightRows.family} className="whitespace-normal!">
+            {cameTo}
+          </ResultChip>
+        </Row>
+      )}
+      {(step || also) && (
         <Row term="Next step">
-          {step.text}
-          {step.note && <Aside>{step.note}</Aside>}
+          {step?.text}
+          {step?.note && <Aside>{step.note}</Aside>}
+          {also && (step ? <Aside>{also.text}</Aside> : also.text)}
+          {also?.note && <Aside>{also.note}</Aside>}
         </Row>
       )}
       {callback && (
         <Row term="Call back">
-          <span className={`tabular-nums ${callback.overdue ? "font-medium text-warn" : ""}`}>
+          <span className={`tabular-nums ${callback.overdue ? "font-semibold text-warn" : ""}`}>
             {goalLed && !look && (
               <span className="mr-1.5 inline-flex align-middle">
                 <OutcomeDot kind="call_back" />

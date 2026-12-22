@@ -125,7 +125,7 @@ function operatorFigures(q: Quality): Row[] {
   ];
 }
 
-const WHEN_NEEDED = "Looked up your information when it was needed";
+const WHEN_NEEDED = "Answered from your information";
 const NONE_NEEDED = "No reply needed a lookup";
 
 /**
@@ -148,10 +148,17 @@ function noneNeeded(q: Quality): boolean {
   return q.lookups_needed === 0;
 }
 
+/** The range as one figure for the owner; an operator keeps both ends. */
+function atLeast(q: Quality): string | null {
+  const low = q.lookups_needed_done_min;
+  const high = q.lookups_needed_done_max;
+  return low && high && low < high && q.lookups_needed ? `At least ${low} of ${q.lookups_needed}` : whenNeeded(q);
+}
+
 function clientFigures(q: Quality): Row[] {
   return [
     { label: "Typical wait for an answer", value: seconds(q.answer_ms_median) },
-    { label: WHEN_NEEDED, value: whenNeeded(q) },
+    { label: WHEN_NEEDED, value: atLeast(q) },
   ];
 }
 

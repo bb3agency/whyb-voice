@@ -15,7 +15,7 @@ export function CallDetailSkeleton({ panels = false }: { /** On a converted page
         <span className="sr-only">Loading this call</span>
         <div
           aria-hidden
-          className="grid grid-cols-1 items-start gap-(--panel-gap) page-lg:grid-cols-[minmax(0,1fr)_340px] page-xl:grid-cols-[minmax(0,1fr)_380px]"
+          className="grid grid-cols-1 items-start gap-(--panel-gap) page-lg:grid-cols-[minmax(0,1fr)_280px] page-xl:grid-cols-[minmax(0,1fr)_380px]"
         >
           {[0, 1].map((panel) => (
             <Panel key={panel} className="space-y-4">

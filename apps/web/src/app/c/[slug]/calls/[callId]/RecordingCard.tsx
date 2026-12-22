@@ -67,16 +67,24 @@ export function RecordingCard({
   const remints = useRef(0);
   const url = link?.url ?? null;
   const startedFor = useRef<string | null>(null);
+  // Set by the press on Listen: that press is the wish to hear it, so the recording starts
+  // itself once its link is in, and the keyboard goes to the player's own Pause.
+  const asked = useRef(false);
+  const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (url == null || startAtS == null || startedFor.current === url) return;
+    if (url == null || startedFor.current === url) return;
+    const listen = asked.current;
+    if (startAtS == null && !listen) return;
     startedFor.current = url;
+    asked.current = false;
     const handle = playerRef && typeof playerRef === "object" ? playerRef.current : null;
-    handle?.seekTo(startAtS);
+    handle?.seekTo(startAtS ?? 0);
+    if (listen) card.current?.querySelector("button")?.focus({ preventScroll: true });
   }, [url, startAtS, playerRef]);
 
   if (link) {
     return (
-      <div className="space-y-2">
+      <div ref={card} className="space-y-2">
         <CallAudioPlayer
           ref={playerRef}
           src={link.url}
@@ -110,16 +118,19 @@ export function RecordingCard({
           }}
         />
         <p className="text-meta text-ink-faint">
-          Private to this page.
+          Only your team can play this.
         </p>
       </div>
     );
   }
   return (
     <div className="space-y-2">
-      {recording.error != null && <ProblemNotice error={recording.error} />}
+      {recording.error != null && <ProblemNotice what="The recording did not open." error={recording.error} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <ActionButton variant="secondary" status={status ?? (recording.isPending ? "pending" : "idle")} pendingLabel="Preparing…" onClick={() => recording.mutate()}>
+        <ActionButton variant="secondary" status={status ?? (recording.isPending ? "pending" : "idle")} pendingLabel="Preparing…" onClick={() => {
+            asked.current = true;
+            recording.mutate();
+          }}>
           <AudioLines aria-hidden className="h-4 w-4" />
           Listen to this call
         </ActionButton>

@@ -209,6 +209,7 @@ describe("the call itself", () => {
       heading: "Cut short by us",
       reason: "A fault on our side ended this call early.",
       goalLed: false,
+      goalSaid: false,
     });
     expect(callOutcome({ ...call, cut_short: false }).words).toBe("Hung up early");
   });

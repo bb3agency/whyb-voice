@@ -1,12 +1,13 @@
 "use client";
 
-import { ResultChip } from "@/components/console/resultChip";
 import { Section } from "@/components/console/section";
 import { formatIST } from "@/components/ui";
 import type { CallDetail } from "@/lib/api/client";
 import { UNKNOWN_CAPABILITIES, type BusinessCapabilities } from "@/lib/businessCapabilities";
 import { useLook } from "@/lib/look";
 import { insightFamily } from "@/lib/resultTone";
+
+import type { InsightRows } from "./CallVerdict";
 
 /**
  * "What it came to": how the call ended, why a no was a no, the objections and problems the
@@ -16,6 +17,8 @@ import { insightFamily } from "@/lib/resultTone";
 
 /** The card's title, which its error boundary on the call screen names too. */
 export const INSIGHTS_TITLE = "What it came to";
+/** The card on a converted page, where the result and the next step stand in the verdict. */
+const RAISED_TITLE = "What they raised";
 
 type Insights = NonNullable<CallDetail["insights"]>;
 type Note = Insights["objections"][number];
@@ -87,6 +90,30 @@ export function insightWords(caps: BusinessCapabilities): {
   };
 }
 
+/** "Not interested (price)": the reading's result, with why when it was a no. */
+function insightResult(insights: Insights, words: ReturnType<typeof insightWords>): string {
+  const why =
+    insights.outcome === "not_interested" && insights.no_reason ? ` (${NO_REASON_WORDS[insights.no_reason]})` : "";
+  return `${words.outcome[insights.outcome]}${why}`;
+}
+
+/** The reading's result and next step as the verdict's rows (`CallVerdict`). */
+export function insightRowsOf(insights: Insights, caps: BusinessCapabilities): InsightRows {
+  const words = insightWords(caps);
+  const step = insights.next_step;
+  return {
+    cameTo: insightResult(insights, words),
+    family: insightFamily(insights.outcome),
+    step: step
+      ? {
+          text: `${words.step[step.kind]}${step.at ? `, ${formatIST(step.at)}` : ""}${step.status === "done" ? " · done" : ""}`,
+          note: step.note ?? null,
+          callBack: step.kind === "callback",
+        }
+      : null,
+  };
+}
+
 function Notes({ heading, notes }: { heading: string; notes: Note[] }) {
   if (notes.length === 0) return null;
   return (
@@ -115,26 +142,21 @@ export function InsightsCard({
   const look = useLook();
   const words = insightWords(caps);
   const step = insights.next_step;
-  const reason =
-    insights.outcome === "not_interested" && insights.no_reason
-      ? ` (${NO_REASON_WORDS[insights.no_reason]})`
-      : "";
+  if (look) {
+    if (insights.objections.length === 0 && insights.issues.length === 0) return null;
+    return (
+      <Section title={RAISED_TITLE} panel>
+        <div className="space-y-4">
+          <Notes heading="Objections" notes={insights.objections} />
+          <Notes heading="Problems they raised" notes={insights.issues} />
+        </div>
+      </Section>
+    );
+  }
   return (
-    <Section title={INSIGHTS_TITLE} panel={Boolean(look)}>
-      <div className={look ? "space-y-4" : "mt-1 space-y-4"}>
-        {look ? (
-          <p>
-            <ResultChip family={insightFamily(insights.outcome)} className="whitespace-normal!">
-              {words.outcome[insights.outcome]}
-              {reason}
-            </ResultChip>
-          </p>
-        ) : (
-          <p className="text-body font-medium text-ink">
-            {words.outcome[insights.outcome]}
-            {reason}
-          </p>
-        )}
+    <Section title={INSIGHTS_TITLE}>
+      <div className="mt-1 space-y-4">
+        <p className="text-body font-semibold text-ink">{insightResult(insights, words)}</p>
         <Notes heading="Objections" notes={insights.objections} />
         <Notes heading="Problems they raised" notes={insights.issues} />
         {step && (
