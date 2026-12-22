@@ -70,7 +70,7 @@ export function RadioGroup({
           {hint}
         </p>
       ) : null}
-      <div className={clsx("mt-2 flex flex-col gap-1", inline && "sm:flex-row sm:flex-wrap sm:gap-x-5")}>
+      <div className={clsx("mt-2 flex flex-col gap-1 [legend:has(>.sr-only:only-child)+&]:mt-0", inline && "sm:flex-row sm:flex-wrap sm:gap-x-5")}>
         {options.map((option) => {
           const optionHint = option.hint ? `${uid}-${option.value}-hint` : undefined;
           return (
@@ -94,7 +94,7 @@ export function RadioGroup({
               <span className="min-w-0">
                 <span className="block text-sm text-ink">{option.label}</span>
                 {option.hint ? (
-                  <span id={optionHint} className="block text-xs text-ink-muted">
+                  <span id={optionHint} className="block text-(length:--field-note) leading-(--field-note-line) text-ink-muted">
                     {option.hint}
                   </span>
                 ) : null}

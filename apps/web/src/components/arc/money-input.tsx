@@ -170,7 +170,7 @@ export function MoneyInput({
     <Field label={label} hideLabel={hideLabel} hint={hint} error={shownError} className={className}>
       {(control) => (
         <div className="mt-1 space-y-2">
-          <div className={clsx(FIELD_GROUP, "w-full max-w-64", disabled && "bg-surface-muted")}>
+          <div className={clsx(FIELD_GROUP, "w-full sm:max-w-64", disabled && "bg-surface-muted")}>
             <span aria-hidden className={FIELD_GROUP_AFFIX}>
               ₹
             </span>
@@ -208,7 +208,7 @@ export function MoneyInput({
                       setRangeProblem(rangeCheck(amount));
                     }}
                     className={clsx(
-                      "press rounded-full border px-3 py-1 text-meta font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11",
+                      "press rounded-full border px-3 py-1 text-meta tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11",
                       on ? "border-ink bg-ink/[0.06] text-ink" : "border-line bg-surface text-ink-muted hover:bg-ink/[0.04]",
                     )}
                   >

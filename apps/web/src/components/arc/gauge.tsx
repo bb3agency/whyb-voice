@@ -134,7 +134,7 @@ export function Gauge({
         </svg>
         <div aria-hidden className="absolute inset-0 grid place-content-center text-center">
           <span className="text-figure tabular-nums text-ink">{score ?? "—"}</span>
-          <span className={clsx("text-meta font-medium", band ? TONE_TEXT[band.tone] : "text-ink-muted")}>
+          <span className={clsx("text-meta font-emphasis", band ? TONE_TEXT[band.tone] : "text-ink-muted")}>
             {band?.label ?? label}
           </span>
         </div>

@@ -148,7 +148,7 @@ export function NumberField({
   return (
     <Field label={label} hint={hint} error={error ?? note} className={className}>
       {(control) => (
-        <div className={clsx(FIELD_GROUP, "mt-1 w-full max-w-56", disabled && "bg-surface-muted")}>
+        <div className={clsx(FIELD_GROUP, "mt-1 w-full sm:max-w-56", disabled && "bg-surface-muted")}>
           <button
             type="button"
             tabIndex={-1}

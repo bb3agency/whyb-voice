@@ -65,9 +65,9 @@ export function TimelineItem({
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-emphasis text-ink [overflow-wrap:anywhere]">{title}</p>
-        {detail ? <p className="mt-0.5 text-xs text-ink-muted [overflow-wrap:anywhere]">{detail}</p> : null}
+        {detail ? <p className="mt-0.5 text-meta text-ink-muted [overflow-wrap:anywhere]">{detail}</p> : null}
         {children}
-        {meta ? <p className="mt-1 text-xs text-ink-faint">{meta}</p> : null}
+        {meta ? <p className="mt-1 text-meta text-ink-faint">{meta}</p> : null}
       </div>
     </li>
   );
