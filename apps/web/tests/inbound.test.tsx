@@ -1,6 +1,7 @@
 import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { ToastProvider } from "@/components/arc/toast";
 import InboundLinePage from "@/app/c/[slug]/inbound/[lineId]/page";
 import InboundPage from "@/app/c/[slug]/inbound/page";
 import { lineFacts } from "@/app/c/[slug]/inbound/lineFacts";
@@ -275,7 +276,7 @@ describe("what Pip is told on a line's page", () => {
 describe("one inbound line", () => {
   it("saves the main task", async () => {
     const rendered = await renderClientPage(
-      linePage(),
+      <ToastProvider>{linePage()}</ToastProvider>,
       lineRoutes(line(), { [`PATCH /v1/inbound-lines/${LINE_ID}`]: line({ main_task: "Book visits." }) }),
     );
     const task = await screen.findByRole("textbox", { name: "What this line is for" });
@@ -283,6 +284,9 @@ describe("one inbound line", () => {
     fireEvent.click(within(task.closest("section") ?? document.body).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "PATCH", `/v1/inbound-lines/${LINE_ID}`)).toEqual({ main_task: "Book visits." });
+    // The box closes on success: a toast says it was kept, and the keyboard goes on to Edit.
+    expect(await screen.findByText("Main task saved")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit" })));
     // Phone numbers names each number's line, so a change to the line reads that list again.
     const numberReads = () => rendered.calls.filter((c) => c.path === "/v1/campaigns/numbers").length;
     await waitFor(() => expect(numberReads()).toBeGreaterThan(1));
@@ -365,7 +369,7 @@ describe("one inbound line", () => {
         [`PUT /v1/inbound-lines/${LINE_ID}/script`]: line({ main_task: "Book visits.", script: proposal.script, live: true }),
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Add it to my draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use it on live calls" }));
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "PUT", `/v1/inbound-lines/${LINE_ID}/script`)).toEqual({
       script: proposal.script,
@@ -401,7 +405,7 @@ describe("one inbound line", () => {
         }),
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Add it to my draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use it on live calls" }));
     expect(await screen.findByText("Someone else changed this script after you opened it.")).toBeTruthy();
     const reads = () => rendered.calls.filter((c) => c.method === "GET" && c.path === `/v1/inbound-lines/${LINE_ID}`).length;
     await waitFor(() => expect(reads()).toBeGreaterThan(1));
@@ -430,7 +434,7 @@ describe("one inbound line", () => {
 
   it("adds a number and says which line it moves from", async () => {
     const rendered = await renderClientPage(
-      linePage(),
+      <ToastProvider>{linePage()}</ToastProvider>,
       lineRoutes(line(), {
         [`POST /v1/inbound-lines/${LINE_ID}/numbers`]: line({ numbers: [{ id: "num-1", e164: NUMBER.e164 }] }),
       }),
@@ -440,6 +444,7 @@ describe("one inbound line", () => {
     fireEvent.click(screen.getByRole("button", { name: "Move it here" }));
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "POST", `/v1/inbound-lines/${LINE_ID}/numbers`)).toEqual({ number_id: "num-1" });
+    expect(await screen.findByText("Moved here from Evening line")).toBeTruthy();
   });
 
   it("rings the owner's phone with a draft line, a saved number one tap away, and lists the call", async () => {
@@ -461,7 +466,7 @@ describe("one inbound line", () => {
     const headings = screen.getAllByRole("heading").map((h) => h.textContent);
     expect(headings.indexOf("Test call")).toBeLessThan(headings.indexOf("Calls taken"));
     const box = (await within(fold).findByRole("textbox", { name: /Number to call/ })) as HTMLInputElement;
-    await waitFor(() => expect(box.value).toBe("+919876543210"));
+    await waitFor(() => expect(box.value).toBe("+91 98765 43210"));
     // The saved numbers are the account's, kept by the campaigns; a line only uses them.
     expect(within(fold).queryByRole("button", { name: /Remove/ })).toBeNull();
     // Vouching for the number is the owner's own tick (D-855): never assumed, and required,

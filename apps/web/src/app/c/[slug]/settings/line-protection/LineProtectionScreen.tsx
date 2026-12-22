@@ -182,6 +182,7 @@ function BackupPhone({
               type="submit"
               variant={quiet ? "secondary" : "primary"}
               status={pressed === "save" ? saveFeedback.status : "idle"}
+              pendingLabel="Saving…"
               successLabel="Saved"
               disabled={!allowed || !changed || (pressed === "remove" && save.isPending)}
             >
@@ -191,6 +192,7 @@ function BackupPhone({
               <ActionButton
                 variant="secondary"
                 status={pressed === "remove" ? saveFeedback.status : "idle"}
+                pendingLabel="Removing…"
                 successLabel="Removed"
                 disabled={!allowed || (pressed === "save" && save.isPending)}
                 onClick={() => {
@@ -426,6 +428,7 @@ function Suggestions({
               <ActionButton
                 variant="secondary"
                 status={deciding === p.id && !confirming ? decideFeedback.status : undefined}
+                pendingLabel="Dismissing…"
                 successLabel="Dismissed"
                 disabled={!allowed || (decide.isPending && deciding !== p.id)}
                 onClick={() => {

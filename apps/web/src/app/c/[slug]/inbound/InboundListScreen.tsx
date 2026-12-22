@@ -6,20 +6,21 @@
  *
  * One row per line: its agent's mark, the name (a link stretched over the row) with the state
  * beside it, the numbers with today's calls under them (`LineToday`), and the actions at the
- * end: "Call back N" only while someone is waiting, then Open. New line asks only
+ * end: "Call back N" only while someone is waiting. New line asks only
  * for the agent; the server names the line and the owner renames it on its page.
  */
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Fragment, useState } from "react";
+import { ChevronRight, Plus } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { AgentMark } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import {
   FIELD,
   FIELD_LABEL,
@@ -27,10 +28,10 @@ import {
   PRIMARY_BUTTON_SM,
   ProblemNotice,
   RestrictionNote,
-  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
   formatCountOf,
+  formatPhone,
 } from "@/components/ui";
 import { useAgents } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -40,7 +41,7 @@ import { useClientRealm } from "@/lib/api/session";
 
 import { FROM_LIST } from "../campaigns/jobBack";
 import { CallBackButton, TodayCounts } from "./LineToday";
-import { LineStatusPill, numbersText } from "./lineStatus";
+import { LineStatusPill } from "./lineStatus";
 
 export function InboundListScreen({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
@@ -79,9 +80,9 @@ export function InboundListScreen({ slug }: { slug: string }) {
         <RestrictionNote reason={write.reason} />
       </Panel>
       {adding && (
-        <Panel>
+        <Section panel title="New line">
           <NewLineForm slug={slug} onCancel={() => setAdding(false)} />
-        </Panel>
+        </Section>
       )}
 
       {lines.isLoading ? (
@@ -131,7 +132,7 @@ function DaySentence({ today }: { today: InboundToday }) {
     <>
       {" "}
       Today: <b>{formatCountOf(answered, "call")}</b> answered
-      {asked > 0 ? <>, {formatCount(asked)} want a call back</> : null}
+      {asked > 0 ? <>, {formatCount(asked)} {asked === 1 ? "wants" : "want"} a call back</> : null}
       {missed > 0 ? <>, {formatCount(missed)} missed</> : null}.
     </>
   );
@@ -152,10 +153,10 @@ function LineRow({
 }) {
   const counts = todayOf(today, line.id);
   return (
-    <li className="relative isolate grid grid-cols-1 gap-x-6 gap-y-2 py-4 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)_13rem] xl:items-center">
+    <li className="relative isolate grid grid-cols-1 gap-x-6 gap-y-2 py-4 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] page-lg:grid-cols-[minmax(0,1fr)_minmax(0,17rem)_9rem] page-lg:items-center xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)_13rem]">
       <div className="flex min-w-0 items-center gap-3">
-        <AgentMark id={line.agent_id} name={line.agent_name} size="lg" className="max-xl:self-start" />
-        <div className="min-w-0">
+        <AgentMark id={line.agent_id} name={line.agent_name} size="lg" className="self-start page-lg:self-center" />
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <Link
               href={href}
@@ -167,18 +168,24 @@ function LineRow({
           </div>
           <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">Voice: {line.agent_name}</p>
         </div>
+        <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-ink-muted page-lg:hidden" />
       </div>
-      <div className="min-w-0 space-y-0.5 max-xl:pl-12">
+      <div className="min-w-0 space-y-0.5 pl-12 page-lg:pl-0">
         <p className={`text-body tabular-nums [overflow-wrap:anywhere] ${line.numbers.length ? "text-ink" : "text-ink-muted"}`}>
-          {numbersText(line)}
+          {line.numbers.length === 0
+            ? "No number yet"
+            : line.numbers.map((number, i) => (
+                <Fragment key={number.id}>
+                  {i > 0 ? ", " : null}
+                  <span className="whitespace-nowrap">{formatPhone(number.e164)}</span>
+                </Fragment>
+              ))}
         </p>
         <TodayCounts slug={slug} lineId={line.id} day={today?.day} today={counts} failed={todayFailed} />
       </div>
-      <div className="relative z-raised flex flex-wrap gap-2 max-xl:pl-12 xl:justify-end">
+      <div className="flex flex-wrap items-center gap-3 pl-12 empty:hidden page-lg:justify-end page-lg:pl-0">
         <CallBackButton slug={slug} lineId={line.id} waiting={counts?.waiting ?? 0} />
-        <Link href={href} className={SECONDARY_BUTTON_SM} aria-label={`Open ${line.name}`}>
-          Open
-        </Link>
+        <ChevronRight aria-hidden className="hidden h-5 w-5 shrink-0 text-ink-muted page-lg:block" />
       </div>
     </li>
   );
@@ -196,7 +203,7 @@ function NewLineForm({ slug, onCancel }: { slug: string; onCancel: () => void })
 
   if (agents.isLoading) return <Skeleton rows={1} label="Loading your agents" />;
   if (!agents.data) {
-    return <ProblemNotice error={agents.error ?? new Error("Your agents did not load.")} onRetry={() => agents.refetch()} />;
+    return <ProblemNotice what="Your agents did not load." error={agents.error ?? new Error("Your agents did not load.")} onRetry={() => agents.refetch()} />;
   }
   const offered = agents.data.filter((agent) => agent.status !== "archived");
   if (offered.length === 0) {

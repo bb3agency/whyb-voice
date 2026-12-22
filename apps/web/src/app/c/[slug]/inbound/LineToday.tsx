@@ -41,7 +41,7 @@ function logPath(slug: string, lineId: string, day: string, status: "completed" 
 const COUNT_LINK =
   "relative z-raised rounded-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
-/** In spans, because it is also the sentence at the top of the line's page. "Today: 4 answered · 2 want a call back · 1 missed", each part a link. */
+/** In spans, because it is also the sentence at the top of the line's page. "Today: 4 answered, 2 want a call back, 1 missed", each part a link. */
 export function TodayCounts({
   slug,
   lineId,
@@ -63,14 +63,14 @@ export function TodayCounts({
   }
   const parts = [
     { key: "answered", n: today.answered, words: "answered", ink: "text-ink", to: logPath(slug, lineId, day, "completed") },
-    { key: "call_back", n: today.call_back, words: "want a call back", ink: "text-warn", to: callersPath(slug, lineId, "asked") },
+    { key: "call_back", n: today.call_back, words: today.call_back === 1 ? "wants a call back" : "want a call back", ink: "text-warn", to: callersPath(slug, lineId, "asked") },
     { key: "missed", n: today.missed, words: "missed", ink: "text-danger", to: logPath(slug, lineId, day, "missed") },
   ];
   return (
-    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-meta text-ink-muted">
+    <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-meta text-ink-muted">
       <span>Today:</span>
       {parts.map((part, i) => (
-        <span key={part.key} className="inline-flex items-baseline gap-2">
+        <span key={part.key} className="inline-flex items-baseline">
           {part.n > 0 ? (
             <Link href={href(part.to)} className={`${COUNT_LINK} ${part.ink} tabular-nums`}>
               {formatCount(part.n)} {part.words}
@@ -80,7 +80,7 @@ export function TodayCounts({
               {formatCount(part.n)} {part.words}
             </span>
           )}
-          {i < parts.length - 1 && <span aria-hidden>·</span>}
+          {i < parts.length - 1 ? "," : null}
         </span>
       ))}
     </span>
@@ -122,7 +122,7 @@ export function MissedCallBackSwitch({ slug, lineId }: { slug: string; lineId: s
     successToast: (data) => (data.state === "on" ? "Missed callers get a call back" : "Missed callers are not rung back"),
   });
   if (read.isLoading) return <Skeleton rows={1} label="Reading whether missed callers are called back" />;
-  if (!read.data) return <ProblemNotice error={read.error} onRetry={() => read.refetch()} />;
+  if (!read.data) return <ProblemNotice what="The call-back setting did not load." error={read.error} onRetry={() => read.refetch()} />;
   const data = read.data;
   const fixed = data.state === "covered" || data.state === "cannot";
   return (
@@ -134,14 +134,14 @@ export function MissedCallBackSwitch({ slug, lineId }: { slug: string; lineId: s
         disabled={!write.allowed || fixed || save.isPending}
         onChange={(on) => save.mutate(on)}
       />
-      <p className="text-meta text-ink-muted">Never a number on your Do not call list.</p>
+      <p className="text-meta text-ink-muted">It never calls a number on your Do not call list.</p>
       {data.state === "covered" && data.covered_by && (
-        <Link href={href(`/c/${slug}/follow-ups/${data.covered_by}`)} className={TEXT_ACTION_SM}>
+        <Link href={href(`/c/${slug}/follow-ups/${data.covered_by}`)} className={`${TEXT_ACTION_SM} -ml-2`}>
           Open {data.covered_by_name || "the follow-up"}
         </Link>
       )}
       {data.state === "cannot" && (
-        <Link href={href(`/c/${slug}/agents`)} className={TEXT_ACTION_SM}>
+        <Link href={href(`/c/${slug}/agents`)} className={`${TEXT_ACTION_SM} -ml-2`}>
           See your agents
         </Link>
       )}

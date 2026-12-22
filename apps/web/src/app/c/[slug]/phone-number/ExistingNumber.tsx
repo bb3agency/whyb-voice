@@ -132,7 +132,7 @@ export function CallsAtOnce({ session }: { session: Session }) {
         <Skeleton rows={1} label="Loading calls at once" />
       ) : lines.error || !lines.data ? (
         <ProblemNotice
-          what="Calls at once did not load."
+          what="Your call lines did not load."
           error={lines.error ?? new Error("This did not load.")}
           onRetry={() => void lines.refetch()}
         />
@@ -310,7 +310,7 @@ function LineSettings({
               <p className="text-meta text-ink-muted">Then dial the new codes and test again.</p>
               {change.error != null && <ProblemNotice error={change.error} />}
               <div className="flex flex-wrap gap-2">
-                <ActionButton type="submit" status={changeFeedback.status} successLabel="Saved" disabled={!allowed}>
+                <ActionButton type="submit" status={changeFeedback.status} pendingLabel="Saving…" successLabel="Saved" disabled={!allowed}>
                   Save
                 </ActionButton>
                 <ActionButton variant="secondary" disabled={change.isPending} onClick={() => setEditing(false)}>

@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Archive, Clock, Phone } from "lucide-react";
 
 import { ActionButton, problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { ExpandableText } from "@/components/arc/expandable-text";
@@ -34,7 +35,6 @@ import {
   ANY_LENGTH_LABEL,
   FIELD,
   FIELD_LABEL,
-  PRIMARY_BUTTON_SM,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
@@ -97,7 +97,7 @@ import { JobIntegrations } from "../campaigns/JobIntegrations";
 import { TestCallRows } from "../campaigns/TestCallList";
 import { GENERATE_LABEL, PipGenerateBand } from "../campaigns/PipGenerateBand";
 import { jobBack } from "../campaigns/jobBack";
-import { PipFailed, PipWriting, retryable } from "../campaigns/PipScriptStatus";
+import { PipFailed, PipWriting } from "../campaigns/PipScriptStatus";
 import { ScriptVersions, restoredToast } from "../campaigns/ScriptVersions";
 import { SourcePicker, useChosenCount } from "../campaigns/SourcePicker";
 
@@ -286,7 +286,8 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
           <TestCallSection line={data} slug={slug} canWrite={canTest.allowed} refusal={canTest.reason ?? undefined} />
           <CallsSection line={data} slug={slug} />
           <FoldSection id="line-improve" title="Improve" tone="results" hint="Where its calls lose people, and the fixes.">
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {/* The fold is a card itself, so a hairline stands over each of these instead of a frame. */}
+            <div className="grid grid-cols-1 gap-x-8 gap-y-5 page-lg:grid-cols-2 [&>*]:border-t [&>*]:border-line [&>*]:pt-4 [&>section>*]:rounded-none! [&>section>*]:border-0! [&>section>*]:p-0! [&>section>*]:shadow-none!">
               <DiagnoseCards slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
               <GiveCallersTimeCard slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
             </div>
@@ -310,7 +311,7 @@ function VoiceSection({ line, canWrite, refusal }: Props) {
       {agents.isLoading ? (
         <Skeleton rows={1} label="Loading your agents" />
       ) : !agents.data ? (
-        <ProblemNotice error={agents.error ?? new Error("Your agents did not load.")} onRetry={() => agents.refetch()} />
+        <ProblemNotice what="Your agents did not load." error={agents.error ?? new Error("Your agents did not load.")} onRetry={() => agents.refetch()} />
       ) : (
         <div className="space-y-2">
           <label className={FIELD_LABEL} htmlFor={`${line.id}-voice`}>
@@ -319,7 +320,7 @@ function VoiceSection({ line, canWrite, refusal }: Props) {
           <select
             id={`${line.id}-voice`}
             className={`${FIELD} w-full sm:w-80`}
-            value={line.agent_id}
+            value={(update.isPending ? update.variables?.agent_id : null) ?? line.agent_id}
             disabled={!canWrite || update.isPending}
             title={refusal}
             onChange={(event) => feedback.run({ agent_id: event.target.value })}
@@ -330,6 +331,9 @@ function VoiceSection({ line, canWrite, refusal }: Props) {
               </option>
             ))}
           </select>
+          <p role="status" className="text-meta text-ink-muted empty:hidden">
+            {update.isPending ? "Saving…" : null}
+          </p>
           {update.error != null && (awaitsPutLive || !isSavedNotLive(update.error)) && (
             <ProblemNotice error={update.error} />
           )}
@@ -345,7 +349,8 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
   const placeholder = `For example: ${useVerticalExamples().callGoal}`;
   const { editing, setEditing, text, setText, reset } = useTaskBox(line.main_task);
   const save = useUpdateInboundLine(session, line.id);
-  useActionFeedback(save, { errorDisplay: "inline" });
+  useActionFeedback(save, { errorDisplay: "inline", successToast: "Main task saved" });
+  const editButton = useRef<HTMLButtonElement>(null);
   const dirty = text.trim() !== line.main_task.trim();
   useUnsavedGuard(editing && dirty);
   const cancel = () => {
@@ -356,12 +361,12 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
     <FoldSection id="line-main-task" title="What this line is for" tone="task" hint="What should this line do for callers?" info={MAIN_TASK_INFO}>
       {editing ? (
         <>
-          <label htmlFor={`${line.id}-main-task`} className="sr-only">
+          <label htmlFor={`${line.id}-main-task`} className={FIELD_LABEL}>
             What this line is for
           </label>
           <textarea
             id={`${line.id}-main-task`}
-            className={`${FIELD} min-h-36 w-full resize-y`}
+            className={`${FIELD} min-h-36 resize-y`}
             value={text}
             maxLength={MAIN_TASK_MAX_CHARS}
             disabled={!canWrite}
@@ -376,7 +381,18 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
               pendingLabel="Saving…"
               disabled={!canWrite || !text.trim() || !dirty}
               title={refusal}
-              onClick={() => save.mutate({ main_task: text }, { onSuccess: () => setEditing(false) })}
+              onClick={() =>
+                save.mutate(
+                  { main_task: text },
+                  {
+                    onSuccess: () => {
+                      setEditing(false);
+                      // Save has gone with the box, so the keyboard goes on to the button that opens it again.
+                      window.requestAnimationFrame(() => editButton.current?.focus({ preventScroll: true }));
+                    },
+                  },
+                )
+              }
             >
               Save
             </ActionButton>
@@ -404,6 +420,7 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
             {line.main_task}
           </ExpandableText>
           <button
+            ref={editButton}
             type="button"
             className={`${SECONDARY_BUTTON_SM} mt-3`}
             disabled={!canWrite}
@@ -506,21 +523,18 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
       editButton.current?.focus({ preventScroll: true });
     });
   };
-  // A discarded draft leaves the page only once the holder is read again, so the view is
-  // brought back then, as it is after a save.
-  const discarded = useRef(false);
+  // A kept, discarded or stopped draft takes a long view off the page, so the section is brought
+  // back into view once the line is read again without it.
+  const hadDraft = useRef(proposal != null);
   useEffect(() => {
-    if (!discarded.current || proposal) return;
-    discarded.current = false;
-    closeEditor();
+    if (hadDraft.current && !proposal) closeEditor();
+    hadDraft.current = proposal != null;
   });
   // The draft kept is settled by the same save (`proposal_id`), so nothing is cleared after.
-  // A reviewed draft is kept over the script shown beside it, so it sends that version.
+  // A reviewed draft is kept over the script shown beside it, so it sends that version. A part
+  // saved in the editor closes by itself and leaves the list of parts open.
   const keep = (next: CallScript, editedFrom: CallScript, proposalId?: string) =>
-    save.mutate(
-      { script: next, editedFrom, proposalId, expectedVersion: proposalId ? line.version : openedVersion },
-      { onSuccess: closeEditor },
-    );
+    save.mutate({ script: next, editedFrom, proposalId, expectedVersion: proposalId ? line.version : openedVersion });
   const reloadScript = async () => {
     save.reset();
     setEditing(false);
@@ -528,21 +542,34 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
     await reload();
   };
 
+  // A refused save is said where it was pressed: in the open part, or beside the review's button.
+  // Its retry after "Saved, but not live yet" is the header's Put it live; once that went
+  // through, the refusal is no longer true.
+  const saveRefusal =
+    save.error == null || (!awaitsPutLive && isSavedNotLive(save.error)) ? undefined : isScriptChangedElsewhere(save.error) ? (
+      <ScriptChangedElsewhere error={save.error} onReload={reloadScript} />
+    ) : isScriptNeedsFix(save.error) ? (
+      <ScriptNeedsFix holder={{ kind: "line", id: line.id }} canWrite={canWrite} refusal={refusal} quiet={editing} />
+    ) : (
+      <ProblemNotice error={save.error} />
+    );
+
   const reason = !hasTask
     ? "Save what this line is for first."
     : proposal?.status === "ready"
       ? "Review Pip's script below first."
-      : failed
-        ? "Pip's last try did not finish. See why below."
-        : undefined;
+      : undefined;
 
   // Pip's written draft, part by part: what the live view falls back to, and what "Review
   // part by part" opens in its place.
   const readyReview =
     proposal?.status === "ready" && proposal.script ? (
-      <div className="border-y border-line py-4">
+      <div className="py-2">
         <ProposalReview
           key={proposal.id}
+          live
+          openedByHand={reviewing === proposal.id}
+          refusal={saveRefusal}
           current={script ?? EMPTY_SCRIPT}
           base={proposal.base_script ?? EMPTY_SCRIPT}
           proposal={proposal.script}
@@ -550,10 +577,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
           warnings={lineWarningsOf(proposal.left_out)}
           pending={save.isPending ? "apply" : clear.isPending ? "discard" : null}
           onApply={(next) => keep(next, script ?? EMPTY_SCRIPT, proposal.id)}
-          onDiscard={() => {
-            discarded.current = true;
-            stopFeedback.run(proposal.id);
-          }}
+          onDiscard={() => stopFeedback.run(proposal.id)}
         >
           {proposal.fixes && (
             <p className="text-sm text-ink [overflow-wrap:anywhere]">Written to fix a mistake on calls: {proposal.fixes}.</p>
@@ -569,31 +593,23 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   return (
     <FoldSection id="line-script" title="Script" tone="script" hint="What the agent says on this line." info={SCRIPT_INFO}>
       <div className="mb-4 space-y-2">
-        <PipGenerateBand
-          onGenerate={() => askFeedback.run(undefined)}
-          busy={ask.isPending || drafting}
-          disabled={!canWrite || !hasTask || (proposal != null && !(failed && retryable(proposal.reason)))}
-          reason={reason}
-          refusal={refusal}
-          label={failed ? "Try again" : GENERATE_LABEL}
-          inline
-        />
+        {/* While Pip writes, its progress stands here instead. After a failed try the notice
+            below says why and holds the one Try again. */}
+        {!failed && !drafting && (
+          <PipGenerateBand
+            onGenerate={() => askFeedback.run(undefined)}
+            busy={ask.isPending}
+            disabled={!canWrite || !hasTask || proposal != null}
+            reason={reason}
+            refusal={refusal}
+            label={GENERATE_LABEL}
+            inline
+          />
+        )}
         {ask.error != null && <ProblemNotice error={ask.error} />}
       </div>
 
-      {/* The retry a "Saved, but not live yet" refusal names is the header's Put it live;
-          once that went through, the refusal is no longer true. */}
-      {save.error != null && (awaitsPutLive || !isSavedNotLive(save.error)) && (
-        <div className="mb-3">
-          {isScriptChangedElsewhere(save.error) ? (
-            <ScriptChangedElsewhere error={save.error} onReload={reloadScript} />
-          ) : isScriptNeedsFix(save.error) ? (
-            <ScriptNeedsFix holder={{ kind: "line", id: line.id }} canWrite={canWrite} refusal={refusal} />
-          ) : (
-            <ProblemNotice error={save.error} />
-          )}
-        </div>
-      )}
+      {saveRefusal && !editing && !readyReview && <div className="mb-3">{saveRefusal}</div>}
 
       {/* PIP WRITING, LIVE, then its changes with Keep or Discard: the same view as the Pip
           panel. Without the draft stream, the page keeps its own line and review. */}
@@ -638,7 +654,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
       {proposal && !liveDraft && readyReview}
 
       {!proposal && editing && (
-        <div className="rounded-card border border-line bg-surface p-4">
+        <div className="rounded-card border border-line bg-surface p-(--panel-pad,1rem)">
           {checks.isError && <ChecksUnread onRetry={() => void checks.refetch()} />}
           <ScriptPartsEditor
             script={script ?? EMPTY_SCRIPT}
@@ -646,6 +662,11 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
             warnings={warnings}
             show={showing}
             saving={save.isPending}
+            refusal={saveRefusal}
+            onOpenPart={() => {
+              setOpenedVersion(line.version);
+              save.reset();
+            }}
             onSave={(next, from) => keep(next, from)}
             onClose={closeEditor}
           />
@@ -682,6 +703,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
                   noun="script"
                   readOnly={!canWrite}
                   dirty={false}
+                  onlyWhenOlder
                   restore={restoreFeedback}
                   onRestore={(input) => restore.mutateAsync(input)}
                 />
@@ -690,11 +712,9 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
                 )}
               </div>
             </>
-          ) : (
-            <p className="text-body text-ink-muted">
-              {hasTask ? `No script yet. Press ${GENERATE_LABEL} above.` : "Say what this line is for first."}
-            </p>
-          )}
+          ) : hasTask ? (
+            <p className="text-body text-ink-muted">{`No script yet. Press ${GENERATE_LABEL} above.`}</p>
+          ) : null}
         </div>
       )}
     </FoldSection>
@@ -734,24 +754,20 @@ function OutsideHoursSection({ slug, lineId }: { slug: string; lineId: string })
   const hours = profile.data?.hours ?? [];
   const byDay = new Map(hours.map((day) => [day.day, day]));
   return (
-    <FoldSection id="line-hours" title="Outside hours" tone="settings" hint="Your opening hours, and calling back missed callers.">
+    <FoldSection id="line-hours" title="Outside hours" tone="settings" icon={Clock} hint="Your opening hours, and calling back missed callers.">
       {profile.isLoading ? (
         <Skeleton rows={1} label="Loading your opening hours" />
       ) : !profile.data ? (
-        <ProblemNotice error={profile.error ?? new Error("Your opening hours did not load.")} onRetry={() => profile.refetch()} />
+        <ProblemNotice what="Your opening hours did not load." error={profile.error ?? new Error("Your opening hours did not load.")} onRetry={() => profile.refetch()} />
       ) : (
         <div className="space-y-3">
           {hours.length === 0 ? (
             <p className="text-body text-ink-muted">No opening hours set yet.</p>
           ) : (
             <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
-              {DAYS.map((day) => {
+              {DAYS.filter((day) => byDay.has(day)).map((day) => {
                 const entry = byDay.get(day);
-                const text = !entry
-                  ? "Not set"
-                  : entry.closed
-                    ? "Closed"
-                    : `${entry.opens ?? "?"} to ${entry.closes ?? "?"}`;
+                const text = entry?.closed ? "Closed" : `${entry?.opens ?? "?"} to ${entry?.closes ?? "?"}`;
                 return (
                   <div key={day} className="contents">
                     <dt className="text-ink-muted">{DAY_LABELS[day]}</dt>
@@ -761,6 +777,9 @@ function OutsideHoursSection({ slug, lineId }: { slug: string; lineId: string })
               })}
             </dl>
           )}
+          {hours.length > 0 && byDay.size < DAYS.length ? (
+            <p className="text-body text-ink-muted">Other days are not set.</p>
+          ) : null}
           <Link href={href(`/c/${slug}/settings/business`)} className={SECONDARY_BUTTON_SM}>
             Change opening hours
           </Link>
@@ -795,7 +814,12 @@ function NumbersSection({
   const voiceOff = voice !== undefined && voice.status !== "live";
   const answering = line.live && !voiceOff;
   const assign = useAssignLineNumber(session, line.id);
-  const feedback = useActionFeedback(assign, { errorDisplay: "inline", successToast: "Number added" });
+  // Kept from the press: once the move is made, the lines no longer say where the number was.
+  const cameFrom = useRef<string | undefined>(undefined);
+  const feedback = useActionFeedback(assign, {
+    errorDisplay: "inline",
+    successToast: () => (cameFrom.current ? `Moved here from ${cameFrom.current}` : "Number added"),
+  });
   const [adding, setAdding] = useState(false);
   const [numberId, setNumberId] = useState("");
 
@@ -827,6 +851,7 @@ function NumbersSection({
       id="line-numbers"
       title="Numbers"
       tone="people"
+      icon={Phone}
       hint="The numbers that answer with this line."
       info={NUMBERS_INFO}
       aside={line.numbers.length > 0 ? String(line.numbers.length) : undefined}
@@ -835,9 +860,9 @@ function NumbersSection({
         {line.numbers.length === 0 ? (
           <p className="text-body text-ink-muted">No number yet. Callers cannot reach this line.</p>
         ) : (
-          <ul className="max-w-md divide-y divide-line border-y border-line">
+          <ul className="-mt-2.5 divide-y divide-line border-b border-line">
             {line.numbers.map((n) => (
-              <li key={n.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-body text-ink">
+              <li key={n.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-body text-ink">
                 <span className="tabular-nums">{formatPhone(n.e164)}</span>
                 {(!answering || unreached.has(n.id)) && <StatusPill tone="warn">Not answering</StatusPill>}
               </li>
@@ -872,7 +897,7 @@ function NumbersSection({
                 <p className="text-body text-ink-muted">Callers hear nothing until this line is live.</p>
                 <button
                   type="button"
-                  className={PRIMARY_BUTTON_SM}
+                  className={SECONDARY_BUTTON_SM}
                   disabled={!canWrite || puttingLive}
                   title={refusal}
                   onClick={putLive}
@@ -904,10 +929,10 @@ function NumbersSection({
         ) : numbers.isLoading || lines.isLoading ? (
           <Skeleton rows={1} label="Loading your numbers" />
         ) : !numbers.data ? (
-          <ProblemNotice error={numbers.error ?? new Error("Your numbers did not load.")} onRetry={() => numbers.refetch()} />
+          <ProblemNotice what="Your numbers did not load." error={numbers.error ?? new Error("Your numbers did not load.")} onRetry={() => numbers.refetch()} />
         ) : lines.isError ? (
           // Without the lines we cannot say which line a number moves from.
-          <ProblemNotice error={lines.error} onRetry={() => lines.refetch()} />
+          <ProblemNotice what="Your lines did not load." error={lines.error} onRetry={() => lines.refetch()} />
         ) : offered.length === 0 ? (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-body text-ink-muted">No other number to add.</p>
@@ -918,11 +943,11 @@ function NumbersSection({
         ) : (
           <div className="space-y-2">
             <label className={FIELD_LABEL} htmlFor={`${line.id}-add-number`}>
-              Number
+              Number to add
             </label>
             <select
               id={`${line.id}-add-number`}
-              className={`${FIELD} w-full sm:w-80`}
+              className={`${FIELD} max-w-md`}
               value={chosen}
               onChange={(event) => setNumberId(event.target.value)}
             >
@@ -938,19 +963,20 @@ function NumbersSection({
             )}
             <div className="flex flex-wrap gap-2">
               <ActionButton
-                variant="primary-sm"
+                variant="secondary-sm"
                 status={assign.isPending ? "pending" : "idle"}
                 pendingLabel="Adding…"
                 disabled={!canWrite || !chosen}
                 title={refusal}
-                onClick={() =>
+                onClick={() => {
+                  cameFrom.current = movesFrom;
                   assign.mutate(chosen, {
                     onSuccess: () => {
                       setAdding(false);
                       setNumberId("");
                     },
-                  })
-                }
+                  });
+                }}
               >
                 {movesFrom ? "Move it here" : "Add it"}
               </ActionButton>
@@ -1018,11 +1044,11 @@ function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
   const { session, href } = useClientRealm();
   const calls = useLineCalls(session, line.id);
   return (
-    <FoldSection id="line-calls" title="Calls taken" tone="progress" hint="The latest calls this line answered.">
+    <FoldSection id="line-calls" title="Calls taken" tone="progress" hint="The latest calls to this line.">
       {calls.isLoading ? (
         <Skeleton rows={2} label="Loading this line's calls" />
       ) : !calls.data ? (
-        <ProblemNotice error={calls.error ?? new Error("This line's calls did not load.")} onRetry={() => calls.refetch()} />
+        <ProblemNotice what="This line's calls did not load." error={calls.error ?? new Error("This line's calls did not load.")} onRetry={() => calls.refetch()} />
       ) : calls.data.length === 0 ? (
         <p className="text-body text-ink-muted">No calls yet.</p>
       ) : (
@@ -1039,7 +1065,7 @@ function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
                 <span className="text-meta tabular-nums text-ink-muted sm:order-last">{formatDuration(call.duration_s)}</span>
                 {/* Coloured by what the server sends here: the tag and the status, not the business's
                   own outcome, which this list does not carry. */}
-                <span className="justify-self-start max-sm:col-span-2">
+                <span className="flex items-center justify-self-start max-sm:col-span-2">
                   {call.outcome_tag === "needs_you" ? (
                     <NeedsYouMark call={{ outcome_tag: "needs_you", callback: null, follow_up_state: null }} />
                   ) : (
@@ -1052,7 +1078,7 @@ function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
             ))}
           </ul>
           {/* This list stops at the latest 50; the call log holds every one (D-1006). */}
-          <p className="mt-3">
+          <p className="mt-3 touch:mt-1 touch:-mb-3">
             <Link href={href(`/c/${slug}/calls?inbound_line_id=${encodeURIComponent(line.id)}`)} className={TEXT_ACTION}>
               All its calls
             </Link>
@@ -1067,7 +1093,11 @@ function ArchiveSection({ line, canWrite, refusal, slug }: Props & { slug: strin
   const { session, href } = useClientRealm();
   const router = useRouter();
   const archive = useArchiveInboundLine(session, line.id);
-  const feedback = useActionFeedback(archive, { errorDisplay: "inline", successToast: "Line archived" });
+  const feedback = useActionFeedback(archive, {
+    errorDisplay: "inline",
+    successToast: "Line archived",
+    successDescription: "Its calls stay in your call logs.",
+  });
   const [confirming, setConfirming] = useState(false);
   // The api refuses to archive a line that still answers a number (`line_answers_numbers`).
   const answersNumbers = line.numbers.length > 0;
@@ -1076,6 +1106,7 @@ function ArchiveSection({ line, canWrite, refusal, slug }: Props & { slug: strin
       id="line-archive"
       title="Archive"
       tone="details"
+      icon={Archive}
       hint="Stop using this line."
       info={ARCHIVE_INFO}
       defaultOpen={false}
@@ -1095,15 +1126,23 @@ function ArchiveSection({ line, canWrite, refusal, slug }: Props & { slug: strin
           title="Archive this line?"
           confirmLabel="Archive"
           pendingLabel="Archiving"
-          cancelLabel="Keep it"
+          cancelLabel="Cancel"
           status={feedback.status}
           error={feedback.error ?? null}
           onCancel={() => {
             feedback.reset();
             setConfirming(false);
           }}
-          onConfirm={() => archive.mutate(undefined, { onSuccess: () => router.push(href(`/c/${slug}/inbound`)) })}
+          onConfirm={() =>
+            archive.mutate(undefined, {
+              onSuccess: () => {
+                setConfirming(false);
+                router.push(href(`/c/${slug}/inbound`));
+              },
+            })
+          }
         >
+          <span className="block">It leaves your list and cannot be brought back.</span>
           <span className="block">Its calls stay in your call logs.</span>
         </ConfirmDialog>
       )}

@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { InfoTip } from "@/components/console/infoTip";
 import { CopyButton } from "@/components/interior/copy-button";
-import { Disclosure, ProblemNotice, Skeleton, formatPhone } from "@/components/ui";
+import { Disclosure, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatPhone } from "@/components/ui";
 import {
   renderCode,
   useForwardingCodes,
@@ -31,15 +33,31 @@ function activating(codes: ForwardingCode[], mode: ForwardingMode): ForwardingCo
     .filter((code): code is ForwardingCode => code !== undefined && code.activate != null);
 }
 
+/** Whether a link can put the code on this phone's dial pad: an Android phone does it. */
+function useDialsCodes(): boolean {
+  const [dials, setDials] = useState(false);
+  // After mount: the server cannot see which phone asks.
+  useEffect(() => setDials(/Android/i.test(navigator.userAgent)), []);
+  return dials;
+}
+
 function CodeRow({ label, code }: { label: string; code: string }) {
+  const dials = useDialsCodes();
   return (
     <li className="flex items-center justify-between gap-3 py-2.5">
       <div className="min-w-0">
         <p className="text-meta text-ink-muted">{label}</p>
         <p className="font-mono text-body tabular-nums text-ink [overflow-wrap:anywhere]">{code}</p>
       </div>
-      {/* The icon, not its press area, ends on the edge the rules end on. */}
-      <CopyButton value={code} label={`Copy the code: ${label}`} className="-mr-[7px] touch:-mr-[15px]" />
+      <span className="flex shrink-0 items-center gap-2">
+        {dials ? (
+          <a href={`tel:${encodeURIComponent(code)}`} aria-label={`Dial the code: ${label}`} className={SECONDARY_BUTTON_SM}>
+            Dial
+          </a>
+        ) : null}
+        {/* The icon, not its press area, ends on the edge the rules end on. */}
+        <CopyButton value={code} label={`Copy the code: ${label}`} className="-mr-[7px] touch:-mr-[15px]" />
+      </span>
     </li>
   );
 }
@@ -112,8 +130,9 @@ export function SwitchOffForwarding({
 
 /**
  * THE CODES FOR ONE PHONE: what to dial once to switch the chosen forward on, and what
- * switches it off, with the WHYB Voice number and ring time filled in. Copy buttons only:
- * a `tel:` link holding `*` or `#` is not dialled on an iPhone. Where a provider publishes
+ * switches it off, with the WHYB Voice number and ring time filled in. Each has a
+ * copy button, and Dial on an Android phone only: an iPhone does not dial a `tel:` link that
+ * holds `*` or `#` (Apple URL Scheme Reference, Phone Links). Where a provider publishes
  * no codes (Jio) or the line is set by its provider (a landline, an office system), the
  * screen says so instead of guessing.
  */

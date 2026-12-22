@@ -126,8 +126,8 @@ describe("the people a line owes a call", () => {
     const list = await screen.findByRole("list", { name: "Callers to call back" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
-    expect(within(rows[0]).getByText(/Not answered/)).toBeTruthy();
-    expect(within(rows[0]).getByText(/rang 2 times/)).toBeTruthy();
+    expect(within(rows[0]).getByText("Missed")).toBeTruthy();
+    expect(within(rows[0]).getByText("Not answered · rang 2 times")).toBeTruthy();
     expect(within(rows[0]).getByRole("link", { name: "Call back +91 98765 43210" }).getAttribute("href")).toBe(
       "/c/acme/make-a-call?call=call-1",
     );
@@ -144,7 +144,7 @@ describe("the people a line owes a call", () => {
     await renderClientPage(page(), routes);
     const list = await screen.findByRole("list", { name: "Callers to call back" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Everyone" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Everyone/ }));
     expect(within(screen.getByRole("list", { name: "Callers to call back" })).getAllByRole("listitem")).toHaveLength(3);
     window.history.replaceState(null, "", "/");
   });
@@ -174,7 +174,7 @@ describe("the call back missed callers switch", () => {
     await waitFor(() => expect(screen.getByText("On. Your agent rings them back once, in calling hours.")).toBeTruthy());
     const put = rendered.calls.find((c) => c.method === "PUT");
     expect(JSON.parse(put?.body ?? "null")).toEqual({ on: true });
-    expect(screen.getByText("Never a number on your Do not call list.")).toBeTruthy();
+    expect(screen.getByText("It never calls a number on your Do not call list.")).toBeTruthy();
   });
 
   it("names the account-wide follow-up that already covers the line, and cannot be switched here", async () => {

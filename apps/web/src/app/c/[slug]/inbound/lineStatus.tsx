@@ -1,7 +1,6 @@
 "use client";
 
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
-import { formatPhone } from "@/components/ui";
 import type { InboundLine } from "@/lib/api/inboundLines";
 
 /**
@@ -25,10 +24,4 @@ export function LineStatusPill({ line }: { line: Pick<InboundLine, "live" | "scr
       Draft
     </StatusPill>
   );
-}
-
-/** The numbers a line answers, or that it answers none yet. */
-export function numbersText(line: Pick<InboundLine, "numbers">): string {
-  if (line.numbers.length === 0) return "No number yet";
-  return line.numbers.map((n) => formatPhone(n.e164)).join(", ");
 }

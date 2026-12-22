@@ -44,11 +44,12 @@ const SHOW_CHIPS: { value: Show; label: string }[] = [
   { value: "message", label: "Left a message" },
 ];
 
-const REASON_WORDS: Record<OwedCaller["reason"], string> = {
-  not_answered: "Not answered",
-  hung_up_early: "Hung up quickly",
-  asked: "Asked for a call back",
-  message: "Left you a message",
+const KIND_WORDS = Object.fromEntries(SHOW_CHIPS.map((chip) => [chip.value, chip.label])) as Record<Show, string>;
+
+/** How a missed call was missed, said beside the number: the row's chip says "Missed", as the filter does. */
+const MISSED_HOW: Partial<Record<OwedCaller["reason"], string>> = {
+  not_answered: "not answered",
+  hung_up_early: "hung up quickly",
 };
 
 function kindOf(caller: OwedCaller): Show {
@@ -66,7 +67,7 @@ export function LineCallersScreen({ slug, lineId }: { slug: string; lineId: stri
   const dial = useWriteAccess(session, "leads:dispatch", "place calls");
   const params = useSearchParams();
   const [show, setShow] = useState<Show | null>(() => initialShow(params.get("show")));
-  const back = { href: href(`/c/${slug}/inbound/${encodeURIComponent(lineId)}`), label: line.data?.name ?? "The line" };
+  const back = { href: href(`/c/${slug}/inbound/${encodeURIComponent(lineId)}`), label: line.data?.name ?? "Inbound" };
 
   useCopilotSurface(
     line.data
@@ -134,9 +135,11 @@ export function LineCallersScreen({ slug, lineId }: { slug: string; lineId: stri
           <ChipGroup
             mode="single"
             label="Show callers by why they are waiting"
-            allLabel="Everyone"
-            chips={SHOW_CHIPS.map((chip) => ({ ...chip, count: all.filter((c) => kindOf(c) === chip.value).length }))}
-            value={show}
+            chips={[
+              { value: "all", label: "Everyone", count: all.length },
+              ...SHOW_CHIPS.map((chip) => ({ ...chip, count: all.filter((c) => kindOf(c) === chip.value).length })),
+            ]}
+            value={show ?? "all"}
             onChange={(next) => setShow(initialShow(next))}
           />
           {shown.length === 0 ? (
@@ -167,15 +170,16 @@ function CallerRow({
   const number = formatPhone(caller.phone_e164);
   const who = caller.name ?? number;
   const tries = caller.tries > 1 ? `rang ${caller.tries} times` : "";
-  const detail = [caller.name ? number : null, tries].filter(Boolean).join(" · ");
+  const said = [caller.name ? number : null, MISSED_HOW[caller.reason], tries].filter(Boolean).join(" · ");
+  const detail = said.charAt(0).toUpperCase() + said.slice(1);
   return (
     <ActionRow
       wide
-      lead={<ResultChip family={owedFamily(caller.reason)}>{REASON_WORDS[caller.reason]}</ResultChip>}
+      lead={<ResultChip family={owedFamily(caller.reason)}>{KIND_WORDS[kindOf(caller)]}</ResultChip>}
       title={
         <Link
           href={href(`/c/${slug}/calls/${caller.call_id}`)}
-          className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="rounded-sm underline decoration-line-strong underline-offset-4 hover:decoration-current touch:inline-flex touch:min-h-11 touch:items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           {who}
         </Link>

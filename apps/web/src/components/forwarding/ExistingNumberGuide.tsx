@@ -6,6 +6,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { Section } from "@/components/console/section";
 import { StepFlow } from "@/components/console/stepFlow";
+import { FieldMessage } from "@/components/formValidation";
 import { FIELD, FIELD_HINT, FIELD_LABEL, FIELD_NOTE, ProblemNotice, SECONDARY_BUTTON, formatPhone } from "@/components/ui";
 import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
@@ -32,6 +33,8 @@ export function looksLikeIndianNumber(raw: string): boolean {
   const digits = asciiDigits(raw);
   return digits.length === 10 || (digits.length === 11 && digits.startsWith("0")) || (digits.length === 12 && digits.startsWith("91"));
 }
+
+const WRONG_NUMBER = "Enter 10 digits, or 0 and the area code for a landline.";
 
 /** What was typed, in the form every other number on the screen is written in. */
 function typedNumber(raw: string): string {
@@ -141,8 +144,8 @@ export function ExistingNumberGuide({
           hint: "Callers keep dialling it. Calls forward to your agent.",
           validate: () => {
             setNumberJudged(true);
-            if (!looksLikeIndianNumber(number))
-              return "Enter 10 digits, or 0 and the area code for a landline.";
+            // A wrong number says so under its own box; an empty one is told here.
+            if (!looksLikeIndianNumber(number)) return number.trim() ? false : WRONG_NUMBER;
             return kind === "mobile" && !carrier ? "Choose your mobile network." : null;
           },
           content: (
@@ -164,9 +167,13 @@ export function ExistingNumberGuide({
                   onChange={(event) => setNumber(event.target.value)}
                   onBlur={() => setNumberJudged(true)}
                 />
-                <span id="existing-number-hint" className={FIELD_HINT}>
-                  The number on your board, card or website.
-                </span>
+                {numberInvalid ? (
+                  <FieldMessage id="existing-number-hint">{WRONG_NUMBER}</FieldMessage>
+                ) : (
+                  <span id="existing-number-hint" className={FIELD_HINT}>
+                    The number on your board, card or website.
+                  </span>
+                )}
               </div>
               <div>
                 <p className={FIELD_LABEL} aria-hidden>
