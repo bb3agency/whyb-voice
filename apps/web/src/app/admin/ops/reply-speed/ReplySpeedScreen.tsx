@@ -3,12 +3,13 @@
 import { useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton, formatCount } from "@/components/ui";
+import { NoticeBox, RestrictionNote, Skeleton, formatCount, formatCountOf } from "@/components/ui";
 import {
   ALL_LANGUAGES,
   percentText,
@@ -19,6 +20,8 @@ import {
 } from "@/lib/api/proof";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
+
+import { ReadFailure } from "../ReadFailure";
 
 const WEEK_CHOICES = [4, 8, 12] as const;
 
@@ -54,7 +57,7 @@ const COLUMNS: DataColumn<WeekSpeed>[] = [
     id: "length",
     header: "Average call",
     align: "right",
-    hideBelow: "md",
+    hideBelow: "lg",
     cell: (row) => (row.average_call_s == null ? "None" : `${Math.round(row.average_call_s)} s`),
   },
 ];
@@ -68,11 +71,13 @@ const COLUMNS: DataColumn<WeekSpeed>[] = [
 export function ReplySpeedScreen() {
   const [weeks, setWeeks] = useState<number>(4);
   const access = useAdminAccess("ops:manage", "read the reply speed by language");
-  const report = useFleetReplySpeed(weeks, !access.refused);
+  const report = useFleetReplySpeed(weeks, useMayRead(access));
   const data = report.data;
   const rows = data ? [...data.weeks].reverse() : [];
-  // A week's first row carries a stronger rule, so the weeks read as groups.
-  const weekStarts = new Set(rows.filter((row, i) => i > 0 && rows[i - 1].week_start !== row.week_start));
+  // A week's first row carries a stronger rule, so the weeks read as groups. With one row to a
+  // week there is nothing to group, and every row would carry it.
+  const grouped = rows.some((row, i) => i > 0 && rows[i - 1].week_start === row.week_start);
+  const weekStarts = new Set(grouped ? rows.filter((row, i) => i > 0 && rows[i - 1].week_start !== row.week_start) : []);
 
   useCopilotSurface({
     route: "/admin/ops/reply-speed",
@@ -118,12 +123,11 @@ export function ReplySpeedScreen() {
           <>
             {data ? (
               <>
-                <b>{formatCount(data.clients)} clients had calls.</b>{" "}
-                {data.public_page_enabled ? null : "Not shown publicly (console flag off). "}
+                <b>{formatCountOf(data.clients, "client")}</b> had calls.{" "}
                 {data.complete ? null : "Only the newest 100,000 calls were read. "}
               </>
             ) : null}
-            How fast agents answered, and how many calls, per client, week and language.
+            How fast agents answered, and how many calls, by week and language.
           </>
         }
         actions={
@@ -138,19 +142,23 @@ export function ReplySpeedScreen() {
         }
       />
       {access.refused ? (
-        <RestrictionNote reason={access.reason} />
+        <Panel>
+          <RestrictionNote reason={access.reason} />
+        </Panel>
       ) : (
         <>
           {data?.public_page_enabled ? (
-              <NoticeBox tone="warn" title="Public page switched on">
-                <p>The console flag is on, but no public page is built yet.</p>
+            <Panel>
+              <NoticeBox tone="warn" title="Set to public, but no public page exists yet">
+                <p>Nothing here is shown outside this console.</p>
               </NoticeBox>
+            </Panel>
           ) : null}
           <Panel>
             {report.error != null ? (
-              <ProblemNotice
+              <ReadFailure
                 error={report.error}
-                what="The reply speed by language could not be read."
+                what="The reply speed by language could not be read"
                 onRetry={() => void report.refetch()}
               />
             ) : !data ? (
@@ -162,6 +170,7 @@ export function ReplySpeedScreen() {
                 rows={rows}
                 getRowId={(row) => `${row.week_start}:${row.language}`}
                 rowClassName={(row) => (weekStarts.has(row) ? "border-t-2 border-t-line" : "")}
+                className="-mb-2"
               />
             )}
           </Panel>

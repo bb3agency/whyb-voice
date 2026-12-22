@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -21,7 +22,9 @@ import { CurrentWindowHeading, STATE_COPY } from "./windowState";
  */
 export default function MaintenancePage() {
   const access = useAdminAccess("ops:manage", "plan or change maintenance");
-  const board = useMaintenanceBoard(!access.refused);
+  const ready = useMayRead(access);
+  const board = useMaintenanceBoard(ready);
+  const loading = !ready || board.isLoading;
   // A refetch that fails keeps the last `data`; the board is withheld then too, because a
   // stale "no window" invites a second booking over one the operator cannot see.
   const read: MaintenanceBoard | undefined =
@@ -30,7 +33,7 @@ export default function MaintenancePage() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={!access.refused && board.isLoading}
+        summaryPending={!access.refused && loading}
         summary={
           read?.current ? (
             <b>{STATE_COPY[read.current.state].what}</b>
@@ -46,7 +49,7 @@ export default function MaintenancePage() {
         </Panel>
       )}
 
-      {access.refused ? null : board.isLoading ? (
+      {access.refused ? null : loading ? (
         <Panel>
           <Skeleton rows={4} label="Loading the maintenance board" />
         </Panel>

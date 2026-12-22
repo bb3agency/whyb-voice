@@ -228,7 +228,7 @@ export function CurrentWindow({ window: current, mayAct }: { window: Maintenance
           title={
             current.state === "active"
               ? "End the window and reopen the portals?"
-              : "Stop the drain and put everything back?"
+              : "Stop waiting and put everything back?"
           }
           tone="primary"
           confirmLabel={stopLabel}

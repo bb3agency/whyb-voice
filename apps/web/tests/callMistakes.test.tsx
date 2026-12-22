@@ -254,7 +254,7 @@ describe("the Training tab's mistakes on real calls", () => {
       "/v1/me": OWNER,
       [agentMistakesPath("agent-1")]: problem(500, { title: "Something went wrong" }),
     });
-    expect((await screen.findByRole("alert")).textContent).toContain("Something went wrong");
+    expect((await screen.findByRole("alert")).textContent).toContain("The mistakes on real calls did not load");
     expect(screen.queryByText(/No mistakes found/)).toBeNull();
   });
 });

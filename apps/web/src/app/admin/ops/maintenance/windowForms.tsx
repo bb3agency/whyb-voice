@@ -202,7 +202,7 @@ export function ScheduleWindowDrawer({
       dirty={dirty}
       onClose={onClose}
       title="Schedule a window"
-      description="It drains first, then closes the client portals until it ends."
+      description="It lets running work finish, then closes the client portals until it ends."
       footer={
         <>
           <ActionButton variant="secondary" onClick={onClose} disabled={schedule.isPending}>

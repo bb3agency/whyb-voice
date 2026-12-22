@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { WaitingFigures, WaitingTable } from "@/components/arc/waiting";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
@@ -35,7 +36,7 @@ import { OverTargetSummary, ReplyTimesReport } from "./ReplyTimesReport";
 export function ReplyTimesScreen() {
   const [days, setDays] = useState(DEFAULT_WINDOW_DAYS);
   const access = useAdminAccess("ops:manage", "read the voice response-time report");
-  const report = useReplyTimes(days, !access.refused);
+  const report = useReplyTimes(days, useMayRead(access));
   const data = report.data;
 
   useCopilotSurface({

@@ -107,3 +107,45 @@ export const LOW_LABELS: Record<PipQualityFigures["low"][number], string> = {
   thumbs_down: "Rated down",
   action_failures: "Actions failing",
 };
+
+/** The first word of a tool's code that says what it does, as the word a person would use. */
+const TOOL_VERBS: Record<string, string> = Object.fromEntries(
+  (
+    "set create delete edit rename restore publish deactivate remove add assign release place cancel " +
+    "reschedule book change archive clone launch pause repeat resume schedule stop unschedule save " +
+    "refresh teach draft check disconnect resend invite pin unpin search find list diagnose export " +
+    "translate apply prepare fix run send switch halt propose decline raise review start update keep reset answer"
+  )
+    .split(" ")
+    .map((verb) => [verb, verb.charAt(0).toUpperCase() + verb.slice(1)]),
+);
+
+/**
+ * A tool's name in words, made from its code: "lead_set_status" → "Set lead status". The code
+ * stays beside it on the screen, so a name this reads oddly can still be looked up.
+ */
+export function toolLabel(tool: string): string {
+  const words = tool.split("_").filter((word) => word !== "admin");
+  const inBulk = words.includes("bulk");
+  const rest = words.filter((word) => word !== "bulk");
+  const at = rest.findIndex((word) => lookup(TOOL_VERBS, word) !== undefined);
+  const verb = at < 0 ? undefined : rest[at];
+  const named = verb === undefined ? rest : [verb, ...rest.filter((_, index) => index !== at)];
+  const label = [...named, ...(inBulk ? ["in", "bulk"] : [])]
+    .map((word) => (["dnc", "crm", "kyc", "ai", "faqs"].includes(word) ? word.toUpperCase().replace("FAQS", "FAQs") : word))
+    .join(" ");
+  return label ? label.charAt(0).toUpperCase() + label.slice(1) : tool;
+}
+
+const PROVIDER_NAMES: Record<string, string> = {
+  google: "Google",
+  gemini: "Google",
+  azure: "Azure OpenAI",
+  azure_openai: "Azure OpenAI",
+  openai: "OpenAI",
+  sarvam: "Sarvam",
+};
+
+export function providerName(provider: string): string {
+  return lookup(PROVIDER_NAMES, provider) ?? provider.charAt(0).toUpperCase() + provider.slice(1).replace(/_/g, " ");
+}

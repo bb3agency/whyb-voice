@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -91,8 +92,9 @@ function useLinkedKind(ready: boolean): string | null {
  */
 export function CallMistakesScreen() {
   const access = useAdminAccess("ops:manage", "read and note the call mistakes");
-  const board = usePlatformMistakes(!access.refused);
-  const repairs = useRepairs(!access.refused);
+  const ready = useMayRead(access);
+  const board = usePlatformMistakes(ready);
+  const repairs = useRepairs(ready);
   const [noting, setNoting] = useState<PlatformMistake | null>(null);
   const data = board.data;
   // The account's own rights said no, or the server did: either way it is said once, here.
