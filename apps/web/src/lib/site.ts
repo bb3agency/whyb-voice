@@ -157,6 +157,13 @@ export const TRADE_PAGES: readonly DatedPage[] = [
   { slug: "home-services", label: "Home services", updated: "2026-12-23" },
 ];
 
+export const PLACE_PAGES: readonly DatedPage[] = [
+  { slug: "hyderabad", label: "Hyderabad", updated: "2026-12-23" },
+  { slug: "vijayawada", label: "Vijayawada", updated: "2026-12-23" },
+  { slug: "visakhapatnam", label: "Visakhapatnam", updated: "2026-12-23" },
+  { slug: "guntur", label: "Guntur", updated: "2026-12-23" },
+];
+
 export const INTEGRATION_PAGES: readonly DatedPage[] = [
   { slug: "indiamart", label: "IndiaMART", updated: "2026-12-23" },
   { slug: "property-portals", label: "99acres, MagicBricks and Housing.com", updated: "2026-12-23" },
@@ -343,6 +350,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   ...datedRoutes("/guides", GUIDE_PAGES, "a guide"),
   ...datedRoutes("/industries", TRADE_PAGES, "one trade in depth"),
   ...datedRoutes("/integrations", INTEGRATION_PAGES, "one integration"),
+  ...datedRoutes("/telugu", PLACE_PAGES, "one city, and what answering its phones is like"),
   ...(COMPARE_PAGES_PUBLISHED
     ? COMPARE_PAGES.map(
         (page): PublicRoute => ({

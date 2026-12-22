@@ -196,6 +196,7 @@ import JobLeadCallPage from "@/app/(public)/jobs/lead-call/page";
 import JobMissedCallPage from "@/app/(public)/jobs/missed-call-call-back/page";
 import JobReceptionistPage from "@/app/(public)/jobs/receptionist/page";
 import JobRemindersPage from "@/app/(public)/jobs/reminders/page";
+import PlacePage from "@/app/(public)/telugu/[slug]/page";
 import TeluguPage from "@/app/(public)/telugu/page";
 import TrustPage from "@/app/(public)/trust/page";
 import PartnersPage from "@/app/partners/page";
@@ -4530,6 +4531,7 @@ const CLIENT_SCREENS: Screen[] = [
       ["(public)/guides/[slug]", GuidePage, "ai-receptionist-for-small-business"],
       ["(public)/integrations/[slug]", PublicIntegrationPage, "whatsapp"],
       ["industries/[slug]", TradePage, "clinics"],
+      ["(public)/telugu/[slug]", PlacePage, "vijayawada"],
     ] as const
   ).map(([dir, Page, slug]) => ({
     file: `${dir}/page.tsx`,

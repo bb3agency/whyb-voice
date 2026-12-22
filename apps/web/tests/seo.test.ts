@@ -32,7 +32,7 @@ import { metadata as integrationsMetadata } from "@/app/(public)/integrations/pa
 import { contentMetadata } from "@/components/marketing/estate/contentPage";
 import { NAV_ROUTES } from "@/components/marketing/siteHeader";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
-import { contentPath, GUIDES, INTEGRATIONS, TRADES, type ContentKind } from "@/lib/marketing/content";
+import { contentPath, GUIDES, INTEGRATIONS, PLACES, TRADES, type ContentKind } from "@/lib/marketing/content";
 import { organizationJsonLd, siteJsonLd, websiteJsonLd } from "@/lib/seo/structuredData";
 import { DISALLOWED_PREFIXES, PUBLIC_ROUTES, SITE_ORIGIN, clientSiteUrl, siteUrl } from "@/lib/site";
 
@@ -94,6 +94,7 @@ const STATIC_METADATA: Readonly<Record<string, Metadata>> = {
   ...contentPagesMetadata("guides", GUIDES),
   ...contentPagesMetadata("trades", TRADES),
   ...contentPagesMetadata("integrations", INTEGRATIONS),
+  ...contentPagesMetadata("places", PLACES),
 };
 
 /** `Metadata["title"]` is a union with a template form; these pages all use plain strings. */

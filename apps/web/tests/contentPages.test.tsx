@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { ContentPage, contentMetadata } from "@/components/marketing/estate/contentPage";
 import { BUSINESS_TYPE_COPY } from "@/lib/marketing/businessTypes";
-import { CONTENT_KINDS, contentPath, GUIDES, INTEGRATIONS, TRADES, type ContentKind } from "@/lib/marketing/content";
+import { CONTENT_KINDS, contentPath, GUIDES, INTEGRATIONS, PLACES, TRADES, type ContentKind } from "@/lib/marketing/content";
 import { fillTokens, inlineParts, plainText } from "@/lib/marketing/content/fill";
 import { GUIDE_GROUPS } from "@/lib/marketing/content/guides";
 import type { ContentBlock, ContentPageCopy, TradePageCopy } from "@/lib/marketing/content/types";
 import { contentJsonLd } from "@/lib/seo/structuredData";
-import { GUIDE_PAGES, INTEGRATION_PAGES, PUBLIC_ROUTES, TRADE_PAGES, type DatedPage } from "@/lib/site";
+import { GUIDE_PAGES, INTEGRATION_PAGES, PLACE_PAGES, PUBLIC_ROUTES, TRADE_PAGES, type DatedPage } from "@/lib/site";
 
 import { RATE_CARD, RATE_CARD_ROUTES } from "./fixtures/rateCard";
 import { stubApi } from "./harness";
@@ -24,7 +24,7 @@ const FILES = (
   import.meta as unknown as {
     glob: (pattern: string, options: { eager: true }) => Record<string, { page?: ContentPageCopy }>;
   }
-).glob("../src/lib/marketing/content/{guides,trades,integrations}/*.ts", { eager: true });
+).glob("../src/lib/marketing/content/{guides,trades,integrations,places}/*.ts", { eager: true });
 
 interface Entry {
   readonly kind: ContentKind;
@@ -162,6 +162,7 @@ describe("the lists the site map and the index pages read", () => {
     ["guides", GUIDES, GUIDE_PAGES],
     ["trades", TRADES, TRADE_PAGES],
     ["integrations", INTEGRATIONS, INTEGRATION_PAGES],
+    ["places", PLACES, PLACE_PAGES],
   ];
 
   it.each(LISTS)("%s: every page on disk is listed, with the date it states", (kind, copy, listed) => {

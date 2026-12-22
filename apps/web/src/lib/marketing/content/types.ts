@@ -1,13 +1,14 @@
 /**
- * THE SHAPE OF A PAGE WRITTEN TO ANSWER ONE SEARCH (D-1180): a guide, a trade or an
- * integration. Plain data, so `components/marketing/estate/contentPage.tsx` renders all three
+ * THE SHAPE OF A PAGE WRITTEN TO ANSWER ONE SEARCH (D-1180): a guide, a trade, an integration
+ * or a place. Plain data, so `components/marketing/estate/contentPage.tsx` renders all four
  * the same way and `tests/contentPages.test.tsx` can hold every page to the same rules.
  *
  * THE BAR FOR ADDING ONE: it answers a question no other page here answers. Google names
  * "substantially similar pages" and pages "targeted at specific regions or cities that funnel
  * users to one page" as doorway abuse (developers.google.com/search/docs/essentials/
- * spam-policies, read 23 Dec 2026), so there are no city pages and no page whose only
- * difference from another is a name.
+ * spam-policies, read 23 Dec 2026), so no page may differ from another only by a name. A place
+ * page exists only where that place's own trades, seasons and callers change the advice, from
+ * official sources, and it is reached from `/telugu` like any other page.
  *
  * In every `string` that is prose, `[words](/path or https://…)` is a link, and
  * `{{price.clear}}`, `{{price.studio}}`, `{{price.number}}` are the live rate card's figures:
@@ -85,5 +86,10 @@ export interface IntegrationPageCopy extends ContentPageCopy {
 export interface TradePageCopy extends ContentPageCopy {
   /** The key in `whyb_shared/verticals.json`, through `lib/marketing/businessTypes`. */
   readonly vertical: string;
+  readonly name: string;
+}
+
+/** A page for one city, about what answering its phones is like. */
+export interface PlacePageCopy extends ContentPageCopy {
   readonly name: string;
 }

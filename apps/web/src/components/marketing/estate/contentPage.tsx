@@ -61,6 +61,44 @@ function answerer(lines: readonly { readonly who: string }[]): string | undefine
   return (lines.find((line) => /agent/i.test(line.who)) ?? lines[0])?.who;
 }
 
+/** A call written out as a conversation. The caption always says it is an example. */
+export function ExampleCall({
+  caption,
+  lines,
+}: {
+  caption: string;
+  lines: readonly { readonly who: string; readonly says: string }[];
+}) {
+  return (
+    <figure className="overflow-hidden rounded-xl border border-line bg-surface">
+      <figcaption className="border-b border-line bg-surface-muted px-4 py-3 text-base text-pretty text-ink-muted sm:px-5">
+        {caption}
+      </figcaption>
+      <dl className="flex flex-col gap-y-1.5 p-4 sm:p-6">
+        {lines.map((line, index) => {
+          const answering = line.who === answerer(lines);
+          const goesOn = index > 0 && lines[index - 1].who === line.who;
+          return (
+            <div
+              key={index}
+              className={`flex max-w-[88%] flex-col ${goesOn ? "" : "not-first:mt-4"} ${answering ? "items-start self-start" : "items-end self-end"}`}
+            >
+              <dt className={goesOn ? "sr-only" : "mb-1 px-1 text-base font-semibold text-ink-muted"}>{line.who}</dt>
+              <dd
+                className={`rounded-2xl px-4 py-2.5 text-lg leading-[1.5] text-pretty text-ink ${
+                  answering ? "rounded-tl-md bg-brand-soft" : "rounded-tr-md border border-line bg-app"
+                }`}
+              >
+                {line.says}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </figure>
+  );
+}
+
 function Block({ block, card }: { block: ContentBlock; card: PublicRateCard | null }) {
   switch (block.kind) {
     case "p":
@@ -154,34 +192,7 @@ function Block({ block, card }: { block: ContentBlock; card: PublicRateCard | nu
         </ScrollRegion>
       );
     case "script":
-      return (
-        <figure className="overflow-hidden rounded-xl border border-line bg-surface">
-          <figcaption className="border-b border-line bg-surface-muted px-4 py-3 text-base text-pretty text-ink-muted sm:px-5">
-            {block.caption}
-          </figcaption>
-          <dl className="flex flex-col gap-y-1.5 p-4 sm:p-6">
-            {block.lines.map((line, index) => {
-              const answering = line.who === answerer(block.lines);
-              const goesOn = index > 0 && block.lines[index - 1].who === line.who;
-              return (
-                <div
-                  key={index}
-                  className={`flex max-w-[88%] flex-col ${goesOn ? "" : "not-first:mt-4"} ${answering ? "items-start self-start" : "items-end self-end"}`}
-                >
-                  <dt className={goesOn ? "sr-only" : "mb-1 px-1 text-base font-semibold text-ink-muted"}>{line.who}</dt>
-                  <dd
-                    className={`rounded-2xl px-4 py-2.5 text-lg leading-[1.5] text-pretty text-ink ${
-                      answering ? "rounded-tl-md bg-brand-soft" : "rounded-tr-md border border-line bg-app"
-                    }`}
-                  >
-                    {line.says}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </figure>
-      );
+      return <ExampleCall caption={block.caption} lines={block.lines} />;
     case "note":
       return (
         <div className="rounded-xl bg-brand-soft/60 p-5 sm:p-6">

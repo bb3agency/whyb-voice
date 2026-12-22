@@ -139,11 +139,11 @@ export const JOBS: readonly JobCopy[] = [
   },
   {
     slug: "campaigns",
-    title: "Call a list with an AI agent — WHYB Voice",
+    title: "AI telecalling software for Indian businesses — WHYB Voice",
     description:
-      "Upload a list and an agent works through it, inside calling hours, with consent, " +
-      "do-not-call and a launch check that says every reason it cannot start.",
-    heading: "A whole list, called for you",
+      "AI telecalling for your own customers and enquiries: upload the list, and an agent makes " +
+      "the calls in Telugu, Hindi or English, with do-not-call checked every time.",
+    heading: "AI telecalling: a whole list, called for you",
     lede: "Upload the people to call and launch. The agent works through them in the calling window and stops when you say.",
     runs: [
       {
