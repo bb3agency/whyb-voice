@@ -37,7 +37,7 @@ const DAYS = Array.from({ length: 90 }, (_, i) => {
   const at = new Date(Date.UTC(2026, 6, 27) + i * 86_400_000);
   return `${at.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][at.getUTCMonth()]}`;
 });
-const LEADS = DAYS.map((_, i) => Math.round(8 + 6 * Math.sin(i / 5) + (i > 40 && i < 55 ? 18 : 0) + (i % 7 === 6 ? -5 : 0)));
+const LEADS = DAYS.map((_, i) => Math.max(0, Math.round(8 + 6 * Math.sin(i / 5) + (i > 40 && i < 55 ? 18 : 0) + (i % 7 === 6 ? -5 : 0))));
 
 const DURATIONS = (seed: number, centre: number) =>
   Array.from({ length: 80 }, (_, i) => Math.max(15, Math.round(centre + Math.sin(i * seed) * centre * 0.6 + ((i * 37) % 50) - 25)));

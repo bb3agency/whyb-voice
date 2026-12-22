@@ -11,6 +11,7 @@ import { FeedbackSection } from "./sections/feedback";
 import { InputsSection } from "./sections/inputs";
 import { OverlaysSection } from "./sections/overlays";
 import { PipLiveSection } from "./sections/pipLive";
+import { StatesSection } from "./sections/states";
 import { StructureSection } from "./sections/structure";
 
 const CONTENTS = [
@@ -18,6 +19,7 @@ const CONTENTS = [
   { id: "overlays", label: "Overlays" },
   { id: "inputs", label: "Inputs" },
   { id: "charts", label: "Charts" },
+  { id: "states", label: "States" },
   { id: "structure", label: "Structure" },
   { id: "content", label: "Content" },
   { id: "pip-live", label: "Pip at work" },
@@ -25,7 +27,7 @@ const CONTENTS = [
 ] as const;
 
 /**
- * The living kit (docs/design/KIT.md): every shared component in every state it has, with
+ * The living kit (docs/design/KIT.md): the shared components that have states to try, with
  * real props. Admin realm only — it is the reference the screen lanes build from and the
  * page the browser checks run against, never something a client reaches.
  */
@@ -34,7 +36,7 @@ export function KitScreen() {
     <PageStack>
       <PageTop
         title="Interface kit"
-        summary="Every shared component in every state. Screens are built from these and nothing else."
+        summary="The shared pieces that have states to try. Steps, tables and page tops are on the screens that use them."
       />
       <nav aria-label="Kit sections" className="flex flex-wrap gap-2">
         {CONTENTS.map((section) => (
@@ -51,6 +53,7 @@ export function KitScreen() {
       <OverlaysSection />
       <InputsSection />
       <ChartsSection />
+      <StatesSection />
       <StructureSection />
       <ContentSection />
       <PipLiveSection />
