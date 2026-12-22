@@ -174,6 +174,8 @@ export function PaperworkDialog({
   const title = kinds.length === 1 ? TITLE[kinds[0]] : "A few things to accept first";
   const owner = ownerNames(members.data);
   const blockedNumbers = wants.has("numbers") && numbers.data !== undefined && numbersDue && toConfirm.length === 0;
+  // Nothing to accept, or nobody here who may: the body says so, and "Accept below" would not hold.
+  const asksBelow = loading || (canAccept && !loadError && due.length > 0);
   const waitingFor = due.every((key) => ticked.has(key)) ? null : "Tick each box first.";
 
   let body: ReactNode;
@@ -249,7 +251,7 @@ export function PaperworkDialog({
   return (
     <ModalDialog
       title={title}
-      description={retry ? "Accept below and we try it again." : "Accept below to carry on."}
+      description={asksBelow ? (retry ? "Accept below and we try it again." : "Accept below to carry on.") : null}
       onClose={onClose}
       actions={
         <>

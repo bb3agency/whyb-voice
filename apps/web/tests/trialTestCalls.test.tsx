@@ -249,6 +249,16 @@ describe("the test-call panel", () => {
     expect(button.disabled).toBe(true);
     expect(screen.getByRole("link", { name: "Add credit" }).getAttribute("href")).toBe(CREDITS);
   });
+
+  it("offers no Add credit to staff, whose credit page is closed", async () => {
+    await renderClientPage(<TrialCallCard trial={panel()} {...HREFS} creditsHref={null} />, {
+      "/v1/agents": [agentRow({ direction: "outbound" })],
+    });
+    expect(await screen.findByRole("meter", { name: "Free minutes" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Add credit" })).toBeNull();
+    // The bar fills with what is left, as its words say.
+    expect(screen.getByRole("meter", { name: "Free minutes" }).getAttribute("aria-valuenow")).toBe("26");
+  });
 });
 
 describe("the test-call panel's agents (D-853)", () => {

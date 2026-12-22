@@ -17,7 +17,7 @@ import {
   formatIST,
 } from "@/components/ui";
 import { OWN_NUMBER_WAIT, OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
-import { usePaperwork } from "@/components/paperwork/context";
+import { paperworkKinds, usePaperwork } from "@/components/paperwork/context";
 import { TestCallsPausedNote, useTestCallsPaused } from "@/components/phoneService";
 import { RowLink } from "@/components/console/checklist";
 import { Section } from "@/components/console/section";
@@ -60,13 +60,22 @@ import { windowWords } from "./campaigns/callingWindow";
  * A paying account has no card here: its test calls are placed per agent, on the agent's
  * Training tab (`agents/[agentId]/sections/tryIt.tsx`, D-859; founder, 4 Nov 2026).
  */
-export function TrialCallPanel({ slug, trial }: { slug: string; trial: TrialPanel | null | undefined }) {
+export function TrialCallPanel({
+  slug,
+  trial,
+  canAddCredit,
+}: {
+  slug: string;
+  trial: TrialPanel | null | undefined;
+  /** The credit page is the owner's; to anyone else the card offers no way there. */
+  canAddCredit: boolean;
+}) {
   const { href } = useClientRealm();
   if (!trial?.on_trial) return null;
   return (
     <TrialCallCard
       trial={trial}
-      creditsHref={href(`/c/${slug}/billing?tab=credits`)}
+      creditsHref={canAddCredit ? href(`/c/${slug}/billing?tab=credits`) : null}
       agentsHref={href(`/c/${slug}/agents`)}
       newAgentHref={href(`/c/${slug}/agents/first`)}
     />
@@ -95,6 +104,7 @@ export function callWait({
   if (onCall) return "Wait for this call to end";
   if (agentsLoading) return "Waiting for your agents to load";
   if (number.trim() === "") return "Type a number to call";
+  if (number.replace(/\D/g, "").length < 10) return "Type the whole number";
   if (!mine) return OWN_NUMBER_WAIT;
   return null;
 }
@@ -105,14 +115,36 @@ export function callWait({
  * a call the engine never closed stops holding the button when the follow window ends, so
  * the button cannot stay grey forever.
  */
-function LiveCallGate({ callId, children }: { callId: string | null; children: (onCall: boolean) => ReactNode }) {
+function LiveCallGate({
+  callId,
+  placed,
+  children,
+}: {
+  callId: string | null;
+  /** Placed by this press: it holds the button from then on, before its first read arrives. */
+  placed: boolean;
+  children: (onCall: boolean) => ReactNode;
+}) {
   if (callId === null) return <>{children(false)}</>;
-  return <FollowedCallGate callId={callId}>{children}</FollowedCallGate>;
+  return (
+    <FollowedCallGate callId={callId} placed={placed}>
+      {children}
+    </FollowedCallGate>
+  );
 }
 
-function FollowedCallGate({ callId, children }: { callId: string; children: (onCall: boolean) => ReactNode }) {
+function FollowedCallGate({
+  callId,
+  placed,
+  children,
+}: {
+  callId: string;
+  placed: boolean;
+  children: (onCall: boolean) => ReactNode;
+}) {
   const { session } = useClientRealm();
-  const call = useTestCall(session, callId).data;
+  const read = useTestCall(session, callId);
+  const call = read.data;
   const live = call !== undefined && testCallIsLive(call);
   // Re-read the clock while live: the follow window can end between two polls.
   const [, tick] = useState(0);
@@ -121,6 +153,7 @@ function FollowedCallGate({ callId, children }: { callId: string; children: (onC
     const timer = window.setInterval(() => tick((n) => n + 1), 5_000);
     return () => window.clearInterval(timer);
   }, [live]);
+  if (placed && read.isPending) return <>{children(true)}</>;
   return <>{children(live && call !== undefined && testCallPollMs(call) !== false)}</>;
 }
 
@@ -133,16 +166,18 @@ function Chip({ children, title }: { children: React.ReactNode; title?: string }
   );
 }
 
-/** The free minutes as a meter; a trial with no minute limit draws no bar. */
+/** The free minutes as a meter filled with what is left, as its words say; no limit draws no bar. */
 function TrialMinutes({ trial }: { trial: TrialPanel }) {
   const free = trial.free_minutes ?? 0;
   const left = Math.max(0, Math.min(free, trial.minutes_left ?? free));
   return (
     <UsageMeter
       label="Free minutes"
-      used={free - left}
+      used={left}
       limit={free}
-      usedText={formatCount(free - left)}
+      // Amber in the last tenth, however short the bar: a full one is a good sign here.
+      warnAt={left <= free / 10 ? 0 : 2}
+      usedText={formatCount(left)}
       limitText={formatCount(free)}
       caption={TRIAL.minutesLeft(formatCount(left), formatCount(free))}
       noLimitText="No minute limit"
@@ -171,7 +206,8 @@ export function TrialCallCard({
   newAgentHref,
 }: {
   trial: TrialPanel;
-  creditsHref: string;
+  /** Null for someone who may not add credit. */
+  creditsHref: string | null;
   agentsHref: string;
   newAgentHref: string;
 }) {
@@ -195,14 +231,18 @@ export function TrialCallCard({
   const placeFeedback = useActionFeedback(place, { errorDisplay: "inline" });
   const { paused, errorIsPause } = useTestCallsPaused(place.error);
   const ready = trial.can_call && chosen !== "" && number.trim() !== "" && numberIsMine;
-  /* One button runs both steps, so it shows the step in flight. A refusal (`blocked`) is an
-     answer the status line gives, not a success to tick. */
-  const callStatus: FeedbackStatus =
-    prepareFeedback.status === "pending" || hasFailed(prepareFeedback.status)
+  // The paperwork dialog asks for what these refusals are missing, so the card says nothing of them.
+  const prepareInDialog = paperworkKinds(prepare.error).length > 0;
+  const placeInDialog = paperworkKinds(place.error).length > 0;
+  /* One button runs both steps, so it shows the step in flight. Once the call is placed the
+     block below says where it is, and a refusal (`blocked`) is the status line's to give, so
+     neither is ticked here. */
+  const shown =
+    prepareFeedback.status === "pending" || (hasFailed(prepareFeedback.status) && !prepareInDialog)
       ? prepareFeedback.status
-      : placeFeedback.status === "success" && place.data?.status !== "queued"
-        ? "idle"
-        : placeFeedback.status;
+      : placeFeedback.status;
+  const callStatus: FeedbackStatus =
+    shown === "success" || (hasFailed(shown) && placeInDialog) ? "idle" : shown;
 
   const call = async (): Promise<void> => {
     if (chosenAgent && !canTestCall(chosenAgent)) {
@@ -297,7 +337,7 @@ export function TrialCallCard({
                       place.reset();
                       prepare.reset();
                     }}
-                    className={`${FIELD_INLINE} mt-1 h-9 w-full sm:w-auto sm:min-w-48`}
+                    className={`${FIELD_INLINE} mt-1 w-full sm:w-auto sm:min-w-48`}
                   >
                     {dialers?.map((agent) => (
                       <option key={agent.id} value={agent.id}>
@@ -320,10 +360,10 @@ export function TrialCallCard({
                   inputMode="tel"
                   autoComplete="off"
                   placeholder="9876543210 or +919876543210"
-                  className={`${FIELD_INLINE} mt-1 h-9 w-full font-mono max-sm:placeholder:text-[13px] sm:w-72`}
+                  className={`${FIELD_INLINE} mt-1 w-full tabular-nums max-sm:placeholder:text-[13px] sm:w-72`}
                 />
               </label>
-              <LiveCallGate callId={followedId}>
+              <LiveCallGate callId={followedId} placed={placedId !== null}>
                 {(onCall) => {
                   const wait = paused
                     ? TEST_CALLS_PAUSED
@@ -335,16 +375,17 @@ export function TrialCallCard({
                         mine: numberIsMine,
                       });
                   return (
-                    // Level with the two boxes, under a label's height.
-                    <div className="flex flex-col gap-1 sm:pt-5">
+                    // `contents`: the button stands in the row, level with the two boxes, and what it is
+                    // waiting for closes the form on a line of its own, where it moves nothing.
+                    <div className="contents [&>p]:order-1 [&>p]:basis-full">
                       <ActionButton
                         type="submit"
+                        className="sm:mt-6"
                         // What `callWait` does not name is said by the lines above the form.
                         disabled={wait === null && !ready}
                         waitingFor={wait}
                         status={callStatus}
-                        pendingLabel={prepare.isPending ? "Getting it ready" : "Calling"}
-                        successLabel="Calling"
+                        pendingLabel={prepare.isPending ? "Getting it ready" : "Starting"}
                       >
                         <PhoneOutgoing aria-hidden className="h-4 w-4" />
                         Make a test call
@@ -364,14 +405,14 @@ export function TrialCallCard({
               </div>
             </form>
 
-            {place.data?.status === "blocked" && (
+            {place.data?.status === "blocked" && paperworkKinds(place.data).length === 0 && (
               <p role="status" className="text-sm text-warn">
                 {place.data.blocked_reason ?? TRIAL.blocked}
               </p>
             )}
-            <LifecycleError error={prepare.error} />
+            {prepareInDialog ? null : <LifecycleError error={prepare.error} />}
             {place.error && errorIsPause && !paused && <TestCallsPausedNote className="" />}
-            {place.error && !errorIsPause && <ProblemNotice error={place.error} />}
+            {place.error && !errorIsPause && !placeInDialog && <ProblemNotice what="The test call was not made." error={place.error} />}
             {place.error instanceof ApiProblem && place.error.code === STUDIO_MINUTES_USED && (
               <Link href={href(`/c/${session.orgSlug}/agents/${chosen}?section=voice`)} className={PRIMARY_BUTTON_SM}>
                 Choose a Clear voice
@@ -388,7 +429,7 @@ export function TrialCallCard({
               />
             ) : null}
             {recent.isError ? (
-              <ProblemNotice error={recent.error} onRetry={() => void recent.refetch()} />
+              <ProblemNotice what="Your earlier test calls did not load." error={recent.error} onRetry={() => void recent.refetch()} />
             ) : earlier !== undefined ? (
               <EarlierTestCalls calls={earlier} />
             ) : null}
@@ -419,7 +460,7 @@ export function TrialCallCard({
             <NoticeBox
               tone="neutral"
               title={TRIAL.goLive}
-              action={<RowLink href={creditsHref}>{TRIAL.goLiveAction}</RowLink>}
+              action={creditsHref ? <RowLink href={creditsHref}>{TRIAL.goLiveAction}</RowLink> : undefined}
               info="Ends the trial. Opens verification, your number, incoming calls and campaigns."
             />
           </div>

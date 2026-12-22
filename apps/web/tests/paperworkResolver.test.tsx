@@ -181,6 +181,9 @@ describe("the dashboard's trial card", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Make a test call" }));
     });
+    // The dialog asks for it, so the card behind says nothing of its own.
+    await screen.findByRole("dialog", { name: "Take the no-cold-calls pledge first" });
+    expect(screen.queryByText("Not yet.")).toBeNull();
     await acceptInDialog("Take the no-cold-calls pledge first", [/I take the no-cold-calls pledge/]);
 
     await waitFor(() => expect(posts(page.calls, "/v1/trial/calls")).toHaveLength(2));
@@ -347,6 +350,24 @@ describe("an inbound line's and a campaign's test call", () => {
     fireEvent.click(await within(dialog).findByRole("button", { name: "Try again" }));
     expect(await within(dialog).findByText("I take the no-cold-calls pledge")).toBeTruthy();
     expect(page.calls.filter((c) => c.method === "GET" && c.path === "/v1/compliance/outbound-pledge")).toHaveLength(2);
+  });
+
+  it("asks for nothing below when it is already accepted", async () => {
+    await renderClientPage(<LineTestCall />, {
+      "/v1/me": OWNER_ME,
+      "/v1/inbound-lines/line-1/test-numbers": { numbers: [] },
+      "POST /v1/inbound-lines/line-1/test-call": blocked("agreements_not_accepted"),
+      "/v1/legal/readiness": LEGAL_READY,
+    });
+    fireEvent.change(await screen.findByPlaceholderText("98765 43210"), { target: { value: "9876543210" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Call me" }));
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Accept the agreements first" });
+    expect(await within(dialog).findByText("This is already accepted.")).toBeTruthy();
+    expect(within(dialog).queryByText(/Accept below/)).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("offers the way to a number when there is none to confirm yet", async () => {

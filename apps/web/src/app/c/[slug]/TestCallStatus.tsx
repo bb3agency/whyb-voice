@@ -141,7 +141,7 @@ function LiveClock({ since }: { since: string }) {
   const elapsed = useElapsed(since);
   // `role="timer"` is not announced on every tick; the state line above it is.
   return (
-    <span role="timer" className="font-mono tabular-nums">
+    <span role="timer" className="tabular-nums">
       {formatDuration(elapsed)}
     </span>
   );
@@ -200,7 +200,7 @@ export function TestCallFollow({
     return <Skeleton rows={2} label="Getting your test call" />;
   if (read.isError)
     return (
-      <ProblemNotice error={read.error} onRetry={() => void read.refetch()} />
+      <ProblemNotice what="Your test call did not load." error={read.error} onRetry={() => void read.refetch()} />
     );
 
   const call = read.data;
@@ -245,7 +245,7 @@ export function TestCallFollow({
         ) : !live ? (
           <div>
             <dt className={FIELD_LABEL}>Length</dt>
-            <dd className="mt-1 font-mono tabular-nums text-ink">
+            <dd className="mt-1 tabular-nums text-ink">
               {formatDuration(call.duration_s)}
             </dd>
           </div>
@@ -299,7 +299,7 @@ export function EarlierTestCalls({ calls }: { calls: TestCall[] }) {
                 ? testCallState(call.status).label
                 : callOutcome(call).words}
             </span>
-            <span className="font-mono tabular-nums text-ink-muted">
+            <span className="tabular-nums text-ink-muted">
               {formatDuration(call.duration_s)}
             </span>
             <Link
