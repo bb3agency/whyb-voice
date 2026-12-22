@@ -16,6 +16,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { SavedNote } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { NumberField } from "@/components/arc/number-field";
@@ -30,6 +31,7 @@ import {
   useSetCallLines,
   type CallLines,
 } from "@/lib/api/callLines";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 /** The query the bell's and the email's link carry (`core/console_links.CALL_LINES_FOCUS_QUERY`). */
@@ -43,6 +45,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
   // `null` is "no choice of this client's own", sent as null so the default applies. The
   // field holds the value inside min..max itself, so there is no out-of-range draft to refuse.
   const [value, setValue] = useState<number | null>(null);
+  useUnsavedGuard(editing && value !== (state.data?.call_lines_chosen ?? null));
   const [declining, setDeclining] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
   const focused = useSearchParams().get("focus") === FOCUS;
@@ -65,7 +68,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
     <div id={FOCUS} ref={anchor} className="scroll-mt-24">
       <Section panel headingLevel={3} title="Calls at once">
         {state.error ? (
-          <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />
+          <ProblemNotice what="Calls at once did not load." error={state.error} onRetry={() => void state.refetch()} />
         ) : state.isLoading || !data ? (
           <Skeleton rows={1} />
         ) : (
@@ -88,6 +91,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
               </NoticeBox>
             )}
             <SettingRows>
+              <div>
               <SettingRow
                 label="Limit"
                 hint={
@@ -120,6 +124,48 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
                   )
                 }
               />
+              {editing && (
+                <form
+                  className="space-y-2 pb-4"
+                  noValidate
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (save.isPending) return;
+                    save.mutate({ call_lines: value }, { onSuccess: () => setEditing(false) });
+                  }}
+                >
+                  <NumberField
+                    label="Calls at once"
+                    hint={limitHint(data)}
+                    value={value}
+                    onChange={setValue}
+                    min={data.min_lines}
+                    max={data.max_lines}
+                    optional
+                  />
+                  <div className="flex items-center gap-3">
+                    <ActionButton type="submit" status={saveFeedback.status} successLabel="Saved">
+                      Save
+                    </ActionButton>
+                    <button
+                      type="button"
+                      className={TEXT_ACTION}
+                      onClick={() => {
+                        // A refusal belongs to the attempt it answered, not to the next one.
+                        resetIfSettled(save);
+                        setEditing(false);
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  {save.error && <ProblemNotice error={save.error} />}
+                </form>
+              )}
+              {saveFeedback.status === "success" && !editing && (
+                <SavedNote className="pb-3.5" />
+              )}
+              </div>
               {data.account_ceiling !== null && (
                 <SettingRow
                   label="Account ceiling"
@@ -128,44 +174,6 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
                 />
               )}
             </SettingRows>
-            {save.error && <ProblemNotice error={save.error} />}
-            {editing && (
-              <form
-                className="space-y-2"
-                noValidate
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (save.isPending) return;
-                  save.mutate({ call_lines: value }, { onSuccess: () => setEditing(false) });
-                }}
-              >
-                <NumberField
-                  label="Calls at once"
-                  hint={limitHint(data)}
-                  value={value}
-                  onChange={setValue}
-                  min={data.min_lines}
-                  max={data.max_lines}
-                  optional
-                />
-                <div className="flex items-center gap-3">
-                  <ActionButton type="submit" status={saveFeedback.status} successLabel="Saved">
-                    Save
-                  </ActionButton>
-                  <button
-                    type="button"
-                    className={TEXT_ACTION}
-                    onClick={() => {
-                      // A refusal belongs to the attempt it answered, not to the next one.
-                      resetIfSettled(save);
-                      setEditing(false);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            )}
             {declining && asked && (
               <DeclineDialog tenantId={tenantId} data={data} requestId={asked.id} onClose={() => setDeclining(false)} />
             )}
@@ -176,9 +184,9 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
   );
 }
 
-/** "20 at once; other clients hold up to 14". Exported for the test. */
+/** "20 in all; other clients are set to use up to 14". Exported for the test. */
 export function accountLine(ceiling: number, elsewhere: number): string {
-  return `${ceiling} at once; other clients hold up to ${elsewhere}`;
+  return `${ceiling} in all; other clients are set to use up to ${elsewhere}`;
 }
 
 /** The field's hint: its range, and the room left on the account when it is known. */

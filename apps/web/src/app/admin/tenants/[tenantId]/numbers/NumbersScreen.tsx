@@ -23,9 +23,9 @@
  * ## Hierarchy (UX §1)
  *
  * The list is the screen: each row is where an operator says who answers a number, and a
- * number nobody answers says so on its own row and in the page's sentence. Beside it stands how
- * many calls they may have at once, with the client's request for more; the number they already
- * publish is folded under that. Adding a number is the header's action and opens in a drawer
+ * number nobody answers says so on its own row and in the page's sentence. The number they
+ * already publish is folded under it. Beside it stands how many calls they may have at once,
+ * with the client's request for more. Adding a number is the header's action and opens in a drawer
  * (`AddNumber`).
  *
  * ## Two things this screen must not get wrong
@@ -38,7 +38,7 @@
 
 import { EmptySketch } from "@/components/console/emptySketch";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
@@ -81,7 +81,12 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
   const accounts = useNumberAccounts();
 
   const release = useReleaseNumber(tenantId);
-  const releaseFeedback = useActionFeedback(release, { errorDisplay: "inline" });
+  // The row and the dialog are gone by the time it is said, so the number is held here.
+  const releasedNumber = useRef("");
+  const releaseFeedback = useActionFeedback(release, {
+    errorDisplay: "inline",
+    successToast: (_data, vars) => `${releasedNumber.current} ${vars.keep ? "taken back" : "given up"}`,
+  });
   const [releasing, setReleasing] = useState<{ number: TenantNumberCost; keep: boolean } | null>(null);
   // `?add=<account>` opens the drawer on that account: how another screen says "give this
   // client a number there".
@@ -129,23 +134,19 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
       <RestrictionNote reason={write.reason} />
       {accounts.error != null && (
         <Panel>
-          <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
+          <ProblemNotice what="The voice platforms did not load." error={accounts.error} onRetry={() => void accounts.refetch()} />
         </Panel>
       )}
 
       <PageColumns
         side={
-          <>
-            {/* How many calls this client may have at once (F7), counted by the dial gate. */}
-            <CallLinesPanel tenantId={tenantId} canWrite={write.allowed} />
-            {/* The client's existing published number and its forwarding findings (D-746). */}
-            <ForwardingCard tenantId={tenantId} />
-          </>
+          // How many calls this client may have at once (F7), counted by the dial gate.
+          <CallLinesPanel tenantId={tenantId} canWrite={write.allowed} />
         }
       >
       {held.error ? (
         <Panel>
-          <ProblemNotice error={held.error} onRetry={() => held.refetch()} />
+          <ProblemNotice what="The numbers did not load." error={held.error} onRetry={() => held.refetch()} />
         </Panel>
       ) : held.isLoading || !held.data ? (
         <Panel>
@@ -170,6 +171,7 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
               canWrite={write.allowed}
               onRelease={(keep) => {
                 resetIfSettled(release);
+                releasedNumber.current = formatPhone(number.e164);
                 setReleasing({ number, keep });
               }}
             />
@@ -177,6 +179,8 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
         </ul>
         </Panel>
       )}
+      {/* The client's existing published number and its forwarding findings (D-746). */}
+      <ForwardingCard tenantId={tenantId} />
       </PageColumns>
 
       {adding && accounts.data && (

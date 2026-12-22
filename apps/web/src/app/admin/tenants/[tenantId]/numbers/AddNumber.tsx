@@ -15,7 +15,8 @@
  */
 
 import Link from "next/link";
-import { useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
@@ -72,6 +73,14 @@ const DIRECTIONS: { value: Direction; label: string }[] = [
   { value: "outbound", label: "Outgoing calls only" },
 ];
 
+/** The drawer's foot. The two ways to a number each have their own button, and it stands there. */
+const Foot = createContext<HTMLElement | null>(null);
+
+function InFoot({ children }: { children: ReactNode }) {
+  const foot = useContext(Foot);
+  return foot && createPortal(children, foot);
+}
+
 export function AddNumberDrawer({
   tenantId,
   clientName,
@@ -97,33 +106,52 @@ export function AddNumberDrawer({
   const [picked, setPicked] = useState<string | null>(null);
   const place = picked ?? asked ?? places[0]?.value ?? "";
   const account = giving.find((one) => one.engine === place);
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
 
   return (
-    <Drawer open onClose={onClose} title="Add a number" description={`For ${clientName}.`}>
-      <div className="space-y-6">
-        {places.length === 0 && (
-          <NoticeBox tone="warn" title="No phone-number account is set up">
-            Save the voice platform&apos;s key in{" "}
-            <Link href={configHref("credentials")} className="underline underline-offset-4">
-              Platform configuration
-            </Link>{" "}
-            first.
-          </NoticeBox>
-        )}
-        {places.length > 1 && (
-          <SegmentedControl label="Held by" options={places} value={place} onValueChange={setPicked} fill />
-        )}
-        {account && (
-          <FromAccount
-            key={account.engine}
-            tenantId={tenantId}
-            clientName={clientName}
-            account={account}
-            canWrite={canWrite}
-            onDone={onClose}
-          />
-        )}
-      </div>
+    <Drawer
+      open
+      onClose={onClose}
+      title="Add a number"
+      description={`For ${clientName}.`}
+      footer={
+        <>
+          <ActionButton variant="secondary" onClick={onClose}>
+            Cancel
+          </ActionButton>
+          <span ref={setFoot} className="contents" />
+        </>
+      }
+    >
+      <Foot.Provider value={foot}>
+        <div className="space-y-6">
+          {places.length === 0 && (
+            <NoticeBox tone="warn" title="No phone-number account is set up">
+              Save the voice platform&apos;s key in{" "}
+              <Link href={configHref("credentials")} className="underline underline-offset-4">
+                Platform configuration
+              </Link>{" "}
+              first.
+            </NoticeBox>
+          )}
+          {places.length > 1 && (
+            <div>
+              <p aria-hidden className={FIELD_LABEL}>Held by</p>
+              <SegmentedControl label="Held by" options={places} value={place} onValueChange={setPicked} fill />
+            </div>
+          )}
+          {account && (
+            <FromAccount
+              key={account.engine}
+              tenantId={tenantId}
+              clientName={clientName}
+              account={account}
+              canWrite={canWrite}
+              onDone={onClose}
+            />
+          )}
+        </div>
+      </Foot.Provider>
     </Drawer>
   );
 }
@@ -153,7 +181,7 @@ function FromAccount({
         An Indian number is rented in the client&apos;s own name.{" "}
         <Link
           href={`/admin/new-numbers?client=${tenantId}`}
-          className="font-medium text-ink underline underline-offset-4"
+          className="font-emphasis text-ink underline underline-offset-4"
         >
           See its documents
         </Link>
@@ -186,6 +214,8 @@ function FromAccount({
         </select>
       </label>
       {account.buying_blocked === null && (
+        <div>
+        <p aria-hidden className={FIELD_LABEL}>Which number</p>
         <SegmentedControl
           label="Which number"
           options={[
@@ -196,6 +226,7 @@ function FromAccount({
           onValueChange={(next) => setWay(next as Way)}
           fill
         />
+        </div>
       )}
       {way === "held" ? (
         <HeldNumbers
@@ -258,7 +289,7 @@ function HeldNumbers({
   });
   const [chosen, setChosen] = useState<string | null>(null);
 
-  if (held.error) return <ProblemNotice error={held.error} onRetry={() => void held.refetch()} />;
+  if (held.error) return <ProblemNotice what="The numbers we have did not load." error={held.error} onRetry={() => void held.refetch()} />;
   if (!held.data) return <Skeleton rows={3} label="Reading the numbers we have" />;
   if (held.data.length === 0) {
     return (
@@ -295,22 +326,24 @@ function HeldNumbers({
         onChange={setChosen}
       />
       {give.error && <ProblemNotice error={give.error} />}
-      <ActionButton
-        status={feedback.status}
-        pendingLabel="Adding…"
-        successLabel="Added"
-        className="max-sm:w-full max-sm:justify-center"
-        disabled={!canWrite || picked === undefined}
-        onClick={() =>
-          picked &&
-          give.mutate(
-            { e164: picked.e164, series: picked.series, provider: account.engine, direction },
-            { onSuccess: onDone },
-          )
-        }
-      >
-        {picked?.moves ? "Move it here" : `Give it to ${clientName}`}
-      </ActionButton>
+      <InFoot>
+        <ActionButton
+          className="max-sm:flex-auto"
+          status={feedback.status}
+          pendingLabel="Adding…"
+          successLabel="Added"
+          disabled={!canWrite || picked === undefined}
+          onClick={() =>
+            picked &&
+            give.mutate(
+              { e164: picked.e164, series: picked.series, provider: account.engine, direction },
+              { onSuccess: onDone },
+            )
+          }
+        >
+          {picked?.moves ? "Move it here" : `Give it to ${clientName}`}
+        </ActionButton>
+      </InFoot>
       {account.buying_blocked && (
         <p className="text-meta text-ink-muted">Need another? {account.buying_blocked}</p>
       )}
@@ -367,7 +400,7 @@ function NewNumber({
         }}
       />
       {offers.error ? (
-        <ProblemNotice error={offers.error} onRetry={() => void offers.refetch()} />
+        <ProblemNotice what="The numbers on sale did not load." error={offers.error} onRetry={() => void offers.refetch()} />
       ) : !offers.data ? (
         <Skeleton rows={3} label="Finding numbers" />
       ) : offers.data.length === 0 ? (
@@ -390,23 +423,27 @@ function NewNumber({
           onChange={setChosen}
         />
       )}
-      <ActionButton
-        className="max-sm:w-full max-sm:justify-center"
-        disabled={!canWrite || picked === undefined}
-        onClick={() => {
-          resetIfSettled(buy);
-          setConfirming(true);
-        }}
-      >
-        Buy for {clientName}
-      </ActionButton>
+      <InFoot>
+        <ActionButton
+          className="max-sm:flex-auto"
+          disabled={!canWrite || picked === undefined}
+          onClick={() => {
+            resetIfSettled(buy);
+            setConfirming(true);
+          }}
+        >
+          Buy for {clientName}
+        </ActionButton>
+      </InFoot>
       {confirming && picked && (
         <ConfirmDialog
-          title={`Buy ${formatPhone(picked.e164)}`}
+          title={`Buy ${formatPhone(picked.e164)} for ${clientName}`}
           confirmLabel="Buy it"
           tone="primary"
           pendingLabel="Buying…"
-          status={feedback.status}
+          // Its documents come first: pressing again is refused again until they are accepted.
+          status={notAccepted ? "idle" : feedback.status}
+          confirmDisabled={notAccepted}
           error={notAccepted ? null : buy.error}
           onCancel={() => {
             if (!buy.isPending) setConfirming(false);
@@ -443,10 +480,10 @@ function NewNumber({
               </NoticeBox>
             </div>
           )}
-          <p>
+          {!notAccepted && <p>
             We pay {carrierRent(picked.monthly_price_usd ?? "", account.rent_currency, picked.monthly_price_inr)} now and every month until the number is given up.
             If it fails, check this client&apos;s numbers before you try again.
-          </p>
+          </p>}
         </ConfirmDialog>
       )}
     </div>

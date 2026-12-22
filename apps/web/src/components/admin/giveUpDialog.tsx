@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { FeedbackStatus } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -39,15 +39,22 @@ export function GiveUpDialog({
   onConfirm: (knowingly: boolean) => void;
   children: ReactNode;
 }) {
-  const last = codeOf(error) === LAST_NUMBER_CODE;
+  // Kept once shown: the second press clears `error` while it is out, and the dialog would step
+  // back to its first question with the warning gone.
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const refused = codeOf(error) === LAST_NUMBER_CODE;
+  if (refused && refusal === null) {
+    setRefusal(error instanceof Error ? error.message : "No other number answers.");
+  }
+  const last = refused || refusal !== null;
   return (
     <ConfirmDialog
       title={title}
       confirmLabel={last ? anywayLabel : confirmLabel}
       pendingLabel={pendingLabel}
       // A refusal answered here is not a failure to try again: the button has its own words.
-      status={last && status !== "pending" ? "idle" : status}
-      error={last ? null : error}
+      status={refused && status !== "pending" ? "idle" : status}
+      error={refused ? null : error}
       onCancel={onCancel}
       onConfirm={() => onConfirm(last)}
     >
@@ -62,9 +69,7 @@ export function GiveUpDialog({
               </Link>
             }
           >
-            <p className="mt-1">
-              {error instanceof Error ? error.message : "No other number answers."}
-            </p>
+            <p className="mt-1">{refusal}</p>
           </NoticeBox>
         </div>
       ) : (

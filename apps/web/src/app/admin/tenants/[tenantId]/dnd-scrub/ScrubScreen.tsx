@@ -135,7 +135,7 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
               aria-describedby="scrub-campaign-hint"
               className={FIELD}
             >
-              <option value="">— choose a campaign —</option>
+              <option value="">Choose a campaign</option>
               {scrubbable.map((campaign) => (
                 <option key={campaign.id} value={campaign.id}>
                   {campaign.name} · {campaign.status} ·{" "}

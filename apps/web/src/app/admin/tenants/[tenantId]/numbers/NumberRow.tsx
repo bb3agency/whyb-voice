@@ -40,8 +40,9 @@ import {
   type TenantNumberCost,
 } from "@/lib/api/numbers";
 import { carrierRent } from "@/lib/numberDisplay";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
-import { StatusPill } from "@/components/admin/kit";
+import { SavedNote, StatusPill, sentenceCase } from "@/components/admin/kit";
 
 type Agent = components["schemas"]["AgentOut"];
 
@@ -72,9 +73,10 @@ export function NumberRow({
   // Inline throughout: each write's refusal and the server's outcome sentence sit on the
   // row, beside the control that sent it. The select has no face of its own, so its
   // pending state is the "Saving…" beside it.
-  useActionFeedback(attach, { errorDisplay: "inline" });
+  const attachFeedback = useActionFeedback(attach, { errorDisplay: "inline" });
   const linkFeedback = useActionFeedback(link, { errorDisplay: "inline" });
   const [ref, setRef] = useState("");
+  useUnsavedGuard(ref.trim() !== "");
 
   // Any agent can hold a number; it does what the agent does (an agent that only makes
   // calls calls out from it). Deleted agents are excluded: archiving RELEASES an agent's
@@ -83,23 +85,110 @@ export function NumberRow({
 
   return (
     <li className="space-y-3 py-4 text-body first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-mono text-body font-semibold text-ink">{formatPhone(number.e164)}</span>
-        {/* First, and in red: a number that rings nobody is what an operator opens this page to find. */}
-        {!number.released && !number.answers && <StatusPill tone="stop">Nobody answers</StatusPill>}
-        <StatusPill>{number.series}</StatusPill>
-        <span className="text-meta text-ink-muted">
-          {number.engine_owned ? "we bought it" : "the client's own connection"}
-          {number.engine_owned && number.monthly_rental_usd
-            ? `, ${carrierRent(number.monthly_rental_usd, number.rent_currency, number.monthly_rental_inr)} a month`
-            : ""}
-          {number.released ? ", released and no longer charged" : ""}
-        </span>
-        {!number.released && number.held_by && !number.usable_now && (
-          <StatusPill tone="warn">Held by {number.held_by}</StatusPill>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3 lg:grid-cols-[minmax(0,1fr)_18rem_auto]">
+        <div className="space-y-1">
+          <p className="flex min-h-7 items-center font-mono text-body font-semibold text-ink">
+            {formatPhone(number.e164)}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {/* First, and in red: a number that rings nobody is what an operator opens this page to find. */}
+            {!number.released && !number.answers && <StatusPill tone="stop">Nobody answers</StatusPill>}
+            <StatusPill>{sentenceCase(number.series)}</StatusPill>
+            <span className="text-meta text-ink-muted">
+              {number.engine_owned ? "We bought it" : "The client's own connection"}
+              {number.engine_owned && number.monthly_rental_usd
+                ? `, ${carrierRent(number.monthly_rental_usd, number.rent_currency, number.monthly_rental_inr)} a month`
+                : ""}
+              {number.released ? ", released and no longer charged" : ""}
+            </span>
+            {!number.released && number.held_by && !number.usable_now && (
+              <StatusPill tone="warn">Held by {number.held_by}</StatusPill>
+            )}
+          </div>
+          {!number.released && (
+            <>
+              {/* THE SENTENCE THAT WAS MISSING FROM EVERY SCREEN. It is a fact, not a
+                  warning tone, and it is stated before the control that changes it. */}
+              {/* `answers` is the server's verdict through the rule the platform attachment
+                  follows: since D-1019 a number set to an agent rings only through a live line,
+                  so the agent's name alone is not "answered by". */}
+              {/* The list names the agent, so beside it a number that answers adds only its line. */}
+              {number.answers && number.agent_name ? (
+                agentsFailed || answering === undefined ? (
+                  <p className="text-meta text-ink-muted">
+                    Answered by {number.agent_name}
+                    {number.line_name ? ` on the line ${number.line_name}` : ""}.
+                  </p>
+                ) : (
+                  number.line_name && (
+                    <p className="text-meta text-ink-muted">On the line {number.line_name}.</p>
+                  )
+                )
+              ) : (
+                <p className="text-meta font-semibold text-warn">
+                  {number.agent_name
+                    ? (number.silent_reason ?? `Set to ${number.agent_name}, but nothing answers it.`)
+                    : "No agent answers this number. Calls reach nobody, even if a publish says success."}
+                </p>
+              )}
+              {number.held_by && !number.usable_now && (
+                <p className="text-meta text-ink-muted">
+                  Not usable for outgoing calls. Rings only while {number.held_by} answers it.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+
+        {!number.released && (
+          <div className="col-span-2 space-y-2 lg:col-span-1">
+            {attach.error && <ProblemNotice error={attach.error} />}
+            {agentsFailed ? (
+              <p className="text-meta text-ink-muted">
+                Could not load their agents. Reload the page to try again.
+              </p>
+            ) : answering === undefined ? (
+              <p className="text-meta text-ink-muted">Reading this client&apos;s agents…</p>
+            ) : (
+              <label className="flex flex-wrap items-end gap-2">
+                <span className="flex min-w-0 max-w-full flex-col gap-1 lg:w-full">
+                  <span className={FIELD_LABEL}>Answered by</span>
+                  <select
+                    className={`${FIELD_INLINE} lg:w-full`}
+                    // The choice being saved, not the old one: a list that snapped back while it
+                    // saved read as refused.
+                    value={(attach.isPending ? attach.variables.agentId : number.agent_id) ?? DETACHED}
+                    disabled={!canWrite || attach.isPending}
+                    onChange={(ev) =>
+                      attach.mutate({
+                        numberId: number.id,
+                        agentId: ev.target.value === DETACHED ? null : ev.target.value,
+                      })
+                    }
+                  >
+                    <option value={DETACHED}>Nobody: this number does not ring</option>
+                    {answering.map((agent) => (
+                      <option key={agent.id} value={agent.id}>
+                        {agent.name}
+                        {agent.status === "live" ? "" : ` (${agent.status})`}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+                {attach.isPending && <span role="status" className="text-meta text-ink-muted">Saving…</span>}
+                {attachFeedback.status === "success" && attach.data && attach.data.bound > 0 && <SavedNote />}
+              </label>
+            )}
+            {/* The server's own counts, never a cheerier sentence composed here: "we told
+                the platform and it refused" and "the platform now answers" are different
+                outcomes and an operator has to be able to tell them apart. */}
+            {attach.data && attachedSentence(attach.data) && (
+              <p role="status" className="text-meta text-ink-muted">{attachedSentence(attach.data)}</p>
+            )}
+          </div>
         )}
         {number.engine_owned && !number.released && canWrite && (
-          <span className="ml-auto">
+          <div className="col-start-2 row-start-1 lg:col-start-3">
             <RowMenu
               label={formatPhone(number.e164)}
               items={[
@@ -118,71 +207,9 @@ export function NumberRow({
                 },
               ]}
             />
-          </span>
+          </div>
         )}
       </div>
-
-      {!number.released && (
-        <div className="space-y-2">
-          {/* THE SENTENCE THAT WAS MISSING FROM EVERY SCREEN. It is a fact, not a
-              warning tone, and it is stated before the control that changes it. */}
-          {/* `answers` is the server's verdict through the rule the platform attachment
-              follows: since D-1019 a number set to an agent rings only through a live line,
-              so the agent's name alone is not "answered by". */}
-          <p className={number.answers ? "text-meta text-ink-muted" : "text-meta font-semibold text-warn"}>
-            {number.answers && number.agent_name
-              ? `Answered by ${number.agent_name}${number.line_name ? ` on the line ${number.line_name}` : ""}.`
-              : number.agent_name
-                ? (number.silent_reason ?? `Set to ${number.agent_name}, but nothing answers it.`)
-                : "No agent answers this number. Calls reach nobody, even if a publish says success."}
-          </p>
-          {number.held_by && !number.usable_now && (
-            <p className="text-meta text-ink-muted">
-              Not usable for outgoing calls. Rings only while {number.held_by} answers it.
-            </p>
-          )}
-          {attach.error && <ProblemNotice error={attach.error} />}
-          {agentsFailed ? (
-            <p className="text-meta text-ink-muted">
-              Could not load their agents. Reload the page to try again.
-            </p>
-          ) : answering === undefined ? (
-            <p className="text-meta text-ink-muted">Reading this client&apos;s agents…</p>
-          ) : (
-            <label className="flex flex-wrap items-end gap-2">
-              <span className="flex min-w-0 max-w-full flex-col gap-1">
-                <span className={FIELD_LABEL}>Answered by</span>
-                <select
-                  className={FIELD_INLINE}
-                  value={number.agent_id ?? DETACHED}
-                  disabled={!canWrite || attach.isPending}
-                  onChange={(ev) =>
-                    attach.mutate({
-                      numberId: number.id,
-                      agentId: ev.target.value === DETACHED ? null : ev.target.value,
-                    })
-                  }
-                >
-                  <option value={DETACHED}>Nobody — this number does not ring</option>
-                  {answering.map((agent) => (
-                    <option key={agent.id} value={agent.id}>
-                      {agent.name}
-                      {agent.status === "live" ? "" : ` (${agent.status})`}
-                    </option>
-                  ))}
-                </select>
-              </span>
-              {attach.isPending && <span className="text-meta text-ink-muted">Saving…</span>}
-            </label>
-          )}
-          {/* The server's own counts, never a cheerier sentence composed here: "we told
-              the platform and it refused" and "the platform now answers" are different
-              outcomes and an operator has to be able to tell them apart. */}
-          {attach.data && (
-            <p className="text-meta text-ink-muted">{attachedSentence(attach.data)}</p>
-          )}
-        </div>
-      )}
 
       {!number.engine_linked && !number.released && (
         <div className="max-w-xl space-y-2 border-l-2 border-warn pl-3">
@@ -206,34 +233,39 @@ export function NumberRow({
               pendingLabel="Linking…"
               successLabel="Linked"
               disabled={!canWrite || !ref}
-              onClick={() => link.mutate({ numberId: number.id, ref })}
+              onClick={() => link.mutate({ numberId: number.id, ref }, { onSuccess: () => setRef("") })}
             >
               Link and route
             </ActionButton>
           </div>
-          {link.data && (
-            <p className="text-meta text-ink-muted">
-              {link.data.failed > 0
-                ? "Saved, but the voice platform refused it. Not answering yet."
-                : link.data.bound > 0
-                  ? "Recorded, and the agent is now set to answer it."
-                  : "Recorded. It will start answering when the agent is published."}
-            </p>
-          )}
         </div>
       )}
+      {/* Outside the block above, which goes as soon as the number is linked. */}
+      {link.data &&
+        (link.data.failed > 0 ? (
+          <p role="status" className="text-meta text-ink-muted">
+            Linked, but the voice platform refused it. Not answering yet.
+          </p>
+        ) : (
+          <SavedNote>
+            {link.data.bound > 0
+              ? "Linked, and the agent now answers it."
+              : "Linked. It starts answering when the agent is published."}
+          </SavedNote>
+        ))}
     </li>
   );
 }
 
 type Attached = components["schemas"]["NumberAgentOut"];
 
-/** What the platform was told, from the server's binding counts (D-576). */
-function attachedSentence(data: Attached): string {
+/** What the platform was told, from the server's binding counts (D-576). Null when it now
+ *  answers with the agent the list names: that is only "Saved". */
+function attachedSentence(data: Attached): string | null {
   if (data.failed > 0) {
     return "Saved, but the voice platform refused it. Not answering yet.";
   }
-  if (data.bound > 0) return "Saved, and the voice platform now answers this number with that agent.";
+  if (data.bound > 0) return null;
   if (data.released > 0) return "Saved, and the voice platform no longer answers this number.";
   return "Saved. It will start answering when that agent is published.";
 }

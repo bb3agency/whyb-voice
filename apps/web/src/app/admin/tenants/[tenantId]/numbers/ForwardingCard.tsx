@@ -21,8 +21,8 @@ import { FoldedPanel } from "../FoldedPanel";
  * forwards, whether the last test found it working, and the two findings a test records.
  * Read-only; the client runs the test from their own account. So it is folded behind its verdict, and opens itself when the forward is broken or has gone quiet.
  */
-/** Label over a short value, two to a row: this stands in the page's side column. */
-const FACT_GRID = "grid grid-cols-2 gap-x-4 gap-y-3 py-4 first:pt-0 last:pb-0";
+/** Label over a short value, two to a row on a phone and four beside the page's side column. */
+const FACT_GRID = "grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 py-4 first:pt-0 last:pb-0";
 
 export function ForwardingCard({ tenantId }: { tenantId: string }) {
   const forwarding = useAdminForwarding(tenantId);
@@ -35,7 +35,7 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
       subtitle={
         first ? (
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            Forwarding: {STATUS_COPY[first.status].text.toLowerCase()}
+            <StatusPill tone={STATUS_COPY[first.status].tone}>{STATUS_COPY[first.status].text}</StatusPill>
             {first.quiet_since ? <StatusPill tone="warn">No calls lately</StatusPill> : null}
             {lines.length > 1 ? `and ${lines.length - 1} more` : null}
           </span>
@@ -57,7 +57,7 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
       {forwarding.isLoading ? (
         <Skeleton rows={3} label="Loading the client's existing number" />
       ) : forwarding.error || !data ? (
-        <ProblemNotice error={forwarding.error ?? new Error("The client's existing number did not load.")} onRetry={() => void forwarding.refetch()} />
+        <ProblemNotice what="The client's existing number did not load." error={forwarding.error ?? new Error("No answer came back.")} onRetry={() => void forwarding.refetch()} />
       ) : (
         <div className="divide-y divide-line">
           {data.lines.length === 0 ? (
@@ -79,12 +79,15 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
                     {line.whyb_number_e164 ? (
                       <span className="font-mono tabular-nums">{formatPhone(line.whyb_number_e164)}</span>
                     ) : (
-                      "None"
+                      "Not set yet"
                     )}
                   </Fact>
-                  <Fact label="Forwarding">
-                    <StatusPill tone={status.tone}>{status.text}</StatusPill>
-                  </Fact>
+                  {/* With one number the title already says this. */}
+                  {data.lines.length > 1 && (
+                    <Fact label="Forwarding">
+                      <StatusPill tone={status.tone}>{status.text}</StatusPill>
+                    </Fact>
+                  )}
                   <Fact label="Mode">{modeSummary(line.mode, line.ring_seconds)}</Fact>
                   <Fact label="Last test">
                     {line.last_tested_at

@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import TenantNumbersPage from "@/app/admin/tenants/[tenantId]/numbers/page";
+import { LAST_NUMBER_CODE } from "@/components/admin/giveUpDialog";
+import { ToastProvider } from "@/components/arc/toast";
 import type { TenantSummary } from "@/lib/api/admin";
 import { NUMBER_ACCOUNTS_PATH, type NumberAccount, type TenantNumberCost } from "@/lib/api/numbers";
 
 import { callLinesRoute } from "./fixtures/sharedReads";
-import { type Routes } from "./harness";
+import { problem, stillLoading, type Routes } from "./harness";
 import { renderAdminRoute, routeParams } from "./adminRoute";
 
 /**
@@ -140,7 +142,9 @@ const NO_FORWARDING = {
 
 function render(routes: Routes) {
   return renderAdminRoute(
-    <TenantNumbersPage params={routeParams({ tenantId: TENANT })} />,
+    <ToastProvider>
+      <TenantNumbersPage params={routeParams({ tenantId: TENANT })} />
+    </ToastProvider>,
     { ...NO_FORWARDING, ...routes },
   );
 }
@@ -181,7 +185,7 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
       healthy([number({ agent_id: AGENT, agent_name: "Front desk", line_name: "Bookings", answers: true })]),
     );
 
-    expect(await screen.findByText("Answered by Front desk on the line Bookings.")).toBeTruthy();
+    expect(await screen.findByText("On the line Bookings.")).toBeTruthy();
   });
 
   it("offers every agent, including one that only makes calls, plus the detach choice", async () => {
@@ -220,11 +224,17 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
     fireEvent.change(picker, { target: { value: AGENT } });
 
     await waitFor(() => expect(calls).toEqual([{ agent_id: AGENT }]));
-    expect(
-      await screen.findByText(
-        /the voice platform now answers this number with that agent/,
-      ),
-    ).toBeTruthy();
+    expect(await screen.findByText("Saved")).toBeTruthy();
+  });
+
+  it("keeps the chosen agent in the list while it saves", async () => {
+    await render({ ...healthy([number()]), [ATTACH_PATH]: stillLoading() });
+
+    const picker = (await screen.findByLabelText("Answered by")) as HTMLSelectElement;
+    fireEvent.change(picker, { target: { value: AGENT } });
+
+    expect(await screen.findByText("Saving…")).toBeTruthy();
+    expect(picker.value).toBe(AGENT);
   });
 
   it("sends null when the operator detaches, and says the platform stopped answering", async () => {
@@ -244,12 +254,6 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
       },
     });
 
-    expect(await screen.findByText("Answered by Front desk.")).toBeTruthy();
-    // `findBy`, not `getBy`: the sentence above renders from the NUMBER, which is in the
-    // first paint, while the picker waits on the agents query — so a synchronous lookup
-    // here raced the fetch and failed on a row that was about to be correct. The sibling
-    // attach case already awaited it; this one did not, and only the full-suite timing
-    // made the difference visible.
     fireEvent.change(await screen.findByLabelText("Answered by"), {
       target: { value: "" },
     });
@@ -467,5 +471,31 @@ describe("taking back a number of our own account", () => {
     expect(within(dialog).getByText(/stays ours, free to give again/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Take it back" }));
     await waitFor(() => expect(kept).toEqual([NUMBER]));
+    expect(await screen.findByText("+91 80412 34567 taken back")).toBeTruthy();
+  });
+
+  it("keeps the last-number warning on screen while the second press is out", async () => {
+    let presses = 0;
+    await render({
+      ...healthy([number({ engine_owned: true })]),
+      [`POST /v1/admin/numbers/tenants/${TENANT}/${NUMBER}/release?keep=true`]: () => {
+        presses += 1;
+        return presses === 1
+          ? problem(409, {
+              title: "It is the last number that answers.",
+              type: `https://whybvoice.com/problems/${LAST_NUMBER_CODE}`,
+            })
+          : stillLoading();
+      },
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for +91 80412 34567" }));
+    fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Take it back" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Take it back" }));
+    fireEvent.click(await dialog.findByRole("button", { name: "Give it up anyway" }));
+
+    await waitFor(() => expect(presses).toBe(2));
+    expect(dialog.getByText("Callers would reach nobody")).toBeTruthy();
   });
 });
