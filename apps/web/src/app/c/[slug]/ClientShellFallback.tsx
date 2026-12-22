@@ -4,13 +4,19 @@ import { usePathname } from "next/navigation";
 
 import { BrandIcon } from "@/components/brand";
 import { PageTopFrame } from "@/components/console/pageTop";
-import { RouteLoading } from "@/components/console/routeLoading";
-import { HeaderBrand, SIDEBAR_ROW_CLASS, sidebarNavClass } from "@/components/sidebarCollapse";
+import {
+  HeaderBrand,
+  SIDEBAR_FOOTER_CLASS,
+  SIDEBAR_IDENTITY_ROW_CLASS,
+  SIDEBAR_ROW_CLASS,
+  sidebarNavClass,
+} from "@/components/sidebarCollapse";
 import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS } from "@/components/ui";
 import { clientNavigation } from "@/lib/clientNav";
 import { clientPageTitle } from "@/lib/clientPageTitle";
 import { useLook } from "@/lib/look";
 
+import { PageLoading } from "./ClientPageTop";
 import { currentItem, selectedRow } from "./ClientSidebar";
 
 const GREY = "block shrink-0 rounded-md bg-ink/[0.06]";
@@ -71,7 +77,7 @@ export function ClientShellFallback({ slug }: { slug: string }) {
                 {/* The real sidebar's heading face (`SidebarGroupHeading`), so nothing changes
                     size when it replaces this one. */}
                 {group.heading && (
-                  <span className="mb-1 block h-5 truncate px-4 text-[12px] font-medium leading-5 text-ink-faint">
+                  <span className="mb-1 block h-7 truncate px-4 text-[12px] leading-7 text-ink-faint [:root:has([data-look=whyb])_&]:text-meta">
                     {group.heading}
                   </span>
                 )}
@@ -95,9 +101,16 @@ export function ClientShellFallback({ slug }: { slug: string }) {
               </div>
             ))}
           </div>
-          <div className="flex items-center gap-3 border-t border-line p-4">
-            <span className="h-9 w-9 shrink-0 rounded-full bg-ink/[0.06]" />
-            <span className={`h-3 w-28 ${GREY}`} />
+          {/* The credit left, whose account this is, and the buttons under it. */}
+          <div className={SIDEBAR_FOOTER_CLASS}>
+            <span className={SIDEBAR_ROW_CLASS}>
+              <span className={`my-1 h-3 w-28 ${GREY}`} />
+            </span>
+            <span className={SIDEBAR_IDENTITY_ROW_CLASS}>
+              <span className="h-9 w-9 shrink-0 rounded-full bg-ink/[0.06]" />
+              <span className={`h-3 w-28 ${GREY}`} />
+            </span>
+            <span className="block h-9 touch:h-11" />
           </div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -107,7 +120,7 @@ export function ClientShellFallback({ slug }: { slug: string }) {
             <div className={SHELL_RAIL_CLASS}>
               <PageTopFrame on={look !== undefined} title={title}>
                 {/* The shape `loading.tsx` draws next, so one wait does not look like two. */}
-                <RouteLoading label="Opening…" />
+                <PageLoading />
               </PageTopFrame>
             </div>
           </main>

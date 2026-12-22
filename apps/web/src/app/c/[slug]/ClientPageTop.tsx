@@ -5,10 +5,11 @@ import type { ReactNode } from "react";
 
 import { AgentRoster } from "@/components/console/agentMark";
 import { PageTop, PageTopFrame } from "@/components/console/pageTop";
+import { PageColumns, Panel } from "@/components/console/panel";
 import { RouteLoading } from "@/components/console/routeLoading";
 import { useAgents } from "@/lib/api/agents";
 import { useClientRealm } from "@/lib/api/session";
-import { useLeadNouns } from "@/lib/businessCapabilities";
+import { leadNouns, useLeadNouns, type LeadNouns } from "@/lib/businessCapabilities";
 import { clientPageTitle } from "@/lib/clientPageTitle";
 import { useLook } from "@/lib/look";
 
@@ -22,39 +23,138 @@ export function ClientPageTop({ slug, children }: { slug: string; children: Reac
   );
 }
 
-/** The record a list opens, in the words of its page's own way back. */
+/**
+ * The shape of the page on its way, by the first word of its address (a settings page by its
+ * second), so what stands here while the code arrives stays where it is when the page comes. An
+ * address not named here gets one panel of rows.
+ */
+const TWO_COLUMNS: ReadonlySet<string> = new Set([
+  "", "account", "agreements", "ai-assist", "assistant", "billing", "caller-notice", "data-rights", "do-not-call", "go-live",
+  "improve", "knowledge", "make-a-call", "messaging-consent", "phone-number", "quality", "verify-business",
+  "alerts", "business", "call-notices", "lead-details", "line-protection", "team",
+]);
+const LISTS: ReadonlySet<string> = new Set([
+  "agents", "attention", "callbacks", "calls", "campaigns", "follow-ups", "inbound", "integrations", "lead-sources", "leads",
+]);
+
+type Shape = "list" | "columns" | "page";
+
+function shapeOf(words: readonly string[]): Shape {
+  const name = (words[0] === "settings" ? words[1] : words[0]) ?? "";
+  if (TWO_COLUMNS.has(name)) return "columns";
+  // Under a list, a form or one record's own page.
+  return LISTS.has(name) && words.length === 1 ? "list" : "page";
+}
+
+/** The record a list opens: the words of its page's own way back, and its page's shape. */
 const RECORDS = {
-  agents: { back: "All agents", opening: "Opening the agent…" },
-  calls: { back: "All calls", opening: "Opening the call…" },
-  "follow-ups": { back: "All Follow-ups", opening: "Opening the Follow-up…" },
-  inbound: { back: "All inbound lines", opening: "Opening the line…" },
+  agents: { back: "All agents", opening: "Opening the agent…", shape: "columns" },
+  calls: { back: "All calls", opening: "Opening the call…", shape: "columns" },
+  "follow-ups": { back: "All Follow-ups", opening: "Opening the Follow-up…", shape: "page" },
+  inbound: { back: "All inbound lines", opening: "Opening the line…", shape: "page" },
 } as const;
+type RecordList = keyof typeof RECORDS | "leads";
+
+/** Under `/agents` these are screens of their own, not one agent. */
+const NOT_A_RECORD: ReadonlySet<string> = new Set(["new", "first", "actions"]);
+
+function recordList(words: readonly string[]): RecordList | null {
+  const [list = "", id, ...deeper] = words;
+  if (id === undefined || deeper.length > 0 || NOT_A_RECORD.has(id)) return null;
+  return list === "leads" || Object.hasOwn(RECORDS, list) ? (list as RecordList) : null;
+}
+
+/*
+ * In this file because the shell has already loaded it: a module of its own would be one more
+ * download before the shape could show.
+ */
+
+/** Any page of the console while its code arrives, in its own shape. Reads no session. */
+export function PageLoading({ label = "Opening…" }: { label?: string }) {
+  // "", "c", the business, then the page.
+  const [, , slug = "", ...words] = usePathname().replace(/\/$/, "").split("/");
+  const list = recordList(words);
+  if (list) return <RecordOpening list={list} slug={slug} nouns={leadNouns(false)} href={(path) => path} />;
+  return <Opening label={label} shape={shapeOf(words)} />;
+}
 
 /**
  * One record's page while its code arrives: the way back it is about to show, and a grey bar where
  * its own name goes, or the top says the list's name and then the record's.
- *
- * In this file because the shell has already loaded it: a module of its own would be one more
- * download before the shape could show.
  */
-export function RecordLoading({ list }: { list: keyof typeof RECORDS | "leads" }) {
+export function RecordLoading({ list }: { list: RecordList }) {
   const { session, href } = useClientRealm();
-  const nouns = useLeadNouns();
-  const { back, opening } =
-    list === "leads" ? { back: `All ${nouns.leads}`, opening: `Opening the ${nouns.lead}…` } : RECORDS[list];
+  return <RecordOpening list={list} slug={session.orgSlug} nouns={useLeadNouns()} href={href} />;
+}
+
+function RecordOpening({
+  list,
+  slug,
+  nouns,
+  href,
+}: {
+  list: RecordList;
+  slug: string;
+  nouns: LeadNouns;
+  href: (path: string) => string;
+}) {
+  const { back, opening, shape } =
+    list === "leads"
+      ? { back: `All ${nouns.leads}`, opening: `Opening the ${nouns.lead}…`, shape: "columns" as const }
+      : RECORDS[list];
   return (
     <>
       <PageTop
-        back={{ href: href(`/c/${session.orgSlug}/${list}`), label: back }}
+        back={{ href: href(`/c/${slug}/${list}`), label: back }}
         titleControl={
           <>
             <span className="sr-only">{opening}</span>
-            <span aria-hidden className="inline-block h-6 w-48 rounded bg-ink/[0.06] motion-safe:animate-pulse" />
+            <span aria-hidden className={`inline-block h-6 w-48 ${BAR}`} />
           </>
         }
       />
-      <RouteLoading label={opening} />
+      <Opening label={opening} shape={shape} />
     </>
+  );
+}
+
+const BAR = "rounded bg-ink/[0.06] motion-safe:animate-pulse";
+
+function Opening({ label, shape }: { label: string; shape: Shape }) {
+  // Campaign screens keep the look they had, and the shape that goes with it.
+  if (useLook() === undefined) return <RouteLoading label={label} />;
+  return (
+    <div role="status" aria-live="polite">
+      <span className="sr-only">{label}</span>
+      <div aria-hidden data-loading-shape={shape}>
+        {shape === "columns" ? (
+          <PageColumns side={<Rows count={3} />}>
+            <Rows count={5} />
+          </PageColumns>
+        ) : (
+          <Rows count={shape === "list" ? 6 : 5} tools={shape === "list"} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Grey rows on the white panel they are about to be replaced on; `tools` is a list's search and filters. */
+function Rows({ count, tools = false }: { count: number; tools?: boolean }) {
+  return (
+    <Panel>
+      {tools ? (
+        <div className="mb-4 flex justify-between gap-3">
+          <span className={`block h-9 w-56 max-w-full ${BAR}`} />
+          <span className={`block h-9 w-24 shrink-0 ${BAR}`} />
+        </div>
+      ) : null}
+      <div className="space-y-3">
+        {Array.from({ length: count }, (_, row) => (
+          <span key={row} className={`block h-8 ${BAR}`} />
+        ))}
+      </div>
+    </Panel>
   );
 }
 
@@ -62,8 +162,11 @@ export function RecordLoading({ list }: { list: keyof typeof RECORDS | "leads" }
 export function ClientAgentRoster({ children }: { children: ReactNode }) {
   const { session } = useClientRealm();
   const agents = useAgents(session);
+  // Round the whole frame, where an answer that is not a list would take the menu and the page with
+  // it: the marks lose their colours instead.
+  const ids = Array.isArray(agents.data) ? agents.data.map((agent) => agent.id) : undefined;
   return (
-    <AgentRoster ids={agents.data?.map((agent) => agent.id) ?? (agents.isError ? null : undefined)}>
+    <AgentRoster ids={ids ?? (agents.isError || agents.data !== undefined ? null : undefined)}>
       {children}
     </AgentRoster>
   );
