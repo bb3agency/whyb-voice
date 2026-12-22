@@ -227,6 +227,17 @@ describe("DataTable", () => {
     expect(field.className).toContain("before:content-[attr(data-label)]");
   });
 
+  it("keeps the two pieces of one value together in a phone card", () => {
+    const columns: DataColumn<Call>[] = [
+      { id: "who", header: "Caller", cell: (c) => c.who },
+      { id: "seconds", header: "Slow", cell: (c) => (<>{c.seconds}<span> of 100</span></>) },
+    ];
+    render(<DataTable rows={rows} columns={columns} getRowId={(c) => c.id} label="Calls" />);
+    const cell = screen.getAllByText("of 100")[0]!.closest("td")!;
+    expect(cell.children).toHaveLength(1);
+    expect(cell.textContent).toBe("30 of 100");
+  });
+
   it("drops a phone card's label when its cell rendered nothing (audit 8 Nov W4-11, the owner's own team row)", () => {
     function NoActions() {
       return null;

@@ -608,6 +608,7 @@ describe("Drawer: closing over unsaved typing", () => {
   for (const guarded of ["prop", "hook"] as const) {
     it(`asks before Escape discards a draft (${guarded}), and Escape again keeps editing`, async () => {
       render(<Host guarded={guarded} />);
+      screen.getByLabelText("Note").focus();
       fireEvent.change(screen.getByLabelText("Note"), { target: { value: "call back Tuesday" } });
       fireEvent.keyDown(document, { key: "Escape" });
       expect(screen.getByRole("dialog", { name: "Lead" })).toBeTruthy();
@@ -616,6 +617,7 @@ describe("Drawer: closing over unsaved typing", () => {
       fireEvent.keyDown(document, { key: "Escape" });
       expect(screen.queryByRole("button", { name: "Keep editing" })).toBeNull();
       expect((screen.getByLabelText("Note") as HTMLInputElement).value).toBe("call back Tuesday");
+      expect(document.activeElement).toBe(screen.getByLabelText("Note"));
       // The panel's ✕ (the scrim is the other control named "Close").
       const closers = screen.getAllByRole("button", { name: "Close" });
       fireEvent.click(closers[closers.length - 1]);

@@ -7,7 +7,7 @@
 // because the consoles' rows wrap, hold controls and change height, which upstream's
 // fixed-height absolutely-positioned rows cannot.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
@@ -133,7 +133,7 @@ const CARD_TITLE =
 // A cell holding a control (a switch, a select, a button) centres its column name on it: a
 // control has no text baseline of its own, so `items-baseline` left the name hanging below.
 const CARD_FIELD =
-  "max-sm:has-[button,input,select]:items-center max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:p-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-[12px] max-sm:before:text-ink-faint max-sm:before:content-[attr(data-label)] max-sm:empty:hidden";
+  "max-sm:has-[button,input,select]:items-center max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:p-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-[12px] max-sm:before:text-ink-faint max-sm:before:content-[attr(data-label)] max-sm:empty:hidden max-sm:has-[>[data-together]:empty]:hidden";
 // `[&>div]:justify-start`: a row of buttons is right-aligned on the desktop row (`justify-end`);
 // in a card it starts at the card's left edge with the text above it, never ragged-right.
 const CARD_BLOCK =
@@ -149,6 +149,12 @@ const CARD_CELL: Record<NonNullable<DataColumn<unknown>["card"]>, string> = {
   corner: "max-sm:absolute max-sm:right-0 max-sm:top-1 max-sm:p-0 max-sm:touch:top-0",
   none: "max-sm:hidden",
 };
+
+/** A value in two pieces ("10" and "of 14") is one value: in a card, where a cell spreads what it
+ *  holds apart, the pieces stay side by side. */
+function together(cell: ReactNode): ReactNode {
+  return isValidElement(cell) && cell.type === Fragment ? <div data-together className="sm:contents max-sm:min-w-0">{cell}</div> : cell;
+}
 
 /** A column of actions needs no name beside them in a card: its buttons say what they do. */
 function cardOf(column: { header: string; card?: DataColumn<unknown>["card"] }) {
@@ -681,7 +687,7 @@ export function DataTable<T>({
                           {column.cell(row)}
                         </span>
                       ) : (
-                        column.cell(row)
+                        together(column.cell(row))
                       )}
                     </td>
                   ))}

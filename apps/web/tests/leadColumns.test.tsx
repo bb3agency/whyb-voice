@@ -314,13 +314,11 @@ describe("the facet rail is the extraction schema, and its filters reach the fil
     expect((await screen.findAllByText("Budget band")).length).toBeGreaterThan(
       0,
     );
-    const chip = await screen.findByLabelText(/^Over 50l/);
+    const chip = await screen.findByRole("button", { name: /^Over 50l/ });
     expect(chip).toBeTruthy();
     // A value the data holds and the capture list no longer declares is offered and
     // said to be retired, rather than being silently unfilterable.
-    // `findByLabelText` returns the INPUT; the wording lives on the label around it.
-    const retired = (await screen.findByText(/^Legacy band/)).closest("label");
-    expect(retired?.textContent).toContain("no longer asked");
+    expect(await screen.findByRole("button", { name: /^Legacy band \(no longer asked\)/ })).toBeTruthy();
   });
 
   it("sends a chosen facet to the list, the counts and the export alike", async () => {
@@ -332,7 +330,7 @@ describe("the facet rail is the extraction schema, and its filters reach the fil
       }),
     );
 
-    fireEvent.click(await screen.findByLabelText(/^Over 50l/));
+    fireEvent.click(await screen.findByRole("button", { name: /^Over 50l/ }));
 
     expect(await lensSentTo(calls, "/v1/leads/search")).toEqual({
       limit: 100,

@@ -181,13 +181,19 @@ function DrawerPanel({
     dirty === true ||
     drafts.current.size > 0 ||
     (dirty === undefined && !guarded.current && typed.changed());
+  const askedFrom = useRef<Element | null>(null);
+  const keepOpen = () => {
+    setAsking(false);
+    const left = askedFrom.current;
+    if (left instanceof HTMLElement && left.isConnected) left.focus();
+    else panel.current?.focus();
+  };
   const requestClose = () => {
-    if (asking) {
-      setAsking(false);
-      return;
-    }
-    if (unsaved()) setAsking(true);
-    else onClose();
+    if (asking) keepOpen();
+    else if (unsaved()) {
+      askedFrom.current = document.activeElement;
+      setAsking(true);
+    } else onClose();
   };
   useFocusTrap(panel, true, requestClose, "container");
   // Not under a finger, where a field that takes focus brings the keyboard up over half the sheet.
@@ -276,7 +282,7 @@ function DrawerPanel({
             <p role="alert" className="basis-full text-meta text-ink">
               Close without saving? What you typed here will be lost.
             </p>
-            <button ref={keepEditing} type="button" onClick={() => setAsking(false)} className={SECONDARY_BUTTON}>
+            <button ref={keepEditing} type="button" onClick={keepOpen} className={SECONDARY_BUTTON}>
               Keep editing
             </button>
             <button type="button" onClick={onClose} className={DANGER_BUTTON}>
