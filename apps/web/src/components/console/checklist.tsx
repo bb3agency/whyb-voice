@@ -114,18 +114,16 @@ function Row({ item, next = false, nextLabel }: { item: ChecklistItem; next?: bo
     <li
       data-checklist-row={item.id}
       data-next={next || undefined}
-      className={`flex gap-3 ${next ? "-mx-2 my-1 rounded-md bg-brand-soft/60 px-2 py-3" : "py-3 first:pt-0 last:pb-0"} ${oneLine ? "items-center" : "items-start"} ${disabled ? "opacity-70" : ""}`}
+      className={`flex gap-3 ${next ? "-mx-2 my-1 rounded-md bg-brand-soft/60 px-2 py-3" : `py-3 first:pt-0 last:pb-0 ${oneLine && action ? "touch:py-1" : ""}`} ${oneLine ? "items-center" : "items-start"} ${disabled ? "opacity-70" : ""}`}
     >
       <span className={oneLine ? "flex" : "mt-0.5"}>
         <Marker state={item.state} />
       </span>
       {/* The text and the action WRAP rather than share a line at any cost: the text asks
-          for at least 14rem, and when that and the action do not both fit, the action
+          for at least 10rem, and when that and the action do not both fit, the action
           drops under the text instead of squeezing it to a word per line. */}
-      {/* `touch:min-h-11` matches a row with no action to one whose action is touch-sized,
-          so a done step without a link does not sit shorter than its neighbours. */}
-      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 touch:min-h-11">
-        <div className="min-w-0 grow basis-56">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <div className="min-w-0 grow basis-40">
           {next && nextLabel ? (
             <p className="text-meta font-semibold text-brand-strong">{nextLabel}</p>
           ) : null}
@@ -226,7 +224,7 @@ export function Checklist({
   const listRef = useRef<HTMLOListElement>(null);
   useFocusHandoff(listRef, items, nextId);
   const count = (
-    <span className={`flex items-center gap-1.5 text-meta tabular-nums ${allDone ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
+    <span className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap text-meta tabular-nums ${allDone ? "text-brand-strong dark:text-brand-bright" : "text-ink-muted"}`}>
       {allDone && <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />}
       {allDone ? allDoneLabel : countLabel(done, total)}
     </span>
@@ -265,11 +263,11 @@ export function Checklist({
         <summary className="flex cursor-pointer list-none flex-col gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 [&::-webkit-details-marker]:hidden">
           <span className="flex items-center justify-between gap-3">
             <Heading className="text-heading text-ink">{label}</Heading>
-            <span className="flex items-center gap-2">
+            <span className="flex shrink-0 items-center gap-2">
               {count}
               <ChevronDown
                 aria-hidden
-                className="h-4 w-4 text-ink-faint transition-transform duration-(--duration-fast) ease-out group-open:rotate-180 motion-reduce:transition-none"
+                className="h-4 w-4 shrink-0 text-ink-faint transition-transform duration-(--duration-fast) ease-out group-open:rotate-180 motion-reduce:transition-none"
               />
             </span>
           </span>
@@ -380,11 +378,19 @@ export function ChecklistRows({
           return (
             <li key={row.id} className="flex items-center gap-3 py-2">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="min-w-0 text-body font-emphasis text-ink">{row.label}</span>
+                <span className="min-w-0 text-body text-ink max-sm:basis-full">
+                  <span className="font-emphasis">{row.label}</span>
+                  {/* Held to the name's last word by the word joiner. */}
+                  {row.info && (
+                    <>
+                      {"\u2060"}
+                      <InfoTip label={typeof row.label === "string" ? row.label : heading} className="-my-1 ml-1">
+                        {row.info}
+                      </InfoTip>
+                    </>
+                  )}
+                </span>
                 <StatusPill tone={status.tone}>{row.statusText ?? status.text}</StatusPill>
-                {row.info && (
-                  <InfoTip label={typeof row.label === "string" ? row.label : heading}>{row.info}</InfoTip>
-                )}
               </div>
               {action && <span className="shrink-0">{action}</span>}
             </li>

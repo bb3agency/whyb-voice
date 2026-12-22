@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 
 const BACK_CLASS =
-  "press inline-flex max-w-full items-center gap-1.5 rounded-sm text-left text-[13px] font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
+  "press inline-flex max-w-full items-center gap-1.5 rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
 
 /**
  * THE TOP OF A SCREEN: what this is, its state, and the action that matters.

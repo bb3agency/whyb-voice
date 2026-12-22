@@ -15,6 +15,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -28,7 +29,8 @@ import { keepInView } from "@/lib/keepInView";
 
 // A counter, not a boolean: the same button pressed twice still reaches panels changed by hand since.
 type Command = { open: boolean; seq: number };
-const FoldCommand = createContext<Command | null>(null);
+type Folds = { command: Command | null; report: (panel: string, open: boolean | null) => void };
+const FoldCommand = createContext<Folds | null>(null);
 
 const storageKeyOf = (pathname: string | null, name: string) => `whyb:fold:${pathname}:${name}`;
 
@@ -49,26 +51,32 @@ function writeFold(key: string, open: boolean): void {
   }
 }
 
-/** Collapse all / Expand all over the `FoldPanel`s inside it. */
+/** One button over the `FoldPanel`s inside it: "Expand all" while any of them is closed, else "Collapse all". */
 export function FoldPanels({ header, children }: { header?: ReactNode; children: ReactNode }) {
   const [command, setCommand] = useState<Command | null>(null);
+  const [panels, setPanels] = useState<Record<string, boolean>>({});
+  const anyClosed = Object.values(panels).some((open) => !open);
+  const report = useCallback((panel: string, open: boolean | null) => {
+    setPanels((was) => {
+      const next = { ...was };
+      if (open === null) delete next[panel];
+      else next[panel] = open;
+      return next;
+    });
+  }, []);
+  const folds = useMemo(() => ({ command, report }), [command, report]);
   const press = (button: HTMLElement, open: boolean) => {
     keepInView(button);
     setCommand((was) => ({ open, seq: (was?.seq ?? 0) + 1 }));
   };
   return (
-    <FoldCommand.Provider value={command}>
+    <FoldCommand.Provider value={folds}>
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">{header}</div>
-          <div className="flex items-center gap-2">
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={(e) => press(e.currentTarget, false)}>
-              Collapse all
-            </button>
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={(e) => press(e.currentTarget, true)}>
-              Expand all
-            </button>
-          </div>
+          <button type="button" className={SECONDARY_BUTTON_SM} onClick={(e) => press(e.currentTarget, anyClosed)}>
+            {anyClosed ? "Expand all" : "Collapse all"}
+          </button>
         </div>
         {children}
       </div>
@@ -104,7 +112,9 @@ export function FoldPanel({
   children: ReactNode;
 }) {
   const [open, setOpenState] = useState(defaultOpen);
-  const command = useContext(FoldCommand);
+  const folds = useContext(FoldCommand);
+  const command = folds?.command ?? null;
+  const report = folds?.report;
   const bodyId = useId();
   const box = useRef<HTMLDivElement>(null);
   const storageKey = storageKeyOf(usePathname(), id ?? title);
@@ -138,6 +148,8 @@ export function FoldPanel({
   const told = useRef(onOpenChange);
   told.current = onOpenChange;
   useEffect(() => told.current?.(open), [open]);
+  useEffect(() => report?.(bodyId, open), [report, bodyId, open]);
+  useEffect(() => () => report?.(bodyId, null), [report, bodyId]);
   const lastCommand = useRef(command);
   useEffect(() => {
     if (command && command !== lastCommand.current) setOpen(command.open);
@@ -149,40 +161,44 @@ export function FoldPanel({
       <Panel as="section">
         {/* The button holds only the name; its ::after covers the row, so a press anywhere on it
             folds, while a link in the hint and the ⓘ stay their own controls above it. */}
-        <div className="relative flex items-center gap-3">
+        <div className="relative flex items-baseline gap-3">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <h2 className="min-w-0">
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-controls={bodyId}
-                onClick={(event) => {
-                  keepInView(event.currentTarget);
-                  setOpen(!open);
-                }}
-                className="flex min-w-0 flex-row-reverse items-center justify-end gap-2 text-left text-heading text-ink after:absolute after:-inset-1.5 after:rounded-md after:content-[''] after:transition-colors after:duration-(--duration-fast) hover:after:bg-ink/[0.05] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand touch:after:-inset-y-2.5"
-              >
-                {/* The name comes first and the row is reversed: a flex row takes its baseline from
-                    its first item, and from the arrow the hint beside it hung 4px low. */}
-                <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
-                <ChevronDown
-                  aria-hidden
-                  className={`size-4 shrink-0 text-ink-muted motion-safe:transition-transform ${open ? "" : "-rotate-90"}`}
-                />
-              </button>
-            </h2>
+            <div className="min-w-0 text-heading">
+              <h2 className="inline">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={bodyId}
+                  onClick={(event) => {
+                    keepInView(event.currentTarget);
+                    setOpen(!open);
+                  }}
+                  className="inline text-left text-heading text-ink [overflow-wrap:anywhere] after:absolute after:-inset-1.5 after:rounded-md after:content-[''] after:transition-colors after:duration-(--duration-fast) hover:after:bg-ink/[0.05] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand touch:after:-inset-y-2.5"
+                >
+                  {title}
+                </button>
+              </h2>
+              {/* Held to the title's last word by the word joiner. */}
+              {info ? (
+                <>
+                  {"\u2060"}
+                  <span className="relative">
+                    <InfoTip label={title.toLowerCase()} className="-my-1 ml-1">
+                      {info}
+                    </InfoTip>
+                  </span>
+                </>
+              ) : null}
+            </div>
             {hint ? (
               <span className="pointer-events-none text-meta text-ink-muted [&_a]:pointer-events-auto [&_a]:relative">{hint}</span>
             ) : null}
           </div>
-          {info ? (
-            <span className="relative shrink-0">
-              <InfoTip label={title.toLowerCase()} align="end">
-                {info}
-              </InfoTip>
-            </span>
-          ) : null}
           {aside ? <span className="shrink-0 text-meta tabular-nums text-ink-muted">{aside}</span> : null}
+          <ChevronDown
+            aria-hidden
+            className={`pointer-events-none mt-1 size-4 shrink-0 self-start text-ink-muted motion-safe:transition-transform ${open ? "rotate-180" : ""}`}
+          />
         </div>
         {/* Hidden, not unmounted, so a half-filled form survives a fold. */}
         <div id={bodyId} hidden={!open} className="mt-3">

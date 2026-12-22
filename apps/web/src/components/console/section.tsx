@@ -11,6 +11,15 @@ import { Panel } from "./panel";
 const PANEL_ACTION = "sm:[&>:is(a,button)]:-my-1.5 touch:[&>:is(a,button):not(.border)]:-my-2.5";
 
 /**
+ * The action stands at the right of the title's own line and the description runs beside it, so a
+ * button never touches the words under the title. On a phone one button or link stays there
+ * whatever the title's length and wraps in its own corner; only a wider control goes under.
+ */
+const HEAD =
+  "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 sm:gap-x-6 max-sm:has-[>[data-action]>:is(a,button):only-child]:flex-nowrap";
+const HEAD_ACTION = "flex max-w-full shrink-0 items-center gap-4 max-sm:has-[>:is(a,button):only-child]:max-w-[45%]";
+
+/**
  * A HEADED BLOCK OF A SCREEN, WITH NO BOX AROUND IT.
  *
  * UX-DOCTRINE §1 already says a block that is prose, facts or one homogeneous list is a
@@ -43,6 +52,7 @@ export function Section({
   description,
   info,
   action,
+  descriptionOnPhone = false,
   headingLevel = 2,
   panel = false,
   children,
@@ -51,6 +61,8 @@ export function Section({
   title: ReactNode;
   icon?: ReactNode;
   description?: ReactNode;
+  /** Keep the line in view on a phone too: a short one, without which the block cannot be understood. */
+  descriptionOnPhone?: boolean;
   info?: ReactNode;
   action?: ReactNode;
   headingLevel?: 2 | 3;
@@ -59,33 +71,46 @@ export function Section({
   className?: string;
 }) {
   const Heading = headingLevel === 3 ? "h3" : "h2";
+  const label = typeof title === "string" ? title : "this section";
+  const folded = description && !descriptionOnPhone;
   const body = (
     // Unnamed on purpose, as `Card` is: a named <section> is a region landmark, and a
     // screen of ten landmarks (some echoing a table's own region name) is noise, not
     // navigation. The heading carries the structure.
     <section className={panel ? undefined : className}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <div className="flex min-w-0 items-center gap-1">
-          {icon ? <span className="mr-1.5 inline-flex shrink-0">{icon}</span> : null}
-          <Heading className="min-w-0 [overflow-wrap:anywhere] text-heading text-ink">
-            {title}
-          </Heading>
-          {info ? (
-            <InfoTip label={typeof title === "string" ? title : "this section"}>
-              {description ? <p className="sm:hidden">{description}</p> : null}
-              {info}
-            </InfoTip>
-          ) : description ? (
-            <InfoTip label={typeof title === "string" ? title : "this section"} className="sm:hidden">
-              {description}
-            </InfoTip>
+      <div className={HEAD}>
+        <div className="min-w-0 flex-1 basis-40">
+          <div className="text-heading [overflow-wrap:anywhere]">
+            {icon ? <span className="mr-2 inline-flex align-middle">{icon}</span> : null}
+            <Heading className="inline text-heading text-ink">{title}</Heading>
+            {/* In the flow of the words, held to the last of them by the word joiner. */}
+            {info ? (
+              <>
+                {"\u2060"}
+                <InfoTip label={label} className="-my-1 ml-1">
+                  {folded ? <p className="sm:hidden">{description}</p> : null}
+                  {info}
+                </InfoTip>
+              </>
+            ) : folded ? (
+              <>
+                {"\u2060"}
+                <InfoTip label={label} className="-my-1 ml-1 sm:hidden">
+                  {description}
+                </InfoTip>
+              </>
+            ) : null}
+          </div>
+          {description ? (
+            <p className={`mt-1 max-w-prose text-body text-ink-muted ${folded ? "max-sm:hidden" : ""}`}>{description}</p>
           ) : null}
         </div>
-        {action ? <div className={`flex max-w-full shrink-0 items-center gap-4 ${panel ? PANEL_ACTION : ""}`}>{action}</div> : null}
+        {action ? (
+          <div data-action className={`${HEAD_ACTION} ${panel ? PANEL_ACTION : ""}`}>
+            {action}
+          </div>
+        ) : null}
       </div>
-      {description ? (
-        <p className="mt-1 hidden max-w-prose text-body text-ink-muted [text-wrap:pretty] sm:block">{description}</p>
-      ) : null}
       {children !== undefined ? <div className={panel ? "mt-3" : "mt-4"}>{children}</div> : null}
     </section>
   );

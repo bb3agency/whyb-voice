@@ -54,7 +54,7 @@ export function EmptyState({
 }) {
   if (variant === "error") {
     return (
-      <div className={`py-6 ${className}`}>
+      <div data-empty="error" className={`py-6 ${className}`}>
         <ProblemNotice error={error ?? new Error(typeof message === "string" ? message : "This did not load.")} onRetry={onRetry} />
       </div>
     );

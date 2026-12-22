@@ -52,11 +52,11 @@ export function SaveBar({
   const shown: FeedbackStatus = status ?? (saving ? "pending" : "idle");
   const busy = shown === "pending";
   return (
-    <div className="settings-enter sticky -bottom-4 z-sticky -mx-1 flex flex-wrap items-center gap-3 border-t border-line bg-surface px-1 py-3 lg:-bottom-8">
+    <div className="settings-enter sticky -bottom-4 z-sticky flex flex-wrap items-center gap-3 border-t border-line bg-surface py-3 lg:-bottom-8">
       <div className="flex w-full gap-2 sm:w-auto">
         <ActionButton
           type="submit"
-          variant="primary-sm"
+          variant="primary"
           status={shown}
           // A refusal the server calls final never wears "Try again".
           retryable={retryCanCure(error)}
@@ -70,7 +70,7 @@ export function SaveBar({
           {label}
         </ActionButton>
         <ActionButton
-          variant="secondary-sm"
+          variant="secondary"
           disabled={busy}
           onClick={onCancel}
           className="flex-1 sm:flex-none"

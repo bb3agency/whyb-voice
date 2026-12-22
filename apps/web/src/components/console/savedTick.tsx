@@ -27,7 +27,7 @@ export function SavedTick({ at, label = "Saved" }: { at: number; label?: string 
     <span
       role="status"
       aria-live="polite"
-      className={`inline-flex items-center gap-1 text-meta font-medium text-brand-strong motion-safe:transition-opacity motion-safe:duration-500 ${
+      className={`inline-flex items-center gap-1 text-meta text-brand-strong motion-safe:transition-opacity motion-safe:duration-500 ${
         visible ? "opacity-100" : "opacity-0"
       }`}
     >

@@ -139,6 +139,21 @@ describe("FoldPanel", () => {
   });
 
 
+  it("offers one button for them all: open while any is closed, else close", () => {
+    render(
+      <FoldPanels>
+        <FoldPanel title="One">1</FoldPanel>
+        <FoldPanel title="Two" defaultOpen={false}>2</FoldPanel>
+      </FoldPanels>,
+    );
+    expect(screen.queryByRole("button", { name: "Collapse all" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+    expect(screen.getByRole("button", { name: "Two" }).getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+    expect(screen.getByRole("button", { name: "One" }).getAttribute("aria-expanded")).toBe("false");
+    window.localStorage.clear();
+  });
+
   it("folds without losing what was typed, and is remembered", () => {
     const page = <FoldPanels><FoldPanel title="Prices"><input aria-label="Price" /></FoldPanel></FoldPanels>;
     const { unmount } = render(page);

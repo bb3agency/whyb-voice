@@ -95,29 +95,33 @@ export function Metric({
     value
   );
   return (
-    <div className={`@container min-w-0 ${className}`}>
+    // Two rows, which `MetricRow` shares between its tiles: a label on two lines moves every figure
+    // of the row down together, not its own alone.
+    <div className={`grid min-w-0 content-start ${className}`}>
       <p className="text-meta text-ink-muted">{label}</p>
-      <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
-        <p className={`text-title tabular-nums [overflow-wrap:anywhere] sm:text-figure ${VALUE_TONES[tone]}`}>
-          {compared === undefined ? shown : <FlashValue value={compared}>{shown}</FlashValue>}
-        </p>
-        {/* Pulled up into the figure's own line, so a tile with a small chart stands level with
-            its neighbours without one. */}
-        {trend ? <div className="mb-1.5 shrink-0 max-xl:basis-full xl:-mt-2">{trend}</div> : null}
-        {status ? <StatusPill tone={status.tone} className="mb-1.5">{status.label}</StatusPill> : null}
+      <div className="@container min-w-0">
+        <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
+          <p className={`text-title tabular-nums [overflow-wrap:anywhere] sm:text-figure ${VALUE_TONES[tone]}`}>
+            {compared === undefined ? shown : <FlashValue value={compared}>{shown}</FlashValue>}
+          </p>
+          {/* Pulled up into the figure's own line, so a tile with a small chart stands level with
+              its neighbours without one. */}
+          {trend ? <div className="mb-1.5 shrink-0 max-xl:basis-full xl:-mt-2">{trend}</div> : null}
+          {status ? <StatusPill tone={status.tone} className="mb-1.5">{status.label}</StatusPill> : null}
+        </div>
+        {delta ? (
+          <p
+            className={`mt-0.5 text-(length:--field-note) leading-(--field-note-line) tabular-nums ${
+              DELTA_TONE[delta.good === undefined ? "neutral" : delta.good ? "good" : "bad"]
+            }`}
+          >
+            <span aria-hidden>{ARROW[delta.direction]} </span>
+            {delta.text}
+            {delta.context ? <span className="text-ink-muted"> {delta.context}</span> : null}
+          </p>
+        ) : null}
+        {hint && <div className="mt-1 text-(length:--field-note) leading-(--field-note-line) text-ink-muted">{hint}</div>}
       </div>
-      {delta ? (
-        <p
-          className={`mt-0.5 text-(length:--field-note) leading-(--field-note-line) tabular-nums ${
-            DELTA_TONE[delta.good === undefined ? "neutral" : delta.good ? "good" : "bad"]
-          }`}
-        >
-          <span aria-hidden>{ARROW[delta.direction]} </span>
-          {delta.text}
-          {delta.context ? <span className="text-ink-muted"> {delta.context}</span> : null}
-        </p>
-      ) : null}
-      {hint && <div className="mt-1 text-(length:--field-note) leading-(--field-note-line) text-ink-muted">{hint}</div>}
     </div>
   );
 }
@@ -136,7 +140,7 @@ export function MetricRow({
   label?: string;
   className?: string;
 }) {
-  const cls = `grid grid-cols-2 gap-x-6 gap-y-6 border-b border-line pb-8 md:grid-cols-4 ${className}`;
+  const cls = `grid grid-cols-2 gap-x-6 gap-y-6 border-b border-line pb-8 *:row-span-2 *:grid-rows-subgrid *:gap-y-0 md:grid-cols-4 ${className}`;
   return label ? (
     <section data-slot="metric-row" aria-label={label} className={cls}>
       {children}

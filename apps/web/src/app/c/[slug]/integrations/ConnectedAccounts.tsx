@@ -258,6 +258,7 @@ export function ConnectedAccounts({
       <Section
         title="Keys"
         description="Paste a key once. We never show it again."
+        descriptionOnPhone
         action={
           <button
             type="button"
@@ -377,6 +378,7 @@ export function ConnectedAccounts({
         <Section
           title="Accounts your agents use"
           description="Connect each one once. Then choose which agents may use it."
+          descriptionOnPhone
         >
           {/* Both reads decide each row: without the status, every service would read "Not
               available yet" while it loads or after it failed, which is a false statement. */}
