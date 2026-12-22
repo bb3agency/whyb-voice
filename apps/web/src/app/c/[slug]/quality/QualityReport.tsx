@@ -64,6 +64,11 @@ const LIMIT_COLUMNS: DataColumn<LimitRow>[] = [
 export function QualityReport({ report }: { report: QaReport }) {
   const scenarioClasses = report.scenario_classes ?? [];
   const knownLimits = report.known_limits ?? [];
+  const captured = report.everything_captured.basis;
+  const notes = [
+    captured === "measured" ? "" : BASIS_NOTE[captured],
+    BASIS_NOTE[report.trend] ? `${COPY.sinceLast} ${BASIS_NOTE[report.trend]}` : "",
+  ].filter(Boolean);
   return (
     <>
       <Section panel title={monthEnding(monthEndLabel(report.as_of))}>
@@ -86,16 +91,13 @@ export function QualityReport({ report }: { report: QaReport }) {
               }
             />
           </MetricRow>
-          <div className="space-y-1 text-meta text-ink-muted">
-            {report.everything_captured.basis !== "measured" && (
-              <p>{BASIS_NOTE[report.everything_captured.basis]}</p>
-            )}
-            {BASIS_NOTE[report.trend] ? (
-              <p>
-                {COPY.sinceLast} {BASIS_NOTE[report.trend]}
-              </p>
-            ) : null}
-          </div>
+          {notes.length > 0 ? (
+            <div className="space-y-1 text-meta text-ink-muted">
+              {notes.map((note) => (
+                <p key={note}>{note}</p>
+              ))}
+            </div>
+          ) : null}
         </div>
       </Section>
 
