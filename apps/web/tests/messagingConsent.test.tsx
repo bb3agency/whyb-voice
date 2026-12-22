@@ -85,6 +85,7 @@ function consent(over: Partial<MessagingConsent> = {}): MessagingConsent {
 async function lookUp(answer: unknown, me: Me = ME) {
   const rendered = await renderClientPage(<MessagingConsentPage />, {
     "/v1/me": me,
+    "/v1/find": { people: [], screens: [], calls_shown: true, calls: [] },
     [LOOKUP_PATH]: answer,
   });
   fireEvent.change(await screen.findByLabelText("Phone number to check"), {
@@ -221,9 +222,26 @@ describe("messaging consent is not consent to be called", () => {
 });
 
 describe("recording an answer", () => {
+  const THEIR_CALLS = {
+    people: [],
+    screens: [],
+    calls_shown: true,
+    calls: [
+      {
+        call_id: "call-1",
+        lead_id: "l1",
+        at: "2026-08-12T06:00:00Z",
+        direction: "inbound",
+        headline: "Asked for updates on WhatsApp",
+        phone_last4: RAW_PHONE.slice(-4),
+      },
+    ],
+  };
+
   async function form(me: Me = ME, routes: Record<string, unknown> = {}) {
     const rendered = await renderClientPage(<MessagingConsentPage />, {
       "/v1/me": me,
+      "/v1/find": THEIR_CALLS,
       ...routes,
     });
     await screen.findByText("Can we message this number?");
@@ -256,7 +274,8 @@ describe("recording an answer", () => {
       ),
     ).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText("Which call?"), {
+    // Picked from that number's own calls: nobody is asked to find a call's ID.
+    fireEvent.change(await screen.findByLabelText("Which call?"), {
       target: { value: "call-1" },
     });
     expect(submit().getAttribute("aria-disabled")).toBe("true");
@@ -268,6 +287,13 @@ describe("recording an answer", () => {
       target: { value: "02:14–02:21" },
     });
     expect(submit().getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("says when that number has no calls to pick from", async () => {
+    await form(ME, { "/v1/find": { people: [], screens: [], calls_shown: true, calls: [] } });
+    expect(screen.getByText("Enter their number first, then choose the call here.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Their number"), { target: { value: RAW_PHONE } });
+    expect(await screen.findByText("No calls with this number.")).toBeTruthy();
   });
 
   it("never offers a staff-recorded source as a way to say yes", async () => {

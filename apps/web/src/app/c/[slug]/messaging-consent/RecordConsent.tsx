@@ -9,6 +9,7 @@ import { FormFoot } from "@/components/formFoot";
 import { useFormValidation } from "@/components/formValidation";
 import { CONSENT_SOURCES, type ConsentSource, type ConsentStatus } from "@/lib/api/messagingConsent";
 
+import { CallPicker } from "./CallPicker";
 import { Verdict } from "./Verdict";
 import { NO_STATUSES, STATUS_COPY } from "./statusCopy";
 import { type ConsentForm } from "./consentForm";
@@ -69,6 +70,8 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
             value={form.phone}
             onChange={(e) => {
               form.setPhone(e.target.value);
+              // A call belongs to the number it was made with.
+              form.setCallId("");
               record.reset();
             }}
             minLength={8}
@@ -132,12 +135,11 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
 
         {spec.requiresCallId && (
           <Field label={COPY.whichCall} htmlFor="consent-call">
-            <input
+            <CallPicker
               id="consent-call"
+              phone={form.phone}
               value={form.callId}
-              onChange={(e) => form.setCallId(e.target.value)}
-              placeholder={COPY.callPlaceholder}
-              className={`${FIELD_INLINE} w-full`}
+              onChange={form.setCallId}
             />
             <p className={FIELD_HINT}>{refusing ? COPY.callOptional : COPY.callRequired}</p>
           </Field>
