@@ -535,6 +535,15 @@ class Settings(BaseSettings):
     koyal_test_tenant_ids: str | None = Field(default=None, max_length=2000)
     koyal_connection_limit: int = Field(default=50, ge=1, le=10_000)
     koyal_connections_spare: int = Field(default=5, ge=0, le=100)
+    #: Plivo's Mayna hears calls on our own loop, with Sarvam standing in, on the speech account
+    #: above. The same five again (`engine/mayna_calls`). Plivo counts its hearing streams apart
+    #: from its voices, 50 for a main account and its sub-accounts together
+    #: (plivo.com/docs/models/speech-to-text/concepts/realtime, read 22 Dec 2026).
+    mayna_hearing_enabled: bool = False
+    mayna_hearing_disclosed: bool = False
+    mayna_hearing_test_tenant_ids: str | None = Field(default=None, max_length=2000)
+    mayna_connection_limit: int = Field(default=50, ge=1, le=10_000)
+    mayna_connections_spare: int = Field(default=5, ge=0, le=100)
     #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
     #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
     #: switched to.

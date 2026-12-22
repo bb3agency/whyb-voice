@@ -20,7 +20,7 @@ the gateway fee from the same invoices as the minutes.
 from __future__ import annotations
 
 from dataclasses import asdict, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Literal
 
@@ -33,7 +33,9 @@ from apps.api.billing.cost_attestations import (
     COMPANY_VOICE_SUBJECTS,
     COST_SUBJECTS,
     FRACTION_SUBJECTS,
+    HEARING_SUBJECTS,
     INR_PER_KCHAR_SUBJECTS,
+    INR_PER_MINUTE_SUBJECTS,
     SUBJECT_LABELS,
     USD_PER_MINUTE_SUBJECTS,
     AttestedCost,
@@ -56,6 +58,7 @@ from apps.api.billing.engine_minutes import (
 )
 from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.own_stack_costs import (
+    PUBLISHED_HEARING,
     PUBLISHED_SPEECH,
     READ_ON,
     MinutePart,
@@ -152,8 +155,9 @@ class CostAttestationOut(BaseModel):
     #: What the figure is, naming the vendor (admin realm only).
     label: str
     #: `percent` for a fee, typed and shown in percent; `inr_per_month` for a rent;
-    #: `usd_per_min` for a hosting minute; `inr_per_kchar` for a voice's characters.
-    unit: Literal["percent", "inr_per_month", "usd_per_min", "inr_per_kchar"]
+    #: `usd_per_min` for a hosting minute; `inr_per_kchar` for a voice's characters;
+    #: `inr_per_min` for hearing.
+    unit: Literal["percent", "inr_per_month", "usd_per_min", "inr_per_kchar", "inr_per_min"]
     #: The figure in force, in `unit`, as a decimal string; null while unattested.
     value: str | None
     effective_from: str | None
@@ -290,19 +294,27 @@ def _row(
 
 def _cost_row(subject: str, attested: AttestedCost | None) -> CostAttestationOut:
     fraction = subject in FRACTION_SUBJECTS
-    published = next(
-        (PUBLISHED_SPEECH[who] for who, s in COMPANY_VOICE_SUBJECTS.items() if s == subject), None
-    )
+    published: tuple[Decimal, date, str] | None = None
+    for who, held in COMPANY_VOICE_SUBJECTS.items():
+        if held == subject:
+            speech = PUBLISHED_SPEECH[who]
+            published = (speech.inr_per_kchar, speech.read_on, speech.page)
+    for who, held in HEARING_SUBJECTS.items():
+        if held == subject:
+            hearing = PUBLISHED_HEARING[who]
+            published = (hearing.inr_per_min, hearing.read_on, hearing.page)
     value: str | None = None
     if attested is not None:
         value = _percent(attested.value) if fraction else typed_figure(attested.value)
-    unit: Literal["percent", "inr_per_month", "usd_per_min", "inr_per_kchar"] = (
+    unit: Literal["percent", "inr_per_month", "usd_per_min", "inr_per_kchar", "inr_per_min"] = (
         "percent"
         if fraction
         else "usd_per_min"
         if subject in USD_PER_MINUTE_SUBJECTS
         else "inr_per_kchar"
         if subject in INR_PER_KCHAR_SUBJECTS
+        else "inr_per_min"
+        if subject in INR_PER_MINUTE_SUBJECTS
         else "inr_per_month"
     )
     return CostAttestationOut(
@@ -315,9 +327,9 @@ def _cost_row(subject: str, attested: AttestedCost | None) -> CostAttestationOut
         source_note=attested.source_note if attested else None,
         **(
             {
-                "published": str(published.inr_per_kchar),
-                "published_read_on": published.read_on.isoformat(),
-                "published_source": published.page,
+                "published": str(published[0]),
+                "published_read_on": published[1].isoformat(),
+                "published_source": published[2],
             }
             if published is not None
             else {}

@@ -85,6 +85,7 @@ export function costValue(cost: CostAttestation): string {
   if (cost.unit === "inr_per_kchar") {
     return `${formatRupeeRateExact(withoutPadding(cost.value))} per 1,000 characters`;
   }
+  if (cost.unit === "inr_per_min") return `${formatRupeeRateExact(withoutPadding(cost.value))} a minute`;
   return `${formatRupeeRateExact(withoutPadding(cost.value))} a month`;
 }
 
@@ -393,6 +394,9 @@ function unitWords(unit: CostAttestation["unit"]): { label: string; hint: string
       hint: "Enter rupees per 1,000 characters, like 3.00.",
       pattern: RUPEES_PER_MIN,
     };
+  }
+  if (unit === "inr_per_min") {
+    return { label: "Rupees a minute", hint: "Enter rupees a minute, like 0.177.", pattern: RUPEES_PER_MIN };
   }
   return { label: "Rupees a month", hint: "Enter rupees a month, like 349.00.", pattern: RUPEES_PER_MIN };
 }

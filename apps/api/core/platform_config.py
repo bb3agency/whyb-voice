@@ -430,6 +430,12 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "koyal_test_tenant_ids": AppliesRule(LIVE),
     "koyal_connection_limit": AppliesRule(LIVE),
     "koyal_connections_spare": AppliesRule(LIVE),
+    # Read when a call opens (`engine/mayna_calls`).
+    "mayna_hearing_enabled": AppliesRule(LIVE),
+    "mayna_hearing_disclosed": AppliesRule(LIVE),
+    "mayna_hearing_test_tenant_ids": AppliesRule(LIVE),
+    "mayna_connection_limit": AppliesRule(LIVE),
+    "mayna_connections_spare": AppliesRule(LIVE),
     "own_loop_stop_repeats": AppliesRule(LIVE),
     "own_loop_stop_steps": AppliesRule(LIVE),
     "own_loop_stop_wording": AppliesRule(LIVE),
