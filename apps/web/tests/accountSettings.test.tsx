@@ -51,6 +51,7 @@ function EditHarness({ endpoint, onClose }: { endpoint: Endpoint; onClose: () =>
       catalogue={CATALOGUE}
       session={useClientSession()}
       write={ALLOWED}
+      onSaved={() => undefined}
       onClose={onClose}
     />
   );

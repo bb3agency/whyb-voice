@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { type ReactNode } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { FIELD_INLINE, ProblemNotice } from "@/components/ui";
+import { useClientRealm } from "@/lib/api/session";
+import { CONSENT_VALIDITY_DAYS } from "@/lib/api/messagingConsent";
 import { useFormValidation } from "@/components/formValidation";
 
 import { Verdict } from "./Verdict";
@@ -28,6 +31,7 @@ export function ConsentLookup({
      mark the other's field, and the ids the hook mints are per instance. */
   const valid = useFormValidation();
   const { lookup } = form;
+  const { session, href } = useClientRealm();
 
   return (
     <Section panel title={COPY.lookupHeading} info={COPY.lookupTip}>
@@ -58,9 +62,9 @@ export function ConsentLookup({
             maxLength={20}
             inputMode="tel"
             autoComplete="off"
-            placeholder="9876543210 or +919876543210"
+            placeholder={COPY.phoneExample}
             aria-label={COPY.lookupLabel}
-            className={`${FIELD_INLINE} w-80 max-w-full font-mono max-sm:placeholder:text-[13px] max-sm:w-full`}
+            className={`${FIELD_INLINE} w-80 max-w-full tabular-nums max-sm:w-full`}
           />
           {valid.error("lookupPhone")}
         </div>
@@ -68,6 +72,7 @@ export function ConsentLookup({
             nothing, and pressing it says what is wrong. */}
         <ActionButton
           type="submit"
+          variant="secondary"
           status={form.lookupFeedback.status}
           successLabel={COPY.checked}
           className="max-sm:w-full max-sm:justify-center"
@@ -84,12 +89,24 @@ export function ConsentLookup({
           <ProblemNotice error={lookup.error} />
         </div>
       )}
-      {lookup.data && (
-        <div className="settings-enter mt-4 space-y-3 border-t border-line pt-4">
-          <Verdict state={lookup.data} />
-          {!lookup.data.messageable && recordAction}
-        </div>
-      )}
+      {/* Always mounted, so a screen reader hears the answer when it arrives. */}
+      <div aria-live="polite">
+        {lookup.data && (
+          <div className="settings-enter mt-4 space-y-3 border-t border-line pt-4">
+            <Verdict state={lookup.data} />
+            {!lookup.data.messageable && recordAction}
+            {/* The number is not carried over: it may never be in an address (hard rule 6). */}
+            <p>
+              <Link href={href(`/c/${session.orgSlug}/do-not-call`)} className={TEXT_ACTION}>
+                {COPY.checkCalls}
+              </Link>
+            </p>
+          </div>
+        )}
+      </div>
+      <p className="mt-4 text-meta text-ink-muted">
+        Opt-ins last {CONSENT_VALIDITY_DAYS} days. This is your own record of who agreed.
+      </p>
     </Section>
   );
 }

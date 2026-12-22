@@ -16,19 +16,15 @@ import { CONSENT_VALIDITY_DAYS } from "@/lib/api/messagingConsent";
  * under DPDP §6, they are refused by different gates, and a follow-up message still has to
  * pass `check_dispatch` — the do-not-call read — before this record is even consulted.
  *
- * Folded, because it is read once and the lookup above is the job. The two facts a reader
- * most needs stay visible above it on every screen, a phone included (a closed panel's
- * subtitle is hidden there), because the DLT one is what a client would answer a regulator
- * with.
+ * Folded, because it is read once and the lookup is the job. How long an opt-in lasts and whose
+ * record this is stay in view under the check on every screen, because the second is what a
+ * client would answer a regulator with.
  */
 export function HowItWorks() {
   return (
     <Panel>
-      <p className="text-body text-ink-muted">
-        Opt-ins last {CONSENT_VALIDITY_DAYS} days. This is your own record of who agreed.
-      </p>
-      <Disclosure variant="inline" headingLevel={2} title="How this record works" className="mt-1">
-        <ul className="gap-x-10 text-body text-ink-muted lg:columns-2 *:mb-3 *:break-inside-avoid *:last:mb-0">
+      <Disclosure variant="inline" headingLevel={2} title="How this record works">
+        <ul className="space-y-3 text-body text-ink-muted">
           <Rule
             title={`An opt-in lasts ${CONSENT_VALIDITY_DAYS} days.`}
           >

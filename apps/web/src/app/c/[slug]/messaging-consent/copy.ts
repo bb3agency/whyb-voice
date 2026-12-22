@@ -8,8 +8,11 @@ export const CONSENT_COPY = {
   separate: "This is a separate permission from calling.",
   descriptionTip: "Follow-ups go only to people recorded here. Calling follows the do-not-call list.",
   recordAnswer: "Record an answer",
-  recordWhatTheySaid: "Record what they said",
-  drawerTitle: "Record what a customer said",
+  drawerTitle: "Record an answer",
+  recordAnother: "Record another",
+  recordTheirs: "Record their answer",
+  checkCalls: "Check it for calls",
+  phoneExample: "98765 43210",
 
   lookupHeading: "Can we message this number?",
   lookupTip: "Asks the same question the system asks before it sends a follow-up.",
@@ -51,11 +54,11 @@ export const CONSENT_COPY = {
   callPlaceholder: "Call ID from Call logs",
   callRequired: "Required for a spoken opt-in.",
   callOptional: "Optional for a refusal.",
-  optionalHere: " Optional here.",
+  optionalHere: "Optional for a refusal.",
   recordYes: "Record their opt-in",
   recordNo: "Record their refusal",
   recorded: "Recorded",
-  nowStands: "Saved. Where this number stands now:",
+  nowStands: "Recorded. This number now:",
 } as const;
 
 export const lapsedOn = (day: string): string => `Lapsed on ${day}.`;

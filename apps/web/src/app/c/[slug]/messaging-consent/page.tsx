@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 
-import { Drawer } from "@/components/console/drawer";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
-import { PageStack } from "@/components/console/panel";
+import { PageColumns, PageStack } from "@/components/console/panel";
+import { FootedDrawer } from "@/components/formFoot";
 import { PenLine } from "lucide-react";
 
-import { RestrictionNote, SECONDARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON, RestrictionNote, SECONDARY_BUTTON } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 
@@ -44,7 +44,6 @@ export default function MessagingConsentPage() {
 
   useConsentCopilot(form, write);
 
-
   const openRecord = () => {
     // Opened from a verdict, the number just checked is the one being recorded against.
     if (form.lookupPhone.trim() && !form.phone.trim()) form.setPhone(form.lookupPhone.trim());
@@ -56,19 +55,16 @@ export default function MessagingConsentPage() {
       <PageTop
         summary={
           <>
-            <span className="block">{COPY.description}</span>
-            {/* The one line that keeps a WhatsApp opt-in from reading as permission to CALL. */}
-            <span className="block">
-              <b>{COPY.separate}</b>{" "}
-              <InfoTip label="messaging consent" className="-my-3">
-                <p>{COPY.descriptionTip}</p>
-              </InfoTip>
-            </span>
+            {/* The second sentence keeps a WhatsApp opt-in from reading as permission to CALL. */}
+            {COPY.description} {COPY.separate}{" "}
+            <InfoTip label="messaging consent" className="-my-3">
+              <p>{COPY.descriptionTip}</p>
+            </InfoTip>
           </>
         }
         actions={
           write.allowed ? (
-            <button type="button" onClick={openRecord} className={SECONDARY_BUTTON}>
+            <button type="button" onClick={openRecord} className={PRIMARY_BUTTON}>
               <PenLine aria-hidden className="h-4 w-4" />
               {COPY.recordAnswer}
             </button>
@@ -79,28 +75,31 @@ export default function MessagingConsentPage() {
       <RestrictionNote reason={write.reason} />
 
       {/* The question people arrive with, and the one thing everyone with access may do. */}
-      <ConsentLookup
-        form={form}
-        recordAction={
-          write.allowed ? (
-            <button type="button" onClick={openRecord} className={`${SECONDARY_BUTTON} max-sm:w-full`}>
-              <PenLine aria-hidden className="h-4 w-4" />
-              {COPY.recordWhatTheySaid}
-            </button>
-          ) : undefined
-        }
-      />
+      <PageColumns side={<HowItWorks />}>
+        <ConsentLookup
+          form={form}
+          recordAction={
+            write.allowed ? (
+              <button type="button" onClick={openRecord} className={`${SECONDARY_BUTTON} max-sm:w-full`}>
+                <PenLine aria-hidden className="h-4 w-4" />
+                {COPY.recordTheirs}
+              </button>
+            ) : undefined
+          }
+        />
+      </PageColumns>
 
-      <HowItWorks />
-
-      <Drawer
+      <FootedDrawer
         open={recording && write.allowed}
-        onClose={() => setRecording(false)}
+        onClose={() => {
+          setRecording(false);
+          if (form.record.data) form.startAgain();
+        }}
         title={COPY.drawerTitle}
         width="md"
       >
         <RecordConsent form={form} />
-      </Drawer>
+      </FootedDrawer>
     </PageStack>
   );
 }

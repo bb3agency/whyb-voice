@@ -439,7 +439,8 @@ describe("when the list itself does not load", () => {
           : { outbound_requires_consent: false };
       },
     });
-    const region = await screen.findByRole("region", { name: "Who this account may call" });
+    const heading = await screen.findByRole("heading", { name: "Who your agents may call" });
+    const region = heading.closest("section") as HTMLElement;
     fireEvent.click(await within(region).findByRole("button", { name: "Try again" }));
     expect(await within(region).findByRole("switch")).toBeTruthy();
   });
@@ -519,7 +520,9 @@ describe("adding numbers", () => {
       malformed: 0,
     });
 
-    await screen.findByText("Added");
+    await screen.findByText("2 numbers added.");
+    // Nothing is said about what did not happen.
+    expect(document.body.textContent).not.toContain("already on the list");
     const posted = calls.filter(
       (c) => c.path === "/v1/dnc" && c.method === "POST",
     );
@@ -544,9 +547,8 @@ describe("adding numbers", () => {
       malformed: 0,
     });
 
-    await screen.findByText("Added");
-    expect(container.textContent).toContain("Already on the list");
-    expect(container.textContent).toContain("Not a usable number");
+    await screen.findByText("1 number added.");
+    expect(container.textContent).toContain("1 already on the list.");
     // Cleared on success, so the numbers do not sit on screen next to a result that
     // cannot speak about them individually.
     expect(box.value).toBe("");
@@ -556,9 +558,17 @@ describe("adding numbers", () => {
 
   it("clears the last add's counts once the next number is typed, so they never sit under it", async () => {
     const { container, box } = await addTwo({ added: 2, already_suppressed: 0, malformed: 0 });
-    await waitFor(() => expect(container.textContent).toContain("Already on the list"));
+    await waitFor(() => expect(container.textContent).toContain("2 numbers added."));
     fireEvent.change(box, { target: { value: "9876543219" } });
-    expect(container.textContent).not.toContain("Already on the list");
+    expect(container.textContent).not.toContain("2 numbers added.");
+  });
+
+  it("moves to Add when Enter is pressed on several numbers, which cannot be checked at once", async () => {
+    await renderClientPage(<DoNotCallPage />, { ...POLICY, "/v1/me": ME, [LIST_PATH]: [] });
+    const box = await screen.findByLabelText("Phone numbers");
+    fireEvent.change(box, { target: { value: `${PHONE}, 9876543211` } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(document.activeElement).toBe(await screen.findByRole("button", { name: /^Add 2 numbers/ }));
   });
 
   it("renders a refusal instead of counts when the add fails", async () => {
@@ -572,9 +582,9 @@ describe("adding numbers", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Add up to 2,000 at a time.",
     );
-    // No tile may appear: "Added 0" beside a failed request reads as "we processed your
+    // No count may appear: "Added 0" beside a failed request reads as "we processed your
     // list and none of it counted", which is a different and much worse sentence.
-    expect(container.textContent).not.toContain("Suppressed from now on");
+    expect(container.textContent).not.toMatch(/numbers? added\./);
   });
 });
 

@@ -242,23 +242,14 @@ describe("recording an answer", () => {
     fireEvent.change(screen.getByLabelText("Their number"), {
       target: { value: RAW_PHONE },
     });
-    // `.disabled` is the property the browser acts on; this suite carries no jest-dom.
     const submit = () =>
       screen.getByRole("button", {
         name: /Record their opt-in/,
       }) as HTMLButtonElement;
 
     // Default source is the spoken opt-in, which needs both the moment in the call and
-    // the call itself. Neither is filled, so the button is refused with the first reason.
-    expect(submit().disabled).toBe(true);
-    expect(
-      await screen.findByText(/An opt-in has to record what it rests on/),
-    ).toBeTruthy();
-
-    fireEvent.change(screen.getByLabelText("Where in the call"), {
-      target: { value: "02:14–02:21" },
-    });
-    expect(submit().disabled).toBe(true);
+    // the call itself. Neither is filled, so the button names the first empty box.
+    expect(submit().getAttribute("aria-disabled")).toBe("true");
     expect(
       await screen.findByText(
         "A spoken opt-in has to name the call it was spoken on.",
@@ -268,7 +259,15 @@ describe("recording an answer", () => {
     fireEvent.change(screen.getByLabelText("Which call?"), {
       target: { value: "call-1" },
     });
-    expect(submit().disabled).toBe(false);
+    expect(submit().getAttribute("aria-disabled")).toBe("true");
+    expect(
+      await screen.findByText(/An opt-in has to record what it rests on/),
+    ).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Where in the call"), {
+      target: { value: "02:14–02:21" },
+    });
+    expect(submit().getAttribute("aria-disabled")).toBeNull();
   });
 
   it("never offers a staff-recorded source as a way to say yes", async () => {
@@ -285,6 +284,31 @@ describe("recording an answer", () => {
     expect(
       await screen.findByRole("option", { name: staffOption }),
     ).toBeTruthy();
+  });
+
+  it("shows both kinds of no in full, and explains neither as a yes", async () => {
+    await form();
+    fireEvent.click(screen.getByRole("radio", { name: /They do not want messages/ }));
+
+    expect(await screen.findByRole("radio", { name: /^Stop — they asked us not to message them/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /^No — they were asked and said no/ })).toBeTruthy();
+    expect(document.body.textContent).not.toContain("they agreed on the call");
+    expect(document.body.textContent).not.toContain("The moment they agreed");
+  });
+
+  it("puts the recorded answer in the form's place, with no warning over it", async () => {
+    await form(ME, {
+      "/v1/compliance/messaging-consent": consent({ status: "withdrawn", captured_at: "2026-06-01T10:00:00Z" }),
+    });
+    fireEvent.click(screen.getByRole("radio", { name: /They do not want messages/ }));
+    fireEvent.change(screen.getByLabelText("Their number"), { target: { value: RAW_PHONE } });
+    fireEvent.click(await screen.findByRole("button", { name: /Record their refusal/ }));
+
+    expect(await screen.findByText("Recorded. This number now:")).toBeTruthy();
+    expect(screen.queryByLabelText("Their number")).toBeNull();
+    expect(screen.queryByText(/An opt-in has to/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Record another" }));
+    expect((screen.getByLabelText("Their number") as HTMLInputElement).value).toBe("");
   });
 
   it("never obstructs a refusal — no evidence is asked for and none is required", async () => {
@@ -317,7 +341,7 @@ describe("recording an answer", () => {
       screen.getByRole("button", { name: /Record their refusal/ }),
     );
 
-    await screen.findByText("Saved. Where this number stands now:");
+    await screen.findByText("Recorded. This number now:");
     const posted = calls.filter(
       (c) => c.path === RECORD_PATH && c.method === "POST",
     );
@@ -354,7 +378,7 @@ describe("recording an answer", () => {
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(container.textContent).not.toContain(
-      "Saved. Where this number stands now:",
+      "Recorded. This number now:",
     );
   });
 
@@ -389,7 +413,7 @@ describe("messaging consent — the position printed on the screen", () => {
   it("says an opt-in cannot be asserted on the customer's behalf", async () => {
     await renderClientPage(<MessagingConsentPage />, { "/v1/me": ME });
     fireEvent.click(await screen.findByRole("button", { name: "Record an answer" }));
-    await screen.findByText("Record what a customer said");
+    await screen.findByText("Nothing is edited or deleted. A new answer replaces the old.");
 
     // The record form is a drawer, portalled to the body: read the document, not the page.
     expect(document.body.textContent).toContain(

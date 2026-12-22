@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ChoiceCards } from "@/components/console/choiceCards";
-import { FIELD, MonoValue, ProblemNotice, Skeleton, formatIST, formatPhone } from "@/components/ui";
+import { FIELD, FIELD_LABEL, MonoValue, ProblemNotice, Skeleton, formatIST, formatPhone } from "@/components/ui";
 import { type Session } from "@/lib/api/client";
 import {
   RESTORE_NOTE_MAX,
@@ -123,9 +123,9 @@ export function RestoreDialog({
         ) : evidence.error != null ? (
           <ProblemNotice error={evidence.error} onRetry={() => evidence.refetch()} />
         ) : records && records.length ? (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-line">
             {records.map((record) => (
-              <li key={record.id} className="rounded-card border border-line bg-surface p-3 text-meta">
+              <li key={record.id} className="py-2.5 text-meta first:pt-0 last:pb-0">
                 <p className="text-ink">
                   {heardBy(record)} · {formatIST(record.recorded_at, { year: true })}
                 </p>
@@ -139,7 +139,7 @@ export function RestoreDialog({
                 {record.call_id && (
                   <Link
                     href={href(`/c/${session.orgSlug}/calls/${record.call_id}`)}
-                    className="mt-1 inline-block font-medium text-brand-strong underline-offset-2 hover:underline dark:text-brand-bright"
+                    className="mt-1 inline-block font-emphasis text-brand-strong underline-offset-2 hover:underline dark:text-brand-bright"
                   >
                     {COPY.openCall}
                   </Link>
@@ -163,7 +163,7 @@ export function RestoreDialog({
 
       {ground === "asked_to_be_called" && (
         <div>
-          <label htmlFor={noteId} className="text-meta font-medium text-ink">
+          <label htmlFor={noteId} className={FIELD_LABEL}>
             {COPY.restoreNoteLabel}
           </label>
           <textarea

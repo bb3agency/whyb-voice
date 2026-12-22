@@ -1,20 +1,21 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useId, useRef, useState, type ReactNode } from "react";
 
 import {
   FIELD,
-  FIELD_INLINE,
+  FIELD_HINT,
+  FIELD_LABEL,
   ProblemNotice,
   formatCount,
   type NoticeTone,
 } from "@/components/ui";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
-import { Panel } from "@/components/console/panel";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 
-import { WhyTip } from "../agreements/_ui/WhyTip";
 import {
   MAX_NUMBERS_PER_ADD,
   useAddDncNumbers,
@@ -22,9 +23,10 @@ import {
   type DncSource,
 } from "@/lib/api/dnc";
 import { type Session } from "@/lib/api/client";
+import { useClientRealm } from "@/lib/api/session";
 
 import { SOURCE_OPTIONS } from "./sources";
-import { DNC_COPY as COPY, DNC_KEPT as KEPT, addLabel, manyNumbers, tooMany as tooManyLine } from "./copy";
+import { DNC_COPY as COPY, DNC_KEPT as KEPT, addLabel, addedLines, manyNumbers, tooMany as tooManyLine } from "./copy";
 
 /**
  * Check a number, or add numbers: one field, because both start from "here is a number".
@@ -57,6 +59,7 @@ export function NumberField({
   onSourceChange: (next: DncSource) => void;
   canAdd: boolean;
 }) {
+  const { href } = useClientRealm();
   const check = useCheckDncNumber(session);
   const add = useAddDncNumbers(session);
   // Both answers are drawn under the field (the verdict, the counts, a failure), so the
@@ -64,6 +67,7 @@ export function NumberField({
   const checkFeedback = useActionFeedback(check, { errorDisplay: "inline" });
   const addFeedback = useActionFeedback(add, { errorDisplay: "inline" });
   const fieldId = useId();
+  const addButton = useRef<HTMLButtonElement>(null);
   const [empty, setEmpty] = useState(false);
   const many = parsed.length > 1;
   const tooMany = parsed.length > MAX_NUMBERS_PER_ADD;
@@ -71,6 +75,8 @@ export function NumberField({
   const runCheck = () => {
     if (parsed.length !== 1) {
       setEmpty(parsed.length === 0);
+      // Several numbers cannot be checked at once; adding them is what is left to press.
+      addButton.current?.focus();
       return;
     }
     add.reset();
@@ -82,15 +88,14 @@ export function NumberField({
   };
 
   return (
-    <section aria-label="Check or add numbers">
-      <Panel className="space-y-3">
+    // The live-check line is the compliance notice (it binds a running campaign too), so it is
+    // always in view, in its own words.
+    <Section panel title={COPY.fieldHeading} info={COPY.fieldTip} description={KEPT.liveCheck}>
+      <div className="space-y-3">
         <div className="max-w-xl">
-          <div className="flex items-center gap-1.5">
-            <label htmlFor={fieldId} className="text-heading text-ink">
-              {COPY.fieldLabel}
-            </label>
-            <InfoTip label="About checking a number">{COPY.fieldTip}</InfoTip>
-          </div>
+          <label htmlFor={fieldId} className={FIELD_LABEL}>
+            {COPY.fieldLabel}
+          </label>
           <textarea
             id={fieldId}
             value={value}
@@ -98,7 +103,7 @@ export function NumberField({
             spellCheck={false}
             autoComplete="off"
             inputMode="tel"
-            placeholder="9876543210 or +919876543210"
+            placeholder={COPY.fieldExample}
             aria-describedby={`${fieldId}-hint`}
             onChange={(event) => {
               onChange(event.target.value);
@@ -113,21 +118,21 @@ export function NumberField({
                 runCheck();
               }
             }}
-            className={`${FIELD} mt-2 max-h-60 resize-none font-mono max-sm:placeholder:text-[13px] field-sizing-content touch:min-h-11`}
+            className={`${FIELD} max-h-60 resize-none tabular-nums field-sizing-content touch:min-h-11`}
           />
-          <p id={`${fieldId}-hint`} className="mt-1 text-meta text-ink-faint">
+          <p id={`${fieldId}-hint`} className={FIELD_HINT}>
             {many ? manyNumbers(formatCount(parsed.length)) : COPY.fieldHint}
           </p>
           {empty && (
-            <p role="alert" className="mt-1 text-meta font-medium text-danger">
+            <p role="alert" className="mt-1 text-meta font-semibold text-danger">
               {COPY.enterNumber}
             </p>
           )}
         </div>
 
         {canAdd && parsed.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="dnc-source" className="text-meta text-ink-muted">
+          <div className="max-w-xl">
+            <label htmlFor="dnc-source" className={FIELD_LABEL}>
               {COPY.reason}
             </label>
             <select
@@ -135,7 +140,7 @@ export function NumberField({
               value={source}
               onChange={(event) => onSourceChange(event.target.value as DncSource)}
               aria-describedby="dnc-source-note"
-              className={FIELD_INLINE}
+              className={FIELD}
             >
               {SOURCE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -143,9 +148,9 @@ export function NumberField({
                 </option>
               ))}
             </select>
-            <span id="dnc-source-note" className="text-meta text-ink-faint">
+            <p id="dnc-source-note" className={FIELD_HINT}>
               {SOURCE_OPTIONS.find((option) => option.value === source)?.note}
-            </span>
+            </p>
           </div>
         )}
 
@@ -163,6 +168,7 @@ export function NumberField({
           )}
           {canAdd && parsed.length > 0 && (
             <ActionButton
+              ref={addButton}
               onClick={runAdd}
               status={addFeedback.status}
               disabled={tooMany}
@@ -180,9 +186,17 @@ export function NumberField({
             list" is the most dangerous sentence this screen can print about a request that
             never landed. */}
         {check.data && <CheckVerdict result={check.data} />}
+        {check.data?.valid && (
+          // The number is not carried over: it may never be in an address (hard rule 6).
+          <p>
+            <Link href={href(`/c/${session.orgSlug}/messaging-consent`)} className={TEXT_ACTION}>
+              {COPY.checkMessages}
+            </Link>
+          </p>
+        )}
         {add.data && <AddResult result={add.data} />}
-      </Panel>
-    </section>
+      </div>
+    </Section>
   );
 }
 
@@ -190,7 +204,7 @@ function CheckVerdict({ result }: { result: { valid: boolean; suppressed: boolea
   if (!result.valid) {
     return (
       <Verdict tone="warn" state={COPY.chipInvalid}>
-        <span className="block font-medium">{COPY.invalid}</span>
+        <span className="block font-semibold">{COPY.invalid}</span>
         <span className="block text-ink-muted">{COPY.invalidHint}</span>
       </Verdict>
     );
@@ -224,27 +238,20 @@ function Verdict({ tone, state, children }: { tone: NoticeTone; state: string; c
 
 /** Counts only: the API never says which number went where, and this must not imply it could. */
 function AddResult({ result }: { result: { added: number; already_suppressed: number; malformed: number } }) {
-  const counts = [
-    { label: COPY.countAdded, value: result.added, hint: COPY.countAddedHint },
-    { label: COPY.countAlready, value: result.already_suppressed, hint: COPY.countAlreadyHint },
-    { label: COPY.countMalformed, value: result.malformed, hint: COPY.countMalformedHint },
-  ];
+  const [first, ...rest] = addedLines(result, formatCount);
   return (
-    <div className="settings-enter space-y-3 border-t border-line pt-4">
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
-        {counts.map((count) => (
-          <div key={count.label}>
-            <dt className="text-meta text-ink-muted">{count.label}</dt>
-            <dd className="text-heading tabular-nums text-ink">{formatCount(count.value)}</dd>
-            <dd className="text-meta text-ink-muted">{count.hint}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="flex flex-wrap items-center gap-x-1 text-meta text-ink-faint">
-        {COPY.totalsOnly}
-        <WhyTip about="why only totals" label="Why?" className="-my-2.5">
+    <div role="status" className="settings-enter border-t border-line pt-4 text-body">
+      <p className="font-semibold text-ink">{first}</p>
+      {rest.map((line) => (
+        <p key={line} className="text-ink-muted">
+          {line}
+        </p>
+      ))}
+      <p className="mt-1 text-meta text-ink-muted">
+        {COPY.totalsOnly}{" "}
+        <InfoTip label="why only totals">
           <p>{COPY.totalsWhy}</p>
-        </WhyTip>
+        </InfoTip>
       </p>
     </div>
   );

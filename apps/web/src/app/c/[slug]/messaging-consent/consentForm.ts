@@ -16,6 +16,8 @@ import {
 } from "@/lib/api/messagingConsent";
 import { type Session } from "@/lib/api/client";
 
+import { CONSENT_COPY as COPY } from "./copy";
+
 /**
  * Everything the messaging-consent screen HOLDS, in one hook, away from the JSX.
  *
@@ -70,6 +72,8 @@ export interface ConsentForm {
   chooseAnswer: (next: "yes" | "no") => void;
   chooseSource: (next: ConsentSource) => void;
   submit: () => void;
+  /** An empty form again, after an answer was recorded. */
+  startAgain: () => void;
 }
 
 export function useConsentForm(session: Session): ConsentForm {
@@ -96,7 +100,8 @@ export function useConsentForm(session: Session): ConsentForm {
       ? GRANT_CAPABLE_SOURCES
       : (Object.keys(CONSENT_SOURCES) as ConsentSource[]);
 
-  const blocked = answer === "yes" ? grantBlockReason(source, evidence, callId) : null;
+  const blocked =
+    answer === "yes" ? (phone.trim() ? grantBlockReason(source, evidence, callId) : COPY.numberMissing) : null;
 
   const chooseAnswer = (next: "yes" | "no") => {
     setAnswer(next);
@@ -138,6 +143,11 @@ export function useConsentForm(session: Session): ConsentForm {
     );
   };
 
+  const startAgain = () => {
+    record.reset();
+    setPhone("");
+  };
+
   return {
     lookup,
     record,
@@ -163,5 +173,6 @@ export function useConsentForm(session: Session): ConsentForm {
     chooseAnswer,
     chooseSource,
     submit,
+    startAgain,
   };
 }

@@ -203,14 +203,15 @@ export function grantBlockReason(
   if (!spec.canGrant) {
     return "Your team cannot record an opt-in on a customer's behalf — only an opt-out.";
   }
+  // In the order the form asks, so the reason names the first empty box.
+  if (spec.requiresCallId && !callId.trim()) {
+    return "A spoken opt-in has to name the call it was spoken on.";
+  }
   const missing = spec.evidence.filter((field) => !(values[field.key] ?? "").trim());
   if (missing.length > 0) {
     return `An opt-in has to record what it rests on. Fill in ${missing
       .map((field) => field.label.toLowerCase())
       .join(" and ")}.`;
-  }
-  if (spec.requiresCallId && !callId.trim()) {
-    return "A spoken opt-in has to name the call it was spoken on.";
   }
   return null;
 }

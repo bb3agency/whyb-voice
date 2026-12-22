@@ -1,11 +1,11 @@
 "use client";
 
-import { type ReactNode } from "react";
-import { BadgeCheck, ShieldAlert } from "lucide-react";
+import { useId, type ReactNode } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
-import { FIELD_INLINE, ProblemNotice } from "@/components/ui";
+import { FIELD_HINT, FIELD_INLINE, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import { FormFoot } from "@/components/formFoot";
 import { useFormValidation } from "@/components/formValidation";
 import { CONSENT_SOURCES, type ConsentSource, type ConsentStatus } from "@/lib/api/messagingConsent";
 
@@ -37,13 +37,30 @@ import { CONSENT_COPY as COPY } from "./copy";
 export function RecordConsent({ form }: { form: ConsentForm }) {
   /* Its own `useFormValidation` instance — see the note in `ConsentLookup`. */
   const valid = useFormValidation();
+  const formId = useId();
   const { record, spec } = form;
+  const refusing = form.answer === "no";
+
+  // In the form's place: under it, the answer would start below the foot of a phone's sheet.
+  if (record.data) {
+    return (
+      <div role="status">
+        <p className="mb-2 text-body font-semibold text-ink">{COPY.nowStands}</p>
+        <Verdict state={record.data} />
+        <FormFoot>
+          <button type="button" onClick={form.startAgain} className={SECONDARY_BUTTON}>
+            {COPY.recordAnother}
+          </button>
+        </FormFoot>
+      </div>
+    );
+  }
 
   return (
     <div>
       <p className="text-body text-ink-muted">{COPY.recordIntro}</p>
 
-      <form className="mt-4 space-y-4" noValidate onSubmit={valid.onSubmit(form.submit)}>
+      <form id={formId} className="mt-4 space-y-4" noValidate onSubmit={valid.onSubmit(form.submit)}>
         <Field label={COPY.numberLabel} htmlFor="consent-phone">
           <input
             {...valid.field("phone", COPY.numberMissing)}
@@ -58,8 +75,8 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
             maxLength={20}
             inputMode="tel"
             autoComplete="off"
-            placeholder="9876543210 or +919876543210"
-            className={`${FIELD_INLINE} w-full max-w-md font-mono max-sm:placeholder:text-[13px]`}
+            placeholder={COPY.phoneExample}
+            className={`${FIELD_INLINE} w-full tabular-nums`}
           />
           {valid.error("phone")}
         </Field>
@@ -78,22 +95,15 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
           ]}
         />
 
-        {form.answer === "no" && (
-          <Field label={COPY.whichNo} htmlFor="consent-status">
-            <select
-              id="consent-status"
-              value={form.status}
-              onChange={(e) => form.setStatus(e.target.value as ConsentStatus)}
-              className={FIELD_INLINE}
-            >
-              {NO_STATUSES.map((value) => (
-                <option key={value} value={value}>
-                  {STATUS_COPY[value].label}
-                </option>
-              ))}
-            </select>
-            <p className="mt-1 text-xs text-ink-muted">{STATUS_COPY[form.status].hint}</p>
-          </Field>
+        {refusing && (
+          // Two answers whose words must be read whole; a drop-down cuts them on a phone.
+          <RadioGroup
+            name="which-no"
+            label={COPY.whichNo}
+            value={form.status}
+            onChange={(next) => form.setStatus(next as ConsentStatus)}
+            options={NO_STATUSES.map((value) => ({ value, ...STATUS_COPY[value] }))}
+          />
         )}
 
         <Field label={COPY.howKnow} htmlFor="consent-source">
@@ -101,7 +111,7 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
             id="consent-source"
             value={form.source}
             onChange={(e) => form.chooseSource(e.target.value as ConsentSource)}
-            className={`${FIELD_INLINE} w-full max-w-md`}
+            className={`${FIELD_INLINE} w-full`}
           >
             {form.sourceOptions.map((value) => (
               <option key={value} value={value}>
@@ -109,11 +119,14 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
               </option>
             ))}
           </select>
-          <p className="mt-1 text-xs text-ink-muted">{spec.hint}</p>
-          {/* Said once, where someone would otherwise go looking for the missing
-              option: your own staff cannot assert an opt-in on a customer's behalf. */}
-          {form.answer === "yes" && (
-            <p className="mt-1 text-xs text-ink-muted">{COPY.notOnBehalf}</p>
+          {/* These explain a yes; under a refusal they would describe the wrong answer. The
+              second is where someone would otherwise look for the missing option: your own staff
+              cannot assert an opt-in on a customer's behalf. */}
+          {refusing ? null : (
+            <>
+              <p className={FIELD_HINT}>{spec.hint}</p>
+              <p className={FIELD_HINT}>{COPY.notOnBehalf}</p>
+            </>
           )}
         </Field>
 
@@ -124,11 +137,9 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
               value={form.callId}
               onChange={(e) => form.setCallId(e.target.value)}
               placeholder={COPY.callPlaceholder}
-              className={`${FIELD_INLINE} w-full max-w-md font-mono`}
+              className={`${FIELD_INLINE} w-full`}
             />
-            <p className="mt-1 text-xs text-ink-muted">
-              {form.answer === "yes" ? COPY.callRequired : COPY.callOptional}
-            </p>
+            <p className={FIELD_HINT}>{refusing ? COPY.callOptional : COPY.callRequired}</p>
           </Field>
         )}
 
@@ -140,37 +151,26 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
               onChange={(e) =>
                 form.setEvidence((prev) => ({ ...prev, [field.key]: e.target.value }))
               }
-              placeholder={field.placeholder}
-              className={`${FIELD_INLINE} w-full max-w-md`}
+              placeholder={refusing ? undefined : field.placeholder}
+              className={`${FIELD_INLINE} w-full`}
             />
-            <p className="mt-1 text-xs text-ink-muted">
-              {field.hint}
-              {form.answer === "no" && COPY.optionalHere}
-            </p>
+            <p className={FIELD_HINT}>{refusing ? COPY.optionalHere : field.hint}</p>
           </Field>
         ))}
 
-        <div className="flex flex-wrap items-center gap-3">
-          {/* `blocked` holds the button: it is a rule about WHAT may be recorded, not an
-              answer this form can point at. The length rule is answered at the field. */}
+        <FormFoot>
+          {/* `blocked` holds the button: it is a rule about WHAT may be recorded, said before
+              the click rather than as a 422 after it. The length rule is answered at the field. */}
           <ActionButton
             type="submit"
+            form={formId}
             status={form.recordFeedback.status}
-            disabled={form.blocked !== null}
+            waitingFor={form.blocked}
             successLabel={COPY.recorded}
-            className="max-sm:w-full max-sm:justify-center"
           >
-            <BadgeCheck aria-hidden className="h-4 w-4" />
-            {form.answer === "yes" ? COPY.recordYes : COPY.recordNo}
+            {refusing ? COPY.recordNo : COPY.recordYes}
           </ActionButton>
-          {/* The refusal, given before the click rather than as a 422 after it. */}
-          {form.blocked && (
-            <span className="flex items-start gap-1.5 text-xs text-warn">
-              <ShieldAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
-              {form.blocked}
-            </span>
-          )}
-        </div>
+        </FormFoot>
       </form>
 
       {/* `form.recordError`, not `record.error`: the module that FIRES the write is the
@@ -178,12 +178,6 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
       {form.recordError != null && (
         <div className="mt-3">
           <ProblemNotice error={form.recordError} />
-        </div>
-      )}
-      {record.data && (
-        <div className="mt-4">
-          <p className="mb-2 text-body font-medium text-ink">{COPY.nowStands}</p>
-          <Verdict state={record.data} />
         </div>
       )}
     </div>
@@ -201,7 +195,7 @@ function Field({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="text-body font-medium text-ink">
+      <label htmlFor={htmlFor} className={FIELD_LABEL}>
         {label}
       </label>
       <div className="mt-1">{children}</div>

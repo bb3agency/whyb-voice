@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, RotateCcw, Trash2 } from "lucide-react";
+import { Lock } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import {
   MonoValue,
   ProblemNotice,
@@ -31,6 +31,12 @@ import { RestoreDialog } from "./RestoreDialog";
 import { SOURCE_COPY } from "./sources";
 import { DNC_COPY as COPY, entriesLabel, showingLatest } from "./copy";
 import { plainWords } from "@/lib/plainWords";
+
+/** The empty list's picture: a number and why it is there, with no state. Lengths only, never shown. */
+const PLAIN_ROWS = [
+  { title: "xxxxxxxxxxxxxxx", meta: "xxxxxxxxxxxxxxxxx" },
+  { title: "xxxxxxxxxxxxxxx", meta: "xxxxxxxxxxxx" },
+];
 
 /**
  * Every number this account will not dial, and the one control that takes one off.
@@ -140,25 +146,31 @@ export function SuppressedList({
     {
       id: "added",
       header: "Added",
-      hideBelow: "sm",
       sort: { value: (entry) => entry.added_at, kind: "time", first: "desc" },
       cell: (entry) => <span className="whitespace-nowrap text-ink-faint">{formatIST(entry.added_at, { year: true })}</span>,
     },
-    {
-      id: "action",
-      header: "Action",
-      align: "right",
-      cell: (entry) => (
-        <RowAction
-          entry={entry}
-          canSuppress={canSuppress}
-          canRestore={restoreAccess.allowed}
-          removing={removeFeedback.status === "pending" && remove.variables === entry.id}
-          onRemove={() => setUnsuppressing(entry)}
-          onRestore={() => setRestoring(entry)}
-        />
-      ),
-    },
+    // Only while a row has something to say there: for someone who may not change the list it
+    // would be an empty column.
+    ...(canSuppress || rows?.some((entry) => !entry.removable)
+      ? [
+          {
+            id: "action",
+            header: "Action",
+            align: "right",
+            card: "block",
+            cell: (entry) => (
+              <RowAction
+                entry={entry}
+                canSuppress={canSuppress}
+                canRestore={restoreAccess.allowed}
+                removing={removeFeedback.status === "pending" && remove.variables === entry.id}
+                onRemove={() => setUnsuppressing(entry)}
+                onRestore={() => setRestoring(entry)}
+              />
+            ),
+          } satisfies DataColumn<DncEntry>,
+        ]
+      : []),
   ];
 
   return (
@@ -168,6 +180,7 @@ export function SuppressedList({
       <Section
         panel
         title={COPY.listHeading}
+        description={rows && rows.length > 10 ? COPY.listFind : undefined}
         action={
           rows && (
             <span className="text-meta text-ink-muted">
@@ -181,7 +194,7 @@ export function SuppressedList({
         {/* While the dialog is open the refusal belongs INSIDE it, where the decision is
             being made. */}
         {remove.error != null && unsuppressing == null && <ProblemNotice error={remove.error} />}
-        {entries.error != null && <ProblemNotice error={entries.error} onRetry={() => entries.refetch()} />}
+        {entries.error != null && <ProblemNotice error={entries.error} what="Your do-not-call list" onRetry={() => entries.refetch()} />}
 
         {/* Loading is a skeleton, failure is the notice above and NOTHING ELSE, and the empty
             state is reached only through rows the server actually sent: "Nobody is
@@ -194,12 +207,12 @@ export function SuppressedList({
             rows={rows}
             columns={columns}
             getRowId={(entry) => entry.id}
-            label="Suppressed numbers"
+            label="Numbers on your list"
             partialNote={truncated ? `Sorted within the ${formatCount(DNC_LIST_LIMIT)} most recently added.` : undefined}
           />
         ) : (
           <EmptyState
-            illustration={<EmptySketch kind="leads" />}
+            illustration={<EmptySketch rows={PLAIN_ROWS} />}
             message={COPY.emptyTitle}
             action={<p className="max-w-md text-meta text-ink-muted">{COPY.emptyHint}</p>}
           />
@@ -267,7 +280,7 @@ function RowAction({
     // recorded by mistake or they have since asked to be called.
     if (!canSuppress || !canRestore) {
       return (
-        <span className="inline-flex items-center gap-1.5 text-meta text-ink-faint sm:whitespace-nowrap">
+        <span className="inline-flex items-center gap-1.5 text-meta text-ink-faint">
           <Lock className="h-3.5 w-3.5" aria-hidden />
           {COPY.ownerCanRestore}
         </span>
@@ -278,16 +291,15 @@ function RowAction({
         type="button"
         onClick={onRestore}
         aria-label={`Restore ${formatPhone(entry.phone_e164)} — check why it was added first`}
-        className="press button-words inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-meta font-medium text-ink-muted enabled:hover:bg-ink/[0.05] enabled:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+        className={TEXT_ACTION}
       >
-        <RotateCcw className="h-3.5 w-3.5" aria-hidden />
         {COPY.restore}
       </button>
     );
   }
   if (!entry.removable) {
     return (
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-meta text-ink-faint">
+      <span className="inline-flex items-center gap-1.5 text-meta text-ink-faint">
         <Lock className="h-3.5 w-3.5" aria-hidden />
         {entry.scope === "global" ? COPY.opsOnly : COPY.permanent}
       </span>
@@ -301,9 +313,8 @@ function RowAction({
       onClick={onRemove}
       // Named for the row: forty buttons called "Remove" are forty identical announcements.
       aria-label={`Remove ${formatPhone(entry.phone_e164)} from the do-not-call list`}
-      className="press button-words inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-meta font-medium text-ink-muted enabled:hover:bg-ink/[0.05] enabled:hover:text-danger disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+      className={TEXT_ACTION_DANGER}
     >
-      <Trash2 className="h-3.5 w-3.5" aria-hidden />
       {removing ? COPY.removing : COPY.remove}
     </button>
   );

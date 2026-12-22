@@ -17,8 +17,6 @@ import { useSupportContact, whatsAppHref } from "@/lib/api/helpContact";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { lookup } from "@/lib/lookup";
 
-import { WhyTip } from "../agreements/_ui/WhyTip";
-
 const STATUS: Record<string, { label: string; tone: NoticeTone }> = {
   open: { label: "Proof needed", tone: "warn" },
   rejected: { label: "Proof not accepted", tone: "stop" },
@@ -51,7 +49,7 @@ export function Complaints({ session }: { session: Session }) {
   if (complaints.error != null) {
     return (
       <Panel>
-        <ProblemNotice error={complaints.error} onRetry={() => void complaints.refetch()} />
+        <ProblemNotice error={complaints.error} what="Complaints about your calls" onRetry={() => void complaints.refetch()} />
       </Panel>
     );
   }
@@ -61,16 +59,12 @@ export function Complaints({ session }: { session: Session }) {
   return (
     <Section
       panel
-      title={
-        <>
-          Complaints about your calls{" "}
-          <WhyTip about="call complaints" label="Why?" className="-my-2.5 align-middle">
-            <p>
-              Someone told their phone company they did not agree to your call. We stopped calling
-              them. Send proof they agreed by the date shown, or your calls can be stopped.
-            </p>
-          </WhyTip>
-        </>
+      title="Complaints about your calls"
+      info={
+        <p>
+          Someone told their phone company they did not agree to your call. We stopped calling
+          them. Send proof they agreed by the date shown, or your calls can be stopped.
+        </p>
       }
     >
       <ul aria-label="Complaints" className="divide-y divide-line">

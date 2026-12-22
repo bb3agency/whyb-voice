@@ -9,10 +9,12 @@
  */
 export const DNC_COPY = {
   description: "Numbers your agents never dial.",
-  onListNow: "on your list now.",
+  fieldHeading: "Check or add a number",
   fieldLabel: "Phone numbers",
+  fieldExample: "98765 43210",
   fieldTip: "Asks the same question the system asks before it dials. Anyone here can check.",
   fieldHint: "One number, or paste many.",
+  checkMessages: "Check it for messages",
   enterNumber: "Enter the number to check.",
   reason: "Reason",
   check: "Check",
@@ -20,12 +22,6 @@ export const DNC_COPY = {
   added: "Added",
   invalid: "That does not look like a phone number.",
   invalidHint: "Use 10 digits, or the full number with +.",
-  countAdded: "Added",
-  countAddedHint: "Suppressed from now on.",
-  countAlready: "Already on the list",
-  countAlreadyHint: "Nothing to do — they were suppressed already.",
-  countMalformed: "Not a usable number",
-  countMalformedHint: "Skipped rather than guessed at.",
   /** The check's answer in a word, on its chip. */
   chipOn: "On the list",
   chipOff: "Not on the list",
@@ -33,6 +29,7 @@ export const DNC_COPY = {
   totalsOnly: "Totals only, to protect privacy.",
   totalsWhy: "A list of who asked us to stop calling is personal data. Check one number to confirm it.",
 
+  postureHeading: "Who your agents may call",
   postureLabel: "Only call people who have opted in",
   postureHint: "Checked before every outbound call.",
   postureSaving: "Loading this account's calling posture",
@@ -40,6 +37,7 @@ export const DNC_COPY = {
   postureOffWhy: "Turn this on if you only contact your own customers about their own bookings. Off, this system stops checking and the choice of who is called stays with you.",
 
   listHeading: "Numbers on your list",
+  listFind: "Looking for one? Check it above.",
   platformWide: "blocked by WHYB Voice for every account",
   unknownReason: "unknown reason",
   emptyTitle: "No numbers on your list yet",
@@ -89,6 +87,13 @@ export const DNC_KEPT = {
   onYourList: "is on your list because this person was recorded as asking not to be called.",
   breaksLaw: "Calling someone who asked not to be called breaks the law.",
 } as const;
+
+/** What an add did, a line for each thing that happened and none for what did not. */
+export const addedLines = (result: { added: number; already_suppressed: number; malformed: number }, count: (n: number) => string): string[] => [
+  `${entriesLabel(result.added, count(result.added))} added.`,
+  ...(result.already_suppressed > 0 ? [`${count(result.already_suppressed)} already on the list.`] : []),
+  ...(result.malformed > 0 ? [`${count(result.malformed)} skipped, not a phone number.`] : []),
+];
 
 export const manyNumbers = (count: string): string => `${count} numbers. Check one at a time.`;
 export const tooMany = (count: string, max: string): string => `${count} numbers. Add up to ${max} at a time.`;
