@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**2592 faults: 53 A (broken or unreadable), 671 B (clearly wrong), 1868 C (polish).** 23 of 21 areas are in.
+**2652 faults: 56 A (broken or unreadable), 701 B (clearly wrong), 1895 C (polish).** 24 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -28,6 +28,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [19-admin-ops-b](19-admin-ops-b.md) | Admin: how agents speak, call mistakes, Pip quality, reply speed, voice response time (key 19-admin-ops-b) | 3 | 24 | 71 |
 | [20-auth](20-auth.md) | Sign in, sign up, invitations, account and security, error pages | 1 | 17 | 59 |
 | [21-public](21-public.md) | Public website | 3 | 40 | 47 |
+| [30-after-save-settings](30-after-save-settings.md) | After a save: client shell, dashboard and results, client settings | 3 | 30 | 27 |
 | [31-after-save-first-run](31-after-save-first-run.md) | First run and sign-in, after the save (areas 04-first-run and 20-auth, second round) | 1 | 13 | 18 |
 | [39-keyboard-widths](39-keyboard-widths.md) | Keyboard, focus, odd widths, short windows, loading and print | 2 | 23 | 50 |
 
@@ -83,6 +84,9 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 21-1 | A | /legal/* tables, all widths; /pricing rate table left edge from 768px; | A grey-green band about 40px wide lies over the first and last words of the text on white, full height. | fixed 816bb40 |
 | 21-2 | A | /developers, first sample and all endpoint tables, all widths | The white (or tinted) ground asked for never paints. | fixed 816bb40 |
 | 21-3 | A | /developers endpoint tables, 375 | Only the Request column shows; What it does and Permission are off screen. | open |
+| 30-1 | A | /c, pinned card, rename, 1440 and 1024 | Pressing the middle of the green tick throws the new name away. | open |
+| 30-2 | A | /ai-assist, month used up, Add ₹…, all widths | After the money is taken nothing says so. | open |
+| 30-3 | A | Team, "Access removed", Give their leads to me, refused because the co | Dead end. | open |
 | 31-6 | A | Account, mobile number: save, then Change and "Remove number" within 2 | The red button in "Remove your mobile number?" reads "✓ Done" before anything is removed, and stays so: | fixed 2c40b33 |
 | 39-1 | A | Every console page, client and operator, 1440 and 375 | Page Down, Space and End do nothing after a page opens. | open |
 | 39-2 | A | /credits, /invoice, /spend, /usage, /setup, /setup/existing-number, /v | An old address opens an empty cream page in the old look with the wrong title ('Agents', 'Dashboard', 'Operations'), then the whole frame turns white  | open |
@@ -116,8 +120,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 02-7 | B | Disabled text fields, all widths | A switched-off text field looks exactly like a live one: | fixed 2a4293d |
 | 02-9 | B | Tick boxes and round buttons, desktop and phone | 88 hand-made ones in 12, 13, 14, 16 and 20 px; about 25 name no colour, so the browser draws them blue; the rest come in two greens. | fixed fdead54 |
 | 02-10 | B | Lists with tick boxes on a phone (Leads, Callbacks) | In a card the first value stops 44 px short of the edge ("Hot" at 688, "3:12" at 732 under it), so the right column is ragged | fixed ff14e79 |
-| 02-11 | B | Copy button with words, 1024 and 375 | "Copy phone number" breaks in two: | open |
-| 02-12 | B | Calendar and date range, all widths | Day columns are uneven: | open |
+| 02-11 | B | Copy button with words, 1024 and 375 | "Copy phone number" breaks in two: | fixed f241d7f |
+| 02-12 | B | Calendar and date range, all widths | Day columns are uneven: | fixed f241d7f |
 | 02-13 | B | Pointer over any button, desktop | The arrow stays an arrow on all buttons, menus, tabs and chips, but turns into a hand on links with the same look. | fixed fdead54 |
 | 03-3 | B | /c, /attention, /improve, /performance, broken | A server failure reads "We could not load this. | open |
 | 03-4 | B | /improve, broken | Seven of the nine cards share one read, so one failure prints seven identical red notices (nine in all; the page is 2,178px long on a phone). | open |
@@ -721,6 +725,36 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 21-41 | B | Length | Home is about 17,800px at 1440 and 27,000px at 375, about 33 phone screens and 3,155 words. | open |
 | 21-42 | B | Printing any page but legal | Parts not yet scrolled to print blank, checked on /security (rule cards, drawings) | open |
 | 21-43 | B | /status with no connection | "Checking…" for about 17 seconds before it says it could not load. | open |
+| 30-4 | B | Any refusal another press cannot cure: Team invite 403, Team role 409, | The button turns into "Try again" with a retry arrow under words such as "Only the account owner can invite people" or "You already have ten routines" | open |
+| 30-5 | B | Buttons and switches after a save, all widths: Team invite, hand over, | Page focus after a save that worked, because the pressed button turns grey for good or leaves the page. | open |
+| 30-6 | B | Every switch saved at once: both call notices, daily summary, "only ca | Space on a switch loses the focus at once and it does not come back. | open |
+| 30-7 | B | Every switch saved at once, all widths | While it saves the switch does not move, it only fades to half strength (up to 3 s here). | open |
+| 30-8 | B | Alerts, Daily summary, "Evening / Morning", all widths | Pressing the other time shows nothing at all until the answer: | open |
+| 30-9 | B | Messaging consent, Record an opt-in, after a good save, all widths | The emptied form at once shows an amber warning "An opt-in has to record what it rests on. | open |
+| 30-10 | B | Messaging consent, Record an opt-in, 375 | The answer "Where this number stands now" starts 78px below the bottom of the sheet. | open |
+| 30-11 | B | Data rights, Erase someone's data, newly filed, all widths | The most serious act on the page ends in silence: | open |
+| 30-12 | B | Data rights, Erase, already being erased, all widths | The red button shows a green tick and "Filed" while the line under it says "Already being erased, so nothing new was filed." | open |
+| 30-13 | B | Pip page, Approvals, approving something that no longer applies, all w | A green "Approved" with a tick is shown while the answer is "Nothing to do. | open |
+| 30-14 | B | Pip page, Approvals, a plan, all widths | While Decline works, Approve stays green and can be pressed, and the other way round. | open |
+| 30-15 | B | Pip page, Approvals, 375 | The result ("Approved. | open |
+| 30-16 | B | Team, Cancel an invitation; Alerts, Remove a person; 1440 | The row leaves and the next person's Cancel or Remove slides under the pointer, already lit red. | open |
+| 30-17 | B | Business profile, one at a time, Skip, all widths | "Skipped" with a tick appears on the Skip button of the next question, as if that one were skipped. | open |
+| 30-18 | B | Business profile, one at a time, every step, all widths | The code means to move focus to the new question's heading; it goes to the page instead. | open |
+| 30-19 | B | AI model, Save, 375 | On a phone nothing says it worked. | open |
+| 30-20 | B | Do not call, Add 1 number, all widths | No tick and no "Added". | open |
+| 30-21 | B | Data rights, the three answers to a request, all widths | The toast says only "Saved". | open |
+| 30-22 | B | Team, "Access removed" notice, all widths | An amber warning for something that worked. | open |
+| 30-23 | B | Team, hand over refused, all widths | A red bar inside the amber bar: | open |
+| 30-24 | B | Screen that stopped working, all widths | It says "Nothing was changed or lost." When it stops while a form is being filled, the typed answers are gone. | open |
+| 30-25 | B | Alerts, sample email or WhatsApp sent twice quickly, all widths | A green tick "Sent" on the button while the words beside it say "Sent a moment ago. | open |
+| 30-26 | B | Success toast, 375 | It lies over the announcement and the top bar (menu, search, bell) for 5 s after every save. | open |
+| 30-27 | B | Pip page, Activity, Undo, all widths | After Undo the row no longer says what was undone: | open |
+| 30-28 | B | Call notices, 1440 and 375 | "Saving…" and "Saved. | open |
+| 30-29 | B | Call notices, blocked by one agent's opening line, all widths | The fix form opens above the switch that was pressed and pushes it down 298px (1440) and 331px (375). | open |
+| 30-30 | B | Dashboard, removing a pinned chart, all widths | Pressing X shows nothing until the answer; the card stays and the X can be pressed again. | open |
+| 30-31 | B | Alerts, Remove a person, 375 | While it works "Removing" has no spinner and runs about 7px past the panel's inner edge. | open |
+| 30-32 | B | Alerts, Add someone from your team, all widths | The form closes, the page shortens 174px (1440) and 228px (375), and only the toast "Code sent" says anything. | open |
+| 30-33 | B | Pip page, Run now on a routine; Team, Send again and Cancel at 375 | Chosen from a menu that closes; then nothing shows while it works. | open |
 | 31-1 | B | Every save that replaces its own form: signup finished and closed scre | Focus falls to the page body (measured BODY each time) and the new words are not announced. | open |
 | 31-2 | B | /auth/sign-in and code step, accepted | The server has said yes, but the password box empties and the button goes to pale "Done" and then dead grey "Sign in" while the console loads. | open |
 | 31-3 | B | /signup, server busy (503) and email not verified | "Try again" and "I have done that" only bring the form back. | open |
@@ -821,27 +855,27 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 01-87 | C | Toast, all widths | The title is drawn at regular weight and an 'Error code' line is 11px monospace. | open |
 | 01-88 | C | Campaign screens, sidebar badge | The badge is a brown filled disc there and a pale red chip everywhere else. | open |
 | 01-89 | C | Mobile preview | The phone inside shows no logo until the drawer opens, and the owner's choice is kept for the next visit, so the console can open in preview. | open |
-| 02-8 | C | Switch, all widths | An off switch is a white track with a 1 px pale line on a white panel, so only the grey knob shows; when it cannot be used it is half see-through and  | open |
-| 02-14 | C | Menus with one icon | Words do not line up: | open |
-| 02-15 | C | NumberField with a unit | "600" sits left of the middle and "seconds" hangs by the + sign, while a plain number is centred | open |
-| 02-16 | C | Date fields | The field shrinks (208 against 256) when it gets a clear button, so two dates in one form have different right edges; the x hangs outside the box | open |
-| 02-17 | C | Search box, phone | The hint is 12 px but typed text is 16, beside other fields whose hint is 16: | open |
+| 02-8 | C | Switch, all widths | An off switch is a white track with a 1 px pale line on a white panel, so only the grey knob shows; when it cannot be used it is half see-through and  | fixed f241d7f |
+| 02-14 | C | Menus with one icon | Words do not line up: | fixed f241d7f |
+| 02-15 | C | NumberField with a unit | "600" sits left of the middle and "seconds" hangs by the + sign, while a plain number is centred | fixed f241d7f |
+| 02-16 | C | Date fields | The field shrinks (208 against 256) when it gets a clear button, so two dates in one form have different right edges; the x hangs outside the box | fixed f241d7f |
+| 02-17 | C | Search box, phone | The hint is 12 px but typed text is 16, beside other fields whose hint is 16: | fixed f241d7f |
 | 02-18 | C | Drawer, phone and desktop | Title 16 against the dialog's 17; description 13 against 15; on a phone its buttons sit small at the right while a dialog's fill the width | partly: sizes match the dialog's (5e5fd52); phone buttons are open |
-| 02-19 | C | Selection bar and filter tags, phone | "Clear selection" drops alone to a second line, 8 px in from the text above; "Clear all" 6 px in; both look out of line | open |
-| 02-20 | C | Announcement bar, phone | A 14-word title is cut to "Calls on 26 October may..." although half the width is free: | open |
-| 02-21 | C | Stat band, phone and 1024 | The small trend line sits beside the figure for "292" and drops under it for "Rs 2,882.00", so four figures have two shapes | open |
-| 02-22 | C | Clear against Studio cards | Same lines, 2 px apart: | open |
+| 02-19 | C | Selection bar and filter tags, phone | "Clear selection" drops alone to a second line, 8 px in from the text above; "Clear all" 6 px in; both look out of line | fixed f241d7f |
+| 02-20 | C | Announcement bar, phone | A 14-word title is cut to "Calls on 26 October may..." although half the width is free: | fixed f241d7f |
+| 02-21 | C | Stat band, phone and 1024 | The small trend line sits beside the figure for "292" and drops under it for "Rs 2,882.00", so four figures have two shapes | fixed f241d7f |
+| 02-22 | C | Clear against Studio cards | Same lines, 2 px apart: | fixed f241d7f |
 | 02-23 | C | Confirm dialog after it worked | "Cancel" comes back to life beside "Removed" for about a second, offering to cancel what is done | fixed ef25eb1 |
-| 02-24 | C | Large and red buttons told to fill the width | Their words go to the left unless the screen adds its own centring by hand | open |
+| 02-24 | C | Large and red buttons told to fill the width | Their words go to the left unless the screen adds its own centring by hand | fixed 2a4293d |
 | 02-25 | C | A `select` with an icon, desktop | 30 high beside 35.4 fields | fixed 2a4293d |
-| 02-26 | C | Tiny writing | Below the look's 13.5: | open |
-| 02-27 | C | Focus ring on the page ground | A white band between button and ring on the green-grey page; six ring styles in the kit | open |
-| 02-28 | C | Press, with reduced motion on | Filled, bordered and red buttons show nothing when pressed | open |
+| 02-26 | C | Tiny writing | Below the look's 13.5: | fixed f241d7f |
+| 02-27 | C | Focus ring on the page ground | A white band between button and ring on the green-grey page; six ring styles in the kit | fixed f241d7f |
+| 02-28 | C | Press, with reduced motion on | Filled, bordered and red buttons show nothing when pressed | fixed f241d7f |
 | 02-29 | C | Config search results | No hover at all | open |
-| 02-30 | C | InlineEdit, phone | Editing box about 34 high between 44 px tick and x | open |
-| 02-31 | C | Chart captions | "Show as table" floats between the title and the line under it when there are two lines; legend marks are a dash (lines), a dot (ring) and a square (b | open |
-| 02-32 | C | Pieces from the older set | Corners 7, 9, 10, 11, 13, 14 px and brown-tinted shadows and bevels, against 8/12 and no resting shadow | open |
-| 02-33 | C | Campaign-step number badge | White on blue 4.4 to 1, needs 4.5 (12 px) | open |
+| 02-30 | C | InlineEdit, phone | Editing box about 34 high between 44 px tick and x | fixed f241d7f |
+| 02-31 | C | Chart captions | "Show as table" floats between the title and the line under it when there are two lines; legend marks are a dash (lines), a dot (ring) and a square (b | fixed f241d7f |
+| 02-32 | C | Pieces from the older set | Corners 7, 9, 10, 11, 13, 14 px and brown-tinted shadows and bevels, against 8/12 and no resting shadow | fixed f241d7f |
+| 02-33 | C | Campaign-step number badge | White on blue 4.4 to 1, needs 4.5 (12 px) | left: the colour is the campaigns' own |
 | 02-34 | C | The kit page itself | Its drawer note says "Unsaved typing asks before it closes"; it does not. | open |
 | 03-21 | C | Page heads | The filled button is 37 high with 16px sides, the bordered ones beside it 35 with 12px. | open |
 | 03-22 | C | /c, Latest calls and others | Cards end with more white than they begin with: | open |
@@ -2557,6 +2591,33 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 21-88 | C | /why, first drawing | The green outline marking the agent's first words is wider than the bubble and nearly touches the panel's edge | open |
 | 21-89 | C | / drawings, 375 and 1024 | "gap timed" sits in a thin column between two cards; "inbound call · Yesterday" and "12 min ago" wrap onto three lines | open |
 | 21-90 | C | Compare pages (code only) | Table needs 704px, so a phone scrolls sideways; same band as row 1 | open |
+| 30-34 | C | Alerts Save, samples, bouncing Try again; Team Save role and Send agai | Said twice at once: | open |
+| 30-35 | C | Alerts, 1440 | The toast covers the Daily summary switch, or the next person's row, in the right column for 5 s. | open |
+| 30-36 | C | One-line success toast, all widths | The words sit about 9px higher than the cross beside them. | open |
+| 30-37 | C | Alerts and others: toast words | "Removed", "Saved", "Confirmed", "Logged" name nothing. | open |
+| 30-38 | C | Buttons with an icon, while working, all widths: WhatsApp agree and st | The spinner stands beside the button's own icon: | open |
+| 30-39 | C | Alerts, WhatsApp agree, all widths | The tick says "Recorded", our word, not the owner's. | open |
+| 30-40 | C | Many saves, while working | Two habits side by side: | open |
+| 30-41 | C | Business profile, a refused answer, all widths | The same fault is said three times in 120px: | open |
+| 30-42 | C | Business profile, a section, after Save, all widths | "Saved" goes back to a dead grey "Save" after 2 s while "Your agents use this now." stays beside it. | open |
+| 30-43 | C | Business profile, one at a time, Save and continue | The next question comes with no word that the last answer was saved; the page grows 149px at 375. | open |
+| 30-44 | C | Team, a refused role change, all widths | The reason is at the top of the panel, about 290px above the button that was pressed (1440). | open |
+| 30-45 | C | Call notices, blocked form, 1440 | "Ask Pip to rewrite it" is 30px high beside "Save and switch on" at 28px. | open |
+| 30-46 | C | Data rights, export ready, all widths | "Build the export" stays the big green button; the next step, "Save the file", is a small pale one. | open |
+| 30-47 | C | Data rights, export ready, 1440 | "30 Calls" sits about 15px lower than its three neighbours, whose labels wrap to two lines. | open |
+| 30-48 | C | Data rights, export with no end date | "29 recordings kept by law until —." | open |
+| 30-49 | C | Data rights, Forget a caller | The toast says "It is on the erasure register below."; the panel is called "Erasure requests". | open |
+| 30-50 | C | Data rights, privacy notice and data leak | "Download the short notice" shows nothing after the press; "Save the file" in the export drawer says "Saved". | open |
+| 30-51 | C | Do not call, Only call people who have opted in, all widths | "Saved" under the switch makes the panel 25px taller for 2 s, then it shrinks back. | open |
+| 30-52 | C | Your privacy notice, "Clear what I typed", all widths | One press empties every blank, no question and no Undo, and the button leaves with the focus. | open |
+| 30-53 | C | Pip page, turning Pip off, all widths | The question is 33 words long; after it closes nothing says Pip is off except that the panel changed. | open |
+| 30-54 | C | Account, Remove number, 1440 | Focus goes to the page after the question closes; at 375 it goes back to Change. | open |
+| 30-55 | C | Account, wrong current password | The page moves 20px (1440) and 36px (375) when the message comes. | open |
+| 30-56 | C | Announcement strip, dismiss, all widths | While it works the cross only goes pale; when the strip leaves, the whole page jumps up about 41px (1440) and 59px (375). | open |
+| 30-57 | C | Dashboard on a trial, Make a test call, all widths | "Calling" is on the button while the request is sent, then on the button with a tick, then on the badge, and "Placing the call" stands under it: | open |
+| 30-58 | C | Test call stopped by a paper to accept, all widths | Behind the dialog the page already shows a red "Accept first" and "Try again"; after "Not now" both stay. | open |
+| 30-59 | C | The same dialog when nothing is left to accept, all widths | "Accept below and we try it again." over "This is already accepted.", with nothing below to accept. | open |
+| 30-60 | C | Improve, Use what works, all widths | "Asked" on the button and "Pip is writing it. | open |
 | 31-5 | C | /signup closed (403) and busy (503) | Closed: | open |
 | 31-12 | C | /agents/first, file being removed, 375 | Under Continue it says "Waiting for your file to finish sending." while the file is being removed. | open |
 | 31-13 | C | /agents/first, adding a file, 375 | The file's own row (sending, reading, read) is under the fixed bar: | open |
