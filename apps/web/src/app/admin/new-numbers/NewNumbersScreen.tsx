@@ -13,8 +13,11 @@ import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { WaitingTable } from "@/components/arc/waiting";
 import { EmptyState } from "@/components/console/emptyState";
+import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -25,9 +28,8 @@ import {
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
-  Skeleton,
   formatCountOf,
-  formatISTDay,
+  formatISTDate,
   formatPhone,
 } from "@/components/ui";
 import {
@@ -109,17 +111,27 @@ export function NewNumbersScreen() {
       <PageTop
         summary={
           <>
-            {clients && clients.length > 0 && places.length > 0 && (
+            {clients && clients.length > 0 && places.length > 0 ? (
               <Standing clients={clients} total={board.data?.total ?? clients.length} />
+            ) : (
+              "Move each client to its own new number. "
             )}
-            Move each client to its own new number. The old one works until then.
+            <InfoTip label="new numbers">A client&apos;s old number keeps working until its new one does.</InfoTip>
           </>
         }
       />
       <RestrictionNote reason={write.reason} />
-      {accounts.error != null && (
+      {/* One notice for the page: both reads fail together, and the second needs the first. */}
+      {(accounts.error ?? board.error) != null && (
         <Panel>
-          <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
+          <ProblemNotice
+            error={accounts.error ?? board.error}
+            what="New numbers did not load."
+            onRetry={() => {
+              void accounts.refetch();
+              void board.refetch();
+            }}
+          />
         </Panel>
       )}
       {accounts.data && places.length === 0 && (
@@ -136,27 +148,22 @@ export function NewNumbersScreen() {
         </Panel>
       )}
       {places.length > 1 && engine && (
-        <div className="max-w-md">
+        <div>
           <SegmentedControl
             label="Get new numbers on"
             options={places.map((one) => ({
               value: one.engine,
-              label: one.label.charAt(0).toUpperCase() + one.label.slice(1),
+              label: `${one.label.charAt(0).toUpperCase() + one.label.slice(1)} (${one.in_use ? "in use" : "backup"})`,
             }))}
             value={engine}
             onValueChange={(next) => setPicked(next as NumberEngine)}
-            fill
+            labels
           />
         </div>
       )}
-      {board.error != null && (
-        <Panel>
-          <ProblemNotice error={board.error} onRetry={() => void board.refetch()} />
-        </Panel>
-      )}
       {board.isLoading ? (
         <Panel>
-          <Skeleton rows={5} label="Reading where each client stands" />
+          <WaitingTable head={false} rows={6} columns={3} label="Reading where each client stands" />
         </Panel>
       ) : clients && places.length > 0 ? (
         clients.length === 0 ? (
@@ -236,12 +243,13 @@ function TellAll({
   const [asking, setAsking] = useState(false);
   if (waiting.length < 2) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-body text-ink-muted">
-        {formatCountOf(waiting.length, "client")} not told what to do yet.
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+      <p className="text-body text-ink">
+        {formatCountOf(waiting.length, "client")} have not been told their next step.
       </p>
       <ActionButton
         variant="secondary-sm"
+        className="max-sm:w-full"
         disabled={!write.allowed}
         onClick={() => {
           resetIfSettled(tell);
@@ -315,7 +323,7 @@ function Row({
             : client.certificate_came
               ? "It sent the certificate you asked for."
               : place(client)}
-          {!suspended && client.told_at && ` Told ${formatISTDay(client.told_at)}.`}
+          {!suspended && client.told_at && ` Told ${formatISTDate(client.told_at)}.`}
         </p>
         <Numbers client={client} />
         {client.can_change_engine && client.engine && engine && client.engine !== engine && (
@@ -367,9 +375,9 @@ function Numbers({ client }: { client: ClientJourney }) {
   if (!old && !fresh) return null;
   return (
     <p className="text-meta tabular-nums text-ink-muted">
-      {old && `Now ${old}`}
+      {old && `${client.old_numbers.length > 1 ? "Old numbers" : "Old number"} ${old}`}
       {old && fresh && ". "}
-      {fresh && `New ${fresh}`}
+      {fresh && `${client.new_numbers.length > 1 ? "New numbers" : "New number"} ${fresh}`}
       {fresh && client.sends && !client.in_own_name && ", not in its own name yet"}
       {fresh &&
         client.new_numbers.length < client.old_numbers.length &&
@@ -377,6 +385,12 @@ function Numbers({ client }: { client: ClientJourney }) {
     </p>
   );
 }
+
+/** A row's buttons: side by side, and one under the other across a phone. All white: with one filled
+ *  button for each row that waits on us, none of them was the main one. */
+const ACTIONS =
+  "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 max-sm:w-full max-sm:flex-col max-sm:items-stretch";
+const ACTION = `${SECONDARY_BUTTON_SM} max-sm:w-full`;
 
 /** The one next action, and a way into its documents where they are what is being worked on. */
 function Next({
@@ -393,13 +407,13 @@ function Next({
   const on = client.engine ?? engine;
   const named = (action: string) => `${action}: ${client.client}`;
   const papers = (
-    <button type="button" className={TEXT_ACTION} aria-label={named("Documents")} onClick={onOpen}>
+    <button type="button" className={`${TEXT_ACTION} mx-0 max-sm:justify-center`} aria-label={named("Documents")} onClick={onOpen}>
       Documents
     </button>
   );
   if (isSuspended(client)) {
     return (
-      <div className="flex flex-wrap items-center gap-4">
+      <div className={ACTIONS}>
         {papers}
         {client.sends && <Check client={client} write={write} />}
       </div>
@@ -409,7 +423,7 @@ function Next({
     case "review":
       return (
         <Link
-          className={PRIMARY_BUTTON_SM}
+          className={ACTION}
           href={`/admin/tenants/${client.tenant_id}/kyc`}
           aria-label={named("Review")}
         >
@@ -418,10 +432,12 @@ function Next({
       );
     case "send":
     case "fix":
+      // A session that may not send them may still read them.
+      if (write.reason !== null) return papers;
       return (
         <button
           type="button"
-          className={PRIMARY_BUTTON_SM}
+          className={ACTION}
           aria-label={named(client.step === "fix" ? "Put it right" : "Send its documents")}
           onClick={onOpen}
         >
@@ -430,19 +446,18 @@ function Next({
       );
     case "approval":
       return (
-        <div className="flex flex-wrap items-center gap-4">
+        <div className={ACTIONS}>
           {papers}
           {client.sends && <Check client={client} write={write} />}
         </div>
       );
     case "number":
       return (
-        <div className="flex flex-wrap items-center gap-4">
+        <div className={ACTIONS}>
           {papers}
           {client.turn === "client" && <Tell client={client} engine={on} write={write} />}
           <Link
-            // Filled is kept for the rows where the next step is ours.
-            className={client.turn === "client" ? SECONDARY_BUTTON_SM : PRIMARY_BUTTON_SM}
+            className={ACTION}
             href={`/admin/tenants/${client.tenant_id}/numbers?add=${on ?? ""}`}
             aria-label={named("Get its number")}
           >
@@ -452,9 +467,9 @@ function Next({
       );
     case "switch":
       return (
-        <div className="flex flex-wrap items-center gap-4">
+        <div className={ACTIONS}>
           {client.can_send && papers}
-          <Link className={SECONDARY_BUTTON_SM} href="/admin/ops/engine" aria-label={named("Switch engine")}>
+          <Link className={ACTION} href="/admin/ops/engine" aria-label={named("Switch engine")}>
             Switch engine
           </Link>
         </div>
@@ -465,7 +480,7 @@ function Next({
       return null;
     default:
       return (
-        <div className="flex flex-wrap items-center gap-4">
+        <div className={ACTIONS}>
           {/* Given a number before its documents went: they still have to. */}
           {client.new_numbers.length > 0 && client.can_send && papers}
           <Tell client={client} engine={on} write={write} />
@@ -490,8 +505,8 @@ function Tell({
   });
   return (
     <ActionButton
-      // Filled is kept for the rows where the next step is ours.
       variant="secondary-sm"
+      className="max-sm:w-full"
       status={feedback.status}
       pendingLabel="Writing…"
       disabled={!write.allowed}
@@ -505,18 +520,28 @@ function Tell({
 
 function Check({ client, write }: { client: ClientJourney; write: AdminAccess }) {
   const check = useCheckPapers();
-  const feedback = useActionFeedback(check, {
-    errorDisplay: "toast",
-    successToast: (data) => (isSuspended(data) ? "Still suspended at the phone company" : place(data)),
-  });
+  const { toast } = useToast();
+  const feedback = useActionFeedback(check, { errorDisplay: "toast" });
+  // Checked is not moved on: only a client whose place changed gets the tick.
+  const said = (now: ClientJourney) => {
+    const moved = now.step !== client.step || now.application?.status !== client.application?.status;
+    toast({
+      kind: moved ? "success" : "info",
+      title: isSuspended(now)
+        ? `${client.client}: still suspended at the phone company`
+        : `${client.client}: ${place(now).replace(/^./, (first) => first.toLowerCase())}`,
+    });
+  };
   return (
     <ActionButton
       variant="secondary-sm"
+      className="max-sm:w-full"
       status={feedback.status}
       pendingLabel="Checking…"
+      successLabel="Checked"
       disabled={!write.allowed}
       aria-label={`Check now: ${client.client}`}
-      onClick={() => feedback.run(client.tenant_id)}
+      onClick={() => check.mutate(client.tenant_id, { onSuccess: said })}
     >
       Check now
     </ActionButton>
@@ -525,14 +550,18 @@ function Check({ client, write }: { client: ClientJourney; write: AdminAccess })
 
 function Release({ client, write }: { client: ClientJourney; write: AdminAccess }) {
   const release = useReleaseOldNumber();
-  const feedback = useActionFeedback(release, { errorDisplay: "inline" });
-  const [asking, setAsking] = useState(false);
   const old = client.old_numbers[0];
+  const feedback = useActionFeedback(release, {
+    errorDisplay: "inline",
+    successToast: `${old ? formatPhone(old.e164) : "The old number"} given up`,
+  });
+  const [asking, setAsking] = useState(false);
   if (!old) return null;
   return (
     <>
       <ActionButton
         variant="secondary-sm"
+        className="max-sm:w-full"
         disabled={!write.allowed}
         aria-label={`Give up the old number: ${client.client}`}
         onClick={() => {

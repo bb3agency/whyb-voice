@@ -5,7 +5,7 @@ import { useState } from "react";
 import { StatusPill } from "@/components/admin/kit";
 import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { formatDateLong, todayIST } from "@/components/arc/ist-dates";
+import { todayIST } from "@/components/arc/ist-dates";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import { FoldPanel } from "@/components/console/foldPanel";
@@ -18,8 +18,12 @@ import {
   ProblemNotice,
   RestrictionNote,
   Skeleton,
+  formatCountOf,
+  formatISTDate,
   formatPhone,
 } from "@/components/ui";
+import { FormEnd } from "@/components/admin/writeEnd";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
 import { useFilingBoard, useMarkFiled, type ClientFiling } from "@/lib/api/callingNumberFilings";
 
@@ -71,20 +75,21 @@ export default function CallingNumbersPage() {
           <>
             {toFile > 0 ? (
               <>
-                <b>
-                  {toFile} {toFile === 1 ? "number" : "numbers"}
-                </b>{" "}
-                of {lateClients} {lateClients === 1 ? "client is" : "clients are"} still to file.{" "}
+                <b>{formatCountOf(toFile, "number")} still to file</b>, for {formatCountOf(lateClients, "client")}.
               </>
-            ) : null}
-            {description}
+            ) : (
+              description
+            )}
           </>
         }
       />
+      <RestrictionNote reason={write.reason} />
       {alarm && late && (
-        <NoticeBox tone="warn" title={`Register these before ${formatDateLong(enforced_from)}`}>
-          Calls keep going, but unfiled numbers break the rule.
-        </NoticeBox>
+        <Panel>
+          <NoticeBox tone="warn" title={`Register these before ${formatISTDate(enforced_from)}`}>
+            Calls keep going, but unfiled numbers break the rule.
+          </NoticeBox>
+        </Panel>
       )}
       {clients.length === 0 ? (
         <Panel>
@@ -138,39 +143,87 @@ function ClientRow({
   const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Heading className="min-w-0 text-heading text-ink [overflow-wrap:anywhere]">{client.name}</Heading>
+      <Heading className="min-w-0 text-heading text-ink [overflow-wrap:anywhere]">{client.name}</Heading>
+      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
         {client.unfiled > 0 ? (
           <StatusPill tone="warn">{client.unfiled} to file</StatusPill>
         ) : (
           <StatusPill tone="ok">All filed</StatusPill>
         )}
-      </div>
-      <p className="mt-0.5 text-meta text-ink-muted">Authorised {formatDateLong(client.authorised_on)}</p>
-      <div className={`mt-3 grid grid-cols-1 gap-x-8 gap-y-5 ${client.unfiled > 0 ? "@3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]" : ""}`}>
-        <ul aria-label={`${client.name}: numbers`} className="divide-y divide-line text-body text-ink">
-          {client.numbers.map((n) => (
-            <li key={n.number} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
-              <span className="tabular-nums">{formatPhone(n.number)}</span>
-              {n.filed_on ? (
-                <span className="text-meta text-ink-muted">
-                  {`Filed ${formatDateLong(n.filed_on)}${n.filing_reference ? ` · ${n.filing_reference}` : ""}`}
-                </span>
-              ) : (
-                <StatusPill tone="warn">Not filed</StatusPill>
-              )}
-            </li>
-          ))}
-        </ul>
-        {client.unfiled > 0 && <MarkFiled client={client} write={write} />}
+        Authorised {formatISTDate(client.authorised_on)}
+      </p>
+      <div className="mt-4">
+        {/* Without the permission the list stands alone: the reason is said once, at the top. */}
+        {client.unfiled > 0 && write.reason === null ? (
+          <MarkFiled client={client} write={write} />
+        ) : (
+          <NumberList client={client} />
+        )}
       </div>
     </>
   );
 }
 
+/** Each number once: its filing, or that there is none yet, with its tick box where one is offered. */
+function NumberList({
+  client,
+  tick,
+}: {
+  client: ClientFiling;
+  tick?: { ticked: string[]; disabled: boolean; onToggle: (number: string, on: boolean) => void };
+}) {
+  return (
+    <ul aria-label={`${client.name}: numbers`} className="divide-y divide-line text-body text-ink">
+      {client.numbers.map((n) => {
+        const row = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2";
+        const number = <span className="tabular-nums">{formatPhone(n.number)}</span>;
+        if (n.filed_on) {
+          return (
+            <li key={n.number} className={row}>
+              {number}
+              <span className="ml-auto text-right text-meta text-ink-muted [overflow-wrap:anywhere]">
+                Filed {formatISTDate(n.filed_on)}
+                {n.filing_reference ? <span className="block">{n.filing_reference}</span> : null}
+              </span>
+            </li>
+          );
+        }
+        const state = (
+          <span className="ml-auto">
+            <StatusPill tone="warn">Not filed</StatusPill>
+          </span>
+        );
+        return tick ? (
+          <li key={n.number}>
+            <label className={`${row} cursor-pointer`}>
+              <input
+                type="checkbox"
+                className="h-5 w-5 shrink-0 accent-brand-strong"
+                checked={tick.ticked.includes(n.number)}
+                disabled={tick.disabled}
+                onChange={(event) => tick.onToggle(n.number, event.target.checked)}
+              />
+              {number}
+              {state}
+            </label>
+          </li>
+        ) : (
+          <li key={n.number} className={row}>
+            {number}
+            {state}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function MarkFiled({ client, write }: { client: ClientFiling; write: AdminAccess }) {
   const mark = useMarkFiled(client.tenant_id);
-  const feedback = useActionFeedback(mark, { errorDisplay: "inline" });
+  const feedback = useActionFeedback(mark, {
+    errorDisplay: "inline",
+    successToast: (_data, sent) => `${formatCountOf(sent.numbers.length, "number")} marked filed for ${client.name}`,
+  });
   const unfiled = client.numbers.filter((n) => !n.filed_on).map((n) => n.number);
   // What the operator UNticked, not what is ticked: the board refetches after a partial
   // filing, and a ticked list captured at mount would still hold the numbers just filed,
@@ -181,13 +234,24 @@ function MarkFiled({ client, write }: { client: ClientFiling; write: AdminAccess
   const [reference, setReference] = useState("");
   const referenceId = `filing-reference-${client.tenant_id}`;
 
+  useUnsavedGuard(reference.trim() !== "" || unticked.length > 0);
+  const waitingFor = !write.allowed
+    ? null
+    : ticked.length === 0
+      ? "Tick a number first."
+      : !filedOn
+        ? "Choose the date first."
+        : !reference.trim()
+          ? "Type the reference first."
+          : null;
+
   const toggle = (number: string, on: boolean) =>
     setUnticked((current) => (on ? current.filter((n) => n !== number) : [...current, number]));
 
   return (
     <form
       noValidate
-      className="space-y-3"
+      className="grid grid-cols-1 gap-x-8 gap-y-4 @3xl:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
         // The reference belongs to the filing just recorded; the numbers still unfiled were
@@ -203,24 +267,14 @@ function MarkFiled({ client, write }: { client: ClientFiling; write: AdminAccess
         );
       }}
     >
-      <RestrictionNote reason={write.reason} />
-      <fieldset className="space-y-1">
-        <legend className={FIELD_LABEL}>Numbers you filed</legend>
-        {unfiled.map((number) => (
-          <label key={number} className="flex items-center gap-3 text-body text-ink touch:min-h-11">
-            <input
-              type="checkbox"
-              className="h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5"
-              checked={ticked.includes(number)}
-              disabled={!write.allowed}
-              onChange={(event) => toggle(number, event.target.checked)}
-            />
-            <span className="tabular-nums">{formatPhone(number)}</span>
-          </label>
-        ))}
+      <fieldset className="min-w-0">
+        <legend className={FIELD_LABEL}>Tick the numbers you filed</legend>
+        <NumberList client={client} tick={{ ticked, disabled: !write.allowed, onToggle: toggle }} />
       </fieldset>
+      <div className="min-w-0 space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <DatePicker
+          className="w-full"
           label="Filed on (IST)"
           value={filedOn || null}
           max={todayIST()}
@@ -242,17 +296,20 @@ function MarkFiled({ client, write }: { client: ClientFiling; write: AdminAccess
           <span className={FIELD_HINT}>From the filing receipt.</span>
         </div>
       </div>
-      <ActionButton
-        type="submit"
-        variant="secondary"
-        status={feedback.status}
-        pendingLabel="Saving…"
-        successLabel="Marked filed"
-        disabled={!write.allowed || ticked.length === 0 || !filedOn || !reference.trim()}
-      >
-        Mark filed
-      </ActionButton>
-      <ProblemNotice error={mark.error} />
+        <FormEnd error={mark.error}>
+          <ActionButton
+            type="submit"
+            variant="secondary"
+            status={feedback.status}
+            pendingLabel="Saving…"
+            successLabel="Marked filed"
+            disabled={!write.allowed || waitingFor !== null}
+            waitingFor={waitingFor}
+          >
+            Mark filed
+          </ActionButton>
+        </FormEnd>
+      </div>
     </form>
   );
 }

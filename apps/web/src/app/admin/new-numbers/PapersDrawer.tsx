@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import type { AdminAccess } from "@/app/admin/access";
+import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { CopyButton } from "@/components/interior/copy-button";
@@ -78,7 +79,7 @@ export function PapersDrawer({
   return (
     <Drawer open onClose={onClose} title="Documents" description={client && `For ${client}.`}>
       {detail.error && !detail.data ? (
-        <ProblemNotice error={detail.error} onRetry={() => void detail.refetch()} />
+        <ProblemNotice error={detail.error} what="The documents did not load." onRetry={() => void detail.refetch()} />
       ) : !detail.data || !engine ? (
         <Skeleton rows={5} label="Reading the documents" />
       ) : (
@@ -152,7 +153,7 @@ function Papers({
       </section>
 
       {open && client.sends && (
-        <div className="space-y-3">
+        <FormEnd error={send.error}>
           <ActionButton
             className="max-sm:w-full max-sm:justify-center"
             status={feedback.status}
@@ -164,8 +165,7 @@ function Papers({
             Send to {to}
           </ActionButton>
           <p className={FIELD_HINT}>The documents leave WHYB Voice and go to {to} only.</p>
-          <ProblemNotice error={send.error} />
-        </div>
+        </FormEnd>
       )}
 
       {/* A certificate is asked for before there is a number; with one, the client's turn is it. */}
@@ -357,10 +357,12 @@ function AskForPaper({
             onChange={(event) => setNote(event.target.value)}
           />
         </label>
+        <FormEnd error={tell.error}>
         <ActionButton
           variant="secondary"
           status={feedback.status}
           pendingLabel="Asking…"
+          successLabel="Asked"
           disabled={!write.allowed}
           onClick={() =>
             tell.mutate(
@@ -371,7 +373,7 @@ function AskForPaper({
         >
           Ask {client.client}
         </ActionButton>
-        <ProblemNotice error={tell.error} />
+        </FormEnd>
       </div>
     </Disclosure>
   );
@@ -463,6 +465,7 @@ function RecordForm({
           />
         </label>
       )}
+      <FormEnd error={record.error}>
       <ActionButton
         type="submit"
         variant={client.sends ? "secondary" : undefined}
@@ -470,10 +473,11 @@ function RecordForm({
         pendingLabel="Saving…"
         successLabel="Recorded"
         disabled={!write.allowed || (needed && !reference.trim())}
+        waitingFor={write.allowed && needed && !reference.trim() ? "Type its id there first." : null}
       >
         Record it
       </ActionButton>
-      <ProblemNotice error={record.error} />
+      </FormEnd>
     </form>
   );
 }

@@ -53,6 +53,9 @@ describe("the calling numbers board", () => {
     const mark = screen.getByRole("button", { name: "Mark filed" });
     await waitFor(() => expect(screen.getByLabelText("Reference").matches(":disabled")).toBe(false));
     expect(mark.matches(":disabled")).toBe(true);
+    expect(screen.getByText("Type the reference first.")).toBeTruthy();
+    // Each number stands once: the tick box is on its own row.
+    expect(screen.getAllByText("+91 98480 22338")).toHaveLength(1);
     fireEvent.change(screen.getByLabelText("Reference"), { target: { value: " ACK-9 " } });
     await waitFor(() => expect(mark.matches(":disabled")).toBe(false));
     fireEvent.click(mark);
@@ -122,9 +125,10 @@ describe("the calling numbers board", () => {
       [FILING_BOARD_PATH]: board(),
     });
     expect(await screen.findByText("Sri Traders")).toBeTruthy();
-    const mark = screen.getByRole("button", { name: "Mark filed" });
-    await waitFor(() => expect(screen.getByLabelText("Reference").matches(":disabled")).toBe(true));
-    fireEvent.click(mark);
+    // Said once at the top, and no grey form under each client.
+    expect(await screen.findAllByText(/mark calling numbers filed/)).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Mark filed" })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
     expect(calls.some((call) => call.method === "POST")).toBe(false);
   });
 
