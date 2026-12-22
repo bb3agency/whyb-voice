@@ -383,7 +383,7 @@ describe("refunding a payment", () => {
     expect(button(REFUND_SUBMIT).disabled).toBe(true);
     fireEvent.click(button(REFUND_SUBMIT));
     expect(calls.some((c) => c.method === "POST" && c.path === REFUND_PATH)).toBe(false);
-    expect(document.body.textContent).toContain("more than the ₹2500.00 this payment credited");
+    expect(document.body.textContent).toContain("more than the ₹2,500.00 this payment credited");
   });
 
   // D-980: used and lapsed credit is not refundable, and the screen shows the most that is.
@@ -545,7 +545,7 @@ describe("granting credit out of nothing", () => {
     // The route's own ordering: the limit first, so a typo is not sent to fix a header
     // and re-submitted unchanged.
     await waitFor(() => {
-      expect(document.body.textContent).toContain("A grant is between ₹1.00 and ₹10000000.00");
+      expect(document.body.textContent).toContain("A grant is between ₹1.00 and ₹1,00,00,000.00");
     });
     expect(button(GRANT_SUBMIT).disabled).toBe(true);
     fireEvent.click(button(GRANT_SUBMIT));

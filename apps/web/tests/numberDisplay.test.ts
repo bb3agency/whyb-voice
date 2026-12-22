@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  carrierRent,
   formatDecimal,
   formatINR,
   formatINRExact,
@@ -78,6 +79,12 @@ describe("the tax-document and admin exception keeps the paisa", () => {
   it("formatRupeeRateExact keeps the server's full rate precision", () => {
     expect(formatRupeeRateExact("7.1250")).toBe("₹7.1250");
   });
+
+  it("formatRupeeRateExact groups the whole part the Indian way and keeps every decimal", () => {
+    expect(formatRupeeRateExact("2892.1000")).toBe("₹2,892.1000");
+    expect(formatRupeeRateExact("1277774.50")).toBe("₹12,77,774.50");
+    expect(formatRupeeRateExact("12,77,774.50")).toBe("₹12,77,774.50");
+  });
 });
 
 describe("an amount someone is about to pay", () => {
@@ -98,5 +105,13 @@ describe("withoutPadding", () => {
     ["100", "100"],
   ])("%s is shown as %s, every real digit kept", (stored, shown) => {
     expect(withoutPadding(stored)).toBe(shown);
+  });
+});
+
+describe("what a phone company asks for a number", () => {
+  it("groups the rent the Indian way, in rupees and in the account's own currency", () => {
+    expect(carrierRent("2.5", "USD", "2421.02")).toBe("₹2,421.02");
+    expect(carrierRent("123456.5000", "INR")).toBe("₹1,23,456.50");
+    expect(carrierRent("200", "INR")).toBe("₹200");
   });
 });

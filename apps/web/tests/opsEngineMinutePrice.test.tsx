@@ -19,7 +19,7 @@ import {
 } from "@/lib/api/engineMinutePricing";
 
 import { OPS_CONFIG_SECTIONS, control } from "./fixtures/opsConfig";
-import { renderAdminPage } from "./harness";
+import { problem, renderAdminPage } from "./harness";
 
 /**
  * The per-minute rate panel (D-678, D-681).
@@ -91,7 +91,7 @@ describe("EngineMinutePricePanel", () => {
       [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
     });
     expect(await screen.findByText("Sold to clients as Clear.")).toBeTruthy();
-    expect(screen.getAllByText("Not sold to clients — recorded for cost only.")).toHaveLength(2);
+    expect(screen.getAllByText("Not sold to clients: recorded for cost only.")).toHaveLength(2);
   });
 
   it("records a rate as a decimal string under the route's step-up", async () => {
@@ -103,10 +103,11 @@ describe("EngineMinutePricePanel", () => {
         billable: true,
       }),
     });
-    const buttons = await screen.findAllByRole("button", { name: "Record a rate" });
-    fireEvent.click(buttons[0]);
+    const opener = await screen.findByRole("button", { name: /^Record: Bolna, Studio minute/ });
+    const itsRow = opener.closest("li");
+    fireEvent.click(opener);
     const amount = screen.getByLabelText(/Rupees per billed minute/);
-    expect(buttons[0].closest("li")?.contains(amount)).toBe(true);
+    expect(itsRow?.contains(amount)).toBe(true);
     expect(document.activeElement).toBe(amount);
     fireEvent.change(amount, {
       target: { value: "1.00" },
@@ -127,6 +128,31 @@ describe("EngineMinutePricePanel", () => {
     expect(post?.headers["X-Confirm-Action"]).toBe(
       attestEngineMinuteConfirmation("bolna", "byok_llm_voice"),
     );
+    // The form closes on its row, which says so, with focus back on the row's button.
+    expect(await screen.findByText("Saved")).toBeTruthy();
+    expect(document.activeElement?.closest("li")).toBe(itsRow);
+  });
+
+  it("says a refusal inside the form, over its buttons, and keeps what was typed", async () => {
+    renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
+      [`POST ${ENGINE_MINUTE_PRICES_PATH}/bolna/byok_llm_voice`]: problem(409, {
+        title: "Another rate was recorded a moment ago",
+        retryable: false,
+      }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Record: Bolna, Studio minute/ }));
+    const amount = screen.getByLabelText(/Rupees per billed minute/) as HTMLInputElement;
+    const form = amount.closest("form") as HTMLFormElement;
+    fireEvent.change(amount, { target: { value: "1.00" } });
+    fireEvent.change(screen.getByLabelText(/Read from/), { target: { value: "Bolna invoice, Oct 2026" } });
+    const press = screen.getByRole("button", { name: "Record the rate" });
+    fireEvent.click(press);
+    const said = await screen.findByText(/Another rate was recorded a moment ago/);
+    expect(form.contains(said)).toBe(true);
+    expect(amount.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(said.compareDocumentPosition(press) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(amount.value).toBe("1.00");
   });
 
   it("disables recording for an operator without the permission, and says why", async () => {
@@ -134,7 +160,8 @@ describe("EngineMinutePricePanel", () => {
       <EngineMinutePricePanel access={{ allowed: false, reason: "Needs platform:config." }} />,
       { [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" } },
     );
-    const buttons = await screen.findAllByRole("button", { name: /Record a/ });
+    const buttons = await screen.findAllByRole("button", { name: /^(Record|Change): / });
+    expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Needs platform:config.")).toBeTruthy();
   });
@@ -146,14 +173,14 @@ describe("the costs beside the minute", () => {
       [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
     });
     expect(await screen.findByText("Fees and number rent")).toBeTruthy();
-    expect(screen.getAllByText("Not recorded — left out of costs")).toHaveLength(2);
+    expect(screen.getAllByText("Not recorded, so left out of costs")).toHaveLength(2);
   });
 
   it("builds its sentences from the server's figures only", () => {
     expect(costValue({ ...COSTS[0], value: "2.36" })).toBe("2.36%");
     expect(costValue({ ...COSTS[1], value: "349" })).toBe("₹349 a month");
     expect(costValue({ ...COSTS[1], value: "200.00" })).toBe("₹200.00 a month");
-    expect(costValue({ ...COSTS[1], value: "1000.00" })).toBe("₹1000.00 a month");
+    expect(costValue({ ...COSTS[1], value: "1000.00" })).toBe("₹1,000.00 a month");
     expect(costValue(COSTS[0])).toBe("Not recorded");
     const standIn: CostAttestation = {
       ...COSTS[1],
@@ -186,8 +213,9 @@ describe("the costs beside the minute", () => {
       [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
       [`POST ${COST_ATTESTATIONS_PATH}/razorpay_topup_fee`]: { ...COSTS[0], value: "2" },
     });
-    const buttons = await screen.findAllByRole("button", { name: "Record a figure" });
-    fireEvent.click(buttons[0]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Record: Razorpay fee on a client's top-up" }),
+    );
     fireEvent.change(screen.getByLabelText(/^Percent/), { target: { value: "2" } });
     fireEvent.change(screen.getAllByLabelText(/Read from/)[0], {
       target: { value: "Razorpay settlement, Oct 2026" },
@@ -231,7 +259,7 @@ describe("the engines that run on our own keys", () => {
         as_of: "2026-12-02T06:30:00Z",
       },
     });
-    expect(await screen.findByText("Our own call loop · in use")).toBeTruthy();
+    expect(await screen.findByText("Our own call loop (in use)")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 3 })[0].textContent).toContain("Our own call loop");
     // One Clear minute under each engine.
     expect(screen.getAllByText("Clear minute, Sarvam's voice included")).toHaveLength(2);
