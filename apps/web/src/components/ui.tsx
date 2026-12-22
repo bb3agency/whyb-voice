@@ -1262,7 +1262,7 @@ export const FIELD_INLINE_ICON =
  * wider than the affix (`pl-14` for "+91").
  */
 export const FIELD_GROUP =
-  "relative flex min-w-0 items-stretch overflow-hidden rounded-md border border-line bg-surface touch:min-h-11 transition-[border-color,box-shadow] duration-(--duration-fast) ease-out focus-within:border-brand has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/25 has-[[aria-invalid=true]]:border-danger";
+  "relative flex min-w-0 items-stretch overflow-hidden rounded-md border border-line bg-surface touch:min-h-[2.875rem] transition-[border-color,box-shadow] duration-(--duration-fast) ease-out focus-within:border-brand has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/25 has-[[aria-invalid=true]]:border-danger";
 export const FIELD_GROUP_INPUT =
   "min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-3 text-sm text-ink placeholder:text-ink-faint outline-none focus:outline-none focus-visible:outline-none";
 export const FIELD_GROUP_AFFIX =
@@ -1677,7 +1677,7 @@ export function FilterChip({
         active
           ? "border border-ink bg-ink/[0.06] font-emphasis text-ink"
           : "border border-line bg-surface text-ink-muted hover:bg-ink/[0.05] dark:hover:bg-white/5",
-        mark && "inline-flex items-center gap-1.5 py-1! pl-1.5!",
+        mark && "inline-flex items-center gap-2 py-1! pl-2!",
       )}
     >
       {mark}
