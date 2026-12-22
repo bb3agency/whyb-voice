@@ -212,7 +212,7 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
           ) : (
             <Panel>
               {spend.error ? (
-                <ProblemNotice error={spend.error} onRetry={() => void spend.refetch()} />
+                <ProblemNotice what="The spend did not load." error={spend.error} onRetry={() => void spend.refetch()} />
               ) : (
                 <Skeleton rows={8} label="Loading this client's spend" />
               )}
