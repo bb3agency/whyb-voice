@@ -175,6 +175,9 @@ function plural(n: number, one: string, many: string): string {
   return `${formatCount(n)} ${n === 1 ? one : many}`;
 }
 
+/** Only a call-back still waiting can be moved or cancelled. */
+const canChange = (row: ScheduledCallback) => row.status === "scheduled";
+
 export function CallbacksScreen() {
   // `href` keeps the D-22 operator session on the link to the agents screen.
   const { session, href } = useClientRealm();
@@ -207,7 +210,7 @@ export function CallbacksScreen() {
   const [bulkResult, setBulkResult] = useState<CallbacksBulkResult | null>(null);
   const rows = callbacks.data;
   // Only rows still on screen count as ticked: a refetch can drop one that rang meanwhile.
-  const ticked = rows ? rows.filter((row) => selected.has(row.id)).map((row) => row.id) : [];
+  const ticked = rows ? rows.filter((row) => canChange(row) && selected.has(row.id)).map((row) => row.id) : [];
 
   /*
    * Declared to the assistant: the Upcoming/All switch is the one control, and the facts
@@ -294,7 +297,7 @@ export function CallbacksScreen() {
       : []),
   ];
 
-  const movable = (row: ScheduledCallback) => row.status === "scheduled" && write.allowed;
+  const movable = (row: ScheduledCallback) => canChange(row) && write.allowed;
 
   // `dialing` is not stoppable: that phone may be ringing as this renders.
   const actionsFor = (row: ScheduledCallback) =>
@@ -428,7 +431,7 @@ export function CallbacksScreen() {
     },
   ];
 
-  const waiting = (rows ?? []).filter((row) => row.status === "scheduled");
+  const waiting = (rows ?? []).filter(canChange);
   const overdue = waiting.filter((row) => dueSoon(row, now)?.overdue).length;
   // The read stops at its page size, so a full page is "at least this many".
   const atLeast = rows && rows.length >= CALLBACK_LIST_LIMIT ? "+" : "";
@@ -508,7 +511,8 @@ export function CallbacksScreen() {
                     selected,
                     onChange: setSelected,
                     rowLabel: (row) => `Select the call-back to ${formatPhone(row.phone_e164)}`,
-                    allLabel: "Select every call-back listed",
+                    allLabel: "Select every waiting call-back",
+                    canSelect: canChange,
                   }
                 : undefined
             }

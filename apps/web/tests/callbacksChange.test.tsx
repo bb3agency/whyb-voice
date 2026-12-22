@@ -89,6 +89,15 @@ describe("a call-back its campaign's pause holds (D-914)", () => {
 });
 
 describe("changing the ticked call-backs", () => {
+  it("offers a tick box only where there is something left to change", async () => {
+    const done: ScheduledCallback = { ...waiting(3), status: "completed", settled_at: "2026-09-29T10:35:00Z" };
+    await renderClientPage(<CallbacksPage />, { "/v1/me": OWNER, [LIST]: [waiting(1), done] });
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select every waiting call-back" }));
+    expect(await screen.findByRole("region", { name: "1 call-back selected" })).toBeTruthy();
+    expect(screen.getAllByRole("checkbox", { name: /^Select the call-back to/ })).toHaveLength(1);
+  });
+
   it("calls them off each on its own and says which were left as they were, and why", async () => {
     const [a, b] = [waiting(1), waiting(2)];
     const result: CallbacksBulkResult = {
@@ -109,7 +118,7 @@ describe("changing the ticked call-backs", () => {
       "POST /v1/callbacks/bulk": result,
     });
 
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Select every call-back listed" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select every waiting call-back" }));
     const bar = await screen.findByRole("region", { name: "2 call-backs selected" });
     fireEvent.click(within(bar).getByRole("button", { name: "Cancel them" }));
     const dialog = await screen.findByRole("dialog", { name: "Cancel 2 call-backs?" });
@@ -142,7 +151,7 @@ describe("changing the ticked call-backs", () => {
         } satisfies CallbacksBulkResult,
       },
     );
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Select every call-back listed" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select every waiting call-back" }));
     const bar = await screen.findByRole("region", { name: "1 call-back selected" });
     fireEvent.click(within(bar).getByRole("button", { name: "Cancel" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Yes, cancel/ }));
