@@ -94,7 +94,16 @@ export function todayWords(row: AgentToday | undefined): string {
   return `Today: ${formatCount(calls)} ${calls === 1 ? "call" : "calls"} · ${formatCount(interested)} interested`;
 }
 
-export function Roster({ agents, slug }: { agents: Agent[]; slug: string }) {
+export function Roster({
+  agents,
+  slug,
+  toSettings = false,
+}: {
+  agents: Agent[];
+  slug: string;
+  /** The person came to change a setting: a row opens that agent's Settings. */
+  toSettings?: boolean;
+}) {
   const { href } = useClientRealm();
   const session = useClientSession();
   // A separate request over `calls`, the biggest table a tenant owns: the list paints first
@@ -202,6 +211,7 @@ export function Roster({ agents, slug }: { agents: Agent[]; slug: string }) {
           today={today.data?.agents}
           readiness={readiness.data}
           label="Your agents"
+          toSettings={toSettings}
           onDelete={askToDelete}
         />
       )}
@@ -263,6 +273,7 @@ function AgentList({
   readiness,
   label,
   archived = false,
+  toSettings = false,
   onDelete,
 }: {
   rows: Agent[];
@@ -274,6 +285,7 @@ function AgentList({
   readiness?: AccountReadiness;
   label: string;
   archived?: boolean;
+  toSettings?: boolean;
   /** Absent on the deleted list, whose rows offer no delete. */
   onDelete?: (agent: Agent) => void;
 }) {
@@ -285,6 +297,7 @@ function AgentList({
           agent={agent}
           slug={slug}
           index={index}
+          toSettings={toSettings}
           onDelete={archived ? undefined : onDelete}
           // `find`, not an index keyed by server ids: a keyed object inherits
           // `Object.prototype` (src/lib/lookup.ts), and the roster is bounded at 200 rows.
@@ -321,10 +334,12 @@ function AgentRow({
   today,
   score,
   index,
+  toSettings,
   onDelete,
 }: {
   agent: Agent;
   slug: string;
+  toSettings: boolean;
   stats: AgentStats | undefined;
   /** Present once today's read has arrived; `row` is absent for an agent with no call today. */
   today?: { row: AgentToday | undefined };
@@ -336,7 +351,7 @@ function AgentRow({
   const direction = lookup(DIRECTION_COPY, agent.direction);
   const language = languageLabel(agent.language_primary);
   const ownTier = agentOwnTier(agent);
-  const open = href(`/c/${slug}/agents/${agent.id}`);
+  const open = href(`/c/${slug}/agents/${agent.id}${toSettings ? "?section=settings" : ""}`);
   // The anchor goes on last: `href` adds its own marker at the end of what it is given.
   const tryIt = `${href(`/c/${slug}/agents/${agent.id}?section=training`)}#${TRY_PANEL_ANCHOR}`;
 
@@ -363,7 +378,7 @@ function AgentRow({
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span
               title={agent.name}
-              className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]"
+              className="line-clamp-2 min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]"
             >
               {agent.name}
             </span>

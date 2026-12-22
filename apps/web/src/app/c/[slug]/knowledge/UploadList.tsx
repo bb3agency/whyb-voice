@@ -7,6 +7,7 @@ import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/componen
 import { RowMenu } from "@/components/arc/menu";
 import { TaskSteps } from "@/components/interior/task-steps";
 import {
+  Disclosure,
   PRIMARY_BUTTON_SM,
   ProblemNotice,
   RestrictionNote,
@@ -169,12 +170,22 @@ export function UploadRow({
           {/* Steps only while the row is MOVING, from the server's own ingest and review
               states — never a percentage nobody measured. */}
           {steps && (
-            <TaskSteps
-              steps={steps.steps}
-              current={steps.current}
-              label={`Progress of ${shown.name}`}
-              className="mt-2 max-w-xs"
-            />
+            <Disclosure
+              variant="inline"
+              headingLevel={4}
+              title={`Step ${steps.current + 1} of ${steps.steps.length}`}
+              showLabel="Show steps"
+              hideLabel="Hide steps"
+              className="mt-1 max-w-sm"
+            >
+              <TaskSteps
+                steps={steps.steps}
+                current={steps.current}
+                // Waiting for the owner's look is not work of ours, so nothing turns.
+                hold={needsReview ? "paused" : undefined}
+                label={`Progress of ${shown.name}`}
+              />
+            </Disclosure>
           )}
 
           {needsReview && (

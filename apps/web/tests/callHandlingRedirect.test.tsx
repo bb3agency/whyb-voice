@@ -66,9 +66,14 @@ describe("the agents list asked for call handling", () => {
   it("stays on the list when there are several agents to choose from, or it was not asked", () => {
     replace.mockClear();
     search = new URLSearchParams("open=call-handling");
-    renderHook(() => useOpenOnlyAgentSettings([agent("agent-1"), agent("agent-2")], "acme", plain));
+    const several = renderHook(() =>
+      useOpenOnlyAgentSettings([agent("agent-1"), agent("agent-2")], "acme", plain),
+    );
+    // The list then says what the choice is for.
+    expect(several.result.current).toBe(true);
     search = new URLSearchParams("");
-    renderHook(() => useOpenOnlyAgentSettings([agent("agent-1")], "acme", plain));
+    const notAsked = renderHook(() => useOpenOnlyAgentSettings([agent("agent-1")], "acme", plain));
+    expect(notAsked.result.current).toBe(false);
     expect(replace).not.toHaveBeenCalled();
   });
 });

@@ -97,7 +97,8 @@ export function AgentCallHandlingRows({
   const giveTime = useApplyGiveCallersTime(session, agentId);
   const giveTimeFeedback = useActionFeedback(giveTime, { errorDisplay: "inline" });
 
-  if (state.isLoading) return <Skeleton rows={2} />;
+  // As tall as the ten rows it holds, so the sections under it do not drop when they come.
+  if (state.isLoading) return <Skeleton rows={14} label="Loading how it handles calls" />;
   if (state.error || !state.data) {
     return (
       <ProblemNotice

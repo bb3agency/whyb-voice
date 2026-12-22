@@ -1472,6 +1472,31 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
     expect(posted?.path).toBe("/v1/agents/agent-1/archive");
   });
 
+  it("brings a deleted agent back from the toast's Undo", async () => {
+    openSection("advanced");
+    const { calls } = await renderClientPage(
+      <ToastProvider>{page}</ToastProvider>,
+      routes({
+        ...SWITCHED_OFF,
+        "POST /v1/agents/agent-1/archive": { agent_id: "agent-1", status: "archived", changed: true, numbers_released: 0 },
+        "POST /v1/agents/agent-1/restore": { agent_id: "agent-1", status: "paused", changed: true },
+      }),
+    );
+    await screen.findByRole("heading", { name: "Delete this agent" });
+    await act(async () => {
+      fireEvent.click(await pressable(card("Delete this agent"), /^Delete…$/));
+    });
+    await act(async () => {
+      fireEvent.click(await pressable(await screen.findByRole("dialog"), /^Delete Reception$/));
+    });
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    });
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === "POST" && c.path === "/v1/agents/agent-1/restore")).toBe(true),
+    );
+  });
+
   it("keeps the confirmed delete on screen, pending and unpressable, while it is in flight", async () => {
     openSection("advanced");
     const { calls } = await renderClientPage(
@@ -2426,6 +2451,25 @@ describe("progressive disclosure defaults", () => {
     );
     const link = await screen.findByRole("link", { name: "Calls (12)" });
     expect(link.getAttribute("href")).toBe("/c/acme/calls?agent_id=agent-1");
+  });
+
+  it("holds the calls link and the tour in the header's menu on a phone", async () => {
+    const wide = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await renderClientPage(page, routes());
+      fireEvent.click(await screen.findByRole("button", { name: /^More actions/ }));
+      const calls = await screen.findByRole("menuitem", { name: /^Calls/ });
+      expect(calls.getAttribute("href")).toBe("/c/acme/calls?agent_id=agent-1");
+      expect(screen.getByRole("menuitem", { name: "Show me around" }).getAttribute("href")).toContain("tour=1");
+    } finally {
+      window.matchMedia = wide;
+    }
   });
 
   it("opens call handling and the model in Settings from their old addresses", async () => {

@@ -9,13 +9,13 @@ import { OPEN_SETTINGS } from "@/lib/openAgentSettings";
 /**
  * With `OPEN_SETTINGS` asked for and one agent there is nothing to choose, so the list steps
  * aside to that agent's Settings, where call handling is; with several, the list is the
- * choice.
+ * choice, and `true` tells it to say so.
  */
 export function useOpenOnlyAgentSettings(
   agents: readonly Pick<Agent, "id">[] | undefined,
   slug: string,
   href: (path: string) => string,
-): void {
+): boolean {
   const params = useSearchParams();
   const router = useRouter();
   const asked = params.get(OPEN_SETTINGS.param) === OPEN_SETTINGS.callHandling;
@@ -26,4 +26,5 @@ export function useOpenOnlyAgentSettings(
     // the Settings tab, so the tab alone lands on it.
     router.replace(href(`/c/${slug}/agents/${only.id}?section=settings`));
   }, [asked, only, slug, href, router]);
+  return asked && (agents?.length ?? 0) > 1;
 }

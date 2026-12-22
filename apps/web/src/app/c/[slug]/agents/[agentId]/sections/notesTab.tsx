@@ -104,7 +104,7 @@ function JobNotesRow({ job, slug }: { job: AgentJob; slug: string }) {
         </Link>
       </div>
       {notes.isPending ? (
-        <Skeleton rows={1} label="Reading what it notes" />
+        <Skeleton rows={2} label="Reading what it notes" />
       ) : notes.isError ? (
         <ProblemNotice error={notes.error} onRetry={() => void notes.refetch()} />
       ) : (

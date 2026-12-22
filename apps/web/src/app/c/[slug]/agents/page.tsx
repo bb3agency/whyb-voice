@@ -40,7 +40,7 @@ export default function AgentsPage({
   const { href } = useClientRealm();
   const agents = useAgents(session);
   const roster = agents.data ?? [];
-  useOpenOnlyAgentSettings(agents.data, slug, href);
+  const choosing = useOpenOnlyAgentSettings(agents.data, slug, href);
 
   /* The counts, not the rows, from the same `agentGroup` predicate the list orders by, so
      the assistant and the screen cannot disagree. The archive is a second request inside
@@ -151,7 +151,14 @@ export default function AgentsPage({
             <Skeleton rows={4} />
           </Panel>
         ) : agents.data ? (
-          <Roster agents={agents.data} slug={slug} />
+          <>
+            {choosing ? (
+              <p role="status" className="text-body font-semibold text-ink">
+                Pick an agent to set its call handling.
+              </p>
+            ) : null}
+            <Roster agents={agents.data} slug={slug} toSettings={choosing} />
+          </>
         ) : null}
 
         <div className="flex flex-col gap-(--panel-gap,1.25rem) empty:hidden">

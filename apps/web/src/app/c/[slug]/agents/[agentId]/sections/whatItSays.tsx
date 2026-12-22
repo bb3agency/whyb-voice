@@ -228,7 +228,8 @@ function SetupChecklist({
     agent.published && (agent.status === "live" || (onTrial && agent.status === "paused"));
 
   if (pending.isLoading || agreements.isLoading || wallet.isLoading || jobs.isLoading) {
-    return <Skeleton rows={4} label="Checking what is left to set up" />;
+    // As tall as what follows: one folded line for a working agent, the steps for a new one.
+    return <Skeleton rows={working ? 1 : 6} label="Checking what is left to set up" />;
   }
 
   const items: ChecklistItem[] = [];
