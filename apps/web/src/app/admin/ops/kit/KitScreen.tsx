@@ -8,7 +8,9 @@ import { CallFlowSection } from "./sections/callFlow";
 import { ChartsSection } from "./sections/charts";
 import { ContentSection } from "./sections/content";
 import { FeedbackSection } from "./sections/feedback";
+import { FillingSection } from "./sections/filling";
 import { InputsSection } from "./sections/inputs";
+import { MovingSection } from "./sections/moving";
 import { OverlaysSection } from "./sections/overlays";
 import { PipLiveSection } from "./sections/pipLive";
 import { StatesSection } from "./sections/states";
@@ -18,8 +20,10 @@ const CONTENTS = [
   { id: "feedback", label: "Feedback" },
   { id: "overlays", label: "Overlays" },
   { id: "inputs", label: "Inputs" },
+  { id: "filling", label: "Longer forms" },
   { id: "charts", label: "Charts" },
   { id: "states", label: "States" },
+  { id: "moving", label: "Moving around" },
   { id: "structure", label: "Structure" },
   { id: "content", label: "Content" },
   { id: "pip-live", label: "Pip at work" },
@@ -52,8 +56,10 @@ export function KitScreen() {
       <FeedbackSection />
       <OverlaysSection />
       <InputsSection />
+      <FillingSection />
       <ChartsSection />
       <StatesSection />
+      <MovingSection />
       <StructureSection />
       <ContentSection />
       <PipLiveSection />

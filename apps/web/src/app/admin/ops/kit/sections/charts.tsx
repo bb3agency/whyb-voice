@@ -14,7 +14,7 @@ import { StatsBand } from "@/components/arc/stats-band";
 import { Timeline, TimelineItem } from "@/components/arc/timeline";
 import { UsageMeter } from "@/components/arc/usage-meter";
 import { Metric, MetricRow } from "@/components/console/metric";
-import { formatCount, formatINRExact } from "@/components/ui";
+import { StatTile, formatCount, formatINRExact } from "@/components/ui";
 import { CircleDot, PhoneCall, StickyNote } from "lucide-react";
 
 import { KitDemo, KitGrid, KitSection } from "../kitLayout";
@@ -71,6 +71,12 @@ export function ChartsSection() {
             <Metric label="Answer rate" value="—" hint="Could not load this week" />
             <Metric label="Credit left" value={formatINRExact("84.50")} tone="warn" hint="Calls pause at ₹0.00" />
           </MetricRow>
+        </KitDemo>
+        <KitDemo label="StatTile · with a state, and unknown">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <StatTile label="Calls answered" value={formatCount(292)} hint="18% more than last week" icon={<PhoneCall className="h-5 w-5" />} status="ok" />
+            <StatTile label="Callbacks due" value={null} hint="We could not read this" icon={<StickyNote className="h-5 w-5" />} />
+          </div>
         </KitDemo>
         <KitDemo label="Sparkline · brand and neutral">
           <div className="flex items-center gap-6">

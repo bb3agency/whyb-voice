@@ -84,6 +84,8 @@ const NOTIFICATIONS = [
 export function StructureSection() {
   const [modal, setModal] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [savedNote, setSavedNote] = useState("Wants a slot on Saturday morning.");
+  const [note, setNote] = useState(savedNote);
   const [confirm, setConfirm] = useState(false);
   const confirmAction = useFakeAction();
   const callBack = useFakeAction();
@@ -153,18 +155,29 @@ export function StructureSection() {
           </button>
           <Drawer
             open={drawer}
-            onClose={() => setDrawer(false)}
+            dirty={note !== savedNote}
+            onClose={() => {
+              setDrawer(false);
+              setNote(savedNote);
+            }}
             title="Priya Reddy"
             description="Hot lead, last called today at 2:42 pm"
             footer={
-              <button type="button" className={PRIMARY_BUTTON} onClick={() => setDrawer(false)}>
-                Done
+              <button
+                type="button"
+                className={PRIMARY_BUTTON}
+                onClick={() => {
+                  setSavedNote(note);
+                  setDrawer(false);
+                }}
+              >
+                Save note
               </button>
             }
           >
             <label className="block text-meta text-ink-muted">
               Note
-              <textarea className={`${FIELD_INLINE} mt-1 w-full`} rows={4} defaultValue="Wants a slot on Saturday morning." />
+              <textarea className={`${FIELD_INLINE} mt-1 w-full`} rows={4} value={note} onChange={(event) => setNote(event.target.value)} />
             </label>
           </Drawer>
         </KitDemo>
@@ -194,7 +207,7 @@ export function StructureSection() {
           <HoverCard
             label="Preview of Priya Reddy"
             trigger={
-              <Link href="#structure" className="inline-flex items-center font-medium text-brand-strong underline-offset-2 hover:underline touch:min-h-11">
+              <Link href="#structure" className="inline-flex items-center font-emphasis text-brand-strong underline-offset-2 hover:underline touch:min-h-11">
                 Priya Reddy
               </Link>
             }
@@ -255,7 +268,7 @@ export function StructureSection() {
                   ]}
                 >
                   <div className="px-3 py-3">
-                    <p className="text-body font-medium text-ink">{lead.name}</p>
+                    <p className="text-body font-emphasis text-ink">{lead.name}</p>
                     <p className="text-meta text-ink-muted">
                       {lead.status} · {lead.phone}
                     </p>
