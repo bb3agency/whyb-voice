@@ -32,7 +32,7 @@ export function Why({
   if (inline) return <InlineWhy label={label} className={className}>{children}</InlineWhy>;
   return (
     <details className={`group/why ${className}`}>
-      <summary className={`${TRIGGER} [&::-webkit-details-marker]:hidden`}>
+      <summary className={`${TRIGGER} touch:-my-1.5 [&::-webkit-details-marker]:hidden`}>
         {label}
         <ChevronDown
           aria-hidden
@@ -62,7 +62,7 @@ function InlineWhy({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((was) => !was)}
-        className={TRIGGER}
+        className={`${TRIGGER} -my-1.5 touch:-my-3`}
       >
         {label}
         <ChevronDown aria-hidden className={`${CHEVRON} ${open ? "rotate-180" : ""}`} />
@@ -76,9 +76,10 @@ function InlineWhy({
   );
 }
 
+// 44px under a finger. A line of text keeps its own height: the extra hangs over the lines around it.
 const TRIGGER =
   "press -mx-1 inline-flex min-h-8 cursor-pointer list-none items-center gap-0.5 rounded-md px-1 " +
-  "text-meta font-medium text-ink-muted hover:text-ink focus-visible:outline-none " +
+  "text-meta font-emphasis text-ink-muted hover:text-ink focus-visible:outline-none " +
   "focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
 const CHEVRON =
   "h-3.5 w-3.5 transition-transform duration-(--duration-fast) motion-reduce:transition-none";

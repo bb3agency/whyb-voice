@@ -28,7 +28,7 @@ const OUTLINE = [
 
 const SIZE = {
   /** Inside a table row. */
-  sm: "size-[22px] text-[11px]",
+  sm: "size-[22px] text-[12px]",
   /** In the menu. */
   md: "size-[26px] text-[13px]",
   /** A list row. */
