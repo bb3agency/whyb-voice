@@ -247,7 +247,7 @@ function DrawerPanel({
             aria-label="Unsaved changes"
             className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pb-3"
           >
-            <p role="alert" className="mr-auto text-meta text-ink">
+            <p role="alert" className="basis-full text-meta text-ink">
               Close without saving? What you typed here will be lost.
             </p>
             <button ref={keepEditing} type="button" onClick={() => setAsking(false)} className={SECONDARY_BUTTON}>
