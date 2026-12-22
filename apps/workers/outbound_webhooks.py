@@ -150,6 +150,7 @@ async def _deliver_to_endpoint(
             data=data,
             delivery_id=delivery_id,
             attempt=attempt,
+            occurred_at=occurred_at,
         )
 
     if kind == service.LEADSQUARED_KIND:

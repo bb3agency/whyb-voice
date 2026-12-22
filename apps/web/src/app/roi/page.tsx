@@ -73,7 +73,7 @@ import { RoiCalculator } from "@/components/marketing/roiCalculator";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/roi",
-  title: "ROI — WHYB Voice",
+  title: "AI telecaller cost calculator — WHYB Voice",
   description:
     "Compare WHYB Voice against hiring telecallers with your own numbers, with every " +
     "assumption on both sides exposed — including the branches where the comparison " +

@@ -154,6 +154,7 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../src");
 const ALLOWED: Record<string, string> = {
   "app/industries/page.tsx": "marketing page",
   "app/roi/page.tsx": "marketing page",
+  "components/marketing/estate/contentPage.tsx": "the agent's side of a written-out call",
   "components/marketing/home/languageAndTrade.tsx": "marketing illustration",
   "components/marketing/home/mockups/featureMockups.tsx": "marketing illustration",
   "components/marketing/pageShell.tsx": "marketing page",

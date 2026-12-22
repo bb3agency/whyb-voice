@@ -78,7 +78,7 @@ import { lookup } from "@/lib/lookup";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/security",
-  title: "Security & compliance — WHYB Voice",
+  title: "Security and calling rules in India — WHYB Voice",
   description:
     "What WHYB Voice enforces on every dial, where each part of a call runs, who can see " +
     "your customers' data, and the published legal documents behind all of it.",

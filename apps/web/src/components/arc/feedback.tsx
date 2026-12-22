@@ -525,12 +525,12 @@ function isLong(label: ReactNode): boolean {
  *  grey only `:disabled`, and a waiting button is not `disabled`, so it is drawn here; `!`
  *  beats their `[&:not(:disabled)]:hover` fill. */
 const WAITING_LOOK: Record<ActionButtonVariant, string> = {
-  primary: "cursor-not-allowed bg-ink/[0.08]! text-ink-faint!",
-  "primary-lg": "cursor-not-allowed bg-ink/[0.08]! text-ink-faint!",
-  "primary-sm": "cursor-not-allowed bg-ink/[0.08]! text-ink-faint!",
-  secondary: "cursor-not-allowed bg-ink/[0.04]! text-ink-faint!",
-  "secondary-sm": "cursor-not-allowed bg-ink/[0.04]! text-ink-faint!",
-  danger: "cursor-not-allowed bg-ink/[0.08]! text-ink-faint!",
+  primary: "cursor-not-allowed bg-ink/[0.08]! text-ink-faint! shadow-none!",
+  "primary-lg": "cursor-not-allowed bg-ink/[0.08]! text-ink-faint! shadow-none!",
+  "primary-sm": "cursor-not-allowed bg-ink/[0.08]! text-ink-faint! shadow-none!",
+  secondary: "cursor-not-allowed bg-ink/[0.04]! text-ink-faint! shadow-none!",
+  "secondary-sm": "cursor-not-allowed bg-ink/[0.04]! text-ink-faint! shadow-none!",
+  danger: "cursor-not-allowed bg-ink/[0.08]! text-ink-faint! shadow-none!",
   text: "cursor-not-allowed bg-transparent! text-ink-faint!",
 };
 

@@ -22,7 +22,7 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/developers",
-  title: "Developers — WHYB Voice",
+  title: "AI calling API and webhooks — WHYB Voice",
   description:
     "The WHYB Voice public API and signed webhooks: keys, versions, limits, every endpoint " +
     "with the permission it needs, and the events you can receive.",

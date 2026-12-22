@@ -60,7 +60,7 @@ import { destinationName } from "./destinationName";
  * re-fetchable: a settings page that re-displays a shared secret turns every screenshot
  * into a key disclosure. The list shows a fingerprint so two endpoints can be told apart.
  *
- * The order is: accounts agents use with the keys beside them, what they do with them on calls,
+ * The order is: accounts agents use, keys, what agents do with them on calls,
  * where results go, WhatsApp, and what was sent. Destinations stand full width: their columns and three buttons do not fit a
  * side column.
  *

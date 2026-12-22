@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 
-import { siteJsonLd } from "@/lib/seo/structuredData";
+import { siteJsonLd, type JsonLdNode } from "@/lib/seo/structuredData";
 
 /**
  * The site's JSON-LD, in the one shape a strict Content-Security-Policy will actually run.
@@ -52,6 +52,24 @@ export async function StructuredData() {
       // The only way to emit a script body in React. The content is `JSON.stringify` of an
       // object this repository builds — never user input, never an API response.
       dangerouslySetInnerHTML={{ __html: json }}
+    />
+  );
+}
+
+/**
+ * One page's own JSON-LD, beside the site-wide graph above.
+ *
+ * Not async and without the nonce, because the pages that carry it are rendered without a
+ * request in the suite, where `headers()` throws. It needs none: the HTML standard's "prepare
+ * the script element" returns at an unrecognised `type` before it reaches the CSP check, so a
+ * data block is never blocked (html.spec.whatwg.org/multipage/scripting.html).
+ */
+export function JsonLd({ graph }: { graph: JsonLdNode }) {
+  return (
+    <script
+      type="application/ld+json"
+      // Our own strings only, and `<` escaped as above.
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(graph).replace(/</g, "\\u003c") }}
     />
   );
 }

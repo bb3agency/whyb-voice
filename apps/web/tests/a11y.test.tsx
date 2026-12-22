@@ -178,6 +178,7 @@ import InvitePage from "@/app/invite/page";
 import OAuthCallbackPage from "@/app/oauth/callback/[provider]/page";
 import LegalDocumentRoute from "@/app/legal/[slug]/page";
 import LegalIndexPage from "@/app/legal/page";
+import TradePage from "@/app/industries/[slug]/page";
 import IndustriesPage from "@/app/industries/page";
 import PricingPage from "@/app/pricing/page";
 import StatusPage from "@/app/status/page";
@@ -186,11 +187,16 @@ import AtAGlancePage from "@/app/(public)/at-a-glance/page";
 import BusinessTypesPage from "@/app/(public)/business-types/page";
 import ComparePage from "@/app/(public)/compare/[slug]/page";
 import PublicDevelopersPage from "@/app/(public)/developers/page";
+import GuidePage from "@/app/(public)/guides/[slug]/page";
+import GuidesPage from "@/app/(public)/guides/page";
+import PublicIntegrationPage from "@/app/(public)/integrations/[slug]/page";
+import PublicIntegrationsPage from "@/app/(public)/integrations/page";
 import JobCampaignsPage from "@/app/(public)/jobs/campaigns/page";
 import JobLeadCallPage from "@/app/(public)/jobs/lead-call/page";
 import JobMissedCallPage from "@/app/(public)/jobs/missed-call-call-back/page";
 import JobReceptionistPage from "@/app/(public)/jobs/receptionist/page";
 import JobRemindersPage from "@/app/(public)/jobs/reminders/page";
+import PlacePage from "@/app/(public)/telugu/[slug]/page";
 import TeluguPage from "@/app/(public)/telugu/page";
 import TrustPage from "@/app/(public)/trust/page";
 import PartnersPage from "@/app/partners/page";
@@ -4517,6 +4523,22 @@ const CLIENT_SCREENS: Screen[] = [
     element: () => <ComparePage params={Promise.resolve({ slug: "calling-software" })} />,
     routes: RATE_CARD_ROUTES,
   },
+  { file: "(public)/guides/page.tsx", realm: "client", element: () => <GuidesPage />, routes: {} },
+  { file: "(public)/integrations/page.tsx", realm: "client", element: () => <PublicIntegrationsPage />, routes: {} },
+  // One of each kind, chosen for holding every sort of block; the browser gate opens them all.
+  ...(
+    [
+      ["(public)/guides/[slug]", GuidePage, "ai-receptionist-for-small-business"],
+      ["(public)/integrations/[slug]", PublicIntegrationPage, "whatsapp"],
+      ["industries/[slug]", TradePage, "clinics"],
+      ["(public)/telugu/[slug]", PlacePage, "vijayawada"],
+    ] as const
+  ).map(([dir, Page, slug]) => ({
+    file: `${dir}/page.tsx`,
+    realm: "client" as const,
+    element: () => <Page params={Promise.resolve({ slug })} />,
+    routes: RATE_CARD_ROUTES,
+  })),
   // The public legal pages. Swept here so the coverage guard below sees them, and swept
   // AGAIN — over all eight documents rather than this one representative — in
   // tests/legal.test.tsx, because the documents differ in content and only one of them

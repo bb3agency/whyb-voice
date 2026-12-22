@@ -12,9 +12,9 @@
  * - PASTE A KEY (WhatsApp providers, Razorpay, the client's own API): sealed on save and
  *   never shown again — the list carries a fingerprint only.
  *
- * One list of services, each row saying whether it is connected and to what (REDESIGN-2).
- * It used to be four "Connect" cards above a separate list of what was connected, so the
- * owner read the same fact in two places and matched them up themselves.
+ * Every service stands in ONE place: a connected one is a box with its accounts, and one that is
+ * not yet is a box under "Connect more". Never both, or the owner reads the same fact twice and
+ * matches them up themselves (REDESIGN-2).
  *
  * Only the owner connects or removes an account; an operator viewing the account is
  * refused by the server with the reason, which renders here as the error.
@@ -22,14 +22,13 @@
 
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { KeyRound } from "lucide-react";
+import { KeyRound, Plus } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Why } from "@/components/why";
-import { PageColumns } from "@/components/console/panel";
+import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
-import { IconTile } from "@/components/console/iconTile";
 import { StatusPill } from "@/components/console/statusPill";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { FieldMessage, useFormValidation } from "@/components/formValidation";
@@ -62,11 +61,11 @@ import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 
 import type { KeyKind } from "../agents/actions/params";
 import { INTEGRATIONS_ON_CALLS, INTEGRATION_ACCOUNTS, INTEGRATION_KEYS } from "./anchors";
+import { AccountLine, ProviderBox, ProviderGrid } from "./ProviderBox";
 import { SectionBoundary } from "./SectionBoundary";
-import { AccountLine, CONNECT_WIDTH, ServiceRow } from "./ServiceRow";
 import { UsedBy, WhatStops } from "./UsedBy";
 import { useAccountSignIn } from "./useAccountSignIn";
-import { WhatsAppRow } from "./whatsapp/WhatsAppRow";
+import { WhatsAppEntry, useWhatsAppState } from "./whatsapp/WhatsAppEntry";
 import { WhatsAppSection } from "./whatsapp/WhatsAppSection";
 import { CallerMessagesPanel } from "@/components/whatsapp/CallerMessages";
 import { wordsFor } from "@/lib/plainWords";
@@ -76,7 +75,7 @@ import { useScrollToHash } from "@/lib/scrollToHash";
 const CRM_WHY = [
   "We find callers by their number, with or without +91 or a 0 in front.",
   "We add a new record or update the one we find. We never delete anything.",
-  "After each call we add a note with its summary.",
+  "A save made after a call adds a note with the call's summary.",
 ];
 
 /** `why` opens after `what`, one sentence per line. */
@@ -112,7 +111,7 @@ const KEY_KINDS: { kind: KeyKind; label: string; hint: string; named: string }[]
   {
     kind: "razorpay",
     label: "Razorpay keys",
-    hint: "Razorpay → Account & Settings → API Keys.",
+    hint: "Razorpay → Account & Settings → Websites & API keys.",
     named: "Payments account",
   },
   { kind: "custom_api", label: "Your own API key", hint: "Sent only to your own address.", named: "Our booking system" },
@@ -170,7 +169,7 @@ export function ConnectedAccounts({
    * working). Disconnect is always beside it.
    */
   const accountActions = (c: IntegrationCredential) => (
-    <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+    <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
       {needsReconnect(c) ? (
         <ActionButton
           variant="primary-sm"
@@ -257,7 +256,6 @@ export function ConnectedAccounts({
   const keysPanel = (
     <div id={INTEGRATION_KEYS} ref={keysRef} className="scroll-mt-5">
       <Section
-        panel
         title="Keys"
         description="Paste a key once. We never show it again."
         action={
@@ -268,11 +266,18 @@ export function ConnectedAccounts({
             onClick={() => setAdding((v) => !v)}
             aria-expanded={adding}
           >
+            <Plus aria-hidden className="h-4 w-4" />
             Add a key
           </button>
         }
       >
-        {adding ? <AddKey key={addKind} session={session} initialKind={addKind} onDone={() => setAdding(false)} /> : null}
+        {adding ? (
+          <Panel className={keys.length > 0 ? "mb-4" : ""}>
+            <div className="max-w-xl">
+              <AddKey key={addKind} session={session} initialKind={addKind} onDone={() => setAdding(false)} />
+            </div>
+          </Panel>
+        ) : null}
         {/* The same read as the accounts list, whose notice carries the retry: here the
             failure is named, never left as an empty card that reads like "no keys". */}
         {creds.isPending ? (
@@ -284,21 +289,32 @@ export function ConnectedAccounts({
           <p className="text-body text-ink-muted">No keys yet.</p>
         ) : null}
         {keys.length > 0 ? (
-          <ul className="divide-y divide-line border-y border-line">
+          <ProviderGrid roomy>
             {keys.map((c) => (
-              <li key={c.id} className="space-y-2 py-3.5 first:pt-0 last:pb-0">
-                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                  <div className="flex min-w-0 items-center gap-4">
-                    <IconTile service={c.kind} icon={KeyRound} />
-                    <div className="min-w-0">
-                      <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{c.label}</p>
-                      <p className="text-meta text-ink-muted">
-                        {wordsFor(PROVIDER_LABELS, c.kind)} · ····{c.last_four}
-                      </p>
-                      <UsedBy usage={usage.data} ids={[c.id]} />
-                    </div>
-                  </div>
-                  <span className="flex flex-wrap items-center gap-x-4">
+              <ProviderBox
+                key={c.id}
+                service={c.kind}
+                icon={KeyRound}
+                name={c.label}
+                what={
+                  <>
+                    <p>
+                      {wordsFor(PROVIDER_LABELS, c.kind)} · ····{c.last_four}
+                    </p>
+                    <UsedBy usage={usage.data} ids={[c.id]} />
+                  </>
+                }
+                result={
+                  <>
+                    {checkResult(c)}
+                    {replacing === c.id ? (
+                      <ReplaceKey session={session} saved={c} onDone={() => setReplacing(null)} />
+                    ) : null}
+                  </>
+                }
+                action={
+                  <>
+                    {accountActions(c)}
                     {canConnect && KEY_KINDS.some((k) => k.kind === c.kind) ? (
                       <button
                         type="button"
@@ -310,129 +326,135 @@ export function ConnectedAccounts({
                         Replace
                       </button>
                     ) : null}
-                    {accountActions(c)}
-                  </span>
-                </div>
-                {checkResult(c)}
-                {replacing === c.id ? (
-                  <ReplaceKey session={session} saved={c} onDone={() => setReplacing(null)} />
-                ) : null}
-              </li>
+                  </>
+                }
+              />
             ))}
-          </ul>
+          </ProviderGrid>
         ) : null}
       </Section>
     </div>
   );
 
-  const anyUnavailable =
-    status.data !== undefined &&
-    creds.data !== undefined &&
-    SIGN_IN.some((s) => status.data[s.kind] !== true && !creds.data.some((c) => c.kind === s.kind));
+  const whatsApp = useWhatsAppState(session, whatsAppKeys);
+  const services = SIGN_IN.map((s) => ({
+    ...s,
+    mine: creds.data?.filter((c) => c.kind === s.kind) ?? [],
+    available: status.data?.[s.kind] === true,
+  }));
+  const connected = services.filter((s) => s.mine.length > 0);
+  const others = services.filter((s) => s.mine.length === 0);
+
+  /** The one press that starts a sign-in for a service, whichever way it looks. */
+  const signInButton = (s: (typeof services)[number]) => ({
+    status: statusFor(s.kind),
+    disabled: !canConnect || !s.available || (connect.isPending && connect.variables !== s.kind),
+    onClick: () => signIn(s.kind),
+    pendingLabel: complete.isPending ? "Finishing…" : "Opening sign-in…",
+    successLabel: "Connected",
+  });
+  // What we do in the account, behind "Why?" after the line it explains.
+  const whatWeDo = (s: (typeof services)[number]) => (
+    <>
+      {s.what}{" "}
+      {s.why && (s.available || s.mine.length > 0) ? (
+        <Why inline>
+          {(Array.isArray(s.why) ? s.why : [s.why]).map((line) => (
+            <span key={line} className="block">
+              {line}
+            </span>
+          ))}
+        </Why>
+      ) : null}
+    </>
+  );
+
+  const anyUnavailable = status.data !== undefined && creds.data !== undefined && others.some((s) => !s.available);
 
   return (
     <>
       <div id={INTEGRATION_ACCOUNTS} className="scroll-mt-5">
-      <PageColumns side={keysPanel}>
         <Section
-          panel
           title="Accounts your agents use"
           description="Connect each one once. Then choose which agents may use it."
         >
           {/* Both reads decide each row: without the status, every service would read "Not
               available yet" while it loads or after it failed, which is a false statement. */}
-          {creds.isPending || status.isPending ? (
+          {creds.isPending || status.isPending || whatsApp.loading ? (
             <Skeleton rows={4} />
           ) : creds.isError ? (
             <ProblemNotice error={creds.error} onRetry={() => void creds.refetch()} />
           ) : status.isError ? (
             <ProblemNotice error={status.error} onRetry={() => void status.refetch()} />
           ) : (
-            <ul className="divide-y divide-line border-y border-line">
-              {SIGN_IN.map((s) => {
-                const available = status.data?.[s.kind] === true;
-                const mine = creds.data.filter((c) => c.kind === s.kind);
-                // Nothing to press and nothing connected: a status line, not a dead button.
-                const unavailable = !available && mine.length === 0;
-                return (
-                  <ServiceRow
-                    key={s.kind}
-                    service={s.kind}
-                    name={s.label}
-                    state={
-                      mine.some(needsReconnect) ? (
-                        <StatusPill tone="warn">Needs reconnecting</StatusPill>
-                      ) : mine.length > 0 ? (
-                        <StatusPill tone="ok">Connected</StatusPill>
-                      ) : (
-                        <StatusPill>{unavailable ? "Not available yet" : "Not connected"}</StatusPill>
-                      )
-                    }
-                    what={
-                      <>
-                        {s.what}{" "}
-                        {!unavailable && s.why ? (
-                          <Why inline>
-                            {(Array.isArray(s.why) ? s.why : [s.why]).map((line) => (
-                              <span key={line} className="block">
-                                {line}
-                              </span>
-                            ))}
-                          </Why>
-                        ) : null}
-                      </>
-                    }
-                    action={
-                      unavailable ? null : mine.length === 0 ? (
-                        <ActionButton
-                          variant="secondary-sm"
-                          className={CONNECT_WIDTH}
-                          status={statusFor(s.kind)}
-                          disabled={!canConnect || !available || (connect.isPending && connect.variables !== s.kind)}
-                          onClick={() => signIn(s.kind)}
-                          pendingLabel={complete.isPending ? "Finishing…" : "Opening sign-in…"}
-                          successLabel="Connected"
-                        >
-                          Connect {s.label}
-                        </ActionButton>
-                      ) : (
-                        // A second account is the rare case: a quiet link, so the row's one
-                        // button stays the one for the account it has.
-                        <ActionButton
-                          variant="text"
-                          labelAt="row-end"
-                          status={statusFor(s.kind)}
-                          disabled={!canConnect || !available || (connect.isPending && connect.variables !== s.kind)}
-                          onClick={() => signIn(s.kind)}
-                          pendingLabel={complete.isPending ? "Finishing…" : "Opening sign-in…"}
-                          successLabel="Connected"
-                        >
+            <div className="space-y-5">
+              {connected.length > 0 || whatsApp.connected ? (
+                <ProviderGrid roomy>
+                  {connected.map((s) => (
+                    <ProviderBox
+                      key={s.kind}
+                      service={s.kind}
+                      name={s.label}
+                      state={
+                        s.mine.some(needsReconnect) ? (
+                          <StatusPill tone="warn">Needs reconnecting</StatusPill>
+                        ) : (
+                          <StatusPill tone="ok">Connected</StatusPill>
+                        )
+                      }
+                      what={whatWeDo(s)}
+                      result={signInResult(s.kind)}
+                      action={
+                        // A second account is the rare case: a quiet button, so the
+                        // accounts' own buttons come first.
+                        <ActionButton variant="text" {...signInButton(s)}>
+                          <Plus aria-hidden className="h-4 w-4" />
                           Connect another
                         </ActionButton>
-                      )
-                    }
-                  >
-                    {mine.length > 0 || signInResult(s.kind) ? (
-                      <>
-                        {mine.map((c) => (
-                          <div key={c.id} className="space-y-1.5">
-                            <AccountLine actions={accountActions(c)}>
-                              <p className="text-body text-ink [overflow-wrap:anywhere]">
-                                <AccountName name={c.label} />
-                              </p>
-                              <UsedBy usage={usage.data} ids={[c.id]} />
-                            </AccountLine>
-                            {checkResult(c)}
-                          </div>
-                        ))}
-                        {signInResult(s.kind)}
-                      </>
-                    ) : null}
-                  </ServiceRow>
-                );
-              })}
-              <WhatsAppRow session={session} usage={usage.data} providerKeys={whatsAppKeys} />
-            </ul>
+                      }
+                    >
+                      {s.mine.map((c) => (
+                        <AccountLine key={c.id} actions={accountActions(c)} result={checkResult(c)}>
+                          <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
+                            <AccountName name={c.label} />
+                          </p>
+                          <UsedBy usage={usage.data} ids={[c.id]} />
+                        </AccountLine>
+                      ))}
+                    </ProviderBox>
+                  ))}
+                  {whatsApp.connected ? <WhatsAppEntry whatsApp={whatsApp} usage={usage.data} /> : null}
+                </ProviderGrid>
+              ) : null}
+              {others.length > 0 || !whatsApp.connected ? (
+                <div className="space-y-3">
+                  {connected.length > 0 || whatsApp.connected ? (
+                    <h3 className="text-body font-semibold text-ink">Connect more</h3>
+                  ) : null}
+                  <ProviderGrid>
+                    {others.map((s) => (
+                      <ProviderBox
+                        key={s.kind}
+                        service={s.kind}
+                        name={s.label}
+                        state={s.available ? null : <StatusPill>Not available yet</StatusPill>}
+                        what={whatWeDo(s)}
+                        result={signInResult(s.kind)}
+                        // Nothing to press while it cannot be connected: no dead button.
+                        action={
+                          s.available ? (
+                            <ActionButton variant="secondary-sm" {...signInButton(s)}>
+                              Connect {s.label}
+                            </ActionButton>
+                          ) : null
+                        }
+                      />
+                    ))}
+                    {whatsApp.connected ? null : <WhatsAppEntry whatsApp={whatsApp} usage={usage.data} />}
+                  </ProviderGrid>
+                </div>
+              ) : null}
+            </div>
           )}
           {anyUnavailable ? (
             <p className="mt-3 text-meta text-ink-muted">
@@ -444,8 +466,8 @@ export function ConnectedAccounts({
             </p>
           ) : null}
         </Section>
-      </PageColumns>
       </div>
+      {keysPanel}
 
       {children}
 
@@ -646,7 +668,7 @@ function AddKey({
 
   return (
     <form
-      className="mb-6 max-w-md space-y-3"
+      className="max-w-md space-y-3"
       noValidate
       onSubmit={valid.onSubmit(() => {
         create.mutate(

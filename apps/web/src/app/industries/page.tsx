@@ -8,6 +8,7 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
 import { HOME } from "@/components/marketing/home/band";
 import { MockStage } from "@/components/marketing/home/mockups/stage";
 import { IndustryCallMock } from "@/components/marketing/industries/industryCall";
+import { PageCards } from "@/components/marketing/estate/contentParts";
 import { Reveal } from "@/components/marketing/motion";
 import {
   ClosingCta,
@@ -18,6 +19,7 @@ import {
   PILL_LINK,
   SHELL,
 } from "@/components/marketing/pageShell";
+import { TRADES } from "@/lib/marketing/content";
 import { INDUSTRIES } from "@/lib/marketing/industries";
 
 /**
@@ -44,7 +46,7 @@ import { INDUSTRIES } from "@/lib/marketing/industries";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/industries",
-  title: "Industries — WHYB Voice",
+  title: "AI phone agents by industry — WHYB Voice",
   description:
     "What a WHYB Voice agent asks, and what the owner receives, for clinics, property " +
     "offices, insurance advisors and coaching centres in Andhra Pradesh and Telangana.",
@@ -188,6 +190,20 @@ export default function IndustriesPage() {
         </section>
       ))}
 
+      {TRADES.length > 0 ? (
+        <section id="in-depth" className="scroll-mt-20 border-t border-line">
+          <div className={`${SHELL} ${HOME.chapter}`}>
+            <h2 className="max-w-3xl text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl lg:text-4xl">
+              One trade at a time, in depth
+            </h2>
+            <p className="mt-4 mb-10 max-w-2xl text-lg text-pretty text-ink-muted">
+              Who rings, a whole call written out, and what the agent hands to a person.
+            </p>
+            <PageCards base="/industries" pages={TRADES} />
+          </div>
+        </section>
+      ) : null}
+
       <section className="border-t border-line">
         <div className={`${SHELL} ${HOME.chapter}`}>
           <h2 className="max-w-3xl text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl lg:text-4xl">
@@ -196,6 +212,12 @@ export default function IndustriesPage() {
           <p className="mt-4 max-w-2xl text-lg text-pretty text-ink-muted">
             Nothing is locked to a line of work. For any other trade you write the list of
             things the agent has to find out, and that is the whole difference.
+          </p>
+          <p className="mt-4 max-w-2xl text-lg text-pretty text-ink-muted">
+            <Link href="/business-types" className={INLINE_LINK}>
+              See the list for every kind of business
+            </Link>
+            .
           </p>
           <p className="mt-4 max-w-2xl text-lg text-pretty text-ink-muted">
             What the agent can do with those answers is the same in every trade —{" "}

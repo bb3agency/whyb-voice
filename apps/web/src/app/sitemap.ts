@@ -33,10 +33,11 @@ import { HELD_ROUTES, PUBLIC_ROUTES, isDisallowedPath, siteUrl } from "@/lib/sit
  *
  * ## `lastModified`
  *
- * Present on the eight legal documents and ABSENT everywhere else, deliberately. A legal
- * document has a real, published effective date (`LEGAL_VERSIONS[slug].effectiveDate`,
- * mirrored from `apps/api/legal/catalogue.py` and drift-checked in CI), so that is a fact
- * this repository holds. A marketing page has no such fact: nothing in the tree records
+ * Present on the eight legal documents and on the dated search pages (`lib/site.DatedPage`),
+ * and ABSENT everywhere else, deliberately. A legal document has a real, published effective
+ * date (`LEGAL_VERSIONS[slug].effectiveDate`, mirrored from `apps/api/legal/catalogue.py` and
+ * drift-checked in CI), so that is a fact this repository holds; a dated page states its own.
+ * Any other marketing page has no such fact: nothing in the tree records
  * when `/pricing`'s copy last changed, and `new Date()` — the value it is tempting to
  * write — would tell every crawler that every page changed on the day of the request,
  * which is a false statement made continuously and the fastest way to have the field
@@ -49,6 +50,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: siteUrl(route.path),
     changeFrequency: route.changeFrequency,
     priority: route.priority,
+    ...(route.updated ? { lastModified: new Date(`${route.updated}T00:00:00+05:30`) } : {}),
   }));
 
   const legal: MetadataRoute.Sitemap = LEGAL_DOCUMENTS.map((doc) => {

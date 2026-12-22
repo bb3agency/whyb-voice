@@ -10,7 +10,10 @@ import {
 } from "@/components/marketing/estate/blocks";
 import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
 import { PageHero } from "@/components/marketing/why/pageHero";
+import { ExampleCall } from "@/components/marketing/estate/contentPage";
+import { PageCards } from "@/components/marketing/estate/contentParts";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
+import { PLACES } from "@/lib/marketing/content";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 
 /**
@@ -21,6 +24,8 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  * nothing until his text is put here. Each English claim rests on code:
  *
  * - the three offered languages, Telugu first: `whyb_shared.languages.OFFERED_LANGUAGE_IDS`;
+ * - one agent, several languages, and when it changes: `agents.languages_extra` (D-815) and
+ *   `whyb_shared.engine._SWITCH_RULE` (D-988), on both engines (`docs/ENGINE-PARITY.md`);
  * - the truthful answers in the call's language: `compliance/disclosure.py`, keyed by language;
  * - a Telugu booking among the tested calls: `lib/marketing/compliance.TESTED_SCENARIOS`,
  *   backed by `telugu_script_booking` in the golden transcripts;
@@ -30,10 +35,10 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/telugu",
-  title: "AI phone calls in Telugu — WHYB Voice",
+  title: "Telugu AI voice agent for phone calls — WHYB Voice",
   description:
-    "What a WHYB Voice agent does in Telugu: the languages it speaks, how it answers when " +
-    "asked if it is an AI, and what we have and have not measured.",
+    "An AI agent that answers and makes your business calls in Telugu, and moves to Hindi or " +
+    "English when the caller does. What it does, an example, and what we have not measured.",
 });
 
 /** The founder's Telugu text. Null until written; never machine-translated. */
@@ -43,8 +48,8 @@ const POINTS: readonly { title: string; body: string }[] = [
   {
     title: "Telugu, Hindi and English",
     body:
-      "Each agent speaks one of the three, and Telugu is first in the list. A business can run a " +
-      "Telugu agent on one line and an English one on another.",
+      "One agent can have all three, on one phone number. You choose the language it greets in and " +
+      "which others it may use. An agent you give only Telugu stays in Telugu.",
   },
   {
     title: "Its honest answers, in the caller’s language",
@@ -66,13 +71,21 @@ const POINTS: readonly { title: string; body: string }[] = [
   },
 ];
 
+const CHANGING_LANGUAGE = [
+  { who: "Agent", says: "(Telugu) Good evening, Sanjeevani Clinic. How can I help?" },
+  { who: "Caller", says: "(Telugu) Is the doctor there tomorrow? It is for our watchman. I will give him the phone." },
+  { who: "Agent", says: "(Telugu) Yes, from ten in the morning. Please give him the phone." },
+  { who: "Caller", says: "(Hindi) Hello. My back has been hurting for a week. Can I come at eleven?" },
+  { who: "Agent", says: "(Hindi) I will ask for eleven. May I have your name, please?" },
+] as const;
+
 export default async function TeluguPage() {
   const card = await fetchPublicRateCard();
   return (
     <MarketingPage>
       <PageHero
         label="Telugu calls"
-        title="An agent that speaks Telugu"
+        title="A Telugu AI voice agent for your business calls"
         lede="WHYB Voice was built for businesses whose callers speak Telugu. Here is what that means on a call, and what we have not yet measured."
       />
 
@@ -86,6 +99,33 @@ export default async function TeluguPage() {
               </div>
             ))}
           </dl>
+        </Band>
+      </Chapter>
+
+      <Chapter tone="raised">
+        <Band
+          id="changing-language"
+          title="It changes language when the caller does"
+          lede="A word of English in a Telugu sentence is only how people talk, so the agent stays in Telugu. It changes when the caller asks, or speaks two full sentences in another language."
+        >
+          <div className={`${HOME.contentGap} max-w-3xl`}>
+            <ExampleCall
+              caption="An example of how such a call can go, shown here in English. The clinic is made up."
+              lines={CHANGING_LANGUAGE}
+            />
+          </div>
+        </Band>
+      </Chapter>
+
+      <Chapter tone="app">
+        <Band
+          id="places"
+          title="What the phone is like in your city"
+          lede="A chilli trader and a lorry workshop do not get the same calls. Each page starts from that city’s own trades, seasons and callers."
+        >
+          <div className={HOME.contentGap}>
+            <PageCards base="/telugu" pages={PLACES} />
+          </div>
         </Band>
       </Chapter>
 
@@ -104,6 +144,11 @@ export default async function TeluguPage() {
       <DialRulesBand />
       <NextReads
         links={[
+          {
+            href: "/guides/choosing-a-telugu-ai-voice-agent",
+            title: "Test any Telugu agent yourself",
+            body: "Eight calls to make before you pay anybody, us included.",
+          },
           { href: "/jobs/receptionist", title: "Answering your phone", body: "The agent on your own line." },
           { href: "/business-types", title: "Business types", body: "What an agent writes down for each kind of business." },
           { href: "/trust", title: "The rules on every dial", body: "What every call keeps to, and how." },

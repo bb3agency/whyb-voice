@@ -145,7 +145,9 @@ describe("what a client reads names no vendor and no setting", () => {
     )) {
       WIRE_NAME.lastIndex = 0;
       let match: RegExpExecArray | null;
-      while ((match = WIRE_NAME.exec(entry.text)) !== null) found.push(report(entry, match[0]));
+      // The address behind a link is not read; the words of the link are.
+      const read = entry.text.replace(/\]\([^)]*\)/g, "]");
+      while ((match = WIRE_NAME.exec(read)) !== null) found.push(report(entry, match[0]));
     }
     expect(
       found,

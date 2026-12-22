@@ -90,6 +90,8 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/roi" },
   { path: "/solutions" },
   { path: "/industries" },
+  { path: "/guides" },
+  { path: "/integrations" },
   { path: "/why-whyb-voice" },
   { path: "/security" },
   { path: "/resources" },

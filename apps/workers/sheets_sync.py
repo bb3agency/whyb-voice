@@ -301,6 +301,7 @@ async def append_event(
     data: dict[str, Any],
     delivery_id: Any,
     attempt: int = 1,
+    occurred_at: str | None = None,
 ) -> service.DeliveryResult:
     """Turn one normalized event into one row and hand it to the transport.
 
@@ -309,9 +310,8 @@ async def append_event(
     unstated result would read as a blip and a permanent refusal would be retried three
     times to reach the same no.
 
-    `data` arrives already redacted per endpoint (`service.enqueue_event` applies the
-    `include_raw_phone` opt-in at the fan-out, which is the last point that knows which
-    endpoint a payload is for). Nothing is re-masked here and nothing is un-masked.
+    `data` arrives with the caller's full number (`service.sends_full_phone`) and with its
+    transcript-derived text already redacted. Nothing is masked or un-masked here.
     """
     mapping = endpoint.get("mapping") or {}
 
@@ -333,13 +333,14 @@ async def append_event(
         # keys shifts every value the first time a field is absent.
         return _refused(f"no_column_order:{event}")
 
+    row = service.sheet_data(event, data, occurred_at)
     transport = get_sheets_transport(client_token_source(tenant_id, credential_id))
     result = await transport.append(
         SheetAppend(
             spreadsheet_id=spreadsheet_id,
             worksheet=service.sheet_worksheet(mapping),
             header=tuple(service.sheet_header(columns, mapping)),
-            values=tuple(service.sheet_row(data, columns, delivery_id)),
+            values=tuple(service.sheet_row(row, columns, delivery_id)),
             credential_ref=credential_ref,
             # THE residual window, closed. `deliver_outbound_webhook` already refuses a
             # delivery recorded `delivered`, so the only way a duplicate can happen is a

@@ -1,9 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
-import { ImageResponse } from "next/og";
-
 import { OG_IMAGE, OG_IMAGE_ALT } from "@/lib/seo/metadata";
+import { shareCard } from "@/lib/seo/shareCard";
 import { SITE_DESCRIPTION } from "@/lib/seo/structuredData";
 
 /**
@@ -21,22 +17,7 @@ import { SITE_DESCRIPTION } from "@/lib/seo/structuredData";
  * Open Graph documents (it is 1.91:1, which is also what `summary_large_image` wants), and
  * it is what `lib/seo/metadata.ts` sets `twitter.card` on the strength of.
  *
- * ## The fonts are READ FROM DISK, and `fetch(new URL(..., import.meta.url))` DOES NOT WORK
- *
- * That is the shape most examples of this route use, and it was written here first and
- * MEASURED FAILING — `GET /opengraph-image` returned 500 with
- * *"Failed to parse URL from /_next/static/media/Nilo-SemiBold.cb07cb68.otf"*
- * (next 15.5.21, `next dev`, 9 Sep 2026). The bundler rewrites the asset URL to a
- * ROOT-RELATIVE path, and `fetch` has no origin to resolve it against on the server.
- *
- * `readFile(join(process.cwd(), ...))` is the shape that works, and the working directory
- * it depends on is a fact this repository fixes rather than hopes for: `pnpm dev`,
- * `pnpm start` and the deployed pm2 process all run with `apps/web` as cwd
- * (`ecosystem.config.cjs` sets `cwd: __dirname`, which is this directory).
- *
- * OTF rather than the WOFF2 files this app also ships: satori (what `ImageResponse` renders
- * with) reads TTF, OTF and WOFF and does NOT read WOFF2. `Nilo-*.otf` is what
- * `app/layout.tsx` already loads through `next/font/local`.
+ * How it is drawn, and why the fonts are read from disk, is `lib/seo/shareCard.tsx`.
  *
  * ## LIGHT ONLY (D-471)
  *
@@ -55,60 +36,6 @@ export const contentType = "image/png";
 /** The card's own words. Deliberately the site's name and nothing a page could contradict. */
 const HEADLINE = "AI phone agents for Indian businesses";
 
-/** From `globals.css` `:root` — `--brand-strong`, `--surface`, `--text`. */
-const BRAND_STRONG = "#0f6b3d";
-const SURFACE = "#ffffff";
-const INK = "#171a1c";
-const INK_MUTED = "#475569";
-
-export default async function OpengraphImage() {
-  const fonts = join(process.cwd(), "src", "fonts");
-  const [semibold, regular, mark] = await Promise.all([
-    readFile(join(fonts, "Nilo-SemiBold.otf")),
-    readFile(join(fonts, "Nilo-Regular.otf")),
-    readFile(join(process.cwd(), "public", "brand", "icon.png")),
-  ]);
-
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          background: SURFACE,
-          padding: "72px 80px",
-          // satori has no cascade: every text node inherits from here or states its own.
-          fontFamily: "Nilo",
-          color: INK,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- drawn into a PNG by satori */}
-          <img src={`data:image/png;base64,${mark.toString("base64")}`} alt="" width={64} height={64} />
-          <div style={{ fontSize: 40, fontWeight: 600, color: BRAND_STRONG }}>WHYB Voice</div>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-          <div style={{ fontSize: 76, fontWeight: 600, lineHeight: 1.05, maxWidth: 980 }}>
-            {HEADLINE}
-          </div>
-          <div style={{ fontSize: 30, lineHeight: 1.4, color: INK_MUTED, maxWidth: 940 }}>
-            {SITE_DESCRIPTION}
-          </div>
-        </div>
-
-        <div style={{ display: "flex", height: 10, background: BRAND_STRONG, borderRadius: 5 }} />
-      </div>
-    ),
-    {
-      ...size,
-      fonts: [
-        { name: "Nilo", data: semibold, weight: 600, style: "normal" },
-        { name: "Nilo", data: regular, weight: 400, style: "normal" },
-      ],
-    },
-  );
+export default function OpengraphImage() {
+  return shareCard({ headline: HEADLINE, body: SITE_DESCRIPTION });
 }

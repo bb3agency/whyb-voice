@@ -100,7 +100,9 @@ true` on a test delivery only (§1.5):
   in your endpoint config, not assumed. You can switch it off yourself (Integrations,
   "Change what is sent", or `PATCH /v1/integrations/endpoints/{id}` with
   `"include_raw_phone": false`); from then on every delivery to that endpoint carries the
-  masked number, retries and resends of events queued earlier included.
+  masked number, retries and resends of events queued earlier included. A **Google Sheet**
+  is the exception: it is a file in your own Google account, so it always gets the full
+  number, with nothing to switch on (D-1179).
 - **`created_at` is when the event happened, not when we posted it.** UTC, ISO-8601, and
   identical on every retry of the same `id`. Order by it if your system applies
   last-write-wins to a lead: deliveries can arrive out of order — a retried event is
@@ -116,10 +118,15 @@ A `call.completed` envelope carries in `data`: `call_id`, `lead_id` (may be null
 business (`missed`, `call_back_booked`, `transferred`, …); `business_outcome` is the key of
 the agent's own outcome for your business that the call came to (for example
 `wants_to_buy`), and `business_outcome_label` its name as it read when the call was sorted.
-Both are null when the call came to none of the agent's own outcomes. On a Google Sheet,
-`call.completed` keeps its original seven default columns so a sheet connected before the
-two outcome fields existed stays aligned; add them through the endpoint's `columns` mapping.
-`call.updated` writes all nine by default.
+Both are null when the call came to none of the agent's own outcomes.
+
+**On a Google Sheet** every event is a row under one set of headings (D-1179): the time in
+IST, what happened, the person's full phone number and name, then what the event says about
+the lead, call or campaign, then our ids. A cell the event has nothing for is empty. The
+phone number is there on call events too, although a webhook's `call.completed` names the
+caller only by `lead_id`. A sheet connected before 23 Dec 2026 keeps the columns it was
+connected with, because its heading row is written only once: disconnect it and connect it
+again, to an empty tab, to get the new ones.
 
 **Captured details (`fields`).** `call.completed` and `call.updated` can also carry `fields`:
 the details the agent captured on the call, keyed by that agent's own lead fields (for

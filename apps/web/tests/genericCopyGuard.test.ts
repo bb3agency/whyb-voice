@@ -39,7 +39,13 @@ const CLINIC_ONLY =
 
 /** Places where the word names the clinic business type itself, with the reason. The type's
  * own label and hint come from the server (`whyb_shared/verticals.json`), not from here. */
-const ALLOWED: ReadonlyArray<{ file: string; text: RegExp; reason: string }> = [];
+const ALLOWED: ReadonlyArray<{ file: string; text: RegExp; reason: string }> = [
+  {
+    file: "src/lib/site.ts",
+    text: /^(?:Clinics|Appointment reminder call scripts you can use today)$/,
+    reason: "the link names of the clinic trade page and of the reminder scripts guide",
+  },
+];
 
 /**
  * Files owned by other work that still carry the wording; reported for routing. Each

@@ -143,6 +143,14 @@
    */
   --card-radius: 14px;
   --button-weight: 500;
+  /* The small button's words and height, and the edge and depth of a button (`components/ui.tsx`).
+     Flat here; `look.css` gives them depth. */
+  --button-sm: 0.75rem;
+  --button-sm-height: 0;
+  --button-line: var(--line);
+  --button-line-hover: var(--line);
+  --button-shadow: 0 0 #0000;
+  --button-primary-shadow: 0 0 #0000;
   --type-body: 0.875rem;
   --type-meta: 0.8125rem;
   /* A field's label, its help and its error. */
@@ -1268,6 +1276,10 @@ body {
 
   :lang(te) {
     font-family: var(--font-noto-telugu), var(--font-sans);
+  }
+  /* Not inside a fixed-width block, which keeps its own face. */
+  :is(em, i, cite, dfn, address, .italic):not(.font-mono, .font-mono *) {
+    font-family: var(--font-nilo-italic), var(--font-sans), var(--font-noto-telugu), var(--font-noto-devanagari), ui-sans-serif, system-ui, sans-serif;
   }
   :lang(hi),
   :lang(mr),

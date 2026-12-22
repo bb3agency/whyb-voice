@@ -238,7 +238,7 @@ class CreateSheetEndpointIn(Strict):
     worksheet: str | None = Field(default=None, min_length=1, max_length=100)
     #: The file's own name, so two sheets can be told apart on a screen.
     name: str | None = Field(default=None, max_length=200)
-    #: What each row holds, in order. Empty writes each event's own standard columns.
+    #: What each row holds, in order. Empty writes `service.STANDARD_SHEET_LAYOUT`.
     columns: list[SheetColumnIn] = Field(default_factory=list, max_length=MAX_SHEET_COLUMNS)
     every_call: bool = True
     #: Made from one campaign's or line's page: it is for that one alone.
@@ -444,7 +444,12 @@ def _sheet_layout(columns: list[SheetColumnIn]) -> dict[str, Any]:
             remediation="Choose the columns again.",
             fields=[{"field": "columns", "rule": "known", "message": n} for n in unknown],
         )
-    return {"columns": names, "headers": {c.field: c.heading.strip() for c in columns}}
+    headers = {c.field: c.heading.strip() for c in columns}
+    if "phone" not in headers:
+        # A sheet always carries the full number (D-1179), whichever columns were chosen.
+        names.append("phone")
+        headers["phone"] = "Phone"
+    return {"columns": names, "headers": headers}
 
 
 async def _endpoint_rows(
@@ -796,6 +801,9 @@ async def create_sheets_endpoint(
                 for event in unwritable
             ],
         )
+    # After the check above, which refuses an event no sheet can take by its having no layout.
+    if not payload.columns:
+        mapping |= service.standard_sheet_mapping()
 
     try:
         connection = await creds.resolve_credential(

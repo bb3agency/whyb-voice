@@ -9,38 +9,12 @@ import { SITE_ORIGIN } from "@/lib/site";
 import "./globals.css";
 
 // Nilo, the product typeface (SIL OFL 1.1, Nilo-OFL.txt), self-hosted: no CDN, no CSP egress.
+// The two upright weights are fetched ahead of the page; the OTF files beside them are for the
+// share pictures only (`lib/seo/shareCard`).
 const nilo = localFont({
   src: [
-    {
-      path: "../fonts/Nilo-Extralight.otf",
-      weight: "200",
-      style: "normal",
-    },
-    {
-      path: "../fonts/Nilo-ExtralightItalic.otf",
-      weight: "200",
-      style: "italic",
-    },
-    {
-      path: "../fonts/Nilo-Regular.otf",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../fonts/Nilo-RegularItalic.otf",
-      weight: "400",
-      style: "italic",
-    },
-    {
-      path: "../fonts/Nilo-SemiBold.otf",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../fonts/Nilo-SemiBoldItalic.otf",
-      weight: "600",
-      style: "italic",
-    },
+    { path: "../fonts/Nilo-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/Nilo-SemiBold.woff2", weight: "600", style: "normal" },
   ],
   variable: "--font-nilo",
   // Nilo's own metrics (750 above the line, 200 below, capitals 700) set words about 2px high
@@ -51,6 +25,17 @@ const nilo = localFont({
     { prop: "descent-override", value: "12%" },
     { prop: "line-gap-override", value: "0%" },
   ],
+});
+
+// The italics are a family of their own because `next/font` preloads every file of a family, and
+// few pages hold any; `globals.css` sets italic text in it.
+const niloItalic = localFont({
+  src: [
+    { path: "../fonts/Nilo-RegularItalic.woff2", weight: "400", style: "italic" },
+    { path: "../fonts/Nilo-SemiBoldItalic.woff2", weight: "600", style: "italic" },
+  ],
+  preload: false,
+  variable: "--font-nilo-italic",
 });
 
 // JetBrains Mono for keys, IDs, codes and any fixed-width value an operator reads or
@@ -73,6 +58,8 @@ const jetbrainsMono = localFont({
       style: "normal",
     },
   ],
+  // Codes and keys: most pages show none, so the browser fetches it only where one does.
+  preload: false,
   variable: "--font-jetbrains-mono",
 });
 
@@ -206,7 +193,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${nilo.variable} ${jetbrainsMono.variable} ${notoTelugu.variable} ${notoDevanagari.variable} h-full antialiased`}
+      className={`${nilo.variable} ${niloItalic.variable} ${jetbrainsMono.variable} ${notoTelugu.variable} ${notoDevanagari.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         {children}

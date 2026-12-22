@@ -78,10 +78,10 @@ import {
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/pricing",
-  title: "Pricing — WHYB Voice",
+  title: "AI calling agent price per minute — WHYB Voice",
   description:
-    "How WHYB Voice is billed: prepaid credit at a published rate card, what is metered, " +
-    "spend caps, and the optional monthly platform fee. One pricing model for every client.",
+    "What an AI calling agent costs in India: prepaid credit, a published rate per minute, " +
+    "the fee for a phone number, and a whole month worked out. Unanswered calls are free.",
 });
 
 /** What you are billed FOR. Each is a real meter, not a package name. */
