@@ -368,19 +368,22 @@ describe("WhatsApp in the list of accounts", () => {
     return within(logo?.closest("li") as HTMLElement);
   };
 
-  it("stands after HubSpot with the section's own word, and leads to the section", async () => {
+  it("stands with the connected accounts with the section's own word, and leads to the section", async () => {
     const whatsapp = await row({}, NEW);
     expect(await whatsapp.findByText("Setting up, 3 of 5 done")).toBeTruthy();
     expect(whatsapp.getByText(String(ACCOUNT.display_phone_number))).toBeTruthy();
     const target = whatsapp.getByRole("link", { name: "Manage WhatsApp" }).getAttribute("href");
     expect(document.getElementById(String(target).slice(1))).toBeTruthy();
-    expect(whatsapp.getByText("WhatsApp").closest("li")?.previousElementSibling?.textContent).toContain("HubSpot");
+    // Above "Connect more", where the services not connected yet stand.
+    const more = screen.getByRole("heading", { name: "Connect more" });
+    const place = whatsapp.getByText("WhatsApp").compareDocumentPosition(more);
+    expect(place & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("offers to connect when there is none", async () => {
     const whatsapp = await row({ "/v1/whatsapp": WHATSAPP_READY });
-    expect(await whatsapp.findByText("Not connected")).toBeTruthy();
-    expect(whatsapp.getByRole("link", { name: "Connect WhatsApp" })).toBeTruthy();
+    expect(await whatsapp.findByRole("link", { name: "Connect WhatsApp" })).toBeTruthy();
+    expect(whatsapp.queryByText("Connected")).toBeNull();
   });
 
   it("is connected by a pasted provider key", async () => {

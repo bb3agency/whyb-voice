@@ -3,10 +3,12 @@
 import { Webhook } from "lucide-react";
 
 import { ActionButton } from "@/components/arc/feedback";
+import { RowMenu } from "@/components/arc/menu";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { IconTile } from "@/components/console/iconTile";
+import { TEXT_DANGER_LOOK } from "@/components/console/section";
 import { SheetLink } from "@/components/spreadsheetField";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
 import type { WriteAccess } from "@/lib/api/hooks";
@@ -26,7 +28,8 @@ import { namesOf } from "../agents/actions/sharing";
  *
  * "Stop sending events" stays a visible row button rather than a menu item: it ends a
  * client's lead feed immediately and cannot be undone here, and a high-consequence
- * control is never tucked away (UX-DOCTRINE §3). Its confirmation carries the cost.
+ * control is never tucked away (UX-DOCTRINE §3). Its confirmation carries the cost. A new signing
+ * secret, which few ever need, is behind the row's menu.
  *
  * §52: a failed read AND a paused one (offline: not loading, no error, no data) are both
  * refused here, never shown as "No endpoints yet".
@@ -54,6 +57,8 @@ export function EndpointList({
   /** The failed read's retry; defaults to asking for the destinations again. */
   onRetry?: () => void;
 }) {
+  // Rows without a menu keep its width, so every row's buttons share their edges.
+  const someMenu = endpoints.data?.some((e) => e.active && e.kind === "webhook") ?? false;
   const columns: DataColumn<Endpoint>[] = [
     {
       id: "url",
@@ -136,7 +141,7 @@ export function EndpointList({
         endpoint.active ? (
           // These open a dialog; while a stop or a new secret is being sent, the dialog's own
           // button spins and these hold (native `disabled`, the held-secondary case).
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:flex-nowrap sm:justify-end">
             <ActionButton
               variant="secondary-sm"
               disabled={!write.allowed || busy}
@@ -145,24 +150,30 @@ export function EndpointList({
             >
               Change
             </ActionButton>
-            {endpoint.kind === "webhook" && (
-              <ActionButton
-                variant="secondary-sm"
-                disabled={!write.allowed || busy}
-                onClick={() => onRotate(endpoint)}
-                aria-label={`New signing secret for ${endpoint.url}`}
-              >
-                New signing secret
-              </ActionButton>
-            )}
             <ActionButton
-              variant="secondary-sm"
+              variant="text"
+              className={TEXT_DANGER_LOOK}
               disabled={!write.allowed || busy}
               onClick={() => onStop(endpoint)}
               aria-label={`Stop sending events to ${endpoint.url}`}
             >
               Stop sending events
             </ActionButton>
+            {endpoint.kind === "webhook" ? (
+              <RowMenu
+                label={endpoint.url ?? "this destination"}
+                items={[
+                  {
+                    id: "rotate",
+                    label: "New signing secret",
+                    onSelect: () => onRotate(endpoint),
+                    disabled: !write.allowed || busy,
+                  },
+                ]}
+              />
+            ) : someMenu ? (
+              <span aria-hidden className="hidden w-8 sm:block" />
+            ) : null}
           </div>
         ) : (
           // There is no re-activate route, so a stopped row says how to resume.

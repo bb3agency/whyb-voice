@@ -143,6 +143,14 @@
    */
   --card-radius: 14px;
   --button-weight: 500;
+  /* The small button's words and height, and the edge and depth of a button (`components/ui.tsx`).
+     Flat here; `look.css` gives them depth. */
+  --button-sm: 0.75rem;
+  --button-sm-height: 0;
+  --button-line: var(--line);
+  --button-line-hover: var(--line);
+  --button-shadow: 0 0 #0000;
+  --button-primary-shadow: 0 0 #0000;
   --type-body: 0.875rem;
   --type-meta: 0.8125rem;
 
