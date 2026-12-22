@@ -29,7 +29,7 @@ import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
-import { INTEGRATIONS_ON_CALLS } from "../../integrations/anchors";
+import { INTEGRATIONS_ON_CALLS, SEND_RESULTS } from "../../integrations/anchors";
 import { AccountFixes } from "./AccountFixes";
 import { ActionRow } from "./ActionRow";
 import { AgentIntegrationDrawer } from "./AgentIntegrationDrawer";
@@ -47,6 +47,8 @@ import {
   type AgentIntegration,
 } from "./rows";
 import { useSwitchOnWithheld } from "./viewAsWithheld";
+
+const STEP_LINK = "underline underline-offset-2 hover:text-ink";
 
 const IN_TEXT_LINK = "font-emphasis text-brand-strong underline underline-offset-2";
 
@@ -193,7 +195,7 @@ export function Actions({
         side={
           <Section panel headingLevel={3} title="After the call">
             <div className="flex flex-wrap gap-3">
-              <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/integrations`)}>
+              <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)}>
                 Send results to a sheet or CRM
               </Link>
               <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/follow-ups`)}>
@@ -207,10 +209,9 @@ export function Actions({
           panel
           headingLevel={3}
           title={`What ${agentName} may use on calls`}
-          description="Allow it here, then switch it on in each campaign or line."
           info={
             <p>
-              New campaigns and lines start with these. Each one is set up once, on Integrations. To save somewhere else for one campaign or line, open that
+              New campaigns and lines start with these. To save somewhere else for one campaign or line, open that
               campaign or line and customise it there.
             </p>
           }
@@ -222,6 +223,28 @@ export function Actions({
             ) : undefined
           }
         >
+          {/* The same three steps the Integrations page lists. */}
+          <ol aria-label="How to use one" className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-meta text-ink-muted">
+            <li>
+              1. Set it up once, on{" "}
+              <Link href={integrationsPage} className={STEP_LINK}>
+                Integrations
+              </Link>
+              .
+            </li>
+            <li>2. Allow it here.</li>
+            <li>
+              3. Switch it on in a{" "}
+              <Link href={href(`/c/${session.orgSlug}/campaigns`)} className={STEP_LINK}>
+                campaign
+              </Link>{" "}
+              or{" "}
+              <Link href={href(`/c/${session.orgSlug}/inbound`)} className={STEP_LINK}>
+                line
+              </Link>
+              .
+            </li>
+          </ol>
           {rows.length === 0 ? (
             <EmptyState
               illustration={<EmptySketch kind="deliveries" />}
