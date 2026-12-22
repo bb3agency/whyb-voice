@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**2158 faults: 40 A (broken or unreadable), 556 B (clearly wrong), 1562 C (polish).** 19 of 21 areas are in.
+**2335 faults: 49 A (broken or unreadable), 602 B (clearly wrong), 1684 C (polish).** 20 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -20,6 +20,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [12-billing](12-billing.md) | Billing (/c/sri-clinic/billing and the old addresses /credits, /invoice, /spend, /usage) | 2 | 19 | 69 |
 | [13-client-settings](13-client-settings.md) | Client settings | 2 | 36 | 120 |
 | [14-admin-main](14-admin-main.md) | 14 Admin frame and main admin screens | 2 | 27 | 124 |
+| [15-admin-money-numbers](15-admin-money-numbers.md) | Admin: money, numbers and call checks | 9 | 46 | 122 |
 | [16-admin-client-a](16-admin-client-a.md) | 16 Admin, one client (A): shared header and menu, overview, agents, agent script, numbers, KYC, before-first-c | 2 | 23 | 75 |
 | [17-admin-client-b](17-admin-client-b.md) | Admin, one client (activity, closing, account state, people, feature flags, DND scrub) and operations (alerts, | 3 | 24 | 77 |
 | [18-admin-ops-a](18-admin-ops-a.md) | Admin operations, part A (ops, configuration, engine, voices, voice comparison) | 1 | 44 | 139 |
@@ -56,6 +57,15 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 13-2 | A | Messaging consent > Record drawer, 'They do not want messages', 375 | The chosen words are cut off in the drop-down: | open |
 | 14-1 | A | /admin/new, name and email filled, no business type, 1440 and 1024 | Pressing "Create and invite" does nothing you can see. | open |
 | 14-2 | A | /admin/announcements, New and Change drawer, 1440 | Pressing "Publish now" with an empty message shows nothing when the drawer is scrolled to its end: | open |
+| 15-1 | A | /admin/spend, large figures (12 lakh), 1024 and 375 | The Margin figure breaks. | open |
+| 15-2 | A | T/spend, large figures, 375 | The Margin figure has its minus sign alone on the line above "₹12,73,638.82". | open |
+| 15-3 | A | T/spend, Agents, 375, large figures | The line "₹12,74,856.93 trial covered" runs past the panel edge and is cut ("trial covere"). | open |
+| 15-5 | A | T/spend, Costliest, 1440 | Eight columns in a 728px panel: | open |
+| 15-7 | A | /admin/balances, services table, 1024 | The second button of every row ("Pay") is cut at the right edge of the panel. | open |
+| 15-8 | A | T/credits, Wallet history, 1024 | Seven columns do not fit; the Actions menu, the only way to correct an entry, is off screen until you scroll sideways. | open |
+| 15-9 | A | T/credits, Wallet history, 375 | The phone card drops Reference, Balance after and Left to take back altogether. | open |
+| 15-12 | A | T/invoice, 375 (the client sees the same sheet) | The lines table shows only Description, SAC and part of Qty. | open |
+| 15-73 | A | T/commercials Agree new terms, waiver and bank-transfer forms; /admin/ | What was typed is lost without a question when the drawer is closed or the page left. | open |
 | 16-1 | A | prompt `?section=test`, 375 | The results table breaks: | open |
 | 16-2 | A | every page here, failed read, all widths | When a read fails with an ordinary server error there is no "Try again" button, and the notice does not say what failed: | open |
 | 17-1 | A | ops/dnc, release drawer, all widths. Seen | Pressing Cancel shows a green tick: | open |
@@ -453,6 +463,52 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 14-139 | B | Sidebar, an ordinary admin (not super admin), every page | Each page they may not open stays in the menu with a lock and a four-line sentence under it: | open |
 | 14-143 | B | /admin/call-complaints, Set up, the address cannot be shown, 1440 | The red notice is stuck to the button (0 px between them) and the button turns red and says "Try again" without of what | open |
 | 14-145 | B | /admin/assistant, 375 | Same as row 134 on a phone: | open |
+| 15-4 | B | T/spend, Agents, 375, ordinary figures | Margin and "trial covered" sit side by side on one line; margins start at x 165, 166 and 163, so they line up with nothing above. | open |
+| 15-6 | B | T/spend, Agents, 1024 and 1440, large figures | The Margin column is cut at the panel edge ("−₹12,72,0"). | open |
+| 15-10 | B | T/credits, Credit lots, 375 | The Opened column (when, from where, sold at whose rates, the lot's id) is dropped on a phone, though the re-price form asks the person to type the lo | open |
+| 15-11 | B | /admin/spend, Each client's month, 375 | The card drops Our cost and Margin %. | open |
+| 15-13 | B | T/invoice, line unit prices | Unit prices have no Indian commas beside amounts that do: | open |
+| 15-14 | B | T/commercials, In effect now, 1440 and 375 | The three per-minute rates have no commas (₹2892.10, ₹3411.50, ₹4776.36) between fees that do (₹4,214.65, ₹3,071.55). | open |
+| 15-15 | B | T/commercials, Every agreement table | Same ungrouped rates (₹4511.48) beside grouped fees. | open |
+| 15-16 | B | /admin/balances, service drawer | Rupees are rounded to one decimal: | open |
+| 15-17 | B | /admin/balances, services table, 1440 and 1024 | The money column "Left" is left-aligned, unlike money in every other table, so amounts cannot be compared down the column. | open |
+| 15-18 | B | T/spend, Spend cap, 1440 | The minutes note follows each amount on the same line, so ₹1,418.55, ₹4,537.92, ₹1,427.61 and ₹3,979.65 all start and end at different places. | open |
+| 15-19 | B | T/spend, Spend cap, 1440 | "Spent · December 2026" wraps to three lines and its value to three right-aligned lines, the last being the one word "cap". | open |
+| 15-21 | B | /admin/payments, Recent payments | Status, amount, method and "Open client" run together in one line, so amounts never line up from row to row. | open |
+| 15-22 | B | /admin/payments, Disputes, all widths | The disputed amount is joined to the client's name ("Sri Clinic · ₹999.00") and is never in line with the next one. | open |
+| 15-23 | B | T/credits, Credit lots | "₹3,990.33 left of ₹1,524.92" puts two amounts and words in one left-aligned cell; nothing lines up. | open |
+| 15-24 | B | /admin/spend, Show every column, 1024 | Margin and four more columns are off the edge. | open |
+| 15-27 | B | Money board at 1024 and 375, T/spend at 375: "Revenue · December 2026" | The label wraps to two lines, so its figure drops about 19px below the figure beside it. | open |
+| 15-28 | B | T/commercials facts, 375 | Long labels (Monthly retainer, Base overage rate / min, Second overage rate / min, AI model surcharge / min, Most campaign calls at once) wrap, so the | open |
+| 15-29 | B | T/spend figures, 1440, 1024 and 375 | Five figures in three columns: | open |
+| 15-31 | B | T/invoice, tax lines, 1440 and 375 | The rate falls alone on a second line ("Invoice tax component 1 @" / "52.0%"). | open |
+| 15-33 | B | T/invoice, sheet head | "Date of issue" reads "12 Dec, 10:30 am" with no year, on a document for accountants. | open |
+| 15-34 | B | T/commercials (In effect from, Until, Recorded, every agreement row, p | No year on any date. | open |
+| 15-41 | B | /admin/spend, Voice cost model (two places) | Sends the reader to "the ops model-prices panel", which is not the name of any page, and gives no link. | open |
+| 15-59 | B | /admin/payments, Disputes | "held —" is shown with no meaning when nothing is held; "reason goods not received" runs on as if one phrase. | open |
+| 15-63 | B | T/credits, Credit lots, Opened column | Each row is three lines of machine ids: | open |
+| 15-65 | B | T/credits, words pointing at the old layout | "Use Correct a wrong entry above" (it now lives in the Fix or adjust drawer), "on the ledger below" inside a drawer, "Type the lot's id from above", " | open |
+| 15-74 | B | /admin/payments, Contest | Cancel throws away the written answer and chosen files at once. | open |
+| 15-75 | B | T/credits, Issue a refund | The button for money that cannot come back is the ordinary green, and the amount is not on it. | open |
+| 15-76 | B | T/credits, Refund, Give credit, Re-price, End trial | The button is off with no line saying what is missing. | open |
+| 15-78 | B | T/credits, refund and grant | The refusal comes after the button; in Record it comes before. | open |
+| 15-82 | B | T/credits, Record a payment, wrong confirmation | "These do not match" shows, but only the first box turns red, not the one to fix. | open |
+| 15-84 | B | T/credits, seven forms (Record, Correct, Restate, Refund, Give, Start, | "Why?" is 13.5px beside a 12px hint, and a field that has one stands 111px from the next while others stand 96px. | open |
+| 15-93 | B | T/credits, Fix or adjust drawer | After choosing, there is no way back to the list. | open |
+| 15-96 | B | T/commercials, Agree new terms, 1440 | Boxes in one row are 16px out of line (tops 354 and 338): | open |
+| 15-107 | B | /admin/calling-numbers, Mark filed | The button is off with no line saying the reference is missing. | open |
+| 15-108 | B | /admin/calling-numbers | Each number is shown twice: | open |
+| 15-122 | B | /admin/new-numbers | Several filled green buttons at once, one for each "Our turn" row, against one filled button a page. | open |
+| 15-126 | B | /admin/payments, Disputes, all widths | "Accept (refunds the customer; cannot be undone)" is red text that starts 12px in from the lines above (8 on a phone) and jumps to 4px in when Contest | open |
+| 15-127 | B | /admin/payments, Disputes, 375 | The dangerous choice is a two-line text link above a bordered "Contest", so the less dangerous one looks like the only button. | open |
+| 15-129 | B | All pages here | Five looks for "open this": | open |
+| 15-131 | B | /admin/payments, "Events to tick" | A fold with no chevron or sign: | open |
+| 15-145 | B | /admin/payments, Disputes, 375 | The "Show resolved disputes" tick box pushes the title down: | open |
+| 15-147 | B | /admin/payments, set-up, 1440 | "Webhook URL" wraps to two lines, the address to two more, and the copy icon stands alone on the next. | open |
+| 15-170 | B | /admin/new-numbers, failed | The same error is shown twice, one panel under the other, when both reads fail. | open |
+| 15-171 | B | /admin/qa-sampling, failed | The failure is said three times: | open |
+| 15-172 | B | /admin/payments (3 panels), /admin/new-numbers, /admin/qa-sampling, /a | "Try again in a minute." with no Try again button. | open |
+| 15-173 | B | All T/ pages, client itself failed | The page is one small red panel: | open |
 | 16-3 | B | prompt, every part except Live and Script | The line under the agent's name says "Each save waits for Apply to live calls." on Voice, Call handling and Reply length, where a save works at once ( | open |
 | 16-4 | B | prompt `?section=test`, running test | "Promote A", "Promote B" and "Stop, keep the control" change what callers hear on one press, though "Roll back to this", which does the same thing, as | open |
 | 16-5 | B | KYC, submitted | Approve and Reject act on one press. | open |
@@ -1719,6 +1775,128 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 14-151 | C | Phone top bar, 375, every admin page | The menu icon's lines start at x=30 while the title and panels start at 16 | open |
 | 14-152 | C | /admin/operators, long email, 375 | The address breaks into three lines in code type and in the middle of words ("subrahman / yam@") | open |
 | 14-153 | C | /admin/health, first i | The i holds 50 words about "signals derived from the same rules that refuse the client's dial, meter their spend and gate their knowledge" | open |
+| 15-20 | C | T/spend, Spend cap, all widths | "Our ceiling (the plan's)" wraps to two lines and holds a link under its value, so its row is taller than the rest. | open |
+| 15-25 | C | /admin/spend, Show every column, 1440 | The client's name takes up to four lines. | open |
+| 15-26 | C | /admin/spend, client table, every column | Margin and Margin % are separated by two columns of absorbed costs. | open |
+| 15-30 | C | /admin/spend client table | "Losing money" sits beside the figure at 1440 but above it at 1024, because the cell wraps. | open |
+| 15-32 | C | T/invoice, lines table | ₹ is in the column heads and again in every cell ("Unit ₹", ₹4.50). | open |
+| 15-35 | C | /admin/calling-numbers and /admin/new-numbers | Dates carry the weekday and full month ("Filed Monday, 30 November 2026 · Filing reference 3", "Authorised Wednesday, 9 December 2026", "Told Wednesda | open |
+| 15-36 | C | /admin/balances, 375 and 1440 | Times break: | open |
+| 15-37 | C | Client header on every T/ page, 375 | "Clear 720 min ·" ends the line with a hanging dot, and with a long balance "not in a" / "pack yet" wraps. | open |
+| 15-38 | C | T/credits summary, 375 | Same hanging dot: | open |
+| 15-39 | C | T/credits | Balance and minutes are said three times within 300px: | open |
+| 15-40 | C | Client header, T/ pages | "₹0.00 not in a pack yet" is shown when it is zero. | open |
+| 15-42 | C | /admin/spend, Voice cost model | Words only an engineer reads: | open |
+| 15-43 | C | /admin/spend | The month is said three times: | open |
+| 15-44 | C | /admin/spend | "33 live clients walked." is engineers' speech. | open |
+| 15-45 | C | /admin/spend summary | "3 clients are losing money" is bold only on "3 clients are". | open |
+| 15-46 | C | /admin/spend and T/spend figures, 375 | Hints under figures take 3 to 4 lines of 12px ("Pip, AI tools, the standby model and post-call extraction. | open |
+| 15-47 | C | /admin/spend, not in the totals | Each unpriced client repeats /c/ name and plan, and the "plan" is "Credits" for all. | open |
+| 15-48 | C | /admin/spend, not in the totals, 375 | Client names of one line stand about 14px further from their /c/ line than names of two lines: | open |
+| 15-49 | C | T/spend, Units | Unit names are raw machine words in typewriter letters ("minutes", and names such as number_rental). | open |
+| 15-50 | C | T/spend, Costliest | Direction is lower case ("inbound") while call checks say "Inbound". | open |
+| 15-51 | C | T/spend, How these figures are made | "What each call took off your balance" speaks to the client, on a staff page. | open |
+| 15-52 | C | T/spend and T/credits titles | Dash titles: | open |
+| 15-53 | C | T/spend summary | Repeats three of the five tiles directly below and adds a sentence listing the page's parts. | open |
+| 15-54 | C | T/spend, Recompute | "This client only — it re-derives the flag, it does not lift the cap". | open |
+| 15-55 | C | T/spend, Spend cap | "Not capped" is said twice, in the pill and in the notice title; when capped the notice shouts STOPPED. | open |
+| 15-56 | C | T/commercials, In effect now | The panel "In effect now" opens with a green notice "Terms in effect: | open |
+| 15-57 | C | T/commercials | Two "(retired)" facts, Setup fee and Monthly retainer, lead the panel before anything that applies today. | open |
+| 15-58 | C | T/commercials, platform fee, 1440 | "Raised 01 Dec, 01:30 pm; grace ends 08 Dec, 05:30 am. | open |
+| 15-60 | C | /admin/payments, Recent payments | Method shows raw "upi", "card". | open |
+| 15-61 | C | /admin/payments, set-up not finished | The words become "Razorpay is taking payments in unset mode". | open |
+| 15-62 | C | T/credits wallet history foot | 45 words, a dash and WHOLE in capitals. | open |
+| 15-64 | C | T/credits, wrong-credit fold and WalletSummary | "Full list: | open |
+| 15-66 | C | /admin/calling-numbers | "5 numbers of 2 clients are still to file. | open |
+| 15-67 | C | /admin/new-numbers | Four sentences at the top; "2 clients not told what to do yet."; each row says "Now +91 …" and once "Now … New …". | open |
+| 15-68 | C | /admin/new-numbers tabs | "Our own call loop" and "Bolna" are engine names that tell a staff member nothing about which list they need. | open |
+| 15-69 | C | /admin/qa-sampling | Four sentences over two lines at the top ("1 call waiting for review. | open |
+| 15-70 | C | /admin/qa-sampling rows and review foot | "Pick #1 of 5 from 128 calls" on every row. | open |
+| 15-71 | C | New numbers papers drawer | "Its id there", "Its id there (optional)", "Record it", "What <name> said": | open |
+| 15-72 | C | New numbers papers drawer | "also asks for" listed the same paper twice in the sample ("Incorporation or Udyam certificate, GST certificate, Incorporation or Udyam certificate"). | open |
+| 15-77 | C | T/credits forms | The line has a lock icon in Record a payment and none in Start trial. | open |
+| 15-79 | C | T/credits, refund and grant confirm box | The hint says "Type 500.00, to two decimal places" though 500 is accepted. | open |
+| 15-80 | C | T/credits, all confirm boxes | The hint repeats the label: | open |
+| 15-81 | C | T/credits and T/commercials reason boxes | "(required)" in the label, then "Required." under the box. | open |
+| 15-83 | C | T/credits, Record a payment, 1440 | Its two columns end at different heights because of long hints on one side. | open |
+| 15-85 | C | T/credits wrong-credit fold, 375 | The line holding "Why?" stands lower than the lines above it, so one paragraph has two line gaps. | open |
+| 15-86 | C | T/credits, six forms | The red-edged warning block is hand-made six times. | open |
+| 15-87 | C | T/spend, How these figures are made | Three hand-made edged notes, two amber and one grey, instead of the kit notice. | open |
+| 15-88 | C | T/credits rupee boxes (Record, Correct, Restate, Refund, Give, Make pa | Plain boxes with no ₹ sign; Balances and Commercials use the ₹ box. | open |
+| 15-89 | C | T/credits, Make paid | "Also give credit (optional)" with the unit only in the hint ("Rupees. | open |
+| 15-90 | C | T/credits, choice lists | Two styles for nothing chosen: | open |
+| 15-91 | C | Credits forms, Payments Contest, papers drawer Result, call check filt | In a native choice list the words start 17px in, 12 to 13 in a text box, and the browser's dark arrow nearly touches the right edge. | open |
+| 15-92 | C | T/credits, Fix or adjust drawer | The list's first rule is 17px under the header's rule (two lines close together); at 1440 the words start 8px in from the drawer's title; choice title | open |
+| 15-94 | C | T/credits, Give credit | Opens with a six-line grey paragraph. | open |
+| 15-95 | C | T/credits, End trial and Make paid | The same place in the same drawer holds a white button in one form and a filled one in the other. | open |
+| 15-97 | C | T/commercials terms drawer; Balances drawer | The ₹ box is 256px wide where its neighbours are 324 (255 of 342 on a phone). | open |
+| 15-98 | C | T/commercials, terms drawer | "AI model surcharge (₹ / minute)" is a plain box though "Spend ceiling" has the ₹ box. | open |
+| 15-99 | C | T/commercials, terms drawer | Day and time are stacked at 1440 and side by side at 375, the wrong way round. | open |
+| 15-100 | C | T/commercials, terms drawer | Three grey paragraphs around the form. | open |
+| 15-101 | C | T/commercials, platform fee | Errors are put inside a row of buttons, so a long refusal is squeezed into a narrow column. | open |
+| 15-102 | C | T/spend, Recompute | Asks for a typed word though it only checks the cap again. | open |
+| 15-103 | C | /admin/balances, service drawer | Two saves near each other with different looks and words ("Save", then "Save levels"), and a "Close" button beside the ×. | open |
+| 15-104 | C | /admin/balances, service drawer | 32px of empty space under Save before the next rule, 20 elsewhere. | open |
+| 15-105 | C | /admin/balances, service drawer, set-up | The address sits at the top of a box made taller by the copy button: | open |
+| 15-106 | C | /admin/balances, service drawer, 375 | Six facts take a label line and a value line each (70px a row), so the form starts 620px down. | open |
+| 15-109 | C | /admin/calling-numbers, 375 and 1024 | Date box 256px wide, Reference 309 (at 1024, 256 and 326). | open |
+| 15-110 | C | /admin/calling-numbers | 31px empty under Mark filed, 18 over the first words. | open |
+| 15-111 | C | /admin/calling-numbers | Tick boxes are 16px in rows 26px apart, 22 to 24 high on the right column. | open |
+| 15-112 | C | New numbers papers drawer | "Open" buttons sit on the right edge while copy icons stop 7 to 8px short of it. | open |
+| 15-113 | C | New numbers papers drawer | Facts have a rule between rows; the papers list right under them has none, so it looks like one list that changes style. | open |
+| 15-114 | C | /admin/qa-sampling/<id>, after a failed save | The red notice opens above the question, far from the button pressed (about 330px at 1440), and pushes the choices down. | open |
+| 15-115 | C | /admin/qa-sampling/<id>, after a failed save | The green "Try again" button carries a red outline, red on green. | open |
+| 15-116 | C | /admin/qa-sampling/<id> | The round choice marks are not level with their word; hints are 12px. | open |
+| 15-117 | C | T/credits, Re-price a lot | "choose a lot first" is lower case in typewriter letters inside the confirm box, and "Type the lot's id from above" stays under it before a lot is cho | open |
+| 15-118 | C | /admin/payments, Contest | The line by the button asks only for "at least 10 characters" though a file is needed too, so the button stays off after writing without a clear reaso | open |
+| 15-119 | C | /admin/payments, Contest | The form is a tinted box with a dashed box inside it, inside the white panel: | open |
+| 15-120 | C | /admin/payments, Recent payments | Each row leads with the payment's machine id in typewriter letters; the client's name is not shown, only "Open client". | open |
+| 15-121 | C | T/credits head, T/invoice head, error screen | The main button is 37px high beside a 35px white button or month box. | open |
+| 15-123 | C | /admin/new-numbers | Row buttons are 28px high, "Write to all 2" is 30. | open |
+| 15-124 | C | /admin/new-numbers | Only 16px and no rule between the "Write to all" row and the first client, so it reads as part of that client. | open |
+| 15-125 | C | "Details", "Save", "Check now", "Set it up" (Balances), "Mark filed" ( | Buttons are wider than their words: | open |
+| 15-128 | C | /admin/payments, Contest, 375 | Cancel and send buttons are stacked with different widths. | open |
+| 15-130 | C | /admin/spend, Voice cost model fold | Its title is 15px and its line 12px, beside fold panels at 17 and 13.5. | open |
+| 15-132 | C | /admin/balances "See the message", 375 | The press area is 20px high. | open |
+| 15-133 | C | T/spend and T/commercials folds, open | What opens starts under the chevron (308), not under the title (336). | open |
+| 15-134 | C | T/spend, Every cost | A bordered table card inside the fold's panel: | open |
+| 15-135 | C | T/credits row menus | The ••• dots stop about 10px short of the right edge that every other column and the head "Actions" meet. | open |
+| 15-136 | C | T/credits cards, 375 | The menu takes a whole row labelled "Actions" (about 50px) in every card, history and lots. | open |
+| 15-137 | C | T/credits wallet history | Round filter pills where every other page uses the joined switch; on a phone "Adjustments" is cut at the edge and Refund and Given are out of sight. | open |
+| 15-138 | C | T/credits filters | "Refund" is singular beside "Payments" and "Adjustments". | open |
+| 15-139 | C | T/credits, trial running, 1440 | "Set new terms" and "End trial" drop to a line under the title in the 372px column, while "Start trial" stays at the right. | open |
+| 15-140 | C | /admin/balances, no services | "Services appear here once their keys are saved." gives no way to go and save a key. | open |
+| 15-141 | C | T/ sub-tabs, 1440 and 375 | The chosen "Credits" chip hangs 12px left of the page's edge, over the margin; other chips do not. | open |
+| 15-142 | C | T/ main tabs, 375 | The strip opens scrolled so that "Overview" is cut to "v". | open |
+| 15-143 | C | /admin/payments, Reconciliation, 1440 | The button's foot is 3px above the line under the title (452 and 455); on the right it touches the words' space. | open |
+| 15-144 | C | /admin/payments, Reconciliation, 375 | Only 8px between title and button; other panels have 12 or more. | open |
+| 15-146 | C | /admin/payments, Recent payments, loaded | 34px under the title before the list, 12 elsewhere. | open |
+| 15-148 | C | /admin/payments, set-up, 375 | The copy icon floats alone with about 50px of empty space. | open |
+| 15-149 | C | /admin/balances, 1440 | "WhatsApp set-up" has 98px empty at its foot (22 at its head) to match the taller "Warn me". | open |
+| 15-150 | C | /admin/balances, 1440, large list | The service name has a 400px empty column while Left is squeezed to three lines. | open |
+| 15-151 | C | /admin/balances, services at 1024 | "If it runs out" moves under the name and wraps to "every call" / "stops", the same words on every row. | open |
+| 15-152 | C | /admin/balances "Not in use", open, 375 | 45px empty under the last row, 20 above the first words. | open |
+| 15-153 | C | T/credits, Credit lots open, 375 | 82px empty under the last row, 18 above the first. | open |
+| 15-154 | C | /admin/balances, Warn me, 1440 and 375 | "Not set up" stands at the right at 1440 and on its own line under the text at 375, while Email's switch stays at the right. | open |
+| 15-155 | C | /admin/calling-numbers, 375 | With a long client name the "2 to file" pill drops to its own line; also 12px only between title block and list. | open |
+| 15-156 | C | /admin/calling-numbers, warning | The amber notice stands on the page tint with no panel; the same kind on Balances is in a white panel. | open |
+| 15-157 | C | T/commercials, platform fee | About 40px between "Waive the fee" and "Moved from…", and no rule closing the folds above. | open |
+| 15-158 | C | T/spend, Spend cap | 50px between the last row and "Recompute the cap". | open |
+| 15-159 | C | T/invoice, 1440 | The sheet stops at 768px and leaves 353px empty at its right, while the head's buttons go to the edge. | open |
+| 15-160 | C | T/invoice, 375 | The sheet keeps 32px padding on a phone, leaving 279px for the figures. | open |
+| 15-161 | C | T/invoice foot, 1440 | "(9 minutes included in" / "plan)." wraps with plenty of room at its side. | open |
+| 15-162 | C | T/invoice, look | Navy table head, blue-grey boxes with 4px corners and capitals: | open |
+| 15-163 | C | /admin/qa-sampling, 375 | "Outbound ·" / "1:37" ends a line with a hanging dot; the client band stacks when the name is long; "More filters" stands alone in a 44px row; the Sho | open |
+| 15-164 | C | /admin/qa-sampling | Bands of tint inside the white panel, one for every client, though each has one or two calls: | open |
+| 15-165 | C | /admin/qa-sampling, 1440 | About 32px empty under a row's words before the next band, about 11 above them. | open |
+| 15-166 | C | /admin/qa-sampling, More filters open | Verdict and Week boxes (249px) do not line up with Client (241) and Show above; Verdict is off and only says "Not reviewed yet". | open |
+| 15-167 | C | /admin/qa-sampling/<id>, 375 | The ⓘ at the foot of the transcript falls alone on a new line. | open |
+| 15-168 | C | /admin/qa-sampling, T/spend agents | Agents' initials are 11px in a coloured square; in call checks the square is grey. | open |
+| 15-169 | C | T/credits, trial panel | The notice holds five lines of facts and a fold, all inside an edged note; the figure for our cost is 13.5px. | open |
+| 15-174 | C | Balances, Money board, Calling numbers, failed | Four lines for one failure: | open |
+| 15-175 | C | /admin/payments, failed | "Show resolved disputes" and the ⓘ stay on a list that is not there. | open |
+| 15-176 | C | /admin/qa-sampling/<id>, failed | "This call did not load. | open |
+| 15-177 | C | Balances, Payments and others | Small shared faults seen here too: | open |
 | 16-24 | C | numbers rows | "Answered by" is said three ways in a row (sentence, label, select). | open |
 | 16-25 | C | numbers, 1440 | The side column runs about 580px past the list, leaving the left empty; more so with no numbers. | open |
 | 16-26 | C | numbers, limited permission | "Answered by" selects look exactly like live ones though they are off. | open |
