@@ -42,6 +42,8 @@ export function ExpandableText({
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [overflowing, setOverflowing] = useState(false);
+  /** One line more than the clamp is shown whole: the button under it would take that line. */
+  const [fits, setFits] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
 
@@ -51,7 +53,11 @@ export function ExpandableText({
     const measure = () => {
       // Measured only while clamped; once open there is nothing to compare against, and
       // the toggle must stay so the reader can close it again.
-      if (node.dataset.clamped === "true") setOverflowing(node.scrollHeight > node.clientHeight + 1);
+      if (node.dataset.clamped !== "true") return;
+      const line = parseFloat(getComputedStyle(node).lineHeight);
+      const room = line > 0 ? line * (lines + 1) : node.clientHeight;
+      setOverflowing(node.scrollHeight > room + 1);
+      setFits(line > 0 && node.scrollHeight <= room + 1);
     };
     measure();
     if (typeof ResizeObserver === "undefined") return undefined;
@@ -77,7 +83,7 @@ export function ExpandableText({
         data-clamped={clamped ? "true" : "false"}
         className={clsx("break-words", textClassName)}
         style={
-          clamped
+          clamped && !fits
             ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines, overflow: "hidden" }
             : undefined
         }

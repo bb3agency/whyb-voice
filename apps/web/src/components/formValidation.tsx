@@ -100,7 +100,8 @@ function isTextual(el: Control): boolean {
 export function fieldProblem(el: Control, ask: string): string | null {
   const textual = isTextual(el);
   const raw = el.value;
-  const value = textual ? raw.trim() : raw;
+  // A space at the end of a password is part of it.
+  const value = textual && el.type !== "password" ? raw.trim() : raw;
 
   if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) {
     return el.required && !el.checked ? ask : null;
