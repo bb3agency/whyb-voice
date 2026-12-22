@@ -48,7 +48,7 @@ export function MessagePreview({
   );
   return (
     <figure className="min-w-0">
-      {label && <figcaption className="mb-2 text-meta font-medium text-ink-muted">{label}</figcaption>}
+      {label && <figcaption className="mb-2 text-meta font-semibold text-ink-muted">{label}</figcaption>}
       <div className="overflow-hidden rounded-card rounded-tl-sm border border-line bg-success-soft">
         <div className="space-y-1 px-3 py-2.5 text-body text-ink [overflow-wrap:anywhere]">
           {draft.title.trim() && <p className="font-semibold">{draft.title.trim()}</p>}
@@ -74,7 +74,7 @@ export function MessagePreview({
           {draft.footer.trim() && <p className="text-meta text-ink-muted">{draft.footer.trim()}</p>}
         </div>
         {draft.button && (
-          <p className="flex items-center justify-center gap-2 border-t border-line px-3 py-2 text-body font-medium text-brand-strong dark:text-brand-bright">
+          <p className="flex items-center justify-center gap-2 border-t border-line px-3 py-2 text-body font-semibold text-brand-strong dark:text-brand-bright">
             {draft.button.kind === "call" ? (
               <Phone aria-hidden className="h-4 w-4 shrink-0" />
             ) : (
