@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { ToastProvider } from "@/components/arc/toast";
 import LineProtectionPage from "@/app/c/[slug]/settings/line-protection/page";
 import StatusPage from "@/app/status/page";
 import { normaliseIndianMobile } from "@/lib/api/healer";
@@ -94,7 +95,7 @@ describe("the client's line protection screen", () => {
     await renderClientPage(<LineProtectionPage />, routes());
     expect(await screen.findByText(INCIDENT.headline)).toBeTruthy();
     expect(screen.getByText(INCIDENT.what_we_did)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Call at/ }).getAttribute("href")).toContain(
+    expect(screen.getByRole("link", { name: /Ring back, called/ }).getAttribute("href")).toContain(
       "/c/acme/calls/call-1",
     );
   });
@@ -117,10 +118,14 @@ describe("the client's line protection screen", () => {
 
   it("refuses a number that is not an Indian mobile before sending it", async () => {
     const { calls } = await renderClientPage(<LineProtectionPage />, routes());
-    const input = await screen.findByLabelText("Indian mobile number");
+    const input = await screen.findByLabelText("Backup phone");
     fireEvent.change(input, { target: { value: "+1 415 555 0100" } });
+    // Not while it is being typed: only once Save is pressed or the box is left.
+    expect(screen.queryByText(/Enter an Indian mobile number/)).toBeNull();
     const save = screen.getByRole("button", { name: "Save backup phone" }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.click(save);
+    expect(await screen.findByText(/Enter an Indian mobile number/)).toBeTruthy();
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 
@@ -136,13 +141,57 @@ describe("the client's line protection screen", () => {
         },
       }),
     );
-    fireEvent.change(await screen.findByLabelText("Indian mobile number"), {
+    fireEvent.change(await screen.findByLabelText("Backup phone"), {
       target: { value: "98765 43210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save backup phone" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const put = calls.find((c) => c.method === "PUT");
     expect(JSON.parse(put?.body ?? "{}")).toEqual({ phone_e164: "+919876543210" });
+  });
+
+  it("holds Save until the number differs, and Remove can be undone", async () => {
+    const phone = {
+      phone_e164: "+919000000010",
+      updated_at: "2026-10-09T05:00:00Z",
+      forwarding_supported: true,
+      forwarding_best_effort: false,
+    };
+    const { calls } = await renderClientPage(
+      <ToastProvider>
+        <LineProtectionPage />
+      </ToastProvider>,
+      routes({
+        "/v1/healer/fallback-phone": phone,
+        "DELETE /v1/healer/fallback-phone": { ...phone, phone_e164: null },
+        "PUT /v1/healer/fallback-phone": phone,
+      }),
+    );
+    const input = (await screen.findByLabelText("Backup phone")) as HTMLInputElement;
+    expect(input.value).toBe("+91 90000 00010");
+    const remove = screen.getByRole("button", { name: "Remove" }) as HTMLButtonElement;
+    await waitFor(() => expect(remove.disabled).toBe(false));
+    expect((screen.getByRole("button", { name: "Save backup phone" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(remove);
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ phone_e164: "+919000000010" });
+  });
+
+  it("sets the open problem apart: the fixed ones fold, and one button is filled", async () => {
+    const second = { ...INCIDENT, id: "inc-2", headline: "“Asha” is not taking calls properly" };
+    const fixed = {
+      ...INCIDENT, id: "inc-3", state: "resolved", can_restore: false, call_backs: [],
+      resolved_at: "2026-10-09T06:00:00Z", headline: "“Ravi” had a short outage",
+    };
+    await renderClientPage(
+      <LineProtectionPage />,
+      routes({ "/v1/healer/incidents?days=30&limit=20": { open: 2, items: [INCIDENT, second, fixed] } }),
+    );
+    const buttons = await screen.findAllByRole("button", { name: "Turn line back on" });
+    expect(buttons.map((button) => button.className.includes("bg-action"))).toEqual([true, false]);
+    expect(screen.getByText(fixed.headline).closest("details")).not.toBeNull();
+    expect(screen.getByText(second.headline).closest("details")).toBeNull();
   });
 
   it("offers no empty backup-phone form over a read that failed", async () => {
@@ -159,7 +208,7 @@ describe("the client's line protection screen", () => {
       }),
     );
     await screen.findByText("We could not read your backup phone.");
-    expect(screen.queryByLabelText("Indian mobile number")).toBeNull();
+    expect(screen.queryByLabelText("Backup phone")).toBeNull();
     expect(document.body.textContent).not.toContain("try again later");
   });
 
