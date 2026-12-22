@@ -243,7 +243,7 @@ function SectionBlock({
                 <span
                   key={key}
                   className={clsx(
-                    "inline-flex items-center rounded-full px-2 py-0.5 text-meta font-medium",
+                    "inline-flex items-center rounded-full px-2 py-0.5 text-meta font-emphasis",
                     v ? "bg-brand-soft text-brand-strong" : "bg-danger-soft text-danger",
                   )}
                 >

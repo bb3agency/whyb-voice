@@ -210,7 +210,7 @@ export function NewItemsPill({
                 ? INSTANT
                 : { ...ARRIVE, opacity: { duration: 0.16, ease: EASE } }
             }
-            className="pointer-events-auto inline-flex h-8 touch:h-11 select-none items-center gap-1.5 rounded-md border border-line bg-surface pl-2 pr-2.5 text-[12.5px] font-emphasis text-ink shadow-raised outline-none transition-[border-color,box-shadow] duration-150 focus-visible:border-brand dark:focus-visible:border-brand-bright"
+            className="pointer-events-auto inline-flex h-8 touch:h-11 select-none items-center gap-1.5 rounded-md border border-line bg-surface pl-2 pr-2.5 text-[12.5px] [:root:has([data-look=whyb])_&]:text-meta font-emphasis text-ink shadow-raised outline-none transition-[border-color,box-shadow] duration-150 focus-visible:border-brand dark:focus-visible:border-brand-bright"
           >
             <svg
               width="14"

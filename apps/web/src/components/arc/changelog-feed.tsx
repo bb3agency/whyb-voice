@@ -53,7 +53,7 @@ export function ChangelogFeed({
             {entry.tags?.length ? (
               <p className="flex flex-wrap gap-1.5">
                 {entry.tags.map((tag) => (
-                  <span key={tag} className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-[12px] font-medium text-ink-muted">
+                  <span key={tag} className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-meta text-ink-muted">
                     {tag}
                   </span>
                 ))}

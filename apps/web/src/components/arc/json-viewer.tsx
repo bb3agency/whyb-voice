@@ -201,7 +201,7 @@ export function JsonViewer({
       role="region"
       aria-label={label}
       className={clsx(
-        "max-w-full overflow-x-auto rounded-md border border-line bg-surface-muted p-2 font-mono text-[12.5px] leading-5",
+        "max-w-full overflow-x-auto rounded-md border border-line bg-surface-muted p-2 font-mono text-meta leading-5",
         className,
       )}
     >

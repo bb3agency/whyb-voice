@@ -172,7 +172,7 @@ export function OtpInput({
 
   return (
     <div className={`w-full ${className}`}>
-      <label htmlFor={id} className="block text-sm font-medium text-ink">
+      <label htmlFor={id} className="block text-sm font-emphasis text-ink">
         {label}
       </label>
       <div ref={scope} className="relative mt-2 w-full max-w-[22rem]">
@@ -203,7 +203,7 @@ export function OtpInput({
                       animate={{ opacity: 1, transform: "translateY(0px)" }}
                       exit={{ opacity: 0, transition: { duration: 0.08 } }}
                       transition={{ duration: 0.14, ease: EASE_OUT }}
-                      className="col-start-1 row-start-1 font-mono text-xl font-medium tabular-nums text-ink"
+                      className="col-start-1 row-start-1 font-mono text-xl font-semibold tabular-nums text-ink"
                     >
                       {char}
                     </motion.span>

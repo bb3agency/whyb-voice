@@ -52,7 +52,7 @@ export function ProgressBar({
       <div className="flex items-baseline justify-between gap-3">
         <span
           id={labelId}
-          className="truncate text-[13px] font-medium text-ink"
+          className="truncate text-meta font-emphasis text-ink"
         >
           {label}
         </span>
@@ -62,7 +62,7 @@ export function ProgressBar({
           className="grid shrink-0 justify-items-end text-ink-muted"
         >
           <motion.span
-            className="col-start-1 row-start-1 whitespace-nowrap text-[12px] font-medium leading-5"
+            className="col-start-1 row-start-1 whitespace-nowrap text-[12px] [:root:has([data-look=whyb])_&]:text-meta leading-5"
             initial={false}
             animate={{ opacity: indeterminate ? 1 : 0 }}
             transition={reduced ? INSTANT : CROSSFADE}
@@ -71,7 +71,7 @@ export function ProgressBar({
           </motion.span>
 
           <motion.span
-            className="col-start-1 row-start-1 whitespace-nowrap font-mono text-[12px] font-medium leading-5 tabular-nums"
+            className="col-start-1 row-start-1 whitespace-nowrap text-[12px] [:root:has([data-look=whyb])_&]:text-meta leading-5 tabular-nums"
             initial={false}
             animate={{ opacity: indeterminate ? 0 : 1 }}
             transition={reduced ? INSTANT : CROSSFADE}
