@@ -13,6 +13,7 @@ import { useEffect, useId } from "react";
 import { ExternalLink } from "lucide-react";
 
 import { AccountRow } from "@/app/c/[slug]/agents/actions/AccountRow";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { ChoiceCards } from "@/components/console/choiceCards";
 import { SettingRows } from "@/components/console/settingRow";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -57,6 +58,7 @@ export function sheetReady(d: SheetDraft): boolean {
  */
 export function useSheetFile(session: Session): (d: SheetDraft) => Promise<SheetDraft> {
   const make = useCreateSpreadsheet(session);
+  useActionFeedback(make, { errorDisplay: "inline" });
   return async (d) => {
     if (d.mode !== "new" || d.spreadsheetId) return d;
     const title = d.title.trim();

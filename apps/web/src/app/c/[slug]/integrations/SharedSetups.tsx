@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react";
 
+import { useActionFeedback } from "@/components/arc/feedback";
 import { Chooser, ChooserItem } from "@/components/console/chooser";
 import { Drawer } from "@/components/console/drawer";
 import { EmptySketch } from "@/components/console/emptySketch";
@@ -54,6 +55,7 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
   const creds = useCredentials(session);
   const status = useConnectionsStatus(session);
   const save = useSaveSetups(session);
+  useActionFeedback(save, { errorDisplay: "inline" });
   const eg = useVerticalExamples();
   const caps = capabilitiesOf(useBusinessCopy(session).data);
   const [adding, setAdding] = useState<Job | "choosing" | null>(null);

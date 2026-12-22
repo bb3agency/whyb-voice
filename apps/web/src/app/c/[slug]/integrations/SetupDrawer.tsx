@@ -51,6 +51,7 @@ export function SetupDrawer({
   const eg = useVerticalExamples();
   const accounts = useCredentials(session).data;
   const save = useSaveSetups(session);
+  useActionFeedback(save, { errorDisplay: "inline" });
   const [changing, setChanging] = useState(startChanging);
   const [note, setNote] = useState<string | null>(null);
   const first = parts[0]!;

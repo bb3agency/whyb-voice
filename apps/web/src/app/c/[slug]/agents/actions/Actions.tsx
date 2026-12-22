@@ -14,12 +14,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { Section, TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { NoticeBox, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useAgentActions, useAllowIntegration, useCredentials, useUseShared, type ActionTool } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
@@ -50,7 +50,7 @@ import { useSwitchOnWithheld } from "./viewAsWithheld";
 
 /** The campaigns and lines it is switched on in, on any half. */
 function usedIn(row: AgentIntegration): ActionTool["used_in"] {
-  return everyone(row.tools.map((t) => t.used_in)) as ActionTool["used_in"];
+  return everyone(row.tools.map((t) => t.used_in));
 }
 
 export function Actions({
@@ -252,15 +252,16 @@ export function Actions({
                                   <span>{jobs.length > 0 ? `On in ${namesOf(jobs)}` : "Not on in any campaign or line yet"}</span>
                                 ) : null}
                                 {own.length > 0 ? (
-                                  <button
-                                    type="button"
-                                    className={`-mx-2 ${TEXT_ACTION_SM}`}
-                                    disabled={dropOwn.isPending}
+                                  <ActionButton
+                                    variant="text"
+                                    className="-mx-2 min-h-8 text-meta"
+                                    status={dropOwn.isPending ? "pending" : "idle"}
+                                    pendingLabel="Putting back…"
                                     aria-label={`Use the shared settings for ${title}`}
                                     onClick={() => dropOwn.mutate(own.map((t) => t.id))}
                                   >
                                     Has its own settings. Use the shared ones
-                                  </button>
+                                  </ActionButton>
                                 ) : null}
                               </>
                             ) : null

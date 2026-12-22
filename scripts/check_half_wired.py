@@ -136,6 +136,11 @@ WRITE_ONLY_BASELINE: dict[str, str] = {
         "year, not by a screen. Closes when the ops incident-scope surface exists — a "
         "response-model change, so it lands with `apps/web` rather than here"
     ),
+    "InboundLine.actions_off": (
+        "read by the release before D-1178 only: it is kept in step with `job_actions` so that a "
+        "rollback still honours what a line switched off. Closes when the release after D-1178 "
+        "stops writing it and the one after that drops the column (hard rule 8)"
+    ),
     "HandoffAttempt.leg_cost_reported": (
         "an UNANSWERED VENDOR QUESTION held as a column rather than as a guess (D-533). "
         "The voice platform reports a cost for the transferred leg separately from the "

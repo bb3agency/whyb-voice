@@ -1156,9 +1156,10 @@ async def reconnect_lost(session: AsyncSession, *, kind: str, credential_id: UUI
         touched |= {UUID(str(r[0])) for r in rows}
         if table == "action_tools":
             agents = touched
-    for statement, values in ((_RECONNECT_JOBS, needed), (_RECONNECT_JOB_PAYMENT_LINKS, params)):
-        rows = await session.execute(text(statement), values)
-        agents |= {UUID(str(r[0])) for r in rows}
+    rows = await session.execute(text(_RECONNECT_JOBS), needed)
+    agents |= {UUID(str(r[0])) for r in rows}
+    rows = await session.execute(text(_RECONNECT_JOB_PAYMENT_LINKS), params)
+    agents |= {UUID(str(r[0])) for r in rows}
     sheets = (
         rowcount_of(await session.execute(text(_RECONNECT_SHEETS), params))
         if kind == "google_sheets"

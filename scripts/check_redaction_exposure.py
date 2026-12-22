@@ -466,8 +466,12 @@ ACKNOWLEDGED_PASSTHROUGH: dict[str, str] = {
         "the tool's own kind-specific configuration (URL, template/campaign name, param "
         "bindings) — operator-authored strings, no caller data (tests/actions_db_test.py)."
     ),
-    "ToolSavedOut.config": (
-        "`ToolOut.config` in the answer to a save, which adds only agent names (D-1155)."
+    "SetupSavedOut.config": (
+        "`SetupOut.config` in the answer to a save, which adds only agent names (D-1178)."
+    ),
+    "JobActionOut.config": (
+        "`ToolOut.config` with one campaign's or line's own settings over it (D-1178), set by the "
+        "same people — operator-authored strings, no caller data (tests/job_integrations_test.py)."
     ),
     "SetupOut.config": (
         "the same configuration as `ToolOut.config`, as the business set it up for any of "

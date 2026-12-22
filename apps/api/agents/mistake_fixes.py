@@ -402,7 +402,7 @@ async def holder_of_latest_call(
     the line or campaign it was on (`calls.inbound_line_id`, else its campaign, a campaign's
     Test call included), or None when no such call showed it."""
     # Local: `campaigns.notes` reaches this module through `agents.service`, a cycle at import.
-    from apps.api.campaigns.notes import CALL_CAMPAIGN_SQL
+    from apps.api.campaigns.job_ref import CALL_CAMPAIGN_SQL
 
     row = (
         await session.execute(

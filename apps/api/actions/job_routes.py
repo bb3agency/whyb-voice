@@ -22,7 +22,7 @@ from whyb_shared.lead_fields import with_core
 from apps.api.actions import agent_tools, jobs, service
 from apps.api.actions.execution import CallFacts, execute_action
 from apps.api.actions.routes import TestActionIn, TestActionOut, ToolFields, values_of
-from apps.api.campaigns.job_ref import Job, JobKind
+from apps.api.campaigns.job_ref import Job, JobKind, job_column
 from apps.api.campaigns.notes import read_notes
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
@@ -54,6 +54,10 @@ RESULT_COLUMNS: Final[tuple[tuple[str, str], ...]] = (
     ("lead_id", "Lead ID"),
 )
 
+
+#: The most destinations one page lists. What this job chose and what takes every call come
+#: first, so a business with a spreadsheet per campaign never loses sight of either.
+MAX_DESTINATIONS: Final = 200
 
 #: The settings that name an account.
 _OWN_ACCOUNT: Final = frozenset({"credential_id", "config.message"})
@@ -143,9 +147,14 @@ async def _results(session: AsyncSession, job: Job) -> list[ResultDestinationOut
     rows = (
         await session.execute(
             text(
-                "SELECT id, kind, url, mapping, secret_ref, events, every_call "
-                "FROM outbound_webhooks WHERE active ORDER BY created_at, id"
-            )
+                "SELECT id, kind, url, mapping, secret_ref, events, every_call FROM ("
+                "SELECT w.*, EXISTS (SELECT 1 FROM job_destinations d WHERE d.endpoint_id = w.id "
+                f"AND d.{job_column(job.kind)} = :job AND d.enabled) AS chosen "
+                "FROM outbound_webhooks w WHERE w.active "
+                "ORDER BY chosen DESC, w.every_call DESC, w.created_at DESC, w.id LIMIT :most"
+                ") held ORDER BY created_at, id"
+            ),
+            {"job": job.id, "most": MAX_DESTINATIONS},
         )
     ).all()
     for_whom = await job_destinations.choices(

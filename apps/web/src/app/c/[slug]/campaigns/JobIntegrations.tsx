@@ -10,9 +10,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { FileSpreadsheet, Webhook } from "lucide-react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
-import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import { SheetLink } from "@/components/spreadsheetField";
 import { Disclosure, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useCredentials, type JobRef } from "@/lib/api/actions";
@@ -102,6 +102,7 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
   const putBack = useJobActionShared(session, job);
   const change = useChangeJobAction(session, job);
   useActionFeedback(flip, { errorDisplay: "inline" });
+  useActionFeedback(change, { errorDisplay: "inline" });
   const putBackFeedback = useActionFeedback(putBack, { errorDisplay: "inline", successToast: "Back to the shared settings" });
   const [customising, setCustomising] = useState<string | null>(null);
 
@@ -147,15 +148,17 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
                       changed.length > 0 ? (
                         <>
                           <span className="font-medium text-ink">Changed here: {changedWords(changed, parts[0]!.kind)}</span>
-                          <button
-                            type="button"
-                            className={`-mx-2 ${TEXT_ACTION_SM}`}
-                            disabled={!write.allowed || putBackFeedback.status === "pending"}
+                          <ActionButton
+                            variant="text"
+                            className="-mx-2 min-h-8 text-meta"
+                            status={putBackFeedback.status === "pending" ? "pending" : "idle"}
+                            pendingLabel="Putting back…"
+                            disabled={!write.allowed}
                             aria-label={`Put ${title} back to the shared settings`}
                             onClick={() => putBack.mutate(parts.filter((p) => p.changed_here.length > 0).map((p) => p.id))}
                           >
                             Put back to shared
-                          </button>
+                          </ActionButton>
                         </>
                       ) : (
                         "Shared settings"
@@ -258,7 +261,7 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
       {page.results.length === 0 ? (
         <p className="text-body text-ink-muted">
           Its results go nowhere yet.{" "}
-          {sheets ? null : (
+          {sheets !== false ? null : (
             <Link className={TEXT_ACTION} href={href(`/c/${session.orgSlug}/integrations`)}>
               Choose where on Integrations
             </Link>
@@ -290,6 +293,7 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
           ))}
         </ul>
       )}
+      {options.isError ? <ProblemNotice error={options.error} onRetry={() => void options.refetch()} /> : null}
       {choose.error ? <ProblemNotice error={choose.error} /> : null}
       <RestrictionNote reason={owner.reason} />
       {adding ? (

@@ -239,7 +239,7 @@ async def _mistakes(
     session: AsyncSession, rows: Sequence[_About], facts: dict[UUID, Facts]
 ) -> None:
     """The mistake, its calls and its line or campaign, for each mistake fix."""
-    from apps.api.campaigns.notes import CALL_CAMPAIGN_SQL
+    from apps.api.campaigns.job_ref import CALL_CAMPAIGN_SQL
 
     fix_rows = (
         await session.execute(

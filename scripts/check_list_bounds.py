@@ -620,7 +620,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/inbound-lines/{line_id}": _INBOUND_LINE,
     "PATCH /v1/inbound-lines/{line_id}": _INBOUND_LINE,
     "PUT /v1/inbound-lines/{line_id}/sources": _INBOUND_LINE,
-    "PUT /v1/inbound-lines/{line_id}/actions": _INBOUND_LINE,
     "PUT /v1/inbound-lines/{line_id}/script": _INBOUND_LINE,
     "POST /v1/inbound-lines/{line_id}/script/restore-before-pip": _INBOUND_LINE,
     "POST /v1/inbound-lines/{line_id}/script/versions/{script_version_id}/restore": (_INBOUND_LINE),
@@ -1520,9 +1519,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/agents/{agent_id}/actions/{tool_id}/use-shared": BoundedByConstruction(
         by="one tool's `ToolOut`, the same bounds as `GET /v1/agents/{agent_id}/actions`."
     ),
-    "POST /v1/agents/{agent_id}/actions/{tool_id}/join/{setup_id}": BoundedByConstruction(
-        by="one tool's `ToolOut`, the same bounds as `GET /v1/agents/{agent_id}/actions`."
-    ),
     "PUT /v1/action-setups/{setup_id}/every-agent": BoundedByConstruction(
         by="agent names, at most one per agent of the account."
     ),
@@ -1530,19 +1526,50 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="one row per saved credential (`MAX_CREDENTIALS_PER_TENANT`, 100), naming the "
         "account's agents and their actions (`MAX_TOOLS_PER_AGENT` each)."
     ),
-    "PUT /v1/agents/{agent_id}/actions/enabled": BoundedByConstruction(
-        by="the same `ActionsSettingsOut`, read back after the write — `MAX_TOOLS_PER_AGENT` "
-        "tools, `MAX_TOOL_PARAMS` params each."
-    ),
-    "POST /v1/agents/{agent_id}/actions": BoundedByConstruction(
-        by="one tool's `ToolOut`; `params` is bounded by `actions.service.MAX_TOOL_PARAMS` "
-        "(50), the request-model `max_length` on `ToolIn.params`."
-    ),
-    "PUT /v1/agents/{agent_id}/actions/{tool_id}": BoundedByConstruction(
-        by="one tool's `ToolOut` — the same `MAX_TOOL_PARAMS` bound as its POST above."
-    ),
     "PUT /v1/agents/{agent_id}/actions/{tool_id}/enabled": BoundedByConstruction(
         by="one tool's `ToolOut` — the same `MAX_TOOL_PARAMS` bound on `params`."
+    ),
+    "GET /v1/job-integrations/{kind}/{job_id}": BoundedByConstruction(
+        by="`actions` is bounded by `MAX_TOOLS_PER_AGENT` (100, enforced at create), `params` by "
+        "`MAX_TOOL_PARAMS` (50), `changed_here` by the settings an action has, `results` by "
+        "`job_routes.MAX_DESTINATIONS` (200, in the query), and `columns` by the details one "
+        "campaign or line notes (its schema's own cap) and `RESULT_COLUMNS`."
+    ),
+    "PUT /v1/job-integrations/{kind}/{job_id}/actions/{tool_id}/enabled": BoundedByConstruction(
+        by="the same `JobIntegrationsOut` as its GET, read back after the write."
+    ),
+    "PUT /v1/job-integrations/{kind}/{job_id}/actions/{tool_id}": BoundedByConstruction(
+        by="the same `JobIntegrationsOut` as its GET, read back after the write."
+    ),
+    "POST /v1/job-integrations/{kind}/{job_id}/actions/{tool_id}/use-shared": BoundedByConstruction(
+        by="the same `JobIntegrationsOut` as its GET, read back after the write."
+    ),
+    "PUT /v1/job-integrations/{kind}/{job_id}/results/{endpoint_id}": BoundedByConstruction(
+        by="the same `JobIntegrationsOut` as its GET, read back after the write."
+    ),
+    "GET /v1/action-setups": BoundedByConstruction(
+        by="one row per set-up and each one's `twins`, both bounded by `actions.service."
+        "MAX_SETUPS_PER_TENANT` (200, enforced at create), `params` by `MAX_TOOL_PARAMS` (50), "
+        "and the agents named by the account's own agents."
+    ),
+    "POST /v1/action-setups": BoundedByConstruction(
+        by="one set-up, the same bounds as `GET /v1/action-setups`."
+    ),
+    "PUT /v1/action-setups/{setup_id}": BoundedByConstruction(
+        by="one set-up, the same bounds as `GET /v1/action-setups`."
+    ),
+    "POST /v1/action-setups/{setup_id}/merge/{into_id}": BoundedByConstruction(
+        by="one set-up, the same bounds as `GET /v1/action-setups`."
+    ),
+    "GET /v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/tabs": (
+        BoundedByConstruction(
+            by="the tab names of ONE spreadsheet, from a reply cut off at "
+            "`actions.execution.MAX_RESPONSE_BYTES` (64 KB)."
+        )
+    ),
+    "PUT /v1/integrations/endpoints/{endpoint_id}/every-call": BoundedByConstruction(
+        by="ONE endpoint: its `events`, a subset of `EVENT_TYPES`, and the account's own open "
+        "campaigns and lines that chose it."
     ),
     "GET /v1/integrations/credentials": BoundedByConstruction(
         by="one row per saved credential, bounded by `actions.credentials."

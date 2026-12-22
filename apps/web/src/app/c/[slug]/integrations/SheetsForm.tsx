@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
+import { ActionButton, useAsyncAction, useActionFeedback } from "@/components/arc/feedback";
 import { NoticeBox, ProblemNotice } from "@/components/ui";
 import { useFormValidation } from "@/components/formValidation";
 import { SpreadsheetField, newSheetDraft, sheetReady, useSheetFile, type SheetDraft } from "@/components/spreadsheetField";
@@ -99,6 +99,7 @@ export function SheetsForm({
   write: WriteAccess;
 }) {
   const create = useCreateSheetsEndpoint(session);
+  useActionFeedback(create, { errorDisplay: "inline" });
   const makeFile = useSheetFile(session);
   const [sheet, setSheet] = useState<SheetDraft>(() => newSheetDraft(NEW_FILE_NAME));
   const valid = useFormValidation();

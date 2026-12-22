@@ -8,7 +8,7 @@
 
 import { useId, useState } from "react";
 
-import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
+import { ActionButton, useAsyncAction, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
@@ -48,6 +48,7 @@ export function JobSheetDrawer({
   const [missing, setMissing] = useState<string | null>(null);
   const makeFile = useSheetFile(session);
   const create = useCreateSheetsEndpoint(session);
+  useActionFeedback(create, { errorDisplay: "inline" });
   const noun = job.kind === "campaign" ? "campaign" : "line";
   const setSheet = (next: SheetDraft) => {
     setSheetState(next);

@@ -67,7 +67,7 @@ from apps.api.agents.speech_habits import CALL_NAMES_SQL, name_words
 from apps.api.agents.test_conversations import probe_scenario
 from apps.api.billing.ai_quota import assist_ledger_rows, new_assist_ref
 from apps.api.billing.platform_ai import record_platform_ai_usage, require_platform_ai
-from apps.api.campaigns.notes import CALL_CAMPAIGN_SQL
+from apps.api.campaigns.job_ref import CALL_CAMPAIGN_SQL
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings

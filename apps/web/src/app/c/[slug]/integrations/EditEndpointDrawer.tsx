@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
+import { ActionButton, useAsyncAction, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { SheetLink } from "@/components/spreadsheetField";
 import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
@@ -49,6 +49,8 @@ export function EditEndpointDrawer({
 }) {
   const update = useUpdateEndpoint(session);
   const setEvery = useSetEveryCall(session);
+  useActionFeedback(update, { errorDisplay: "inline" });
+  useActionFeedback(setEvery, { errorDisplay: "inline" });
   const chosenBy = endpoint.chosen_by ?? [];
   const sheet = endpoint.kind === SHEET_KIND;
   const crm = endpoint.kind === LEADSQUARED_KIND;

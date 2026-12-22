@@ -132,7 +132,7 @@ export function integrationProblem(
 }
 
 /** Everybody named on any half, once each. */
-export function everyone(lists: readonly (readonly AgentRef[])[]): AgentRef[] {
+export function everyone<T extends AgentRef>(lists: readonly (readonly T[])[]): T[] {
   return [...new Map(lists.flat().map((a) => [a.id, a])).values()];
 }
 
