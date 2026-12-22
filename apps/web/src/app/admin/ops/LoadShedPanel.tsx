@@ -62,7 +62,7 @@ const LOAD_SHED: Record<LoadShedMode, LoadShedNote> = {
   reduced: {
     now: "Clients can view, but not change, anything.",
     blast:
-      "Clients can view but not change anything. Running campaigns keep dialling. Self sign-up closes.",
+      "Clients can view but not change anything. Self sign-up closes.",
   },
   emergency: {
     now: "Clients can view, but not change, anything.",

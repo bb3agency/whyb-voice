@@ -51,7 +51,7 @@ export function FormFoot({
           {problem}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-2 max-sm:[&>button]:flex-1">
+      <div className="flex flex-wrap items-center justify-end gap-2 max-sm:[&>button]:flex-auto">
         {note ? <div className="min-w-0 flex-1 text-meta text-ink-muted max-sm:basis-full">{note}</div> : null}
         {onCancel && (
           <button type="button" onClick={onCancel} className={SECONDARY_BUTTON}>

@@ -60,7 +60,7 @@ export function IstDateTimeField({
           clearLabel={`Clear ${label.toLowerCase()}`}
           disabled={disabled}
           onChange={(next) => onChange(next ? `${next}T${time || defaultTime}` : "")}
-          className="min-w-0 max-w-48 flex-1 basis-36"
+          className="min-w-0 max-w-48 flex-1 basis-44"
         />
         <div className="w-36 shrink-0">
           <label htmlFor={timeId} className={FIELD_LABEL}>
