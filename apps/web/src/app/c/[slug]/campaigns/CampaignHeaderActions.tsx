@@ -73,8 +73,6 @@ export function CampaignHeaderActions({
   const status = progress.status;
   const ownerOnly = canWrite ? undefined : (refusal ?? "Only the account owner can do this.");
 
-  const statusFor = (action: "pause" | "resume") =>
-    setStatus.variables === action ? setStatusFeedback.status : "idle";
   const duplicateStatus = (withUnreached: boolean) =>
     Boolean(duplicate.variables?.with_unreached) === withUnreached ? duplicateFeedback.status : "idle";
   // Either copy in flight holds the other (two presses would make two drafts), and a made
@@ -117,8 +115,7 @@ export function CampaignHeaderActions({
   actions.push({
     id: "stop",
     label: "Stop campaign",
-    status: statusFor("pause"),
-    successLabel: "Stopped",
+    // Its dialog shows it working and the toast says it stopped.
     disabled: !canWrite || !stoppable,
     hint: stoppable
       ? ownerOnly

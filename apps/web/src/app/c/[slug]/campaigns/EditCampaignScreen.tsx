@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { PageHeader } from "@/components/console/pageHeader";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -58,6 +58,8 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
   const form = useCampaignForm();
   const [loaded, setLoaded] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const detail = href(`/c/${slug}/campaigns/${campaignId}`);
   const data = progress.data;
 
@@ -158,12 +160,17 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
 
   const save = () => {
     const window = form.restrictHours ? windowRefusal(form.windowStart, form.windowEnd) : null;
-    const next =
-      form.name.trim().length < 2
-        ? "Give this campaign a name."
-        : !selectedAgentId
-          ? "Choose the agent that makes these calls."
-          : (briefProblem(form) ?? window);
+    // The name is said under its own box, far above Save, so the page goes to it.
+    if (form.name.trim().length < 2) {
+      setProblem(null);
+      setNameError("Give this campaign a name.");
+      formRef.current?.querySelector<HTMLInputElement>('[data-field="campaign-name"]')?.focus();
+      return;
+    }
+    setNameError(null);
+    const next = !selectedAgentId
+      ? "Choose the agent that makes these calls."
+      : (briefProblem(form) ?? window);
     setProblem(next);
     if (next) return;
     // A list that has not loaded says nothing about the number, so the draft keeps its own.
@@ -193,6 +200,7 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
       <PageHeader back={back} title="Edit campaign" description="Changes apply to this draft. Who to call is changed on its page." />
       <RestrictionNote reason={write.reason} />
       <form
+        ref={formRef}
         noValidate
         aria-label="Edit campaign"
         className="max-w-3xl space-y-6"
@@ -213,6 +221,7 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
             templates={templates}
             showTemplate={false}
             placementOpen
+            nameError={form.name.trim().length < 2 ? nameError : null}
           />
         </EditPanel>
         <EditPanel title="Calling rules">
@@ -234,9 +243,9 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
               type="submit"
               title={write.allowed ? undefined : (write.reason ?? undefined)}
               disabled={!write.allowed}
-              status={updateFeedback.status}
+              // Saved, the page is already leaving and its toast says so.
+              status={updateFeedback.status === "success" ? "pending" : updateFeedback.status}
               pendingLabel="Saving…"
-              successLabel="Saved"
             >
               Save changes
             </ActionButton>

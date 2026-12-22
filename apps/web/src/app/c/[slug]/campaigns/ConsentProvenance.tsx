@@ -146,11 +146,9 @@ export function ConsentProvenanceAnswer({
     "record where a list came from",
   );
   const declare = useDeclareConsentProvenance(session, campaignId);
-  // No success toast: the launch check is refetched on success and the blocker above
-  // either disappears or is replaced by the refusal. That IS the answer, and it is more
-  // honest than "Saved" over a campaign still unable to launch; the button's tick says the
-  // record was taken.
-  const feedback = useActionFeedback(declare, { errorDisplay: "inline" });
+  // This form goes with the check it answers, so the record is said in a toast. It says only
+  // that the answer was taken: whether the campaign may start is the launch check's to say.
+  const feedback = useActionFeedback(declare, { errorDisplay: "inline", successToast: "Consent recorded" });
   const [source, setSource] = useState<ConsentSource | "">("");
   const [collectedAt, setCollectedAt] = useState("");
   const [tried, setTried] = useState(false);

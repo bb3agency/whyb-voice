@@ -118,7 +118,7 @@ function skipChoices(current: number | null | undefined): number[] {
 function SkipRecent({ campaignId, progress }: { campaignId: string; progress: CampaignProgress }) {
   const { session } = useClientRealm();
   const update = useUpdateCampaign(session, campaignId);
-  useActionFeedback(update, { errorDisplay: "inline" });
+  useActionFeedback(update, { errorDisplay: "inline", successToast: "Skip recent calls saved" });
   const write = useWriteAccess(session, "leads:dispatch", "change this campaign");
   const days = progress.skip_recent_days ?? null;
   const waiting = progress.recently_called_waiting;

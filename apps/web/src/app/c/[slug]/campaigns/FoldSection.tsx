@@ -138,8 +138,7 @@ export function FoldGroup({
           </button>
         </div>
       </div>
-      {/* The sections sit close under the buttons; their own spacing is between each other. */}
-      <div className={`mt-1 ${className}`}>{children}</div>
+      <div className={`mt-3 ${className}`}>{children}</div>
     </FoldCommand.Provider>
   );
 }
@@ -152,6 +151,7 @@ export function FoldSection({
   info,
   defaultOpen = true,
   id,
+  icon,
   reveal = 0,
   children,
 }: {
@@ -168,6 +168,8 @@ export function FoldSection({
   defaultOpen?: boolean;
   /** The card's element id, for a link or a scroll to land on. */
   id?: string;
+  /** The section's own sign, where the colour's says something else. */
+  icon?: LucideIcon;
   children: ReactNode;
 }) {
   const [open, setOpenState] = useState(defaultOpen);
@@ -203,7 +205,7 @@ export function FoldSection({
     lastCommand.current = command;
   }, [command, setOpen]);
   const look = TONE[tone];
-  const Icon = look.icon;
+  const Icon = icon ?? look.icon;
   return (
     <section
       ref={sectionRef}
@@ -215,8 +217,8 @@ export function FoldSection({
           inside, it became part of the button's name and any link in it (a job's "Open line")
           was a control nested in a control. The hint lets presses through to the row; its
           links and the (i) sit above the stretched target. */}
-      <div className="relative flex items-center gap-2 pr-3 sm:pr-4">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 py-3 pl-3 sm:pl-4">
+      <div className="relative flex items-start gap-2 pr-4 sm:pr-5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 py-3 pl-4 sm:pl-5">
           <h2 className="min-w-0">
             <button
               type="button"
@@ -239,22 +241,26 @@ export function FoldSection({
             </button>
           </h2>
           {hint ? (
-            <span className="pointer-events-none text-meta text-ink-muted [&_a]:pointer-events-auto [&_a]:relative">
+            <span className="pointer-events-none text-meta text-ink-muted max-sm:basis-full max-sm:pl-17 [&_a]:pointer-events-auto [&_a]:relative">
               {hint}
             </span>
           ) : null}
         </div>
         {info ? (
-          <span className="relative shrink-0">
+          <span className="relative mt-3 flex h-7 shrink-0 items-center touch:h-11">
             <InfoTip label={title.toLowerCase()} align="end">
               {info}
             </InfoTip>
           </span>
         ) : null}
-        {aside ? <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-meta">{aside}</span> : null}
+        {aside ? (
+          <span className="mt-3 flex h-7 shrink-0 items-center touch:h-11">
+            <span className="rounded-full bg-surface-muted px-2 py-0.5 text-meta">{aside}</span>
+          </span>
+        ) : null}
       </div>
       {/* Hidden rather than unmounted, so a half-filled form survives a fold. */}
-      <div id={bodyId} hidden={!open} className="mx-3 border-t border-line px-1 pb-5 pt-4 sm:mx-4">
+      <div id={bodyId} hidden={!open} className="mx-4 border-t border-line pb-5 pt-4 sm:mx-5">
         {children}
       </div>
     </section>

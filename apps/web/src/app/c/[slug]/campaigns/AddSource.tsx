@@ -88,7 +88,7 @@ export function AddSourceForm({
   }
 
   return (
-    <div className="max-w-2xl space-y-3 border-l-2 border-line pl-4">
+    <div className="space-y-3 border-l-2 border-line pl-4">
       <div className="flex flex-wrap gap-2" role="group" aria-label="What to add">
         {(["note", "file", "link"] as const).map((kind) => (
           <button

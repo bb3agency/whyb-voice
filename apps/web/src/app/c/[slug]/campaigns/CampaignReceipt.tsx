@@ -66,7 +66,8 @@ export function CampaignReceipt({
                 <span className={`min-w-0 break-words text-body ${line.problem ? "text-danger" : "text-ink"}`}>{line.value}</span>
                 <button
                   type="button"
-                  className={`${TEXT_ACTION} shrink-0 touch:min-h-11`}
+                  // Its press area does not make a one-line row taller than the gap between rows allows.
+                  className={`${TEXT_ACTION} -my-1 shrink-0 touch:-my-2.5 touch:min-h-11`}
                   aria-label={`Change ${line.label.toLowerCase()}`}
                   onClick={() => open(sections[line.target])}
                 >
@@ -78,7 +79,9 @@ export function CampaignReceipt({
         </dl>
         <p className="mt-3 flex items-center gap-1.5 border-t border-line pt-3 text-meta text-ink">
           <Lock aria-hidden className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-          Never calls anyone on your Do-not-call list.
+          <span>
+            Never calls anyone on your <span className="whitespace-nowrap">Do-not-call</span> list.
+          </span>
         </p>
         {estimate.isError ? (
           <p className="mt-2 text-meta text-ink-muted">Cost: could not be worked out just now.</p>

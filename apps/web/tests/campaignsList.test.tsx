@@ -261,11 +261,30 @@ describe("archived campaigns (F-10)", () => {
     expect(screen.queryByRole("button", { name: "Delete Old reminders" })).toBeNull();
   });
 
+  it("says Paused after Pause, though the row already offers Resume", async () => {
+    let status: CampaignSummary["status"] = "running";
+    await renderClientPage(listPage(), {
+      "/v1/me": ME,
+      [LIST_PATH]: () => pageFixture([{ ...RUNNING, status }]),
+      [`POST /v1/campaigns/${RUNNING.id}/pause`]: () => {
+        status = "paused";
+        return new Response(null, { status: 204 });
+      },
+    });
+    const pause = (await screen.findByRole("button", { name: `Pause ${RUNNING.name}` })) as HTMLButtonElement;
+    await vi.waitFor(() => expect(pause.disabled).toBe(false));
+    fireEvent.click(pause);
+    const resume = await screen.findByRole("button", { name: `Resume ${RUNNING.name}` });
+    expect(resume.textContent).toContain("Paused");
+    expect(resume.textContent).not.toContain("Resumed");
+  });
+
   it("archives a finished campaign from its row only after a one-line confirm", async () => {
-    const rendered = await renderClientPage(listPage(), {
+    const rendered = await renderClientPage(<ToastProvider>{listPage()}</ToastProvider>, {
       "/v1/me": ME,
       [LIST_PATH]: pageFixture([FINISHED]),
       [`POST /v1/campaigns/${FINISHED.id}/archive`]: { changed: true, status: "completed" },
+      [`POST /v1/campaigns/${FINISHED.id}/restore`]: { changed: true, status: "completed" },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Archive Old reminders" }));
     expect(rendered.calls.some((c) => c.path.endsWith("/archive"))).toBe(false);
@@ -273,6 +292,11 @@ describe("archived campaigns (F-10)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
     await vi.waitFor(() =>
       expect(rendered.calls.some((c) => c.method === "POST" && c.path.endsWith("/archive"))).toBe(true),
+    );
+    // Archiving can be taken back, so the toast that says it offers that.
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await vi.waitFor(() =>
+      expect(rendered.calls.some((c) => c.method === "POST" && c.path.endsWith("/restore"))).toBe(true),
     );
   });
 });

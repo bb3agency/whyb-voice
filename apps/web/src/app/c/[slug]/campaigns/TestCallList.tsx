@@ -162,7 +162,7 @@ function TestCallRow({
           {words}
           {call.duration_s ? ` · ${length(call.duration_s)}` : ""}
         </span>
-        <span className="ml-auto flex flex-wrap items-center gap-2">
+        <span className="grid w-full grid-cols-2 gap-2 *:justify-center sm:ml-auto sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           {call.has_recording && !recording && (
             <ActionButton
               variant="secondary-sm"
@@ -189,7 +189,7 @@ function TestCallRow({
           )}
           <Link
             href={href(`/c/${slug}/calls/${call.call_id}`)}
-            className="inline-flex items-center text-meta text-brand-strong underline touch:min-h-11"
+            className={SECONDARY_BUTTON_SM}
           >
             Open the call
           </Link>

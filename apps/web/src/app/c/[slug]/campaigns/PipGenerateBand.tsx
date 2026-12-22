@@ -66,7 +66,7 @@ export function PipGenerateBand({
           {reason ?? from}
         </p>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-3">
+      <div className={`shrink-0 items-end gap-3 sm:flex sm:flex-wrap ${beside ? "grid grid-cols-2 [&>*]:min-w-0 max-sm:[&>button]:col-span-2" : "flex flex-wrap"}`}>
       {beside}
       <ActionButton
         className="shrink-0"

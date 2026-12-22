@@ -12,7 +12,7 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { LoaderCircle, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -184,6 +184,8 @@ export function TestCallForm({
   const loaded = saved.data !== undefined;
   const numbers = saved.data?.numbers ?? [];
   const [number, setNumber] = useState("");
+  // Spaced as every other number on the page is, except while it is being typed.
+  const [typing, setTyping] = useState(false);
   // The owner's own word (D-855), required: a test call rings only their own phone. It clears
   // when the number changes, unless this account already said the new number is its own.
   const { mine, setMine } = useOwnNumberTick(number);
@@ -194,6 +196,8 @@ export function TestCallForm({
   const isSaved = numbers.some(
     (n) => n.replace(/\D/g, "").endsWith(digits.slice(-10)) && typed,
   );
+  const removing = (n: string) =>
+    Boolean(saveNumbers?.isPending) && saveNumbers?.variables !== undefined && !saveNumbers.variables.includes(n);
   // The first saved number is ready to call, so a test is one press.
   useEffect(() => {
     if (number === "" && numbers.length > 0) setNumber(numbers[0]);
@@ -208,7 +212,7 @@ export function TestCallForm({
   return (
     <div>
       {ringsFrom?.agentId && hearWork ? (
-        <div className="mb-3">
+        <div className="mb-3 empty:hidden">
           <FirstWordsPlayer session={session} agentId={ringsFrom.agentId} work={hearWork} version={null} />
         </div>
       ) : null}
@@ -239,33 +243,28 @@ export function TestCallForm({
                   <button
                     type="button"
                     aria-pressed={chosen}
-                    className="py-1 pl-3 pr-2 font-medium tabular-nums touch:min-h-11"
+                    className={`py-1 font-medium tabular-nums touch:min-h-11 ${saveNumbers ? "pl-3 pr-1" : "px-3"}`}
                     onClick={() => choose(n)}
                   >
                     {formatPhone(n)}
                   </button>
                   {saveNumbers ? (
-                    <ActionButton
-                      variant="text"
+                    // A plain round button, not `ActionButton`: that one keeps room for its words.
+                    <button
+                      type="button"
                       aria-label={`Remove ${formatPhone(n)} from saved numbers`}
                       title="Remove"
-                      status={
-                        saveNumbers.isPending &&
-                        saveNumbers.variables !== undefined &&
-                        numbers.includes(n) &&
-                        !saveNumbers.variables.includes(n)
-                          ? "pending"
-                          : "idle"
-                      }
-                      pendingLabel={<></>}
-                      disabled={!canWrite || !loaded || (saveNumbers.isPending && saveNumbers.variables?.includes(n) !== false)}
-                      className="mx-0! min-h-0! rounded-full! py-1! pl-1! pr-2.5! text-inherit! opacity-70 hover:bg-transparent! hover:opacity-100 touch:min-h-11 touch:min-w-11"
-                      onClick={() =>
-                        saveNumbers.mutate(numbers.filter((x) => x !== n))
-                      }
+                      aria-busy={removing(n) || undefined}
+                      disabled={!canWrite || !loaded || saveNumbers.isPending}
+                      className="flex size-7 shrink-0 items-center justify-center rounded-full opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current disabled:cursor-not-allowed touch:size-11"
+                      onClick={() => saveNumbers.mutate(numbers.filter((x) => x !== n))}
                     >
-                      <X aria-hidden className="h-3.5 w-3.5" />
-                    </ActionButton>
+                      {removing(n) ? (
+                        <LoaderCircle aria-hidden className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+                      ) : (
+                        <X aria-hidden className="h-3.5 w-3.5" />
+                      )}
+                    </button>
                   ) : null}
                 </span>
               );
@@ -274,7 +273,7 @@ export function TestCallForm({
         </div>
       )}
       <div className="flex flex-wrap items-end gap-2">
-        <label className="min-w-48 flex-1 text-meta font-medium text-ink">
+        <label className="min-w-48 flex-1 text-meta font-medium text-ink max-sm:basis-full">
           {numbers.length > 0 ? "Number to call" : "Your number"}
           <input
             type="tel"
@@ -282,13 +281,15 @@ export function TestCallForm({
             autoComplete="tel"
             className={`${FIELD} mt-1 w-full`}
             placeholder="98765 43210"
-            value={number}
+            value={typing ? number : formatPhone(number)}
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
             onChange={(e) => choose(e.target.value)}
           />
         </label>
         {saveNumbers ? (
           <ActionButton
-            variant="secondary-sm"
+            variant="secondary"
             status={
               saveNumbers.isPending && (saveNumbers.variables?.length ?? 0) > numbers.length ? "pending" : "idle"
             }
@@ -313,8 +314,14 @@ export function TestCallForm({
             {isSaved ? "Saved" : "Save"}
           </ActionButton>
         ) : null}
+      </div>
+      {/* What the button waits for stands before it, on every width. */}
+      <div className="mt-2">
+        <OwnNumberTick mine={mine} onChange={setMine} />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <ActionButton
-          variant="secondary-sm"
+          variant="secondary"
           status={call.isPending ? "pending" : "idle"}
           pendingLabel="Calling…"
           // A press the server would refuse whatever is typed (no line to ring from) is not
@@ -332,9 +339,6 @@ export function TestCallForm({
         A number you call is saved for next time. Up to 10.
       </p>
       <RingsFromNote from={from.data} />
-      <div className="mt-2">
-        <OwnNumberTick mine={mine} onChange={setMine} />
-      </div>
       {saveNumbers?.error != null && (
         <p role="alert" className="mt-2 text-meta text-danger">
           {errorText(saveNumbers.error, "The number did not save")}
@@ -502,7 +506,7 @@ function MadeFollowUp({
   const flip = useSwitchCampaignWhatsApp(session, campaignId);
   const flipFeedback = useActionFeedback(flip, {
     errorDisplay: "inline",
-    successToast: (_card, on) => (on ? "Turned on" : "Turned off"),
+    successToast: (_card, on) => (on ? "WhatsApp follow-up on" : "WhatsApp follow-up off"),
   });
   const [confirmOff, setConfirmOff] = useState(false);
   const on = made.status === "live";
@@ -621,9 +625,18 @@ export function AgentSection({
   const { session, href } = useClientRealm();
   const agents = useAgents(session);
   const update = useUpdateCampaign(session, campaignId);
-  useActionFeedback(update, { errorDisplay: "inline" });
+  useActionFeedback(update, {
+    errorDisplay: "inline",
+    successToast: (_out, vars) => {
+      const name = options.find((agent) => agent.id === vars.agent_id)?.name;
+      return name ? `${name} makes these calls now` : null;
+    },
+  });
   const client = useQueryClient();
   const options = (agents.data ?? []).filter(isAssignable);
+
+  // The picked agent is marked at once; a refusal gives the mark back.
+  const shownAgentId = (update.isPending ? update.variables?.agent_id : null) ?? agentId;
 
   const choose = (id: string) => {
     if (id === agentId || !editable || !canWrite) return;
@@ -659,8 +672,9 @@ export function AgentSection({
           <AgentChoice
             onChange={choose}
             agentOptions={options}
-            selectedAgentId={agentId}
-            selectedAgent={options.find((agent) => agent.id === agentId)}
+            selectedAgentId={shownAgentId}
+            selectedAgent={options.find((agent) => agent.id === shownAgentId)}
+            saving={update.isPending}
             disabled={!canWrite || !editable || update.isPending}
           />
         )}

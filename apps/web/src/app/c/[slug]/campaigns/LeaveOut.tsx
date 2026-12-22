@@ -144,11 +144,12 @@ export function LeaveOut({
                 <li key={person.id} className="flex items-center justify-between gap-3 py-2">
                   <span className="min-w-0 break-words text-body text-ink">
                     {person.name ? `${person.name} · ` : ""}
-                    {formatPhone(person.phone_e164)}
+                    <span className="whitespace-nowrap tabular-nums">{formatPhone(person.phone_e164)}</span>
                     {!person.on_list && <span className="text-meta text-ink-muted"> · not on the list</span>}
                   </span>
                   <ActionButton
                     variant="secondary-sm"
+                    className="shrink-0"
                     title={refusal}
                     disabled={disabled}
                     status={putBack.variables?.includes(person.id) ? putBackFeedback.status : "idle"}
@@ -201,22 +202,24 @@ function Landlines({
   const landlines = count.data.landlines;
   if (landlines === 0) return null;
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-      <p className="text-body text-ink">
-        {landlines === 1 ? "1 landline on this list" : `${formatCount(landlines)} landlines on this list`}
-      </p>
+    <div className="mb-4 space-y-3 border-b border-line pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-body text-ink">
+          {landlines === 1 ? "1 landline on this list" : `${formatCount(landlines)} landlines on this list`}
+        </p>
+        <ActionButton
+          variant="secondary-sm"
+          title={refusal}
+          disabled={disabled}
+          status={feedback.status}
+          pendingLabel="Leaving out"
+          successLabel="Left out"
+          onClick={() => feedback.run(undefined)}
+        >
+          Leave them out
+        </ActionButton>
+      </div>
       {leave.error != null && <ProblemNotice error={leave.error} />}
-      <ActionButton
-        variant="secondary-sm"
-        title={refusal}
-        disabled={disabled}
-        status={feedback.status}
-        pendingLabel="Leaving out"
-        successLabel="Left out"
-        onClick={() => feedback.run(undefined)}
-      >
-        Leave them out
-      </ActionButton>
     </div>
   );
 }

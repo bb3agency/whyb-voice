@@ -117,7 +117,7 @@ function AddPeoplePanel({
   const { session } = useClientRealm();
   const form = useCampaignForm();
   const addContacts = useAddContacts(session, campaignId);
-  // Inline: a refusal sits above the list it refused. The count sentence below says what
+  // Inline: a refusal sits under the button that was pressed. The count sentence below says what
   // was added, so success needs no toast.
   const contactsFeedback = useActionFeedback(addContacts, { errorDisplay: "inline" });
   const { checked } = form;
@@ -126,7 +126,6 @@ function AddPeoplePanel({
     <div className="space-y-8">
       <div className="space-y-3">
         <ScriptDetails campaignId={campaignId} />
-        {addContacts.error && <ProblemNotice error={addContacts.error} />}
         <ContactEditor entries={form.contacts} onChange={form.setContacts} label="People to add" />
         {/* Only once there is someone to add: an empty list has nothing to save. */}
         {checked.ready.length > 0 && (
@@ -143,6 +142,7 @@ function AddPeoplePanel({
           {checked.ready.length === 1 ? "Add 1 person to the campaign" : `Add ${formatCount(checked.ready.length)} people to the campaign`}
         </ActionButton>
         )}
+        {addContacts.error && <ProblemNotice error={addContacts.error} />}
       </div>
       {result && (
         <div role="status">

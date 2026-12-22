@@ -20,6 +20,7 @@ import {
   MonoValue,
   PRIMARY_BUTTON_SM,
   QUIET_ICON_BUTTON,
+  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   formatCount,
   formatPhone,
@@ -93,6 +94,13 @@ export function ContactEditor({
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState<string | null>(null);
+  // "Added 4 rows" is about rows in this list: once they are added to the campaign and the list
+  // empties, the answer to that press is the only one left standing.
+  const [hadRows, setHadRows] = useState(entries.length > 0);
+  if (hadRows !== entries.length > 0) {
+    setHadRows(entries.length > 0);
+    if (hadRows) setNotice(null);
+  }
   const [dragging, setDragging] = useState(false);
   const [pending, setPending] = useState<PendingFile | null>(null);
   const savedColumns = savedColumnsOf(useImportColumns(session).data);
@@ -227,7 +235,7 @@ export function ContactEditor({
     <button
       type="button"
       onClick={downloadSample}
-      className="press button-words inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+      className="press button-words -ml-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium sm:-mr-2 sm:ml-0 text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
     >
       <Download aria-hidden className="h-3.5 w-3.5" />
       Sample CSV
@@ -262,7 +270,7 @@ export function ContactEditor({
             <span className="text-meta text-ink-muted">No file?</span>
             {pasteToggle}
             {addToggle}
-            <span className="ml-auto">{sample}</span>
+            <span className="sm:ml-auto">{sample}</span>
           </div>
         </div>
       ) : (
@@ -317,7 +325,7 @@ export function ContactEditor({
       )}
 
       {panel === "paste" && (
-        <div className="settings-enter max-w-2xl space-y-2 border-l-2 border-line pl-4">
+        <div className="settings-enter space-y-2 border-l-2 border-line pl-4">
           <label className="block">
             <span className={FIELD_LABEL}>Paste rows</span>
             <textarea
@@ -344,7 +352,7 @@ export function ContactEditor({
       )}
 
       {panel === "add" && (
-        <div className="settings-enter flex max-w-2xl flex-wrap items-end gap-2 border-l-2 border-line pl-4">
+        <div className="settings-enter flex flex-wrap items-end gap-2 border-l-2 border-line pl-4">
           <label className="block min-w-0 flex-1 basis-40">
             <span className={FIELD_LABEL}>Phone</span>
             <input
@@ -367,7 +375,7 @@ export function ContactEditor({
               setPhone("");
               setName("");
             }}
-            className={SECONDARY_BUTTON_SM}
+            className={SECONDARY_BUTTON}
           >
             Add
           </button>

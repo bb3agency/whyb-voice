@@ -132,7 +132,7 @@ export function ContactResults({
     row.call_id ? (
       <Link
         href={href(`/c/${slug}/calls/${row.call_id}`)}
-        className={`${TEXT_ACTION_SM} justify-center touch:min-w-11`}
+        className={`${TEXT_ACTION_SM} -mr-2 justify-center touch:min-w-11`}
         aria-label={`Open the call with ${who}`}
       >
         <PhoneCall aria-hidden className="h-3.5 w-3.5" />
@@ -200,13 +200,14 @@ export function ContactResults({
                       onChange={(on) => include.mutate({ all: true, included: on })}
                     />
                   </th>
-                  <th scope="col" className={`${CELL} font-medium sm:w-44 lg:w-56`}>
+                  <th scope="col" className={`${CELL} font-medium sm:w-44 xl:w-56`}>
                     Person
                   </th>
-                  <th scope="col" className={`${CELL} hidden w-40 font-medium sm:table-cell`}>
+                  <th scope="col" className={`${CELL} hidden w-36 font-medium xl:table-cell`}>
                     Phone
                   </th>
-                  {/* On a phone the status sits under the person, so the name keeps its width. */}
+                  {/* On a phone the status sits under the person, so the name keeps its width. The phone
+                      number stays under the name until there is room for the status beside it. */}
                   <th scope="col" className={`${CELL} hidden font-medium sm:table-cell`}>
                     Status
                   </th>
@@ -241,13 +242,13 @@ export function ContactResults({
                           {who}
                         </p>
                         {named ? (
-                          <p className="text-meta tabular-nums text-ink-muted sm:hidden">{formatPhone(row.phone_e164)}</p>
+                          <p className="text-meta whitespace-nowrap tabular-nums text-ink-muted xl:hidden">{formatPhone(row.phone_e164)}</p>
                         ) : null}
                         <div className="mt-1.5 sm:hidden">
                           <PersonOutcome row={row} maxAttempts={maxAttempts} />
                         </div>
                       </td>
-                      <td className={`${CELL} hidden text-body tabular-nums text-ink-muted sm:table-cell`}>
+                      <td className={`${CELL} hidden whitespace-nowrap text-body tabular-nums text-ink-muted xl:table-cell`}>
                         {named ? formatPhone(row.phone_e164) : ""}
                       </td>
                       <td className={`${CELL} hidden sm:table-cell`}>

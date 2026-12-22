@@ -30,7 +30,7 @@ export function AnswersBeforeStart({ slug }: { slug: string }) {
   // A later read that fails keeps the list, and with it an answer being typed.
   if (!questions.data) {
     return questions.isError ? (
-      <ProblemNotice error={questions.error} onRetry={() => void questions.refetch()} />
+      <ProblemNotice what="What callers will ask did not load." error={questions.error} onRetry={() => void questions.refetch()} />
     ) : null;
   }
   // What set-up leaves open is the profile's to ask; these are what callers will ask.
@@ -55,7 +55,7 @@ export function AnswersBeforeStart({ slug }: { slug: string }) {
           <RestrictionNote reason={write.reason} />
         </div>
       ) : null}
-      <ul className="max-w-4xl divide-y divide-line" aria-label="What callers will ask">
+      <ul className="divide-y divide-line" aria-label="What callers will ask">
         {shown.map((question) => (
           <QuestionRow
             key={question.key}

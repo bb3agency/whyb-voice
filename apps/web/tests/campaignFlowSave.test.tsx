@@ -84,7 +84,7 @@ describe("Save flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save flow" }));
     await waitFor(() => expect(view.calls.some((c) => c.method === "PUT")).toBe(true));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save flow" })).toBeNull());
-    expect(await screen.findByText("Saved")).toBeTruthy();
+    expect(await screen.findByText("Script saved")).toBeTruthy();
   });
 
   it("keeps the changes and shows why beside the button when the save is refused", async () => {

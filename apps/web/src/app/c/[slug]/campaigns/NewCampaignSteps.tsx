@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { languageLabel } from "@/lib/languageNames";
-import { CalendarClock, CalendarDays, Hand, ShieldCheck } from "lucide-react";
+import { CalendarClock, CalendarDays, Hand, LoaderCircle, ShieldCheck } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 import { NumberField } from "@/components/arc/number-field";
@@ -120,7 +120,7 @@ export function SettledSettings({
   const [open, setOpen] = useState(defaultOpen);
   const panelId = useId();
   return (
-    <section aria-label={title} className="border-y border-line py-3.5">
+    <section aria-label={title} className="border-y border-line py-3.5 last:border-b-0">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h4 className="text-body font-semibold text-ink">{title}</h4>
@@ -166,12 +166,15 @@ export function AgentChoice({
   selectedAgentId,
   selectedAgent,
   disabled = false,
+  saving = false,
 }: {
   onChange: (agentId: string) => void;
   agentOptions: Agent[];
   selectedAgentId: string;
   selectedAgent: Agent | undefined;
   disabled?: boolean;
+  /** The picked agent is being saved: its card says so. */
+  saving?: boolean;
 }) {
   const { session, href } = useClientRealm();
   const options = agentOptions.map((agent) => ({
@@ -184,6 +187,12 @@ export function AgentChoice({
           <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${canDialOut(agent) ? "bg-success" : "bg-warn"}`} />
           {agentReadiness(agent)}
         </span>
+        {saving && agent.id === selectedAgentId ? (
+          <span role="status" className="inline-flex items-center gap-1.5">
+            <LoaderCircle aria-hidden className="h-3.5 w-3.5 motion-safe:animate-spin" />
+            Saving…
+          </span>
+        ) : null}
       </span>
     ),
   }));
@@ -217,7 +226,7 @@ export function AgentChoice({
  * business's own example (D-827, written in the account's language) is offered as one tap,
  * not as greyed placeholder text that reads like an answer already given.
  */
-function NameField({ form }: { form: CampaignFormState }) {
+function NameField({ form, error }: { form: CampaignFormState; error?: string | null }) {
   const id = useId();
   const eg = useVerticalExamples();
   const example = eg.campaignName.trim();
@@ -237,9 +246,16 @@ function NameField({ form }: { form: CampaignFormState }) {
         value={form.name}
         onChange={(e) => form.setName(e.target.value)}
         maxLength={120}
-        aria-describedby={`${id}-hint`}
+        aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
+        aria-invalid={error ? true : undefined}
+        data-field="campaign-name"
         className={`${FIELD} mt-2`}
       />
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="mt-1.5 text-meta text-danger">
+          {error}
+        </p>
+      ) : null}
       {offer && (
         <div className="mt-2.5 flex min-w-0 items-center gap-2">
           <span aria-hidden className="shrink-0 text-meta text-ink-muted">
@@ -296,16 +312,17 @@ export function RetryChoice({
   return (
     <div className="space-y-3">
       <div>
-        <p className={FIELD_LABEL} aria-hidden>
-          Tries per person
-        </p>
-        <SegmentedControl
-          label="Tries per person"
-          className="mt-1.5"
-          value={String(value.max_attempts)}
-          options={tries.map((n) => ({ value: n, label: n }))}
-          onValueChange={(next) => setAttempts(Number(next))}
-        />
+        {/* A list, not a row of buttons: up to 20 of them ran off a phone's screen. */}
+        <label className="block max-w-40">
+          <span className={FIELD_LABEL}>Tries per person</span>
+          <select className={FIELD} value={String(value.max_attempts)} onChange={(e) => setAttempts(Number(e.target.value))}>
+            {tries.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
         <p className={FIELD_HINT}>1 means no retries. Answered calls are never retried.</p>
       </div>
       {gapList.length > 0 && (
@@ -433,8 +450,11 @@ export function BasicsStep({
   showTemplate = true,
   placementOpen = false,
   showMainTask = false,
+  nameError,
 }: {
   form: CampaignFormState;
+  /** Said under the Name box, when a save was refused for it. */
+  nameError?: string | null;
   agents: { data: Agent[] | undefined };
   agentOptions: Agent[];
   selectedAgentId: string;
@@ -474,7 +494,7 @@ export function BasicsStep({
 
       <BriefFields form={form} agentId={selectedAgentId} />
 
-      <NameField form={form} />
+      <NameField form={form} error={nameError} />
 
       <SettledSettings
         title="How the calls go out"

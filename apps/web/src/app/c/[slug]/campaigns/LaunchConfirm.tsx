@@ -52,8 +52,8 @@ export function LaunchConfirm({
         disabled={!canWrite || contacts === 0}
         waitingFor={canWrite ? waiting : null}
         status={status}
-        pendingLabel="Launching"
-        successLabel="Launched"
+        pendingLabel="Starting"
+        successLabel="Started"
         onClick={onLaunch}
         className="w-full justify-center sm:w-auto"
       >

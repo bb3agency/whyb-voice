@@ -22,6 +22,7 @@ import {
   openTab,
   progressFixture,
   resultsFixture,
+  workspaceFixture,
 } from "./campaignFixtures";
 import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
 
@@ -506,6 +507,71 @@ describe("one campaign's page", () => {
     );
   });
 
+  it("answers Stop in the page's own words, once", async () => {
+    let status = "running";
+    await renderClientPage(
+      <ToastProvider>{campaignPage()}</ToastProvider>,
+      detail(progressFixture({ status, launched_at: "2026-10-14T04:30:00Z" }), {
+        [`/v1/campaigns/${CAMPAIGN_ID}`]: () => progressFixture({ status, launched_at: "2026-10-14T04:30:00Z" }),
+        [`POST /v1/campaigns/${CAMPAIGN_ID}/pause`]: () => {
+          status = "paused";
+          return new Response(null, { status: 204 });
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Stop campaign" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Stop campaign" }));
+    expect(await screen.findByText("Campaign stopped")).toBeTruthy();
+    expect(screen.getByText("Start it again whenever you like.")).toBeTruthy();
+    expect(screen.queryByText(/resume/i)).toBeNull();
+  });
+
+  it("after the opt-out review, asks only for the press that starts it again", async () => {
+    await renderClientPage(
+      campaignPage(),
+      detail(
+        progressFixture({
+          status: "paused",
+          launched_at: "2026-10-14T04:30:00Z",
+          pause_reason: "complaint_spike",
+          complaint_reviewed_at: "2026-10-14T06:00:00Z",
+        }),
+        { [`/v1/campaigns/${CAMPAIGN_ID}/opt-outs`]: [] },
+      ),
+    );
+    expect(await screen.findByText("Reviewed. Press Start campaign to go on.")).toBeTruthy();
+    expect(screen.queryByText(/confirm below/)).toBeNull();
+    expect(screen.queryByText(/resume now/)).toBeNull();
+  });
+
+  it("keeps the owner on the questions after an answer, with the way to the script", async () => {
+    const asked = {
+      id: "q-1",
+      calls: 2,
+      topic: "Parking",
+      kind: "didnt_know",
+      question: "Is there parking?",
+      answer: null,
+      times: 2,
+      last_seen_at: "2026-10-14T05:00:00Z",
+      last_call_id: null,
+    };
+    await renderClientPage(
+      <ToastProvider>{campaignPage()}</ToastProvider>,
+      detail(progressFixture({ status: "running", launched_at: "2026-10-14T04:30:00Z" }), {
+        [`/v1/campaigns/${CAMPAIGN_ID}/questions`]: [asked, { ...asked, id: "q-2", topic: "Fees" }],
+        [`POST /v1/campaigns/${CAMPAIGN_ID}/questions/answer`]: workspaceFixture(),
+      }),
+    );
+    await openTab("Improve");
+    fireEvent.click((await screen.findAllByRole("button", { name: "Answer it" }))[0]);
+    fireEvent.change(screen.getByLabelText("What should the agent say?"), { target: { value: "Yes, behind the shop." } });
+    fireEvent.click(screen.getByRole("button", { name: "Keep this answer" }));
+    expect(await screen.findByText("Answer added to What your agents know")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "See the script" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Answer it" })).toBeTruthy();
+  });
+
   it("holds Start after a complaint spike until the review is confirmed", async () => {
     const rendered = await renderClientPage(
       campaignPage(),
@@ -866,6 +932,20 @@ describe("what a campaign is for", () => {
     });
     expect(sent.goal).toBe("They renew the plan");
     expect(sent.purpose).toBe("Our Diwali offer on service plans");
+  });
+
+  it("says a missing name under its own box, and goes to it", async () => {
+    const { calls } = await renderClientPage(
+      <EditCampaignPage params={Promise.resolve({ slug: "acme", campaignId: CAMPAIGN_ID })} />,
+      newRoutes({ [`/v1/campaigns/${CAMPAIGN_ID}`]: progressFixture() }),
+    );
+    const name = (await screen.findByRole("textbox", { name: "Name" })) as HTMLInputElement;
+    fireEvent.change(name, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Give this campaign a name.");
+    expect(document.activeElement).toBe(name);
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
   });
 
   it("keeps the draft's number when the list of numbers did not load", async () => {

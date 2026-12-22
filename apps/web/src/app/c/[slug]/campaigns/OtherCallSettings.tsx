@@ -23,7 +23,6 @@ import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { CHOICE_CARD, CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
-import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, ProblemNotice, formatPhone } from "@/components/ui";
 import { Why } from "@/components/why";
 import { useMyCallLines } from "@/lib/api/callLines";
@@ -58,6 +57,11 @@ import {
 const DAY_MINUTES = 1440;
 /** The retries the campaign has now, when they are not one try a day. */
 const AS_SET = 0;
+
+/** A link or button that ends a sentence, so it takes the sentence's own size (`TEXT_ACTION`
+ *  brings its own). On a touch screen its press area reaches past the words. */
+const SENTENCE_ACTION =
+  "rounded-sm font-semibold text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:text-ink-faint touch:relative touch:before:absolute touch:before:-inset-x-2 touch:before:-inset-y-3";
 
 /** The days a one-try-a-day policy keeps trying, or `AS_SET` for any other policy. */
 function retryDays(policy: { max_attempts: number; gaps_minutes?: number[] }): number {
@@ -200,13 +204,13 @@ export function OtherCallSettings({
           )}
           <fieldset className="mt-3">
             <legend className="text-meta font-medium text-ink">Days</legend>
-            <div className="mt-1 flex flex-wrap gap-2">
+            <div className="mt-1 grid grid-cols-4 gap-2 sm:grid-cols-7">
               {CALLING_DAYS.map((day) => {
                 const on = callDays.includes(day.key);
                 return (
                   <label
                     key={day.key}
-                    className={`${CHOICE_CARD} px-3 py-1.5 touch:min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:disabled]:cursor-not-allowed ${on ? CHOICE_ON : CHOICE_OFF}`}
+                    className={`${CHOICE_CARD} flex items-center justify-center px-1 py-1.5 touch:min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:disabled]:cursor-not-allowed ${on ? CHOICE_ON : CHOICE_OFF}`}
                   >
                     <input
                       type="checkbox"
@@ -365,7 +369,7 @@ function BusinessHoursLine({
     return (
       <p className="mt-2 text-meta text-ink-muted">
         Your business hours.{" "}
-        <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={TEXT_ACTION}>
+        <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={SENTENCE_ACTION}>
           Change them
         </Link>
       </p>
@@ -374,7 +378,7 @@ function BusinessHoursLine({
   return (
     <p className="mt-2 text-meta text-ink-muted">
       Only for this campaign.{" "}
-      <button type="button" className={TEXT_ACTION} disabled={disabled} onClick={onUseBusiness}>
+      <button type="button" className={SENTENCE_ACTION} disabled={disabled} onClick={onUseBusiness}>
         Use business hours
       </button>
     </p>
@@ -391,7 +395,7 @@ function HolidaysLine({ holidays }: { holidays: readonly string[] }) {
   return (
     <p className="mt-1 text-meta text-ink-muted">
       {words ?? "No holidays set."}{" "}
-      <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={TEXT_ACTION}>
+      <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={SENTENCE_ACTION}>
         {words ? "Change" : "Add holidays"}
       </Link>
     </p>

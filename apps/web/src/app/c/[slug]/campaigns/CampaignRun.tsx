@@ -114,7 +114,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
 function Fact({ label, value, hint, flash }: { label: string; value: string; hint?: string; flash?: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[13px] text-ink-muted">{label}</dt>
+      <dt className="min-h-5 text-[13px] text-ink-muted">{label}</dt>
       <dd className="mt-0.5 text-body font-semibold tabular-nums text-ink">
         {flash === undefined ? value : <FlashValue value={flash}>{value}</FlashValue>}
         {hint ? <span className="block text-meta font-normal text-ink-muted">{hint}</span> : null}
@@ -135,7 +135,7 @@ function LinesInUse({ progress, onCallNow }: { progress: CampaignProgress; onCal
   const limited = progress.effective_concurrency < progress.concurrency;
   return (
     <div className="min-w-0">
-      <dt className="flex items-center gap-1 text-[13px] text-ink-muted">
+      <dt className="flex h-5 items-center gap-1 text-[13px] text-ink-muted">
         Calls at once
         {limited ? (
           <InfoTip label="Calls at once" align="start">
@@ -204,9 +204,9 @@ function OnACallRow({ person }: { person: ContactResult }) {
       <LiveDot />
       <div className="min-w-0 flex-1">
         <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">{who}</p>
-        <p className="text-meta tabular-nums text-ink-muted">
-          {person.name?.trim() ? `${formatPhone(person.phone_e164)} · ` : ""}
-          {elapsed === null ? "Calling" : formatDuration(elapsed)}
+        <p className="flex flex-wrap gap-x-3 text-meta tabular-nums text-ink-muted">
+          {person.name?.trim() ? <span className="whitespace-nowrap">{formatPhone(person.phone_e164)}</span> : null}
+          <span>{elapsed === null ? "Calling" : formatDuration(elapsed)}</span>
         </p>
       </div>
       {person.call_id ? (

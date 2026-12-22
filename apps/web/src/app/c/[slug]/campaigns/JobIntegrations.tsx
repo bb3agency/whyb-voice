@@ -7,7 +7,7 @@
  */
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { FileSpreadsheet, Webhook } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -57,6 +57,8 @@ export const jobIntegrationsAnchor = (kind: JobRef["kind"]) => `${kind}-integrat
 
 /** A row's halves with the id every write names them by. */
 type Part = JobAction & { id: string };
+type Accounts = ReturnType<typeof useCredentials>["data"];
+type FixFor = Parameters<ComponentProps<typeof AccountFixes>["children"]>[0];
 
 export function JobIntegrations({ kind, jobId, jobName }: { kind: JobRef["kind"]; jobId: string; jobName: string }) {
   const { session } = useClientRealm();
@@ -98,12 +100,9 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
   const accounts = useCredentials(session).data;
   const write = useWriteAccess(session, "org:manage", "change what these calls use");
   const onWithheld = useSwitchOnWithheld(session);
-  const flip = useSwitchJobAction(session, job);
-  const putBack = useJobActionShared(session, job);
   const change = useChangeJobAction(session, job);
-  useActionFeedback(flip, { errorDisplay: "inline" });
-  useActionFeedback(change, { errorDisplay: "inline" });
-  const putBackFeedback = useActionFeedback(putBack, { errorDisplay: "inline", successToast: "Back to the shared settings" });
+  const onlyHere = `for this ${job.kind === "campaign" ? "campaign" : "line"} only`;
+  useActionFeedback(change, { errorDisplay: "inline", successToast: `Saved ${onlyHere}` });
   const [customising, setCustomising] = useState<string | null>(null);
 
   const rows = asIntegrations<Part>(page.actions.map((a) => ({ ...a, id: a.tool_id })));
@@ -111,7 +110,6 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
   const offForAgent = rows.filter((parts) => !parts.every((p) => p.allowed));
   const agentPage = href(`/c/${session.orgSlug}/agents/${page.agent_id}?section=actions`);
   const opened = usable.find((parts) => parts.some((p) => p.id === customising));
-  const changedIn = (parts: readonly Part[]) => parts.flatMap((p) => p.changed_here);
 
   return (
     <section className="space-y-3">
@@ -128,53 +126,20 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
       ) : (
         <AccountFixes session={session} accounts={accounts}>
           {(fixFor) => (
-            <ul className="divide-y divide-line border-y border-line">
+            <ul className="divide-y divide-line border-t border-line">
               {usable.map((parts) => {
                 const id = parts[0]!.id;
-                const title = integrationTitle(parts, eg);
-                const on = parts.every((p) => p.enabled);
-                const changed = changedIn(parts);
-                const broken = parts.find((p) => p.stopped) ?? parts[0];
                 return (
-                  <ActionRow
+                  <DuringRow
                     key={id}
-                    title={title}
-                    summary={integrationSummary(parts, accounts)}
-                    logo={integrationLogo(parts)}
-                    icon={JOB_ICONS[jobOf(parts[0]!).id]}
-                    // What is off here breaks nothing here.
-                    problem={on ? integrationProblem(parts, accounts) : null}
-                    note={
-                      changed.length > 0 ? (
-                        <>
-                          <span className="font-medium text-ink">Changed here: {changedWords(changed, parts[0]!.kind)}</span>
-                          <ActionButton
-                            variant="text"
-                            className="-mx-2 min-h-8 text-meta"
-                            status={putBackFeedback.status === "pending" ? "pending" : "idle"}
-                            pendingLabel="Putting back…"
-                            disabled={!write.allowed}
-                            aria-label={`Put ${title} back to the shared settings`}
-                            onClick={() => putBack.mutate(parts.filter((p) => p.changed_here.length > 0).map((p) => p.id))}
-                          >
-                            Put back to shared
-                          </ActionButton>
-                        </>
-                      ) : (
-                        "Shared settings"
-                      )
-                    }
-                    fix={on && write.allowed ? fixFor(broken, title, () => setCustomising(id)) : null}
-                    toggle={{
-                      on,
-                      disabled: !write.allowed || flip.isPending || (!on && onWithheld !== null),
-                      onChange: (enabled) => flip.mutate({ toolIds: parts.map((p) => p.id), enabled }),
-                    }}
-                    open={
-                      write.allowed && hasForm(parts[0]!.kind)
-                        ? { label: "Customise", onClick: () => setCustomising(id) }
-                        : undefined
-                    }
+                    parts={parts}
+                    job={job}
+                    session={session}
+                    accounts={accounts}
+                    allowed={write.allowed}
+                    onWithheld={onWithheld !== null}
+                    fixFor={fixFor}
+                    onCustomise={() => setCustomising(id)}
                   />
                 );
               })}
@@ -182,8 +147,6 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
           )}
         </AccountFixes>
       )}
-      {flip.error ? <ProblemNotice error={flip.error} /> : null}
-      {putBack.error ? <ProblemNotice error={putBack.error} /> : null}
       <RestrictionNote reason={write.reason ?? onWithheld} />
       {usable.length > 0 ? (
         <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
@@ -211,7 +174,7 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
               session={session}
               route={job.kind === "campaign" ? "/c/{slug}/campaigns/{id}" : "/c/{slug}/inbound/{id}"}
               fields={capturedDetails(page)}
-              saveLabel={`Save for this ${job.kind === "campaign" ? "campaign" : "line"} only`}
+              saveLabel={`Save ${onlyHere}`}
               onlyHere
               onSave={(halves) =>
                 change.mutateAsync(halves.flatMap(({ id, body }) => (id ? [{ toolId: id, body }] : [])))
@@ -228,6 +191,138 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
   );
 }
 
+/**
+ * One integration with its switch and its way back. Each row holds its own writes, so only the
+ * pressed one waits, shows the position it was put in, and says what came of it.
+ */
+function DuringRow({
+  parts,
+  job,
+  session,
+  accounts,
+  allowed,
+  onWithheld,
+  fixFor,
+  onCustomise,
+}: {
+  parts: Part[];
+  job: JobRef;
+  session: Session;
+  accounts: Accounts;
+  allowed: boolean;
+  onWithheld: boolean;
+  fixFor: FixFor;
+  onCustomise: () => void;
+}) {
+  const eg = useVerticalExamples();
+  const first = parts[0]!;
+  const title = integrationTitle(parts, eg);
+  const flip = useSwitchJobAction(session, job);
+  useActionFeedback(flip, {
+    errorDisplay: "inline",
+    successToast: (_page, vars) => `${title} ${vars.enabled ? "on" : "off"} for this ${job.kind === "campaign" ? "campaign" : "line"}`,
+  });
+  const putBack = useJobActionShared(session, job);
+  const putBackFeedback = useActionFeedback(putBack, { errorDisplay: "inline", successToast: "Back to the shared settings" });
+  const enabled = parts.every((p) => p.enabled);
+  const on = flip.isPending ? flip.variables.enabled : enabled;
+  const changed = parts.flatMap((p) => p.changed_here);
+  const broken = parts.find((p) => p.stopped) ?? first;
+  const refusal = flip.error ?? putBack.error;
+  return (
+    <ActionRow
+      title={title}
+      summary={integrationSummary(parts, accounts)}
+      logo={integrationLogo(parts)}
+      icon={JOB_ICONS[jobOf(first).id]}
+      // What is off here breaks nothing here.
+      problem={on ? integrationProblem(parts, accounts) : null}
+      on={on}
+      note={
+        flip.isPending ? (
+          <span role="status">Saving…</span>
+        ) : changed.length > 0 ? (
+          <>
+            <span className="font-medium text-ink">Changed here: {changedWords(changed, first.kind)}</span>
+            <ActionButton
+              variant="text"
+              className="-mx-2 min-h-8 text-meta"
+              status={putBackFeedback.status === "pending" ? "pending" : "idle"}
+              pendingLabel="Putting back…"
+              disabled={!allowed}
+              aria-label={`Put ${title} back to the shared settings`}
+              onClick={() => putBack.mutate(parts.filter((p) => p.changed_here.length > 0).map((p) => p.id))}
+            >
+              Put back to shared
+            </ActionButton>
+          </>
+        ) : (
+          "Shared settings"
+        )
+      }
+      fix={on && allowed ? fixFor(broken, title, onCustomise) : null}
+      toggle={{
+        on,
+        disabled: !allowed || flip.isPending || (!on && onWithheld),
+        onChange: (next) => {
+          putBack.reset();
+          flip.mutate({ toolIds: parts.map((p) => p.id), enabled: next });
+        },
+      }}
+      open={allowed && hasForm(first.kind) ? { label: "Customise", onClick: onCustomise } : undefined}
+      answer={refusal ? <ProblemNotice error={refusal} /> : undefined}
+    />
+  );
+}
+
+/** One place these calls' results go, with its switch. */
+function AfterRow({
+  one,
+  job,
+  session,
+  noun,
+  allowed,
+}: {
+  one: ResultDestination;
+  job: JobRef;
+  session: Session;
+  noun: string;
+  allowed: boolean;
+}) {
+  const title = destinationTitle(one);
+  const choose = useJobResult(session, job);
+  useActionFeedback(choose, {
+    errorDisplay: "inline",
+    successToast: (_page, vars) => `${title} ${vars.enabled ? "on" : "off"} for this ${noun}`,
+  });
+  return (
+    <ActionRow
+      title={title}
+      summary={one.kind === SHEET_KIND ? undefined : one.url}
+      logo={one.kind === SHEET_KIND ? "google_sheets" : null}
+      icon={Webhook}
+      note={
+        choose.isPending ? (
+          <span role="status">Saving…</span>
+        ) : (
+          <>
+            {one.kind === SHEET_KIND && one.url ? <SheetLink id={one.url} name="Open the sheet" /> : null}
+            <span>
+              {one.every_call ? "Shared by every call" : one.shared ? "Other campaigns or lines use it too" : `Only this ${noun}`}
+            </span>
+          </>
+        )
+      }
+      toggle={{
+        on: choose.isPending ? choose.variables.enabled : one.enabled,
+        disabled: !allowed || choose.isPending,
+        onChange: (enabled) => choose.mutate({ endpointId: one.id, enabled }),
+      }}
+      answer={choose.error ? <ProblemNotice error={choose.error} /> : undefined}
+    />
+  );
+}
+
 /** The details these calls note, as the forms fill a value from them. */
 function capturedDetails(page: Page) {
   const prefix = "fields.";
@@ -241,8 +336,6 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
   const options = useEndpointOptions(session);
   // Where results leave to is the owner's own act, as on Integrations.
   const owner = useActAccess(session, "org:manage", "integrations.connect", "choose where results go");
-  const choose = useJobResult(session, job);
-  useActionFeedback(choose, { errorDisplay: "inline" });
   const [adding, setAdding] = useState(false);
   const noun = job.kind === "campaign" ? "campaign" : "line";
   const sheets = options.data?.sheets_delivery_available;
@@ -268,33 +361,13 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
           )}
         </p>
       ) : (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className="divide-y divide-line border-t border-line">
           {page.results.map((one) => (
-            <ActionRow
-              key={one.id}
-              title={destinationTitle(one)}
-              summary={one.kind === SHEET_KIND ? undefined : one.url}
-              logo={one.kind === SHEET_KIND ? "google_sheets" : null}
-              icon={Webhook}
-              note={
-                <>
-                  {one.kind === SHEET_KIND && one.url ? <SheetLink id={one.url} name="Open the sheet" /> : null}
-                  <span>
-                    {one.every_call ? "Shared by every call" : one.shared ? "Other campaigns or lines use it too" : `Only this ${noun}`}
-                  </span>
-                </>
-              }
-              toggle={{
-                on: one.enabled,
-                disabled: !owner.allowed || choose.isPending,
-                onChange: (enabled) => choose.mutate({ endpointId: one.id, enabled }),
-              }}
-            />
+            <AfterRow key={one.id} one={one} job={job} session={session} noun={noun} allowed={owner.allowed} />
           ))}
         </ul>
       )}
       {options.isError ? <ProblemNotice error={options.error} onRetry={() => void options.refetch()} /> : null}
-      {choose.error ? <ProblemNotice error={choose.error} /> : null}
       <RestrictionNote reason={owner.reason} />
       {adding ? (
         <JobSheetDrawer page={page} job={job} jobName={jobName} session={session} onClose={() => setAdding(false)} />

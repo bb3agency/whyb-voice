@@ -16,13 +16,12 @@
  */
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, Download, Plus, Save } from "lucide-react";
+import { ChevronDown, Download, ListChecks, Plus, Save } from "lucide-react";
 import Link from "next/link";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Menu, type MenuItem } from "@/components/arc/menu";
-import { EmptyState } from "@/components/console/emptyState";
 import { useFormValidation } from "@/components/formValidation";
 import { LeadSuggestions } from "@/components/leadFields/LeadSuggestions";
 import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
@@ -63,7 +62,7 @@ export function notesTakeEffect(appliedNow: boolean, status: string | null | und
 
 /** When a saved line list reaches the calls: a live line is put live again on save. */
 export function lineNotesTakeEffect(appliedNow: boolean): string {
-  return appliedNow ? "From its next call." : "When you put it live.";
+  return appliedNow ? "Starts from its next call." : "Starts when you put the line live.";
 }
 
 const NOUN: Record<JobKind, string> = { campaign: "campaign", line: "line" };
@@ -107,7 +106,7 @@ function useClientOthers(kind: JobKind, jobId: string, wanted: boolean): OtherJo
   return {
     loading: false,
     failed: false,
-    items: rows.map((l) => ({ id: l.id, label: l.name, hint: l.live ? "Live" : "Draft" })),
+    items: rows.map((l) => ({ id: l.id, label: l.name, hint: l.live ? "Live" : l.script ? "Not live yet" : "Draft" })),
   };
 }
 
@@ -173,6 +172,7 @@ export function JobNotes(props: JobProps) {
       id={`${props.kind}-notes-${props.jobId}`}
       title={props.title ?? "What it notes"}
       tone="details"
+      icon={props.kind === "line" ? ListChecks : undefined}
       aside={props.aside}
       hint={props.hint ?? "The details its calls write down."}
       info={`The agent asks for these on this ${noun}'s calls and writes them on the lead.`}
@@ -416,11 +416,10 @@ function NotesEditor({
         </p>
       )}
       {rows.length === 0 ? (
-        <EmptyState
-          align="start"
-          message="No details yet."
-          hint="Calls still note name, number and a summary."
-        />
+        <div>
+          <p className="text-body text-ink">No details yet.</p>
+          <p className="mt-1 text-meta text-ink-muted">Calls still note name, number and a summary.</p>
+        </div>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
           {rows.map((row, index) => (
@@ -475,7 +474,7 @@ function NotesEditor({
         </ActionButton>
         {clientError ? (
           <span className="text-xs text-warn">{clientError}</span>
-        ) : dirty ? (
+        ) : dirty && feedback.status !== "pending" && feedback.status !== "success" ? (
           <span className="text-xs text-ink-muted">You have unsaved changes.</span>
         ) : null}
         {savedFrom === "save" && saveRefusal}

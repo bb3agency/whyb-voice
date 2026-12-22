@@ -58,10 +58,18 @@ export function CampaignStateNotice({
         : progress.pause_reason === "spend_cap"
           ? { href: at("/billing?tab=usage"), label: "Raise spending limit" }
           : undefined;
+    // The opt-outs are read and confirmed: what is left is the press that starts it again.
+    const reviewed = progress.pause_reason === "complaint_spike" && !progress.complaint_review_required;
     return (
       <div role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
-        <p className="font-semibold">{copy?.title ?? "Paused"}</p>
-        <p className="text-ink-muted">{copy?.text}</p>
+        {reviewed ? (
+          <p className="font-semibold">Reviewed. Press Start campaign to go on.</p>
+        ) : (
+          <>
+            <p className="font-semibold">{copy?.title ?? "Paused"}</p>
+            <p className="text-ink-muted">{copy?.text}</p>
+          </>
+        )}
         {fix && (
           // The way out of the pause is the one thing to do here, so it is a button.
           <div>
@@ -96,7 +104,8 @@ export function CampaignStateNotice({
     return (
       <div role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.stop}`}>
         <p className="font-semibold">Not calling anyone right now</p>
-        <ul className="space-y-3">
+        <p className="text-meta text-ink-muted">It restarts by itself once fixed.</p>
+        <ul className="mt-3 space-y-4">
           {progress.not_calling.map((blocker) => {
             const fix = blockerDestination(blocker.rule, at, campaignId, progress.agent_id);
             const note = lookup(BLOCKER_COPY, blocker.rule);
@@ -116,7 +125,6 @@ export function CampaignStateNotice({
             );
           })}
         </ul>
-        <p className="text-meta text-ink-muted">It restarts by itself once fixed.</p>
       </div>
     );
   }
@@ -209,7 +217,7 @@ function ComplaintReview({
         </div>
       ) : (
         <p className="text-meta text-ink-muted">
-          Reviewed {reviewedAt ? formatIST(reviewedAt) : ""}. You can resume now.
+          You confirmed these{reviewedAt ? ` ${formatIST(reviewedAt)}` : ""}.
         </p>
       )}
     </div>

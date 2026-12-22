@@ -13,6 +13,7 @@ import { useState } from "react";
 import { SearchField } from "@/components/arc/search-field";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
+import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
 import { useAnswerQuestion, useCampaignQuestions, type CampaignQuestion } from "@/lib/api/campaignWorkspace";
 import { useClientRealm } from "@/lib/api/session";
@@ -32,14 +33,14 @@ export function CampaignQuestions({
   campaignId,
   canWrite,
   refusal,
-  onAnswered,
+  onSeeScript,
 }: {
   slug: string;
   campaignId: string;
   canWrite: boolean;
   refusal?: string;
-  /** After an answer is kept: the owner goes to the script to work it in. */
-  onAnswered?: () => void;
+  /** Opens the script, offered once an answer is kept. */
+  onSeeScript?: () => void;
 }) {
   const { session, href } = useClientRealm();
   const questions = useCampaignQuestions(session, campaignId);
@@ -63,7 +64,7 @@ export function CampaignQuestions({
       {questions.data.length > 3 && (
         <SearchField label="Search questions" hideLabel value={query} onValueChange={setQuery} placeholder="Search questions" />
       )}
-      <ul className="max-w-4xl divide-y divide-line border-y border-line">
+      <ul className="divide-y divide-line border-y border-line">
         {shown.map((q) => (
           <Question
             key={q.id}
@@ -73,10 +74,10 @@ export function CampaignQuestions({
             campaignId={campaignId}
             canWrite={canWrite}
             refusal={refusal}
-            onAnswered={onAnswered}
+            onSeeScript={onSeeScript}
           />
         ))}
-        {shown.length === 0 && <li className="text-meta text-ink-muted">No question matches “{query}”.</li>}
+        {shown.length === 0 && <li className="py-3 text-meta text-ink-muted">No question matches “{query}”.</li>}
       </ul>
     </div>
   );
@@ -88,7 +89,7 @@ function Question({
   campaignId,
   canWrite,
   refusal,
-  onAnswered,
+  onSeeScript,
 }: {
   question: CampaignQuestion;
   slug: string;
@@ -96,11 +97,11 @@ function Question({
   campaignId: string;
   canWrite: boolean;
   refusal?: string;
-  onAnswered?: () => void;
+  onSeeScript?: () => void;
 }) {
   const { session } = useClientRealm();
   const answer = useAnswerQuestion(session, campaignId);
-  useActionFeedback(answer, { errorDisplay: "inline" });
+  useActionFeedback(answer, { errorDisplay: "inline", successToast: "Answer kept" });
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [done, setDone] = useState(false);
@@ -111,7 +112,6 @@ function Question({
         onSuccess: () => {
           setDone(true);
           setOpen(false);
-          onAnswered?.();
         },
       },
     );
@@ -128,7 +128,14 @@ function Question({
       {question.answer && <p className="text-meta text-ink-muted">Agent: “{question.answer}”</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         {done ? (
-          <span className="text-meta font-medium text-brand-strong">Answer added to What your agents know</span>
+          <p role="status" className="flex flex-wrap items-center gap-x-3 text-meta font-medium text-brand-strong">
+            Answer added to What your agents know
+            {onSeeScript && (
+              <button type="button" className={TEXT_ACTION} onClick={onSeeScript}>
+                See the script
+              </button>
+            )}
+          </p>
         ) : (
           <button
             type="button"

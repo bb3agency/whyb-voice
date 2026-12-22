@@ -192,7 +192,7 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
 
       {!firstRun && (
         <div className="space-y-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <SegmentedControl
               label="Show campaigns by status"
               options={segmentOptions(data?.status_counts, everything, status, data?.archived_total ?? 0, archived)}
@@ -211,7 +211,7 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
               onValueChange={setTyped}
               onSearch={runSearch}
               slashToFocus
-              className="w-full sm:w-64 sm:shrink-0"
+              className="w-full sm:w-64 lg:shrink-0"
             />
           </div>
           {data && filtered && (
@@ -223,7 +223,7 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
               <button
                 type="button"
                 onClick={clearAll}
-                className="rounded-sm font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                className="rounded-sm font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:min-h-11"
               >
                 Show all
               </button>
@@ -277,9 +277,9 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
  * One campaign. The whole row opens it (the name's link is stretched over the row), and
  * the row's one action sits above that link so pressing it does not navigate.
  *
- * Below `sm` the row stacks: state and date, the name, the reach, then the action. From
- * `sm` the reach takes a fixed column so the bars of every row line up and can be compared
- * down the page.
+ * Below `lg` the row stacks: state and date, the name, the reach, then the action. From
+ * `lg` the reach and the buttons take fixed columns, so the bars of every row line up and can be
+ * compared down the page.
  */
 function CampaignRow({
   campaign,
@@ -301,7 +301,7 @@ function CampaignRow({
   return (
     <li
       data-status={campaign.status}
-      className="relative grid grid-cols-1 gap-x-6 gap-y-3 py-4 transition-colors duration-(--duration-fast) hover:bg-ink/[0.02] motion-reduce:transition-none sm:grid-cols-[minmax(0,1fr)_11.5rem_auto] sm:items-center"
+      className="relative grid grid-cols-1 gap-x-6 gap-y-3 py-4 transition-colors duration-(--duration-fast) hover:bg-ink/[0.02] motion-reduce:transition-none lg:grid-cols-[minmax(0,1fr)_12.5rem_21rem] lg:items-center"
     >
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -458,7 +458,7 @@ function RowsSkeleton() {
       <span className="sr-only">Loading your campaigns…</span>
       <div aria-hidden className="divide-y divide-line border-y border-line">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="grid grid-cols-1 gap-x-6 gap-y-3 py-4 sm:grid-cols-[minmax(0,1fr)_11.5rem_auto] sm:items-center">
+          <div key={i} className="grid grid-cols-1 gap-x-6 gap-y-3 py-4 lg:grid-cols-[minmax(0,1fr)_12.5rem_21rem] lg:items-center">
             <div className="space-y-2">
               <div className="h-3 w-24 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
               <div className="h-4 w-48 max-w-full animate-pulse rounded bg-ink/[0.08] motion-reduce:animate-none" />
@@ -514,7 +514,11 @@ function ShelfButton({
   const shelve = useArchiveCampaign(session, campaign.id);
   // Archive's refusal is said in its confirm dialog; Restore has no dialog, and a row has no
   // room for a notice, so Restore is its own mutation whose refusal is toasted.
-  const feedback = useActionFeedback(shelve, { errorDisplay: "inline", successToast: "Campaign archived" });
+  const feedback = useActionFeedback(shelve, {
+    errorDisplay: "inline",
+    successToast: "Campaign archived",
+    undo: () => restoreFeedback.run("restore"),
+  });
   const restore = useArchiveCampaign(session, campaign.id);
   const restoreFeedback = useActionFeedback(restore, {
     errorTitle: `Could not restore ${campaign.name}`,
@@ -599,7 +603,10 @@ function DeleteDraftButton({
 }) {
   const { session } = useClientRealm();
   const remove = useDeleteCampaign(session, campaign.id);
-  const feedback = useActionFeedback(remove, { errorDisplay: "inline", successToast: "Campaign deleted" });
+  const feedback = useActionFeedback(remove, {
+    errorDisplay: "inline",
+    successToast: campaign.status === "draft" ? "Draft deleted" : "Campaign deleted",
+  });
   const [confirming, setConfirming] = useState(false);
   return (
     <>
@@ -650,7 +657,7 @@ type RowProps = {
 /** The row's own action, then Duplicate on every row (founder, 16 Nov 2026). */
 function RowActions(props: RowProps) {
   return (
-    <div className="relative z-raised flex flex-wrap items-center gap-2 sm:justify-end">
+    <div className="relative z-raised flex flex-wrap items-center gap-2 lg:justify-end">
       <RowMainAction {...props} />
       <DuplicateButton campaign={props.campaign} canWrite={props.canWrite} refusal={props.refusal} />
     </div>
@@ -750,6 +757,8 @@ function RowMainAction({ campaign, canWrite, refusal, at, detail }: RowProps) {
     return null;
   }
   const action = campaign.status === "running" ? "pause" : "resume";
+  // The row is read again before the button's word goes, so the word is the press's, not the row's.
+  const said = setStatus.variables ?? action;
   return (
     <div className={cell}>
       {action === "resume" && fix && (
@@ -762,7 +771,7 @@ function RowMainAction({ campaign, canWrite, refusal, at, detail }: RowProps) {
         title={refusal}
         disabled={!canWrite}
         status={feedback.status}
-        successLabel={action === "pause" ? "Paused" : "Resumed"}
+        successLabel={said === "pause" ? "Paused" : "Resumed"}
         onClick={() => feedback.run(action)}
         aria-label={`${action === "pause" ? "Pause" : "Resume"} ${campaign.name}`}
       >

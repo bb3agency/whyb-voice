@@ -21,7 +21,7 @@ import { useEffect, useState } from "react";
 
 import { type ActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { PRIMARY_BUTTON_SM, formatCount } from "@/components/ui";
+import { PRIMARY_BUTTON, formatCount } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import type { useCampaignProgress, useLaunchCheck } from "@/lib/api/campaigns";
 
@@ -132,8 +132,8 @@ export function StartCampaign({
   if (status === "running") {
     const why = "It is calling now. Use Stop campaign to stop it.";
     return (
-      <button type="button" className={PRIMARY_BUTTON_SM} disabled title={why} aria-label={`Start campaign: ${why}`}>
-        <PhoneOutgoing aria-hidden className="h-3.5 w-3.5" />
+      <button type="button" className={PRIMARY_BUTTON} disabled title={why} aria-label={`Start campaign: ${why}`}>
+        <PhoneOutgoing aria-hidden className="h-4 w-4" />
         Start campaign
       </button>
     );
@@ -180,8 +180,8 @@ export function StartCampaign({
   return (
     <>
       {showsLeft && <LeftLine problems={problems} check={check} campaignId={campaignId} />}
-      <button type="button" className={PRIMARY_BUTTON_SM} title={refusal} disabled={!canWrite} onClick={open}>
-        <PhoneOutgoing aria-hidden className="h-3.5 w-3.5" />
+      <button type="button" className={PRIMARY_BUTTON} title={refusal} disabled={!canWrite} onClick={open}>
+        <PhoneOutgoing aria-hidden className="h-4 w-4" />
         Start campaign
       </button>
       {asking && (

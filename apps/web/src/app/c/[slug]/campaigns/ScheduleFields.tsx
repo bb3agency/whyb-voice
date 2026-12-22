@@ -47,7 +47,7 @@ export function StartAtFields({
             type="time"
             value={schedule.startTime}
             onChange={(e) => schedule.setStartTime(e.target.value)}
-            className={`${FIELD} max-w-40`}
+            className={`${FIELD} sm:max-w-40`}
           />
         )}
       </Field>
@@ -76,7 +76,7 @@ export function RepeatFields({
             return (
               <label
                 key={day.value}
-                className={`${CHOICE_CARD} px-3 py-1.5 touch:min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${on ? CHOICE_ON : CHOICE_OFF}`}
+                className={`${CHOICE_CARD} flex items-center justify-center px-3 py-1.5 touch:min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${on ? CHOICE_ON : CHOICE_OFF}`}
               >
                 <input
                   type="checkbox"
@@ -104,7 +104,7 @@ export function RepeatFields({
               type="time"
               value={schedule.repeatTime}
               onChange={(e) => schedule.setRepeatTime(e.target.value)}
-              className={`${FIELD} max-w-40`}
+              className={`${FIELD} sm:max-w-40`}
             />
           )}
         </Field>

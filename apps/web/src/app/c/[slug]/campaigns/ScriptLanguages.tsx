@@ -57,10 +57,10 @@ export function ScriptLanguagePick({
 
   return (
     <div className="shrink-0">
-      <label className="flex items-center gap-2 text-meta font-medium text-ink">
+      <label className="flex items-center gap-2 text-meta font-medium text-ink max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
         Language
         <select
-          className={`${FIELD} w-auto`}
+          className={`${FIELD} sm:w-auto`}
           value={main}
           disabled={!canWrite || save.isPending}
           title={refusal}

@@ -124,7 +124,7 @@ export function CampaignWorkspace({
     );
   }
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <MainTask campaignId={campaignId} space={space.data} canWrite={canWrite} refusal={refusal} />
       <Sources campaignId={campaignId} space={space.data} canWrite={canWrite} refusal={refusal} />
       <ScriptSection campaignId={campaignId} space={space.data} canWrite={canWrite} refusal={refusal} />
@@ -166,22 +166,19 @@ function GenerateScript({
 }) {
   const [savingLanguage, setSavingLanguage] = useState(false);
   const hasTask = space.main_task.trim() !== "";
-  const drafting = space.proposal?.status === "drafting";
-  // A failed draft is replaced by the next request, so Generate is Try again, not a wait.
+  // A failed draft is replaced by the next request, so it does not hold this one.
   const failed = space.proposal?.status === "failed";
   const reason = !hasTask
     ? "Save what this campaign is for first."
     : space.proposal?.status === "ready"
       ? "Review Pip's script below first."
-      : failed
-        ? "Pip's last try did not finish. See why below."
-        : undefined;
-  const held = !canWrite || drafting || ask.isPending;
+      : undefined;
+  const held = !canWrite || ask.isPending;
   return (
     <div className="space-y-2">
       <PipGenerateBand
         onGenerate={() => onAsk(scriptAsk(asking))}
-        busy={ask.isPending || drafting}
+        busy={ask.isPending}
         beside={
           <>
             <ScriptLanguagePick
@@ -202,7 +199,7 @@ function GenerateScript({
         disabled={!canWrite || savingLanguage || !hasTask || (space.proposal != null && !(failed && retryable(space.proposal.reason)))}
         reason={reason}
         refusal={refusal}
-        label={failed ? "Try again" : GENERATE_LABEL}
+        label={GENERATE_LABEL}
         inline
       />
       {hasTask && <PipNote value={asking.note} disabled={held} onChange={(note) => onAsking({ ...asking, note })} />}
@@ -216,7 +213,8 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
   const { editing, setEditing, text, setText, reset } = useTaskBox(space.main_task);
   const save = useSaveMainTask(session, campaignId);
   const caps = useBusinessCapabilities();
-  useActionFeedback(save, { errorDisplay: "inline" });
+  useActionFeedback(save, { errorDisplay: "inline", successToast: "Main task saved" });
+  const editButton = useRef<HTMLButtonElement>(null);
   const dirty = text.trim() !== space.main_task.trim();
   useUnsavedGuard(editing && dirty);
 
@@ -229,7 +227,14 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
     reset();
     save.reset();
   };
-  const submit = () => save.mutate(text, { onSuccess: () => setEditing(false) });
+  const submit = () =>
+    save.mutate(text, {
+      onSuccess: () => {
+        setEditing(false);
+        // Save has gone with the box, so the keyboard goes on to the button that opens it again.
+        window.requestAnimationFrame(() => editButton.current?.focus({ preventScroll: true }));
+      },
+    });
 
   return (
     <FoldSection id={MAIN_TASK_SECTION} title={PURPOSE_TITLE} tone="task" hint={MAIN_TASK_HINT} info={MAIN_TASK_INFO}>
@@ -352,7 +357,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   const rewrite = useRewriteStepOutcomes(session, campaignId);
   const rewriteFeedback = useActionFeedback(rewrite, { errorDisplay: "inline", successToast: "Pip is rewriting every “Done when…”" });
   const stopFeedback = useActionFeedback(clear, { errorTitle: "Could not stop Pip" });
-  useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved" });
+  useActionFeedback(save, { errorDisplay: "inline", successToast: "Script saved" });
   const ask = useRequestCampaignScript(session, campaignId);
   const askFeedback = useActionFeedback(ask, { errorDisplay: "inline" });
   const reload = useReloadCampaignWorkspace(session, campaignId);
@@ -439,30 +444,25 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
     setShowing(null);
     backToScript();
   };
-  // A discarded draft leaves the page only once the holder is read again, so the view is
-  // brought back then, as it is after a save.
-  const discarded = useRef(false);
+  // A kept, discarded or stopped draft takes a long view off the page, so the section is brought
+  // back into view once the campaign is read again without it.
+  const hadDraft = useRef(proposal != null);
   useEffect(() => {
-    if (!discarded.current || proposal) return;
-    discarded.current = false;
-    closeEditor();
+    if (hadDraft.current && !proposal) closeEditor();
+    hadDraft.current = proposal != null;
   });
 
-  const keep = async (next: CallScript, editedFrom: CallScript) => {
-    try {
-      // The draft is settled by the save itself, so a save whose put-live is refused does not
-      // leave it standing over the script it kept.
-      setSavedFromFlow(false);
-      // A reviewed draft is kept over the script shown beside it, so it sends that one's digest.
-      await save.mutateAsync(
-        proposal
-          ? { script: next, editedFrom, proposalId: proposal.id, expectedDigest: space.script_digest }
-          : { script: next, editedFrom, expectedDigest: openedDigest },
-      );
-      closeEditor();
-    } catch {
-      // A refused save is `save.error`, rendered above.
-    }
+  // The draft is settled by the save itself, so a save whose put-live is refused does not leave
+  // it standing over the script it kept. A part saved in the editor closes by itself and leaves
+  // the list of parts open.
+  const keep = (next: CallScript, editedFrom: CallScript) => {
+    setSavedFromFlow(false);
+    // A reviewed draft is kept over the script shown beside it, so it sends that one's digest.
+    save.mutate(
+      proposal
+        ? { script: next, editedFrom, proposalId: proposal.id, expectedDigest: space.script_digest }
+        : { script: next, editedFrom, expectedDigest: openedDigest },
+    );
   };
 
   const reloadScript = async () => {
@@ -473,13 +473,25 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
     setFlowKey((n) => n + 1);
   };
 
+  // A refused save is said where it was pressed: in the open part, or beside the review's button.
+  const saveRefusal =
+    save.error == null ? undefined : isScriptChangedElsewhere(save.error) && !savedFromFlow ? (
+      <ScriptChangedElsewhere error={save.error} onReload={reloadScript} />
+    ) : isScriptNeedsFix(save.error) ? (
+      <ScriptNeedsFix holder={{ kind: "campaign", id: campaignId }} canWrite={canWrite} refusal={refusal} quiet={editing} />
+    ) : (
+      <ProblemNotice error={save.error} />
+    );
+
   // Pip's written draft, part by part: what the live view falls back to, and what "Review
   // part by part" opens in its place.
   const readyReview =
     proposal?.status === "ready" && proposal.script ? (
-      <div className="border-y border-line py-4">
+      <div className="py-2">
         <ProposalReview
           key={proposal.id}
+          openedByHand={reviewing === proposal.id}
+          refusal={saveRefusal}
           current={script ?? EMPTY_SCRIPT}
           base={proposal.base_script ?? EMPTY_SCRIPT}
           proposal={proposal.script}
@@ -487,11 +499,8 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           languages={reviewLanguages}
           warnings={lineWarningsOf(proposal.left_out)}
           pending={save.isPending ? "apply" : clear.isPending ? "discard" : null}
-          onApply={(next) => void keep(next, script ?? EMPTY_SCRIPT)}
-          onDiscard={() => {
-            discarded.current = true;
-            stopFeedback.run(proposal.id);
-          }}
+          onApply={(next) => keep(next, script ?? EMPTY_SCRIPT)}
+          onDiscard={() => stopFeedback.run(proposal.id)}
         >
           {proposal.fixes && (
             <p className="text-sm text-ink [overflow-wrap:anywhere]">Written to fix a mistake on calls: {proposal.fixes}.</p>
@@ -508,16 +517,19 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
     <FoldSection id={SCRIPT_SECTION} title="Script" tone="script" hint={SCRIPT_HINT} info={SCRIPT_INFO} reveal={reveal}>
       {/* Generate sits in the Script section (founder, 15 Nov 2026): one place to get a script and read it. */}
       <div className="mb-4 space-y-3">
-        <GenerateScript
-          campaignId={campaignId}
-          space={space}
-          canWrite={canWrite}
-          refusal={refusal}
-          asking={asking}
-          onAsking={setAsking}
-          ask={ask}
-          onAsk={(asked) => askFeedback.run(asked)}
-        />
+        {/* While Pip writes, its progress stands here instead. */}
+        {space.proposal?.status !== "drafting" && (
+          <GenerateScript
+            campaignId={campaignId}
+            space={space}
+            canWrite={canWrite}
+            refusal={refusal}
+            asking={asking}
+            onAsking={setAsking}
+            ask={ask}
+            onAsk={(asked) => askFeedback.run(asked)}
+          />
+        )}
         <CopyScript
           campaignId={campaignId}
           script={script}
@@ -535,17 +547,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
         </div>
       )}
 
-      {save.error != null && (
-        <div className="mb-3">
-          {isScriptChangedElsewhere(save.error) && !savedFromFlow ? (
-            <ScriptChangedElsewhere error={save.error} onReload={reloadScript} />
-          ) : isScriptNeedsFix(save.error) ? (
-            <ScriptNeedsFix holder={{ kind: "campaign", id: campaignId }} canWrite={canWrite} refusal={refusal} />
-          ) : (
-            <ProblemNotice error={save.error} />
-          )}
-        </div>
-      )}
+      {saveRefusal && !editing && !readyReview && <div className="mb-3">{saveRefusal}</div>}
 
       {/* PIP WRITING, LIVE, and then its changes with Keep or Discard: the same view the Pip
           panel shows, so Rewrite now here looks the same as asking Pip. Without the draft
@@ -599,7 +601,12 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
             generatePart={generatePart}
             languages={reviewLanguages}
             saving={save.isPending}
-            onSave={(next, from) => void keep(next, from)}
+            refusal={saveRefusal}
+            onOpenPart={() => {
+              setOpenedDigest(space.script_digest);
+              save.reset();
+            }}
+            onSave={keep}
             onClose={closeEditor}
             warnings={warnings}
             show={showing}
@@ -613,7 +620,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
             <>
               {/* A campaign only places calls, and they open on `opening_line` (`openingOf`). */}
               <ScriptSummary script={script} direction="outbound" />
-              <div className="mt-4 flex flex-wrap items-center gap-3">
+              <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button
                   ref={editButton}
                   type="button"
@@ -649,7 +656,8 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
                   await save.mutateAsync({ script: next, ...opened });
                 }}
                 onReload={reloadScript}
-                mapping={ask.isPending}
+                mapping={ask.isPending && ask.variables?.part === FLOW_PART}
+                asking={ask.isPending}
                 versions={versions.data}
                 outcomesPending={space.step_outcomes_pending}
                 restore={restoreFeedback}
@@ -689,7 +697,7 @@ export function ScriptSummary({ script, direction }: { script: CallScript; direc
       ? script.stages.map((s) => s.name)
       : script.steps.map((s) => (s.instruction.length > 80 ? `${s.instruction.slice(0, 80)}…` : s.instruction));
   return (
-    <dl className="grid grid-cols-1 gap-3 text-body sm:grid-cols-[10rem_1fr]">
+    <dl className="grid grid-cols-1 gap-x-3 gap-y-1 text-body max-sm:[&>dt:not(:first-child)]:mt-3 sm:grid-cols-[10rem_1fr] sm:gap-y-3">
       {opening && (
         <>
           <dt className="text-meta font-medium text-ink-muted">

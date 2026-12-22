@@ -56,13 +56,12 @@ export function JobAlertsBody({
   const write = useWriteAccess(session, "org:manage", "change which calls you are alerted about");
   return (
     <>
-      {rule.error != null && <ProblemNotice error={rule.error} onRetry={() => void rule.refetch()} />}
+      {rule.error != null && <ProblemNotice what="These alerts did not load." error={rule.error} onRetry={() => void rule.refetch()} />}
       {!rule.data && rule.error == null && <Skeleton rows={3} label="Loading alerts" />}
       {rule.data && (
         <div className="space-y-6">
           {showWhoHears ? <WhoHears team={rule.data.team_addresses} /> : null}
           <AlertsForm
-            key={`${rule.data.on_outcomes.join()}|${JSON.stringify(rule.data.on_fields)}`}
             kind={kind}
             jobId={jobId}
             rule={rule.data}
@@ -90,13 +89,33 @@ function AlertsForm({
 }) {
   const { session } = useClientRealm();
   const save = useSaveJobTeamAlert(session, kind, jobId);
-  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved" });
+  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Alerts saved" });
   const [outcomes, setOutcomes] = useState<string[]>(rule.on_outcomes);
   const [fields, setFields] = useState<Record<string, string[]>>(
     Object.fromEntries(rule.on_fields.map((f) => [f.key, f.values])),
   );
+  // Saved choices that change (by this save or from elsewhere) are taken in place: a form rebuilt
+  // for them would take the pressed button, its tick and the keyboard's place with it.
+  const saved = `${rule.on_outcomes.join()}|${JSON.stringify(rule.on_fields)}`;
+  const [taken, setTaken] = useState(saved);
+  if (taken !== saved) {
+    setTaken(saved);
+    setOutcomes(rule.on_outcomes);
+    setFields(Object.fromEntries(rule.on_fields.map((f) => [f.key, f.values])));
+  }
   const toggle = (list: string[], value: string, on: boolean) =>
     on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value);
+  const settled = (keys: string[], values: Record<string, string[]>) =>
+    JSON.stringify([
+      [...keys].sort(),
+      Object.entries(values)
+        .filter(([, picked]) => picked.length > 0)
+        .map(([key, picked]) => [key, [...picked].sort()])
+        .sort(),
+    ]);
+  const changed =
+    settled(outcomes, fields) !==
+    settled(rule.on_outcomes, Object.fromEntries(rule.on_fields.map((f) => [f.key, f.values])));
   const us = rule.team_addresses === 0 ? "me" : "us";
 
   if (rule.outcomes.length === 0 && rule.fields.length === 0) {
@@ -148,16 +167,20 @@ function AlertsForm({
       ))}
 
       {save.error ? <ProblemNotice error={save.error} /> : null}
+      {/* In its own box: the button is followed by its spoken state, so the form's spacing would
+          be added under it. */}
+      <div>
       <ActionButton
         type="submit"
         variant="primary-sm"
         status={feedback.status}
         successLabel="Saved"
-        disabled={!canWrite}
+        disabled={!canWrite || !changed}
         title={reason ?? undefined}
       >
         Save alerts
       </ActionButton>
+      </div>
     </form>
   );
 }

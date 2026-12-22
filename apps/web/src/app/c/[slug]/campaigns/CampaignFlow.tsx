@@ -87,6 +87,7 @@ export function CampaignFlow({
   onReload,
   onMapScenarios,
   mapping,
+  asking,
   languages,
   campaignId,
   versions,
@@ -132,6 +133,8 @@ export function CampaignFlow({
   /** Ask Pip to map the scenarios; absent while it cannot (a draft to review first). */
   onMapScenarios?: () => void;
   mapping: boolean;
+  /** Pip is being asked for any part of the script, so it cannot be asked for another. */
+  asking: boolean;
 }) {
   const { session } = useClientRealm();
   const context = useScript(session, agentId).data?.context ?? null;
@@ -325,7 +328,7 @@ export function CampaignFlow({
         <button
           type="button"
           className={SECONDARY_BUTTON_SM}
-          disabled={readOnly || mapping || dirty}
+          disabled={readOnly || asking || dirty}
           title={dirty ? "Save or discard your changes first." : refusal}
           onClick={onMapScenarios}
         >

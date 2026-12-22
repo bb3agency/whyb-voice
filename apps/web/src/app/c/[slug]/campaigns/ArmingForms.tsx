@@ -66,7 +66,7 @@ export function ArmingForms({
   const daysError = triedRepeat && repeatDays.length === 0 ? "Choose at least one day." : null;
 
   return (
-    <div className={`grid grid-cols-1 items-start gap-3 ${status === "draft" ? "md:grid-cols-2" : ""}`}>
+    <div className={`grid grid-cols-1 items-start gap-3 ${status === "draft" && showRepeat ? "md:grid-cols-2" : ""}`}>
       {/* Keyed on `draft`: a campaign that is already `scheduled` shows its start, and the
           way out of it, in the "Scheduled" card above. */}
       {status === "draft" && (

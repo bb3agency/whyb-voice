@@ -240,7 +240,7 @@ function ExitChip({
         <button
           type="button"
           aria-label={removeLabel}
-          className="pointer-events-auto -my-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-faint transition-transform duration-press ease-out hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.97] motion-reduce:transition-none"
+          className="pointer-events-auto relative -my-0.5 flex h-6 w-6 shrink-0 touch:before:absolute touch:before:-inset-2.5 items-center justify-center rounded-full text-ink-faint transition-transform duration-press ease-out hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.97] motion-reduce:transition-none"
           onClick={onRemove}
         >
           <X aria-hidden className="h-3 w-3" />
@@ -1676,11 +1676,11 @@ function ScenarioEditor({
   const nextChoice = (target: string, text: ReactNode) => (
     <label
       key={target}
-      className="flex items-center gap-2 py-0.5 text-meta text-ink"
+      className="flex items-start gap-2 py-0.5 text-meta text-ink touch:min-h-11 touch:py-2.5"
     >
       <input
         type="checkbox"
-        className="h-4 w-4 accent-brand-strong"
+        className="mt-0.5 h-4 w-4 shrink-0 accent-brand-strong"
         checked={next.includes(target)}
         disabled={
           readOnly ||
@@ -1714,7 +1714,7 @@ function ScenarioEditor({
         <label className="flex items-center gap-1.5 text-meta text-ink">
           Step
           <select
-            className="rounded border border-line bg-surface px-1.5 py-0.5 text-meta"
+            className="rounded border border-line bg-surface px-1.5 py-0.5 text-meta touch:min-h-11 touch:px-3"
             value={item.step}
             disabled={readOnly}
             onChange={(e) =>
@@ -1866,7 +1866,7 @@ function ScenarioEditor({
           <fieldset
             className={`min-w-0 ${SECTION} border-l-series-5 bg-series-5/5`}
           >
-            <legend className={`${label()} rounded bg-surface px-1`}>
+            <legend className={`${label()} float-left w-full`}>
               Caller and agent responses
             </legend>
             <p className="text-meta text-ink-muted">
@@ -2002,7 +2002,7 @@ function ScenarioEditor({
           id={nextListId(id)}
           className={`min-w-0 self-start ${SECTION} border-l-series-4 bg-series-4/5`}
         >
-          <legend className={`${label()} rounded bg-surface px-1`}>
+          <legend className={`${label()} float-left w-full`}>
             What can happen next
           </legend>
           <p className="text-meta text-ink-muted">

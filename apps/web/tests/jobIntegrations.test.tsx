@@ -10,7 +10,7 @@ import { JobIntegrations } from "@/app/c/[slug]/campaigns/JobIntegrations";
 import type { JobAction, JobIntegrations as Page, ResultDestination } from "@/lib/api/jobIntegrations";
 
 import { OWNER_ME } from "./fixtures/sharedReads";
-import { problem, renderClientPage } from "./harness";
+import { problem, renderClientPage, stillLoading } from "./harness";
 
 type RouteTable = Parameters<typeof renderClientPage>[1];
 
@@ -113,6 +113,32 @@ const sent = (calls: { method: string; path: string; body?: string | null }[]) =
   calls.filter((c) => c.method !== "GET").map((c) => [c.method, c.path, JSON.parse(c.body || "null")]);
 
 describe("during the call", () => {
+  it("moves only the pressed switch while it saves, and leaves the others free", async () => {
+    await render({
+      [JOB]: page({ actions: [half("check"), half("book"), ORDER] }),
+      [`PUT ${JOB}/actions/tool-order/enabled`]: stillLoading(),
+    });
+    const pressed = (await screen.findByRole("switch", { name: "Look up an order" })) as HTMLInputElement;
+    await waitFor(() => expect(pressed.disabled).toBe(false));
+    fireEvent.click(pressed);
+    await waitFor(() => expect(pressed.checked).toBe(false));
+    expect(within(pressed.closest("li") as HTMLElement).getByText("Saving…")).toBeTruthy();
+    expect((screen.getByRole("switch", { name: "Take bookings" }) as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it("puts a refused switch back and says why in its own row", async () => {
+    await render({
+      [JOB]: page({ actions: [half("check"), half("book"), ORDER] }),
+      [`PUT ${JOB}/actions/tool-order/enabled`]: problem(409, { title: "Not now", detail: "It is in use on a call." }),
+    });
+    const pressed = (await screen.findByRole("switch", { name: "Look up an order" })) as HTMLInputElement;
+    await waitFor(() => expect(pressed.disabled).toBe(false));
+    fireEvent.click(pressed);
+    const said = await screen.findByText("It is in use on a call.");
+    expect(said.closest("li")).toBe(pressed.closest("li"));
+    expect(pressed.checked).toBe(true);
+  });
+
   it("starts on the shared settings, and switches booking's two halves together", async () => {
     const off = page({ actions: [half("check", { enabled: false }), half("book", { enabled: false })] });
     const { calls } = await render({

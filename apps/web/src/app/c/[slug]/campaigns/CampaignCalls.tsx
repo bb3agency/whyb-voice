@@ -44,6 +44,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
   if (log.error || !rows) {
     return (
       <ProblemNotice
+        what="This campaign's calls did not load."
         error={log.error ?? new Error("This campaign's calls did not load.")}
         onRetry={() => log.refetch()}
       />
@@ -62,26 +63,31 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
         hideLabel
         value={query}
         onValueChange={setQuery}
-        placeholder="Search by person, what was said or outcome"
+        placeholder="Person, words or outcome"
       />
       <ul className="divide-y divide-line border-y border-line">
         {shown.map((call) => (
           <li key={call.id}>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5">
-              <div className="min-w-0 flex-1">
+            {/* On a narrow page the words take the whole width and the facts stand under them. Beside
+                them they have fixed widths, so every row's facts line up. */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5 page-lg:flex-nowrap">
+              <div className="min-w-0 basis-full page-lg:flex-1 page-lg:basis-0">
                 <p className="text-body font-medium text-ink">{call.lead_name || "Unknown caller"}</p>
                 <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
                   {call.headline || call.summary || "No summary yet"}
                 </p>
               </div>
-              <span className="text-meta text-ink-muted">{ending(call)}</span>
-              <span className="w-14 text-right text-meta text-ink-muted tabular-nums">{formatDuration(call.duration_s)}</span>
-              <span className="text-meta text-ink-faint">{formatIST(call.started_at ?? call.created_at)}</span>
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-meta tabular-nums text-ink-muted page-lg:flex-none page-lg:flex-nowrap">
+                <span className="[overflow-wrap:anywhere] page-lg:w-32">{ending(call)}</span>
+                <span className="page-lg:w-12 page-lg:text-right">{formatDuration(call.duration_s)}</span>
+                <span className="whitespace-nowrap text-ink-faint page-lg:w-30">{formatIST(call.started_at ?? call.created_at)}</span>
+              </div>
               <button
                 type="button"
                 aria-expanded={openId === call.id}
                 aria-controls={`campaign-call-${call.id}`}
-                className={SECONDARY_BUTTON_SM}
+                aria-label={`${openId === call.id ? "Fold" : "Listen to"} the call with ${call.lead_name || "an unknown caller"}`}
+                className={`${SECONDARY_BUTTON_SM} min-w-20 shrink-0 justify-center`}
                 onClick={() => setOpenId((id) => (id === call.id ? null : call.id))}
               >
                 {openId === call.id ? (
@@ -117,7 +123,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
             )}
           </li>
         ))}
-        {shown.length === 0 && <li className="px-4 py-3 text-meta text-ink-muted">No call matches “{query}”.</li>}
+        {shown.length === 0 && <li className="py-3 text-meta text-ink-muted">No call matches “{query}”.</li>}
       </ul>
       {log.hasNextPage && (
         <button type="button" className={SECONDARY_BUTTON_SM} disabled={log.isFetchingNextPage} onClick={() => log.fetchNextPage()}>

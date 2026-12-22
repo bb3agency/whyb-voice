@@ -47,6 +47,7 @@ export function ScriptVersions({
   noun,
   readOnly,
   dirty,
+  onlyWhenOlder = false,
   restore,
   onRestore,
 }: {
@@ -56,6 +57,8 @@ export function ScriptVersions({
   readOnly: boolean;
   /** Unsaved changes on the page: a restore would throw them away, so it waits. */
   dirty: boolean;
+  /** Say nothing while there is no older version of the owner's to put back. */
+  onlyWhenOlder?: boolean;
   restore: ActionFeedback<ScriptRestore>;
   onRestore: (input: ScriptRestore) => Promise<unknown>;
 }) {
@@ -73,19 +76,21 @@ export function ScriptVersions({
 
   return (
     <>
-      <button
-        type="button"
-        className={SECONDARY_BUTTON_SM}
-        disabled={blocked || own === null}
-        title={dirty ? UNSAVED : undefined}
-        onClick={() =>
-          own && ask({ expectedVersionId: versions.current_version_id, label: versionLabel(own) })
-        }
-      >
-        <History aria-hidden className="h-3.5 w-3.5" />
-        Put back the {noun} from before Pip
-      </button>
-      {held && <span className="text-meta text-ink-muted">{PUT_BACK_HELD[held]}</span>}
+      {onlyWhenOlder && own === null ? null : (
+        <button
+          type="button"
+          className={SECONDARY_BUTTON_SM}
+          disabled={blocked || own === null}
+          title={dirty ? UNSAVED : undefined}
+          onClick={() =>
+            own && ask({ expectedVersionId: versions.current_version_id, label: versionLabel(own) })
+          }
+        >
+          <History aria-hidden className="h-3.5 w-3.5" />
+          Put back the {noun} from before Pip
+        </button>
+      )}
+      {held && !onlyWhenOlder && <span className="text-meta text-ink-muted">{PUT_BACK_HELD[held]}</span>}
       {versions.versions.length > 1 && (
         <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setListOpen(true)}>
           Versions
@@ -105,8 +110,8 @@ export function ScriptVersions({
         >
           <ul className="mt-3 divide-y divide-line">
             {versions.versions.map((version, index) => (
-              <li key={version.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <div className="min-w-0">
+              <li key={version.id} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0 flex-1">
                   <p className="text-body text-ink">
                     {AUTHOR_LABELS[version.author]}
                     <span className="text-meta text-ink-muted"> · {formatIST(version.created_at)}</span>

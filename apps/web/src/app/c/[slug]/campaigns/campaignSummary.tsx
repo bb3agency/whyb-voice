@@ -227,7 +227,8 @@ export function receiptLines(p: ReceiptInput, startRefused: boolean): ReceiptLin
     {
       key: "agent",
       label: "Who calls",
-      value: `${p.agent_name}, from ${p.number_e164 ? formatPhone(p.number_e164) : "its own number"}`,
+      // Unbreakable spaces: a number read across two lines is misread.
+      value: `${p.agent_name}, from ${p.number_e164 ? formatPhone(p.number_e164).replaceAll(" ", "\u00a0") : "its own number"}`,
       target: "agent",
       problem: false,
     },

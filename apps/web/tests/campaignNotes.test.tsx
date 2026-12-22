@@ -36,8 +36,8 @@ describe("a campaign's What it notes", () => {
     expect(notesTakeEffect(false, "cancelled")).toBe("From its next Start.");
     expect(notesTakeEffect(false, "draft")).toBe("From its first call.");
     expect(notesTakeEffect(false, "scheduled")).toBe("From its first call.");
-    expect(lineNotesTakeEffect(true)).toBe("From its next call.");
-    expect(lineNotesTakeEffect(false)).toBe("When you put it live.");
+    expect(lineNotesTakeEffect(true)).toBe("Starts from its next call.");
+    expect(lineNotesTakeEffect(false)).toBe("Starts when you put the line live.");
   });
 
   it("says why a save was refused", async () => {

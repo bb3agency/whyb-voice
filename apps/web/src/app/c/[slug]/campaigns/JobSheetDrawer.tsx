@@ -14,7 +14,7 @@ import { TEXT_ACTION_SM } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import { SpreadsheetField, newSheetDraft, sheetReady, useSheetFile, type SheetDraft } from "@/components/spreadsheetField";
 import { FIELD_LABEL, NoticeBox, ProblemNotice } from "@/components/ui";
-import type { JobRef } from "@/lib/api/actions";
+import { useConnectionsStatus, useCredentials, type JobRef } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { SHEET_KIND, useCreateSheetsEndpoint } from "@/lib/api/integrations";
 import type { JobIntegrations } from "@/lib/api/jobIntegrations";
@@ -49,6 +49,10 @@ export function JobSheetDrawer({
   const makeFile = useSheetFile(session);
   const create = useCreateSheetsEndpoint(session);
   useActionFeedback(create, { errorDisplay: "inline" });
+  const accounts = useCredentials(session);
+  const connections = useConnectionsStatus(session);
+  const noAccount = accounts.data !== undefined && !accounts.data.some((c) => c.kind === "google_sheets");
+  const switchedOff = noAccount && connections.data?.google_sheets === false;
   const noun = job.kind === "campaign" ? "campaign" : "line";
   const setSheet = (next: SheetDraft) => {
     setSheetState(next);
@@ -76,6 +80,26 @@ export function JobSheetDrawer({
   );
   useUnsavedGuard(touched && save.status !== "success");
 
+  // Nothing in the form can be saved while Google cannot be connected at all.
+  if (switchedOff) {
+    return (
+      <Drawer
+        open
+        onClose={onClose}
+        title={`A spreadsheet for ${jobName}`}
+        width="lg"
+        footer={
+          <ActionButton variant="secondary" onClick={onClose}>
+            Close
+          </ActionButton>
+        }
+      >
+        <p className="text-body font-semibold text-ink">Google Sheets is not available on your account yet.</p>
+        <p className="mt-1 text-body text-ink-muted">Ask your WHYB Voice team to switch it on.</p>
+      </Drawer>
+    );
+  }
+
   return (
     <Drawer
       open
@@ -89,7 +113,14 @@ export function JobSheetDrawer({
           <ActionButton variant="secondary" onClick={onClose}>
             Cancel
           </ActionButton>
-          <ActionButton type="submit" form={formId} status={save.status} pendingLabel="Saving…" successLabel="Saved">
+          <ActionButton
+            type="submit"
+            form={formId}
+            status={save.status}
+            pendingLabel="Saving…"
+            successLabel="Saved"
+            waitingFor={noAccount && !sheet.credentialId ? "Connect Google Sheets first." : undefined}
+          >
             {sheet.mode === "new" && !sheet.spreadsheetId ? "Make the spreadsheet" : "Use this spreadsheet"}
           </ActionButton>
         </>
@@ -119,7 +150,7 @@ export function JobSheetDrawer({
             <legend className={FIELD_LABEL}>Columns</legend>
             <button
               type="button"
-              className={TEXT_ACTION_SM}
+              className={`${TEXT_ACTION_SM} -mr-2`}
               onClick={() => setPicked(picked.length === page.columns.length ? [] : page.columns.map((c) => c.field))}
             >
               {picked.length === page.columns.length ? "Clear all" : "Tick all"}

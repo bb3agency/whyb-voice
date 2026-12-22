@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { InlineEdit } from "@/components/arc/inline-edit";
@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/console/pageHeader";
 import { Section } from "@/components/console/section";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { Tabs, type TabItem } from "@/components/interior/tabs";
-import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton, formatCount, formatPhone } from "@/components/ui";
+import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton, formatCount, formatIST, formatPhone } from "@/components/ui";
 import {
   useCampaignProgress,
   useCampaignResults,
@@ -137,23 +137,34 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const unschedule = useUnscheduleCampaign(session, campaignId);
   const repeat = useSetRecurrence(session, campaignId);
   const launchFeedback = useActionFeedback(launch, { errorTitle: "Could not launch this campaign", errorDisplay: "inline" });
+  // The start and stop dialogs each show their own refusal. The words are the buttons': this
+  // page has Start and Stop, no Pause or Resume.
   const setStatusFeedback = useActionFeedback(setStatus, {
-    errorTitle: "Could not change this campaign",
-    successToast: (_out, action) => (action === "pause" ? "Campaign paused" : "Campaign resumed"),
-    successDescription: (_out, action) =>
-      action === "pause" ? "Calls not yet made wait until you resume." : undefined,
+    errorDisplay: "inline",
+    successToast: (_out, action) => (action === "pause" ? "Campaign stopped" : "Campaign started"),
+    successDescription: (_out, action) => (action === "pause" ? "Start it again whenever you like." : undefined),
   });
+  // Start's dialog and the button in Checks share one launch; its state shows where it was pressed.
+  const [launchedFrom, setLaunchedFrom] = useState<"checks" | "dialog">("dialog");
   // The armed schedule shows in its own card, so its arrival is said.
-  const scheduleFeedback = useActionFeedback(schedule, { errorDisplay: "inline", successToast: "Start scheduled" });
+  const scheduleFeedback = useActionFeedback(schedule, {
+    errorDisplay: "inline",
+    successToast: (_out, startIso) => `Starts ${formatIST(startIso)}`,
+  });
+  // One request ends a repeat and a one-time start alike, and by its answer the page no longer
+  // knows which it was.
+  const endsRepeat = useRef(false);
   const unscheduleFeedback = useActionFeedback(unschedule, {
     errorTitle: "Could not cancel the schedule",
-    successToast: "Schedule cancelled",
-    successDescription: "It will not start on its own any more.",
+    successToast: () => (endsRepeat.current ? "It will not repeat" : "Schedule cancelled"),
+    successDescription: () => (endsRepeat.current ? undefined : "It will not start on its own any more."),
   });
   const repeatFeedback = useActionFeedback(repeat, { errorDisplay: "inline", successToast: "Repeat set" });
   const rename = useUpdateCampaign(session, campaignId);
   // Inline: the field stays open with the refusal under it (`InlineEdit`).
   const renameFeedback = useActionFeedback(rename, { errorDisplay: "inline" });
+  // The new name stands from the moment it is saved, not from the next read of the campaign.
+  const renamed = rename.isSuccess && progress.dataUpdatedAt < rename.submittedAt ? rename.variables?.name : undefined;
   const scheduleForm = useScheduleForm();
   const write = useWriteAccess(session, "leads:dispatch", "start or run campaigns");
   const refusal = write.allowed ? undefined : (write.reason ?? undefined);
@@ -298,7 +309,15 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       status={status}
       check={check}
       progress={progress}
-      launch={launchFeedback}
+      launch={{
+        ...launchFeedback,
+        status: launchedFrom === "checks" ? launchFeedback.status : "idle",
+        error: launchedFrom === "checks" ? launchFeedback.error : null,
+        run: () => {
+          setLaunchedFrom("checks");
+          launchFeedback.run();
+        },
+      }}
       canWrite={write.allowed}
       writeReason={write.reason}
       refusal={refusal}
@@ -311,7 +330,13 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       status={status}
       check={check}
       progress={progress}
-      launch={launchFeedback}
+      launch={{
+        ...launchFeedback,
+        run: () => {
+          setLaunchedFrom("dialog");
+          launchFeedback.run();
+        },
+      }}
       resume={setStatusFeedback}
       canWrite={write.allowed}
       refusal={refusal}
@@ -373,7 +398,13 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
         <ScheduleCards
           status={status}
           progress={progress}
-          unschedule={unscheduleFeedback}
+          unschedule={{
+            ...unscheduleFeedback,
+            run: () => {
+              endsRepeat.current = data.recurrence != null;
+              unscheduleFeedback.run();
+            },
+          }}
           armedScheduleWouldRefuse={armedScheduleWouldRefuse}
           canWrite={write.allowed}
           refusal={refusal}
@@ -462,7 +493,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             campaignId={campaignId}
             canWrite={write.allowed}
             refusal={refusal}
-            onAnswered={() => selectAndMark("script", SCRIPT_SECTION)}
+            onSeeScript={() => selectAndMark("script", SCRIPT_SECTION)}
           />
         </Section>
         <Section title="More ways to improve it" headingLevel={2}>
@@ -493,7 +524,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             back={back}
             title={
               <InlineEdit
-                value={data.name}
+                value={renamed ?? data.name}
                 label="Campaign name"
                 textClassName="text-xl font-semibold tracking-tight"
                 maxLength={120}
@@ -522,7 +553,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             meta={data.goal ? <span className="text-ink-muted">Goal: {data.goal}</span> : undefined}
             // Start (the one filled button) and Stop are in reach on every tab.
             actions={
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                 {startButton(!launched)}
                 <CampaignHeaderActions {...actionProps} />
                 <CampaignHeaderActions {...actionProps} show="duplicate" />

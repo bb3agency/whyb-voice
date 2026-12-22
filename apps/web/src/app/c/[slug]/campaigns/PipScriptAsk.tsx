@@ -40,10 +40,10 @@ export function TonePick({
   title?: string;
 }) {
   return (
-    <label className="flex shrink-0 items-center gap-2 text-meta font-medium text-ink">
+    <label className="flex shrink-0 items-center gap-2 text-meta font-medium text-ink max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
       Tone
       <select
-        className={`${FIELD} w-auto`}
+        className={`${FIELD} sm:w-auto`}
         value={value}
         disabled={disabled}
         title={title}

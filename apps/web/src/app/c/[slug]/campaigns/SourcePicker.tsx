@@ -103,7 +103,7 @@ export function SourcePicker<TData, TError, TContext>({
 
   if (sources.isLoading) return <Skeleton rows={2} label="Loading what your agents know" />;
   if (!sources.ready) {
-    return <ProblemNotice error={sources.error ?? new Error("Your files and notes did not load.")} onRetry={sources.refetch} />;
+    return <ProblemNotice what="Your files and notes did not load." error={sources.error ?? new Error("Your files and notes did not load.")} onRetry={sources.refetch} />;
   }
   const removed =
     gone.length > 0 ? (
@@ -170,13 +170,13 @@ export function SourcePicker<TData, TError, TContext>({
       )}
       <fieldset>
         <legend className="sr-only">{legend}</legend>
-        <ul className="max-w-3xl divide-y divide-line border-y border-line">
+        <ul className="divide-y divide-line border-b border-line [&>li:first-child>label]:pt-0">
           {shown.map((choice) => (
             <li key={choice.id}>
               <label className="flex cursor-pointer items-start gap-3 py-3 touch:min-h-11">
                 <input
                   type="checkbox"
-                  className="mt-1 h-4 w-4 shrink-0 accent-brand"
+                  className="mt-1 h-4 w-4 shrink-0 accent-brand-strong touch:mt-0.5 touch:h-5 touch:w-5"
                   checked={chosen.includes(choice.id)}
                   disabled={!canWrite || save.isPending}
                   onChange={() => toggle(choice.id)}
