@@ -67,17 +67,23 @@ export function useTenantEngineCatalogue(slug: string): UseQueryResult<EngineCat
  * offered voice costs one shared read, not one per agent. Null until known, or when the
  * voice is not in our catalogue at all.
  */
-export function useHeldVoice(
+export function useHeldVoice(...args: Parameters<typeof useHeldVoiceRead>): EngineCatalogueVoice | null {
+  return useHeldVoiceRead(...args).voice;
+}
+
+/** `useHeldVoice`, saying too whether the server was asked and does not name the voice either. */
+export function useHeldVoiceRead(
   session: Session,
   audienceKey: string,
   agentId: string | undefined,
   voiceId: string | null,
   catalogue: EngineCatalogue | undefined,
-): EngineCatalogueVoice | null {
+): { voice: EngineCatalogueVoice | null; unnamed: boolean } {
   const missing = Boolean(
     agentId && voiceId && catalogue?.available && !catalogue.voices.some((entry) => entry.voice_id === voiceId),
   );
   const read = useQuery(catalogueOptions(session, audienceKey, agentId, missing));
-  if (!missing) return null;
-  return read.data?.voices.find((entry) => entry.voice_id === voiceId && entry.standing !== "offered") ?? null;
+  if (!missing) return { voice: null, unnamed: false };
+  const voice = read.data?.voices.find((entry) => entry.voice_id === voiceId && entry.standing !== "offered") ?? null;
+  return { voice, unnamed: read.data !== undefined && voice === null };
 }

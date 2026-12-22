@@ -1,14 +1,16 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ToastProvider } from "@/components/arc/toast";
 import { ClientEngineVoices } from "@/components/engineCatalogueList";
 import { ENGINE_CATALOGUE_PATH, type EngineCatalogue } from "@/lib/api/engineCatalogue";
 import { useClientSession } from "@/lib/api/session";
 import { CLIENT_PREVIEW_PATH, previewUrl } from "@/lib/api/voicePreview";
+import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
 import { RATE_CARD } from "./fixtures/rateCard";
-import { agentRow } from "./fixtures/sharedReads";
-import { NOT_ON_TRIAL, problem, renderClientPage } from "./harness";
+import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
+import { NOT_ON_TRIAL, problem, renderClientPage as renderPage } from "./harness";
 
 /*
  * The client's own picker for the voices an operator added and enabled (D-678, D-687): the
@@ -19,6 +21,9 @@ import { NOT_ON_TRIAL, problem, renderClientPage } from "./harness";
 
 const AGENT = "0192f0aa-8888-7000-8000-0000000000c3";
 const AGENT_PATH = `/v1/agents/${AGENT}`;
+
+/** Every case here is the owner's own session unless it says otherwise. */
+const renderClientPage: typeof renderPage = (ui, routes, ...rest) => renderPage(ui, { "/v1/me": OWNER_ME, ...routes }, ...rest);
 
 const CATALOGUE: EngineCatalogue = {
   available: true,
@@ -176,7 +181,56 @@ describe("the platform voice picker", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Kiran/ }));
     fireEvent.click(screen.getByRole("button", { name: "Use this voice" }));
 
-    await screen.findByText(/not on offer to your account any more/);
+    const reason = await screen.findByText(/not on offer to your account any more/);
+    // In the save bar, beside the button that was pressed, and gone once another voice is picked.
+    expect(reason.closest(".sticky")?.textContent).toContain("Cancel");
+    fireEvent.click(screen.getByRole("radio", { name: /Meera/ }));
+    await waitFor(() => expect(screen.queryByText(/not on offer to your account any more/)).toBeNull());
+  });
+
+  it("names the saved voice and puts focus on it, since the save bar goes", async () => {
+    let held = "engine:3b7e";
+    await renderClientPage(<ToastProvider><Picker /></ToastProvider>, {
+      [ENGINE_CATALOGUE_PATH]: CATALOGUE,
+      [`GET ${AGENT_PATH}`]: () => agentRow({ id: AGENT, engine_voice_id: held }),
+      [`PATCH ${AGENT_PATH}`]: () => {
+        held = "engine:kiran";
+        return agentRow({ id: AGENT, engine_voice_id: held });
+      },
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: /Kiran/ }));
+    // A pick not saved yet is asked about before the page is left.
+    expect(hasOpenDrafts()).toBe(true);
+    const use = screen.getByRole("button", { name: "Use this voice" });
+    use.focus();
+    fireEvent.click(use);
+    expect(await screen.findByText("Voice saved: Kiran")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("radio", { name: /Kiran/ })));
+    expect(hasOpenDrafts()).toBe(false);
+  });
+
+  it("lets a colleague look and not choose, with the reason", async () => {
+    await renderClientPage(<Picker />, {
+      "/v1/me": { ...OWNER_ME, role: "staff", permissions: ["agents:read"] },
+      [ENGINE_CATALOGUE_PATH]: CATALOGUE,
+      [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT, engine_voice_id: "engine:3b7e" }),
+    });
+    await waitFor(() =>
+      expect((screen.getByRole("radio", { name: /Kiran/ }) as HTMLInputElement).disabled).toBe(true),
+    );
+    expect(screen.getByText(/choose this agent's voice/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /saying your opening/ })).toBeNull();
+  });
+
+  it("says so when nothing names the agent's voice any more", async () => {
+    await renderClientPage(<Picker />, {
+      [ENGINE_CATALOGUE_PATH]: { ...CATALOGUE, voices: CATALOGUE.voices.filter((voice) => voice.offerable) },
+      [`${ENGINE_CATALOGUE_PATH}?agent_id=${AGENT}`]: CATALOGUE,
+      [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT, engine_voice_id: "engine:gone" }),
+    });
+    expect(await screen.findByText(/This agent's voice is no longer on the list\./)).toBeTruthy();
+    // Every voice shown can be chosen, so the count is left out.
+    expect(screen.queryByText(/can be chosen today/)).toBeNull();
   });
 
   it.each([
@@ -213,7 +267,7 @@ describe("the platform voice picker", () => {
       const card = own.closest("div")!;
       expect(card.textContent).toContain("In use");
       expect(card.textContent).toContain(sentence);
-      expect(within(screen.getByRole("group", { name: "Studio voices" })).getByRole("radio", { name: /Anusha/ })).toBeTruthy();
+      expect(within(screen.getByRole("group", { name: "In use now" })).getByRole("radio", { name: /Anusha/ })).toBeTruthy();
       // Another voice can still be chosen to move off it.
       expect((screen.getByRole("radio", { name: /Kiran/ }) as HTMLInputElement).disabled).toBe(false);
       expect(calls.filter((c) => c.path === ownPath)).toHaveLength(1);
@@ -308,7 +362,8 @@ describe("the price of a minute on each voice (PLAN 2026-11-28 §7)", () => {
     });
     await waitFor(async () => expect(await groupText("Clear voices")).toContain("₹4.25 a minute"));
     expect(await groupText("Studio voices")).toContain("₹6.50 a minute");
-    expect(within(screen.getByRole("group", { name: "Clear voices" })).getAllByText("₹4.25 a minute").length).toBeGreaterThan(1);
+    // Once, on the rung: every voice on it costs the same.
+    expect(within(screen.getByRole("group", { name: "Clear voices" })).getAllByText(/a minute/)).toHaveLength(1);
   });
 
   it("with no credit, quotes the cheapest pack and says a trial is free", async () => {
@@ -321,7 +376,7 @@ describe("the price of a minute on each voice (PLAN 2026-11-28 §7)", () => {
     await waitFor(async () =>
       expect(await groupText("Clear voices")).toContain("From ₹4.00 a minute. Free during your trial."),
     );
-    expect(await groupText("Studio voices")).toContain("from ₹5.50 a minute");
+    expect(await groupText("Studio voices")).toContain("From ₹5.50 a minute");
   });
 
   it("says when a price will show, and never a number, when nothing can be read", async () => {

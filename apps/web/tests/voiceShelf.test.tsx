@@ -9,7 +9,7 @@ import { useClientSession } from "@/lib/api/session";
 import { ANY, matchesShelf, openingLanguage, shelfChoices, shelfFacts, shelfGroups } from "@/lib/voiceShelf";
 
 import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
-import { renderClientPage } from "./harness";
+import { renderClientPage as renderPage } from "./harness";
 
 /*
  * THE VOICE SHELF (W10.1, D-1053): the client filters the operator's voices by language,
@@ -21,6 +21,9 @@ import { renderClientPage } from "./harness";
 const AGENT = "0192f0aa-8888-7000-8000-0000000000d4";
 const AGENT_PATH = `/v1/agents/${AGENT}`;
 const HEAR_PATH = `${AGENT_PATH}/first-words`;
+
+/** Every case here is the owner's own session unless it says otherwise. */
+const renderClientPage: typeof renderPage = (ui, routes, ...rest) => renderPage(ui, { "/v1/me": OWNER_ME, ...routes }, ...rest);
 
 function voice(over: Partial<EngineCatalogueVoice>): EngineCatalogueVoice {
   return {
