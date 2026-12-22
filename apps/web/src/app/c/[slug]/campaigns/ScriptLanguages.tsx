@@ -57,7 +57,7 @@ export function ScriptLanguagePick({
 
   return (
     <div className="shrink-0">
-      <label className="flex items-center gap-2 text-meta font-medium text-ink max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
+      <label className="flex items-center gap-2 text-meta font-emphasis text-ink max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
         Language
         <select
           className={`${FIELD} sm:w-auto`}

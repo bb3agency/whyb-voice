@@ -87,7 +87,7 @@ export function JobSheetDrawer({
         open
         onClose={onClose}
         title={`A spreadsheet for ${jobName}`}
-        width="lg"
+        width="md"
         footer={
           <ActionButton variant="secondary" onClick={onClose}>
             Close
@@ -106,7 +106,7 @@ export function JobSheetDrawer({
       onClose={onClose}
       title={`A spreadsheet for ${jobName}`}
       description={`One row after each call of this ${noun}.`}
-      width="lg"
+      width="md"
       formId={formId}
       footer={
         <>

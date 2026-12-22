@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { Metric } from "@/components/console/metric";
 import { Section, TEXT_ACTION } from "@/components/console/section";
@@ -99,7 +100,7 @@ export function ResultFigures({ results }: { results: ResultsRead }) {
         hint={r.hot_leads ? `${formatCount(r.hot_leads)} ${reached}` : `None ${reached} yet`}
       />
       <Metric
-        label="Call backs booked"
+        label="Call-backs booked"
         value={formatCount(r.outcome_tags.call_back_booked ?? 0)}
         hint="People who asked to be called at another time"
       />
@@ -134,10 +135,13 @@ export function CampaignResults({
   slug,
   campaignId,
   results,
+  action,
 }: {
   slug: string;
   campaignId: string;
   results: ResultsRead;
+  /** Stands beside the first heading; under the reason when the results did not load. */
+  action?: ReactNode;
 }) {
   const { href } = useClientRealm();
   const nouns = useLeadNouns();
@@ -145,10 +149,13 @@ export function CampaignResults({
   if (results.isLoading) return <Skeleton rows={3} />;
   if (!results.data) {
     return (
-      <ProblemNotice
-        error={results.error ?? new Error("This campaign's results did not load.")}
-        onRetry={() => results.refetch()}
-      />
+      <div className="space-y-3">
+        <ProblemNotice
+          error={results.error ?? new Error("This campaign's results did not load.")}
+          onRetry={() => results.refetch()}
+        />
+        {action}
+      </div>
     );
   }
   const r = results.data;
@@ -157,7 +164,7 @@ export function CampaignResults({
   return (
     <div className="space-y-8">
       <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
-        <Section title="How calls went" headingLevel={3}>
+        <Section title="How calls went" headingLevel={3} action={action}>
           <OutcomeBreakdown outcomes={r.outcomes} />
           {r.opt_outs > 0 && (
             <p className="mt-3 text-meta text-ink-muted">
@@ -214,7 +221,7 @@ export function CampaignResults({
               <li key={lead.id} className="relative flex items-center justify-between gap-3 py-2.5 touch:py-3">
                 <Link
                   href={href(`/c/${slug}/leads/${lead.id}`)}
-                  className="min-w-0 text-body font-medium text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
+                  className="min-w-0 text-body font-emphasis text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
                 >
                   {lead.name?.trim() || "Unnamed lead"}
                 </Link>

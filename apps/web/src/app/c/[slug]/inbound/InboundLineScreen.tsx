@@ -77,6 +77,7 @@ import { endingLabel } from "@/lib/callReview";
 import { callResult } from "@/lib/resultTone";
 
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
+import type { ShowPart } from "../agents/[agentId]/script/ScriptPartsEditor";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
 import { ChecksUnread, ScriptNeedsFix } from "@/components/scriptChecks/ScriptNeedsFix";
 import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedElsewhere";
@@ -493,7 +494,6 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   const script = line.script;
 
   const hasTask = line.main_task.trim() !== "";
-  const drafting = proposal?.status === "drafting";
   // The saved script's checks, each on its line in Edit script (`script_gate`).
   const checks = useScriptChecks(session, { kind: "line", id: line.id }, script);
   const warnings = useMemo(
@@ -501,7 +501,12 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
     [checks.isSuccess, checks.data],
   );
   // "Show me" from a refusal: open Edit script on the flagged part, which scrolls to its line.
-  const [showing, setShowing] = useState<{ stageId: string | null } | null>(null);
+  const [showing, setShowing] = useState<ShowPart | null>(null);
+  const openPart = (part: PartKey) => {
+    openEditor();
+    setShowing({ stageId: null, part });
+  };
+  const [versionsOpen, setVersionsOpen] = useState(false);
   useEffect(() => {
     const show = (event: Event) => {
       if (!script) return;
@@ -512,7 +517,6 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
     window.addEventListener(SHOW_FINDING_EVENT, show);
     return () => window.removeEventListener(SHOW_FINDING_EVENT, show);
   }, [script, line.version]);
-  const failed = proposal?.status === "failed";
 
   const closeEditor = () => {
     setEditing(false);
@@ -554,11 +558,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
       <ProblemNotice error={save.error} />
     );
 
-  const reason = !hasTask
-    ? "Save what this line is for first."
-    : proposal?.status === "ready"
-      ? "Review Pip's script below first."
-      : undefined;
+  const reason = hasTask ? undefined : "Save what this line is for first.";
 
   // Pip's written draft, part by part: what the live view falls back to, and what "Review
   // part by part" opens in its place.
@@ -593,17 +593,19 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   return (
     <FoldSection id="line-script" title="Script" tone="script" hint="What the agent says on this line." info={SCRIPT_INFO}>
       <div className="mb-4 space-y-2">
-        {/* While Pip writes, its progress stands here instead. After a failed try the notice
-            below says why and holds the one Try again. */}
-        {!failed && !drafting && (
+        {/* While Pip writes, its progress stands here instead, then its script to review. After a
+            failed try the notice below says why and holds the one Try again. */}
+        {proposal == null && (
           <PipGenerateBand
             onGenerate={() => askFeedback.run(undefined)}
             busy={ask.isPending}
-            disabled={!canWrite || !hasTask || proposal != null}
+            disabled={!canWrite || !hasTask}
             reason={reason}
             refusal={refusal}
-            label={GENERATE_LABEL}
+            label={script ? "Write it again" : GENERATE_LABEL}
+            again={script != null}
             inline
+            plain
           />
         )}
         {ask.error != null && <ProblemNotice error={ask.error} />}
@@ -654,7 +656,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
       {proposal && !liveDraft && readyReview}
 
       {!proposal && editing && (
-        <div className="rounded-card border border-line bg-surface p-(--panel-pad,1rem)">
+        <div>
           {checks.isError && <ChecksUnread onRetry={() => void checks.refetch()} />}
           <ScriptPartsEditor
             script={script ?? EMPTY_SCRIPT}
@@ -678,7 +680,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
           {script ? (
             <>
               {/* A line may be answered by a "both" agent, whose placed-call line is real (D-920). */}
-              <ScriptSummary script={script} direction="both" />
+              <ScriptSummary script={script} direction="both" onOpen={canWrite ? openPart : undefined} />
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button
                   ref={editButton}
@@ -697,13 +699,14 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
                   canWrite={canWrite}
                   refusal={refusal}
                   onFix={(instruction) => askFeedback.run({ instruction })}
+                  phoneMenu={(versions.data?.versions.length ?? 0) > 1 ? [{ id: "versions", label: "Versions", onSelect: () => setVersionsOpen(true) }] : []}
                 />
                 <ScriptVersions
                   versions={versions.data}
                   noun="script"
                   readOnly={!canWrite}
                   dirty={false}
-                  onlyWhenOlder
+                  list={{ open: versionsOpen, onOpenChange: setVersionsOpen }}
                   restore={restoreFeedback}
                   onRestore={(input) => restore.mutateAsync(input)}
                 />

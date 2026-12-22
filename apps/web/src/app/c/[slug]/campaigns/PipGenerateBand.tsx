@@ -20,6 +20,8 @@ export function PipGenerateBand({
   refusal,
   label = GENERATE_LABEL,
   inline = false,
+  again = false,
+  plain = false,
   heading = "Let Pip, our AI agent, write the script",
   from = "Pip writes it from what it is for and its files and notes.",
   beside,
@@ -32,6 +34,10 @@ export function PipGenerateBand({
   from?: string;
   /** Inside the Script section: a plain row, not a card of its own. */
   inline?: boolean;
+  /** With `inline`: a rule under it in place of a box, and `refusal` said in words. */
+  plain?: boolean;
+  /** A script is already there, so asking Pip is no longer the section's main act. */
+  again?: boolean;
   /** The button's word: Generate, or Try again after a failed draft. */
   label?: string;
   onGenerate: () => void;
@@ -39,7 +45,7 @@ export function PipGenerateBand({
   disabled: boolean;
   /** Why Generate waits on this campaign (no main task yet, a draft to review first). */
   reason?: string;
-  /** Why this person may not press it; the page's RestrictionNote already says it, so only the control carries it. */
+  /** Why this person may not press it; where the page's RestrictionNote already says it, only the control carries it. */
   refusal?: string;
 }) {
   return (
@@ -47,7 +53,7 @@ export function PipGenerateBand({
       aria-labelledby="pip-generate"
       className={
         inline
-          ? "flex flex-col gap-3 rounded-card border border-line p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4"
+          ? `flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between ${plain ? "border-b border-line pb-4" : "rounded-card border border-line p-3 sm:p-4"}`
           : "flex flex-col gap-3 border-y border-line py-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
       }
     >
@@ -63,12 +69,13 @@ export function PipGenerateBand({
           </h2>
         )}
         <p className="mt-0.5 text-meta text-ink-muted">
-          {reason ?? from}
+          {reason ?? (plain ? refusal : undefined) ?? from}
         </p>
       </div>
       <div className={`shrink-0 items-end gap-3 sm:flex sm:flex-wrap ${beside ? "grid grid-cols-2 [&>*]:min-w-0 max-sm:[&>button]:col-span-2" : "flex flex-wrap"}`}>
       {beside}
       <ActionButton
+        variant={again ? "secondary" : "primary"}
         className="shrink-0"
         status={busy ? "pending" : "idle"}
         pendingLabel="Writing…"

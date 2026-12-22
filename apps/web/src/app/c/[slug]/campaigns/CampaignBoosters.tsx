@@ -12,7 +12,7 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { LoaderCircle, X } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -55,6 +55,7 @@ import {
 import { useActAccess } from "@/lib/api/hooks";
 import { TEST_CALLS_PAUSED } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
+import { useLook } from "@/lib/look";
 import { useTestRingsFrom } from "@/lib/api/trialCalls";
 import { whatsappConnectPath } from "@/lib/api/whatsapp";
 
@@ -110,7 +111,9 @@ export function ImproveTab(props: Common & { status?: string | null }) {
         canWrite={props.canWrite}
         refusal={props.refusal}
       />
-      <HearItFirst {...props} />
+      <Card title="Test call" hint="The chosen agent rings your phone.">
+        <HearItFirst {...props} />
+      </Card>
     </div>
   );
 }
@@ -177,6 +180,8 @@ export function TestCallForm({
   ringsFrom?: { agentId?: string; lineId?: string; campaignId?: string };
 }) {
   const { href, session } = useClientRealm();
+  // Campaigns draw this form too and keep their own chosen colour.
+  const look = useLook();
   const from = useTestRingsFrom(session, ringsFrom ?? {});
   const { paused, errorIsPause } = useTestCallsPaused(call.error);
   // Saving replaces the whole list, so nothing is saved or removed until the list is read:
@@ -226,7 +231,7 @@ export function TestCallForm({
       )}
       {numbers.length > 0 && (
         <div className="mb-3">
-          <p className="text-meta font-medium text-ink">Saved numbers</p>
+          <p className="text-meta font-emphasis text-ink">Saved numbers</p>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {numbers.map((n) => {
               const chosen =
@@ -236,35 +241,33 @@ export function TestCallForm({
                   key={n}
                   className={`inline-flex items-center rounded-full border text-meta ${
                     chosen
-                      ? "border-series-6 bg-series-6 text-white"
+                      ? look
+                        ? "border-transparent bg-brand-soft text-brand-strong"
+                        : "border-series-6 bg-series-6 text-white"
                       : "border-line bg-surface text-ink"
                   }`}
                 >
                   <button
                     type="button"
                     aria-pressed={chosen}
-                    className={`py-1 font-medium tabular-nums touch:min-h-11 ${saveNumbers ? "pl-3 pr-1" : "px-3"}`}
+                    className={`py-1 font-emphasis tabular-nums touch:min-h-11 ${saveNumbers ? "pl-3 pr-1" : "px-3"}`}
                     onClick={() => choose(n)}
                   >
                     {formatPhone(n)}
                   </button>
                   {saveNumbers ? (
-                    // A plain round button, not `ActionButton`: that one keeps room for its words.
-                    <button
-                      type="button"
+                    <ActionButton
+                      variant="text"
+                      status={removing(n) ? "pending" : "idle"}
+                      pendingLabel=""
                       aria-label={`Remove ${formatPhone(n)} from saved numbers`}
                       title="Remove"
-                      aria-busy={removing(n) || undefined}
-                      disabled={!canWrite || !loaded || saveNumbers.isPending}
-                      className="flex size-7 shrink-0 items-center justify-center rounded-full opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current disabled:cursor-not-allowed touch:size-11"
+                      disabled={!canWrite || !loaded || (saveNumbers.isPending && !removing(n))}
+                      className="mx-0! size-7 min-h-0! shrink-0 rounded-full! p-0! text-current! opacity-70 hover:opacity-100 focus-visible:ring-inset focus-visible:ring-current touch:size-11"
                       onClick={() => saveNumbers.mutate(numbers.filter((x) => x !== n))}
                     >
-                      {removing(n) ? (
-                        <LoaderCircle aria-hidden className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
-                      ) : (
-                        <X aria-hidden className="h-3.5 w-3.5" />
-                      )}
-                    </button>
+                      <X aria-hidden className="h-3.5 w-3.5" />
+                    </ActionButton>
                   ) : null}
                 </span>
               );
@@ -273,7 +276,7 @@ export function TestCallForm({
         </div>
       )}
       <div className="flex flex-wrap items-end gap-2">
-        <label className="min-w-48 flex-1 text-meta font-medium text-ink max-sm:basis-full">
+        <label className="min-w-48 flex-1 text-meta font-emphasis text-ink max-sm:basis-full">
           {numbers.length > 0 ? "Number to call" : "Your number"}
           <input
             type="tel"
@@ -555,14 +558,16 @@ function MadeFollowUp({
       )}
 
       <ToggleSwitch
-        label="On"
+        label="Send after calls"
         hint={
           pending
             ? on
               ? "Turning off…"
               : "Turning on…"
             : approved
-              ? "Sends this message after this campaign's calls."
+              ? on
+                ? "This message goes out after this campaign's calls."
+                : "Off: nothing is sent."
               : "Can be turned on once WhatsApp approves the message."
         }
         checked={on}

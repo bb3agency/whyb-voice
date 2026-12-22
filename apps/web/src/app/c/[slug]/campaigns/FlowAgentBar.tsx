@@ -34,7 +34,7 @@ export function ChooseAgentPrompt({ campaignId }: { campaignId: string }) {
       action={
         <button
           type="button"
-          className="font-medium text-brand-strong underline"
+          className="font-emphasis text-brand-strong underline"
           onClick={() => openSection(agentSectionId(campaignId))}
         >
           Go to Agent

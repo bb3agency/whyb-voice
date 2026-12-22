@@ -47,7 +47,7 @@ export function ScriptVersions({
   noun,
   readOnly,
   dirty,
-  onlyWhenOlder = false,
+  list,
   restore,
   onRestore,
 }: {
@@ -57,13 +57,15 @@ export function ScriptVersions({
   readOnly: boolean;
   /** Unsaved changes on the page: a restore would throw them away, so it waits. */
   dirty: boolean;
-  /** Say nothing while there is no older version of the owner's to put back. */
-  onlyWhenOlder?: boolean;
+  /** Everything stays inside the Versions list, which the page opens too (a phone's ⋯ menu). */
+  list?: { open: boolean; onOpenChange: (open: boolean) => void };
   restore: ActionFeedback<ScriptRestore>;
   onRestore: (input: ScriptRestore) => Promise<unknown>;
 }) {
   const [confirming, setConfirming] = useState<ScriptRestore | null>(null);
-  const [listOpen, setListOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const listOpen = list?.open ?? ownOpen;
+  const setListOpen = list?.onOpenChange ?? setOwnOpen;
   if (!versions) return null;
   const own = versions.put_back.version;
   const held = versions.put_back.unavailable;
@@ -74,25 +76,32 @@ export function ScriptVersions({
     setConfirming(input);
   };
 
+  const putBack = (
+    <button
+      type="button"
+      className={SECONDARY_BUTTON_SM}
+      disabled={blocked || own === null}
+      title={dirty ? UNSAVED : undefined}
+      onClick={() => own && ask({ expectedVersionId: versions.current_version_id, label: versionLabel(own) })}
+    >
+      <History aria-hidden className="h-3.5 w-3.5" />
+      Put back the {noun} from before Pip
+    </button>
+  );
+
   return (
     <>
-      {onlyWhenOlder && own === null ? null : (
+      {list ? null : putBack}
+      {held && !list && (
+        // Its own line under the row of buttons, never between two of them.
+        <span className="order-last w-full text-meta text-ink-muted">{PUT_BACK_HELD[held]}</span>
+      )}
+      {versions.versions.length > 1 && (
         <button
           type="button"
-          className={SECONDARY_BUTTON_SM}
-          disabled={blocked || own === null}
-          title={dirty ? UNSAVED : undefined}
-          onClick={() =>
-            own && ask({ expectedVersionId: versions.current_version_id, label: versionLabel(own) })
-          }
+          className={`${SECONDARY_BUTTON_SM} ${list ? "max-sm:hidden" : ""}`}
+          onClick={() => setListOpen(true)}
         >
-          <History aria-hidden className="h-3.5 w-3.5" />
-          Put back the {noun} from before Pip
-        </button>
-      )}
-      {held && !onlyWhenOlder && <span className="text-meta text-ink-muted">{PUT_BACK_HELD[held]}</span>}
-      {versions.versions.length > 1 && (
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setListOpen(true)}>
           Versions
         </button>
       )}
@@ -108,6 +117,7 @@ export function ScriptVersions({
             </button>
           }
         >
+          {list && own ? <div className="mt-3">{putBack}</div> : null}
           <ul className="mt-3 divide-y divide-line">
             {versions.versions.map((version, index) => (
               <li key={version.id} className="flex items-center justify-between gap-3 py-2">

@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 
 import { type ActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { TEXT_ACTION } from "@/components/console/section";
 import { PRIMARY_BUTTON, formatCount } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import type { useCampaignProgress, useLaunchCheck } from "@/lib/api/campaigns";
@@ -61,10 +62,14 @@ function LeftLine({
 }) {
   const openSection = useOpenCampaignSection();
   const checksLeft = useChecksLeft(check);
+  // The box Start opens lists every problem, so the line counts the ones that are not checks too.
+  const others = Math.max(0, problems.length - (checksLeft ?? 0));
   const left =
     checksLeft != null && checksLeft > 0
       ? {
-          text: checksLeft === 1 ? "1 check left. Open Checks" : `${formatCount(checksLeft)} checks left. Open Checks`,
+          text: `${checksLeft === 1 ? "1 check" : `${formatCount(checksLeft)} checks`}${
+            others > 0 ? ` and ${others === 1 ? "1 other thing" : `${formatCount(others)} other things`}` : ""
+          } left. Open Checks`,
           section: complianceCardId(campaignId),
         }
       : problems[0]
@@ -74,7 +79,7 @@ function LeftLine({
   return (
     <button
       type="button"
-      className="text-meta text-ink-muted underline decoration-line underline-offset-4 hover:text-ink touch:min-h-11"
+      className={`${TEXT_ACTION} text-meta`}
       onClick={() => openSection(left.section)}
     >
       {left.text}

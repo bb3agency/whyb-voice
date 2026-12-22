@@ -72,7 +72,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
                 them they have fixed widths, so every row's facts line up. */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5 page-lg:flex-nowrap">
               <div className="min-w-0 basis-full page-lg:flex-1 page-lg:basis-0">
-                <p className="text-body font-medium text-ink">{call.lead_name || "Unknown caller"}</p>
+                <p className="text-body font-emphasis text-ink">{call.lead_name || "Unknown caller"}</p>
                 <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
                   {call.headline || call.summary || "No summary yet"}
                 </p>
@@ -86,7 +86,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
                 type="button"
                 aria-expanded={openId === call.id}
                 aria-controls={`campaign-call-${call.id}`}
-                aria-label={`${openId === call.id ? "Fold" : "Listen to"} the call with ${call.lead_name || "an unknown caller"}`}
+                aria-label={`${openId === call.id ? "Fold" : call.duration_s ? "Listen to" : "Open"} the call with ${call.lead_name || "an unknown caller"}`}
                 className={`${SECONDARY_BUTTON_SM} min-w-20 shrink-0 justify-center`}
                 onClick={() => setOpenId((id) => (id === call.id ? null : call.id))}
               >
@@ -95,11 +95,14 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
                     <ChevronUp aria-hidden className="h-3.5 w-3.5" />
                     Fold
                   </>
-                ) : (
+                ) : call.duration_s ? (
                   <>
                     <Play aria-hidden className="h-3.5 w-3.5" />
                     Listen
                   </>
+                ) : (
+                  // Still ringing, or never answered: there is nothing to hear.
+                  "Open"
                 )}
               </button>
             </div>

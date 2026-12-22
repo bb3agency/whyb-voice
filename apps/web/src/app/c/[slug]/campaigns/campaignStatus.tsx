@@ -25,8 +25,8 @@ const TONE: Record<string, NoticeTone> = {
 /** A draft still needs you and a scheduled campaign will start by itself: two dots, not one grey. */
 const DOT: Record<string, string> = { draft: STATE_DOT.draft, scheduled: STATE_DOT.waiting };
 
-/** The words a status is shown in. `cancelled` is what Stop does, so it reads Stopped. */
-const WORDS: Record<string, string> = { cancelled: "Stopped" };
+/** The words a status is shown in: the list's own filters say the same. `cancelled` is what Stop does. */
+const WORDS: Record<string, string> = { cancelled: "Stopped", completed: "Finished" };
 
 /**
  * The state of a campaign in one mark. A paused campaign names why when an automatic

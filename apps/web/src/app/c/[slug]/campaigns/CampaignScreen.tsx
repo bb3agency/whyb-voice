@@ -396,6 +396,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     settings: () => (
       <FoldGroup className="space-y-8">
         <ScheduleCards
+          campaignId={campaignId}
           status={status}
           progress={progress}
           unschedule={{
@@ -453,15 +454,19 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
           <CampaignRun progress={data} campaignId={campaignId} />
         </FoldSection>
         <FoldSection title="Results" tone="results">
-          <div className="mb-3 flex justify-end">
-            <AskAssistant
-              label={`Ask ${ASSISTANT_NAME} about this campaign`}
-              prompt={`Tell me about the campaign "${data.name}": why calls did not connect, what callers asked about, and who I should follow up.`}
-            />
-          </div>
           <ResultFigures results={results} />
           <div className="mt-8 space-y-10">
-            <CampaignResults slug={slug} campaignId={campaignId} results={results} />
+            <CampaignResults
+              slug={slug}
+              campaignId={campaignId}
+              results={results}
+              action={
+                <AskAssistant
+                  label={`Ask ${ASSISTANT_NAME} about this campaign`}
+                  prompt={`Tell me about the campaign "${data.name}": why calls did not connect, what callers asked about, and who I should follow up.`}
+                />
+              }
+            />
             <Section title="Day by day" headingLevel={3}>
               <CampaignTimeline campaignId={campaignId} launchedAt={data.launched_at} />
             </Section>

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { campaignPage, detailRoutes, dltRegistrationRoute, openTab, pickDate, progressFixture } from "./campaignFixtures";
@@ -279,7 +279,7 @@ describe("a campaign waiting for its start", () => {
       "Scheduled",
     );
     expect(container.textContent).toContain(
-      "Couldn’t start. Fix the items below.",
+      "Couldn’t start. Fix the items on Checks.",
     );
     expect(container.textContent).toContain("goes back to draft");
     // The rule NAME is the gate's vocabulary, never the client's reading.
@@ -288,7 +288,7 @@ describe("a campaign waiting for its start", () => {
 
   it("says a start whose calling agent could not be made is being retried, not that items need fixing", async () => {
     // D-1010: the calling agent is made when the start fires. A refusal then is not a
-    // checklist item, so pointing at "the items below" would send the owner to a list
+    // checklist item, so pointing at Checks would send the owner to a list
     // with nothing on it.
     const { container } = await openCampaign(
       {
@@ -304,7 +304,7 @@ describe("a campaign waiting for its start", () => {
     expect(container.textContent).toContain("Couldn’t get ready to call.");
     expect(container.textContent).toContain("We’re trying again every few minutes.");
     expect(container.textContent).toContain("goes back to draft");
-    expect(container.textContent).not.toContain("Fix the items below");
+    expect(container.textContent).not.toContain("Fix the items on Checks");
     expect(container.textContent).not.toContain("campaign_not_ready_to_call");
   });
 
@@ -432,9 +432,9 @@ describe("arming a schedule while the gate is refusing", () => {
 
     // Beside the form, so a client need not scroll back up to learn that arming it is not
     // the same as it running; setting a time is allowed, and the check is what decides.
-    expectTextCount(container, "Fix the items above", 1);
+    expectTextCount(container, "Fix the items on Checks", 1);
     expect(container.textContent).toContain(
-      "You can set a time. Fix the items above before then.",
+      "You can set a time. Fix the items on Checks before then.",
     );
     // From the server's `GRACE`: a one-time start is given up on after a day.
     expect(container.textContent).toContain(
@@ -556,7 +556,7 @@ describe("cancelling a schedule that has since acquired a blocker", () => {
     expect((cancel as HTMLButtonElement).disabled).toBe(false);
     // …and the reason it is not going to start is still on the screen beside it.
     expect(container.textContent).toContain(
-      "Couldn’t start. Fix the items below.",
+      "Couldn’t start. Fix the items on Checks.",
     );
     await screen.findByText("We handle this", {}, { timeout: 5000 });
     expect(container.textContent).toMatch(/national do-not-disturb check/);
@@ -623,16 +623,22 @@ describe("an armed schedule the gate would refuse today", () => {
     );
 
     expect(container.textContent).toContain(
-      "Won't start until the items below are fixed.",
+      "Won't start until the items on Checks are fixed.",
     );
-    expect(container.textContent).toContain("items below are fixed.");
+    // The items are on another tab, so the line carries the way there.
+    fireEvent.click(screen.getByRole("button", { name: "Open Checks" }));
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: /^Checks/ }).getAttribute("aria-selected")).toBe("true"),
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    await waitFor(() => expect(container.textContent).toContain("items on Checks are fixed."));
     expect(container.textContent).toContain(
       "After a day of trying, it goes back to draft.",
     );
     // Not the server's record — nothing has been attempted yet, and claiming otherwise
     // would be inventing an event.
     expect(container.textContent).not.toContain(
-      "Couldn’t start. Fix the items below.",
+      "Couldn’t start. Fix the items on Checks.",
     );
     // The start itself, and the way out of it, are both still there.
     expect(container.textContent).toContain("10:00");
@@ -660,10 +666,10 @@ describe("an armed schedule the gate would refuse today", () => {
     );
 
     expect(container.textContent).toContain(
-      "Couldn’t start. Fix the items below.",
+      "Couldn’t start. Fix the items on Checks.",
     );
     expect(container.textContent).not.toContain(
-      "items below are fixed.",
+      "items on Checks are fixed.",
     );
   });
 
@@ -688,7 +694,7 @@ describe("an armed schedule the gate would refuse today", () => {
     );
 
     expect(container.textContent).toContain(
-      "Next run won't start until items below are fixed.",
+      "Next run won't start until the items on Checks are fixed.",
     );
     expect(container.textContent).toContain(
       "That run is skipped.",

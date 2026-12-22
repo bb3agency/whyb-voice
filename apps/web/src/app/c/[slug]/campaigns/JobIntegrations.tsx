@@ -11,8 +11,9 @@ import { useState, type ComponentProps } from "react";
 import { FileSpreadsheet, Webhook } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Drawer } from "@/components/console/drawer";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION } from "@/components/console/section";
+import { FootedDrawer } from "@/components/formFoot";
 import { SheetLink } from "@/components/spreadsheetField";
 import { Disclosure, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useCredentials, type JobRef } from "@/lib/api/actions";
@@ -49,6 +50,7 @@ import {
 } from "../agents/actions/rows";
 import { namesOf } from "../agents/actions/sharing";
 import { useSwitchOnWithheld } from "../agents/actions/viewAsWithheld";
+import { SEND_RESULTS } from "../integrations/anchors";
 import { FoldSection } from "./FoldSection";
 import { JobSheetDrawer } from "./JobSheetDrawer";
 
@@ -114,6 +116,7 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
   return (
     <section className="space-y-3">
       <h3 className="text-body font-semibold text-ink">During the call</h3>
+      <RestrictionNote reason={write.reason ?? onWithheld} />
       {usable.length === 0 ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="min-w-0 text-body text-ink-muted [overflow-wrap:anywhere]">
@@ -147,25 +150,26 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
           )}
         </AccountFixes>
       )}
-      <RestrictionNote reason={write.reason ?? onWithheld} />
       {usable.length > 0 ? (
-        <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-          {offForAgent.length > 0
-            ? `Switched off for ${page.agent_name}: ${namesOf(offForAgent.map((parts) => integrationTitle(parts, eg)))}. `
-            : null}
-          <Link href={agentPage} className="font-medium text-brand-strong underline underline-offset-2 dark:text-brand-bright">
+        <div className="text-meta text-ink-muted [overflow-wrap:anywhere]">
+          {offForAgent.length > 0 ? (
+            <p>
+              Switched off for {page.agent_name}: {namesOf(offForAgent.map((parts) => integrationTitle(parts, eg)))}.
+            </p>
+          ) : null}
+          <Link href={agentPage} className={`${TEXT_ACTION} text-meta`}>
             Change what {page.agent_name} may use
           </Link>
-        </p>
+        </div>
       ) : null}
 
       {opened && hasForm(opened[0]!.kind) ? (
-        <Drawer
+        <FootedDrawer
           open
           onClose={() => setCustomising(null)}
           title={`${integrationTitle(opened, eg)}, for ${jobName}`}
           description={integrationLine(opened, eg)}
-          width="lg"
+          width="md"
         >
           <div className="space-y-6">
             <IntegrationForm
@@ -185,7 +189,7 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
               <TryIt parts={opened} agentId={page.agent_id} session={session} job={job} />
             </Disclosure>
           </div>
-        </Drawer>
+        </FootedDrawer>
       ) : null}
     </section>
   );
@@ -218,17 +222,19 @@ function DuringRow({
   const first = parts[0]!;
   const title = integrationTitle(parts, eg);
   const flip = useSwitchJobAction(session, job);
-  useActionFeedback(flip, {
+  const flipFeedback = useActionFeedback(flip, {
     errorDisplay: "inline",
     successToast: (_page, vars) => `${title} ${vars.enabled ? "on" : "off"} for this ${job.kind === "campaign" ? "campaign" : "line"}`,
   });
   const putBack = useJobActionShared(session, job);
   const putBackFeedback = useActionFeedback(putBack, { errorDisplay: "inline", successToast: "Back to the shared settings" });
+  const [asking, setAsking] = useState(false);
+  const noun = job.kind === "campaign" ? "campaign" : "line";
   const enabled = parts.every((p) => p.enabled);
   const on = flip.isPending ? flip.variables.enabled : enabled;
   const changed = parts.flatMap((p) => p.changed_here);
   const broken = parts.find((p) => p.stopped) ?? first;
-  const refusal = flip.error ?? putBack.error;
+  const refusal = flip.error;
   return (
     <ActionRow
       title={title}
@@ -239,22 +245,44 @@ function DuringRow({
       problem={on ? integrationProblem(parts, accounts) : null}
       on={on}
       note={
-        flip.isPending ? (
-          <span role="status">Saving…</span>
-        ) : changed.length > 0 ? (
+        changed.length > 0 ? (
           <>
-            <span className="font-medium text-ink">Changed here: {changedWords(changed, first.kind)}</span>
+            <span className="font-emphasis text-ink">{changedHere(changed, first.kind)}</span>
             <ActionButton
               variant="text"
               className="-mx-2 min-h-8 text-meta"
-              status={putBackFeedback.status === "pending" ? "pending" : "idle"}
-              pendingLabel="Putting back…"
               disabled={!allowed}
-              aria-label={`Put ${title} back to the shared settings`}
-              onClick={() => putBack.mutate(parts.filter((p) => p.changed_here.length > 0).map((p) => p.id))}
+              aria-label={`Use the shared settings for ${title}`}
+              onClick={() => {
+                putBack.reset();
+                setAsking(true);
+              }}
             >
-              Put back to shared
+              Use shared settings
             </ActionButton>
+            {asking ? (
+              <ConfirmDialog
+                title={`Use the shared settings for ${title}?`}
+                confirmLabel="Use shared settings"
+                pendingLabel="Putting back…"
+                cancelLabel="Keep its own"
+                status={putBackFeedback.status}
+                error={putBack.error}
+                onCancel={() => {
+                  putBack.reset();
+                  setAsking(false);
+                }}
+                onConfirm={() =>
+                  putBack.mutate(
+                    parts.filter((p) => p.changed_here.length > 0).map((p) => p.id),
+                    { onSuccess: () => setAsking(false) },
+                  )
+                }
+              >
+                <p>This {noun} goes back to the settings it shares with your other calls.</p>
+                <p>What you changed for this {noun} is thrown away.</p>
+              </ConfirmDialog>
+            ) : null}
           </>
         ) : (
           "Shared settings"
@@ -263,6 +291,7 @@ function DuringRow({
       fix={on && allowed ? fixFor(broken, title, onCustomise) : null}
       toggle={{
         on,
+        status: flipFeedback.status,
         disabled: !allowed || flip.isPending || (!on && onWithheld),
         onChange: (next) => {
           putBack.reset();
@@ -274,6 +303,12 @@ function DuringRow({
     />
   );
 }
+
+/** "Changed here: length", or the bare words where the part has no name of its own. */
+const changedHere = (keys: readonly string[], kind: string) => {
+  const words = changedWords(keys, kind);
+  return words === "settings" ? "Changed here" : `Changed here: ${words}`;
+};
 
 /** One place these calls' results go, with its switch. */
 function AfterRow({
@@ -291,10 +326,18 @@ function AfterRow({
 }) {
   const title = destinationTitle(one);
   const choose = useJobResult(session, job);
-  useActionFeedback(choose, {
+  const chooseFeedback = useActionFeedback(choose, {
     errorDisplay: "inline",
     successToast: (_page, vars) => `${title} ${vars.enabled ? "on" : "off"} for this ${noun}`,
   });
+  const on = choose.isPending ? choose.variables.enabled : one.enabled;
+  const whereUsed = !on
+    ? `Not used for this ${noun}`
+    : one.every_call
+      ? "Shared by every call"
+      : one.shared
+        ? "Other campaigns or lines use it too"
+        : `Only this ${noun}`;
   return (
     <ActionRow
       title={title}
@@ -302,19 +345,14 @@ function AfterRow({
       logo={one.kind === SHEET_KIND ? "google_sheets" : null}
       icon={Webhook}
       note={
-        choose.isPending ? (
-          <span role="status">Saving…</span>
-        ) : (
-          <>
-            {one.kind === SHEET_KIND && one.url ? <SheetLink id={one.url} name="Open the sheet" /> : null}
-            <span>
-              {one.every_call ? "Shared by every call" : one.shared ? "Other campaigns or lines use it too" : `Only this ${noun}`}
-            </span>
-          </>
-        )
+        <>
+          {one.kind === SHEET_KIND && one.url ? <SheetLink id={one.url} name="Open the sheet" /> : null}
+          <span>{whereUsed}</span>
+        </>
       }
       toggle={{
-        on: choose.isPending ? choose.variables.enabled : one.enabled,
+        on,
+        status: chooseFeedback.status,
         disabled: !allowed || choose.isPending,
         onChange: (enabled) => choose.mutate({ endpointId: one.id, enabled }),
       }}
@@ -351,15 +389,9 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
           </button>
         ) : null}
       </div>
+      <RestrictionNote reason={owner.reason} />
       {page.results.length === 0 ? (
-        <p className="text-body text-ink-muted">
-          Its results go nowhere yet.{" "}
-          {sheets !== false ? null : (
-            <Link className={TEXT_ACTION} href={href(`/c/${session.orgSlug}/integrations`)}>
-              Choose where on Integrations
-            </Link>
-          )}
-        </p>
+        <p className="text-body text-ink-muted">Its results go nowhere yet.</p>
       ) : (
         <ul className="divide-y divide-line border-t border-line">
           {page.results.map((one) => (
@@ -367,8 +399,13 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
           ))}
         </ul>
       )}
+      <Link
+        href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)}
+        className={`${TEXT_ACTION} text-meta`}
+      >
+        {page.results.length === 0 ? "Choose where on Integrations" : "Change these on Integrations"}
+      </Link>
       {options.isError ? <ProblemNotice error={options.error} onRetry={() => void options.refetch()} /> : null}
-      <RestrictionNote reason={owner.reason} />
       {adding ? (
         <JobSheetDrawer page={page} job={job} jobName={jobName} session={session} onClose={() => setAdding(false)} />
       ) : null}

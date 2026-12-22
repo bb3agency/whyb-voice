@@ -127,7 +127,9 @@ export function PipFailed({
   const again = retryable(proposal.reason);
   return (
     <NoticeBox tone="warn" role="alert" title={failedTitle(proposal.reason, what)}>
-      {proposal.note && <p className="mt-1 max-w-prose text-meta text-ink">{proposal.note}</p>}
+      <p className="mt-1 max-w-prose text-meta text-ink">
+        {proposal.note || (again ? "Nothing was changed. Try again." : "Pip needs AI allowance for this.")}
+      </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {again ? (
           <button

@@ -46,7 +46,7 @@ export function ColumnPicker({
   const problem = columnsProblem(header, roles);
   return (
     <div className="settings-enter max-w-2xl space-y-3 border-l-2 border-line pl-4">
-      <p className="text-body font-medium text-ink">Which column is which?</p>
+      <p className="text-body font-emphasis text-ink">Which column is which?</p>
       <p className="text-meta text-ink-muted">
         {formatCount(rows)} {rows === 1 ? "row" : "rows"} in {source}. We remember your choice for next time.
       </p>

@@ -118,7 +118,7 @@ function Question({
   return (
     <li className="py-4">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="text-body font-medium text-ink">{question.topic}</p>
+        <p className="text-body font-emphasis text-ink">{question.topic}</p>
         <span className="text-meta text-warn">{KIND[question.kind]}</span>
         <span className="text-meta text-ink-faint">
           {question.times > 1 ? `${question.times} times · ` : ""}last {formatIST(question.last_seen_at)}
@@ -128,7 +128,7 @@ function Question({
       {question.answer && <p className="text-meta text-ink-muted">Agent: “{question.answer}”</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         {done ? (
-          <p role="status" className="flex flex-wrap items-center gap-x-3 text-meta font-medium text-brand-strong">
+          <p role="status" className="flex flex-wrap items-center gap-x-3 text-meta font-emphasis text-brand-strong">
             Answer added to What your agents know
             {onSeeScript && (
               <button type="button" className={TEXT_ACTION} onClick={onSeeScript}>
@@ -155,7 +155,7 @@ function Question({
       </div>
       {open && (
         <div className="mt-3 space-y-2">
-          <label className="block text-meta font-medium text-ink">
+          <label className="block text-meta font-emphasis text-ink">
             What should the agent say?
             <textarea
               className={`${FIELD} mt-1 min-h-24 w-full resize-y`}

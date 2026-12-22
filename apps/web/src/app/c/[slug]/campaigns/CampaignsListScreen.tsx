@@ -190,11 +190,14 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
       <TrialLockNotice lock="campaigns" />
       <RestrictionNote reason={write.reason} />
 
-      {!firstRun && (
+      {/* A failed first read leaves nothing to filter; a filter in use stays, so it can be let go. */}
+      {!firstRun && (data !== undefined || campaigns.isLoading || filtered) && (
         <div className="space-y-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <SegmentedControl
               label="Show campaigns by status"
+              // One look however many statuses there are, so it does not change as campaigns finish.
+              labels
               options={segmentOptions(data?.status_counts, everything, status, data?.archived_total ?? 0, archived)}
               value={archived ? ARCHIVED : (status ?? ALL)}
               onValueChange={(next) => {
@@ -223,7 +226,7 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
               <button
                 type="button"
                 onClick={clearAll}
-                className="rounded-sm font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:min-h-11"
+                className="rounded-sm font-emphasis text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:min-h-11"
               >
                 Show all
               </button>
@@ -352,7 +355,7 @@ function Reach({ campaign }: { campaign: CampaignSummary }) {
   if (status === "draft" || status === "scheduled") {
     return (
       <p className="text-meta tabular-nums text-ink-muted">
-        <span className="font-medium text-ink">{formatCount(contacts)}</span>{" "}
+        <span className="font-emphasis text-ink">{formatCount(contacts)}</span>{" "}
         {contacts === 1 ? "person" : "people"} to call
       </p>
     );
@@ -364,7 +367,7 @@ function Reach({ campaign }: { campaign: CampaignSummary }) {
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-3 text-meta tabular-nums">
         <FlashValue value={`${connected}/${contacts}`} className="text-ink-muted">
-          <span className="font-medium text-ink">{formatCount(connected)}</span> of {formatCount(contacts)} reached
+          <span className="font-emphasis text-ink">{formatCount(connected)}</span> of {formatCount(contacts)} reached
         </FlashValue>
         {contacts > 0 && <span className="text-ink-faint">{percent}%</span>}
       </div>
@@ -428,7 +431,7 @@ function FirstRun({ canWrite, newHref }: { canWrite: boolean; newHref: string })
               >
                 {index + 1}
               </span>
-              <span className="text-meta font-medium text-ink">{step}</span>
+              <span className="text-meta font-emphasis text-ink">{step}</span>
             </li>
           ))}
         </ol>
@@ -534,6 +537,7 @@ function ShelfButton({
         title={refusal}
         disabled={!canWrite}
         status={restoreFeedback.status}
+        pendingLabel="Restoring…"
         successLabel="Restored"
         onClick={() => restoreFeedback.run("restore")}
         aria-label={`Restore ${campaign.name}`}
@@ -572,6 +576,7 @@ function ShelfButton({
             feedback.reset();
             setConfirming(false);
           }}
+          tone="primary"
           onConfirm={() => shelve.mutate("archive", { onSuccess: () => setConfirming(false) })}
         >
           <span className="block">Its calls and results are kept. You can restore it.</span>
@@ -687,6 +692,7 @@ function DuplicateButton({
       variant="secondary-sm"
       title={refusal}
       disabled={!canWrite || duplicate.isSuccess}
+      pendingLabel="Copying…"
       status={feedback.status}
       successLabel="Copied"
       onClick={() =>
@@ -771,6 +777,7 @@ function RowMainAction({ campaign, canWrite, refusal, at, detail }: RowProps) {
         title={refusal}
         disabled={!canWrite}
         status={feedback.status}
+        pendingLabel={said === "pause" ? "Pausing…" : "Resuming…"}
         successLabel={said === "pause" ? "Paused" : "Resumed"}
         onClick={() => feedback.run(action)}
         aria-label={`${action === "pause" ? "Pause" : "Resume"} ${campaign.name}`}

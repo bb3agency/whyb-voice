@@ -4,11 +4,13 @@ import type { ReactNode } from "react";
 import { CalendarClock, CircleAlert, Repeat } from "lucide-react";
 
 import { ActionButton, type ActionFeedback } from "@/components/arc/feedback";
+import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD_HINT, Skeleton, formatIST } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
 import type { useCampaignProgress } from "@/lib/api/campaigns";
 
 import { Why } from "@/components/why";
+import { complianceCardId, useOpenCampaignSection } from "./campaignSections";
 import {
   FireTimeRefusal,
   SKIP_COPY,
@@ -32,6 +34,7 @@ import {
  * want however blocked the campaign has become.
  */
 export function ScheduleCards({
+  campaignId,
   status,
   progress,
   unschedule,
@@ -40,6 +43,7 @@ export function ScheduleCards({
   refusal,
   className = "",
 }: {
+  campaignId: string;
   status: string | null;
   progress: ReturnType<typeof useCampaignProgress>;
   /** The cancel's feedback; one DELETE ends a one-time start and a repeat alike. */
@@ -50,10 +54,21 @@ export function ScheduleCards({
   refusal: string | undefined;
   className?: string;
 }) {
+  const openSection = useOpenCampaignSection();
+  // What holds the start is listed on another tab.
+  const openChecks = (
+    <button
+      type="button"
+      className={`${TEXT_ACTION} text-meta`}
+      onClick={() => openSection(complianceCardId(campaignId))}
+    >
+      Open Checks
+    </button>
+  );
   const recurrence = progress.data?.recurrence ?? null;
   const blockedRules = progress.data?.schedule_blocked_rules ?? [];
   const refused = blockedRules.length > 0;
-  // Its calling agent could not be made: nothing in the checklist below to fix.
+  // Its calling agent could not be made: nothing on Checks to fix.
   const notReady = blockedRules.includes(START_NOT_READY_RULE);
 
   // A one-time start is spent the moment it fires, so its card is keyed on `scheduled`;
@@ -82,7 +97,7 @@ export function ScheduleCards({
           </>
         }
       >
-        <p className="text-body font-medium text-ink">Calls {describeRepeat(recurrence)} IST</p>
+        <p className="text-body font-emphasis text-ink">Calls {describeRepeat(recurrence)} IST</p>
         <p className="text-meta text-ink-muted">
           Next: {formatOccurrence(recurrence.next_occurrence_at)} IST
           {recurrence.until && ` · stops repeating after ${formatIST(recurrence.until)}`}
@@ -100,12 +115,13 @@ export function ScheduleCards({
         {refused && (
           <Warning>
             <span className="block text-ink">
-              {notReady ? START_NOT_READY : <>Couldn&rsquo;t start. Fix the items below.</>}
+              {notReady ? START_NOT_READY : <>Couldn&rsquo;t start. Fix the items on Checks.</>}
             </span>
             <span className="block">{notReady ? START_RETRYING : "Once fixed, it starts on the next attempt."}</span>
+            {!notReady && openChecks}
           </Warning>
         )}
-        {armedScheduleWouldRefuse && <FireTimeRefusal kind="repeat" when="armed" />}
+        {armedScheduleWouldRefuse && <FireTimeRefusal kind="repeat" when="armed" action={openChecks} />}
       </ArmedCard>
     );
   }
@@ -137,17 +153,18 @@ export function ScheduleCards({
         <Skeleton rows={2} />
       ) : (
         <>
-          <p className="text-body font-medium text-ink">Starts {formatIST(progress.data?.scheduled_start_at)} IST</p>
+          <p className="text-body font-emphasis text-ink">Starts {formatIST(progress.data?.scheduled_start_at)} IST</p>
           {refused && (
             <Warning>
               <span className="block text-ink">
-                {notReady ? START_NOT_READY : <>Couldn&rsquo;t start. Fix the items below.</>}
+                {notReady ? START_NOT_READY : <>Couldn&rsquo;t start. Fix the items on Checks.</>}
               </span>
               {notReady && <span className="block">{START_RETRYING}</span>}
               <span className="block">{START_GIVES_UP}</span>
+              {!notReady && openChecks}
             </Warning>
           )}
-          {armedScheduleWouldRefuse && <FireTimeRefusal kind="start" when="armed" />}
+          {armedScheduleWouldRefuse && <FireTimeRefusal kind="start" when="armed" action={openChecks} />}
         </>
       )}
     </ArmedCard>

@@ -179,9 +179,9 @@ export function LaunchGate({
       tone="compliance"
       aside={
         check.data?.ready ? (
-          <span className="font-medium text-brand-strong">All checks done</span>
+          <span className="font-emphasis text-brand-strong">All checks done</span>
         ) : todo > 0 ? (
-          <span className="font-medium text-warn">{todo === 1 ? "1 check to answer" : `${todo} checks to answer`}</span>
+          <span className="font-emphasis text-warn">{todo === 1 ? "1 check to answer" : `${todo} checks to answer`}</span>
         ) : undefined
       }
     >
@@ -200,7 +200,7 @@ export function LaunchGate({
             />
           ) : check.data.ready ? (
             <div className="space-y-5">
-              <p className="flex items-center gap-2 text-body font-medium text-ink">
+              <p className="flex items-center gap-2 text-body font-emphasis text-ink">
                 <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
                 Everything checks out.
               </p>
@@ -228,7 +228,13 @@ export function LaunchGate({
               {/* The one blocker with a control: answered here, against this draft, so a
                   client never has to rebuild a list to record a date. */}
               {provenanceRule && (
-                <ConsentProvenanceAnswer campaignId={campaignId} problem={provenanceProblem} />
+                // Drawn as the list's next row: the header counts it with them.
+                <div className={`flex gap-3 ${items.length > 0 ? "border-t border-line pt-4" : ""}`}>
+                  <span aria-hidden className="mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 border-line" />
+                  <div className="min-w-0 flex-1">
+                    <ConsentProvenanceAnswer campaignId={campaignId} problem={provenanceProblem} />
+                  </div>
+                </div>
               )}
             </div>
           )}
@@ -260,7 +266,7 @@ function ComplianceRecord({
       id={complianceCardId(campaignId)}
       title={CHECKS_TITLE}
       tone="compliance"
-      aside={<span className="font-medium text-brand-strong">All checks done</span>}
+      aside={<span className="font-emphasis text-brand-strong">All checks done</span>}
     >
       <p className="text-meta text-ink-muted">Required by law before any call goes out.</p>
       <div className="mt-3">

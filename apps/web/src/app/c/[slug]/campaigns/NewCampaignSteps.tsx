@@ -200,7 +200,7 @@ export function AgentChoice({
     <div className="space-y-2.5">
       <ChoiceCards
         legend="Which agent makes these calls"
-        legendClassName="block text-body font-medium text-ink"
+        legendClassName="block text-body font-emphasis text-ink"
         name="campaign-agent"
         value={selectedAgentId}
         options={options}
@@ -233,7 +233,7 @@ function NameField({ form, error }: { form: CampaignFormState; error?: string | 
   const offer = form.name.trim() === "" && example !== "" ? example : null;
   return (
     <div>
-      <label htmlFor={id} className="block text-body font-medium text-ink">
+      <label htmlFor={id} className="block text-body font-emphasis text-ink">
         Name
       </label>
       <span id={`${id}-hint`} className="mt-0.5 block text-meta text-ink-muted">
@@ -265,7 +265,7 @@ function NameField({ form, error }: { form: CampaignFormState; error?: string | 
             type="button"
             onClick={() => form.setName(offer)}
             aria-label={`Use the name ${offer}`}
-            className="press min-w-0 text-left [overflow-wrap:anywhere] rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11"
+            className="press min-w-0 text-left [overflow-wrap:anywhere] rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-emphasis text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11"
           >
             {offer}
           </button>
@@ -714,7 +714,7 @@ export function PaceFields({
             onValueChange={(next) => form.setRestrictHours(next === "set")}
           />
           <p className={FIELD_HINT}>
-            Your hours from Leads &amp; hours. Never before {clockWords(PLATFORM_WINDOW.start)} or after{" "}
+            {form.restrictHours ? null : <>Your hours from Leads &amp; hours. </>}Never before {clockWords(PLATFORM_WINDOW.start)} or after{" "}
             {clockWords(PLATFORM_WINDOW.end)} IST.
           </p>
         </div>

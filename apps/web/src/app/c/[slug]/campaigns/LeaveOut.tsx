@@ -87,7 +87,7 @@ export function LeaveOut({
     >
       <Landlines campaignId={campaignId} disabled={disabled} refusal={refusal} />
       <div className="space-y-3">
-        <label className="block text-meta font-medium text-ink">
+        <label className="block text-meta font-emphasis text-ink">
           Numbers to leave out
           <textarea
             className={`${FIELD} mt-1 block`}

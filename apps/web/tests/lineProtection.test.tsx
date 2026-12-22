@@ -240,7 +240,7 @@ describe("the client's line protection screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Turn line back on" }));
     fireEvent.click(screen.getByRole("button", { name: "Turn it back on" }));
     expect(await screen.findByText("That line is still failing its checks.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(await screen.findByRole("button", { name: "Turn line back on" }));
     expect(screen.queryByText("That line is still failing its checks.")).toBeNull();
   });

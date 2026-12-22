@@ -174,6 +174,7 @@ function AlertsForm({
         type="submit"
         variant="primary-sm"
         status={feedback.status}
+        pendingLabel="Saving…"
         successLabel="Saved"
         disabled={!canWrite || !changed}
         title={reason ?? undefined}

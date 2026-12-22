@@ -46,6 +46,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
+import type { ShowPart } from "../agents/[agentId]/script/ScriptPartsEditor";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
 import { ScriptNeedsFix } from "@/components/scriptChecks/ScriptNeedsFix";
 import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedElsewhere";
@@ -387,7 +388,11 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   // is. A step or the opening is the flow's to show (`CampaignFlow`); any other part opens
   // Edit script on it.
   const [reveal, setReveal] = useState(0);
-  const [showing, setShowing] = useState<{ stageId: string | null } | null>(null);
+  const [showing, setShowing] = useState<ShowPart | null>(null);
+  const openPart = (part: PartKey) => {
+    openEditor();
+    setShowing({ stageId: null, part });
+  };
   useEffect(() => {
     const show = (event: Event) => {
       const request = showRequestOf(event);
@@ -530,6 +535,21 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
             onAsk={(asked) => askFeedback.run(asked)}
           />
         )}
+        {/* Every request to Pip — Generate, Try again, a part's rewrite, mapping the call flow —
+            is refused here, whichever button sent it; it is inline, so nowhere else says it. */}
+        {ask.error != null && (
+          <PipAskRefused error={ask.error} onRetry={() => askFeedback.run(ask.variables)} />
+        )}
+        {proposal?.status === "failed" && (
+          <PipFailed
+            proposal={proposal}
+            canWrite={canWrite}
+            retrying={ask.isPending}
+            dismissing={clear.isPending}
+            onRetry={() => askFeedback.run(scriptAsk(asking))}
+            onDismiss={() => stopFeedback.run(proposal.id)}
+          />
+        )}
         <CopyScript
           campaignId={campaignId}
           script={script}
@@ -538,14 +558,6 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           busy={proposal != null && proposal.status !== "failed"}
         />
       </div>
-
-      {/* Every request to Pip — Generate, Try again, a part's rewrite, mapping the call flow —
-          is refused here, whichever button sent it; it is inline, so nowhere else says it. */}
-      {ask.error != null && (
-        <div className="mb-3">
-          <PipAskRefused error={ask.error} onRetry={() => askFeedback.run(ask.variables)} />
-        </div>
-      )}
 
       {saveRefusal && !editing && !readyReview && <div className="mb-3">{saveRefusal}</div>}
 
@@ -579,17 +591,6 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
         </div>
       )}
 
-      {proposal?.status === "failed" && (
-        <PipFailed
-          proposal={proposal}
-          canWrite={canWrite}
-          retrying={ask.isPending}
-          dismissing={clear.isPending}
-          onRetry={() => askFeedback.run(scriptAsk(asking))}
-          onDismiss={() => stopFeedback.run(proposal.id)}
-        />
-      )}
-
       {proposal && !liveDraft && readyReview}
 
       {!proposal && editing && (
@@ -619,7 +620,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           {script ? (
             <>
               {/* A campaign only places calls, and they open on `opening_line` (`openingOf`). */}
-              <ScriptSummary script={script} direction="outbound" />
+              <ScriptSummary script={script} direction="outbound" onOpen={canWrite ? openPart : undefined} />
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button
                   ref={editButton}
@@ -690,17 +691,39 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
  * A short read of the saved script, named exactly as Edit script names the same parts
  * (`scriptDiff.PARTS`), so the owner recognises each one when they open it to change it.
  */
-export function ScriptSummary({ script, direction }: { script: CallScript; direction: AgentDirection }) {
+export function ScriptSummary({
+  script,
+  direction,
+  onOpen,
+}: {
+  script: CallScript;
+  direction: AgentDirection;
+  /** Opens one part in Edit script; left out for a person who may not change it. */
+  onOpen?: (part: PartKey) => void;
+}) {
   const { line: opening, placed: outbound } = openingOf(script, direction);
   const steps =
     script.stages.length > 0
-      ? script.stages.map((s) => s.name)
+      ? script.stages.map((s, i) => s.name.trim() || `Step ${i + 1}`)
       : script.steps.map((s) => (s.instruction.length > 80 ? `${s.instruction.slice(0, 80)}…` : s.instruction));
+  const counted = (part: PartKey, words: string) =>
+    onOpen ? (
+      <button
+        type="button"
+        // Its press area runs past the row, so the words stand level with the row's name.
+        className={`${TEXT_ACTION} -my-1.5 touch:-my-3`}
+        onClick={() => onOpen(part)}
+      >
+        {words}
+      </button>
+    ) : (
+      words
+    );
   return (
     <dl className="grid grid-cols-1 gap-x-3 gap-y-1 text-body max-sm:[&>dt:not(:first-child)]:mt-3 sm:grid-cols-[10rem_1fr] sm:gap-y-3">
       {opening && (
         <>
-          <dt className="text-meta font-medium text-ink-muted">
+          <dt className="text-meta font-emphasis text-ink-muted">
             {outbound ? "First thing it says when it calls" : "First thing it says"}
           </dt>
           <dd className="text-ink">“{opening}”</dd>
@@ -708,13 +731,13 @@ export function ScriptSummary({ script, direction }: { script: CallScript; direc
       )}
       {script.goal && (
         <>
-          <dt className="text-meta font-medium text-ink-muted">The goal</dt>
+          <dt className="text-meta font-emphasis text-ink-muted">The goal</dt>
           <dd className="text-ink">{script.goal}</dd>
         </>
       )}
       {steps.length > 0 && (
         <>
-          <dt className="text-meta font-medium text-ink-muted">Steps</dt>
+          <dt className="text-meta font-emphasis text-ink-muted">Steps</dt>
           <dd>
             <ol className="list-decimal space-y-0.5 pl-5 text-ink">
               {steps.map((name, i) => (
@@ -724,11 +747,11 @@ export function ScriptSummary({ script, direction }: { script: CallScript; direc
           </dd>
         </>
       )}
-      <dt className="text-meta font-medium text-ink-muted">Quick facts</dt>
-      <dd className="text-ink">{script.faqs.length === 1 ? "1 fact" : `${script.faqs.length} facts`}</dd>
-      <dt className="text-meta font-medium text-ink-muted">If they say no or not now</dt>
+      <dt className="text-meta font-emphasis text-ink-muted">Quick facts</dt>
+      <dd className="text-ink">{counted("faqs", script.faqs.length === 1 ? "1 fact" : `${script.faqs.length} facts`)}</dd>
+      <dt className="text-meta font-emphasis text-ink-muted">If they say no or not now</dt>
       <dd className="text-ink">
-        {script.objections.length === 1 ? "1 answer" : `${script.objections.length} answers`}
+        {counted("objections", script.objections.length === 1 ? "1 answer" : `${script.objections.length} answers`)}
       </dd>
     </dl>
   );

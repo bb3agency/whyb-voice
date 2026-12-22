@@ -200,15 +200,15 @@ export function ContactResults({
                       onChange={(on) => include.mutate({ all: true, included: on })}
                     />
                   </th>
-                  <th scope="col" className={`${CELL} font-medium sm:w-44 xl:w-56`}>
+                  <th scope="col" className={`${CELL} font-emphasis sm:w-44 xl:w-56`}>
                     Person
                   </th>
-                  <th scope="col" className={`${CELL} hidden w-36 font-medium xl:table-cell`}>
+                  <th scope="col" className={`${CELL} hidden w-36 font-emphasis xl:table-cell`}>
                     Phone
                   </th>
                   {/* On a phone the status sits under the person, so the name keeps its width. The phone
                       number stays under the name until there is room for the status beside it. */}
-                  <th scope="col" className={`${CELL} hidden font-medium sm:table-cell`}>
+                  <th scope="col" className={`${CELL} hidden font-emphasis sm:table-cell`}>
                     Status
                   </th>
                   <th scope="col" className={`${CELL} w-14 sm:w-32`}>
@@ -237,7 +237,7 @@ export function ContactResults({
                       </td>
                       <td className={CELL}>
                         <p
-                          className={`text-body font-medium [overflow-wrap:anywhere] ${row.included === false ? "text-ink-muted" : "text-ink"}`}
+                          className={`text-body font-emphasis [overflow-wrap:anywhere] ${row.included === false ? "text-ink-muted" : "text-ink"}`}
                         >
                           {who}
                         </p>

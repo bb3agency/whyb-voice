@@ -299,7 +299,7 @@ export function CampaignFlow({
 
   const [confirmRewrite, setConfirmRewrite] = useState(false);
   const toolbar = (
-    <div className="flex flex-wrap items-center gap-2">
+    <>
       {!readOnly && (
         <>
           <button
@@ -310,7 +310,7 @@ export function CampaignFlow({
             onClick={undo}
           >
             <Undo2 aria-hidden className="h-3.5 w-3.5" />
-            Undo
+            <span className="max-sm:sr-only">Undo</span>
           </button>
           <button
             type="button"
@@ -320,7 +320,7 @@ export function CampaignFlow({
             onClick={redo}
           >
             <Redo2 aria-hidden className="h-3.5 w-3.5" />
-            Redo
+            <span className="max-sm:sr-only">Redo</span>
           </button>
         </>
       )}
@@ -364,7 +364,7 @@ export function CampaignFlow({
         <Plus aria-hidden className="h-3.5 w-3.5" />
         Add a step
       </button>
-    </div>
+    </>
   );
 
   // The agent whose voice "Hear it" speaks in; chosen in Set up, prompted for here.
@@ -400,8 +400,8 @@ export function CampaignFlow({
     </>
   );
 
-  const saveBar = (always: boolean) =>
-    dirty || always ? (
+  const saveBar = () =>
+    dirty ? (
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {dirty && (
           <>
@@ -448,15 +448,6 @@ export function CampaignFlow({
               </div>
             )}
           </>
-        )}
-        {always && (
-          <button
-            type="button"
-            className={`${SECONDARY_BUTTON_SM} ml-auto`}
-            onClick={() => setFull(false)}
-          >
-            Close
-          </button>
         )}
       </div>
     ) : null;
@@ -514,7 +505,7 @@ export function CampaignFlow({
       {!folded && !full && (
         <>
           {body()}
-          {saveBar(false)}
+          {saveBar()}
         </>
       )}
 
@@ -549,13 +540,12 @@ export function CampaignFlow({
         <FullScreen title="Call steps" onClose={() => setFull(false)}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="text-meta text-ink-muted">
-              Choose a box to change it on the right, then pick where it goes
-              next. Save keeps the changes.
+              Choose a box to change it, then pick where it goes next. Save keeps the changes.
             </p>
-            {toolbar}
+            <div className="flex flex-wrap items-center gap-2">{toolbar}</div>
           </div>
           {body()}
-          {saveBar(true)}
+          {saveBar()}
         </FullScreen>
       )}
     </div>

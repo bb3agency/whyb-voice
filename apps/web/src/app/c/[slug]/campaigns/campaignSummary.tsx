@@ -7,7 +7,7 @@ import { formatCount, formatIST, formatPhone } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import type { CampaignNumber, CampaignProgress, CostEstimate } from "@/lib/api/campaigns";
 import { lookup } from "@/lib/lookup";
-import { formatINRExact } from "@/lib/numberDisplay";
+import { formatINR } from "@/lib/numberDisplay";
 
 import { briefValue } from "./BriefFields";
 import type { CampaignFormState, ScheduleFormState } from "./campaignForm";
@@ -269,7 +269,7 @@ export function estimateWords(estimate: CostEstimate | undefined): string | null
   if (!estimate) return null;
   if (estimate.unknown === "no_billing_access") return null;
   if (estimate.low_inr && estimate.high_inr) {
-    return `About ${formatINRExact(estimate.low_inr)} to ${formatINRExact(estimate.high_inr)} for this list`;
+    return `About ${formatINR(estimate.low_inr)} to ${formatINR(estimate.high_inr)} for this list`;
   }
   switch (estimate.unknown) {
     case "no_people":

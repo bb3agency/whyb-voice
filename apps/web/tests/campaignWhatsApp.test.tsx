@@ -123,7 +123,7 @@ describe("the campaign's WhatsApp follow-up card", () => {
     expect(screen.getByText(/For calls that ended as: Hung up early, Wants details\./)).toBeTruthy();
     expect(screen.getByText(/10 minutes after the call/)).toBeTruthy();
     expect(screen.getByText("WhatsApp is checking the message. This can take up to a day.")).toBeTruthy();
-    const toggle = screen.getByRole("switch", { name: /On/ }) as HTMLInputElement;
+    const toggle = screen.getByRole("switch", { name: /Send after calls/ }) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     expect(toggle.disabled).toBe(true);
     expect(screen.getByRole("link", { name: "Edit" }).getAttribute("href")).toContain(
@@ -140,7 +140,7 @@ describe("the campaign's WhatsApp follow-up card", () => {
         made: made({ status: "live", has_unpublished_changes: false, sent: 4, replied: 1 }),
       }),
     });
-    const toggle = (await screen.findByRole("switch", { name: /On/ })) as HTMLInputElement;
+    const toggle = (await screen.findByRole("switch", { name: /Send after calls/ })) as HTMLInputElement;
     expect(toggle.disabled).toBe(false);
     await act(async () => {
       fireEvent.click(toggle);
@@ -148,7 +148,7 @@ describe("the campaign's WhatsApp follow-up card", () => {
     const sent = calls.filter((c) => c.method === "POST" && c.path === `${PATH}/switch`);
     expect(sent).toHaveLength(1);
     expect(JSON.parse(sent[0].body ?? "{}")).toEqual({ on: true });
-    expect((await screen.findByRole("switch", { name: /On/ }) as HTMLInputElement).checked).toBe(true);
+    expect((await screen.findByRole("switch", { name: /Send after calls/ }) as HTMLInputElement).checked).toBe(true);
     expect(await screen.findByText("4 sent · 1 replied")).toBeTruthy();
   });
 
@@ -157,7 +157,7 @@ describe("the campaign's WhatsApp follow-up card", () => {
       [`GET ${PATH}`]: card({ phase: "made", made: made({ status: "live", has_unpublished_changes: false }) }),
       [`POST ${PATH}/switch`]: card({ phase: "made", made: made({ status: "off" }) }),
     });
-    const toggle = await screen.findByRole("switch", { name: /On/ });
+    const toggle = await screen.findByRole("switch", { name: /Send after calls/ });
     await act(async () => {
       fireEvent.click(toggle);
     });

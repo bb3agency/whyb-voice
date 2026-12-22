@@ -172,7 +172,7 @@ export function OtherCallSettings({
           <p className="mt-0.5 text-meta text-ink-muted">Each day, in IST, from {windowWords()} at most.</p>
           <HolidaysLine holidays={progress.holidays_ahead ?? []} />
           <div className="mt-2 flex items-end gap-2">
-            <label className="text-meta font-medium text-ink">
+            <label className="text-meta font-emphasis text-ink">
               From
               <input
                 type="time"
@@ -184,7 +184,7 @@ export function OtherCallSettings({
                 onChange={(e) => setStart(e.target.value)}
               />
             </label>
-            <label className="text-meta font-medium text-ink">
+            <label className="text-meta font-emphasis text-ink">
               To
               <input
                 type="time"
@@ -203,7 +203,7 @@ export function OtherCallSettings({
             </p>
           )}
           <fieldset className="mt-3">
-            <legend className="text-meta font-medium text-ink">Days</legend>
+            <legend className="text-meta font-emphasis text-ink">Days</legend>
             <div className="mt-1 grid grid-cols-4 gap-2 sm:grid-cols-7">
               {CALLING_DAYS.map((day) => {
                 const on = callDays.includes(day.key);
@@ -241,7 +241,7 @@ export function OtherCallSettings({
         <div>
           <h3 className="text-body font-semibold text-ink">If nobody answers</h3>
           <p className="mt-0.5 text-meta text-ink-muted">Try again on another day.</p>
-          <label className="mt-2 block text-meta font-medium text-ink">
+          <label className="mt-2 block text-meta font-emphasis text-ink">
             Keep trying
             <select
               className={`${FIELD} mt-1 block`}
@@ -258,7 +258,7 @@ export function OtherCallSettings({
             </select>
           </label>
           {asSet && pickedDays === null && <p className="mt-1 text-meta text-ink-muted">{retriesNow}.</p>}
-          <p className="mt-1 text-meta text-ink-faint">At most {maxDays} days, so no one is called every day.</p>
+          <p className="mt-1 text-meta text-ink-faint">At most {maxDays} {maxDays === 1 ? "day" : "days"}, so no one is called every day.</p>
         </div>
       </div>
 
@@ -266,7 +266,7 @@ export function OtherCallSettings({
         <div>
           <h3 className="text-body font-semibold text-ink">Calls at once</h3>
           <p className="mt-0.5 text-meta text-ink-muted">How many people it calls at the same time.</p>
-          <label className="mt-2 block text-meta font-medium text-ink">
+          <label className="mt-2 block text-meta font-emphasis text-ink">
             Up to
             <select
               className={`${FIELD} mt-1 block`}
@@ -287,7 +287,7 @@ export function OtherCallSettings({
         <div>
           <h3 className="text-body font-semibold text-ink">Calling from</h3>
           <p className="mt-0.5 text-meta text-ink-muted">The number people see when it rings.</p>
-          <label className="mt-2 block text-meta font-medium text-ink">
+          <label className="mt-2 block text-meta font-emphasis text-ink">
             Number
             <select
               className={`${FIELD} mt-1 block`}
@@ -337,6 +337,7 @@ export function OtherCallSettings({
           type="button"
           variant="primary-sm"
           status={feedback.status}
+          pendingLabel="Saving…"
           successLabel="Saved"
           disabled={disabled || hoursProblem !== null}
           title={refusal}

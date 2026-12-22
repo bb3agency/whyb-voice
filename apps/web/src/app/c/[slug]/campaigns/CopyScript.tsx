@@ -140,7 +140,7 @@ function PasteDialog({ campaignId, onClose }: { campaignId: string; onClose: () 
   return (
     <ModalDialog
       title="Paste a script"
-      description="Paste the text Copy this script gave you. We check it like any script."
+      description="Paste the text you copied with “Copy this script”. We check it like any script."
       onClose={() => {
         if (!paste.isPending) onClose();
       }}
@@ -162,7 +162,7 @@ function PasteDialog({ campaignId, onClose }: { campaignId: string; onClose: () 
       }
     >
       <div className="mt-4 space-y-3">
-        <label className="block text-meta font-medium text-ink">
+        <label className="block text-meta font-emphasis text-ink">
           The script
           <textarea
             className={`${FIELD} mt-1 block font-mono`}

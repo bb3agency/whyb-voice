@@ -34,6 +34,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { useLook } from "@/lib/look";
 import { InfoTip } from "@/components/console/infoTip";
 import { keepInView } from "@/lib/keepInView";
 import { usePathname } from "next/navigation";
@@ -94,6 +95,16 @@ const TONE: Record<FoldTone, { edge: string; title: string; chip: string; icon: 
   details: { edge: "border-l-series-4", title: "text-series-4", chip: "bg-series-4/10 text-series-4", icon: Info },
 };
 
+/** The same colours for the titles outside a campaign, dark enough to read at this size (4.5:1). */
+const READABLE_TITLE: Partial<Record<FoldTone, string>> = {
+  generate: "text-[color:color-mix(in_oklab,var(--series-5)_78%,var(--ink))]",
+  script: "text-[color:color-mix(in_oklab,var(--series-2)_82%,var(--ink))]",
+  agent: "text-[color:color-mix(in_oklab,var(--series-3)_78%,var(--ink))]",
+  people: "text-[color:color-mix(in_oklab,var(--series-4)_80%,var(--ink))]",
+  results: "text-[color:color-mix(in_oklab,var(--series-2)_82%,var(--ink))]",
+  details: "text-[color:color-mix(in_oklab,var(--series-4)_80%,var(--ink))]",
+};
+
 export function FoldGroup({
   header,
   actions,
@@ -118,7 +129,7 @@ export function FoldGroup({
           {actions}
           <button
             type="button"
-            className="rounded-full border border-line bg-surface px-3 py-1.5 text-meta font-medium text-ink hover:bg-surface-muted touch:min-h-11"
+            className="rounded-full border border-line bg-surface px-3 py-1.5 text-meta font-emphasis text-ink hover:bg-surface-muted touch:min-h-11"
             onClick={(e) => {
               keepInView(e.currentTarget);
               press(false);
@@ -128,7 +139,7 @@ export function FoldGroup({
           </button>
           <button
             type="button"
-            className="rounded-full border border-line bg-surface px-3 py-1.5 text-meta font-medium text-ink hover:bg-surface-muted touch:min-h-11"
+            className="rounded-full border border-line bg-surface px-3 py-1.5 text-meta font-emphasis text-ink hover:bg-surface-muted touch:min-h-11"
             onClick={(e) => {
               keepInView(e.currentTarget);
               press(true);
@@ -205,7 +216,10 @@ export function FoldSection({
     lastCommand.current = command;
   }, [command, setOpen]);
   const look = TONE[tone];
+  const titleColour = (useLook() && READABLE_TITLE[tone]) || look.title;
   const Icon = icon ?? look.icon;
+  // A name a person typed can be long: on a phone its status goes under it, not beside it.
+  const stacked = aside != null && title.length > 24;
   return (
     <section
       ref={sectionRef}
@@ -217,8 +231,8 @@ export function FoldSection({
           inside, it became part of the button's name and any link in it (a job's "Open line")
           was a control nested in a control. The hint lets presses through to the row; its
           links and the (i) sit above the stretched target. */}
-      <div className="relative flex items-start gap-2 pr-4 sm:pr-5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 py-3 pl-4 sm:pl-5">
+      <div className={`relative flex items-start gap-x-2 pr-4 sm:pr-5 ${stacked ? "max-sm:flex-wrap" : ""}`}>
+        <div className={`${stacked ? (info ? "max-sm:basis-[calc(100%-3.5rem)]" : "max-sm:basis-full") : ""} flex min-w-0 flex-1 flex-wrap items-center gap-x-2 py-3 pl-4 sm:pl-5`}>
           <h2 className="min-w-0">
             <button
               type="button"
@@ -237,7 +251,7 @@ export function FoldSection({
               <span aria-hidden className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${look.chip}`}>
                 <Icon className="h-4 w-4" />
               </span>
-              <span className={`text-body font-semibold ${look.title}`}>{title}</span>
+              <span className={`text-body font-semibold ${titleColour}`}>{title}</span>
             </button>
           </h2>
           {hint ? (
@@ -254,7 +268,7 @@ export function FoldSection({
           </span>
         ) : null}
         {aside ? (
-          <span className="mt-3 flex h-7 shrink-0 items-center touch:h-11">
+          <span className={`${stacked ? "max-sm:-mt-2 max-sm:mb-3 max-sm:ml-17 max-sm:h-auto!" : ""} mt-3 flex h-7 shrink-0 items-center touch:h-11`}>
             <span className="rounded-full bg-surface-muted px-2 py-0.5 text-meta">{aside}</span>
           </span>
         ) : null}

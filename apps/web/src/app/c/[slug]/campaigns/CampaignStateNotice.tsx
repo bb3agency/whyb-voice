@@ -199,7 +199,7 @@ function ComplaintReview({
               type="checkbox"
               checked={read}
               onChange={(e) => setRead(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-line accent-brand"
+              className="mt-0.5 h-4 w-4 rounded border-line accent-brand-strong touch:h-5 touch:w-5"
             />
             <span>I&rsquo;ve read these, and the rest agreed to be called.</span>
           </label>

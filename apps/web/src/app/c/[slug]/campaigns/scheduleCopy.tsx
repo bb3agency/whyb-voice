@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 
 import { type CampaignRecurrence } from "@/lib/api/campaigns";
@@ -102,9 +103,12 @@ export const SKIP_COPY: Record<string, string> = {
 export function FireTimeRefusal({
   kind,
   when,
+  action,
 }: {
   kind: "start" | "repeat";
   when: "arming" | "armed";
+  /** The way to what holds it. */
+  action?: ReactNode;
 }) {
   return (
     <p className="flex gap-2.5 text-sm text-ink-muted">
@@ -114,6 +118,7 @@ export function FireTimeRefusal({
         <span className="block">
           {kind === "start" ? START_GIVES_UP : REPEAT_SKIPS}
         </span>
+        {action}
       </span>
     </p>
   );
@@ -121,23 +126,22 @@ export function FireTimeRefusal({
 
 /**
  * The first line of `FireTimeRefusal`. While arming, setting a time is allowed and is not a
- * promise (the reasons are in the checklist above the form); once armed, the reasons are
- * the checklist below the schedule card.
+ * promise. The reasons are on the Checks tab, before and after it is armed.
  */
 export function fireTimeLine(kind: "start" | "repeat", when: "arming" | "armed"): string {
   if (when === "arming") {
     return kind === "start"
-      ? "You can set a time. Fix the items above before then."
-      : "You can set a repeat. Fix the items above before it runs.";
+      ? "You can set a time. Fix the items on Checks before then."
+      : "You can set a repeat. Fix the items on Checks first.";
   }
   return kind === "start"
-    ? "Won't start until the items below are fixed."
-    : "Next run won't start until items below are fixed.";
+    ? "Won't start until the items on Checks are fixed."
+    : "Next run won't start until the items on Checks are fixed.";
 }
 
 /**
  * The start's own calling agent could not be made when it came due (D-1010,
- * `scheduling.START_NOT_READY_RULE`). Not a gate rule, so the checklist below has nothing
+ * `scheduling.START_NOT_READY_RULE`). Not a gate rule, so Checks has nothing
  * to fix: the card says so itself, and that the server tries again (`PUT_LIVE_RETRY`).
  */
 export const START_NOT_READY_RULE = "campaign_not_ready_to_call";

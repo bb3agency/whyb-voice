@@ -78,7 +78,7 @@ export function BriefFields({ form, agentId }: { form: CampaignFormState; agentI
   return (
     <div className="space-y-6">
       <div>
-        <label htmlFor={purposeId} className="block text-body font-medium text-ink">
+        <label htmlFor={purposeId} className="block text-body font-emphasis text-ink">
           Why are you calling them?
         </label>
         <span id={`${purposeId}-hint`} className="mt-0.5 block text-meta text-ink-muted">
@@ -96,7 +96,7 @@ export function BriefFields({ form, agentId }: { form: CampaignFormState; agentI
       </div>
 
       <div>
-        <label htmlFor={goalId} className="block text-body font-medium text-ink">
+        <label htmlFor={goalId} className="block text-body font-emphasis text-ink">
           What should a good call end with?
         </label>
         <span id={`${goalId}-hint`} className="mt-0.5 block text-meta text-ink-muted">

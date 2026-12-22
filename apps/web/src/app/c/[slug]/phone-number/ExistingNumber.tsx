@@ -198,8 +198,9 @@ function LineSettings({
         targetId !== line.whyb_number_id ||
         (mode === "conditional" && seconds !== (line.ring_seconds || DEFAULT_RING_SECONDS))),
   );
-  const status = STATUS_COPY[line.status];
   const target = line.whyb_number_e164;
+  // The last test may have passed before the number it forwarded to went.
+  const status = target ? STATUS_COPY[line.status] : ({ tone: "stop", text: "Not working" } as const);
 
   const edit = () => {
     // Every edit starts from what is saved: an edit abandoned with Cancel, or a line changed
@@ -263,7 +264,7 @@ function LineSettings({
               : LINE_KIND_LABEL[line.line_kind]}
           </Fact>
         </dl>
-        <SettingRows className="-mt-3.5 mb-1.5">
+        <SettingRows>
           {editing ? (
             <form
               className="space-y-4 py-3.5"

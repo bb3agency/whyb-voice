@@ -46,11 +46,11 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
       className="space-y-5"
     >
       <div>
-        <h2 id="campaign-run" className="flex items-center gap-2 text-[13px] font-medium text-ink-muted">
+        <h2 id="campaign-run" className="flex items-center gap-2 text-[13px] font-emphasis text-ink-muted">
           {calling ? <LiveDot /> : null}
           {live ? "Right now" : "Progress"}
         </h2>
-        <p role="status" className="mt-1 text-body font-medium text-ink">
+        <p role="status" className="mt-1 text-body font-emphasis text-ink">
           {/* The one "working now" line on this screen gets the shimmer, and only while
               calls are actually in progress; a pause or a wait is plain text. */}
           <span className={calling ? "text-shimmer" : undefined}>{runSentence(progress, run)}</span>
@@ -103,7 +103,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
       <div className={`grid grid-cols-1 gap-x-10 gap-y-5 border-t border-line pt-4 ${onCall ? "lg:grid-cols-2" : ""}`}>
         {onCall ? <OnACallNow campaignId={campaignId} count={run.onCallNow} /> : null}
         <div className="min-w-0">
-          <h3 className="mb-1 text-[13px] font-medium text-ink-muted">Steps</h3>
+          <h3 className="mb-1 text-[13px] font-emphasis text-ink-muted">Steps</h3>
           <TaskSteps size="md" steps={run.steps} current={run.current} hold={run.hold} label="Where this campaign is" />
         </div>
       </div>
@@ -172,7 +172,7 @@ function OnACallNow({ campaignId, count }: { campaignId: string; count: number }
   if (!now.data || now.data.items.length === 0) {
     return (
       <div className="min-w-0 space-y-1">
-        <h3 className="text-[13px] font-medium text-ink-muted">On a call now</h3>
+        <h3 className="text-[13px] font-emphasis text-ink-muted">On a call now</h3>
         <p className="text-meta text-ink-muted">{now.error ? "Couldn't load who is on a call." : "Connecting…"}</p>
       </div>
     );
@@ -180,7 +180,7 @@ function OnACallNow({ campaignId, count }: { campaignId: string; count: number }
   const people = now.data.items;
   return (
     <div className="min-w-0 space-y-1">
-      <h3 className="text-[13px] font-medium text-ink-muted">On a call now</h3>
+      <h3 className="text-[13px] font-emphasis text-ink-muted">On a call now</h3>
       <ul className="divide-y divide-line">
         {people.map((person) => (
           <OnACallRow key={person.id} person={person} />
@@ -203,7 +203,7 @@ function OnACallRow({ person }: { person: ContactResult }) {
     <li className="flex items-center gap-3 py-2">
       <LiveDot />
       <div className="min-w-0 flex-1">
-        <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">{who}</p>
+        <p className="text-body font-emphasis text-ink [overflow-wrap:anywhere]">{who}</p>
         <p className="flex flex-wrap gap-x-3 text-meta tabular-nums text-ink-muted">
           {person.name?.trim() ? <span className="whitespace-nowrap">{formatPhone(person.phone_e164)}</span> : null}
           <span>{elapsed === null ? "Calling" : formatDuration(elapsed)}</span>

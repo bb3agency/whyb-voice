@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Pencil } from "lucide-react";
 
 import { TEXT_ACTION } from "@/components/console/section";
-import { FIELD, ProblemNotice, formatPhone } from "@/components/ui";
+import { FIELD, ProblemNotice, formatCount, formatPhone } from "@/components/ui";
 import { useMyCallLines, type MyCallLines } from "@/lib/api/callLines";
 import { useUpdateCampaign, type CampaignProgress } from "@/lib/api/campaigns";
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -39,19 +39,17 @@ export function CampaignSettings({
   const { href } = useClientRealm();
   const editable = progress.status === "draft";
   return (
-    <section aria-labelledby={`settings-${campaignId}`} className="min-w-0">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id={`settings-${campaignId}`} className="text-heading text-ink">
-          How it calls
-        </h2>
-        {editable ? (
+    // The fold around it carries the name, so it is not said a second time here.
+    <section aria-label="How it calls" className="min-w-0">
+      {editable ? (
+        <div className="mb-4 flex justify-end">
           <Link href={href(`/c/${slug}/campaigns/${campaignId}/edit`)} className={TEXT_ACTION}>
             <Pencil aria-hidden className="h-3.5 w-3.5" />
             Change
           </Link>
-        ) : null}
-      </div>
-      <div className={`mt-4 grid grid-cols-1 items-start gap-4 ${layout === "wide" ? "md:grid-cols-2" : ""}`}>
+        </div>
+      ) : null}
+      <div className={`grid grid-cols-1 items-start gap-4 ${layout === "wide" ? "md:grid-cols-2" : ""}`}>
         <Group title="The call">
           <Fact label="Why it calls" value={progress.purpose ?? "Not said"} />
           <Fact label="Goal" value={progress.goal ?? "Not said"} />
@@ -143,7 +141,7 @@ function SkipRecent({ campaignId, progress }: { campaignId: string; progress: Ca
         {days == null
           ? "People other campaigns reached are called anyway."
           : waiting > 0
-            ? `${waiting} waiting: called in the last ${days === 1 ? "day" : `${days} days`}.`
+            ? `${formatCount(waiting)} waiting: called in the last ${days === 1 ? "day" : `${days} days`}.`
             : "Calls nobody answered don't count."}
       </span>
       {update.error != null && (
@@ -207,7 +205,7 @@ function MoreLines({ lines, phoneHref }: { lines: MyCallLines; phoneHref: string
           brand is kept for done and money. */}
       <Link
         href={phoneHref}
-        className="rounded-sm font-medium text-ink underline decoration-ink-faint underline-offset-2 hover:decoration-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
+        className="rounded-sm font-emphasis text-ink underline decoration-ink-faint underline-offset-2 hover:decoration-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
       >
         Ask for more lines
       </Link>

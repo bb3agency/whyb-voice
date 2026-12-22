@@ -8,8 +8,9 @@
 
 import { useState } from "react";
 
+import { ActionButton } from "@/components/arc/feedback";
 import { FileDrop } from "@/components/fileDrop";
-import { FIELD, PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { NewCampaignSource } from "@/lib/api/campaignWorkspace";
 import { NOTE_MAX_CHARS } from "@/lib/textLimits";
 
@@ -94,7 +95,7 @@ export function AddSourceForm({
           <button
             key={kind}
             type="button"
-            className={mode === kind ? `${SECONDARY_BUTTON_SM} border-ink bg-ink/[0.04]` : SECONDARY_BUTTON_SM}
+            className={mode === kind ? `${SECONDARY_BUTTON_SM} border-brand-strong! bg-brand-soft! text-brand-strong!` : SECONDARY_BUTTON_SM}
             aria-pressed={mode === kind}
             disabled={adding}
             onClick={() => {
@@ -107,7 +108,7 @@ export function AddSourceForm({
         ))}
       </div>
       {mode !== "file" && (
-        <label className="block text-meta font-medium text-ink">
+        <label className="block text-meta font-emphasis text-ink">
           Name <span className="font-normal text-ink-muted">(optional)</span>
           <input className={`${FIELD} mt-1 w-full`} value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} />
         </label>
@@ -128,7 +129,7 @@ export function AddSourceForm({
         </>
       )}
       {mode === "link" && (
-        <label className="block text-meta font-medium text-ink">
+        <label className="block text-meta font-emphasis text-ink">
           Address
           <input
             type="url"
@@ -141,7 +142,7 @@ export function AddSourceForm({
         </label>
       )}
       {mode === "note" && (
-        <label className="block text-meta font-medium text-ink">
+        <label className="block text-meta font-emphasis text-ink">
           Note
           <textarea
             className={`${FIELD} mt-1 min-h-28 w-full resize-y`}
@@ -158,12 +159,17 @@ export function AddSourceForm({
       )}
       {addError != null && !adding && <ProblemNotice error={addError} />}
       <div className="flex gap-2">
-        <button type="button" className={PRIMARY_BUTTON_SM} disabled={adding} onClick={() => void submit()}>
-          {adding ? "Adding…" : "Add"}
-        </button>
-        <button type="button" className={SECONDARY_BUTTON_SM} disabled={adding} onClick={reset}>
+        <ActionButton
+          variant="primary-sm"
+          status={adding ? "pending" : "idle"}
+          pendingLabel="Adding…"
+          onClick={() => void submit()}
+        >
+          Add
+        </ActionButton>
+        <ActionButton variant="secondary-sm" disabled={adding} onClick={reset}>
           Cancel
-        </button>
+        </ActionButton>
       </div>
     </div>
   );

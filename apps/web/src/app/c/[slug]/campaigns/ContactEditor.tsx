@@ -75,6 +75,9 @@ type Panel = "none" | "paste" | "add";
  * The do-not-call list is stated as a fact, not offered as a setting: it is enforced on
  * every dial and nothing here can turn it off.
  */
+/** The way in whose form is open under the buttons. */
+const OPEN_TOGGLE = `${SECONDARY_BUTTON_SM} border-brand-strong! bg-brand-soft! text-brand-strong!`;
+
 export function ContactEditor({
   entries,
   onChange,
@@ -214,7 +217,7 @@ export function ContactEditor({
       type="button"
       aria-expanded={panel === "paste"}
       onClick={() => setPanel(panel === "paste" ? "none" : "paste")}
-      className={SECONDARY_BUTTON_SM}
+      className={panel === "paste" ? OPEN_TOGGLE : SECONDARY_BUTTON_SM}
     >
       <ClipboardPaste aria-hidden className="h-3.5 w-3.5" />
       Paste
@@ -225,7 +228,7 @@ export function ContactEditor({
       type="button"
       aria-expanded={panel === "add"}
       onClick={() => setPanel(panel === "add" ? "none" : "add")}
-      className={SECONDARY_BUTTON_SM}
+      className={panel === "add" ? OPEN_TOGGLE : SECONDARY_BUTTON_SM}
     >
       <Plus aria-hidden className="h-3.5 w-3.5" />
       Add contact
@@ -235,7 +238,7 @@ export function ContactEditor({
     <button
       type="button"
       onClick={downloadSample}
-      className="press button-words -ml-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium sm:-mr-2 sm:ml-0 text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+      className="press button-words -ml-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-emphasis sm:-mr-2 sm:ml-0 text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
     >
       <Download aria-hidden className="h-3.5 w-3.5" />
       Sample CSV
@@ -493,14 +496,14 @@ function ContactTable({
         </caption>
         <thead>
           <tr className="border-b border-line bg-surface-muted text-xs text-ink-faint">
-            <th scope="col" className="w-40 px-3 py-2 font-medium sm:w-auto">Phone</th>
-            <th scope="col" className="hidden px-3 py-2 font-medium sm:table-cell">Name</th>
+            <th scope="col" className="w-40 px-3 py-2 font-emphasis sm:w-auto">Phone</th>
+            <th scope="col" className="hidden px-3 py-2 font-emphasis sm:table-cell">Name</th>
             {variables.map((key) => (
-              <th key={key} scope="col" className="hidden px-3 py-2 font-medium [overflow-wrap:anywhere] md:table-cell">
+              <th key={key} scope="col" className="hidden px-3 py-2 font-emphasis [overflow-wrap:anywhere] md:table-cell">
                 {key}
               </th>
             ))}
-            <th scope="col" className="px-3 py-2 font-medium">Status</th>
+            <th scope="col" className="px-3 py-2 font-emphasis">Status</th>
             <th scope="col" className="w-20 px-1 py-2 touch:w-24">
               <span className="sr-only">Edit or remove</span>
             </th>

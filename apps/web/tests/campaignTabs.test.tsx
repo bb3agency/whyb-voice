@@ -111,7 +111,8 @@ describe("checks left, said once", () => {
       routes(progressFixture(), { [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: BLOCKED }),
     );
     const tab = await screen.findByRole("tab", { name: "Checks (2 left)" });
-    const hint = await screen.findByRole("button", { name: "2 checks left. Open Checks" });
+    // The box Start opens lists the empty list too, so the line counts it beside the checks.
+    const hint = await screen.findByRole("button", { name: "2 checks and 1 other thing left. Open Checks" });
     expect(screen.getByText("2 checks to answer")).toBeTruthy();
     expect(tab.getAttribute("aria-selected")).toBe("false");
     fireEvent.click(hint);

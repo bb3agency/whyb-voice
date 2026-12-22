@@ -66,6 +66,29 @@ describe("ScriptVersions", () => {
     expect(screen.getByText("This is already your version.")).toBeTruthy();
   });
 
+  it("keeps the put-back inside the list where the page opens the list itself", () => {
+    const onOpenChange = vi.fn();
+    const at = (open: boolean) => (
+      <ScriptVersions
+        versions={versions({ version: OWN, unavailable: null })}
+        noun="script"
+        readOnly={false}
+        dirty={false}
+        list={{ open, onOpenChange }}
+        restore={feedback()}
+        onRestore={vi.fn(() => Promise.resolve())}
+      />
+    );
+    const { rerender } = render(at(false));
+    expect(screen.queryByRole("button", { name: /from before Pip/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Versions" }));
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+    rerender(at(true));
+    const list = screen.getByRole("dialog", { name: "Versions" });
+    fireEvent.click(within(list).getByRole("button", { name: "Put back the script from before Pip" }));
+    expect(screen.getByRole("dialog", { name: "Put back the script from before Pip?" })).toBeTruthy();
+  });
+
   it("waits for unsaved changes", () => {
     show(versions({ version: OWN, unavailable: null }), undefined, true);
     expect((putBack() as HTMLButtonElement).disabled).toBe(true);

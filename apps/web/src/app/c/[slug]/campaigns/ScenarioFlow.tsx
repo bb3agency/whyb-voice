@@ -221,7 +221,7 @@ function ExitChip({
         <button
           type="button"
           aria-label={`Go to ${end}`}
-          className="pointer-events-auto -my-0.5 flex h-6 shrink-0 items-center gap-1 rounded-full font-medium text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="pointer-events-auto -my-0.5 flex h-6 shrink-0 items-center gap-1 rounded-full font-emphasis text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           onClick={onGo}
         >
           <Icon aria-hidden className="h-3 w-3 shrink-0" />
@@ -230,7 +230,7 @@ function ExitChip({
       ) : (
         <>
           <Icon aria-hidden className="h-3 w-3 shrink-0" />
-          <span aria-hidden className="shrink-0 font-medium text-ink">
+          <span aria-hidden className="shrink-0 font-emphasis text-ink">
             {short}
           </span>
           <span className="sr-only">{end}</span>
@@ -278,7 +278,7 @@ function StepOutcomeField({
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="block text-meta font-medium text-ink">
+        <label htmlFor={id} className="block text-meta font-emphasis text-ink">
           Done when…
           <span className="sr-only">, step {step}</span>
         </label>
@@ -672,16 +672,19 @@ export function ScenarioFlow({
             )}
             {picture}
           </div>
-          <aside
-            aria-label={selected === OPENING_KEY ? "Edit the first thing it says" : "Edit the chosen reply"}
-            className="min-w-0 scroll-mt-4 rounded-card border border-series-2/40 bg-surface"
-          >
-            {editor ?? (
-              <p className="px-4 py-6 text-center text-meta text-ink-muted">
-                Choose the first thing it says, or a reply, to change it here.
-              </p>
-            )}
-          </aside>
+          {/* With no reply on the picture yet, there is nothing to choose. */}
+          {(editor || items.length > 0) && (
+            <aside
+              aria-label={selected === OPENING_KEY ? "Edit the first thing it says" : "Edit the chosen reply"}
+              className="min-w-0 scroll-mt-4 rounded-card border border-series-2/40 bg-surface"
+            >
+              {editor ?? (
+                <p className="px-4 py-6 text-center text-meta text-ink-muted">
+                  Choose the first thing it says, or a reply, to change it here.
+                </p>
+              )}
+            </aside>
+          )}
         </div>
       ) : (
         <div className="mt-4">{picture}</div>
@@ -876,7 +879,10 @@ function Columns({
             "opening",
             colX(0),
             <>
-              <span className="text-meta font-semibold text-ink">First thing it says</span>
+              {/* As tall as a step's header, whose Reply button sets its height. */}
+              <div className="flex min-h-6 items-center">
+                <span className="text-meta font-semibold text-ink">First thing it says</span>
+              </div>
               <p className="mt-1.5 text-meta text-ink-muted">
                 Every call starts here: the first words, then whether now suits.
               </p>
@@ -888,14 +894,14 @@ function Columns({
             step,
             colX(step),
             <>
-              <div className="flex items-center justify-between">
+              <div className="flex min-h-6 items-center justify-between">
                 <span className="text-meta font-semibold text-ink">
                   Step {step}
                 </span>
                 {!readOnly && (
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-brand-strong hover:bg-brand/10 disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-emphasis text-brand-strong hover:bg-brand/10 disabled:opacity-40"
                     disabled={full}
                     onClick={() => onAdd(step)}
                     aria-label={`Add a reply to step ${step}`}
@@ -1248,7 +1254,7 @@ function OpeningNode({
           {opening.line ? `“${opening.line}”` : "Not written yet."}
         </span>
         {!readOnly && !on && (
-          <span aria-hidden className="mt-auto shrink-0 pt-1 text-[11px] font-medium text-brand-strong">
+          <span aria-hidden className="mt-auto shrink-0 pt-1 text-[11px] font-emphasis text-brand-strong">
             Edit the opening
           </span>
         )}
@@ -1509,7 +1515,7 @@ function OpeningEditor({
         {placedCall ? "First thing it says when it calls" : "First thing it says"}
       </span>
       <div className={`${SECTION} border-l-series-1 bg-series-1/5`}>
-        <label htmlFor={id} className="block text-meta font-medium text-ink">
+        <label htmlFor={id} className="block text-meta font-emphasis text-ink">
           {label}
         </label>
         <p id={`${id}-hint`} className="text-meta text-ink-muted">
@@ -1594,7 +1600,7 @@ function ScenarioEditor({
       ),
       true,
     );
-  const label = (cls = "") => `block text-meta font-medium text-ink ${cls}`;
+  const label = (cls = "") => `block text-meta font-emphasis text-ink ${cls}`;
 
   const english = "en-IN";
   // English and the campaign's main language only (founder, 17 Nov 2026: Hindi boxes off
@@ -1884,7 +1890,7 @@ function ScenarioEditor({
                     className="rounded-card border border-line bg-surface p-3"
                   >
                     <div className="mb-2 flex items-center justify-between">
-                      <span className="text-meta font-medium text-ink">
+                      <span className="text-meta font-emphasis text-ink">
                         Response {i + 1}
                       </span>
                       {!readOnly && (
@@ -2052,7 +2058,7 @@ function ScenarioEditor({
         <div className="border-t border-line pt-4">
           <button
             type="button"
-            className={`${SECONDARY_BUTTON_SM} border-danger text-danger`}
+            className={`${SECONDARY_BUTTON_SM} border-danger! text-danger!`}
             onClick={onDelete}
           >
             <Trash2 aria-hidden className="h-3.5 w-3.5" />

@@ -103,7 +103,7 @@ describe("Phone numbers > Your existing number", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop using this number" }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop using it" }));
     expect(await screen.findByText("That removal was refused.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("button", { name: "Stop using this number" }));
     await screen.findByRole("button", { name: "Stop using it" });
     expect(screen.queryByText("That removal was refused.")).toBeNull();

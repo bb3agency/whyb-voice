@@ -319,6 +319,18 @@ describe("one inbound line", () => {
     expect(screen.queryAllByText("First thing it says when it calls").length > 0).toBe(shown);
   });
 
+  it("opens the counted parts of the script from its summary, and asks Pip again quietly", async () => {
+    await renderClientPage(
+      <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: LINE_ID })} />,
+      lineRoutes(line({ main_task: "Book visits.", script: SCRIPT })),
+    );
+    expect(await screen.findByRole("button", { name: "Write it again" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Let Pip write it" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /^\d+ facts?$/ }));
+    const toggle = await screen.findByRole("button", { name: /^Quick facts/ });
+    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
+  });
+
   it("puts the keyboard back on the script once Pip's draft is discarded", async () => {
     const proposal = {
       id: "prop-1",

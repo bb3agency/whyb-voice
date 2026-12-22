@@ -81,7 +81,11 @@ describe("a campaign's What it notes", () => {
     // `language` is a detail every lead carries; a field sent under that key is dropped.
     await add("Language");
     await add("price range");
-    expect(screen.getByText("“price range” is on the list twice.")).toBeTruthy();
+    // Said once Save is pressed, not while the row is being filled in.
+    expect(screen.queryByText("“price range” is on the list twice.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("“price range” is on the list twice.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Delete price range" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));

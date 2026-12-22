@@ -83,6 +83,9 @@ function domId(row: Row): string {
   return `script-part-${row.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
 }
 
+/** Which part or step to open from outside the editor. */
+export type ShowPart = { stageId: string | null; part?: PartKey };
+
 export function ScriptPartsEditor({
   script,
   onSave,
@@ -123,9 +126,9 @@ export function ScriptPartsEditor({
   limits?: Limits;
   /** The call language in words, for the hints on lines the agent says. */
   language?: string;
-  /** "Show me" from a refusal: opens that step, or the first part with a finding. Each new
-   *  object opens it again. */
-  show?: { stageId: string | null } | null;
+  /** Opens the named part or step, or the first one with a finding ("Show me" from a refusal).
+   *  Each new object opens it again. */
+  show?: ShowPart | null;
 }) {
   const rows = useMemo(() => rowsOf(script, leaveOut, steps), [script, leaveOut, steps]);
   // The steps are listed apart and numbered: they are what happens on the call, in order.
@@ -213,7 +216,9 @@ export function ScriptPartsEditor({
   // "Show me": open the flagged step, or the first part a finding is on.
   useEffect(() => {
     if (!show) return;
+    const named = show.part ? rows.find((r) => r.kind === "part" && r.part === show.part) : undefined;
     const target =
+      named ??
       (show.stageId ? rows.find((r) => r.kind === "step" && r.stageId === show.stageId) : undefined) ??
       rows.find((r) => warningsOn(r, warnings).length > 0);
     if (target && !dirty) {
@@ -222,7 +227,8 @@ export function ScriptPartsEditor({
       setOpenedOn(script);
       setOpenId(target.id);
     }
-    scrollToFirstFinding();
+    if (named && !dirty) focusFirstField(named);
+    else scrollToFirstFinding();
     // Only a new request opens a part; the rows and script it reads are the current ones.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show]);

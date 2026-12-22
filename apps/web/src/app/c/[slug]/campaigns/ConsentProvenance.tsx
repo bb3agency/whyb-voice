@@ -81,7 +81,7 @@ export function ConsentProvenanceFields({
             mandatory ? (
               <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="block">Where did this list come from?</span>
-                <span className="flex items-center gap-1 text-meta font-medium text-warn">
+                <span className="flex items-center gap-1 text-meta font-emphasis text-warn">
                   <span className="block">{MANDATORY_NOTE}</span>
                   <InfoTip label="the laws" align="start">
                     {MANDATORY_LAWS}
@@ -92,7 +92,7 @@ export function ConsentProvenanceFields({
               "Where did this list come from?"
             )
           }
-          legendClassName="block text-body font-medium text-ink"
+          legendClassName="block text-body font-emphasis text-ink"
           description={
             <>
               This goes on the record. Pick the true one.{" "}
@@ -168,7 +168,7 @@ export function ConsentProvenanceAnswer({
       }}
     >
       {problem && (
-        <p role="alert" className="text-meta font-medium text-danger">
+        <p role="alert" className="text-meta font-emphasis text-danger">
           {problem}
         </p>
       )}

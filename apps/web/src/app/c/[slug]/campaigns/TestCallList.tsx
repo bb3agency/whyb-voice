@@ -177,7 +177,7 @@ function TestCallRow({
           {live && (
             <button
               type="button"
-              className={`${SECONDARY_BUTTON_SM} border-danger text-danger`}
+              className={`${SECONDARY_BUTTON_SM} border-danger! text-danger!`}
               disabled={!canWrite || ending}
               title={refusal}
               onClick={() => end.mutate(call.call_id)}

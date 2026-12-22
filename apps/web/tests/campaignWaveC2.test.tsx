@@ -62,8 +62,8 @@ describe("the Before it dials receipt", () => {
     expect(people(false)?.problem).toBe(false);
   });
 
-  it("gives the estimate to the paisa, or says why there is none", () => {
-    expect(estimateWords(estimate())).toBe("About ₹405.00 to ₹945.50 for this list");
+  it("gives the estimate the way prices are shown, or says why there is none", () => {
+    expect(estimateWords(estimate())).toBe("About ₹405 to ₹945.5 for this list");
     expect(estimateWords(estimate({ low_inr: null, high_inr: null, unknown: "too_few_calls" }))).toMatch(/not known yet/);
     expect(estimateWords(estimate({ low_inr: null, high_inr: null, unknown: "no_credit" }))).toMatch(/Top up/);
     expect(estimateWords(estimate({ low_inr: null, high_inr: null, unknown: "no_billing_access" }))).toBeNull();

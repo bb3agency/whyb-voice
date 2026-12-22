@@ -16,7 +16,7 @@
  */
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, Download, ListChecks, Plus, Save } from "lucide-react";
+import { ChevronDown, Download, ListChecks, Plus } from "lucide-react";
 import Link from "next/link";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 
@@ -158,6 +158,8 @@ type JobProps = {
   hint?: ReactNode;
   /** Offered in the import menu beside the other jobs. */
   offered?: OfferedSet | null;
+  /** Only the editor, for a page that draws the job's own row around it. */
+  bare?: boolean;
 };
 
 export function JobNotes(props: JobProps) {
@@ -167,16 +169,8 @@ export function JobNotes(props: JobProps) {
   // editor, and the accept's outcome (a kept change whose put-live was refused) must outlive it.
   const suggestions = source.useSuggestions(props.kind, props.jobId);
   const noun = NOUN[props.kind];
-  return (
-    <FoldSection
-      id={`${props.kind}-notes-${props.jobId}`}
-      title={props.title ?? "What it notes"}
-      tone="details"
-      icon={props.kind === "line" ? ListChecks : undefined}
-      aside={props.aside}
-      hint={props.hint ?? "The details its calls write down."}
-      info={`The agent asks for these on this ${noun}'s calls and writes them on the lead.`}
-    >
+  const body = (
+    <>
       {notes.error != null && <ProblemNotice error={notes.error} onRetry={() => notes.refetch()} />}
       {!notes.data && notes.error == null && <Skeleton rows={2} label="Loading what it notes" />}
       {notes.data && (
@@ -188,6 +182,20 @@ export function JobNotes(props: JobProps) {
           {...props}
         />
       )}
+    </>
+  );
+  if (props.bare) return body;
+  return (
+    <FoldSection
+      id={`${props.kind}-notes-${props.jobId}`}
+      title={props.title ?? "What it notes"}
+      tone="details"
+      icon={props.kind === "line" ? ListChecks : undefined}
+      aside={props.aside}
+      hint={props.hint ?? "The details its calls write down."}
+      info={`The agent asks for these on this ${noun}'s calls and writes them on the lead.`}
+    >
+      {body}
     </FoldSection>
   );
 }
@@ -321,6 +329,9 @@ function NotesEditor({
     else if (!dirty || canonical(latest.fields) === canonical(wire)) takeLatest();
   }
   const clientError = clientValidationError(rows);
+  // Said once Save is pressed, not while a new row is still being filled in.
+  const [tried, setTried] = useState(false);
+  if (tried && !clientError) setTried(false);
   const conflict = save.error instanceof ApiProblem && save.error.code === `${kind}_notes_changed_elsewhere`;
   const disabled = !canWrite || save.isPending;
 
@@ -379,7 +390,11 @@ function NotesEditor({
     </div>
   );
   const submit = () => {
-    if (disabled || (!dirty && !kept) || clientError) return;
+    if (disabled || (!dirty && !kept)) return;
+    if (clientError) {
+      setTried(true);
+      return;
+    }
     // From here the save answers for itself, a refused put-live included.
     suggestions.clearKept();
     save.mutate(
@@ -464,16 +479,19 @@ function NotesEditor({
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
         <ActionButton
           type="submit"
+          variant="primary-sm"
           status={feedback.status}
+          pendingLabel="Saving…"
           successLabel="Saved"
-          disabled={!canWrite || (feedback.status === "idle" && ((!dirty && !kept) || Boolean(clientError)))}
+          disabled={!canWrite || (feedback.status === "idle" && !dirty && !kept)}
           title={refusal}
         >
-          <Save aria-hidden className="h-4 w-4" />
           Save
         </ActionButton>
-        {clientError ? (
-          <span className="text-xs text-warn">{clientError}</span>
+        {tried && clientError ? (
+          <span role="alert" className="text-meta text-danger">
+            {clientError}
+          </span>
         ) : dirty && feedback.status !== "pending" && feedback.status !== "success" ? (
           <span className="text-xs text-ink-muted">You have unsaved changes.</span>
         ) : null}

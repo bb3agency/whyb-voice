@@ -40,7 +40,7 @@ export function TonePick({
   title?: string;
 }) {
   return (
-    <label className="flex shrink-0 items-center gap-2 text-meta font-medium text-ink max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
+    <label className="flex shrink-0 items-center gap-2 text-meta font-emphasis text-ink max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
       Tone
       <select
         className={`${FIELD} sm:w-auto`}
@@ -87,7 +87,7 @@ export function PipNote({
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor="pip-script-note" className="text-meta font-medium text-ink">
+        <label htmlFor="pip-script-note" className="text-meta font-emphasis text-ink">
           Note for Pip
         </label>
         <button

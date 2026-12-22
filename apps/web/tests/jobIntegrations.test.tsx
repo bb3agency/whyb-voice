@@ -188,9 +188,13 @@ describe("during the call", () => {
       [JOB]: held.read,
       [`POST ${JOB}/actions/tool-book/use-shared`]: held.write(page()),
     });
-    const back = (await screen.findByRole("button", { name: "Put Take bookings back to the shared settings" })) as HTMLButtonElement;
+    const back = (await screen.findByRole("button", { name: "Use the shared settings for Take bookings" })) as HTMLButtonElement;
     await waitFor(() => expect(back.disabled).toBe(false));
     fireEvent.click(back);
+    // Its own settings go with the press, so it asks first.
+    const ask = await screen.findByRole("dialog", { name: "Use the shared settings for Take bookings?" });
+    expect(sent(calls)).toEqual([]);
+    fireEvent.click(within(ask).getByRole("button", { name: "Use shared settings" }));
     expect(await screen.findByText("Shared settings")).toBeTruthy();
     expect(sent(calls).map(([, path]) => path)).toEqual([`${JOB}/actions/tool-book/use-shared`]);
   });
@@ -214,6 +218,15 @@ describe("during the call", () => {
 });
 
 describe("after the call", () => {
+  it("says a place switched off here is not used, and always links to where places are kept", async () => {
+    await render({ [JOB]: page({ results: [{ ...ALL_CALLS, enabled: false }] }) });
+    expect(await screen.findByText("Not used for this campaign")).toBeTruthy();
+    expect(screen.queryByText("Shared by every call")).toBeNull();
+    expect(screen.getByRole("link", { name: "Change these on Integrations" }).getAttribute("href")).toContain(
+      "/integrations#send-results",
+    );
+  });
+
   it("makes this campaign its own spreadsheet and stops the shared one for it", async () => {
     const { calls } = await render({
       "POST /v1/integrations/google-sheets/cred-s/spreadsheets": { spreadsheet_id: "1New", url: "u", worksheet: "Calls" },
