@@ -1,11 +1,16 @@
 "use client";
 
 import { formatBillingMonth } from "@/lib/billingMonth";
+import Link from "next/link";
+
+import { configHref } from "@/app/admin/ops/config/configSections";
+import { FoldPanel } from "@/components/console/foldPanel";
+import { InfoTip } from "@/components/console/infoTip";
 import {
-  Disclosure,
   ProblemNotice,
   Skeleton,
   formatCount,
+  formatCountOf,
   formatINRExact,
   formatRupeeRateExact,
 } from "@/components/ui";
@@ -22,6 +27,18 @@ import {
 
 import { vendorName, type SpeakingRateByProvider, type TtsPlanSpend } from "./ttsCost";
 
+/** Where a voice's price per 1,000 characters is typed. */
+function ModelPricesLink({ children }: { children: string }) {
+  return (
+    <Link
+      href={configHref("language-models", { panel: "model_pricing" })}
+      className="font-semibold text-ink underline underline-offset-2"
+    >
+      {children}
+    </Link>
+  );
+}
+
 /**
  * THE PLATFORM'S VOICE COST MODEL — a different question from the client table above
  * ("what does a minute of speech cost us" rather than "which client is losing money"), so it
@@ -34,23 +51,23 @@ import { vendorName, type SpeakingRateByProvider, type TtsPlanSpend } from "./tt
 export function VoiceCostModel({ board }: { board: FleetSpend | undefined }) {
   const query = useTtsSpeakingRate();
   const rate = query.data;
-  const subtitle = query.error
+  const headline = query.error
     ? "The speaking rate could not be read."
     : !rate
       ? <span className="text-shimmer">Reading every client&apos;s transcripts…</span>
       : rate.measured
-        ? `Speaking rate measured from ${formatCount(rate.calls)} calls across ${formatCount(rate.clients)} ${rate.clients === 1 ? "client" : "clients"}.`
+        ? `Speaking rate measured from ${formatCountOf(rate.calls, "call")} across ${formatCountOf(rate.clients, "client")}.`
         : `Speaking rate not measured yet: ${formatCount(rate.calls)} of ${formatCount(rate.minimum_calls)} calls needed.`;
 
   return (
-    <Disclosure title="Voice cost model" subtitle={subtitle}>
+    <FoldPanel title="Voice cost model" hint={headline} defaultOpen={false}>
       <div className="space-y-6">
         <TtsPlanSection board={board} />
         <KoyalUsageSection days={board?.koyal_usage ?? []} />
         <section className="space-y-3">
-          <h3 className="text-body font-semibold text-ink">TTS speaking rate — measured</h3>
+          <h3 className="text-body font-semibold text-ink">How fast agents speak</h3>
           {query.error ? (
-            <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />
+            <ProblemNotice error={query.error} what="The speaking rate did not load." onRetry={() => void query.refetch()} />
           ) : !rate ? (
             <Skeleton rows={3} label="Reading every client's transcripts" />
           ) : (
@@ -58,7 +75,7 @@ export function VoiceCostModel({ board }: { board: FleetSpend | undefined }) {
           )}
         </section>
       </div>
-    </Disclosure>
+    </FoldPanel>
   );
 }
 
@@ -77,7 +94,7 @@ function TtsPlanSection({ board }: { board: FleetSpend | undefined }) {
   return (
     <section className="space-y-3">
       <h3 className="text-body font-semibold text-ink">
-        Voice vendors — plan spend against attributed
+        Voice companies: what we paid and what calls used
       </h3>
       {rows === null ? (
         // "No plan spend was published" is not "the voices cost us nothing".
@@ -163,20 +180,20 @@ function TtsPlanRow({ row }: { row: TtsPlanSpend }) {
     <div>
       {/* VENDOR FIRST: an operator reconciling this holds an invoice with the vendor's name
           at the top of it. */}
-      <p className="text-body font-medium text-ink">
+      <p className="text-body font-semibold text-ink">
         {vendorName(row.provider)} · {row.tier_label} · {formatBillingMonth(row.month)}
       </p>
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-meta sm:grid-cols-4">
         <div>
-          <dt className="text-ink-muted">Plan spend</dt>
+          <dt className="text-ink-muted">Monthly plan</dt>
           <dd className="tabular-nums text-ink">{formatINRExact(row.plan_inr)}</dd>
         </div>
         <div>
-          <dt className="text-ink-muted">Attributed to calls</dt>
+          <dt className="text-ink-muted">Used by calls</dt>
           <dd className="tabular-nums text-ink">{formatINRExact(row.attributed_inr)}</dd>
         </div>
         <div>
-          <dt className="text-ink-muted">Allotment unused</dt>
+          <dt className="text-ink-muted">Paid for, not used</dt>
           {/* The SERVER's subtraction; "—" where it sent none. */}
           <dd className="tabular-nums text-ink-muted">
             {row.unused_inr === null ? "—" : formatINRExact(row.unused_inr)}
@@ -188,9 +205,14 @@ function TtsPlanRow({ row }: { row: TtsPlanSpend }) {
         </div>
       </dl>
       <p className="mt-2 text-meta text-ink-muted">
-        {row.inr_per_1k_chars
-          ? `Attributed at the confirmed ${formatRupeeRateExact(row.inr_per_1k_chars)} per 1,000 characters, counted from our own transcripts.`
-          : "No confirmed price, so these calls count as ₹0. Confirm it on the ops model-prices panel."}
+        {row.inr_per_1k_chars ? (
+          `Counted from our own transcripts, at the confirmed ${formatRupeeRateExact(row.inr_per_1k_chars)} per 1,000 characters.`
+        ) : (
+          <>
+            No confirmed price, so these calls count as ₹0. Confirm it under{" "}
+            <ModelPricesLink>Model prices</ModelPricesLink>.
+          </>
+        )}
       </p>
     </div>
   );
@@ -208,7 +230,7 @@ function RatePoint({ point }: { point: SpeakingRatePoint }) {
       <span className="font-semibold tabular-nums text-ink">
         {trimRate(point.chars_per_minute)}
       </span>{" "}
-      chars/min → {formatRupeeRateExact(point.tts_inr_per_minute)}/min
+      characters a minute, {formatRupeeRateExact(point.tts_inr_per_minute)}/min
     </>
   );
 }
@@ -225,27 +247,34 @@ function SpeakingRate({ rate }: { rate: TtsSpeakingRate }) {
     return (
       <div className="space-y-3 text-body text-ink-muted">
         <p>
-          <span className="font-semibold text-ink">{formatCount(rate.calls)}</span> calls with a
-          transcript across{" "}
-          <span className="font-semibold text-ink">{formatCount(rate.clients)}</span>{" "}
-          {rate.clients === 1 ? "client" : "clients"}, priced at{" "}
+          <span className="font-semibold text-ink">{formatCountOf(rate.calls, "call")}</span> with a transcript across{" "}
+          <span className="font-semibold text-ink">{formatCountOf(rate.clients, "client")}</span>, priced at{" "}
           {formatRupeeRateExact(rate.tts_inr_per_10k_chars)} per 10,000 characters.
         </p>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-3">
           <div>
-            <dt className="text-meta font-medium">Pooled (Σ chars ÷ Σ minutes)</dt>
+            <dt className="flex items-center gap-1 text-meta">
+              All calls together
+              <InfoTip label="all calls together">Every character spoken, divided by every minute (the pooled rate).</InfoTip>
+            </dt>
             <dd>
               <RatePoint point={rate.pooled} />
             </dd>
           </div>
           <div>
-            <dt className="text-meta font-medium">Typical call (p50)</dt>
+            <dt className="flex items-center gap-1 text-meta">
+              Middle call
+              <InfoTip label="middle call">Half the calls are slower than this, half faster (p50).</InfoTip>
+            </dt>
             <dd>
               <RatePoint point={rate.p50} />
             </dd>
           </div>
           <div>
-            <dt className="text-meta font-medium">Talkative tail (p95)</dt>
+            <dt className="flex items-center gap-1 text-meta">
+              Fastest 1 in 20
+              <InfoTip label="fastest 1 in 20">One call in twenty speaks at least this fast (p95).</InfoTip>
+            </dt>
             <dd>
               <RatePoint point={rate.p95} />
             </dd>
@@ -254,7 +283,7 @@ function SpeakingRate({ rate }: { rate: TtsSpeakingRate }) {
         <SpeakingRateByVendor rate={rate} />
         <p>
           Replaces the assumed {trimRate(rate.assumed_low.chars_per_minute)}–
-          {trimRate(rate.assumed_high.chars_per_minute)} chars/min (
+          {trimRate(rate.assumed_high.chars_per_minute)} characters a minute (
           {formatRupeeRateExact(rate.assumed_low.tts_inr_per_minute)}–
           {formatRupeeRateExact(rate.assumed_high.tts_inr_per_minute)}/min) used in the cost model.
         </p>
@@ -268,7 +297,7 @@ function SpeakingRate({ rate }: { rate: TtsSpeakingRate }) {
         <span className="font-semibold text-ink">Not enough calls to measure yet:</span>{" "}
         {formatCount(rate.calls)} of {formatCount(rate.minimum_calls)} needed
         {rate.clients > 0
-          ? ` (across ${formatCount(rate.clients)} ${rate.clients === 1 ? "client" : "clients"})`
+          ? ` (across ${formatCountOf(rate.clients, "client")})`
           : ""}
         .
       </p>
@@ -278,7 +307,7 @@ function SpeakingRate({ rate }: { rate: TtsSpeakingRate }) {
       <p>
         Until then we assume{" "}
         {trimRate(rate.assumed_low.chars_per_minute)}–
-        {trimRate(rate.assumed_high.chars_per_minute)} chars/min (
+        {trimRate(rate.assumed_high.chars_per_minute)} characters a minute (
         {formatRupeeRateExact(rate.assumed_low.tts_inr_per_minute)}–
         {formatRupeeRateExact(rate.assumed_high.tts_inr_per_minute)}/min).
       </p>
@@ -316,7 +345,7 @@ function SpeakingRateByVendor({ rate }: { rate: TtsSpeakingRate }) {
   if (rows.length === 0) return null;
   return (
     <div className="border-t border-line pt-3">
-      <p className="text-meta font-medium text-ink">What that rate costs on each voice</p>
+      <p className="text-meta font-semibold text-ink">What that rate costs on each voice</p>
       <ul className="mt-1 space-y-1 text-body text-ink-muted">
         {rows.map((row) => (
           <li key={row.provider}>
@@ -334,7 +363,7 @@ function VendorRateLine({ row }: { row: SpeakingRateByProvider }) {
     return (
       <>
         <span className="font-semibold text-ink">{vendor}</span>: no confirmed
-        price, so it cannot be sold. Confirm it on the ops model-prices panel.
+        price, so it cannot be sold. Confirm it under <ModelPricesLink>Model prices</ModelPricesLink>.
       </>
     );
   }
@@ -344,7 +373,7 @@ function VendorRateLine({ row }: { row: SpeakingRateByProvider }) {
       {formatRupeeRateExact(row.inr_per_1k_chars)} per 1,000 characters
       {/* The server's own multiplication or nothing: the browser does not multiply money. */}
       {row.pooled_inr_per_minute !== null
-        ? ` → ${formatRupeeRateExact(row.pooled_inr_per_minute)}/min at the pooled rate above.`
+        ? `, which is ${formatRupeeRateExact(row.pooled_inr_per_minute)}/min for all calls together.`
         : "."}
     </>
   );

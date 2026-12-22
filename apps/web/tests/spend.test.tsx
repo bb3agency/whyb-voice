@@ -926,7 +926,7 @@ describe("the operator's half", () => {
     ).toBeTruthy();
     // Colour is the one signal the a11y sweep cannot check and a colour-blind operator may
     // not have.
-    expect(container.textContent).toContain("Losing money:");
+    expect(within(rows[0] as HTMLElement).getByText("Losing money")).toBeTruthy();
   });
 
   it("keeps a trial client off the losing list and shows the trial cost on its own", async () => {
@@ -1119,7 +1119,7 @@ describe("the operator's half", () => {
       [FLEET_ROUTE]: FLEET,
       [TTS_ROUTE]: TTS_MEASURED,
     });
-    await screen.findByText("TTS speaking rate — measured");
+    await screen.findByText("How fast agents speak");
     const text = container.textContent ?? "";
     // The server's digits, trailing zeros trimmed by string surgery and never re-rounded:
     // 437.1429 stays 437.1429 (a float path would print 437.14290000000005 somewhere).
@@ -1131,7 +1131,7 @@ describe("the operator's half", () => {
     expect(text).toContain("41 calls with a transcript across 2 clients");
     // The band is labelled as the figure this REPLACED, and is still on the card.
     expect(text).toContain(
-      "Replaces the assumed 360–540 chars/min (₹0.9720–₹1.4580/min)",
+      "Replaces the assumed 360–540 characters a minute (₹0.9720–₹1.4580/min)",
     );
     expect(text).not.toContain("Not enough calls");
   });
@@ -1148,7 +1148,7 @@ describe("the operator's half", () => {
     // The band is printed as an ASSUMPTION, and none of the measured-state figures leak
     // in from the null fields or from a placeholder.
     expect(text).toContain("Until then we assume");
-    expect(text).toContain("360–540 chars/min");
+    expect(text).toContain("360–540 characters a minute");
     expect(text).not.toContain("437.1429");
     expect(text).not.toContain("₹1.1803");
     expect(text).not.toContain("Replaces the assumed");
@@ -1208,7 +1208,7 @@ describe("the voice vendors' bill on the money board", () => {
       [FLEET_ROUTE]: { ...FLEET, tts_plan: TTS_PLAN },
       [TTS_ROUTE]: TTS_MEASURED,
     });
-    await screen.findByText("Voice vendors — plan spend against attributed");
+    await screen.findByText("Voice companies: what we paid and what calls used");
     const text = container.textContent ?? "";
     expect(text).toContain("Cartesia · Studio");
     expect(text).toContain("₹4,312.00");
@@ -1224,7 +1224,7 @@ describe("the voice vendors' bill on the money board", () => {
       [FLEET_ROUTE]: FLEET,
       [TTS_ROUTE]: TTS_MEASURED,
     });
-    await screen.findByText("Voice vendors — plan spend against attributed");
+    await screen.findByText("Voice companies: what we paid and what calls used");
     const text = container.textContent ?? "";
     expect(text).toContain("Vendor bills not published yet");
     expect(text).not.toContain("Cartesia · Studio");
@@ -1238,7 +1238,7 @@ describe("the voice vendors' bill on the money board", () => {
       },
       [TTS_ROUTE]: TTS_MEASURED,
     });
-    await screen.findByText("Voice vendors — plan spend against attributed");
+    await screen.findByText("Voice companies: what we paid and what calls used");
     // 4312.00 - 1873.55 is 2438.4500000000003 in IEEE-754; the absence of any such figure
     // is the assertion.
     expect(container.textContent).not.toContain("2,438.45");
@@ -1260,6 +1260,7 @@ describe("the voice vendors' bill on the money board", () => {
       },
       [TTS_ROUTE]: TTS_MEASURED,
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Voice cost model" }));
     await screen.findByRole("heading", { name: "Koyal characters: Plivo's count and ours" });
     const cells = screen.getAllByRole("row").map((r) => r.textContent ?? "");
     expect(cells.some((c) => c.includes("1,20,000") && c.includes("25.0%, too far apart"))).toBe(true);
@@ -1270,7 +1271,7 @@ describe("the voice vendors' bill on the money board", () => {
 
   it("shows no Koyal count while no speech account is saved", async () => {
     await renderAdminRoute(<FleetSpendPage />, { [FLEET_ROUTE]: FLEET, [TTS_ROUTE]: TTS_MEASURED });
-    await screen.findByText("Voice vendors — plan spend against attributed");
+    await screen.findByText("Voice companies: what we paid and what calls used");
     expect(screen.queryByText(/Koyal characters/)).toBeNull();
   });
 
@@ -1284,7 +1285,7 @@ describe("the voice vendors' bill on the money board", () => {
       },
       [TTS_ROUTE]: TTS_MEASURED,
     });
-    await screen.findByText("Voice vendors — plan spend against attributed");
+    await screen.findByText("Voice companies: what we paid and what calls used");
     expect(container.textContent).toContain(
       "these calls count as ₹0",
     );
@@ -1298,7 +1299,7 @@ describe("the voice vendors' bill on the money board", () => {
     await screen.findByText("What that rate costs on each voice");
     const text = container.textContent ?? "";
     expect(text).toContain(
-      "Cartesia (Studio): ₹3.4496 per 1,000 characters → ₹1.5080/min",
+      "Cartesia (Studio): ₹3.4496 per 1,000 characters, which is ₹1.5080/min",
     );
     // The vendor with no confirmed price gets the consequence, not a figure — even though
     // the payload carried a catalogue rate for it.
