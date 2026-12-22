@@ -98,7 +98,10 @@ export function ErasurePanel({
         <p className="text-body text-ink-muted">
           {existing.status === "completed"
             ? `Data erased on ${formatIST(existing.completed_at ?? existing.requested_at, { year: true })}.`
-            : "Erasing now. This cannot be cancelled."}
+            : existing.proof
+              ? "Erasing now. This cannot be cancelled."
+              : // `closure.restore_tenant` withdraws a filed erasure that has not run.
+                "Erasure filed. Reopening the account before it starts cancels it."}
         </p>
         <p className="mt-2 text-meta text-ink-muted">Reason: {existing.reason}</p>
         {existing.proof && (
@@ -197,8 +200,8 @@ export function ErasurePanel({
             className={`${FIELD} block resize-none break-all font-mono`}
           />
           <span id="erase-confirm-hint" className={FIELD_HINT}>
-            <code className="break-all">{confirmation}</code> — the same string the API demands
-            as a header, so a request cannot arrive from a screen that did not mean to send it.
+            Type or paste this line exactly: <code className="break-all">{confirmation}</code> It
+            proves you mean this client.
           </span>
         </div>
 

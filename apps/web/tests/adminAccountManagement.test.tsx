@@ -418,9 +418,8 @@ describe("the erasure panel", () => {
       ],
     });
 
-    await screen.findByText(
-      /Erasing now/,
-    );
+    // Not run yet: reopening the account still withdraws it.
+    await screen.findByText("Erasure filed. Reopening the account before it starts cancels it.");
     expect(screen.queryByRole("button", ERASE_BUTTON)).toBeNull();
   });
 
@@ -448,10 +447,12 @@ describe("the erasure panel", () => {
 
       await screen.findByText(/Data erased on/);
       // 19 Aug 20:00Z is 20 Aug 01:30 IST — and 19 Aug 16:00 in New York.
-      expect(container.textContent).toContain("erased on 20 Aug 2026, 1:30 am");
+      // The time keeps its am or pm on one line, whatever the space between them.
+      const said = container.textContent?.replaceAll("\u00a0", " ");
+      expect(said).toContain("erased on 20 Aug 2026, 1:30 am");
       // 15 Nov 18:45Z is 16 Nov 00:15 IST — a retention deadline off by a day is a
       // recording kept, or destroyed, on the wrong side of the TRAI floor.
-      expect(container.textContent).toContain("erased by 16 Nov 2026, 12:15 am");
+      expect(said).toContain("erased by 16 Nov 2026, 12:15 am");
       // What the browser's own formatting would have produced.
       expect(container.textContent).not.toContain("8/19/2026");
       expect(container.textContent).not.toContain("11/15/2026");
