@@ -22,7 +22,7 @@ const ENGLISH_ONLY = [{ code: "en", name: "English" }];
  * The short notice (D-943) in English and each language the server has its lines in
  * (`ShortNoticeOut.languages`): the version a caller actually reads. Each language is named
  * in its own script where the founder's data has the name. The words are the server's; the
- * blanks are filled from the same values as the full draft above, so a business name typed
+ * blanks are filled from the same values as the full notice under it, so a business name typed
  * once fills both. Copy, download and a WhatsApp share carry the FILLED text; the
  * disclaimer stays on screen.
  */

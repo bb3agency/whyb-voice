@@ -6,6 +6,7 @@
  */
 export const CALLER_NOTICE_COPY = {
   description: "Give this to your callers.",
+  fullHeading: "Full notice",
   copy: "Copy",
   download: "Download",
   downloaded: "Downloaded",

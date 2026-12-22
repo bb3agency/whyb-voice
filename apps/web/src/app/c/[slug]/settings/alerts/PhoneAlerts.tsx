@@ -61,10 +61,10 @@ function PhoneAlertRows({ status }: { status: PushStatus }) {
 
   let hint: string = kinds;
   let showTurnOn = false;
-  if (!status.available) hint = "Not switched on yet. Email and the bell still work.";
+  if (!status.available) hint = "Not switched on yet. Nothing for you to do.";
   else if (support === "needs-install")
     hint = "iPhone: tap Share, Add to Home Screen, then open it there.";
-  else if (support === "unsupported") hint = "This browser cannot show them.";
+  else if (support === "unsupported") hint = "Not in this browser. Use Chrome on your phone.";
   else if (permission === "denied") hint = "Blocked. Allow notifications in your browser settings.";
   else showTurnOn = mine === null;
 
@@ -73,7 +73,7 @@ function PhoneAlertRows({ status }: { status: PushStatus }) {
       {mine ? (
         <ThisDevice device={mine} hint={kinds} />
       ) : (
-        <DeviceRow label="This device" hint={hint} state={showTurnOn ? "Off" : "Not available"}>
+        <DeviceRow label="This device" hint={hint} state={showTurnOn || (status.available && permission === "denied") ? "Off" : "Not yet"}>
           {showTurnOn && status.public_key ? <TurnOn publicKey={status.public_key} /> : null}
         </DeviceRow>
       )}

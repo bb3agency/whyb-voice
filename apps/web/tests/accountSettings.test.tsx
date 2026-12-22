@@ -67,9 +67,9 @@ describe("changing what a destination is sent", () => {
         "PATCH /v1/integrations/endpoints/e1": { ...ENDPOINT, events: ["lead.created", "call.completed"] },
       },
     );
-    expect((screen.getByRole("checkbox", { name: /lead\.created/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox", { name: "A new lead arrives" }) as HTMLInputElement).checked).toBe(true);
     await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: /call\.completed/ }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "A call finishes" }));
     });
     await act(async () => {
       fireEvent.click(screen.getByRole("checkbox", { name: /The transcript, redacted/ }));
@@ -135,7 +135,7 @@ describe("changing what a destination is sent", () => {
         detail: "This endpoint is switched off, so there is nothing to change.",
       }),
     });
-    expect(screen.queryByRole("checkbox", { name: /call\.recording_ready/ })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /recording/i })).toBeNull();
     expect(screen.queryByText(/The transcript, redacted/)).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -160,29 +160,31 @@ describe("the low-credit warning", () => {
       "PUT /v1/billing/wallet/low-balance-alert": { threshold_inr: "750.00", chosen: true },
     });
     await screen.findByText(/WHYB Voice's usual line/);
-    const box = screen.getByLabelText("Warn me below (₹)");
+    const box = screen.getByLabelText("Warn me below");
     fireEvent.change(box, { target: { value: "750" } });
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Save" }));
     });
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
-    expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ threshold_inr: "750" });
+    expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ threshold_inr: "750.00" });
   });
 
   it("offers no Save for the amount it already holds, typed without its paise", async () => {
     await renderClientPage(<AlertHarness wallet={WALLET} />, { "/v1/me": ME });
-    const box = await screen.findByLabelText("Warn me below (₹)");
+    const box = await screen.findByLabelText("Warn me below");
+    const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     fireEvent.change(box, { target: { value: "200" } });
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(save().disabled).toBe(true);
     fireEvent.change(box, { target: { value: "250" } });
-    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    expect(save().disabled).toBe(false);
   });
 
-  it("refuses commas and treats 0 as switching the warning off", async () => {
+  it("reads commas, and treats 0 as switching the warning off", async () => {
     await renderClientPage(<AlertHarness wallet={WALLET} />, { "/v1/me": ME });
-    const box = await screen.findByLabelText("Warn me below (₹)");
+    const box = await screen.findByLabelText("Warn me below");
     fireEvent.change(box, { target: { value: "1,000" } });
-    expect(screen.getByText(/Digits only/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(box, { target: { value: "" } });
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(box, { target: { value: "0" } });
     expect(screen.getByText(/Only the warning that credit has run out/)).toBeTruthy();
@@ -197,7 +199,7 @@ describe("the low-credit warning", () => {
       },
     );
     await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Use WHYB Voice's" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Use the usual amount" }));
     });
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ threshold_inr: null });

@@ -6,7 +6,8 @@ import { useId, useState, type ReactNode } from "react";
 
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import {
   ANY_LENGTH_LABEL,
   Disclosure,
@@ -86,67 +87,76 @@ export function CallNoticesScreen() {
         }
       />
       <RestrictionNote reason={write.reason} />
-      <Panel>
-        {notices.error ? (
-          <ProblemNotice error={notices.error} what="Your call notices" onRetry={() => void notices.refetch()} />
-        ) : !notices.data ? (
-          <Skeleton rows={2} label="Checking your call notices" />
-        ) : (
-          <>
-            {/* Above the switches, so two "off" positions are never read as "it may pass
-                for human". Quiet on purpose: a guarantee, not an alert. */}
-            <p className="text-meta text-ink-muted">{splitPromise(notices.data.truthful_answer_rule).lead}</p>
-            <div className="mt-2 divide-y divide-line border-y border-line">
-              <NoticeToggle
-                label="Say it is an AI assistant"
-                checked={notices.data.ai_disclosure_enabled}
-                locked={!write.allowed || (save.isPending && pressed !== "ai")}
-                status={statusOf("ai")}
-                refusal={pressed === "ai" ? refusal : null}
-                onLine="Every call says so when it starts."
-                offLine="Calls won't bring it up, but always say so if asked."
-                onChange={(next) => flip({ ai_disclosure_enabled: next }, next)}
-              />
-              <NoticeToggle
-                label="Say the call is being recorded"
-                checked={notices.data.recording_notice_enabled}
-                locked={!write.allowed || (save.isPending && pressed !== "recording")}
-                status={statusOf("recording")}
-                refusal={pressed === "recording" ? refusal : null}
-                onLine={
-                  notices.data.calls_recorded
-                    ? "Every call says so when it starts."
-                    : "Calls are not recorded now, so nothing is said."
-                }
-                offLine="Calls are still recorded. Tell callers another way."
-                offIsWarning={notices.data.calls_recorded}
-                onChange={(next) => flip({ recording_notice_enabled: next }, next)}
-              />
-            </div>
-            <Disclosure variant="inline" headingLevel={3} title="How these work" className="mt-2 border-t border-line pt-1">
-              {/* The reasoning, behind a tap; never a control. */}
-              <div className="max-w-prose space-y-2 text-sm text-ink-muted">
-                {splitPromise(notices.data.truthful_answer_rule).rest && (
-                  <p>{splitPromise(notices.data.truthful_answer_rule).rest}</p>
-                )}
-                <p>
-                  Each call says a notice that is on in its opening, in its own words: a call
-                  your agent answers and a call it makes each say it their own way. When you
-                  switch one, Pip rewrites the openings. Until then a short set sentence is said
-                  with the opening, so no call goes out without it.
-                </p>
-                <p>
-                  Calls are still recorded — the recording switch only stops the announcement.
-                  Telling callers is still your duty under the{" "}
-                  <Term id="dpdp" term="DPDP Act" />; with this off, your own privacy notice has
-                  to cover it.
-                </p>
-                <p>One setting for all your agents, lines and campaigns. Changes take effect on the next call.</p>
+      <PageColumns
+        side={
+          notices.data ? (
+            <Panel>
+              <Disclosure variant="inline" headingLevel={2} title="How these work">
+                {/* The reasoning, behind a tap; never a control. */}
+                <div className="max-w-prose space-y-2 text-sm text-ink-muted">
+                  {splitPromise(notices.data.truthful_answer_rule).rest && (
+                    <p>{splitPromise(notices.data.truthful_answer_rule).rest}</p>
+                  )}
+                  <p>
+                    Each call says a notice that is on in its opening, in its own words: a call
+                    your agent answers and a call it makes each say it their own way. When you
+                    switch one, Pip rewrites the openings. Until then a short set sentence is said
+                    with the opening, so no call goes out without it.
+                  </p>
+                  <p>
+                    Calls are still recorded — the recording switch only stops the announcement.
+                    Telling callers is still your duty under the{" "}
+                    <Term id="dpdp" term="DPDP Act" />; with this off, your own privacy notice has
+                    to cover it.
+                  </p>
+                  <p>One setting for all your agents, lines and campaigns. Changes take effect on the next call.</p>
+                </div>
+              </Disclosure>
+            </Panel>
+          ) : null
+        }
+      >
+        <Section panel title="Said at the start of a call">
+          {notices.error ? (
+            <ProblemNotice error={notices.error} what="Your call notices" onRetry={() => void notices.refetch()} />
+          ) : !notices.data ? (
+            <Skeleton rows={2} label="Checking your call notices" />
+          ) : (
+            <>
+              {/* Above the switches, so two "off" positions are never read as "it may pass
+                  for human". Quiet on purpose: a guarantee, not an alert. */}
+              <p className="text-meta text-ink-muted">{splitPromise(notices.data.truthful_answer_rule).lead}</p>
+              <div className="mt-2 divide-y divide-line border-t border-line">
+                <NoticeToggle
+                  label="Say it is an AI assistant"
+                  checked={notices.data.ai_disclosure_enabled}
+                  locked={!write.allowed || (save.isPending && pressed !== "ai")}
+                  status={statusOf("ai")}
+                  refusal={pressed === "ai" ? refusal : null}
+                  onLine="Every call says so when it starts."
+                  offLine="Calls won't bring it up, but always say so if asked."
+                  onChange={(next) => flip({ ai_disclosure_enabled: next }, next)}
+                />
+                <NoticeToggle
+                  label="Say the call is being recorded"
+                  checked={notices.data.recording_notice_enabled}
+                  locked={!write.allowed || (save.isPending && pressed !== "recording")}
+                  status={statusOf("recording")}
+                  refusal={pressed === "recording" ? refusal : null}
+                  onLine={
+                    notices.data.calls_recorded
+                      ? "Every call says so when it starts."
+                      : "Calls are not recorded now, so nothing is said."
+                  }
+                  offLine="Calls are still recorded. Tell callers another way."
+                  offIsWarning={notices.data.calls_recorded}
+                  onChange={(next) => flip({ recording_notice_enabled: next }, next)}
+                />
               </div>
-            </Disclosure>
-          </>
-        )}
-      </Panel>
+            </>
+          )}
+        </Section>
+      </PageColumns>
     </PageStack>
   );
 }

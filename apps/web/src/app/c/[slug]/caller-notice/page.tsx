@@ -5,6 +5,7 @@ import { Printer } from "lucide-react";
 
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
 import { RowMenu } from "@/components/arc/menu";
 import { useToast } from "@/components/arc/toast";
@@ -144,55 +145,61 @@ function Draft({ notice }: { notice: CallerNotice }) {
             ) : null}
           </>
         }
-        actions={
-          <>
-            <CopyButton value={filled} label={COPY.copy} variant="text" />
-            <ActionButton variant="secondary" status={download.status} successLabel={COPY.downloaded} onClick={() => download.run()}>
-              {COPY.download}
-            </ActionButton>
-            <RowMenu
-              label="the draft"
-              items={[
-                { id: "md", label: COPY.downloadMd, onSelect: () => downloadText(filled, "privacy-notice-draft.md", "text/markdown") },
-              ]}
-            />
-            <button type="button" onClick={print} className={PRIMARY_BUTTON}>
-              <Printer className="h-4 w-4" aria-hidden />
-              {COPY.print}
-            </button>
-          </>
-        }
       />
-      {printing.failed && <p role="alert" className="text-meta text-danger">{PRINT_FAILED}</p>}
-
-      {/* The server's own sentence, word for word, before the document it qualifies. */}
-      <p role="note" className={`${NOTICE_BASE} ${NOTICE_BAR.warn} text-meta leading-snug`}>
-        {notice.disclaimer}
-      </p>
-
       <PageColumns
         mixed
         stickySide
         side={
           <>
-            {/* On a phone only its one closed line stands before the document. */}
-            <InOrder place={1}>
+            {/* On a phone only its one closed line stands before the full notice. */}
+            <InOrder place={2}>
               <FillPanel keys={keys} values={values} onClear={clearTyped} />
             </InOrder>
-            <InOrder place={3}>
+            <InOrder place={4}>
               <AccountFacts notice={notice} />
             </InOrder>
           </>
         }
       >
-        <InOrder place={2}>
-          <div className="settings-enter">
-            <NoticeDocument ref={sheet} blocks={blocks} values={values} onChange={set} />
-          </div>
+        {/* The version a caller reads comes first. */}
+        <InOrder place={1}>
+          <ShortNotice session={session} values={values} />
+        </InOrder>
+        <InOrder place={3}>
+          <Section
+            title={COPY.fullHeading}
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <CopyButton value={filled} label={COPY.copy} variant="text" />
+                <ActionButton variant="secondary" status={download.status} successLabel={COPY.downloaded} onClick={() => download.run()}>
+                  {COPY.download}
+                </ActionButton>
+                <RowMenu
+                  label="the draft"
+                  items={[
+                    { id: "md", label: COPY.downloadMd, onSelect: () => downloadText(filled, "privacy-notice-draft.md", "text/markdown") },
+                  ]}
+                />
+                <button type="button" onClick={print} className={PRIMARY_BUTTON}>
+                  <Printer className="h-4 w-4" aria-hidden />
+                  {COPY.print}
+                </button>
+              </div>
+            }
+          >
+            <div className="space-y-(--panel-gap)">
+              {printing.failed && <p role="alert" className="text-meta text-danger">{PRINT_FAILED}</p>}
+              {/* The server's own sentence, word for word, before the document it qualifies. */}
+              <p role="note" className={`${NOTICE_BASE} ${NOTICE_BAR.warn} text-meta leading-snug`}>
+                {notice.disclaimer}
+              </p>
+              <div className="settings-enter">
+                <NoticeDocument ref={sheet} blocks={blocks} values={values} onChange={set} />
+              </div>
+            </div>
+          </Section>
         </InOrder>
       </PageColumns>
-
-      <ShortNotice session={session} values={values} />
     </PageStack>
   );
 }

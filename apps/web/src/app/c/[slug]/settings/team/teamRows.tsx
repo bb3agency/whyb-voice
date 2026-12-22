@@ -215,7 +215,7 @@ function RoleCell({ row, ctx }: { row: TeamRow; ctx: TeamTableContext }) {
     return (
       <span className="block">
         <span className="text-ink-muted">{roleLabel(row.member.role)}</span>
-        <span className="block text-meta text-ink-faint">
+        <span className="block text-meta text-ink-faint [text-wrap:balance]">
           Another owner can change it.
         </span>
       </span>

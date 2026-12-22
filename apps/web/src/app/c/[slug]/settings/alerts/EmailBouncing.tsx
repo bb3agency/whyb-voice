@@ -40,7 +40,7 @@ export function EmailBouncing({ canWrite, reason }: { canWrite: boolean; reason:
         ))}
       </ul>
       <p className="mt-1 text-meta text-ink-muted">
-        Check the address can receive email, then press Try again. If it still fails, it shows here again.
+        Check that inbox can receive email, then press Try again.
       </p>
       <p className="text-meta text-ink-muted">
         To use a different address,{" "}

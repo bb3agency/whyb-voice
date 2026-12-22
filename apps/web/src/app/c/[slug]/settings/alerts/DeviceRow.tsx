@@ -11,7 +11,7 @@ export function DeviceRow({
 }: {
   label: string;
   hint: string;
-  state: "On" | "Off" | "Paused" | "Not available";
+  state: "On" | "Off" | "Paused" | "Not yet" | "Not available";
   children?: ReactNode;
 }) {
   return (
