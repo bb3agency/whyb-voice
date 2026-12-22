@@ -98,8 +98,11 @@ export function ConfigRow({
             >
               {shown(value)}
             </ExpandableText>
-            <SavedTick at={write && write.recorded !== false ? (receipt?.at ?? 0) : 0} />
           </div>
+          {/* Beside the value, and with no width or gap once it has faded: nothing under it moves. */}
+          <span className="shrink-0 empty:-ml-4 has-[>:empty]:-ml-4">
+            <SavedTick at={write && write.recorded !== false ? (receipt?.at ?? 0) : 0} />
+          </span>
           <RowAction
             field={field}
             tag={tag}
