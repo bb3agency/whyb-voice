@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +11,7 @@ import NotFound, * as notFoundModule from "@/app/not-found";
 import { failureCopy } from "@/components/failureScreen";
 import { OfflineBanner } from "@/components/offline";
 import { ApiProblem } from "@/lib/api/client";
+import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
 
 import { expectNoA11yViolations } from "./a11y";
 import { browserOffline } from "./harness";
@@ -59,10 +60,18 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+let clock = Date.now();
 beforeEach(() => {
   nav.pathname = "/";
   nav.search = "";
   nav.notFound.mockClear();
+  // A minute apart, so one test's "Try again" is not the press the next one remembers.
+  clock += 60_000;
+  vi.spyOn(Date, "now").mockReturnValue(clock);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 /** The shape Next passes an error boundary: a real Error, optionally carrying a digest. */
@@ -114,19 +123,40 @@ describe("the root error boundary", () => {
     expect(document.body.textContent).toContain("Error code");
   });
 
-  it("offers a working retry and a way out of the screen", async () => {
+  it("offers a working retry, that shows it was pressed, and a way out of the screen", async () => {
     const reset = vi.fn();
     const { container } = render(
       <RootError error={crash("boom")} reset={reset} />,
     );
 
-    screen.getByRole("button", { name: "Try again" }).click();
-    expect(reset).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByText("Trying again…")).toBeTruthy();
+    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
 
     // F-21 in one line: Next's default error screen has no anchor at all.
-    const links = Array.from(container.querySelectorAll("a[href]"));
+    const links = Array.from(container.querySelectorAll("a[href]:not([href^=mailto])"));
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["/", "/c"]);
+    expect(screen.getByRole("link", { name: "contact us" }).getAttribute("href")).toBe(
+      `mailto:${SIGNUP_CONTACT_EMAIL}`,
+    );
     await expectNoA11yViolations(container, "app/error.tsx");
+  });
+
+  it("says so when the page stops again, and the next press loads it afresh", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, pathname: "/", reload });
+    const reset = vi.fn();
+    const first = render(<RootError error={crash("boom")} reset={reset} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
+    // The boundary draws the page again, and the page stops again.
+    first.unmount();
+    render(<RootError error={crash("boom")} reset={reset} />);
+    expect(screen.getByRole("alert").textContent).toBe("It stopped again.");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(reset).toHaveBeenCalledTimes(1);
   });
 
   it("unwraps an ApiProblem rather than flattening it to 'something went wrong'", () => {
@@ -168,7 +198,7 @@ describe("the realm error boundaries", () => {
     const { container } = render(
       <AdminError error={crash("boom")} reset={vi.fn()} />,
     );
-    const links = Array.from(container.querySelectorAll("a[href]"));
+    const links = Array.from(container.querySelectorAll("a[href]:not([href^=mailto])"));
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["/admin"]);
   });
 
@@ -177,7 +207,7 @@ describe("the realm error boundaries", () => {
     const { container } = render(
       <ClientRealmError error={crash("boom")} reset={vi.fn()} />,
     );
-    expect(container.querySelector("a[href]")?.getAttribute("href")).toBe(
+    expect(container.querySelector("a[href]:not([href^=mailto])")?.getAttribute("href")).toBe(
       "/c/kirana-mart",
     );
   });
@@ -190,7 +220,7 @@ describe("the realm error boundaries", () => {
     const { container } = render(
       <ClientRealmError error={crash("boom")} reset={vi.fn()} />,
     );
-    expect(container.querySelector("a[href]")?.getAttribute("href")).toBe(
+    expect(container.querySelector("a[href]:not([href^=mailto])")?.getAttribute("href")).toBe(
       "/c/kirana-mart?view=admin",
     );
   });
@@ -200,7 +230,7 @@ describe("the realm error boundaries", () => {
     const { container } = render(
       <ClientRealmError error={crash("boom")} reset={vi.fn()} />,
     );
-    expect(container.querySelector("a[href]")?.getAttribute("href")).toBe("/c");
+    expect(container.querySelector("a[href]:not([href^=mailto])")?.getAttribute("href")).toBe("/c");
   });
 });
 
@@ -263,13 +293,13 @@ describe("the 404", () => {
     const { container } = render(<NotFound />);
     expect(screen.getAllByRole("heading", { level: 1 }).length).toBe(1);
     expect(document.body.textContent).toContain(
-      "could not connect you to that page",
+      "This page does not exist.",
     );
     // Plain language: the reader may be a procurement reviewer following a stale link.
     expect(document.body.textContent).not.toContain("404");
     expect(document.body.textContent).not.toContain("NOT_FOUND");
 
-    const links = Array.from(container.querySelectorAll("a[href]"));
+    const links = Array.from(container.querySelectorAll("a[href]:not([href^=mailto])"));
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       "/",
       "/c",
@@ -283,11 +313,11 @@ describe("the 404", () => {
     const svg = container.querySelector("svg");
     expect(svg, "the 404 renders an inline SVG, never an <img>").not.toBeNull();
     expect(svg?.getAttribute("aria-hidden")).toBe("true");
-    expect(container.querySelectorAll("img").length).toBe(0);
+    expect(container.querySelectorAll('img:not([alt="WHYB Voice"])').length).toBe(0);
     // Remove the figure and the page still says everything it needs to.
     svg?.remove();
     expect(container.textContent).toContain(
-      "could not connect you to that page",
+      "This page does not exist.",
     );
   });
 
@@ -305,15 +335,26 @@ describe("the 404", () => {
   it("offers a realm-appropriate exit when the failed address was inside a realm", () => {
     nav.pathname = "/admin/tenants/nope";
     const { container } = render(<NotFound />);
-    expect(container.querySelector("a[href]")?.getAttribute("href")).toBe(
+    expect(container.querySelector("a[href]:not([href^=mailto])")?.getAttribute("href")).toBe(
       "/admin",
     );
 
     nav.pathname = "/c/kirana-mart/leads/nope";
     const client = render(<NotFound />);
     expect(
-      client.container.querySelector("a[href]")?.getAttribute("href"),
+      client.container.querySelector("a[href]:not([href^=mailto])")?.getAttribute("href"),
     ).toBe("/c");
+  });
+
+  it.each([
+    ["/auth/nope", "/auth/sign-in"],
+    ["/auth/admin/nope", "/auth/admin/sign-in"],
+    // Not inside `/c`, though it starts with the same letter.
+    ["/careers", "/"],
+  ])("sends %s to %s first", (path, href) => {
+    nav.pathname = path;
+    const { container } = render(<NotFound />);
+    expect(container.querySelector("a[href]:not([href^=mailto])")?.getAttribute("href")).toBe(href);
   });
 
   it("is what an unknown legal slug now reaches", async () => {

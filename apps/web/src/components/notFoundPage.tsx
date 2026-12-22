@@ -21,6 +21,8 @@ import { usePathname } from "next/navigation";
 
 import { NotFoundScreen, type Exit } from "@/components/failureScreen";
 import { LookMarker } from "@/components/lookMarker";
+import { ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
+import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
 import { adminConsoleUrl, clientConsoleUrl } from "@/lib/consoleOrigin";
 
 const HOME: Exit = { href: "/", label: "Go to the homepage" };
@@ -38,16 +40,25 @@ const CONSOLE: Exit = {
 };
 const LEGAL: Exit = { href: "/legal", label: "Legal documents" };
 
+const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
+
 /** The way out, chosen for where the reader was when the address failed. */
-function exitsFor(pathname: string | null): Exit[] {
-  if (pathname?.startsWith("/admin")) {
+function exitsFor(path: string | null): Exit[] {
+  const pathname = path ?? "";
+  if (under(pathname, "/admin")) {
     return [
       { href: adminConsoleUrl("/admin"), label: "Back to clients" },
       HOME,
     ];
   }
-  if (pathname?.startsWith("/c")) return [CONSOLE, HOME];
-  if (pathname?.startsWith("/legal")) {
+  if (under(pathname, "/auth/admin")) {
+    return [{ href: adminConsoleUrl(ADMIN_SIGN_IN_PATH), label: "Go to sign-in" }, HOME];
+  }
+  if (under(pathname, "/auth")) {
+    return [{ href: clientConsoleUrl(CLIENT_SIGN_IN_PATH), label: "Go to sign-in" }, HOME];
+  }
+  if (under(pathname, "/c")) return [CONSOLE, HOME];
+  if (under(pathname, "/legal")) {
     return [{ href: "/legal", label: "All legal documents" }, HOME];
   }
   return [HOME, CONSOLE, LEGAL];
@@ -58,7 +69,7 @@ export function NotFoundPage() {
     <>
       <LookMarker anywhere />
       <NotFoundScreen
-        detail="The address is wrong, or the page has moved. Nothing is lost."
+        detail="The address is wrong, or the page has moved."
         exits={exitsFor(usePathname())}
       />
     </>

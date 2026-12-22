@@ -169,12 +169,12 @@ function ChooseAccount() {
       <div className="space-y-3">
         <h1 className="text-title text-ink">Choose an account</h1>
         <p className="text-body text-ink-muted">Your login opens more than one.</p>
-        <ul className="-mx-3 divide-y divide-line">
+        <ul className="divide-y divide-line">
           {accounts.data.accounts.map((account) => (
             <li key={account.slug}>
               <a
                 href={`/c/${account.slug}`}
-                className="flex items-center justify-between gap-3 rounded-md px-3 py-3 text-ink hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
+                className="-mx-3 flex items-center justify-between gap-3 rounded-md px-3 py-3 text-ink hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <Avatar name={account.name} />

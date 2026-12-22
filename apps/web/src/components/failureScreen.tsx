@@ -42,16 +42,19 @@
  * about what to do next.
  */
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import Link from "next/link";
-import { PhoneOff } from "lucide-react";
 
+import { INLINE_LINK } from "@/components/authn/fields";
+import { BrandWordmark } from "@/components/brand";
+import { ActionButton } from "@/components/arc/feedback";
 import { useUnderPageTop } from "@/components/console/pageTop";
 import { DisconnectedCall } from "@/components/illustration/disconnectedCall";
 import { MonoValue, NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
 import { recoverFromMissingChunk } from "@/components/UpdateWatcher";
 import { ApiProblem } from "@/lib/api/client";
+import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
 
 /** One way out of this screen. The first is rendered as the primary action. */
 export interface Exit {
@@ -94,10 +97,15 @@ export function failureCopy(error: unknown): {
   };
 }
 
-/** The frame both states sit in: centred, readable, and correct inside a shell or without one. */
-function Frame({ children }: { children: ReactNode }) {
+/**
+ * The frame both states sit in: centred, readable, and correct inside a shell or without one.
+ * `logo` where no shell is drawn round it: nothing else on the page says whose it is. A
+ * picture rather than a link, because the exits below hold the way to the homepage.
+ */
+function Frame({ children, logo }: { children: ReactNode; logo: boolean }) {
   return (
     <div className="flex min-h-full w-full flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6">
+      {logo ? <BrandWordmark height={36} className="mb-6" /> : null}
       <div data-failure-sheet className="w-full max-w-xl text-center">
         {children}
       </div>
@@ -105,10 +113,10 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-/** The exits, as buttons. First is primary; the rest are secondary and wrap on a phone. */
+/** The exits, as buttons. First is primary; on a phone they stand full width, one under another. */
 function Exits({ exits, before }: { exits: Exit[]; before?: ReactNode }) {
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+    <div className="mt-6 flex flex-col gap-2 *:justify-center sm:flex-row sm:flex-wrap sm:justify-center">
       {before}
       {exits.map((exit, i) => (
         <Link key={exit.href} href={exit.href} className={i === 0 && !before ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
@@ -116,6 +124,65 @@ function Exits({ exits, before }: { exits: Exit[]; before?: ReactNode }) {
         </Link>
       ))}
     </div>
+  );
+}
+
+/** "contact us" in a sentence, as the link to our mailbox. */
+function WithContactLink({ text }: { text: string }) {
+  const [before, after] = text.split("contact us");
+  if (after === undefined) return text;
+  return (
+    <>
+      {before}
+      <a href={`mailto:${SIGNUP_CONTACT_EMAIL}`} className={INLINE_LINK}>
+        contact us
+      </a>
+      {after}
+    </>
+  );
+}
+
+/** Long enough to see that the press was taken: a render that fails again does so at once. */
+const RETRY_WAIT_MS = 600;
+/**
+ * When "Try again" was last pressed. A page that stops again draws this screen anew, so what
+ * the press came to cannot be kept in the component.
+ */
+let retriedAt = 0;
+
+/**
+ * "Try again" on a page that stopped. The first press draws the page again; if that stopped
+ * too, the next one loads it afresh, because what it stopped on may be held in memory.
+ */
+function RetryPage({ again, reset }: { again: boolean; reset: () => void }) {
+  const [waiting, setWaiting] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (again) button.current?.focus();
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [again]);
+  return (
+    <ActionButton
+      ref={button}
+      status={waiting ? "pending" : "idle"}
+      pendingLabel="Trying again…"
+      onClick={() => {
+        setWaiting(true);
+        timer.current = setTimeout(() => {
+          retriedAt = Date.now();
+          if (again) window.location.reload();
+          else {
+            setWaiting(false);
+            reset();
+          }
+        }, RETRY_WAIT_MS);
+      }}
+    >
+      Try again
+    </ActionButton>
   );
 }
 
@@ -143,16 +210,28 @@ export function FailureScreen({
   useEffect(() => {
     recoverFromMissingChunk(error);
   }, [error]);
-  const Heading = useUnderPageTop() ? "h2" : "h1";
+  // Read once: this screen is drawn anew each time the page stops.
+  const [again] = useState(() => Date.now() - retriedAt < 5_000);
+  const inShell = useUnderPageTop();
+  const Heading = inShell ? "h2" : "h1";
   return (
-    <Frame>
+    <Frame logo={!inShell}>
       <NoticeBox
         tone="stop"
         className="text-left"
         title={<Heading className="text-base font-semibold">{heading}</Heading>}
       >
+        {again && reset ? (
+          <p role="alert" className="mt-1">
+            It stopped again.
+          </p>
+        ) : null}
         <p className="mt-1">{detail}</p>
-        {remediation && <p className="mt-2">{remediation}</p>}
+        {remediation && (
+          <p className="mt-2">
+            <WithContactLink text={remediation} />
+          </p>
+        )}
         {reference && (
           <p className="mt-3 text-xs">
             Error code <MonoValue>{reference}</MonoValue>
@@ -162,11 +241,7 @@ export function FailureScreen({
       <Exits
         exits={exits}
         before={
-          reset && (
-            <button type="button" onClick={reset} className={PRIMARY_BUTTON}>
-              Try again
-            </button>
-          )
+          reset && <RetryPage again={again} reset={reset} />
         }
       />
     </Frame>
@@ -184,7 +259,7 @@ export function FailureScreen({
  * the page still says everything it needs to.
  */
 export function NotFoundScreen({
-  heading = "We could not connect you to that page.",
+  heading = "This page does not exist.",
   detail,
   exits,
 }: {
@@ -193,14 +268,10 @@ export function NotFoundScreen({
   exits: Exit[];
 }) {
   return (
-    <Frame>
+    <Frame logo>
       <DisconnectedCall className="mx-auto -mt-4 h-40 w-auto max-w-[240px]" />
-      <p className="mt-2 flex items-center justify-center gap-2 text-meta font-semibold text-ink-faint">
-        <PhoneOff aria-hidden className="h-3.5 w-3.5" />
-        Page not found
-      </p>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-balance text-ink">{heading}</h1>
-      <p className="mt-3 text-sm text-ink-muted">{detail}</p>
+      <h1 className="mt-2 text-balance text-title text-ink">{heading}</h1>
+      <p className="mt-2 text-body text-ink-muted">{detail}</p>
       <Exits exits={exits} />
     </Frame>
   );

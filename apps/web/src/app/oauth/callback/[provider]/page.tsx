@@ -18,11 +18,20 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Providers } from "@/app/providers";
+import { AUTH_BUTTON } from "@/components/authn/fields";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { PRIMARY_BUTTON, Skeleton } from "@/components/ui";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
+import { lookup } from "@/lib/lookup";
 
-import { noteOAuthReturn, oauthStartedFrom } from "../../../c/[slug]/integrations/oauthReturn";
+import { noteOAuthReturn, oauthStartedFrom, PROVIDER_KINDS } from "../../../c/[slug]/integrations/oauthReturn";
+
+/** As its own company writes it, by the last part of its return address. */
+const PROVIDER_NAMES: Record<string, string> = {
+  google: "Google",
+  zoho: "Zoho",
+  hubspot: "HubSpot",
+};
 
 export default function OAuthCallbackPage({ params }: { params: Promise<{ provider: string }> }) {
   const [problem, setProblem] = useState<string | null>(null);
@@ -32,6 +41,7 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
   const [inPopup, setInPopup] = useState(false);
   // The Integrations screen that started this connection, when this browser knows it.
   const [restart, setRestart] = useState<string | null>(null);
+  const [name, setName] = useState<string | undefined>();
 
   useEffect(() => {
     let cancelled = false;
@@ -46,6 +56,11 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
       window.history.replaceState(null, "", url.pathname);
       setInPopup(Boolean(window.opener));
       setRestart(oauthStartedFrom());
+      setName(lookup(PROVIDER_NAMES, provider));
+      if (lookup(PROVIDER_KINDS, provider) === undefined) {
+        setProblem("This link is not one of ours.");
+        return;
+      }
       if (refused || !code || !state) {
         setProblem("Cancelled before it finished.");
         return;
@@ -74,13 +89,13 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
             moving ground, text without a card behind it runs over the pattern. */}
         <AuthCard>
           {problem ? (
-            <div className="space-y-4">
+            <>
               {/* The sentence names where to start again and the one button goes exactly
                   there. A popup is closed (its opener still shows Integrations); a full-page
                   return goes to the Integrations screen that started it, or, when this
                   browser has no record of one, through the `/c` junction. */}
               <AuthHeading
-                title="Not connected"
+                title={name ? `${name} is not connected` : "Not connected"}
                 lead={`${problem} ${
                   inPopup
                     ? "Close this window and start again on Integrations."
@@ -93,32 +108,32 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
                 <button
                   type="button"
                   onClick={() => window.close()}
-                  className={`${PRIMARY_BUTTON} w-full justify-center`}
+                  className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}
                 >
                   Close this window
                 </button>
               ) : restart ? (
-                <Link href={restart} className={`${PRIMARY_BUTTON} w-full justify-center`}>
+                <Link href={restart} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
                   Open Integrations
                 </Link>
               ) : (
-                <Link href={clientConsoleUrl("/c")} className={`${PRIMARY_BUTTON} w-full justify-center`}>
+                <Link href={clientConsoleUrl("/c")} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
                   Open your console
                 </Link>
               )}
-            </div>
+            </>
           ) : leftOpen ? (
-            <div className="space-y-4">
+            <>
               <AuthHeading title="Connected" lead="You can close this window." />
-              <Link href={leftOpen} className={`${PRIMARY_BUTTON} w-full justify-center`}>
+              <Link href={leftOpen} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
                 Back to Integrations
               </Link>
-            </div>
+            </>
           ) : (
-            <div className="space-y-4">
+            <>
               <AuthHeading title="Connecting your account" />
               <Skeleton rows={2} label="Finishing the connection…" />
-            </div>
+            </>
           )}
         </AuthCard>
       </AuthPageFrame>

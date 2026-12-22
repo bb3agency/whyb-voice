@@ -24,7 +24,7 @@ describe("the connect callback when the provider refused", () => {
   it("offers the console in a full-page return this browser did not start", async () => {
     window.history.replaceState(null, "", "/oauth/callback/google?error=access_denied");
     await mount();
-    expect(await screen.findByText("Not connected")).toBeTruthy();
+    expect(await screen.findByText("Google is not connected")).toBeTruthy();
     expect(screen.getByText(/Start again from your console\./)).toBeTruthy();
     const link = screen.getByRole("link", { name: "Open your console" });
     expect(link.getAttribute("href")).toBe("/c");
@@ -43,7 +43,7 @@ describe("the connect callback when the provider refused", () => {
   it("has one page heading in every state", async () => {
     window.history.replaceState(null, "", "/oauth/callback/google?error=access_denied");
     await mount();
-    await screen.findByText("Not connected");
+    await screen.findByText("Google is not connected");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 });
