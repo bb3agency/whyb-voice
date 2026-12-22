@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**3022 faults: 68 A (broken or unreadable), 824 B (clearly wrong), 2130 C (polish).** 30 of 21 areas are in.
+**3149 faults: 76 A (broken or unreadable), 863 B (clearly wrong), 2210 C (polish).** 31 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -36,6 +36,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [35-after-save-integrations-billing](35-after-save-integrations-billing.md) | Integrations | 0 | 12 | 14 |
 | [36-after-save-admin-money](36-after-save-admin-money.md) | 36 After a save: admin main and admin money (second round) | 4 | 29 | 33 |
 | [37-after-save-admin-client](37-after-save-admin-client.md) | Admin client pages and operator tools, after a save (key 37) | 1 | 21 | 70 |
+| [38-after-save-admin-ops](38-after-save-admin-ops.md) | After a save: admin operations (ops, configuration, engine, voices, voice comparison, how agents speak, call m | 8 | 39 | 80 |
 | [39-keyboard-widths](39-keyboard-widths.md) | Keyboard, focus, odd widths, short windows, loading and print | 2 | 23 | 50 |
 
 | # | Severity | Where | What is wrong | Status |
@@ -106,6 +107,14 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 36-3 | A | T/credits, Refund, accepted / 375 | The form empties and the receipt starts at y=804 of 812. | open |
 | 36-47 | A | /admin when the server asks for two-step verification (rare) / 1440, 1 | A bare page and a dead end: | open |
 | 37-1 | A | Agent page, Script: typed words, then a link in the page's own row (Nu | A script that has been typed but not saved is thrown away without a word. | open |
+| 38-1 | A | ops, Vendor deletion, The answer | Typing the proof and then pressing Escape, the cross or outside closes the drawer without a question and the words are gone. | open |
+| 38-2 | A | config, "Chance of naming the wrong best campaign" (campaign_best_fals | This setting can never be saved from the console. | open |
+| 38-3 | A | config, "Tell the agent we rang them" (caller_rang_recently_hours), ro | 72 hours is shown as "1 min 12 s", and typing 24 says "That is 24 seconds.": | open |
+| 38-4 | A | config > Per-minute rates, Record the rate, refused (409), 1440 and 37 | The reason for the refusal is drawn under the whole list, off the window: | open |
+| 38-5 | A | config > Model prices (Confirm price) at 375, data use (Record attesta | The reason stands at the top of a long form, above the window: | open |
+| 38-6 | A | config > Rate card, Record card, refused (409), 1440 and 375 | The reason is drawn at the top of the form, far above the window: | open |
+| 38-7 | A | ops, Call loop on Pipecat Cloud, Create the agent | Pressing it with an empty Build id is not stopped: | open |
+| 38-8 | A | voices, Add voices, every row with a preview, 1440 and 1024 | The tick box cannot be ticked at its middle: | open |
 | 39-1 | A | Every console page, client and operator, 1440 and 375 | Page Down, Space and End do nothing after a page opens. | fixed c7fa5d0 |
 | 39-2 | A | /credits, /invoice, /spend, /usage, /setup, /setup/existing-number, /v | An old address opens an empty cream page in the old look with the wrong title ('Agents', 'Dashboard', 'Operations'), then the whole frame turns white  | fixed c7fa5d0 |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | fixed 9973f1a |
@@ -146,11 +155,11 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-6 | B | /c pinned cards, wide | Up and down arrows move a card, but at 1440 the cards stand side by side, so "down" moves it right. | fixed 62684e0 |
 | 03-7 | B | /c, /performance, all widths | "vs the previous 7 days" is printed under every figure (4 on the dashboard, 6 on Performance). | open |
 | 03-8 | B | /c, Credit and spend, 1440 | "Calling credit left" then "About 171 to 240 minutes left" at 26px: | open |
-| 03-9 | B | /performance, wide and phone | Five charts are a panel with the chart inside it with its title hidden, which the HOW-TO tells us not to do. | open |
+| 03-9 | B | /performance, wide and phone | Five charts are a panel with the chart inside it with its title hidden, which the HOW-TO tells us not to do. | fixed 31b105c |
 | 03-10 | B | /performance, filter panel | The switch "Include my test calls" stands on the label line of Dates, at the far right, 58px above the row of controls it belongs with. | open |
 | 03-11 | B | /performance, "Day by day, week by week", 1440 | The panel is stretched to the height of the two chart panels beside it, leaving 112px of white under the last row (68px over 26px in the staff view, a | open |
 | 03-12 | B | /performance, How fast your agent answered | Words in the figure's place: | open |
-| 03-13 | B | /performance, busy hours, Show as table | The table is 25 columns: | open |
+| 03-13 | B | /performance, busy hours, Show as table | The table is 25 columns: | fixed 31b105c |
 | 03-14 | B | /performance dates on a phone | The date box is cut at its foot: | open |
 | 03-15 | B | /quality head | One chip for each report stands in the page head for ever: | open |
 | 03-16 | B | /attention | Buttons say "Add credits"; everywhere else (dashboard head, tile, billing) it is "Add credit". | open |
@@ -261,17 +270,17 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 07-12 | B | /calls/<id> Show where (4 step rows, What went wrong) | Pressing with a mouse or finger scrolls the conversation but nothing marks which line was meant. | open |
 | 07-13 | B | /calls, 1440 and 1024 | Outcome chips wrap to two lines ("Appointment moved", "Question answered") though the row has room. | open |
 | 07-15 | B | /calls saved view, all widths | After choosing a view and pressing Clear all (or changing any filter) the picker still says "Call saved view 1" and the line still says "Shows calls f | open |
-| 07-16 | B | /calls saved view | "Delete view" deletes at one press, with no question and no undo | open |
+| 07-16 | B | /calls saved view | "Delete view" deletes at one press, with no question and no undo | kit request |
 | 07-17 | B | /calls Missed, with "Not handled yet" or a call-back filter on | "Call them again" does not carry those two filters, so the plan covers more people than the list on screen. | open |
-| 07-18 | B | /calls broken, all widths | Two red notices stacked. | open |
+| 07-18 | B | /calls broken, all widths | Two red notices stacked. | kit request |
 | 07-19 | B | /make-a-call broken, all widths | Where the Agent field should be: | open |
 | 07-20 | B | /make-a-call, 375, empty number | Call now is at the foot of the form. | open |
 | 07-21 | B | /make-a-call, after a call that nobody answered (from code; the sample | The progress bar ticks "Talking" as done for No answer, Busy and Did not connect, because an ended call jumps to step 3 and every earlier step gets a  | open |
 | 07-22 | B | /callbacks, all widths | The time a call-back finished ("13 Dec, 11:30 pm") sits in the column headed "Action" with no label, 200 to 400 px from the status it belongs to; on a | open |
-| 07-23 | B | /callbacks, all widths | Rows that are finished ("Ran out of time", "Called", "Cancelled") have a tick box and count in "2 call-backs selected", though they cannot be moved or | open |
+| 07-23 | B | /callbacks, all widths | Rows that are finished ("Ran out of time", "Called", "Cancelled") have a tick box and count in "2 call-backs selected", though they cannot be moved or | kit request |
 | 07-24 | B | /callbacks, 1440 and 1024 | On one row: | open |
-| 07-25 | B | /callbacks, all widths | Rows name only the number; to learn who it is the owner must press Open lead. | open |
-| 07-26 | B | /follow-ups, all widths | On the filled "New Follow-up" button Pip's mark is dark green on dark green: | open |
+| 07-25 | B | /callbacks, all widths | Rows name only the number; to learn who it is the owner must press Open lead. | not ours: the API sends no name with a call-back |
+| 07-26 | B | /follow-ups, all widths | On the filled "New Follow-up" button Pip's mark is dark green on dark green: | kit request |
 | 07-27 | B | /follow-ups/<id> draft | "Not published yet. | open |
 | 07-28 | B | /follow-ups/<id> Change the wait | Typing "abc" shows "Enter a whole number." while the field keeps its green focus border; the box is not marked wrong for a screen reader and the messa | open |
 | 07-29 | B | /follow-ups/<id> Results, 375 | Under each step a bare "—" with no label. | open |
@@ -283,10 +292,10 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-5 | B | /leads phone list, 375 | The last-call sentence is meant to stop at two lines; it runs to 6 lines with long text and 3 with ordinary text, a card grows to about 300px | open |
 | 08-6 | B | /leads, default five columns, 1024 and 1280 | Stage, Call and the row menu are all off the right edge; the last visible column is cut mid-word ("Appointment move"). | open |
 | 08-7 | B | /leads with 12 columns 1440, 17 columns 1024 | 1937px of table in 1103px (834px hidden); 2994px in 687px. | open |
-| 08-8 | B | /leads table scrolled sideways, 1440 and 1024 | The next column is cut mid-letter against the pinned name ("ck booked", "he price") with no line or shadow, so the row reads as one broken word | open |
-| 08-9 | B | /leads table, many rows, 1440 and 1024 | The line between rows is missing under the pinned Name cell on some rows (the gap is the whole 175px of the column), so the list looks broken in patch | open |
-| 08-10 | B | /leads, row under the pointer | The row turns grey but the pinned Name cell stays white | open |
-| 08-11 | B | /leads scrolled sideways | The tick boxes scroll away while the name stays, so you cannot tick people while reading the far columns | open |
+| 08-8 | B | /leads table scrolled sideways, 1440 and 1024 | The next column is cut mid-letter against the pinned name ("ck booked", "he price") with no line or shadow, so the row reads as one broken word | kit request |
+| 08-9 | B | /leads table, many rows, 1440 and 1024 | The line between rows is missing under the pinned Name cell on some rows (the gap is the whole 175px of the column), so the list looks broken in patch | kit request |
+| 08-10 | B | /leads, row under the pointer | The row turns grey but the pinned Name cell stays white | kit request |
+| 08-11 | B | /leads scrolled sideways | The tick boxes scroll away while the name stays, so you cannot tick people while reading the far columns | kit request |
 | 08-12 | B | Lead page and list, "Mark this lead" dialog | Offers "Won / Lost / Interested" while the account calls those stages "Visited / Not coming". | open |
 | 08-13 | B | /leads table header and hidden labels | The column is "Status"; every other place says "Stage" | open |
 | 08-14 | B | /leads top of page, 1024, 1440, 375 | The first person starts 546px down at 1024, 462 at 1440 and 1280, 510 on a phone: | open |
@@ -295,10 +304,10 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-17 | B | /leads More filters open, 1440 | Controls end in uneven rows (Call-back and Test calls alone on a second); label styles differ in one row: | open |
 | 08-18 | B | /leads More filters, captured details | Chips say "Dental check-up 5 · retired" | open |
 | 08-19 | B | /leads ticked, 1440 and 1024 | Two separate bars for ticked people: | open |
-| 08-20 | B | /leads ticked, 1024 | "Review" and "Clear selection" fall under the count on a second line, left | open |
+| 08-20 | B | /leads ticked, 1024 | "Review" and "Clear selection" fall under the count on a second line, left | kit request |
 | 08-21 | B | /leads ticked | The filled button says "Review", which does not say it changes the stage | open |
 | 08-22 | B | /leads, a question typed, 1440 | "A question can't be exported. | open |
-| 08-23 | B | /leads on a phone | Calling, marking and WhatsApp hide behind a sideways swipe and nothing on the row says so | open |
+| 08-23 | B | /leads on a phone | Calling, marking and WhatsApp hide behind a sideways swipe and nothing on the row says so | kit request |
 | 08-24 | B | /leads on a phone | Ticking people, changing many at once, adding to a campaign, Open the last call and Copy phone number do not exist on a phone | open |
 | 08-25 | B | /leads on a phone, Filters | "Filters" opens another closed fold "More filters, Show": | open |
 | 08-26 | B | /settings/lead-details, page failed, 1440 and 375 | "We could not load this. | open |
@@ -313,10 +322,10 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-35 | B | /lead-sources | "Waiting for you", 14 people needing a choice, comes after a full panel of figures and looks like any other panel; the map planned it first and amber | open |
 | 08-36 | B | /lead-sources, 1024 | "Send test lead" breaks onto two lines (102x46), 13px one side and 16 the other | open |
 | 08-37 | B | /lead-sources, When to call, 1440 | "Add holiday" stands about 100px away from its date box | open |
-| 08-38 | B | /lead-sources, five folds open, 1440 and 375 | The space above the first line differs by fold: | open |
+| 08-38 | B | /lead-sources, five folds open, 1440 and 375 | The space above the first line differs by fold: | kit request |
 | 08-39 | B | /lead-sources, Fields your form sends | "What this form is" uses the browser's blue radios; every other radio is green | open |
 | 08-40 | B | /lead-sources, Fields, Add a detail, 375 | Hints are cut: | open |
-| 08-41 | B | /settings/lead-details, a campaign with a long name, 375 | The name is squeezed to 90px and seven lines while the space under the chips is empty; the line below starts left of the name | open |
+| 08-41 | B | /settings/lead-details, a campaign with a long name, 375 | The name is squeezed to 90px and seven lines while the space under the chips is empty; the line below starts left of the name | not ours: the campaign fold keeps its look and its file is another fixer's |
 | 08-42 | B | /settings/lead-details, nothing made yet, 1440 and 375 | Two filled green buttons at once, New campaign and New line | open |
 | 08-43 | B | /settings/lead-details, New ones start with | Says "Standard details for clinic." and right under it "Drafting your details" or "Nothing here yet." and then "Only the fixed details." Three answers | open |
 | 08-44 | B | /settings/lead-details, folds under Campaigns and Inbound lines | Folds stand 32px apart (decided 12), while Collapse all sits 6px above the first | open |
@@ -909,6 +918,45 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 37-20 | B | Language model, saved, all widths. Seen | Three lines disagree: | open |
 | 37-21 | B | Lead details, Replace on 1 campaign, done, all widths. Seen | After a red, not-to-be-undone replace, the dialog closes and the fold it was started from snaps shut. | open |
 | 37-22 | B | Do-not-call, search the full list, number found. Seen | Dead end: | open |
+| 38-9 | B | ops, Halt all outbound, Resume outbound, Switch slowdown mode, Resend  | For the two seconds in which the button shows its tick ("Halted", "Resumed", "Switched", "Queued") it is greyed out, so the good news looks like a dea | open |
+| 38-10 | B | ops, Halt all outbound, 375 | After the press the button has moved 64px down (20px at 1440) because the state line and reason appear above it; on the phone it leaves the window, so | open |
+| 38-11 | B | ops, Halt, Slowdown, vendor answer: save refused for good (403) or tak | The button changes to a green "Try again" though another press can only fail again; the notice above pushes it down 26px (1440), 68px (375), 72px in t | open |
+| 38-12 | B | ops, Slowdown mode, after the switch | The select keeps the mode just chosen, so the form at once shows a red notice that the platform is already in that mode, and the option in the box is  | open |
+| 38-13 | B | ops, Resend stuck messages, after the press | The answer ("19 messages queued to resend") appears far above the button, off the window on both widths, beside a second green notice "Nothing is stuc | open |
+| 38-14 | B | ops, Vendor deletion, Save the answer | The drawer closes and the row is gone but nothing says it was recorded: | open |
+| 38-15 | B | config, 5 drawers of 363 at 1440x900 (Test Koyal on chosen accounts, T | Measured list of who has known fault 1 of the first round: | open |
+| 38-16 | B | config, "Shadow comparison store", 375 | The four choices do not fit: | open |
+| 38-17 | B | config, "Platform default LLM", 375 | The chosen value is cut inside the closed box: | open |
+| 38-18 | B | config, "Supplier registered address" at 1440 and 375, "Where Bolna's  | One-line box for a long value: | open |
+| 38-19 | B | config, 207 of 364 drawers at 375, 14 at 1440 | The title runs to two lines because "Change" is put before a name that is already a sentence ("Change Tell us when the Plivo balance is low") | open |
+| 38-20 | B | config, 29 settings that reach live agents | "Applies to live agents now" runs 4 to 6 lines at 1440 and 5 to 9 at 375, the same sentence each time (the first round listed this on one setting; it  | open |
+| 38-21 | B | config, after every save | The result says for the third time what the row above it already shows: | open |
+| 38-22 | B | config, save refused because the person may not (403) or because the s | The button turns into a green "Try again" though pressing it can never work, and a red ring stays round it | open |
+| 38-23 | B | config, somebody else saved first (412) | One fact five times: | open |
+| 38-24 | B | config, 412, after Keep mine | The question is answered but a red "Changed meanwhile. | open |
+| 38-25 | B | engine, Try again and Try all again on agents that did not move | After a press the row's button sits grey as "Trying..." with nothing saying when it ends, focus is lost to the page, and a toast tells the reader to w | open |
+| 38-26 | B | engine, Bolna, Try it with one agent, after Move this agent | The form does not clear: | open |
+| 38-27 | B | engine set-up, Does it answer?, 375 | The answers appear under the bottom of the window (y 824 of 812) after "Asked": | open |
+| 38-28 | B | config > Per-minute rates, after Record the rate | "Recorded. | open |
+| 38-29 | B | config > Rate card, Record card with no start day, 375 | Pressing Record card seems to do nothing: | open |
+| 38-30 | B | config, every inline form that closes after a save (Phone number price | Focus drops to the page, and because the form above the finger folds away the page moves under it: | open |
+| 38-31 | B | config, saying that it worked | Four ways on one page: | open |
+| 38-32 | B | config > Rate card, after Record card, 1440 and 375 | The form (more than a window high) closes and the page stays where it was scrolled, so the operator lands in the middle of the "Prices" settings list, | open |
+| 38-33 | B | config > Credentials, Test with the vendor, 1440 and 375 | The button turns to a tick and "Checked" also when the vendor REFUSED the key, when it could not be reached and when no check exists for that key type | open |
+| 38-34 | B | config > Credentials, Test with the vendor and Install or Rotate, refu | The answer opens above the fields and pushes both buttons down: | open |
+| 38-35 | B | config > Credentials > Key management, Re-lock every key | The result stands above the form and pushes the button off the window: | open |
+| 38-36 | B | config > Credentials > Key management, Re-lock with keys that failed | The button shows a tick and "Re-locked" while the red notice says "3 could NOT be unlocked by any master key the server has." | open |
+| 38-37 | B | voices, voice drawer, after Save name, Save tags, Archive, Restore; Ad | Focus is lost to the page while the drawer is open. | open |
+| 38-38 | B | voice comparison, Start the round, 375 | The new round opens at the place the page was scrolled to: | open |
+| 38-39 | B | voice comparison, Start the round or Save and next, refused, 375 and 1 | The reason comes in above the button and pushes it off: | open |
+| 38-40 | B | how agents speak, Words agents use, Add or Edit, refused (409) | "Already changed" opens at the top of the fold, not in the form: | open |
+| 38-41 | B | call mistakes, Use this rule and Take it out, after the answer | The dialog has no close of its own: | open |
+| 38-42 | B | a person without the right, /admin/ops/pip-quality, reply speed, reply | "Not allowed. | open |
+| 38-43 | B | call mistakes, Waiting for you, Dismiss, 1440 and 375 | The row vanishes with no word that it was dismissed and no Undo, and the next row slides up so that its own Dismiss is under the finger: | open |
+| 38-44 | B | voice comparison, Save and next, 1440 and 375 | Focus is lost to the page after every pair, up to 36 times in one round: | open |
+| 38-45 | B | config, every Change drawer that scrolls, 375 | Tabbing to the reason box leaves it behind the pinned foot: | open |
+| 38-46 | B | ops, Our telemarketer registration, after Record | The form stays open, still full with the old reason, and its button goes grey. | open |
+| 38-47 | B | config, every Change drawer whose setting was last changed by somebody | The "Now:" line does not break a long word: | open |
 | 39-3 | B | Every dialog that opens with focus on its panel: campaign Delete draft | Shift+Tab as the first key leaves the dialog and lands on the page behind it. | fixed c7fa5d0 |
 | 39-4 | B | Add credit drawer (from Add credit and from Try again), 1440 | Tab goes amount, method, 'Details', then out of the drawer to nothing, on every round. | fixed c7fa5d0 |
 | 39-5 | B | T/numbers, 'Add a number' drawer, 1440 | After 8 Tabs focus leaves the drawer. | fixed c7fa5d0 |
@@ -918,7 +966,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 39-9 | B | /settings/business opening hours, /setup, 320 | '09:00 AM' is cut to '09:00 A' under the clock icon in both boxes. | open |
 | 39-10 | B | /account 'Every device', and other settings rows with a wide button, 3 | The explanation is squeezed to about 60px: | open |
 | 39-11 | B | /leads table, 768 | 'Added' is cut and the row menu is off the screen; the 'Not coming' chip stands alone on a second line. | open |
-| 39-12 | B | /leads table, 1280 | The table is 1,618px in a 943px frame: | open |
+| 39-12 | B | /leads table, 1280 | The table is 1,618px in a 943px frame: | not a fault: the live app opens on five columns, only the sample data returns them all |
 | 39-13 | B | Lists and settings, 1920 (measured on every console page) | The control stands over 1,000px of empty row from the words it belongs to on 50 addresses. | open |
 | 39-14 | B | Every client page while an announcement or maintenance notice is live, | The notice arrives last and pushes the whole console down 41px (top bar 0 to 41, title 88 to 129) after the page can be read and pressed. | open |
 | 39-15 | B | Every operator page, loading | The red 'Calls have stopped' strip arrives last and pushes the whole console down 38px (56 to 94), on about 35 pages. | open |
@@ -1020,17 +1068,17 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 02-34 | C | The kit page itself | Its drawer note says "Unsaved typing asks before it closes"; it does not. | open |
 | 03-21 | C | Page heads | The filled button is 37 high with 16px sides, the bordered ones beside it 35 with 12px. | open |
 | 03-22 | C | /c, Latest calls and others | Cards end with more white than they begin with: | open |
-| 03-23 | C | /c, pinned charts | Charts in Pip's cards start their numbers 20px in from the title's edge and stop 8px short of the right edge; the panel charts above run edge to edge. | open |
-| 03-24 | C | /performance Activity chart | Same: | open |
+| 03-23 | C | /c, pinned charts | Charts in Pip's cards start their numbers 20px in from the title's edge and stop 8px short of the right edge; the panel charts above run edge to edge. | fixed 31b105c |
+| 03-24 | C | /performance Activity chart | Same: | fixed 31b105c |
 | 03-25 | C | Date range picker | The chosen stretch is drawn as loose squares with gaps of 4 to 9px, uneven because each column takes its heading's width. | open |
-| 03-26 | C | All charts | Axis words are 11px, the hour words on the busy chart 10px and pale. | open |
-| 03-27 | C | Charts, "Show as table" | Numbers stand at the left of their column, headings bold; the tables elsewhere put numbers at the right. | open |
+| 03-26 | C | All charts | Axis words are 11px, the hour words on the busy chart 10px and pale. | fixed 31b105c |
+| 03-27 | C | Charts, "Show as table" | Numbers stand at the left of their column, headings bold; the tables elsewhere put numbers at the right. | fixed 31b105c |
 | 03-28 | C | /c, This week | The Calls figure stands 2px lower than the three beside it (540 against 538), because of its small line. | open |
 | 03-29 | C | /c, pinned cards on a phone | The title's middle is 9px lower than the arrows and X beside it (350 against 341). | fixed 62684e0 |
 | 03-30 | C | /c, Needs you | "Ready to book" chip, then "6 caller nouns at Ready to book": | open |
 | 03-31 | C | /c, Agents now | A line starts with a small letter: | open |
 | 03-32 | C | /c, notices | Rows in the notice panel start 34px in (coloured bar), every other panel 20; "Details" ends 3px before the buttons under it. | open |
-| 03-33 | C | /c, How callers sounded | The ring sits at the left of its panel with 190px of empty white beside it; at 1024 the same. | open |
+| 03-33 | C | /c, How callers sounded | The ring sits at the left of its panel with 190px of empty white beside it; at 1024 the same. | fixed 31b105c |
 | 03-34 | C | /c, trial | Free minutes: | open |
 | 03-35 | C | /c, trial, last test calls | The length is in the machine typeface ("3:09"), every other call length in the page's own. | open |
 | 03-36 | C | /c, removing a pinned card fails | The toast says one sentence twice ("The sample API saves nothing" / "The sample API saves nothing. | open |
@@ -1354,7 +1402,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 06-130 | C | This area's code, 35 uses in 20 files | `font-medium` asks for a weight the Nilo face does not have, so it looks like regular text | open |
 | 06-131 | C | Code comments | Two say what is no longer so: | open |
 | 07-14 | C | /calls, 375 | The same chip wraps for "Appointment moved" (142 px box) because the right column is capped | open |
-| 07-34 | C | /calls filters 1440 and 1024; Make this call a test; about 35 other fi | `FIELD` followed by `mt-0` keeps its 4 px top margin, because the stylesheet writes `.mt-1` after `.mt-0`. | open |
+| 07-34 | C | /calls filters 1440 and 1024; Make this call a test; about 35 other fi | `FIELD` followed by `mt-0` keeps its 4 px top margin, because the stylesheet writes `.mt-1` after `.mt-0`. | fixed |
 | 07-35 | C | /calls table, all widths from 640 | The number after the name sits about 2 px lower than the name, and "Live" and "Test call" sit higher than the number | open |
 | 07-36 | C | /calls and /calls/<id>, missed calls | "0:00" is shown as the length of a call nobody answered, on desktop and in the call's header; the phone list leaves it out | open |
 | 07-37 | C | /calls/<id> header | Facts have no labels: | open |
@@ -1367,37 +1415,37 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 07-44 | C | WhatsApp action | "Send a WhatsApp" (row menu, dialog title), "Send WhatsApp" (call page), "WhatsApp" (swipe) | open |
 | 07-45 | C | /calls preview card (hover and keyboard focus), 1440 | The card opens over the row's own summary and the next row, and for most calls repeats what the row says (name, number, line, direction, agent, time). | open |
 | 07-46 | C | /calls filters opened, 375 | Chips take three rows and each select its own row at a different width (124, 225, 165, 200 px): | open |
-| 07-47 | C | /calls phone, filters closed | Filters, Saved view and Save this view take three rows, about 180 px, before the first call; the first call starts at y 465 of 812 | open |
-| 07-48 | C | /calls Save this view form, 1440 | The Save button is 30 px beside a 35 px field; the row jumps 13 px taller, and "Name this view" floats above while "Saved view" sits beside its box | open |
+| 07-47 | C | /calls phone, filters closed | Filters, Saved view and Save this view take three rows, about 180 px, before the first call; the first call starts at y 465 of 812 | kit request |
+| 07-48 | C | /calls Save this view form, 1440 | The Save button is 30 px beside a 35 px field; the row jumps 13 px taller, and "Name this view" floats above while "Saved view" sits beside its box | kit request |
 | 07-49 | C | /calls saved view line | "one agent's, one campaign's, one Inbound line's" reads broken and names none of them | open |
-| 07-50 | C | /calls filtered | "Clear all" starts 5 px right of the chips above it when it wraps to its own line; the chip's × leaves 7 px right against 11 px left | open |
+| 07-50 | C | /calls filtered | "Clear all" starts 5 px right of the chips above it when it wraps to its own line; the chip's × leaves 7 px right against 11 px left | kit request |
 | 07-51 | C | /calls filtered-empty, all widths | "No calls match this filter" has no full stop ("No calls yet." has one) and says "filter" when ten are on; 58 px are empty under the button against 18 | open |
 | 07-52 | C | /calls empty, all widths | With no calls at all the page still offers Export CSV (an empty file), "Let Pip do this" (summarise nothing) and every filter; the panel has 36 px und | open |
 | 07-53 | C | /calls empty | "Make a test call" goes to the Agents list, not to a test call | open |
 | 07-54 | C | /calls phone | "Swipe a call for quick actions." stays under the title for ever, and is the only sign that a call can be acted on from the list | open |
-| 07-55 | C | /calls, date panel, 1440 and 375 | 35 to 40 px stay empty at the foot of the calendar (a place kept for a hint shown only between two presses) | open |
+| 07-55 | C | /calls, date panel, 1440 and 375 | 35 to 40 px stay empty at the foot of the calendar (a place kept for a hint shown only between two presses) | kit request |
 | 07-56 | C | /calls row menu and Missed box | "Call them again" is a filled button on a page whose other buttons are quiet; the notice inside it has a grey bar and starts 34 px in, while the panel | open |
-| 07-57 | C | /calls sort headings; all lists at 375 | On a phone no list here can be sorted, and /callbacks has no way to tick all rows, because the heading row that holds both is hidden | open |
+| 07-57 | C | /calls sort headings; all lists at 375 | On a phone no list here can be sorted, and /callbacks has no way to tick all rows, because the heading row that holds both is hidden | kit request |
 | 07-58 | C | /calls/<id> Conversation | "Listen to this call" sits on its own row under the title with 28 px above it, then a line, then "Personal details are hidden here.", then the languag | open |
 | 07-59 | C | /calls/<id> player | Mute is 28 px tall beside 30 px buttons; "Private to this page." does not say what is private; at 375 Download drops alone to a second row | open |
 | 07-60 | C | /calls/<id> Copy link for your team | With no talk share (missed or live call) the panel holds only this button and its caption, a whole card for one small action; button to caption is 4 p | open |
 | 07-61 | C | /calls/<id> What went wrong on this call | 30 px under the last row against 18 px above the title | open |
-| 07-62 | C | /calls/<id> Make this call a test | A second filled button ("Save test") on a page that already has Call back now; the title is 15 px where every other card title is 17; Remove has 7.3 p | open |
+| 07-62 | C | /calls/<id> Make this call a test | A second filled button ("Save test") on a page that already has Call back now; the title is 15 px where every other card title is 17; Remove has 7.3 p | not ours: the test-call form belongs to Improve, filed for its fixer |
 | 07-63 | C | /calls/<id> all cards | Twelve cards in the side column with near-equal titles: | open |
 | 07-64 | C | /calls/<id> How the call went | "Looked up your information when it was needed" is a system matter in a list for owners, and its figure prints as a range ("3 to 9 of 3" in the sample | open |
-| 07-65 | C | /calls/<id> refused for staff | Three grey buttons in the header and one in the Conversation title, plus two sentences "Only an account owner can…" in two places | open |
+| 07-65 | C | /calls/<id> refused for staff | Three grey buttons in the header and one in the Conversation title, plus two sentences "Only an account owner can…" in two places | left: each greyed control keeps its own reason beside it, and one shared line would hide it on touch |
 | 07-66 | C | /calls/<id> and /follow-ups/<id> broken | The title falls back to the list's name ("Call logs", "Follow-ups") under a link "All calls" to the same list, so the page looks like the list | open |
-| 07-67 | C | all broken states here | "Your calls did not load. | open |
+| 07-67 | C | all broken states here | "Your calls did not load. | kit request |
 | 07-68 | C | /callbacks, 1440 and 1024 | "How it works" floats on the canvas at the right as a 288 px strip, its title and "Show" 134 px apart; at 1024 it drops to the left with its arrow 270 | open |
-| 07-69 | C | /callbacks, 375 | The tick box's right edge is at 332 and the panel's content edge at 342 (10 px short); the ticked row's fill stops 5 px from the panel's sides | open |
-| 07-70 | C | /callbacks, 375, one or more ticked | The bar wraps: | open |
-| 07-71 | C | /callbacks, 1440, ticked | The bar lies over the last rows (it covers the note of row five) with a gap of 12 px under it | open |
+| 07-69 | C | /callbacks, 375 | The tick box's right edge is at 332 and the panel's content edge at 342 (10 px short); the ticked row's fill stops 5 px from the panel's sides | kit request |
+| 07-70 | C | /callbacks, 375, one or more ticked | The bar wraps: | kit request |
+| 07-71 | C | /callbacks, 1440, ticked | The bar lies over the last rows (it covers the note of row five) with a gap of 12 px under it | kit request |
 | 07-72 | C | /callbacks, 1440 | Number, links and date are not on one line: | open |
 | 07-73 | C | /callbacks, 375 | Status and note have no label while "Agent" beside them has one; the phone number is in heavy mono type where other card titles are plain | open |
 | 07-74 | C | /callbacks and How it works, 375 | "call-back" breaks at its hyphen: | open |
 | 07-75 | C | /callbacks Upcoming with a server that has none due | "6 still to come" under a sentence "3 call-backs still to come": | open |
-| 07-76 | C | Move this call-back; Make a call, At a time | The Day box is capped at 256 px beside a full-width Time box: | open |
-| 07-77 | C | /make-a-call form | The words in a select start at x 70 and in the inputs at x 65 ("Asha" against "+91"), because the browser adds its own 4 to 5 px inside a select | open |
+| 07-76 | C | Move this call-back; Make a call, At a time | The Day box is capped at 256 px beside a full-width Time box: | kit request |
+| 07-77 | C | /make-a-call form | The words in a select start at x 70 and in the inputs at x 65 ("Asha" against "+91"), because the browser adds its own 4 to 5 px inside a select | kit request |
 | 07-78 | C | /make-a-call form | "Now / At a time" has no visible label, while every other control in the form has one | open |
 | 07-79 | C | /make-a-call form, 1440 | Number and Name have their hint above the box and an error below; the date hint is below the box. | open |
 | 07-80 | C | /make-a-call Booked for later | Past times ("13 Dec, 12:30 am") look the same as coming ones, all amber chips; /callbacks says Overdue. | open |
@@ -1415,11 +1463,11 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 07-92 | C | /follow-ups/<id> Turn off while Paused (from code) | The confirm dialog's quiet button says "Keep it on" though it is paused | open |
 | 07-93 | C | /follow-ups/<id> a refused Pause or Resume (from code) | The error is drawn inside the button group at the top right of the page, squeezed into the buttons' width | open |
 | 07-94 | C | /follow-ups/<id> step menu | "Change the wait before calling" opens a dialog called "Change the wait"; the first box is labelled "Wait" and the second "Unit" | open |
-| 07-95 | C | times here | A clock time has two forms on one card: | open |
+| 07-95 | C | times here | A clock time has two forms on one card: | fixed |
 | 07-96 | C | /calls long names, 1440 and 375 | A line or campaign name is cut after two lines with nothing that shows the whole of it (no title); the agent column breaks a long agent name over thre | open |
 | 07-97 | C | /calls phone, long lead name | The name takes three lines in a 190 px column while the date column beside it is mostly empty | open |
 | 07-98 | C | Swipe panel, 375 | "Call back later" breaks over three lines in a 76 px button beside "Mark" and "WhatsApp" on one | open |
-| 07-99 | C | Phone, small text | Phone rows, table times and captions use 12 to 13 px; agent initials are 11 px (kit choice). | open |
+| 07-99 | C | Phone, small text | Phone rows, table times and captions use 12 to 13 px; agent initials are 11 px (kit choice). | kit request |
 | 07-100 | C | /calls trial | Test calls count in "32 calls. | open |
 | 08-49 | C | /leads Desk, 1440 and 1024 | The board is fixed at 1500px, so at 1440 (1121px shown) the last stage and most of the fifth are off the edge, and at 1024 (705px) only two and a half | open |
 | 08-50 | C | /leads Desk | "Columns 17/17" stays although Desk has no columns | open |
@@ -1434,18 +1482,18 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-59 | C | /leads toolbar, 1024 | "What did they ask for? e.g. | open |
 | 08-60 | C | /leads toolbar | Two search boxes: | open |
 | 08-61 | C | /leads, a question typed | Two ways to clear, and the ✕ in the box is the browser's own blue one, unlike the first box | open |
-| 08-62 | C | /leads on a phone | Search hint 13px beside controls at 15 to 16px | open |
+| 08-62 | C | /leads on a phone | Search hint 13px beside controls at 15 to 16px | kit request |
 | 08-63 | C | /leads, all rows on More filters | "Add filter" while disabled is pale green text with no button shape | open |
 | 08-64 | C | /leads More filters | The captured-detail heading is a third label style; its chips carry hand-made tick boxes, 24px squares on a phone | open |
-| 08-65 | C | /leads, save a view | Name box, Save (30px) and Cancel sit at three heights beside a 35px box; Cancel falls alone to a new line on a phone; about 40px of nothing follows | open |
+| 08-65 | C | /leads, save a view | Name box, Save (30px) and Cancel sit at three heights beside a 35px box; Cancel falls alone to a new line on a phone; about 40px of nothing follows | kit request |
 | 08-66 | C | /leads Columns popover | The list stops at 288px with the tenth name hidden and no sign of more; tick boxes are the browser's 14px blue; the two links under it touch | open |
 | 08-67 | C | /leads ticked | "Review" 28px beside 35px pickers; "Add 1 lead" 30px beside a 35px picker | open |
 | 08-68 | C | /leads ticked | "1 person on this page selected" is then called "1 lead" in the dialog and "Add 1 lead" beside it | open |
-| 08-69 | C | /leads failed | "Your leads did not load. | open |
+| 08-69 | C | /leads failed | "Your leads did not load. | kit request |
 | 08-70 | C | /leads failed | "Couldn't load your agents. | open |
 | 08-71 | C | /leads, no people yet | All filters, stages and Table/Desk stay over an empty list; "Each answered call adds the caller here." offers no next step | open |
-| 08-72 | C | /leads, search finds nothing | The message has 58px under it against 18px at the panel's top | open |
-| 08-73 | C | Any failed save, all widths | The pop-up message says the same sentence as its title and its text; on a phone it covers the menu and the page title | open |
+| 08-72 | C | /leads, search finds nothing | The message has 58px under it against 18px at the panel's top | kit request |
+| 08-73 | C | Any failed save, all widths | The pop-up message says the same sentence as its title and its text; on a phone it covers the menu and the page title | kit request |
 | 08-74 | C | /leads, "Let Pip do this" | Does not say what "this" is (it writes "Summarise the leads…"), and stands under a second Pip button in the bar | open |
 | 08-75 | C | /leads, phone cards | Long outcome words wrap right-aligned in a grey box up to 46% of the card | open |
 | 08-76 | C | /leads, swipe on a phone | "Call back later" takes three lines beside one-line Mark and WhatsApp | open |
@@ -1453,20 +1501,20 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-78 | C | Row menus, /leads and lead page | The first actions have icons, "Open lead", "Open the last call" and "Copy phone number" none, so the words start at two places | open |
 | 08-79 | C | /leads/<id> | The way back says "All people"; the page and the menu say "Leads" | open |
 | 08-80 | C | /leads/<id> failed | The title turns to "Leads", and History still offers a note box for a person that did not load | open |
-| 08-81 | C | /leads/<id> | Call now 37px beside Mark and Call back later at 35 | open |
+| 08-81 | C | /leads/<id> | Call now 37px beside Mark and Call back later at 35 | kit request |
 | 08-82 | C | /leads/<id>, What they told you, 1440 and 1024 | With an odd number of details the dividing line runs under the left half only; values stand at the far right from their names; the left one's height l | open |
 | 08-83 | C | /leads/<id>, What they told you, 1024 and 375 | An email breaks with one letter alone on the last line ("co.i / n") | open |
 | 08-84 | C | /leads/<id> | The stage shows twice, a chip by the name and a plain picker in the side; the picker has no stage colour though the list's does | open |
 | 08-85 | C | /leads/<id>, Permission to call | "They agreed" reads as a fact, not a button, under "Their permission ended" | open |
 | 08-86 | C | /leads/<id>, staff | The same rule is said twice on one page in two boxes | open |
-| 08-87 | C | /lead-sources, drawers | The title sits 4 to 12px higher than its ✕ when there is no second line | open |
-| 08-88 | C | /lead-sources, Issue a new secret, Fields | On opening, the ✕ gets the focus ring, so the drawer opens with a green box round "close" | open |
+| 08-87 | C | /lead-sources, drawers | The title sits 4 to 12px higher than its ✕ when there is no second line | kit request |
+| 08-88 | C | /lead-sources, Issue a new secret, Fields | On opening, the ✕ gets the focus ring, so the drawer opens with a green box round "close" | kit request |
 | 08-89 | C | /lead-sources, Issue a new secret | The drawer says nothing of what happens: | open |
 | 08-90 | C | /lead-sources, Meta set-up | This drawer is 704px wide, all others 512 | open |
 | 08-91 | C | /lead-sources, Add source | "The agent in Call new leads calls them." names a follow-up most owners have not met, with no link | open |
 | 08-92 | C | /lead-sources, Add source, 1440 | The three choices put their words in 90px columns, four lines each, with 48px empty at the left under the radio | open |
 | 08-93 | C | /lead-sources, Your form's field names, 1440 | The hint "consent_to_cal" is cut | open |
-| 08-94 | C | /lead-sources, Your form's field names, 375 | Opening the fold shows nothing: | open |
+| 08-94 | C | /lead-sources, Your form's field names, 375 | Opening the fold shows nothing: | kit request |
 | 08-95 | C | /lead-sources, Add source | A website form and a portal wear the same icon | open |
 | 08-96 | C | /lead-sources, words | "Something else (custom POST)", "Signature header", "key ···", "Header: | open |
 | 08-97 | C | /lead-sources, long dashes | "Copy this secret now — we will…", "Copy this address now — …", "Stop it immediately — my secret leaked", "keeps working until … — update"; also bulk  | open |
@@ -1476,14 +1524,14 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-101 | C | /lead-sources, source rows, 375 | Send test lead is only a flask picture among three icons | open |
 | 08-102 | C | /lead-sources, source rows | "Turn on" sits by itself under "Leads arrive but nobody calls them" at 15px, larger than the chip it answers, beside a Receiving switch already On | open |
 | 08-103 | C | /lead-sources, Waiting for you | The coloured letter is the agent's (R beside Suresh, L beside Priya) but stands where the person's would | open |
-| 08-104 | C | /lead-sources, Waiting for you and lists | Dates carry a leading zero, "09 Dec, 05:30 pm" | fixed f496720 |
-| 08-105 | C | /lead-sources, hours written two ways | "9am to 9pm", "Between 9am and 9pm only", "9 AM and 9 PM Indian time", "09:00 AM" in one panel | open |
-| 08-106 | C | /lead-sources, Page title | The menu and title say "Leads & hours"; its address, links and buttons say lead sources | open |
+| 08-104 | C | /lead-sources, Waiting for you and lists | Dates carry a leading zero, "09 Dec, 05:30 pm" | fixed |
+| 08-105 | C | /lead-sources, hours written two ways | "9am to 9pm", "Between 9am and 9pm only", "9 AM and 9 PM Indian time", "09:00 AM" in one panel | left: clock words are shared by every screen, and the lock line may be legal wording |
+| 08-106 | C | /lead-sources, Page title | The menu and title say "Leads & hours"; its address, links and buttons say lead sources | founder: the menu and title say Leads & hours while links say lead sources. Which name stays? |
 | 08-107 | C | /lead-sources, hand-made controls | Boxes and quiet buttons copied from the kit instead of used | open |
 | 08-108 | C | /settings/lead-details, How calls end | A new outcome lands under the button with no focus, and "Not saved yet: | open |
 | 08-109 | C | /settings/lead-details, How calls end | Move up, move down and delete are three 42x30 boxes 4px apart, on a phone 44x44 and still 4px | open |
 | 08-110 | C | /settings/lead-details, How calls end | Every outcome is a full form of five boxes, about 290px each, 470px on a phone; ten outcomes are 3,000px | open |
-| 08-111 | C | /settings/lead-details, agent chips | 6px left of the letter, 12px right of the name; letter is 11px | open |
+| 08-111 | C | /settings/lead-details, agent chips | 6px left of the letter, 12px right of the name; letter is 11px | kit request |
 | 08-112 | C | /settings/lead-details, Suggested changes, 375 | "Why?" is a 32x16 target and drops alone onto its own line | open |
 | 08-113 | C | /settings/lead-details, Suggested changes, 375 | "Suggested changes (3)" breaks with "(3)" on its own line | open |
 | 08-114 | C | /settings/lead-details, Suggested changes, staff | The box ends with 40px of nothing where the buttons were | open |
@@ -1493,13 +1541,13 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 08-118 | C | /settings/lead-details, drafted list | Two "Why?" links three lines apart, and two lines saying "keep what fits" and "untick what you don't want" | open |
 | 08-119 | C | /settings/lead-details, heading | "New ones start with": | open |
 | 08-120 | C | /settings/lead-details | "No Inbound lines yet" has a capital in mid-sentence | open |
-| 08-121 | C | /settings/lead-details, staff | The rule stands as bare text on the page; on /leads and /lead-sources it is in a white panel | open |
+| 08-121 | C | /settings/lead-details, staff | The rule stands as bare text on the page; on /leads and /lead-sources it is in a white panel | kit request |
 | 08-122 | C | /settings/lead-details, loading | One block of eight bars at full width, then two columns appear | open |
 | 08-123 | C | /settings/lead-details, right column | After Stage names the right 370px is empty for up to 3,000px | open |
 | 08-124 | C | /settings/lead-details, Always captured and Stage names, Rename | Saving is left-aligned with the hint after the buttons, not before | open |
-| 08-125 | C | /admin/tenants/<id>/lead-details | Rows 41, 44, 115 and 119 show here too; the summary is a broken sentence: | open |
+| 08-125 | C | /admin/tenants/<id>/lead-details | Rows 41, 44, 115 and 119 show here too; the summary is a broken sentence: | not ours: the admin page's summary, filed for its fixer |
 | 08-126 | C | All four pages, names in the lists | Names and headings set to medium weight draw as regular: | open |
-| 08-127 | C | Phone foot menu on /lead-sources and /lead-details | Only Pip is green, so Pip looks like the page you are on | open |
+| 08-127 | C | Phone foot menu on /lead-sources and /lead-details | Only Pip is green, so Pip looks like the page you are on | kit request |
 | 09-27 | C | `/campaigns/{id}?tab=calls`, 375 | The search hint is cut: | open |
 | 09-28 | C | `/campaigns`, 1440, six-figure counts | "98,431 of 1,28,400 reached" breaks onto two lines in the 184px column while 9,850 fits, so the bar drops 21px in that row only. | open |
 | 09-29 | C | `/campaigns`, 1440 | With real counts the eight status chips break to two lines ("Archived" alone on the second) while the search box floats at mid height between the two, | open |
@@ -1519,7 +1567,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 09-43 | C | Settings, `If nobody answers` | "At most 1 days, so no one is called every day." | open |
 | 09-44 | C | Settings on a repeating draft, 1440 | "Start later" fills only the left half (372 of 756px) with nothing beside it. | open |
 | 09-45 | C | Before it dials, 1440 | Prices with paise: | open |
-| 09-46 | C | Progress, `Results`, 1440 and 375 | "Show as table" stops 8px inside the right edge (1124 against 1132) and on a phone starts 8px in from the left (1241 against 1233) under text that sta | open |
+| 09-46 | C | Progress, `Results`, 1440 and 375 | "Show as table" stops 8px inside the right edge (1124 against 1132) and on a phone starts 8px in from the left (1241 against 1233) under text that sta | fixed 31b105c |
 | 09-47 | C | People, `Add people`, 1440 and 375 | "Sample CSV" stops 8px short of the edge (1124 against 1132). | open |
 | 09-48 | C | Progress, `How it calls` | The fold is named "How it calls" and its first line is the heading "How it calls", 55px below. | open |
 | 09-49 | C | Progress, `How it calls`, large list | "1204 waiting" has no comma while the rest of the screen writes 1,204. | open |
@@ -2820,23 +2868,23 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 32-67 | C | Call, Ring my phone, while the call is being placed | "Ring my phone" is live again at once, over the card that says the phone rings in a moment. | open |
 | 32-68 | C | Test your agent, three buttons in a row, 375 | "Add practice callers" is wider than its button: | open |
 | 33-22 | C | /callbacks, after a bulk change, 1440 | The result notice pushes the table down 98 to 118px under the pointer, and Dismiss pulls it back up | open |
-| 33-23 | C | Every confirm dialog, a refusal the server calls final (403, 409) | The filled button (bright red on "Yes, cancel it") stays lit and pressable under the reason, though pressing it can never work | open |
+| 33-23 | C | Every confirm dialog, a refusal the server calls final (403, 409) | The filled button (bright red on "Yes, cancel it") stays lit and pressable under the reason, though pressing it can never work | kit request |
 | 33-24 | C | "Try again" shown for a final refusal: Publish, Call now, Book, They a | A 403 such as "Only an account owner can record this" leaves a button reading "Try again" | open |
 | 33-25 | C | /make-a-call, number refused by the server | The same thing twice: | open |
 | 33-26 | C | /make-a-call, call placed | The words say "Dialling" while the step under them says "Ringing" | open |
-| 33-27 | C | /make-a-call, form to result | The panel shrinks from about 360 to 107px at once and all below jumps up (page 1,527 to 1,189px) | open |
+| 33-27 | C | /make-a-call, form to result | The panel shrinks from about 360 to 107px at once and all below jumps up (page 1,527 to 1,189px) | left: the result is scrolled to and focused, and a tall empty panel would look broken |
 | 33-28 | C | /follow-ups/<id>, Pause and Resume while waiting | A spinner beside the word "Pause"; every other wait here says what it is doing ("Turning off…", "Publishing…") | open |
 | 33-29 | C | /follow-ups/<id>, Turn off while waiting | Both the dialog's button and the page's Turn off behind it spin, and Pause greys | open |
 | 33-30 | C | /follow-ups/<id>, Remove this step works | A step is gone from the draft and there is no Undo; the toast says "Step removed. | open |
-| 33-31 | C | /follow-ups/<id> Leads, Show more, 375 | After Show more adds three rows at the foot, a floating pill with an up arrow says "3 new rows" and lies over the first row's text. | open |
+| 33-31 | C | /follow-ups/<id> Leads, Show more, 375 | After Show more adds three rows at the foot, a floating pill with an up arrow says "3 new rows" and lies over the first row's text. | kit request |
 | 33-32 | C | /follow-ups, a ready-made one is made | The new page opens with no word that it was made and that it calls nobody yet | open |
 | 33-33 | C | /leads, bulk result | "4 leads changed · of 4 ticked" says one count twice, and in an order nobody speaks | open |
 | 33-34 | C | /leads, bulk result | Dismiss is small black underlined 12px; the campaign and Follow-up results beside it use the green 14px link | open |
 | 33-35 | C | /leads, bulk result with some failed | The names of those that failed cannot be opened, and there is no "tick these again": | open |
 | 33-36 | C | /leads, owner question | "Give these to Dr. | open |
-| 33-37 | C | /leads, everyone matching, the typed number is wrong | Apply stays grey and nothing says the number does not match | open |
+| 33-37 | C | /leads, everyone matching, the typed number is wrong | Apply stays grey and nothing says the number does not match | kit request |
 | 33-38 | C | /leads, added to a campaign or started a Follow-up | "1 skipped" gives no reason, though the server sends them apart (already there, bad number, another account's) | open |
-| 33-39 | C | /leads, more than 1,000 people | The "Working on it" panel is about 200px tall over the list with 12px text and no way to put it away | open |
+| 33-39 | C | /leads, more than 1,000 people | The "Working on it" panel is about 200px tall over the list with 12px text and no way to put it away | not ours: the plan card is Pip's, filed as a request |
 | 33-40 | C | /leads table, stage changed in a row | "Saving…" and its spinner appear under the name, not by the stage. | open |
 | 33-41 | C | /leads, Mark this lead; /calls, Mark this call from the list | The dialog closes on the press and for the 3 seconds before the answer nothing shows it is working | open |
 | 33-42 | C | /leads, page 2 or 3 at the foot, 1440 and 1024 | The foot reads "Showing 101–200" and page 2 is lit while the rows are still page 1's, for as long as the answer takes. | open |
@@ -2856,13 +2904,13 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 33-56 | C | /settings/lead-details, kept details | The date reads "2026-12-12 22:30 IST"; every other date in the app reads "12 Dec, 10:30 pm" | open |
 | 33-57 | C | /settings/lead-details, Replace works | The filled "Replace on 3" stays lit with the same three ticked, as if nothing had been done, under a plain grey line saying it was | open |
 | 33-58 | C | /settings/lead-details, Add an outcome | The new box is added empty and the page at once says "Not saved yet: | open |
-| 33-59 | C | Any one-line toast, 375 ("Turned off", "Saved") | The words sit about 9px above the middle of the 44px close button, with an empty strip under them | open |
-| 33-60 | C | Toast on desktop, lists that reach the foot of the screen | The toast lies over the Action column of the last rows for 5 seconds: | open |
-| 33-61 | C | Saved views, name already taken, then Cancel (Call logs; same bar on L | "That name is taken. | open |
+| 33-59 | C | Any one-line toast, 375 ("Turned off", "Saved") | The words sit about 9px above the middle of the 44px close button, with an empty strip under them | kit request |
+| 33-60 | C | Toast on desktop, lists that reach the foot of the screen | The toast lies over the Action column of the last rows for 5 seconds: | kit request |
+| 33-61 | C | Saved views, name already taken, then Cancel (Call logs; same bar on L | "That name is taken. | kit request |
 | 33-62 | C | /calls/<id>, Show full transcript refused | The button turns to "Hide full transcript" though nothing was opened; the red box says only an owner can open it | open |
-| 33-63 | C | /calls/<id>, Make this call a test, Discard | Only a tick on a button inside the form that then closes (from code), while Save test beside it gives a toast. | open |
+| 33-63 | C | /calls/<id>, Make this call a test, Discard | Only a tick on a button inside the form that then closes (from code), while Save test beside it gives a toast. | not ours: the test-call form belongs to Improve, filed for its fixer |
 | 33-64 | C | Mark this call, the toast, all widths | "Done" with "This call is marked done." under it says one thing twice; the other choice says only "Needs you". | open |
-| 33-65 | C | /calls, 1440, after picking a mark in the dialog | As the dialog closes, the mouse is left over the list and the preview card of whatever row is under it opens by itself, over that row and the next: | open |
+| 33-65 | C | /calls, 1440, after picking a mark in the dialog | As the dialog closes, the mouse is left over the list and the preview card of whatever row is under it opens by itself, over that row and the next: | kit request |
 | 33-66 | C | Send a WhatsApp, Send pressed with blanks empty | Both boxes turn red and say "Fill this in before sending.", but focus stays on Send, so a keyboard user must go back up to find them | open |
 | 33-67 | C | /lead-sources, Meta setup, after Recover | "1 refused, see each row": | open |
 | 33-68 | C | /lead-sources, Meta setup, 375 | Both copy buttons drop to a line of their own under the thing they copy, 18px in from the edge; at 1440 they sit beside it | open |
@@ -3012,6 +3060,86 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 37-90 | C | Healer, Check again, sent. Seen | "Checking again on the next minute's run" is our own way of speaking, and does not say which problem. | open |
 | 37-91 | C | Healer, Post on the status page, sent, all widths. Seen | The page the public reads has changed, and the only sign is "Posted" for 2 s in pale grey. | open |
 | 37-92 | C | Numbers, Add a number drawer, Tab key, all widths. Measured | Tab from "Which number" leaves the drawer for the page once before it comes back to Close. | fixed c695eb7 |
+| 38-48 | C | ops, Slowdown mode, 375 | "Switch slowdown mode" runs over two lines, 58px high, and its words sit left of the middle because the hidden faces keep their width | open |
+| 38-49 | C | ops, Resend stuck messages, the answer | "Watch the count above; the webhook-delivery runbook covers the follow-up" and "Resent: | open |
+| 38-50 | C | ops, Vendor deletion, I have sent it | The same drawer silently becomes the next step, "The answer from Bolna": | open |
+| 38-51 | C | ops, Vendor deletion drawers | The main button stands mid-drawer at the left (full width on the phone) with no Cancel, unlike the Switch and Add voices drawers | open |
+| 38-52 | C | ops, Carrier recordings, Delete this recording | Works: | open |
+| 38-53 | C | every one-line toast at 375 | The words sit about 8px higher than the middle of the cross | open |
+| 38-54 | C | config, "Quiet before deciding person or mailbox" and every value of e | "1 seconds" on the row, in Now and in the help | open |
+| 38-55 | C | config, 45 drawers with two buttons in the foot | Save change is 37px high and Use the default beside it 35px at 1440 (both 44 at 375) | open |
+| 38-56 | C | config, money settings | Help above the box and a box three quarters wide; every other kind has the help below and a full-width box | open |
+| 38-57 | C | config, "Automatic share kept free" | "Read with `inbound_reserved_lines`, and only while that is unset" shows a code name in backticks, a line after the plain "Used only while 'Lines kept | open |
+| 38-58 | C | config, every Change drawer | Focus opens on the Close button (363 of 363), so typing a value takes a Tab or a tap first, and the green ring round the cross is the first thing the  | open |
+| 38-59 | C | config, after a first value is set | Broken sentences: | open |
+| 38-60 | C | config, Dismiss on the saved notice | Focus is lost to the page (body): | open |
+| 38-61 | C | config, saved but not yet in force after 12 s | Two bars nested: | open |
+| 38-62 | C | config, 412, after Use their value | Same red notice over a form that has nothing left to save, with a grey "Try again" and "Nothing to save yet." | open |
+| 38-63 | C | config, 412 | Focus is lost to the page while the drawer is open, both when the notice comes (the pressed button goes `disabled`) and when a choice is pressed | open |
+| 38-64 | C | config, Use the default | Three names for one act: | open |
+| 38-65 | C | config, Use the default | Pressing it loses focus to the page: | open |
+| 38-66 | C | every Drawer that asks "Close without saving?" | A second Escape puts the question away but leaves focus on the page, not in the drawer | open |
+| 38-67 | C | engine, Switch drawer | "Kavitha becomes Meera, whose own language is hi, not Telugu": | open |
+| 38-68 | C | engine, Switch drawer, 1440 and 375 | "Going back gives each its own voice again." is 20px from the notice under it while other blocks are 24 to 34px apart, so the amber notice seems stuck | open |
+| 38-69 | C | engine, after the switch | The drawer closes, the toast says "Switched to Bolna" and the page shows it, but focus drops to the page: | open |
+| 38-70 | C | engine, after the switch, 375 | The new state is said twice at once: | open |
+| 38-71 | C | engine, Pause and Resume | "Done" on the button and "Paused" in a toast for one press; "Done" says less than the new "Paused" mark beside the title | open |
+| 38-72 | C | engine, a finished switch with failures | The mark says "Finished" in amber beside "8 of 12 agents moved" and "3 agents not moved": | open |
+| 38-73 | C | engine, Try it with one agent, picker, 375 | A long name breaks into five short lines because "cannot move yet" keeps its own column | open |
+| 38-74 | C | engine, This engine is gone, 1440 and 375 | Dialog closes, focus returns, toast "Bolna is closed in our records": | open |
+| 38-75 | C | config > Model prices, Fees | The toasts "Price confirmed" and "Figure recorded" do not say which of up to 20 rows was changed, and the row itself carries no mark | open |
+| 38-76 | C | config > Model prices form | The filled green button says "Confirm price" while waiting too, so for three seconds only the small turning sign tells that it was pressed | open |
+| 38-77 | C | config > Fees and number rent, refused, 1440 | The notice stands between the list and the form's name, so it reads as belonging to the third row, not to the figure being entered | open |
+| 38-78 | C | config > Model prices, four forms of the same kind | The same line under the typed word is written three ways: | open |
+| 38-79 | C | config > Rate card, Withdraw a scheduled card, refused (409) | The reason comes in above the fields and pushes the button down 94px at 1440 (y 757 to 851) and 116px at 375 (y 754 to 870 of 812, out of the window) | open |
+| 38-80 | C | ops, Call loop on Pipecat Cloud, after Create the agent | The button is gone and focus drops to the page | open |
+| 38-81 | C | ops, Call loop on Pipecat Cloud, Save instances, Sync secret, Make Our | One press is answered twice at once with the same word: | open |
+| 38-82 | C | ops, Call loop on Pipecat Cloud, Stop this session | Row leaves and "Stopped" shows, with focus lost to the page; the toast does not say what stopped | open |
+| 38-83 | C | ops, Activity-log tamper check, Run again | The result is drawn above the button, so the button drops 158px at 1440 (y 739 to 897 of 900) and 334px at 375 (y 649 to 983 of 812, off the window) u | open |
+| 38-84 | C | config > Credentials, after Install, Rotate or Remove | The receipt speaks in code: | open |
+| 38-85 | C | config > Credentials, receipt, 375 | The dots and the four characters come apart over two lines: | open |
+| 38-86 | C | config > Credentials, after Install, Rotate, Remove, and after Make on | Focus drops to the page: | open |
+| 38-87 | C | config > Credentials, Remove, 1440 | After the dialog closes, "Removed ..." is under the bottom of the window (y 911 of 900). | open |
+| 38-88 | C | voices, Refresh | The grey notice "The voice platform was re-read. | open |
+| 38-89 | C | voices, voice drawer, Name clients see and How clients find it, 375 | The toast ("Name saved") covers the drawer's title and its Close button for its whole stay, and the title is what just changed. | open |
+| 38-90 | C | voices, Add voices, after Add 2 voices, 375 and 1440 | The answer "Added Kavya 28, Meera 29. | open |
+| 38-91 | C | voices, voice drawer, Archive and Restore | The outcome is said twice in different words: | open |
+| 38-92 | C | voices, voice drawer, upload a preview | "Preview saved." comes in under the box and moves the rest of the drawer down 28px; a preview that was generated says nothing there | open |
+| 38-93 | C | voices, voice drawer, preview box, 1440 | Two lines both begin with "or": | open |
+| 38-94 | C | voice comparison, Finish and show providers | Works: | open |
+| 38-95 | C | how agents speak, Words agents use, after Add or Save | Focus drops to the page and the form closes; with a long list the reader has to find the word again. | open |
+| 38-96 | C | call mistakes, Take it out, 375 and 1440 | The red button turns to a tick and "Done" on red: | open |
+| 38-97 | C | review a language, everything checked | "Undo" stands alone and grey under "All of Telugu is checked. | open |
+| 38-98 | C | review a language, publish with nothing new | The card holds only "Nothing new to publish": | open |
+| 38-99 | C | review a language, Publish to live agents, after it worked | Good words in place, but focus drops to the page | open |
+| 38-100 | C | a person without the right, /admin/ops/config | Six lines to say one thing: | open |
+| 38-101 | C | engine set-up, Phone carrier, Show our addresses | The button is replaced by the two addresses and focus drops to the page. | open |
+| 38-102 | C | engine set-up, Phone carrier, addresses, 1440 and 375 | The secret tail breaks in the middle, "...0190a1b" / "2c3d47e5f8a9b"; at 375 over three to four lines | open |
+| 38-103 | C | call mistakes, after Use this rule, Take it out, Dismiss | Focus drops to the page | open |
+| 38-104 | C | voices, Offered switch in the list, refused (403) | The reason opens inside the row and pushes the switch down 32px (1440) and 43px (375); at 375 it opens under the window (y 841 of 812), so the switch  | open |
+| 38-105 | C | voices, Offered switch, while saving, 375 and 1440 | The switch fades at once and nothing says it is saving or that it was saved; the count "28 offered" above it does not move until the list is read agai | open |
+| 38-106 | C | voices, voice drawer, Record consent | Works: | open |
+| 38-107 | C | voices, voice drawer, Remove the mark | Works, but nothing says so: | open |
+| 38-108 | C | voices, voice drawer, "Agents on this voice" | "Not in use across every client." stands under a list of three agents, one Live (the count is sample data; the sentence itself is broken: | open |
+| 38-109 | C | engine set-up, Where our call loop runs, Move calls here | "Move calls" is grey with every check green and nothing says that a reason is missing; the box is titled only "Why" | open |
+| 38-110 | C | engine set-up, Where our call loop runs, after Move calls and after Ch | Focus drops to the page (the pressed button is gone); after Check again this happens inside the open drawer | open |
+| 38-111 | C | engine set-up, Where our call loop runs, 1440 | The buttons "Check, Move calls here" stand at the right of the first place and under the words of the second, because its address is longer | open |
+| 38-112 | C | engine set-up, Clear voices, a voice switched | The whole list fades while one voice saves (both switches and the select), and nothing says it was saved but the switch | open |
+| 38-113 | C | config, "Calling numbers must be confirmed from" (date), 375 and 1440 | The date box writes 12/24/2026 (it follows the browser) while every other date on the page, its own "What changes" line and the word to type are "24 D | open |
+| 38-114 | C | config, "Chance of naming the wrong best campaign", on opening | Because its own value is refused, the drawer opens as if something had been changed: | open |
+| 38-115 | C | ops, Webhooks, Connect Resend | Success is a plain line above the button that pushes it down 32px, with no tick; the row's own mark still reads "Nothing heard yet" and "Still to save | open |
+| 38-116 | C | ops, Our telemarketer registration, receipt | "Recorded as not live. | open |
+| 38-117 | C | ops, Our telemarketer registration form, 375 | The registrar's number is cut in its box; times read "11:30 PM" in the box and "11:30 pm" beside it | open |
+| 38-118 | C | ops, Webhooks, Test the address, 375 | The answer opens under the window (y 820 of 812) while the button says "Tested": | open |
+| 38-119 | C | config, every row, "Changed by <long e-mail>", 375 | Same missing break in the row: | open |
+| 38-120 | C | config, rows with a long value | Nothing limits a value: | open |
+| 38-121 | C | config, rows with a value and two buttons, 1024 | The value and the buttons drop to a second and a third line and leave a hole: | open |
+| 38-122 | C | config, a setting that lost its value (0 seconds, limits 60 to 3,600) | The drawer says only "Nothing to save yet." and shows a value outside its own limits with no word about it (stand-in value) | open |
+| 38-123 | C | config, phone settings | "Support number" shows a pale "+91" in the box; "WhatsApp number for alarm pages" is the same kind of thing with a plain box and the +91 rule only in  | open |
+| 38-124 | C | config, free text settings | "Release name", "Storage bucket", "Object storage URL", "Webhook base URL", and the e-mail settings show an empty box with no example, while others (T | open |
+| 38-125 | C | ops, status strip, 1024 | "Running normally" breaks into two lines inside its chip (the chip is 44px high beside 24px ones) and "Protective slowdown", "Telemarketer registratio | open |
+| 38-126 | C | voices list, engine set-up > voices, 1440 | Same hidden words: | open |
+| 38-127 | C | config, "Voice of the first agent", 1440 and 375 | Same hidden words make the form wider than its drawer (491px in 471; 351 in 343) | open |
 | 39-26 | C | About 147 routes walked: the Wide / Mobile switch (62 pages), every sc | Tab draws the browser's own hard black line, tight against the letters, where the next control has our green ring. | open |
 | 39-27 | C | Kit and pages, focus rings | Eight ring recipes in use: | open |
 | 39-28 | C | 128 places: every table or strip that could scroll | Tab stops on an empty frame even when nothing scrolls. | fixed c7fa5d0 |
