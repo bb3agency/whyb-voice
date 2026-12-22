@@ -258,7 +258,8 @@ effective-₹/min rule in TRD §10.2 applies to our own copy as much as to a com
 
 ### 6.2 What a minute costs us
 
-On Bolna and on our own call loop the call runs on our own keys: Sarvam hears, our Gemini
+On Bolna and on our own call loop the call runs on our own keys: Sarvam hears
+(on our own loop Plivo's Mayna once switched on, D-1173), our Gemini
 answers, Clear speaks with Sarvam's voices and Studio with Cartesia's. Nobody sells us a whole
 minute, so a minute is its parts (`apps/api/billing/own_stack_costs.py`, every figure
 VENDOR-PUBLISHED, read 2 Dec 2026):

@@ -43,7 +43,7 @@ whether a client's call may go live. A gate present there and absent here is sti
 | E-2 H | A real call in and out on each engine in use, spoken in Telugu, with transcript, recording and bill landing in the console. | Nothing about a real call on Bolna or on our loop has been heard; every path is proved against documented shapes and stub servers. |
 | E-3 H | Opt-out, booking, knowledge and hand-over during a real call. | As above, for the in-call actions. |
 | E-4 H | How Bolna deletes one call: its API documents no per-call deletion, so the erasure job writes to its support and an operator records the answer. | An erasure on Bolna is complete only once Bolna answers in writing. |
-| E-5 H | Sarvam hears every caller on both engines, and its ToS v2.0 s.17.5 permits training unless a signed order form displaces it. | Blocks until the order form is signed or the founder decides in writing to go on without it. |
+| E-5 H | Sarvam hears every caller on both engines (with Mayna switched on, only the calls it cannot hear or loses), and its ToS v2.0 s.17.5 permits training unless a signed order form displaces it. | Blocks until the order form is signed or the founder decides in writing to go on without it. |
 | E-6 H | A data processing agreement with each company the chosen engine uses, and the engine-switch legal draft signed off. | **Blocks client calls on that engine.** |
 | E-7 H · E-8 H | Whose name the numbers are in; whether an Indian number may be carried on Bolna's United States servers. | Numbers cannot be rented in the client's name, and Bolna cannot carry Indian numbers, until each is answered. Our own loop in Mumbai does not raise E-8. |
 

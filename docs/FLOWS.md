@@ -275,7 +275,8 @@ D-124's mirror race is deleted rather than superseded; there is nothing left to 
 The call runs on the engine the agent is on: our own call loop in production (`ENGINE=pipecat`,
 `apps/voice-worker`, on Plivo, or Exotel where Plivo cannot serve a client), or Bolna, the backup
 (D-1097, D-1125; what works on each is
-`docs/ENGINE-PARITY.md`). On both, the call runs on our own keys: Sarvam hears, our Gemini
+`docs/ENGINE-PARITY.md`). On both, the call runs on our own keys: Sarvam hears
+(on our own loop Plivo's Mayna once switched on, D-1173), our Gemini
 answers, and the voice is Sarvam's (Clear) or Cartesia's (Studio). The number is attached to
 the agent by us, and the number answers with the agent it is attached to.
 

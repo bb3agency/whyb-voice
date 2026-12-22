@@ -11,7 +11,7 @@ is corrected. Numbers marked "setting" can be changed in the admin console.
 | The office with all the files | Our server: scripts, knowledge, contacts, recordings |
 | The phone exchange | Plivo, which owns the phone line |
 | A worker who comes in only when there is a call | A Pipecat copy |
-| The worker's ears, brain and voice | Sarvam hears, Gemini thinks, Cartesia (Studio) or Sarvam (Clear) speaks |
+| The worker's ears, brain and voice | Sarvam hears (or Plivo's Mayna, once switched on, with Sarvam behind it), Gemini thinks, Cartesia (Studio) or Sarvam (Clear) speaks |
 
 One copy handles one call. It keeps nothing: everything is stored on our server.
 

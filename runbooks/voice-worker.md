@@ -469,7 +469,7 @@ show is in `docs/VOICE-WORKER.md`, "What only a real account can show".
 ## Gnani voices
 
 Gnani speaks more voices on the Clear level, on our own call loop only. They are off until you switch
-them on. Sarvam still hears every caller and speaks if Gnani fails, so its key stays needed.
+them on. Sarvam speaks if Gnani fails, so its key stays needed.
 
 1. **Key.** Platform configuration, Keys: save `gnani_api_key`, then Test. Nothing goes to Pipecat
    Cloud: the loop is sent the key with each call.
@@ -507,7 +507,7 @@ republished. Set another voice on the agents when there is time.
 ## Koyal voices
 
 Plivo's Koyal speaks more voices on the Clear level, on our own call loop only. They are off until you
-switch them on. Sarvam still hears every caller and speaks if Koyal fails.
+switch them on. Sarvam speaks if Koyal fails.
 
 1. **Account.** In Plivo's console make a sub-account only for speech, with no number in it. Never use the
    main account's token: it can place calls and spend our balance, and this one is sent to the call
@@ -532,6 +532,51 @@ switch them on. Sarvam still hears every caller and speaks if Koyal fails.
 | Alarm `koyal_places_short` | Calls at once are close to, or past, Plivo's 50 speech connections | Ask Plivo for more, then raise **Koyal connections at once**. Calls past it speak in Sarvam meanwhile |
 | Alarm `voice_catalogue_empty` naming Koyal | Plivo did not give its list. The last one stands | Test the token; then Refresh |
 | Every Koyal call speaks in Sarvam | The switch is off and the account is not a test account, the token is gone, the agent's main language is not the voice's, or the loop running is older than this release | The Koyal card; then deploy the loop |
+
+## Mayna hearing
+
+Plivo's Mayna hears callers in Sarvam's place, on Clear and on Studio, on our own call loop only (D-1173).
+Sarvam stays behind it: it takes over inside a call when Mayna fails, and hears the calls Mayna has no
+room or language for. So Sarvam's key and credit stay needed. Bolna always hears with Sarvam.
+
+Every step is on the **Mayna hearing** card, at the foot of the Voices page. Each one counts from the next
+call, within about ten seconds of the save, and none needs a deploy.
+
+**Before it can be switched on** (the card ticks these off):
+
+1. **Account.** The same Plivo speech sub-account as Koyal's (`plivo_speech_auth_id`, which begins with
+   SA, and `plivo_speech_auth_token`). It needs money in the main Plivo account.
+2. **Prices.** Engine minute prices: what a minute of Mayna costs, WITH GST, and what a minute of Sarvam's
+   hearing costs. Plivo's page said ₹0.15 before GST on 22 Dec 2026. Sarvam's comes off the minute of
+   each call Mayna hears, so without it such a call is costed as if both had heard it.
+3. **Clients told.** Update the privacy pages, then turn on **Clients have been told about Mayna**. A test
+   on accounts we own does not wait for this.
+
+**Switch on.** Press **Test on chosen accounts** and pick an account we own. When the calls below are right,
+press **Switch on for everyone**. That empties the test list: everyone has it.
+
+**Look at in the first calls**, on the call's own page:
+
+- **Heard by** says Mayna. "Mayna, then Sarvam" says why it changed.
+- The transcript: a phone number, an amount, a name, English words inside Telugu, "haan" and "avunu".
+- The agent waits for a slow speaker, and stops when it is talked over.
+- The first word of the caller's first sentence is there.
+- The delay before each answer, beside a call of the day before.
+- The next day, the seconds on the calls' cost rows against the sub-account's usage in Plivo.
+
+**Go back.** Press **Go back to Sarvam**, on the same card, and save. Sarvam hears every next call, on the test
+accounts too. A call already going on finishes as it began.
+
+| What you see | What it means | What to do |
+|---|---|---|
+| Alarm `mayna_hearing_stood_in` | ONE call went on with Sarvam. Told once a day for each reason; no caller was lost | `key`: save a working token. `credit`: add money at Plivo. `busy`: the row after next. `slow`, `lost`, `error`, `refused`: Plivo's side; look only if the next row comes too |
+| Alarm `mayna_hearing_down`, or **Failing, Sarvam hears** on the card | Mayna fails for EVERYBODY: three calls in two minutes, or our account refused or empty. Sarvam hears every new call from the first word. One call a minute tries Mayna, and the alarm closes when one is heard | Plivo's status page, then the account and its balance. If it lasts, go back to Sarvam |
+| Alarm `mayna_places_short` | Close to, or past, Plivo's 50 streams for the whole organisation. Sarvam hears the calls past it | Ask Plivo for more, then raise **Mayna calls at once** |
+| **agents stay with Sarvam** on the card | They speak a language Mayna lacks, or more than four | Nothing: Sarvam hears them as before |
+| Every call says Sarvam | The switch is off, the token is gone, Mayna is resting, or the loop running is older than this release | The card; then deploy the loop |
+
+How soon it rests is in Platform configuration, Voice engine: **Mayna failures before it rests** (3), **Mayna
+failures counted over** (120 seconds) and **Mayna rests for** (60 seconds).
 
 ## Measure the delay
 

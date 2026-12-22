@@ -2037,7 +2037,7 @@ production engine (D-1125); Bolna (`ENGINE=bolna`) is the backup engine, kept re
 and `fake` is for tests (D-1097, D-1124). Our loop is set up by `runbooks/carriers.md` and
 `runbooks/voice-worker.md`, Bolna by `runbooks/bolna.md`, and moving every agent from one to the
 other by `runbooks/engine-switch.md`. On both, the call runs on our own keys: Sarvam hears
-(`OWN_STACK_STT_MODEL`), our Gemini answers, Clear speaks on Sarvam
+(`OWN_STACK_STT_MODEL`; on our own loop Plivo's Mayna once switched on, D-1173), our Gemini answers, Clear speaks on Sarvam
 (`OWN_STACK_CLEAR_TTS_MODEL`) and Studio on Cartesia (`OWN_STACK_STUDIO_TTS_MODEL`). Bolna vendor
 facts cite `bolna-findings/snapshots/2026-12-02/` (VERIFIED-VENDOR-DOCS).
 
