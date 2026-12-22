@@ -1,11 +1,10 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { Actions } from "@/app/c/[slug]/agents/actions/Actions";
+import { SharedSetups } from "@/app/c/[slug]/integrations/SharedSetups";
 import { costFigure } from "@/app/c/[slug]/CostPerLead";
 import { mainTaskPlaceholder } from "@/app/c/[slug]/campaigns/NewCampaignSteps";
 import { factTopics, teachPrompts } from "@/app/c/[slug]/knowledge/TeachBox";
-import type { ActionsSettings } from "@/lib/api/actions";
 import type { BusinessCopy } from "@/lib/api/businessCopy";
 import type { CostWindow } from "@/lib/api/proof";
 import { useClientSession } from "@/lib/api/session";
@@ -23,7 +22,6 @@ import { jobStarters } from "@/lib/jobStarters";
 
 import { NO_BUSINESS_COPY, renderClientPage } from "./harness";
 import { OWNER_ME } from "./fixtures/sharedReads";
-import { noneReady } from "./fixtures/actions";
 
 /**
  * The client screens follow the business's capability profile (`GET /v1/business-copy`):
@@ -171,18 +169,18 @@ describe("the home screen's cost figure", () => {
 });
 /* ---------------------------------------------------------------- the actions catalogue */
 
-const NO_ACTIONS: ActionsSettings = { ...noneReady, api_actions_enabled: false, calendar_available: true, tools: [] };
-
-function ActionsPanel() {
-  const session = useClientSession();
-  return <Actions agentId="agent-1" session={session} />;
+function SetupsPanel() {
+  return <SharedSetups session={useClientSession()} canWrite />;
 }
 
-function actionRoutes(copy: BusinessCopy) {
-  return {
+const offered = () =>
+  Array.from(
+    screen.getByRole("list", { name: "Things your agents can do" }).querySelectorAll("button .font-medium"),
+  ).map((t) => t.textContent ?? "");
+
+async function openChooser(copy: BusinessCopy) {
+  const { calls } = await renderClientPage(<SetupsPanel />, {
     "/v1/me": OWNER_ME,
-    "/v1/agents/agent-1/actions": NO_ACTIONS,
-    "/v1/integrations/credentials": [],
     "/v1/integrations/connections/status": {
       google_calendar: false,
       google_sheets: false,
@@ -191,36 +189,28 @@ function actionRoutes(copy: BusinessCopy) {
       sheets_share_with: null,
     },
     "/v1/business-copy": copy,
-  };
-}
-
-const offered = () =>
-  Array.from(
-    screen.getByRole("list", { name: "Things your agent can do" }).querySelectorAll("button .font-medium"),
-  ).map((t) => t.textContent ?? "");
-
-async function offeredJobs(copy: BusinessCopy): Promise<string[]> {
-  const { calls } = await renderClientPage(<ActionsPanel />, actionRoutes(copy));
-  await screen.findByRole("list", { name: "Things your agent can do" });
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Add an integration" }));
+  await screen.findByRole("list", { name: "Things your agents can do" });
   await waitFor(() => expect(calls.some((c) => c.path === "/v1/business-copy")).toBe(true));
-  return offered();
 }
 
 describe("the booking job", () => {
   it("is not offered to a business that takes no bookings", async () => {
-    await renderClientPage(<ActionsPanel />, actionRoutes(HELPS_USERS));
-    await screen.findByRole("list", { name: "Things your agent can do" });
+    await openChooser(HELPS_USERS);
     // The chooser is drawn before the copy is read; the job leaves once it is.
     await waitFor(() => expect(offered()).not.toContain("Take bookings"));
     expect(offered()).toContain("Know who is calling");
   });
 
   it("is offered to a shop and to a business not judged yet", async () => {
-    expect(await offeredJobs(SHOP)).toContain("Take bookings");
+    await openChooser(SHOP);
+    expect(offered()).toContain("Take bookings");
   });
 
   it("is offered while the profile is unknown", async () => {
-    expect(await offeredJobs(UNKNOWN)).toContain("Take bookings");
+    await openChooser(UNKNOWN);
+    expect(offered()).toContain("Take bookings");
   });
 });
 

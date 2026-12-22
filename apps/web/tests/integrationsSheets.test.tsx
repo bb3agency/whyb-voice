@@ -24,12 +24,15 @@ const SHEETS_CONNECTION = {
   created_at: "2026-10-10T09:00:00Z",
 };
 const PICKER_PATH = `/v1/integrations/google-sheets/${CONNECTION_ID}/picker`;
+const TABS_PATH = `/v1/integrations/google-sheets/${CONNECTION_ID}/spreadsheets/1AbCdEfGhIjKlMnOpQrStUvWxYz/tabs`;
 const PICKER = { developer_key: "key", app_id: "123456789012", access_token: "ya29.test" };
 
-/** Open the picker and let it hand back the owner's choice. */
+/** Choose a file they already have: the picker hands back their choice, and its first tab is taken. */
 async function pickSheet(): Promise<void> {
+  fireEvent.click(await screen.findByRole("radio", { name: /Use one I have/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Choose a spreadsheet" }));
   await screen.findByText("Leads 2026");
+  await waitFor(() => expect((screen.getByLabelText("Tab") as HTMLSelectElement).value).toBe("Leads"));
 }
 
 /**
@@ -132,6 +135,7 @@ function render(over: Partial<Routes> = {}) {
     "/v1/me": OWNER,
     "/v1/integrations/credentials": [SHEETS_CONNECTION],
     [PICKER_PATH]: PICKER,
+    [TABS_PATH]: { tabs: ["Leads", "Bookings"] },
     ...WHATSAPP_OFF_ROUTES,
     "/v1/integrations/connections/status": {
       google_calendar: false,
@@ -333,8 +337,7 @@ describe("the Sheets capability", () => {
     // GONE, not disabled. A dead control costs a support ticket to learn what the
     // sentence above already says.
     expect(screen.queryByRole("button", { name: "Add sheet" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Choose a spreadsheet" })).toBeNull();
-    expect(screen.queryByLabelText("Which tab? (optional)")).toBeNull();
+    expect(screen.queryByRole("radio", { name: /Make a new one/ })).toBeNull();
     // Not an error: `role="alert"` is the rose ProblemNotice, and a founder/ops decision
     // is not a fault. "Try again" is not the remediation for a capability that does not
     // exist here.
@@ -372,7 +375,7 @@ describe("the Sheets capability", () => {
     });
 
     await choose("sheet");
-    expect(await screen.findByRole("button", { name: "Choose a spreadsheet" })).toBeTruthy();
+    expect(await screen.findByRole("radio", { name: /Make a new one/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add sheet" })).toBeTruthy();
     expect(
       screen.queryByText(
@@ -408,13 +411,52 @@ describe("registering a Google Sheet", () => {
       spreadsheet: "1AbCdEfGhIjKlMnOpQrStUvWxYz",
       credential_id: CONNECTION_ID,
       events: ["lead.created"],
-      // An untouched optional tab is null, not "": the server would strip a blank anyway,
-      // and sending null says what we mean.
-      worksheet: null,
+      worksheet: "Leads",
+      name: "Leads 2026",
+      every_call: true,
     });
 
     await screen.findByText("Sheet added");
     expect(document.body.textContent).toContain("New events will be added to the");
+  });
+
+  it("makes a new spreadsheet, and never a second one when the next step fails", async () => {
+    let tries = 0;
+    const { calls } = await render({
+      [`POST /v1/integrations/google-sheets/${CONNECTION_ID}/spreadsheets`]: {
+        spreadsheet_id: "1NewNewNewNewNewNewNewNew",
+        url: "https://docs.google.com/spreadsheets/d/1NewNewNewNewNewNewNewNew/edit",
+        worksheet: "Calls",
+      },
+      [SHEETS_PATH]: () =>
+        ++tries === 1
+          ? problem(503, { title: "Try again", detail: "We could not save it just now.", retryable: true })
+          : {
+              id: "0192f0aa-3333-7000-8000-000000000001",
+              kind: "google_sheets",
+              spreadsheet_id: "1NewNewNewNewNewNewNewNew",
+              worksheet: "Calls",
+              events: ["lead.created"],
+              active: true,
+              credential_attached: true,
+            },
+    });
+    await choose("sheet");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add sheet" }).getAttribute("aria-disabled")).toBeNull());
+    fireEvent.change(screen.getByLabelText("Name of the new spreadsheet"), { target: { value: "Diwali leads" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Only what I choose/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add sheet" }));
+    await screen.findByText("We could not save it just now.");
+    expect(screen.getByRole("link", { name: /Diwali leads/ })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Add sheet" }));
+    await screen.findByText("Sheet added");
+    expect(calls.filter((c) => c.path.endsWith("/spreadsheets"))).toHaveLength(1);
+    expect(JSON.parse(calls.filter((c) => c.path === SHEETS_PATH)[1]!.body!)).toMatchObject({
+      spreadsheet: "1NewNewNewNewNewNewNewNew",
+      name: "Diwali leads",
+      worksheet: "Calls",
+      every_call: false,
+    });
   });
 
   it("renders a refusal the capability did not warn about, in the server's own words", async () => {
@@ -490,8 +532,9 @@ describe("registering a Google Sheet", () => {
     await choose("webhook");
     expect(screen.getByLabelText("Where should we send them?")).toBeTruthy();
     await choose("sheet");
-    expect(await screen.findByText("Which spreadsheet?")).toBeTruthy();
-    expect(screen.getByLabelText("Which tab? (optional)")).toBeTruthy();
+    expect(screen.getByLabelText("Name of the new spreadsheet")).toBeTruthy();
+    await pickSheet();
+    expect(screen.getByLabelText("Tab")).toBeTruthy();
   });
 });
 
@@ -539,17 +582,6 @@ describe("D-587 on the create paths", () => {
     expect(dialog.querySelectorAll("form input:disabled")).toHaveLength(0);
     expect(document.body.textContent).not.toContain("read-only");
     expect(document.body.textContent).not.toContain("stays with the client");
-  });
-
-  it("keeps an operator's view-as session on the way to connect Google Sheets", async () => {
-    window.history.replaceState(null, "", "/c/acme/integrations?view=admin");
-    await render({
-      "/v1/me": { ...OWNER, impersonating: true, withheld_acts: [] },
-      "/v1/integrations/credentials": [],
-    });
-    const dialog = await choose("sheet");
-    const link = await within(dialog).findByRole("link", { name: "Integrations" });
-    expect(link.getAttribute("href")).toBe("/c/acme/integrations?view=admin");
   });
 
   it("does not report the sign-in services as 'Not available yet' when that could not be read", async () => {

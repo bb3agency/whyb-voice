@@ -5,7 +5,6 @@ import InboundLinePage from "@/app/c/[slug]/inbound/[lineId]/page";
 import InboundPage from "@/app/c/[slug]/inbound/page";
 import { lineFacts } from "@/app/c/[slug]/inbound/lineFacts";
 import { useTaskBox } from "@/app/c/[slug]/campaigns/taskBox";
-import type { ActionsSettings, ActionTool } from "@/lib/api/actions";
 import type { Agent } from "@/lib/api/agents";
 import type { CampaignNumber } from "@/lib/api/campaigns";
 import type { Me } from "@/lib/api/client";
@@ -19,7 +18,6 @@ import { scriptVersionsFixture } from "./campaignFixtures";
 import { jobTeamAlert } from "./fixtures/sharedReads";
 import { problem, renderClientPage, type ApiCall, type Routes } from "./harness";
 import { SHORT_LINE, defaultCopyUnder, longLines } from "./shortCopy";
-import { noneReady, notShared } from "./fixtures/actions";
 
 /**
  * Inbound (D-997): the list of lines and one line's page. A line says what the business's
@@ -96,36 +94,12 @@ function line(over: Partial<InboundLine> = {}): InboundLine {
     published_at: null,
     live: false,
     awaits_put_live: false,
-    actions_off: [],
     source_ids: [],
     numbers: [],
     created_at: "2026-11-16T04:00:00Z",
     ...over,
   };
 }
-
-function tool(name: string): ActionTool {
-  return {
-    ...notShared, id: `tool-${name}`,
-    agent_id: AGENT_ID,
-    config: {},
-    credential_id: null,
-    description: "",
-    enabled: true,
-    kind: "webhook",
-    name,
-    params: [],
-    pre_call_message: null,
-    provider: null,
-    trigger: "",
-  };
-}
-
-const ACTIONS: ActionsSettings = {
-  ...noneReady, api_actions_enabled: true,
-  calendar_available: false,
-  tools: [tool("book_visit"), tool("send_price_list")],
-};
 
 const NUMBER: CampaignNumber = {
   id: "num-1",
@@ -161,7 +135,6 @@ const lineRoutes = (current: InboundLine, extra: Routes = {}): Routes => ({
   "/v1/agents": AGENTS,
   "/v1/kb/notes": { notes: [] },
   "/v1/kb/uploads": [],
-  [`/v1/agents/${AGENT_ID}/actions`]: ACTIONS,
   "/v1/business-profile": businessProfileFixture(),
   "/v1/campaigns/numbers": [NUMBER],
   ...extra,
@@ -170,6 +143,13 @@ const lineRoutes = (current: InboundLine, extra: Routes = {}): Routes => ({
 const linePage = () => <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: LINE_ID })} />;
 const listPage = () => <InboundPage params={Promise.resolve({ slug: "acme" })} />;
 
+async function saveMainTask(words: string): Promise<void> {
+  const fold = (await screen.findByRole("heading", { name: "What this line is for" })).closest("section") as HTMLElement;
+  fireEvent.click(within(fold).getByRole("button", { name: "Edit" }));
+  const task = await screen.findByRole("textbox", { name: "What this line is for" });
+  fireEvent.change(task, { target: { value: words } });
+  fireEvent.click(within(task.closest("section") ?? document.body).getByRole("button", { name: "Save" }));
+}
 const writes = (calls: ApiCall[]) => calls.filter((c) => c.method !== "GET");
 const bodyOf = (calls: ApiCall[], method: string, path: string) => {
   const call = calls.find((c) => c.method === method && c.path === path);
@@ -431,20 +411,6 @@ describe("one inbound line", () => {
     await waitFor(() => expect(screen.queryByText("Someone else changed this script after you opened it.")).toBeNull());
   });
 
-  it("switches an action off for this line only", async () => {
-    const rendered = await renderClientPage(
-      linePage(),
-      lineRoutes(line(), {
-        [`PUT /v1/inbound-lines/${LINE_ID}/actions`]: line({ actions_off: ["send_price_list"] }),
-      }),
-    );
-    const toggle = await screen.findByRole("switch", { name: "Send price list" });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(toggle);
-    await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
-    expect(bodyOf(rendered.calls, "PUT", `/v1/inbound-lines/${LINE_ID}/actions`)).toEqual({ off: ["send_price_list"] });
-  });
-
   it("gives the way to verify when a number waits for the business check", async () => {
     await renderClientPage(
       linePage(),
@@ -559,7 +525,7 @@ describe("one inbound line", () => {
     const rendered = await renderClientPage(
       linePage(),
       lineRoutes(live, {
-        [`PUT /v1/inbound-lines/${LINE_ID}/actions`]: problem(502, {
+        [`PATCH /v1/inbound-lines/${LINE_ID}`]: problem(502, {
           title: "Saved, but not live yet",
           detail: "The voice platform did not answer.",
           remediation: "Press Put it live to finish; your change is kept.",
@@ -569,7 +535,7 @@ describe("one inbound line", () => {
     );
     expect(await screen.findByText("Live")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Put it live" })).toBeNull();
-    fireEvent.click(await screen.findByRole("switch", { name: "Send price list" }));
+    await saveMainTask("Book visits and take messages.");
     fireEvent.click(await screen.findByRole("button", { name: "Put it live" }));
     await waitFor(() => expect(writes(rendered.calls).map((c) => c.path)).toContain(`/v1/inbound-lines/${LINE_ID}/publish`));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Put it live" })).toBeNull());
@@ -590,18 +556,19 @@ describe("one inbound line", () => {
 
   it("keeps the header's Put it live away from a live line whose edit went live", async () => {
     const live = line({ main_task: "Book visits.", script: SCRIPT, live: true, published_at: "2026-11-16T05:00:00Z" });
+    let saves = 0;
     const rendered = await renderClientPage(
       linePage(),
       lineRoutes(live, {
-        [`PATCH /v1/inbound-lines/${LINE_ID}`]: problem(502, { title: "Saved, but not live yet", detail: "Not answered." }),
-        [`PUT /v1/inbound-lines/${LINE_ID}/actions`]: { ...live, actions_off: ["send_price_list"] },
+        [`PATCH /v1/inbound-lines/${LINE_ID}`]: () =>
+          ++saves === 1 ? problem(502, { title: "Saved, but not live yet", detail: "Not answered." }) : live,
       }),
     );
     // A voice change refused after it was kept, then an edit that put the line live again.
     fireEvent.change(await screen.findByLabelText("Agent"), { target: { value: OTHER_AGENT_ID } });
     expect(await screen.findByRole("button", { name: "Put it live" })).toBeTruthy();
     expect(screen.getByText("Not answered.")).toBeTruthy();
-    fireEvent.click(await screen.findByRole("switch", { name: "Send price list" }));
+    fireEvent.change(await screen.findByLabelText("Agent"), { target: { value: OTHER_AGENT_ID } });
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(2));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Put it live" })).toBeNull());
     expect(screen.queryByText("Not answered.")).toBeNull();

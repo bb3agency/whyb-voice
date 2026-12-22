@@ -256,16 +256,15 @@ describe("D1-09 a view-as operator is not offered switching an action on", () =>
     return <Actions agentId="agent-1" session={session} />;
   }
 
-  it("holds the switches that would turn something on, and says why", async () => {
+  it("holds a switch that would turn something on, and says why", async () => {
     await renderClientPage(<Panel />, {
       "/v1/me": VIEW_AS,
       "/v1/agents/agent-1/actions": { ...noneReady, api_actions_enabled: false, calendar_available: false, tools: [OFF] },
       "/v1/integrations/credentials": [],
       "/v1/integrations/connections/status": noReply(),
     });
-    const master = await screen.findByRole("switch", { name: /use actions on calls/i });
-    await waitFor(() => expect(master.matches(":disabled")).toBe(true));
-    expect(screen.getByRole("switch", { name: "Look up an order" }).matches(":disabled")).toBe(true);
+    const row = await screen.findByRole("switch", { name: "Look up an order" });
+    await waitFor(() => expect(row.matches(":disabled")).toBe(true));
     expect(screen.getByText(/cannot switch an action on from a view-as session/)).toBeTruthy();
   });
 

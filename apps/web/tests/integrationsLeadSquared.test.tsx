@@ -124,6 +124,7 @@ describe("connecting LeadSquared", () => {
       secret_key: "secret-value",
       events: ["lead.created"],
       fields: {},
+      every_call: true,
     });
     await screen.findByText("LeadSquared connected");
     expect(document.body.textContent).not.toContain("secret-value");

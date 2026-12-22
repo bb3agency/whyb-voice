@@ -48,7 +48,7 @@ describe("who uses an account", () => {
     rerender(<UsedBy usage={[use({ agents: [], caller_messages: ["missed_call"] })]} ids={["cred-meta"]} />);
     expect(screen.getByText("Used by your “Missed your call” message")).toBeTruthy();
     rerender(<WhatStops usage={undefined} id="cred-meta" />);
-    expect(screen.getByText("Actions that use it stop on your agents now.")).toBeTruthy();
+    expect(screen.getByText("What uses it stops on your agents now.")).toBeTruthy();
   });
 });
 

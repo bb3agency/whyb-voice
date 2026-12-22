@@ -1,8 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { Actions } from "@/app/c/[slug]/agents/actions/Actions";
+import { SharedSetups } from "@/app/c/[slug]/integrations/SharedSetups";
 import { toolProblem } from "@/app/c/[slug]/agents/actions/jobs";
 import { AnswersBeforeStart } from "@/app/c/[slug]/campaigns/AnswersBeforeStart";
 import { JobNotes } from "@/app/c/[slug]/campaigns/CampaignNotes";
@@ -11,13 +12,13 @@ import { BusinessProfileScreen } from "@/app/c/[slug]/settings/business/Business
 import { TeamList } from "@/app/c/[slug]/settings/alerts/TeamList";
 import { LeadDetailsScreen } from "@/app/c/[slug]/settings/lead-details/LeadDetailsScreen";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
-import type { ActionTool, ActionsSettings } from "@/lib/api/actions";
+import type { ActionSetup, ActionTool, ActionsSettings } from "@/lib/api/actions";
 import { useClientSession } from "@/lib/api/session";
 import type { TeachQuestion } from "@/lib/api/teachQuestions";
 import { TOPIC_FAMILIES } from "@/lib/live/topics";
 
 import { NEUTRAL_WORDING } from "./businessProfileFixture";
-import { noneReady, notShared } from "./fixtures/actions";
+import { noneReady, notShared, unusedSetup } from "./fixtures/actions";
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { noReply, problem, renderClientPage, type Routes } from "./harness";
 
@@ -116,6 +117,12 @@ function Panel() {
   return <Actions agentId="agent-1" agentName="Varsha" session={useClientSession()} />;
 }
 
+const SETUPS = "/v1/action-setups";
+
+function Shared() {
+  return <SharedSetups session={useClientSession()} canWrite />;
+}
+
 describe("a background read that fails keeps what is being typed", () => {
   it("in an answer, and through a permission that could not be re-read", async () => {
     const table: Record<string, unknown> = { "/v1/me": OWNER, "/v1/teach/questions": listOf(question("a", 2)) };
@@ -136,16 +143,16 @@ describe("a background read that fails keeps what is being typed", () => {
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Yes, all of Hyderabad.");
   });
 
-  it("in an action's form", async () => {
-    const table = actionRoutes();
+  it("in an integration's form", async () => {
+    const table = actionRoutes({ [SETUPS]: [] });
     const client = oneClient();
-    await renderClientPage(<Panel />, table as Routes, "acme", client);
+    await renderClientPage(<Shared />, table as Routes, "acme", client);
+    fireEvent.click(await screen.findByRole("button", { name: "Add an integration" }));
     fireEvent.click(await screen.findByRole("button", { name: /Use your own API/ }));
     const url = await screen.findByLabelText("Secure address (https)");
     fireEvent.change(url, { target: { value: "https://api.example.in/orders" } });
 
-    await failLater(client, table, ACTIONS);
-    expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
+    await failLater(client, table, SETUPS);
     expect((screen.getByLabelText("Secure address (https)") as HTMLInputElement).value).toBe("https://api.example.in/orders");
   });
 
@@ -334,32 +341,32 @@ describe("a look-up through the business's own address, with no key", () => {
       <Panel />,
       actionRoutes({ [ACTIONS]: settings({ tools: [LOOK_UP] }), [`${ACTIONS}/tool-1/log`]: [] }) as Routes,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Change Know who is calling" }));
-    expect(await screen.findByText("No key")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Details Know who is calling" }));
+    expect(await screen.findByRole("dialog", { name: "Know who is calling" })).toBeTruthy();
     expect(screen.queryByText(/Not connected/)).toBeNull();
     expect(screen.queryByText(/won't work until fixed/)).toBeNull();
   });
 });
 
 describe("the note after a booking is saved", () => {
-  afterEach(() => vi.restoreAllMocks());
-
   it("is gone when booking is opened again later", async () => {
-    const half = (id: string, operation: string): ActionTool => ({
-      ...LOOK_UP,
+    const half = (id: string, operation: string): ActionSetup => ({
+      ...unusedSetup,
       id,
       name: operation === "check" ? "find_free_times" : "book_the_time",
+      description: "Only offer and book times between 9 am and 6 pm India time on Mon to Sat.",
       kind: "calendar",
       provider: "google",
       credential_id: "cred-g",
+      params: [],
       config: { operation, duration_min: 60, calendar_id: "primary" },
     });
-    const tools = [half("t-check", "check"), half("t-book", "book")];
+    const held = [half("s-check", "check"), half("s-book", "book")];
     const saved = { changed_agents: 1, kept: ["Anjali"], switched_off: [] };
     await renderClientPage(
-      <Panel />,
+      <Shared />,
       actionRoutes({
-        [ACTIONS]: settings({ tools }),
+        [SETUPS]: held,
         "/v1/integrations/credentials": [
           {
             id: "cred-g",
@@ -372,20 +379,19 @@ describe("the note after a booking is saved", () => {
             updated_at: "2026-09-01T04:00:00Z",
           },
         ],
-        [`PUT ${ACTIONS}/t-check`]: { ...tools[0], ...saved },
-        [`PUT ${ACTIONS}/t-book`]: { ...tools[1], ...saved },
-        [`${ACTIONS}/t-check/log`]: [],
-        [`${ACTIONS}/t-book/log`]: [],
+        [`PUT ${SETUPS}/s-check`]: { ...held[0], ...saved },
+        [`PUT ${SETUPS}/s-book`]: { ...held[1], ...saved },
       }) as Routes,
     );
-    const open = async () => fireEvent.click(await screen.findByRole("button", { name: /^Change (Take bookings|.*book)/i }));
+    const open = async () => fireEvent.click(await screen.findByRole("button", { name: "Change Take bookings" }));
     await open();
-    fireEvent.click((await screen.findAllByRole("button", { name: "Change" }))[0]!);
-    fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
     expect(await screen.findByText(/Anjali kept the old settings/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "← All actions" }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Close/ })[0]!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await open();
-    expect(await screen.findByText("Calendar")).toBeTruthy();
+    expect(await screen.findByText("Agents that may use it")).toBeTruthy();
     expect(screen.queryByText(/Anjali kept the old settings/)).toBeNull();
   });
 });

@@ -253,7 +253,7 @@ import {
   ROSTER_READINESS_PATH,
 } from "./fixtures/sharedReads";
 import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
-import { noneReady } from "./fixtures/actions";
+import { noneReady, notShared } from "./fixtures/actions";
 import { UNKNOWN, balances, service, warnings } from "./balancesData";
 
 /**
@@ -2255,7 +2255,6 @@ const INBOUND_LINE: InboundLine = {
   published_at: "2026-11-16T04:00:00Z",
   live: true,
   awaits_put_live: false,
-  actions_off: [],
   source_ids: ["note-1"],
   numbers: [{ id: "num-1", e164: "+918041234567" }],
   created_at: "2026-11-16T03:00:00Z",
@@ -3018,13 +3017,16 @@ const CLIENT_SCREENS: Screen[] = [
         },
       },
       // The Actions tab (ACTIONS feature) reads the agent's tools + the tenant's saved
-      // credentials. One tool of each state so the scan covers the configured-action row,
-      // the master switch and the credential list.
+      // credentials. One tool of each state so the scan covers the row, its
+      // switch and its account.
+      "/v1/integrations/connections/status": { google_calendar: true, google_sheets: true, zoho_crm: true, hubspot: true, sheets_share_with: null },
       "/v1/agents/agent-1/actions": {
         ...noneReady, api_actions_enabled: true,
         calendar_available: false,
         tools: [
           {
+            ...notShared,
+            used_in: [{ kind: "campaign", id: "camp-1", name: "Diwali offer" }],
             id: "tool-1",
             agent_id: "agent-1",
             kind: "custom_api",

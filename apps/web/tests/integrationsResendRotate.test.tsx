@@ -35,6 +35,7 @@ const ENDPOINT: Endpoint = {
   include_raw_transcript: false,
   include_raw_phone: false,
   auto_subscribe_new_events: false,
+  every_call: true,
   managed_by_api_key: false,
   created_at: "2026-10-01T10:00:00Z",
   previous_secret_expires_at: null,

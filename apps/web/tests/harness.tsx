@@ -425,6 +425,11 @@ export function stubApi(routes: Routes): ApiCall[] {
         // WHAT THE BUSINESS SET UP FOR CALLS (D-1178), answered "nothing yet" by default: the
         // Integrations page reads it. A test about a set-up names the route.
         if (scoped === "GET /v1/action-setups") return jsonResponse([]);
+        // The accounts connected and the events results are sent for, which the same section reads.
+        if (scoped === "GET /v1/integrations/credentials") return jsonResponse([]);
+        if (scoped === "GET /v1/integrations/events") {
+          return jsonResponse({ events: ["lead.created", "call.completed"], sheets_delivery_available: true });
+        }
         // A CAMPAIGN'S OR LINE'S INTEGRATIONS (D-1178), answered "none allowed, results nowhere".
         if (/^GET \/v1\/job-integrations\/(campaign|line)\/[^/]+$/.test(scoped)) {
           return jsonResponse({ agent_id: "agent-1", agent_name: "Priya", actions: [], results: [], columns: [] });

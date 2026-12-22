@@ -6,15 +6,13 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ConnectedAccounts } from "@/app/c/[slug]/integrations/ConnectedAccounts";
-import { ToolRow } from "@/app/c/[slug]/agents/actions/ToolRow";
-import type { ActionTool, IntegrationCredential } from "@/lib/api/actions";
+import type { IntegrationCredential } from "@/lib/api/actions";
 import type { Me, Session } from "@/lib/api/client";
 
 import { renderClientPage } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
 import { relPosix } from "./repoPaths";
 import { blankComments } from "./sourceScan";
-import { notShared } from "./fixtures/actions";
 
 /** The toggles and Test it ask who is signed in (the view-as withheld acts, D-587). */
 const OWNER_ME: Me = {
@@ -57,21 +55,6 @@ const CREDENTIAL: IntegrationCredential = {
   version: 1,
   created_at: "2026-09-01T04:00:00Z",
   updated_at: "2026-09-01T04:00:00Z",
-};
-
-const TOOL: ActionTool = {
-  ...notShared, id: "tool-1",
-  agent_id: "agent-1",
-  name: "send_reminder",
-  kind: "whatsapp",
-  provider: "aisensy",
-  trigger: "after_call",
-  description: "Sends the appointment reminder.",
-  enabled: true,
-  params: [],
-  config: {},
-  credential_id: "cred-1",
-  pre_call_message: null,
 };
 
 describe("removing a saved credential", () => {
@@ -168,132 +151,8 @@ describe("removing a saved credential", () => {
   });
 });
 
-describe("removing a configured action", () => {
-  it("asks in ConfirmDialog and only then sends the DELETE", async () => {
-    const { calls } = await renderClientPage(
-      <ToolRow tool={TOOL} agentId="agent-1" session={SESSION} />,
-      { "/v1/me": OWNER_ME, "DELETE /v1/agents/agent-1/actions/tool-1": {} },
-    );
-
-    // REDESIGN-2: a row's rare controls sit behind Manage, so the row scans as a list.
-    fireEvent.click(await screen.findByRole("button", { name: "Manage send_reminder" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Remove send_reminder" }),
-    );
-
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toContain("send_reminder");
-    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-
-    fireEvent.click(screen.getByRole("button", { name: "Remove it" }));
-    await waitFor(() =>
-      expect(
-        calls.some(
-          (c) =>
-            c.method === "DELETE" &&
-            c.path === "/v1/agents/agent-1/actions/tool-1",
-        ),
-      ).toBe(true),
-    );
-  });
-});
-
-describe("editing a configured action", () => {
-  // `PUT /v1/agents/{agent_id}/actions/{tool_id}` had a hook and no control: an action
-  // could be added, switched and removed, and a typo in its URL meant deleting it.
-  const STORED: ActionTool = {
-    ...TOOL,
-    id: "tool-2",
-    name: "lookup_order",
-    kind: "custom_api",
-    provider: null,
-    trigger: "during_call",
-    description: "Looks up an order.",
-    credential_id: null,
-    pre_call_message: "One moment…",
-    params: [
-      { name: "order_id", source: "ai", description: "The order number", type: "string", required: true },
-    ],
-    config: { method: "GET", url: "https://api.example.in/orders", query: [], body: [] },
-  };
-
-  it("opens on the stored values and sends the whole action back with PUT", async () => {
-    const { calls } = await renderClientPage(
-      <ToolRow tool={STORED} agentId="agent-1" session={SESSION} />,
-      {
-        "/v1/me": OWNER_ME,
-        ...WHATSAPP_OFF_ROUTES,
-        "/v1/integrations/connections/status": {
-          google_calendar: false,
-          zoho_crm: false,
-          hubspot: false,
-          sheets_share_with: null,
-        },
-        "/v1/integrations/credentials": [],
-        // The form reads the agent for its captured details ("From the lead" lists them).
-        "/v1/agents/agent-1": { id: "agent-1", extraction_fields: [{ key: "budget", label: "Budget", type: "string" }] },
-        "PUT /v1/agents/agent-1/actions/tool-2": STORED,
-      },
-    );
-
-    // REDESIGN-2: Manage opens the row; its edit control is called Change.
-    fireEvent.click(await screen.findByRole("button", { name: "Manage lookup_order" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Change lookup_order" }));
-    const url = (await screen.findByLabelText("Secure address (https)")) as HTMLInputElement;
-    expect(url.value).toBe("https://api.example.in/orders");
-    expect((screen.getByLabelText("Method") as HTMLSelectElement).value).toBe("GET");
-
-    fireEvent.change(url, { target: { value: "https://api.example.in/v2/orders" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-
-    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
-    const sent = JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}");
-    expect(sent).toMatchObject({
-      kind: "custom_api",
-      name: "lookup_order",
-      description: "Looks up an order.",
-      pre_call_message: "One moment…",
-      config: {
-        method: "GET",
-        url: "https://api.example.in/v2/orders",
-        query: [{ key: "order_id", param: "order_id" }],
-      },
-      params: [{ name: "order_id", source: "ai", required: true, type: "string" }],
-    });
-    expect(calls.some((c) => c.method === "POST")).toBe(false);
-  });
-
-  it("offers the agent's captured details by label under From the lead, sent as field:<key>", async () => {
-    const { calls } = await renderClientPage(
-      <ToolRow tool={STORED} agentId="agent-1" session={SESSION} />,
-      {
-        "/v1/me": OWNER_ME,
-        ...WHATSAPP_OFF_ROUTES,
-        "/v1/integrations/connections/status": {
-          google_calendar: false,
-          zoho_crm: false,
-          hubspot: false,
-          sheets_share_with: null,
-        },
-        "/v1/integrations/credentials": [],
-        "/v1/agents/agent-1": { id: "agent-1", extraction_fields: [{ key: "budget", label: "Budget", type: "string" }] },
-        "PUT /v1/agents/agent-1/actions/tool-2": STORED,
-      },
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Manage lookup_order" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Change lookup_order" }));
-    fireEvent.change(await screen.findByLabelText("Value 1 comes from"), { target: { value: "lead_var" } });
-    await screen.findByRole("option", { name: "Budget" });
-    fireEvent.change(screen.getByLabelText("Value 1 lead variable"), { target: { value: "field:budget" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
-    const sent = JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}");
-    expect(sent.params[0]).toMatchObject({ name: "order_id", source: "lead_var", lead_var: "field:budget" });
-  });
-});
-
 /**
- * AND THE CLASS, NOT JUST THESE TWO ROWS.
+ * AND THE CLASS, NOT JUST THIS ROW.
  *
  * Fixing two files leaves the third writable, and the two above were written by people who
  * had simply not met `ConfirmDialog`. The same technique the rest of this suite uses for a

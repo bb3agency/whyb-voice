@@ -474,7 +474,6 @@ describe("buying a number", () => {
           version: 1,
           published_at: null,
           live: false,
-          actions_off: [],
           source_ids: [],
           numbers: [{ id: NUMBER_ID, e164: "+918012345671" }],
           created_at: "2026-11-16T04:00:00Z",

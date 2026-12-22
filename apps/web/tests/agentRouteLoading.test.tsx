@@ -59,10 +59,7 @@ describe("an action's Change button on a phone", () => {
           summary=""
           logo={null}
           icon={CalendarDays}
-          problem={null}
-          enabled
-          onToggle={() => {}}
-          onOpen={() => {}}
+          open={{ label: "Change", onClick: () => {} }}
         />
       </ul>,
     );

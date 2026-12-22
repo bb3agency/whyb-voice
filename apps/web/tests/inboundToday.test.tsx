@@ -43,7 +43,6 @@ const LINE: InboundLine = {
   published_at: "2026-11-20T04:00:00Z",
   live: true,
   awaits_put_live: false,
-  actions_off: [],
   source_ids: [],
   numbers: [],
   created_at: "2026-11-16T04:00:00Z",

@@ -105,7 +105,6 @@ function lineRow(over: Record<string, unknown> = {}) {
     version: 1,
     published_at: null,
     live: false,
-    actions_off: [],
     source_ids: [],
     numbers: [],
     created_at: "2026-11-16T00:00:00Z",
