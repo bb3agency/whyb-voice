@@ -127,12 +127,12 @@ export function HoldsScreen() {
         ) : queue.error ? (
           <ProblemNotice
             error={queue.error}
-            what="Hold queue did not load."
+            what="Held accounts did not load."
             note="Someone may still be waiting."
             onRetry={() => void queue.refetch()}
           />
         ) : !answered ? (
-          <NoticeBox tone="warn" title="Hold queue did not load">
+          <NoticeBox tone="warn" title="Held accounts did not load">
             <p>Someone may still be waiting.</p>
           </NoticeBox>
         ) : rows.length === 0 ? (

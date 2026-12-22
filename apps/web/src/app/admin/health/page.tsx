@@ -183,13 +183,13 @@ export default function ClientHealthPage() {
              world, and a failed read is not evidence for it. */
           <ProblemNotice
             error={board.error}
-            what="Health board did not load."
+            what="Client health did not load."
             note="Client status is unknown until it loads."
             onRetry={() => void board.refetch()}
           />
         ) : !board.data ? (
           /* A query PAUSED offline reports no error and no data: not the empty state either. */
-          <NoticeBox tone="warn" title="Health board did not load">
+          <NoticeBox tone="warn" title="Client health did not load">
             <p>Client status is unknown until it loads.</p>
           </NoticeBox>
         ) : rows.length === 0 ? (

@@ -79,8 +79,8 @@ export default function KycReviewsPage() {
           <Skeleton rows={6} />
         ) : !items ? (
           <ProblemNotice
-            error={queue.error ?? new Error("The review queue did not load.")}
-            what="The review queue did not load."
+            error={queue.error ?? new Error("Identity reviews did not load.")}
+            what="Identity reviews did not load."
             note="Someone may still be waiting."
             onRetry={() => void queue.refetch()}
           />

@@ -223,7 +223,7 @@ describe("the client health board", () => {
       }),
     });
 
-    await screen.findByText(/Health board did not load/);
+    await screen.findByText(/Client health did not load/);
     expect(container.textContent).toContain(
       "Client status is unknown until it loads",
     );
@@ -248,7 +248,7 @@ describe("the client health board", () => {
       }),
     });
 
-    await screen.findByText(/Health board did not load/);
+    await screen.findByText(/Client health did not load/);
     expect(container.textContent).not.toContain("need attention");
     expect(container.textContent).not.toContain("broken now");
   });
@@ -536,7 +536,7 @@ describe("the client health board", () => {
 
     // The server WOULD have answered with a broken client. Nobody asked it.
     expect(container.textContent).not.toContain("Every client looks healthy");
-    expect(container.textContent).toContain("Health board did not load");
+    expect(container.textContent).toContain("Client health did not load");
     expect(container.textContent).toContain("Client status is unknown until it loads");
   });
 });
