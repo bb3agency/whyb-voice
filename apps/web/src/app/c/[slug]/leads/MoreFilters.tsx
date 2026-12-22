@@ -56,7 +56,7 @@ export function MoreFilters({
   facets: { data: LeadFacets | undefined; isLoading: boolean; error: unknown; refetch: () => unknown };
   facetValues: Record<string, string[]>;
   onFacetValues: (next: Record<string, string[]>) => void;
-  views: { data: SavedView[] | undefined; error: unknown };
+  views: { data: SavedView[] | undefined; error: unknown; refetch: () => unknown };
   activeViewId: string | undefined;
   canSaveView: boolean;
   saveViewReason: string | null;
@@ -105,6 +105,7 @@ export function MoreFilters({
       <SavedViewBar<SavedView, SavedViewBody>
         views={views.data}
         error={views.error}
+        onRetry={() => void views.refetch()}
         activeViewId={activeViewId}
         canWrite={canSaveView}
         writeReason={saveViewReason}

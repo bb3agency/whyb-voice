@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import LeadsPage from "@/app/c/[slug]/leads/page";
@@ -314,13 +314,13 @@ describe("the facet rail is the extraction schema, and its filters reach the fil
     expect((await screen.findAllByText("Budget band")).length).toBeGreaterThan(
       0,
     );
-    const chip = await screen.findByLabelText(/over_50l/);
+    const chip = await screen.findByLabelText(/^Over 50l/);
     expect(chip).toBeTruthy();
     // A value the data holds and the capture list no longer declares is offered and
     // said to be retired, rather than being silently unfilterable.
     // `findByLabelText` returns the INPUT; the wording lives on the label around it.
-    const retired = (await screen.findByText("legacy_band")).closest("label");
-    expect(retired?.textContent).toContain("retired");
+    const retired = (await screen.findByText(/^Legacy band/)).closest("label");
+    expect(retired?.textContent).toContain("no longer asked");
   });
 
   it("sends a chosen facet to the list, the counts and the export alike", async () => {
@@ -332,7 +332,7 @@ describe("the facet rail is the extraction schema, and its filters reach the fil
       }),
     );
 
-    fireEvent.click(await screen.findByLabelText(/over_50l/));
+    fireEvent.click(await screen.findByLabelText(/^Over 50l/));
 
     expect(await lensSentTo(calls, "/v1/leads/search")).toEqual({
       limit: 100,
@@ -450,10 +450,8 @@ describe("saved views", () => {
         "/v1/leads/views": problem(503, { title: "Service unavailable" }),
       }),
     );
-    const alerts = await screen.findAllByRole("alert");
-    expect(
-      alerts.some((a) => a.textContent?.includes("Service unavailable")),
-    ).toBe(true);
+    const line = await screen.findByText("Your saved views did not load.");
+    expect(within(line).getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.queryByLabelText("Saved view")).toBeNull();
   });
 });

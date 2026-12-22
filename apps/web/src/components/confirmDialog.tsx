@@ -100,6 +100,8 @@ export function ConfirmDialog({
   const fresh = stale ? null : error;
   const given: FeedbackStatus = status ?? (pending ? "pending" : "idle");
   const shown: FeedbackStatus = hasFailed(given) && stale ? "idle" : given;
+  // Pressing again cannot change a refusal the server calls final, so only the way out is left.
+  const final = fresh != null && !retryCanCure(fresh);
   return (
     <ModalDialog
       title={title}
@@ -112,7 +114,7 @@ export function ConfirmDialog({
       actions={
         <>
           <ActionButton variant="secondary" onClick={onCancel} disabled={shown === "pending" || shown === "success"}>
-            {cancelLabel}
+            {final ? "Close" : cancelLabel}
           </ActionButton>
           <ActionButton
             variant={tone}
@@ -122,7 +124,7 @@ export function ConfirmDialog({
             pendingLabel={pendingLabel}
             successLabel={successLabel}
             onClick={onConfirm}
-            disabled={confirmDisabled}
+            disabled={confirmDisabled || final}
           >
             {confirmLabel}
           </ActionButton>
