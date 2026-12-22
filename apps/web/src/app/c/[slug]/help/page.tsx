@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { ChevronRight, Compass, MessageCircle, Phone } from "lucide-react";
 
+import { BuildStamp } from "@/components/UpdateWatcher";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
@@ -75,6 +76,8 @@ export default function HelpIndexPage({ params }: { params: Promise<{ slug: stri
             ))}
           </ul>
         </Panel>
+        {/* A phone has no sidebar foot to read it from, and support asks for it. */}
+        <BuildStamp />
       </PageStack>
       {step !== null && <TourLayer steps={ACCOUNT_TOUR_STEPS} step={step} onStep={setStep} onClose={() => setStep(null)} />}
     </>
