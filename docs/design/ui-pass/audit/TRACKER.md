@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**631 faults: 17 A (broken or unreadable), 173 B (clearly wrong), 441 C (polish).** 7 of 21 areas are in.
+**815 faults: 18 A (broken or unreadable), 217 B (clearly wrong), 580 C (polish).** 8 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -14,6 +14,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [11-integrations](11-integrations.md) | 11 Integrations, API keys, Google/Zoho/HubSpot return page, WhatsApp, and the Integrations section on campaign | 5 | 51 | 61 |
 | [16-admin-client-a](16-admin-client-a.md) | 16 Admin, one client (A): shared header and menu, overview, agents, agent script, numbers, KYC, before-first-c | 2 | 23 | 75 |
 | [17-admin-client-b](17-admin-client-b.md) | Admin, one client (activity, closing, account state, people, feature flags, DND scrub) and operations (alerts, | 3 | 24 | 77 |
+| [18-admin-ops-a](18-admin-ops-a.md) | Admin operations, part A (ops, configuration, engine, voices, voice comparison) | 1 | 44 | 139 |
 
 | # | Severity | Where | What is wrong | Status |
 |---|---|---|---|---|
@@ -34,6 +35,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 17-1 | A | ops/dnc, release drawer, all widths. Seen | Pressing Cancel shows a green tick: | open |
 | 17-2 | A | closure, closed with an erasure filed, all widths. Seen | The page contradicts itself about an irreversible act. | open |
 | 17-3 | A | ops/maintenance, read-only operator. Seen | An operator without the permission gets a live green "Schedule a window", and live Change / Call it off / End now. | open |
+| 18-1 | A | config, any Change drawer longer than the window (seen: Shared trial n | Save change and Use the default are cut by the bottom of the window: | open |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open |
 | 01-5 | B | Pip panel open, any screen, 1440 and 1024 | The 416px panel lies over the page and nothing moves aside: | open |
 | 01-6 | B | Pip panel header, 375 (and /assistant) | The title is not level with its buttons: | open |
@@ -207,6 +209,50 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 17-25 | B | ops/whatsapp, Clients table, 1024. Seen | Two of six columns, Templates and Status, are off the right edge; "No end date from Meta" is cut by the fade. | open |
 | 17-26 | B | Dates on activity, closure, erasure, people, dnc, alerts, maintenance, | No year anywhere: | open |
 | 17-27 | B | ops/dnc suppress and release drawers, save failed, all widths. Seen | The failure appears at the top of the drawer, above the fields (release: | open |
+| 18-2 | B | config, every short Change drawer; voices: Test Koyal, Choose accounts | Save floats mid-drawer (y 460-810) at the LEFT, with a tick, no Cancel, and blank white under it. | open |
+| 18-3 | B | config > Credentials > Key management, after a failed re-lock | "Try again" does nothing: | open |
+| 18-4 | B | engine, Switch drawer; engine/pipecat, Move calls drawer | After a failed save, Esc or the cross closes the drawer and loses the typed reason without asking | open |
+| 18-5 | B | engine, Switch drawer, 375 | A failed switch shows no reason: | open |
+| 18-6 | B | ops, broken | Three of the five status links (#outbound, #slowdown, #registration) go nowhere: | open |
+| 18-7 | B | ops, broken (health, drift, deletions, recordings, Pipecat Cloud, regi | Six identical "We could not load this." with no name and no Try again | open |
+| 18-8 | B | voices, broken | One bare "We could not load this." with no name and no Try again | open |
+| 18-9 | B | ops, broken | "We do not know whether outbound calling is halted" sits bare on the canvas, with jargon: | open |
+| 18-10 | B | ops, all widths | Summary, strip and fold say 46 stuck; the open panel says 19 stuck and 27 not sent: | open |
+| 18-11 | B | ops > Carrier recordings | "Delete this recording" is permanent and runs on one press | open |
+| 18-12 | B | ops > Call loop on Pipecat Cloud | Stopping a live session runs on one press | open |
+| 18-13 | B | config, money and percent forms (plivo_inr_per_usd, plivo_tax_pct, wal | Broken words: | open |
+| 18-14 | B | config, plivo_tax_pct | A ₹ stands in front of a percentage | open |
+| 18-15 | B | config, every number and duration form (97 settings also carry the ran | Range said twice and the value echoed: | open |
+| 18-16 | B | every md Drawer with unsaved words (config Change, voices account draw | "Close without saving?" strip: | open |
+| 18-17 | B | config, 375, every section after the first few | The row of section pills never scrolls to the selected one: | open |
+| 18-18 | B | config, broken | Two notices for one failure, bare on the canvas, no Try again, search bar gone | open |
+| 18-19 | B | config > Exchange rate and Vendor credentials, broken | Same double notice inside each panel | open |
+| 18-20 | B | config, no permission | Five panels repeat the same two sentences, each with its own "What is hidden?", bare on the canvas (157 words to say one thing) | open |
+| 18-21 | B | config, language models, model price forms (input, output); Voice plan | The example is cut mid-word and starts with a figure, so an empty box looks filled: | open |
+| 18-22 | B | voices, a list row whose switch is locked | The reason is only for screen readers, though the code comment says it is said beside the switch. | open |
+| 18-23 | B | voices, a voice that is ON but gone or no longer sold | It cannot be switched OFF from the list, though its own drawer allows it | open |
+| 18-24 | B | voices, voice drawer | Closing it loses a typed name, tags and the consent form (speaker, statement, file) without asking | open |
+| 18-25 | B | voices, 1440 | Up to five filled buttons on one page: | open |
+| 18-26 | B | voices, nothing added | Two filled Add voices buttons 200px apart | open |
+| 18-27 | B | voices > Gnani, Koyal, 1440 | "Choose accounts" while closed floats mid-row (x 457-607 of 48-1127) with its reason at the far right | open |
+| 18-28 | B | voices > Gnani, Koyal, Mayna lists of agents, 375 (and 36px rows at 14 | Linked names have 44px lines inside a sentence, so its lines are 33px apart ("does not speak / Unspoken language") and rows are uneven | open |
+| 18-29 | B | engine/pipecat and /bolna, 375 | Step rows give no sign that they open or are open: | open |
+| 18-30 | B | config > Dashboard AI data-use; engine/pipecat step 6 | "Pip may run here" is rgb(23,144,79) at 13.5px: | open |
+| 18-31 | B | config, search with no match | The suggestion link "Voice engine" has the same 4.1:1 green, and is 89x22 to touch | open |
+| 18-32 | B | config > Model prices, "Available to customers" | Same 4.1:1 green in the good verdict | open |
+| 18-33 | B | config, language models, 1440 and 375 | Long: | open |
+| 18-34 | B | engine/pipecat step 6 "Agents find answers by meaning" | Opening an optional step draws the whole knowledge price list and the whole dashboard data-use panel inside it: | open |
+| 18-35 | B | config > Rate card | About 230 words in three barred blocks stand before the prices | open |
+| 18-36 | B | config > Rate card | Jargon and a broken figure: | open |
+| 18-37 | B | config > Rate card table, 375 | Four of eight columns show; the rest is cut to the right with little sign | open |
+| 18-38 | B | config > Rate card, small volume table, 1024 and 375 | "Average minute costs us" is cut | open |
+| 18-39 | B | config > Exchange rate | One fact three times (line, green notice, list), and "for an unknown date" twice | open |
+| 18-40 | B | config, any setting that reaches live agents (Webhook base URL and oth | "Applies to live agents now" is a paragraph of about 45 words with "engine-side config" | open |
+| 18-41 | B | config, every section | Every setting takes about 109px because "Default  Details Show" is a third line in each row; the Not set list is over 9000px and 2046 words | open |
+| 18-42 | B | ops (Outbound calling, Slowdown, Stuck messages), config (Per-minute r | Panels that end in a button have about 30px under it instead of 18 | open |
+| 18-43 | B | voice comparison | No main action: | open |
+| 18-44 | B | voice comparison, a round | Two filled buttons at once: | open |
+| 18-45 | B | voice comparison, a round | What the scale means ("1 is robotic, 5 sounds like a person.") comes after both scales, just above Save | open |
 | 01-26 | C | Sidebar, bell, dashboard, 1440 | One idea, three numbers: | open |
 | 01-27 | C | Sidebar collapsed, 1440 and 1024 | The same badge is red when open and a brown dot when collapsed. | open |
 | 01-28 | C | Sidebar, collapsed most of all | Inbound, Make a call, Phone numbers, Call logs and Call-backs are five nearly identical phone outlines; Agents and Call notices share one robot. | open |
@@ -648,3 +694,142 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 17-102 | C | Client pages, 1024. Seen | "Closing the account" falls alone to a second row of links. | open |
 | 17-103 | C | ops/dnc, maintenance, whatsapp, 1440 and 1024. Seen | The chosen menu item is half or fully hidden behind the account box at the foot of the side menu. | open |
 | 17-104 | C | Every page here, 1024 and 375. Seen | The round Pip button covers things until you scroll: | open |
+| 18-46 | C | ops, broken | "See the error above." points at nothing | open |
+| 18-47 | C | ops, 1440 / 375 | 763 words, 3272px (1025 words, 4651px with folds open; 5535px and 7669px on the phone) | open |
+| 18-48 | C | ops | The summary under the title repeats the strip right below it | open |
+| 18-49 | C | ops, 375 | The health panel comes before Outbound calling, so the halt button is one screen lower on the phone than on a computer | open |
+| 18-50 | C | ops, 375 | The strip of five leaves one empty cell | open |
+| 18-51 | C | ops > Stuck messages, 375 | Times break in the middle ("12 Dec, / 05:30 pm") in the table | open |
+| 18-52 | C | ops, 375 | Placeholders of the reason boxes are cut | open |
+| 18-53 | C | ops > Is the voice platform answering? | "Answering" is plain words where every other state is a chip | open |
+| 18-54 | C | ops > Is the voice platform answering? | Unclear: | open |
+| 18-55 | C | ops > What the voice platform is running | The information sign falls alone on its own line after the sentence | open |
+| 18-56 | C | ops > What the voice platform is running | Two headings stacked for one thing ("What the voice platform is running" then "Configuration"), each with its own tip | open |
+| 18-57 | C | ops > Slowdown, Outbound calling | A red-barred warning carries a grey triangle in Slowdown and a red one in Outbound calling and Stuck messages | open |
+| 18-58 | C | ops > Slowdown | The switch button stays closed with no reason when the chosen mode is the current one | open |
+| 18-59 | C | ops > Outbound calling | The 2px red top border curls down at the rounded corners | open |
+| 18-60 | C | ops > Registration form | A red bar for a harmless sentence: | open |
+| 18-61 | C | ops > Registration | Says one state three times: | open |
+| 18-62 | C | ops > Registration, 375 | Record and Cancel fall on two lines with different widths (236 and 116) | open |
+| 18-63 | C | ops > Carrier recordings, Pipecat Cloud | Raw ids are the main words; "241 s"; "since 13 Dec" in typewriter letters | open |
+| 18-64 | C | ops > Pipecat Cloud | A 35px box beside a 30px button; typewriter values sit 2px low | open |
+| 18-65 | C | ops > Pipecat Cloud | Five small groups of buttons (Save instances, Look at it, Test, Sync secret, Check the account, log lines) with no headings and uneven gaps | open |
+| 18-66 | C | ops, config | Two fold looks inside one card: | open |
+| 18-67 | C | ops, config folds, 1440 | The hint beside a fold title sits 4px lower than the title (Phone and call loop, Not used by the current engine, Activity-log tamper check) | open |
+| 18-68 | C | ops, config folds, 375 | The hint starts under the arrow while the title starts 24px in; chip and tip float half way down | open |
+| 18-69 | C | all five areas | Notice titles use `font-medium`, a weight the font does not have, so they read as body text; 56 uses in ops top-level and engine files | open |
+| 18-70 | C | ops, config, engine: every select | Select words start 4px further in than box words, and the black system arrow sits almost on the edge | open |
+| 18-71 | C | config, every Change drawer (33 labels) | Titles read wrong: | open |
+| 18-72 | C | config, voices: every change form, all widths | The example in the reason box is cut: | open |
+| 18-73 | C | config, every change form | A chosen reason chip is written again in the box under it, so the reason stands twice | open |
+| 18-74 | C | config, risky text setting | Typed confirmation is asked for a value that is not valid: | open |
+| 18-75 | C | config, switch settings | The drawer to turn one thing on needs a control (On/Off), a warning and a reason, and "Off" is preselected as the "New value" though it is the value n | open |
+| 18-76 | C | config, long text setting (Bolna addresses), 375 and 1440 | Several addresses in one single-line box, cut at the right | open |
+| 18-77 | C | config, date setting | The box shows 11/17/2026 beside "Now: | open |
+| 18-78 | C | config, reset dialog | Says one thing three times ("is removed and ... | open |
+| 18-79 | C | config rows, 1440 | On locked rows the lock line is 2-3px higher than "Details Show"; the gap from label to description is 23 or 27 | open |
+| 18-80 | C | config rows, 375 | Rows with "Reset to default" put both actions on their own line at the left; other rows put Change at the right of the value | open |
+| 18-81 | C | config rows, Details | Opening Details moves the words: | open |
+| 18-82 | C | config rows and engine steps, 1024, 1440 in the step list, and 375 | The stored reason is cut to one line; the rest is only in a hover title, out of reach by touch | open |
+| 18-83 | C | config rows | Values in raw units: | open |
+| 18-84 | C | config rows | Three words for nothing: | open |
+| 18-85 | C | config, "Not set" filter | Heading says "Search results / Clear search" though nothing was searched | open |
+| 18-86 | C | config, "Not set" filter | "9 settings in 2 sections and 1 section, panel or credential." | open |
+| 18-87 | C | config, "Not set" filter | Two ways to clear stand side by side | open |
+| 18-88 | C | config, status line, 375 | The turning sign floats beside the middle of three lines instead of the first | open |
+| 18-89 | C | config, status line | "Configuration version 214" and "Applied to 11 of 26 live agents (28 retrying)... | open |
+| 18-90 | C | config, 1440 | Collapse all / Expand all stand on their own row on the canvas, 60px of the page, on each section with folds | open |
+| 18-91 | C | config > Vendor credentials | A panel with a heading and nothing in it (35px empty foot); the keys are in folds below | open |
+| 18-92 | C | config > keys | The name is said twice, the second time as a code name (`plivo_auth_token`) | open |
+| 18-93 | C | config > Install and Rotate a key | Cancel is at the top right, where Install was pressed; Install is at the bottom left | open |
+| 18-94 | C | config > Install a key, 375 | Placeholder in typewriter letters is cut: | open |
+| 18-95 | C | config > Install a key | "Saving sends a security alert." stands under the button, after the act | open |
+| 18-96 | C | config > Key management | The typed question sits open on the page, and the grey REWRAP looks like a filled value; elsewhere the question comes in a dialog | open |
+| 18-97 | C | every typed confirmation (HALT, NORMAL, REPLAY, RECORD, CONFIRM, REWRA | The box shows the very word to type as its placeholder, so it looks done | open |
+| 18-98 | C | config > Server-only keys | Long, broken reasons: | open |
+| 18-99 | C | config > Rate card | "Record a new card" is a text link; the same act beside it (Phone number price, Voice plan fee, Per-minute rates) is a bordered button | open |
+| 18-100 | C | config > Rate card | The list "2 of 2 rungs earn less than 20%" repeats the table above it; "rungs" is our word | open |
+| 18-101 | C | config > Rate card | Title "Rate card — six packs, two voices" counts what the table shows; prices carry four decimals ("₹5.0000") | open |
+| 18-102 | C | config > Rate card form | Boxes in one row stand at different heights: | open |
+| 18-103 | C | config > Rate card form | Raw date: | open |
+| 18-104 | C | config > Exchange rate | Recent publications: | open |
+| 18-105 | C | config > Phone number price, Per-minute rates | The description sits 28px under the heading instead of joined to it; on the phone it stays while every other panel hides its own | open |
+| 18-106 | C | config > Phone number price form | A red bar and a phone sign for plain information about billing | open |
+| 18-107 | C | config > Per-minute rates, Fees and number rent | The form opens at the END of the list, not under the row whose button was pressed; it is headed only by the row name | open |
+| 18-108 | C | config > Per-minute rates, language models | Three words for one act: | open |
+| 18-109 | C | config, all inline forms (rate, figure, price, fee, attestation, key) | Main button at the left and Cancel at its right; dialogs and drawers have them the other way round. | open |
+| 18-110 | C | config > Voice plan fee, 375 | The Correct button falls between the title and the facts it corrects; Record and Cancel stack at different widths | open |
+| 18-111 | C | config > Model prices and data use | "Update price" is a text link, "Update attestation" a bordered button with a shield | open |
+| 18-112 | C | config > Model prices and data use | Verdicts have three looks (coloured words with a sign, a barred notice, a second coloured line) and say the same thing twice ("Pip may run here" / "Pi | open |
+| 18-113 | C | config > Model prices and data use | Values start at x 348, 293, 260, 295 and 491 in lists that follow each other | open |
+| 18-114 | C | config > Model prices, 375 | The verdict is at the right in some rows and on its own line in others | open |
+| 18-115 | C | config > Model prices | Model code names in typewriter letters are the row titles; the plain name exists elsewhere ("Gemini 2.5 Flash Lite") | open |
+| 18-116 | C | config > data use | "What you are attesting", "leg", "free-tier terms", "Attested": | open |
+| 18-117 | C | config, voices, engine: buttons that show progress | Buttons are 103-163px wide with about 25px each side (Check, Cancel 116, Record a new rate 153, Record a new figure 163, Go back to Sarvam 160, Resume | open |
+| 18-118 | C | engine, 375: Check, Set up, Record a new rate, Look at it | Small buttons grow to 44px but keep 12px words beside 15px ones | open |
+| 18-119 | C | engine | Grammar: | open |
+| 18-120 | C | engine > progress panel | Chip "Finished" in amber beside "8 of 12 agents moved": | open |
+| 18-121 | C | engine > progress panel | The bar stops at 448px while the panel is 687 wide, and the percent is typewriter letters | open |
+| 18-122 | C | engine > progress panel, paused | Resume is outline, so a paused switch has no main action | open |
+| 18-123 | C | engine > progress panel | "Go back to Bolna" is closed and its reason stands a line below, not beside it | open |
+| 18-124 | C | engine > agents not moved | Reason and time run together: | open |
+| 18-125 | C | engine > In use panel | The green "Next" band sticks out 12px past the panel's words on both sides | open |
+| 18-126 | C | engine, Other engines | "Switch to this" does not name the engine; "Open" beside it does not say what opens | open |
+| 18-127 | C | engine, Switch drawer; engine/pipecat, Move calls drawer | The main button is closed and nothing says why (a reason of three letters is needed) | open |
+| 18-128 | C | engine, page title chip, 1440 | The grey chip ("1 of 3 done") nearly vanishes on the tinted canvas | open |
+| 18-129 | C | engine/pipecat and /bolna, every step row, 1440 | The title sits 5px above the middle of its chip and button (258 against 263), the round mark between them (260) | open |
+| 18-130 | C | engine/pipecat and /bolna, step rows, 1440 | Chips start at x 591, 611, 615 or 618 and buttons are 57, 58 or 63 wide: | open |
+| 18-131 | C | engine/pipecat and /bolna, opened step | The gap from the step row to its content differs: | open |
+| 18-132 | C | engine/pipecat and /bolna, opened by a link | A thick green ring stays round the step row on arrival, touching the words under it | open |
+| 18-133 | C | engine/bolna > Account key | Two lines 25px apart under the last setting: | open |
+| 18-134 | C | engine/pipecat, opened steps | About 40px empty at the foot (When to warn us, Rates, Read the list again), 44px at the end of the panel | open |
+| 18-135 | C | engine/pipecat > Where our call loop runs, loading | Twelve grey bars, 470px tall, for one list | open |
+| 18-136 | C | engine/pipecat > Where our call loop runs | The longest step: | open |
+| 18-137 | C | engine/pipecat > Clear voices | Switches start 4px in from the label and play buttons end 4px before the edge; "female, speaks every language" in small letters | open |
+| 18-138 | C | engine/pipecat > Clear voices | A list scrolls inside the page (max height 384px) | open |
+| 18-139 | C | engine/bolna > Try it with one agent | "Move this agent" is closed with no reason; three sentences before the list | open |
+| 18-140 | C | engine/[engine] > last side card | "Still recorded here / This engine is gone" does not say what the button does | open |
+| 18-141 | C | engine/bolna with no steps | An empty 38px white strip where the steps should be. | open |
+| 18-142 | C | voices, set-up cards | Still "Before Gnani voices can be switched on" with a progress bar after the chip says On (Koyal, Mayna the same) | open |
+| 18-143 | C | voices, set-up cards | The list heading is the same 17px as the card title above it | open |
+| 18-144 | C | voices, set-up cards, 375 | "3 of 5 done" breaks in two and its arrow shrinks to about 8px | open |
+| 18-145 | C | voices, set-up cards | Two words for one act: | open |
+| 18-146 | C | voices > Studio card | "Press Refresh at the top of this page." is an instruction where the other steps have a button | open |
+| 18-147 | C | voices > Mayna | Raw language codes: | open |
+| 18-148 | C | voices > set-up cards | "₹1459.92" without the Indian comma | open |
+| 18-149 | C | voices > Test accounts drawer | Client cards are chosen by pressing but show no tick box until chosen; each repeats the client's web name ("sri-clinic") | open |
+| 18-150 | C | voices, voice comparison, drawers | Outline buttons are 35px, filled 37px, side by side (Refresh/Add voices, Cancel/Add, Cancel/Save, Keep editing/Discard) | open |
+| 18-151 | C | voices, header | The information sign stands between Refresh and Add voices as if it were a third button | open |
+| 18-152 | C | voices, header | Two sentences say the same: | open |
+| 18-153 | C | voices, list header | Three counts in a line of dots: | open |
+| 18-154 | C | voices, list | Switches end 12px before the column edge under a right-aligned "Offered" | open |
+| 18-155 | C | voices, list, More filters open, 1024 and 1440 | The search box is centred between two rows of chips (193-228 against 178-208) | open |
+| 18-156 | C | voices, list, filters | Filter selects are 27px beside 30px chips; on the phone their words are 16px beside 12px chips | open |
+| 18-157 | C | voices, list | "2 of 3 voices" with no word that archived ones are hidden | open |
+| 18-158 | C | voices, list | An empty dashed circle stands for "no preview" and says nothing; on the phone a chip says it as well | open |
+| 18-159 | C | voices, list, a switch that failed | The error opens inside the name column: | open |
+| 18-160 | C | voices, list, long name, 375 | The small arrow after a three-line name floats at the right, far from the words | open |
+| 18-161 | C | voices, list, 375 | The round assistant button covers the switch of the row at the bottom of the window (also the last text of other screens here) | open |
+| 18-162 | C | voices, 375 | The page is 7818px with 34 voices, and the set-up cards come after the list | open |
+| 18-163 | C | voices, voice drawer | Headings say things twice: | open |
+| 18-164 | C | voices, voice drawer | 49px from a heading to its first row in two sections, 34 in the others | open |
+| 18-165 | C | voices, voice drawer | Save name and Save tags are both filled when both are open | open |
+| 18-166 | C | voices, voice drawer | While editing, Gender has no visible label | open |
+| 18-167 | C | voices, voice drawer | "Not in use across every client." is said under a list of agents, and reads oddly alone | open |
+| 18-168 | C | voices, voice drawer, preview box | Says upload three ways: | open |
+| 18-169 | C | voices, Add voices drawer | Two lines 17px apart between "Find a voice by its id" and the list | open |
+| 18-170 | C | voices, Add voices drawer | "6 of 6 voices you can add · 1 more are in bands we do not sell" | open |
+| 18-171 | C | voices, Add voices drawer, failed add | Two messages, amber then red, for one failure | open |
+| 18-172 | C | config, engine, voices: errors after a press | The error appears in three places: | open |
+| 18-173 | C | voice comparison | Set-up as sentences ("Sarvam voices ready: | open |
+| 18-174 | C | voice comparison, list | A long title pushes Open to its own line at the left | open |
+| 18-175 | C | voice comparison, list | "finished" is a plain small word in a line of dots | open |
+| 18-176 | C | voice comparison, results | Provider figures are sentences above a table that could hold them; number columns are left aligned; headings are heavier than in other lists | open |
+| 18-177 | C | voice comparison, results, 375 | Preferred and Made in are cut off at the right | open |
+| 18-178 | C | voice comparison, a round and New round | Small system radios and ticks (about 13px) instead of the kit's; the ticks stand at the middle of a two-line name | open |
+| 18-179 | C | voice comparison, a round | Rated pairs are grey like closed buttons, though they can be opened again | open |
+| 18-180 | C | voice comparison, New round | "· female" in small letters | open |
+| 18-181 | C | voice comparison, a round | "Rate every pair first" stands 34px under its button; elsewhere 6 | open |
+| 18-182 | C | voice comparison, a round, 375 | 36 pair buttons of 44px fill 300px between Save and Finish | open |
+| 18-183 | C | voice comparison, results | The header button sits 5px higher than the panel padding (241 against 246) | open |
+| 18-184 | C | voices, voice comparison, no permission | The refusal is one bare line on an empty canvas; config words it another way ("Your admin account cannot see this") | open |
