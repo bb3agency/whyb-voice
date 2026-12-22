@@ -90,7 +90,7 @@ export function LotOrigin({ lot }: { lot: CreditLot }) {
   return (
     <>
       {formatIST(lot.opened_at, { year: true })}, {lookup(LOT_SOURCE, lot.source) ?? lot.source}
-      {lot.override_of_pack_id ? ", re-priced by us" : ""}{" "}
+      {lot.override_of_pack_id ? ", price changed by us" : ""}{" "}
       <InfoTip label="this lot's ids">
         <dl className="space-y-1">
           <LotId label="Lot" value={lot.lot_id} />

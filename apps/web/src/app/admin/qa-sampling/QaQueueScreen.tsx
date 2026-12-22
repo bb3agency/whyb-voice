@@ -295,7 +295,7 @@ function Filters({
         value={filters.client}
         onChange={(client) => update({ client })}
       />
-      <div className="min-w-0 sm:grid sm:w-fit sm:grid-cols-[auto_auto] sm:items-center sm:gap-x-4">
+      <div className="min-w-0 sm:grid sm:w-fit sm:grid-cols-[auto_auto] sm:items-center sm:gap-x-2">
         {/* On a phone it shares the label's line, so it takes no row of its own; from `sm` it stands
             beside the switch, where it has the room. */}
         <div className="flex items-center justify-between gap-4 sm:contents">

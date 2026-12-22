@@ -366,7 +366,7 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => vo
         agent speaks with.
         <span className="block">
           Restating a payment moves a lot&apos;s totals, <span className="font-semibold">never its rates</span>.
-          Only re-pricing a lot can change them.
+          Only changing a lot&apos;s price can.
         </span>
       </p>
       {lots.length === 0 ? (
