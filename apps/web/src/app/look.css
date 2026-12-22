@@ -192,6 +192,25 @@
   background-color: transparent;
 }
 
+/* In a panel or a dialog a notice's words stand on the edge every other line begins on, and its tone
+   rule in the padding beside them. */
+:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card-body"], [role="dialog"]) :is([data-notice]:not([data-notice="checklist"]), .border-l-2.bg-surface) {
+  margin-inline-start: -0.625rem;
+  padding-inline-start: 0.5rem;
+}
+
+/* Why the controls are off is a plain line, and never a white panel of its own. */
+:root:has([data-look="whyb"]) [data-notice][data-restriction] {
+  margin-inline-start: 0;
+  border: 0;
+  padding: 0;
+}
+:root:has([data-look="whyb"]) [data-slot="panel"]:has(> [data-restriction]:only-child) {
+  border-color: transparent;
+  background-color: transparent;
+  padding: 0;
+}
+
 /*
  * ONE TABLE LOOK (`DataTable`). On the canvas a table is its own panel. Inside a panel, a card or a
  * dialog it reaches `--cell-x` past the padding on both sides, so its words stand on the heading's
@@ -241,8 +260,22 @@
 /* As many figures to a line as fit whole, whatever the panel's width: fixed columns split a rupee
    figure over two lines in the narrower of two columns. */
 :root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"] {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--figure-min)), 1fr));
-  column-gap: 1rem;
+  --figure-gap: 1rem;
+  --figure-width: var(--figure-min);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--figure-width)), 1fr));
+  column-gap: var(--figure-gap);
+}
+/* Four stand in one line or two and two, never three and one; six in one line, three and three or
+   two by two. Below the width that holds the full line the share is a half (a third) of the row,
+   less a hair so rounding cannot push the last one down. */
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"]:has(> :nth-child(4):last-child) {
+  --figure-width: clamp(var(--figure-min), (4 * var(--figure-min) + 3 * var(--figure-gap) - 100%) * 999, (100% - var(--figure-gap)) / 2 - 1px);
+}
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"]:has(> :nth-child(6):last-child) {
+  --figure-width: max(
+    clamp(var(--figure-min), (6 * var(--figure-min) + 5 * var(--figure-gap) - 100%) * 999, (100% - 2 * var(--figure-gap)) / 3 - 1px),
+    clamp(var(--figure-min), (3 * var(--figure-min) + 2 * var(--figure-gap) - 100%) * 999, (100% - var(--figure-gap)) / 2 - 1px)
+  );
 }
 
 /* "Show as table" in a chart that has no heading of its own: its words end on the panel's edge. */
@@ -323,6 +356,19 @@
 }
 :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > div {
   padding: 0.75rem 0 0;
+}
+
+/* What opens under the pointer says so, on the whole of its row. */
+@media (hover: hover) {
+  :root:has([data-look="whyb"]) :is([data-slot="disclosure"], [data-slot="disclosure-row"]) > summary:hover {
+    border-radius: inherit;
+    background-color: color-mix(in srgb, var(--text) 5%, transparent);
+  }
+  /* The row that is a whole panel has no padding of its own to colour. */
+  :root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary:hover:not(:focus-visible) {
+    border-radius: 2px;
+    box-shadow: 0 0 0 0.375rem color-mix(in srgb, var(--text) 5%, transparent);
+  }
 }
 
 /* What is chosen wears the selected row's green, like the menu. */

@@ -96,26 +96,28 @@ export function Metric({
   );
   return (
     <div className={`@container min-w-0 ${className}`}>
-      <p className="text-[13px] font-medium text-ink-muted">{label}</p>
+      <p className="text-meta text-ink-muted">{label}</p>
       <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
         <p className={`text-title tabular-nums [overflow-wrap:anywhere] sm:text-figure ${VALUE_TONES[tone]}`}>
           {compared === undefined ? shown : <FlashValue value={compared}>{shown}</FlashValue>}
         </p>
-        {trend ? <div className="mb-1.5 shrink-0 max-xl:basis-full">{trend}</div> : null}
+        {/* Pulled up into the figure's own line, so a tile with a small chart stands level with
+            its neighbours without one. */}
+        {trend ? <div className="mb-1.5 shrink-0 max-xl:basis-full xl:-mt-2">{trend}</div> : null}
         {status ? <StatusPill tone={status.tone} className="mb-1.5">{status.label}</StatusPill> : null}
       </div>
       {delta ? (
         <p
-          className={`mt-0.5 text-[12px] font-medium tabular-nums ${
+          className={`mt-0.5 text-(length:--field-note) leading-(--field-note-line) tabular-nums ${
             DELTA_TONE[delta.good === undefined ? "neutral" : delta.good ? "good" : "bad"]
           }`}
         >
           <span aria-hidden>{ARROW[delta.direction]} </span>
           {delta.text}
-          {delta.context ? <span className="font-normal text-ink-muted"> {delta.context}</span> : null}
+          {delta.context ? <span className="text-ink-muted"> {delta.context}</span> : null}
         </p>
       ) : null}
-      {hint && <div className="mt-1 text-[12px] leading-snug text-ink-muted">{hint}</div>}
+      {hint && <div className="mt-1 text-(length:--field-note) leading-(--field-note-line) text-ink-muted">{hint}</div>}
     </div>
   );
 }
