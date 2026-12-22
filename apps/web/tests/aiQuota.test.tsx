@@ -1,7 +1,8 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import AiAssistPage from "@/app/c/[slug]/ai-assist/page";
+import { AI_ASSIST_COPY } from "@/app/c/[slug]/ai-assist/copy";
 import type { AiQuota } from "@/lib/api/aiQuota";
 import type { Me } from "@/lib/api/client";
 
@@ -154,8 +155,7 @@ describe("the allowance panel", () => {
   it("shows what preparing a client's own material cost, as a part of the month rather than a second charge", async () => {
     // D-608: the founder asked for this cost in the clients' portal as well as the
     // console. What the screen must NOT do is let the two figures read as two charges —
-    // ₹41.70 used, of which ₹12.40 was knowledge — so the split is labelled "of which"
-    // and the tile's hint says "part of the amount used".
+    // ₹41.70 used, of which ₹12.40 was knowledge — so its line on the bill says "Of that".
     const { container } = await renderClientPage(<AiAssistPage />, {
       "/v1/me": ME,
       "/v1/billing/ai-quota": quota(),
@@ -163,8 +163,7 @@ describe("the allowance panel", () => {
 
     await screen.findByText("How AI help is billed");
     expect(container.textContent).toContain("₹12.4");
-    expect(screen.getByText(/of which, preparing your files and facts/)).toBeTruthy();
-    expect(screen.getByText(/part of the amount used/)).toBeTruthy();
+    expect(screen.getByText(/^Of that, preparing your files and facts/)).toBeTruthy();
     // The sum of the two would be ₹54.10, and nothing on the screen may print it.
     expect(container.textContent).not.toContain("₹54.1");
   });
@@ -213,7 +212,8 @@ describe("the allowance panel", () => {
       "/v1/billing/ai-quota": quota(),
     });
 
-    await screen.findByText(/limited to the account owner/);
+    await screen.findByText(/Only the account owner can see AI help/);
+    expect(screen.getByRole("link", { name: "Go to Dashboard" }).getAttribute("href")).toBe("/c/acme");
     expect(
       screen.queryByRole("button", { name: /what more AI help costs/i }),
     ).toBeNull();
@@ -230,7 +230,9 @@ describe("at the ceiling", () => {
       "/v1/billing/ai-quota": AT_CEILING,
     });
 
-    await screen.findByText(/used this month's included AI help/i);
+    await screen.findByText(/^AI help is used up for /);
+    // The way on that the button under it sells, and the one that costs nothing.
+    expect(screen.getByText(/^Add more, or wait for 1 /)).toBeTruthy();
     expect(
       screen.getByText(/Calls, campaigns and leads carry on as before/),
     ).toBeTruthy();
@@ -412,6 +414,25 @@ describe("the money dialog (G-5)", () => {
       accept_amount_inr: "500.00",
     });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("still says the money was taken once the purchase has ended the ceiling", async () => {
+    let bought = false;
+    const after = quota({ state: "within", used_inr: "100.00", allowance_inr: "600.00", remaining_inr: "500.00" });
+    await renderClientPage(<AiAssistPage />, {
+      "/v1/me": ME,
+      "/v1/billing/ai-quota": () => (bought ? after : AT_CEILING),
+      "POST /v1/billing/ai-quota/extra": () => {
+        bought = true;
+        return after;
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /what more AI help costs/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Add ₹500" }));
+    expect(await screen.findByText(AI_ASSIST_COPY.addedTitle)).toBeTruthy();
+    // The offer is gone with the ceiling; the news stays.
+    await waitFor(() => expect(screen.queryByRole("button", { name: /what more AI help costs/i })).toBeNull());
+    expect(screen.getByText(AI_ASSIST_COPY.addedTitle)).toBeTruthy();
   });
 
   it("keeps the refusal inside the dialog when the charge fails", async () => {

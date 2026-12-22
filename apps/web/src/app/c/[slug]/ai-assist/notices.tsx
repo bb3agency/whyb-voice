@@ -13,8 +13,16 @@ import { AcceptChargeDialog, extraUnavailableSentence } from "@/components/aiExt
 import { useBuyAiExtra, type AiQuota } from "@/lib/api/aiQuota";
 import { useWriteAccess } from "@/lib/api/hooks";
 import type { Session } from "@/lib/api/client";
+import { formatBillingMonth } from "@/lib/billingMonth";
 
-import { AI_ASSIST_COPY as COPY, addedLine } from "./copy";
+import { AI_ASSIST_COPY as COPY, addedLine, ceilingTitle, ceilingWay } from "./copy";
+
+/** "1 January", after the server's own billing month ("2026-12"). */
+function firstOfNextMonth(month: string): string {
+  const [year = 0, now = 0] = month.split("-").map(Number);
+  const next = formatBillingMonth(`${year + (now === 12 ? 1 : 0)}-${String((now % 12) + 1).padStart(2, "0")}`);
+  return `1 ${next.replace(/ \d{4}$/, "")}`;
+}
 
 /**
  * What state this month is in, in the SERVER's own words.
@@ -24,6 +32,26 @@ import { AI_ASSIST_COPY as COPY, addedLine } from "./copy";
  * its ceiling" is how a screen ends up offering a purchase the route will refuse.
  */
 export function StateNotice({ quota, session }: { quota: AiQuota; session: Session }) {
+  // Held here, not in the ceiling notice: the purchase ends that state, so a notice drawn only
+  // while it lasts could never say the money was taken.
+  const buy = useBuyAiExtra(session);
+  return (
+    <>
+      <MonthState quota={quota} session={session} buy={buy} />
+      {buy.data ? (
+        <div role="status">
+          <NoticeBox tone="ok" title={COPY.addedTitle}>
+            <p className="mt-1">{addedLine(formatINR(buy.data.extra_block_inr))}</p>
+          </NoticeBox>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+type Purchase = ReturnType<typeof useBuyAiExtra>;
+
+function MonthState({ quota, session, buy }: { quota: AiQuota; session: Session; buy: Purchase }) {
   if (quota.state === "platform_paused") {
     return (
       <NoticeBox
@@ -45,16 +73,15 @@ export function StateNotice({ quota, session }: { quota: AiQuota; session: Sessi
   }
 
   if (quota.state === "ceiling_reached") {
-    return <CeilingReached quota={quota} session={session} />;
+    return <CeilingReached quota={quota} session={session} buy={buy} />;
   }
 
   return null;
 }
 
 /** The ceiling, and the only control in this console that debits a wallet. */
-function CeilingReached({ quota, session }: { quota: AiQuota; session: Session }) {
+function CeilingReached({ quota, session, buy }: { quota: AiQuota; session: Session; buy: Purchase }) {
   const [asking, setAsking] = useState(false);
-  const buy = useBuyAiExtra(session);
   // The dialog shows a failure beside its button, and success closes it onto the "Added" notice.
   const buyFeedback = useActionFeedback(buy, { errorDisplay: "inline" });
   // `POST /v1/billing/ai-quota/extra` requires `org:manage` — a MUTATING permission, so
@@ -64,8 +91,8 @@ function CeilingReached({ quota, session }: { quota: AiQuota; session: Session }
 
   return (
     <>
-      <NoticeBox tone="warn" title={COPY.ceilingTitle}>
-        <p>{COPY.ceilingOff}</p>
+      <NoticeBox tone="warn" title={ceilingTitle(formatBillingMonth(quota.month).replace(/ \d{4}$/, ""))}>
+        <p>{ceilingWay(firstOfNextMonth(quota.month), quota.extra_available)}</p>
         <p>{COPY.ceilingCarryOn}</p>
         {quota.extra_available ? (
           <>
@@ -101,14 +128,6 @@ function CeilingReached({ quota, session }: { quota: AiQuota; session: Session }
             buy.mutate(quota.extra_block_inr, { onSuccess: () => setAsking(false) })
           }
         />
-      )}
-
-      {buy.data && !asking && (
-        <div role="status">
-          <NoticeBox tone="ok" title={COPY.addedTitle}>
-            <p className="mt-1">{addedLine(formatINR(buy.data.extra_block_inr))}</p>
-          </NoticeBox>
-        </div>
       )}
     </>
   );

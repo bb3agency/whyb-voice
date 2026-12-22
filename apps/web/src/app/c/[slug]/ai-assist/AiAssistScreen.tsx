@@ -1,22 +1,23 @@
 "use client";
 
+import Link from "next/link";
+
 import { InfoTip } from "@/components/console/infoTip";
-import { Metric, MetricRow } from "@/components/console/metric";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ProgressBar } from "@/components/interior/progress-bar";
-import { ProblemNotice, RestrictionNote, Skeleton, formatCount, formatINR } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount, formatINR } from "@/components/ui";
 import { useAiQuota, type AiQuota } from "@/lib/api/aiQuota";
 import { useMe } from "@/lib/api/hooks";
-import { useClientSession } from "@/lib/api/session";
+import { useClientRealm } from "@/lib/api/session";
 import { formatBillingMonth } from "@/lib/billingMonth";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { Row, StateNotice } from "./notices";
 import { WhyTip } from "../agreements/_ui/WhyTip";
-import { AI_ASSIST_COPY as COPY, aboutMore, overBy, prepJobs, usedOf } from "./copy";
+import { AI_ASSIST_COPY as COPY, aboutMore, overBy, rowPrep, usedOf } from "./copy";
 
 /**
  * AI help: what this month includes, what it has used, and what more costs (D-127 —
@@ -59,7 +60,7 @@ import { AI_ASSIST_COPY as COPY, aboutMore, overBy, prepJobs, usedOf } from "./c
  * lacks `org:manage` — a 403 after the click would be a refusal we could see coming.
  */
 export function AiAssistScreen() {
-  const session = useClientSession();
+  const { session, href } = useClientRealm();
   const quota = useAiQuota(session);
   const me = useMe(session);
 
@@ -160,8 +161,11 @@ export function AiAssistScreen() {
   const refused = me.data !== undefined && !me.data.permissions.includes("billing:read");
   if (refused) {
     return (
-      <Panel>
+      <Panel className="space-y-4">
         <RestrictionNote reason={COPY.refused} />
+        <Link href={href(`/c/${session.orgSlug}`)} className={SECONDARY_BUTTON}>
+          Go to Dashboard
+        </Link>
       </Panel>
     );
   }
@@ -175,8 +179,7 @@ export function AiAssistScreen() {
           data ? (
             <>
               {formatBillingMonth(data.month)}: <b>{formatINR(data.remaining_inr)}</b> left
-              {" · "}
-              {data.requests_remaining > 0 ? aboutMore(formatCount(data.requests_remaining)) : COPY.noneLeft}
+              {data.requests_remaining > 0 ? ` · ${aboutMore(formatCount(data.requests_remaining))}` : null}
             </>
           ) : (
             COPY.description
@@ -210,8 +213,7 @@ export function AiAssistScreen() {
               did not add up (39 used + 1,019 more is not 1,041). */}
             <PageColumns side={<Billed data={data} />}>
               <Panel>
-                <PanelSections>
-                  <div className="space-y-3">
+                <div className="space-y-3">
                     <div>
                       <h2 className="flex items-center gap-1 text-heading text-ink">
                         {COPY.used}
@@ -241,27 +243,6 @@ export function AiAssistScreen() {
                       <p className="text-body text-ink-muted">{COPY.notIncluded}</p>
                     )}
                   </div>
-                  <MetricRow>
-                    <Metric
-                      label={COPY.prepLabel}
-                      value={formatINR(data.kb_used_inr)}
-                      hint={
-                        data.kb_requests_used > 0
-                          ? prepJobs(data.kb_requests_used, formatCount(data.kb_requests_used))
-                          : COPY.prepNone
-                      }
-                    />
-                    <Metric
-                      label={COPY.extraLabel}
-                      value={
-                        data.extra_purchased_inr === null
-                          ? COPY.extraNone
-                          : formatINR(data.extra_purchased_inr)
-                      }
-                      hint={data.extra_purchased_inr === null ? COPY.extraNoneHint : COPY.extraHint}
-                    />
-                  </MetricRow>
-                </PanelSections>
               </Panel>
             </PageColumns>
           </>
@@ -283,7 +264,7 @@ function Billed({ data }: { data: AiQuota }) {
         <Row label={COPY.rowUsed} value={formatINR(data.used_inr)} />
         {/* "of which" (D-608): the knowledge line is a COMPONENT of the amount used,
                   so it must never read as a second charge. */}
-        <Row label={COPY.rowPrep} value={formatINR(data.kb_used_inr)} muted />
+        <Row label={rowPrep(formatCount(data.kb_requests_used))} value={formatINR(data.kb_used_inr)} muted />
         <Row label={COPY.rowLeft} value={formatINR(data.remaining_inr)} emphasis />
       </dl>
       <p className="mt-3 text-meta text-ink-muted">{COPY.neverAffected}</p>
@@ -293,7 +274,7 @@ function Billed({ data }: { data: AiQuota }) {
                 not dressed as a demand, because what happens next is undecided. */}
       {data.balance_inr.trimStart().startsWith("-") && (
         <div className="mt-3 space-y-0.5 text-meta text-ink-muted">
-          <p className="font-medium text-ink">{overBy(formatINR(data.balance_inr.replace("-", "")))}</p>
+          <p className="font-semibold text-ink">{overBy(formatINR(data.balance_inr.replace("-", "")))}</p>
           <p className="flex flex-wrap items-center gap-x-1">
             {COPY.overNothing}
             <WhyTip about="the overdraft" label="Why?" className="-my-2.5 -ml-1.5">
