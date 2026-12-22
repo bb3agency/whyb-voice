@@ -101,7 +101,7 @@ from apps.api.compliance.registration import refuse_promotional_without_registra
 from apps.api.compliance.regulated_caller import (
     REGULATED_NUMBER_RULE,
     account_regulated_blocker,
-    read_regulated_caller,
+    is_covered,
     regulated_dial_blocker,
 )
 from apps.api.compliance.service import (
@@ -714,7 +714,7 @@ async def campaigns_stopped_by_their_number(
 
 
 async def _a_number_may_stop_calls(session: AsyncSession, *, tenant_id: UUID) -> bool:
-    if (await read_regulated_caller(session, tenant_id=tenant_id)).covered:
+    if await is_covered(session, tenant_id=tenant_id):
         return True
     numbers = (
         await session.execute(

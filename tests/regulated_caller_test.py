@@ -165,6 +165,13 @@ async def test_a_client_that_does_not_exist_is_not_found() -> None:
         async with tenant_session(absent) as session:
             await rule.read_regulated_caller(session, tenant_id=absent)
     assert missing.value.kind == "not_found"
+    # The dial gate names a gone account itself, so the rule must not raise in front of it.
+    async with tenant_session(absent) as session:
+        assert await rule.account_regulated_blocker(session, tenant_id=absent) is None
+        decision = await check_dispatch(
+            session, tenant_id=absent, agent_id=uuid.uuid4(), phone_e164=_fresh_phone()
+        )
+    assert not decision.allowed and decision.rule != RULE
 
 
 # --- which number --------------------------------------------------------------------------------

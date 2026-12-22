@@ -269,6 +269,11 @@ BODIES: dict[str, dict[str, Any] | None] = {
         "role": "owner",
     },
     "POST /v1/admin/tenants/{tenant_id}/kb/{source_id}/reject": {"reason": "out of scope"},
+    "GET /v1/admin/tenants/{tenant_id}/regulated-caller": None,
+    "POST /v1/admin/tenants/{tenant_id}/regulated-caller": {
+        "decision": True,
+        "reason": "census: licence seen",
+    },
     "POST /v1/admin/tenants/{tenant_id}/kyc": {"status": "in_review"},
     "GET /v1/admin/tenants/{tenant_id}/kyc": None,
     "GET /v1/admin/tenants/{tenant_id}/kyc/documents/{document_id}": None,

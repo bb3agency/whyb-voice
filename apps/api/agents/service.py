@@ -6434,9 +6434,7 @@ async def dispatch_call(
         )
     if trial is None and owner_test is None:
         # A test call is asked by the gate itself (`a2p_dial_blocker(trial_call=True)`).
-        await _refuse_unlawful_caller(
-            session, tenant_id=tenant_id, agent_id=agent_id, line=caller
-        )
+        await _refuse_unlawful_caller(session, tenant_id=tenant_id, agent_id=agent_id, line=caller)
     from_e164 = trial.from_e164 if trial is not None else caller.e164 if caller else None
 
     # The stable unit: the lead when there is one, the destination otherwise. See

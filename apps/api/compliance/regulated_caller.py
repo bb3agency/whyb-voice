@@ -72,7 +72,7 @@ class RegulatedCaller:
         return self.by_business_type if self.decision is None else self.decision
 
 
-async def read_regulated_caller(session: AsyncSession, *, tenant_id: UUID) -> RegulatedCaller:
+async def _read(session: AsyncSession, *, tenant_id: UUID) -> RegulatedCaller | None:
     row = (
         await session.execute(
             text(
@@ -84,13 +84,27 @@ async def read_regulated_caller(session: AsyncSession, *, tenant_id: UUID) -> Re
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Client")
+        return None
     return RegulatedCaller(
         by_business_type=verticals.of(row[0]).regulated_finance,
         decision=row[1],
         reason=row[2],
         decided_at=row[3],
     )
+
+
+async def read_regulated_caller(session: AsyncSession, *, tenant_id: UUID) -> RegulatedCaller:
+    state = await _read(session, tenant_id=tenant_id)
+    if state is None:
+        raise ProblemError.not_found("Client")
+    return state
+
+
+async def is_covered(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Whether the account is held to the series. False for an account that is gone: the dial
+    gate refuses that by its own name (`account_missing`), so nothing here raises."""
+    state = await _read(session, tenant_id=tenant_id)
+    return state is not None and state.covered
 
 
 async def set_regulated_caller(
@@ -128,7 +142,7 @@ async def account_regulated_blocker(
     """The account's half: covered, and holding no 1600 number at all. A number's `direction`
     is not asked, because an agent may present its own line whatever that says; which number a
     call shows is `regulated_dial_blocker`'s question."""
-    if not (await read_regulated_caller(session, tenant_id=tenant_id)).covered:
+    if not await is_covered(session, tenant_id=tenant_id):
         return None
     held = (
         await session.execute(
@@ -162,7 +176,7 @@ async def regulated_dial_blocker(
     """
     if trial_call and own_number_attested:
         return None
-    if not (await read_regulated_caller(session, tenant_id=tenant_id)).covered:
+    if not await is_covered(session, tenant_id=tenant_id):
         return None
     if not trial_call:
         # Imported here: `agents.service` imports this module at import time.
@@ -187,7 +201,7 @@ async def refuse_number_outside_series(
     have known. Raised before the intent row, so nothing was seized."""
     if _all_in_series(presented):
         return
-    if (await read_regulated_caller(session, tenant_id=tenant_id)).covered:
+    if await is_covered(session, tenant_id=tenant_id):
         log.info("dial_refused_outside_1600", extra={"tenant_id": str(tenant_id)})
         raise ProblemError.business_rule(
             REGULATED_NUMBER_RULE,
@@ -203,6 +217,7 @@ __all__ = [
     "REGULATED_NUMBER_RULE",
     "RegulatedCaller",
     "account_regulated_blocker",
+    "is_covered",
     "read_regulated_caller",
     "refuse_number_outside_series",
     "regulated_dial_blocker",

@@ -102,7 +102,6 @@ from apps.api.billing.service import current_billing_month, get_balance, plan_ti
 from apps.api.billing.trials import trial_billing_active
 from apps.api.callbacks.service import cancel_for_phones
 from apps.api.compliance.autodialer import a2p_dial_blocker
-from apps.api.compliance.regulated_caller import regulated_dial_blocker
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
 from apps.api.compliance.dnc_recall import enqueue_dnc_recall
@@ -126,6 +125,7 @@ from apps.api.compliance.pacing import (
     person_pacing_opens_at,
 )
 from apps.api.compliance.pacing import PERSON_ON_A_CALL_RULE as _PERSON_ON_A_CALL_RULE
+from apps.api.compliance.regulated_caller import regulated_dial_blocker
 from apps.api.compliance.trial_access import (
     NOT_ON_TRIAL_REASON,
     NOT_ON_TRIAL_RULE,
