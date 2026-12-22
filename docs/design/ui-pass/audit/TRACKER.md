@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**2485 faults: 50 A (broken or unreadable), 635 B (clearly wrong), 1800 C (polish).** 21 of 21 areas are in.
+**2517 faults: 51 A (broken or unreadable), 648 B (clearly wrong), 1818 C (polish).** 22 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -28,6 +28,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [19-admin-ops-b](19-admin-ops-b.md) | Admin: how agents speak, call mistakes, Pip quality, reply speed, voice response time (key 19-admin-ops-b) | 3 | 24 | 71 |
 | [20-auth](20-auth.md) | Sign in, sign up, invitations, account and security, error pages | 1 | 17 | 59 |
 | [21-public](21-public.md) | Public website | 3 | 40 | 47 |
+| [31-after-save-first-run](31-after-save-first-run.md) | First run and sign-in, after the save (areas 04-first-run and 20-auth, second round) | 1 | 13 | 18 |
 
 | # | Severity | Where | What is wrong | Status |
 |---|---|---|---|---|
@@ -81,6 +82,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 21-1 | A | /legal/* tables, all widths; /pricing rate table left edge from 768px; | A grey-green band about 40px wide lies over the first and last words of the text on white, full height. | open |
 | 21-2 | A | /developers, first sample and all endpoint tables, all widths | The white (or tinted) ground asked for never paints. | open |
 | 21-3 | A | /developers endpoint tables, 375 | Only the Request column shows; What it does and Permission are off screen. | open |
+| 31-6 | A | Account, mobile number: save, then Change and "Remove number" within 2 | The red button in "Remove your mobile number?" reads "✓ Done" before anything is removed, and stays so: | open |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open: the logo stays in the bar (founder, 22 Dec 2026), only the balance moves |
 | 01-5 | B | Pip panel open, any screen, 1440 and 1024 | The 416px panel lies over the page and nothing moves aside: | open |
 | 01-6 | B | Pip panel header, 375 (and /assistant) | The title is not level with its buttons: | open |
@@ -716,6 +718,19 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 21-41 | B | Length | Home is about 17,800px at 1440 and 27,000px at 375, about 33 phone screens and 3,155 words. | open |
 | 21-42 | B | Printing any page but legal | Parts not yet scrolled to print blank, checked on /security (rule cards, drawings) | open |
 | 21-43 | B | /status with no connection | "Checking…" for about 17 seconds before it says it could not load. | open |
+| 31-1 | B | Every save that replaces its own form: signup finished and closed scre | Focus falls to the page body (measured BODY each time) and the new words are not announced. | open |
+| 31-2 | B | /auth/sign-in and code step, accepted | The server has said yes, but the password box empties and the button goes to pale "Done" and then dead grey "Sign in" while the console loads. | open |
+| 31-3 | B | /signup, server busy (503) and email not verified | "Try again" and "I have done that" only bring the form back. | open |
+| 31-4 | B | /signup, web address taken (409) | The reason stands at the top of the page (y about 185 of 900 at 1440), the pressed button about 450px lower; on a phone the reason is off the screen. | open |
+| 31-7 | B | Agreements changed while the page was open (409 "Read it again"): /agr | The button says "Try again" and would send the same old wording; nothing is read again. | open |
+| 31-8 | B | Any refusal that a second press cannot cure: brief 403 and 409, name t | The button loses its name and says "Try again", though the same press can only be refused again. | open |
+| 31-9 | B | /agents/first, new account, "Skip for now" refused | The owner ends on the same step again (page redrawn, focus on its heading) with a red "Could not put this away". | open |
+| 31-10 | B | /setup, save refused and then skip refused | Two notices one above the other and two "Try again" buttons side by side; Skip has lost its name, so nobody can tell which is which. | open |
+| 31-11 | B | /verify-business, DigiLocker return | (a) On arrival with "not finished yet", "Check again" wears a green "Checked" though nobody pressed it. | open |
+| 31-14 | B | /verify-business, "Send for review" accepted, 375 | The step closes up and the page stays at the same scroll place, so the owner is looking at "Calling numbers" and a greyed "Accept the pledge"; "In rev | open |
+| 31-19 | B | A list the frame itself reads comes back malformed: /c/…, /c/…/agents, | The whole console goes, menu and logo too, for a bare "Something went wrong on this page." The operator is offered "Open your console" and "Go to the  | open |
+| 31-22 | B | /agents/new longer flow, name taken (409) | The reason shows on "Check and build", where the name cannot be changed: | open |
+| 31-30 | B | First run, from "Call me now" to the end of the call | No way to stop or go back if the number is wrong; only "Skip for now" is there. | open |
 | 01-26 | C | Sidebar, bell, dashboard, 1440 | One idea, three numbers: | open |
 | 01-27 | C | Sidebar collapsed, 1440 and 1024 | The same badge is red when open and a brown dot when collapsed. | open |
 | 01-28 | C | Sidebar, collapsed most of all | Inbound, Make a call, Phone numbers, Call logs and Call-backs are five nearly identical phone outlines; Agents and Call notices share one robot. | open |
@@ -2516,3 +2531,21 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 21-88 | C | /why, first drawing | The green outline marking the agent's first words is wider than the bubble and nearly touches the panel's edge | open |
 | 21-89 | C | / drawings, 375 and 1024 | "gap timed" sits in a thin column between two cards; "inbound call · Yesterday" and "12 min ago" wrap onto three lines | open |
 | 21-90 | C | Compare pages (code only) | Table needs 704px, so a phone scrolls sideways; same band as row 1 | open |
+| 31-5 | C | /signup closed (403) and busy (503) | Closed: | open |
+| 31-12 | C | /agents/first, file being removed, 375 | Under Continue it says "Waiting for your file to finish sending." while the file is being removed. | open |
+| 31-13 | C | /agents/first, adding a file, 375 | The file's own row (sending, reading, read) is under the fixed bar: | open |
+| 31-15 | C | /verify-business, details refused, both widths | The red notice is stuck to the button (0 to 1px between them); the pledge's stands about 12px off | open |
+| 31-16 | C | /verify-business | (a) While sending, the file's name is said twice, on its card and in "Sending GST-….pdf", under a dead 176px drop box. | open |
+| 31-17 | C | /go-live, line put live | Told three times at once: | open |
+| 31-18 | C | /go-live, "Skip for now" refused | The guide closes, and the Dashboard shows a red "Could not put the guide away", about which the owner can do nothing | open |
+| 31-20 | C | Same failure page | (a) After "Try again" fails the page is exactly the same, with no sign it was pressed. | open |
+| 31-21 | C | Sign-in page after the session ends, 1440 | A black browser outline is drawn round the whole left side of the page | open |
+| 31-23 | C | Buttons that keep their words while waiting: signup "Set up my busines | Only a small spinner is added, beside the button's own icon, so two icons stand together; elsewhere the kit says "Saving…". | open |
+| 31-24 | C | Page heading after success: reset password, bootstrap, invitation, for | The heading still asks for what is done: | open |
+| 31-25 | C | Invitation, waiting | "Saving…" stands for "Accept and create my account" | open |
+| 31-26 | C | Change password refused (409) | "Signs out your other devices…" stands between the reason and the button | open |
+| 31-27 | C | /auth/admin, password changed, 1440 | Focus fell to the body; at 375 it went back to "Change", as on the client side | open |
+| 31-28 | C | Toast with a title only, 375 | Words sit at the top (y 33) with empty space under them; the cross is lower (y 41); box about 62px high. | open |
+| 31-29 | C | First run, "Choose its voice", 375 | The page goes to the top when the voices arrive: | open |
+| 31-31 | C | Sent from /go-live to /agreements or /verify-business, finished there | No way back to the guide; the owner must know to open it again | open |
+| 31-32 | C | Account, email not verified, 375 | The address and "Not verified" stand at the right; once verified they stand at the left, so the line jumps | open |
