@@ -45,12 +45,12 @@ export function LineNotice({ session, href }: { session: Session; href: string }
     >
       <span className="flex min-w-0 items-start gap-2">
         <span className="min-w-0">
-          <span className="block font-medium">{first.headline}</span>
+          <span className="block font-emphasis">{first.headline}</span>
           <span className="block text-ink-muted">{first.what_we_did}</span>
           {more > 0 && <span className="block text-meta text-ink-muted">{HOME.lineMore(more)}</span>}
         </span>
       </span>
-      <span className="flex shrink-0 items-center gap-1 font-medium text-brand-strong">
+      <span className="flex shrink-0 items-center gap-1 font-emphasis text-brand-strong">
         {HOME.lineDetails}
         <ChevronRight aria-hidden className="h-3.5 w-3.5" />
       </span>

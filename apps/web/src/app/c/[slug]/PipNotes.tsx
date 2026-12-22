@@ -124,7 +124,7 @@ export function PipNotes({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((open) => !open)}
-          className="mt-2 rounded-md px-1 text-meta font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+          className="mt-2 rounded-md px-1 text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
         >
           {expanded ? "Show fewer" : `Show ${hidden} more`}
         </button>

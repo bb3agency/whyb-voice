@@ -58,7 +58,7 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
                     <span className="block text-meta text-ink-faint">No longer asked</span>
                   )}
                 </dt>
-                <dd className={`min-w-0 break-words text-body ${panel ? "font-semibold" : "font-medium"} text-ink`}>
+                <dd className={`min-w-0 break-words text-body ${panel ? "font-semibold" : "font-emphasis"} text-ink`}>
                   {said(field)}
                   {unlistedWords(field) && (
                     <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>
@@ -104,11 +104,11 @@ function Unclear({ detail, fields }: { detail: CallDetail; fields: CallDetail["u
   }
   return (
     <div className="mt-3">
-      <p className="text-meta font-medium text-warn">Unclear, worth a check:</p>
+      <p className="text-meta font-emphasis text-warn">Unclear, worth a check:</p>
       <ul className="mt-1 space-y-1 text-meta">
         {fields.map((field) => (
           <li key={field.key}>
-            <span className="font-medium text-ink">{field.label}</span>
+            <span className="font-emphasis text-ink">{field.label}</span>
             <span className="text-ink-muted">: {field.reason}</span>
           </li>
         ))}

@@ -118,7 +118,7 @@ export function NeedsYouMark({
   const asked = call.outcome_tag === "needs_you" && !call.follow_up_state;
   if (!overdue && !asked) return null;
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap text-meta font-medium text-warn">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap text-meta font-emphasis text-warn">
       <CircleAlert aria-hidden className="h-3.5 w-3.5 shrink-0" />
       {overdue ? "Call back overdue" : "Needs you"}
     </span>
@@ -140,7 +140,7 @@ export function FollowUpMark({ state }: { state: string | null | undefined }) {
   }
   if (state === "needs_you") {
     return (
-      <span className="inline-flex items-center gap-1 whitespace-nowrap text-meta font-medium text-warn">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap text-meta font-emphasis text-warn">
         <CircleAlert aria-hidden className="h-3.5 w-3.5 shrink-0" />
         Marked: needs you
       </span>

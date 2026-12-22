@@ -89,9 +89,9 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
         <NoticeBox tone="ok">
           <p>
             Recorded: entity registration{" "}
-            <span className="font-medium">{record.data.status.replace(/_/g, " ")}</span>,{" "}
+            <span className="font-emphasis">{record.data.status.replace(/_/g, " ")}</span>,{" "}
             <Term id="tm" term="TM" audience="operator" />{" "}
-            link <span className="font-medium">{record.data.tm_link_status.replace(/_/g, " ")}</span>
+            link <span className="font-emphasis">{record.data.tm_link_status.replace(/_/g, " ")}</span>
             {record.data.pe_id && (
               <>
                 , <Term id="pe" term="PE" audience="operator" /> id{" "}

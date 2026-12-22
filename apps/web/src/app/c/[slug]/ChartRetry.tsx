@@ -12,7 +12,7 @@ export function chartError(failed: unknown, message: string, onRetry: () => void
       <button
         type="button"
         onClick={onRetry}
-        className="press rounded-sm font-medium text-ink underline underline-offset-2 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+        className="press rounded-sm font-emphasis text-ink underline underline-offset-2 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
       >
         Try again
       </button>

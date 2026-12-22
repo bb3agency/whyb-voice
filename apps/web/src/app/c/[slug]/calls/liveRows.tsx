@@ -116,7 +116,7 @@ export function LiveLength({ startedAt }: { startedAt: string | null }) {
 /** "Live", said in words beside the pulsing dot, so the row reads without the motion. */
 export function LiveMark() {
   return (
-    <span className="shrink-0 whitespace-nowrap text-meta font-medium text-brand-strong dark:text-brand-bright">Live</span>
+    <span className="shrink-0 whitespace-nowrap text-meta font-emphasis text-brand-strong dark:text-brand-bright">Live</span>
   );
 }
 

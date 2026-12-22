@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 export function MoneyRowPending({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="py-4">
-      <h3 className="text-[13px] font-medium text-ink-muted">{label}</h3>
+      <h3 className="text-[13px] text-ink-muted">{label}</h3>
       <div className="mt-2">{children}</div>
     </section>
   );

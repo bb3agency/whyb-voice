@@ -261,7 +261,7 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
                     open
                       ? look
                         ? "border-brand-strong font-semibold text-brand-strong"
-                        : "border-brand-strong font-medium text-ink"
+                        : "border-brand-strong font-emphasis text-ink"
                       : "border-transparent text-ink-muted hover:text-ink"
                   }`}
                 >

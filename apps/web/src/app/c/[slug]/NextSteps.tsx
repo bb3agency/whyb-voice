@@ -530,14 +530,14 @@ function ReadinessMeter({ score, fixesLeft, fixesHere }: { score: number; fixesL
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="flex items-center gap-1">
-          <p className="text-body font-medium text-ink">{HOME.readinessTitle}</p>
+          <p className="text-body font-emphasis text-ink">{HOME.readinessTitle}</p>
           <InfoTip label={HOME.readinessHow}>
             <p>{READINESS_WHY}</p>
           </InfoTip>
         </div>
         <p className="flex items-baseline gap-2">
           <span className="text-title tabular-nums text-ink">{HOME.readinessScore(value)}</span>
-          {band ? <span className={`text-meta font-medium ${BAND_INK[band.tone]}`}>{band.label}</span> : null}
+          {band ? <span className={`text-meta font-emphasis ${BAND_INK[band.tone]}`}>{band.label}</span> : null}
         </p>
       </div>
       <div
