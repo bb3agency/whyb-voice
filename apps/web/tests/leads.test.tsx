@@ -376,7 +376,7 @@ describe("a lead's Call button (D-21, founder 5 Nov 2026)", () => {
 
 describe("the phone's Stage picker", () => {
   it("sits level with its label: no stacked-field top margin in the row", async () => {
-    await renderClientPage(<LeadsPage />, routes());
+    await renderClientPage(<LeadsPage />, routes({ "POST /v1/leads/search": leadList([lead()]) }));
     const picker = await screen.findByLabelText("Stage");
     expect(picker.tagName).toBe("SELECT");
     expect(picker.className.split(/\s+/)).not.toContain("mt-1");

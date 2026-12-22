@@ -63,10 +63,13 @@ export function StatusSelect({
  */
 export function StageChipSelect({
   saving = false,
+  inColumn = false,
   ...props
 }: Omit<Parameters<typeof StatusSelect>[0], "className"> & {
   /** The stage shown is on its way to the server. */
   saving?: boolean;
+  /** One least width, so a column of them ends on one line whatever the stage. */
+  inColumn?: boolean;
 }) {
   const { family, mark } = stageResult(props.value);
   return (
@@ -76,7 +79,7 @@ export function StageChipSelect({
       ) : null}
       <StatusSelect
         {...props}
-        className={`chip max-w-full cursor-pointer appearance-none text-ellipsis ${mark === "done" ? "pl-6.5!" : ""} pr-6! focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed touch:min-h-11 [&>option]:bg-surface [&>option]:font-normal [&>option]:text-ink ${
+        className={`chip max-w-full ${inColumn ? "min-w-36" : ""} cursor-pointer appearance-none text-ellipsis ${mark === "done" ? "pl-6.5!" : ""} pr-6! focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed touch:min-h-11 [&>option]:bg-surface [&>option]:font-normal [&>option]:text-ink ${
           mark === "hollow"
             ? "bg-transparent text-ink-muted shadow-[inset_0_0_0_1px_var(--text-faint)]"
             : RESULT_CHIP[family]

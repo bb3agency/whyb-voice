@@ -202,10 +202,10 @@ function TimelineRow({
           {event.actor_kind === "system" ? "WHYB Voice" : (event.actor_name ?? "A colleague")}
           {event.call_id && (
             <>
-              {" · "}
+              <span className="touch:hidden">{" · "}</span>
               <Link
                 href={href(`/c/${slug}/calls/${event.call_id}`)}
-                className="font-emphasis text-ink-muted hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
+                className="font-emphasis text-ink-muted hover:underline touch:flex touch:w-max touch:min-h-11 touch:items-center"
               >
                 {event.note ? "Written from the call" : "Open the call"}
               </Link>

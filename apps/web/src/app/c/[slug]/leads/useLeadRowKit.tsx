@@ -132,7 +132,7 @@ export function useLeadRowKit({
     const words = headline ?? lastCallWords(lead);
     if (!words) return "—";
     const chip = <LastCallChip lead={lead} />;
-    const said = headline ? <span className="line-clamp-2">{headline}</span> : chip;
+    const said = headline ? <span title={headline} className="line-clamp-2">{headline}</span> : chip;
     return (
       <span className="flex flex-col items-start gap-1">
         {headline ? chip : null}
@@ -208,6 +208,7 @@ export function useLeadRowKit({
         return (
           <span title={stageSetBy(lead.status_set_by)} className="block">
             <StageChipSelect
+              inColumn
               value={rows.savingFor(lead.id)?.status ?? lead.status}
               label={`Stage for ${lead.name ?? lead.phone_e164}`}
               labels={stageLabels}

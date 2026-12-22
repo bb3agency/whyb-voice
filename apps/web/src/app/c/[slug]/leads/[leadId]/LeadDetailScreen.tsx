@@ -263,7 +263,8 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
           person ? (
             // The stage is CHANGED here (ux-audit LD1): this page is where the decision is made,
             // with the same chip, options and mutation as the table.
-            <>
+            // A line of its own on a phone at all times, so a save never moves the page under it.
+            <div className="flex flex-wrap items-center gap-2 max-sm:min-w-[80vw]">
               <StageChipSelect
                 value={person.status}
                 labels={stageLabels}
@@ -279,7 +280,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
                     : stageSetBy(person.status_set_by)}
               </span>
               <LeadCallWarning session={session} leadId={leadId} />
-            </>
+            </div>
           ) : undefined
         }
         summaryPending={lead.isLoading}

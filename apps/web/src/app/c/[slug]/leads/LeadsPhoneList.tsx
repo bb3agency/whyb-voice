@@ -90,7 +90,7 @@ export function LeadsPhoneList({ kit, choosePeople = false }: { kit: LeadRowKit;
   );
 }
 
-/** Who and why on the left; how the last call ended, when, and the stage on the right. */
+/** Who, beside how the last call ended and when; then why, and the captured details with the stage. */
 function LeadCard({ lead, name, captured }: { lead: Lead; name: string; captured: LeadColumn[] }) {
   const reason = lead.last_call_headline ?? leadNextStep(lead);
   // A lead no call has reached yet is described by its stage instead.
@@ -103,22 +103,31 @@ function LeadCard({ lead, name, captured }: { lead: Lead; name: string; captured
     .map((detail) => `${detail.label}: ${detail.value}`)
     .join(" · ");
   return (
-    <span className="flex min-w-0 flex-1 items-start justify-between gap-3 max-[22.4375rem]:flex-col max-[22.4375rem]:gap-1">
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{name}</span>
-        {lead.name ? (
-          <MonoValue className="block text-meta tabular-nums text-ink-faint">{formatPhone(lead.phone_e164)}</MonoValue>
-        ) : null}
-        {reason ? <span className="mt-0.5 line-clamp-2 text-meta text-ink-muted">{reason}</span> : null}
-        {details ? <span title={details} className="block truncate text-meta text-ink-faint">{details}</span> : null}
+    <span className="block min-w-0 flex-1">
+      {/* On the narrowest phones the chip and date go under the name: beside it, both broke word by word. */}
+      <span className="flex items-start justify-between gap-3 max-[22.4375rem]:flex-col max-[22.4375rem]:gap-1">
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{name}</span>
+          {lead.name ? (
+            <MonoValue className="block text-meta tabular-nums text-ink-faint">{formatPhone(lead.phone_e164)}</MonoValue>
+          ) : null}
+        </span>
+        <span className="flex max-w-[52%] shrink-0 flex-col items-end gap-1 max-[22.4375rem]:max-w-full max-[22.4375rem]:flex-row max-[22.4375rem]:flex-wrap max-[22.4375rem]:items-center">
+          {outcome ? <LastCallChip lead={lead} /> : <StageWord stage={lead.status} />}
+          <span className="whitespace-nowrap text-meta tabular-nums text-ink-faint">{formatIST(lead.last_call_at ?? lead.created_at)}</span>
+        </span>
       </span>
-      {/* On the narrowest phones this column goes under the name: beside it, both broke word by word. */}
-      <span className="flex max-w-[46%] shrink-0 flex-col items-end gap-1 max-[22.4375rem]:max-w-full max-[22.4375rem]:flex-row max-[22.4375rem]:flex-wrap max-[22.4375rem]:items-center">
-        {outcome ? <LastCallChip lead={lead} /> : <StageWord stage={lead.status} />}
-        <span className="whitespace-nowrap text-meta tabular-nums text-ink-faint">{formatIST(lead.last_call_at ?? lead.created_at)}</span>
-        {/* The stage as well once a call heads the column, so every row says it. */}
-        {outcome ? <StageWord stage={lead.status} /> : null}
-      </span>
+      {/* The card's whole width: beside the chips a sentence broke after two words. */}
+      {reason ? <span title={reason} className="mt-1 line-clamp-2 text-meta text-ink-muted">{reason}</span> : null}
+      {details || outcome ? (
+        <span className="mt-1 flex items-center justify-between gap-3">
+          <span title={details || undefined} className="min-w-0 flex-1 truncate text-meta text-ink-faint">
+            {details}
+          </span>
+          {/* The stage as well once a call heads the card, so every row says it. */}
+          {outcome ? <StageWord stage={lead.status} /> : null}
+        </span>
+      ) : null}
     </span>
   );
 }
