@@ -516,6 +516,22 @@ async def test_only_words_make_a_turn_and_none_is_answered_twice(
     assert stage._said == [] and len(ends) == 1
 
 
+@pytest.mark.parametrize("words_ago_s", [0.0, 60.0])
+async def test_the_end_of_a_turn_just_begun_is_not_lost_to_its_own_interruption(
+    monkeypatch: pytest.MonkeyPatch, words_ago_s: float
+) -> None:
+    stage, told = mayna_alone("te-IN"), list[Any]()
+
+    async def push(frame: Any) -> None:
+        told.append(frame)
+
+    monkeypatch.setattr(stage, "push_frame", push)
+    stage._turn, stage._said = True, ["avunu"]
+    stage._words_at = time.monotonic() - words_ago_s
+    await stage._end_turn()
+    assert [frame.interruptible for frame in told] == [words_ago_s > 0] * 2
+
+
 def test_the_languages_asked_for_are_the_agents_and_english_where_there_is_room() -> None:
     asked = mayna_hearing.asked_languages
     assert asked(["te-IN"]) == {"language": "multi", "mayna_languages": "te,en"}
