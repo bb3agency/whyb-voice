@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import AttentionPage from "@/app/c/[slug]/attention/page";
@@ -114,7 +114,7 @@ describe("the needs-attention queue", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     // THE assertion. "All clear. Nothing needs you" is a claim about the business; a
     // failed request is a fact about us, and the two must never render the same.
-    expect(container.textContent).not.toContain("No problems right now");
+    expect(container.textContent).not.toContain("Nothing needs you right now");
     // The empty panel says it too. A Card with nothing in it, under a notice, reads as a
     // queue with nothing in it.
     expect(
@@ -129,7 +129,7 @@ describe("the needs-attention queue", () => {
       routes({ "/v1/attention": queue({ total: 0, counts: {}, items: [] }) }),
     );
 
-    await screen.findByText("No problems right now.");
+    await screen.findByText("Nothing needs you right now.");
     // No chips either: an all-zeros summary row is noise, not information.
     expect(container.textContent).not.toContain("Call blocked");
     expect(screen.queryByRole("alert")).toBeNull();
@@ -173,6 +173,40 @@ describe("the needs-attention queue", () => {
 
     await screen.findByText("Campaign “Diwali offer” is not making calls");
     expect(container.textContent).not.toContain("Showing newest");
+  });
+
+  it("offers Add credit only to someone the credit page opens for", async () => {
+    const low: AttentionItem = {
+      ...BLOCKED,
+      kind: "credit_low",
+      title: "Your calling credit is low",
+      detail: "Add credit so calls keep going.",
+      rule: null,
+      href: "/credits",
+    };
+    const only = { "/v1/attention": queue({ total: 1, counts: { credit_low: 1 }, items: [low] }) };
+    const staff = await renderClientPage(page, routes(only));
+    await screen.findByText("Your calling credit is low");
+    expect(within(staff.container).queryByRole("link", { name: /Add credit|Your calling credit is low/ })).toBeNull();
+    cleanup();
+
+    const owner = await renderClientPage(
+      page,
+      routes({ ...only, "/v1/me": { ...ME, permissions: [...ME.permissions, "org:manage"] } }),
+    );
+    await waitFor(() =>
+      expect(owner.container.querySelector('a[href="/c/acme/credits"]')?.closest("li")?.textContent).toContain("Add credit"),
+    );
+  });
+
+  it("offers the filters in the order of the rows, most urgent first", async () => {
+    await renderClientPage(
+      page,
+      routes({ "/v1/attention": queue({ total: 4, counts: { lead_blocked: 1, lead_hot: 1, credit_low: 1, delivery_failed: 1 } }) }),
+    );
+    const summary = await screen.findByRole("group", { name: "Queue summary" });
+    const names = within(summary).getAllByRole("radio").map((radio) => radio.getAttribute("aria-label") ?? radio.closest("label")?.textContent ?? radio.textContent);
+    expect(names.join("|")).toMatch(/Credit low.*Delivery failed.*Call blocked/);
   });
 
   it("lists an item whose kind this build has never heard of", async () => {
@@ -263,7 +297,7 @@ describe("the needs-attention queue", () => {
       screen.queryByRole("alert"),
       "a permission is not a fault",
     ).toBeNull();
-    expect(container.textContent).not.toContain("No problems right now");
+    expect(container.textContent).not.toContain("Nothing needs you right now");
   });
 
   it("marks the problems on screen as seen, so the sidebar badge drops", async () => {

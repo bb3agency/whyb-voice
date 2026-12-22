@@ -11,7 +11,7 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount, formatCountOf } from "@/components/ui";
-import { useAttention, type AttentionKind } from "@/lib/api/attention";
+import { useAttention, type AttentionItem, type AttentionKind } from "@/lib/api/attention";
 import { useStageLabel } from "@/lib/api/leadStages";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { BELL_ROWS, unseenAttention, useMarkNotificationsSeen, useNotifications } from "@/lib/api/notifications";
@@ -56,7 +56,10 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   const data = queue.data;
   const counts: Record<string, number> = data?.counts ?? {};
   const countOf = (kind: AttentionKind): number => lookup(counts, kind) ?? 0;
-  const kinds = (Object.keys(KIND_COPY) as AttentionKind[]).filter((kind) => countOf(kind) > 0);
+  const kinds = (Object.keys(KIND_COPY) as AttentionKind[])
+    .filter((kind) => countOf(kind) > 0)
+    // The order of the rows below, so the first filter is the most urgent kind.
+    .sort((a, b) => KIND_COPY[a].rank - KIND_COPY[b].rank);
   // A kind whose last item was handled while it was chosen drops out of `kinds`, and with
   // it the control's option: back to everything, rather than an empty list nobody can leave.
   const filter = chosen === ALL || kinds.some((kind) => kind === chosen) ? chosen : ALL;
@@ -79,6 +82,12 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   useEffect(() => {
     if (newestUnseen && mayMark) mark(newestUnseen);
   }, [newestUnseen, mayMark, mark]);
+
+  // The credit page shows anyone else only that spending is the owner's to see, so their row says
+  // what is wrong and offers no button.
+  const ownsCredit = useWriteAccess(session, "org:manage", "add credit").allowed;
+  const linkOf = (item: AttentionItem) =>
+    item.href && (ownsCredit || !item.href.startsWith("/credits")) ? href(`/c/${slug}${item.href}`) : null;
 
   const refused = me.data !== undefined && !me.data.permissions.includes("leads:read");
   if (refused) {
@@ -117,7 +126,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
       <PageStack>
         {queue.error && (
           <Panel>
-            <ProblemNotice error={queue.error} onRetry={() => void queue.refetch()} />
+            <ProblemNotice what={data ? "Your list did not refresh." : "Your list did not load."} error={queue.error} onRetry={() => void queue.refetch()} />
           </Panel>
         )}
 
@@ -165,7 +174,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
             )}
             <ActionRows>
               {shown.map((item) => (
-                <Row key={`${item.kind}-${item.id}-${item.occurred_at}`} item={item} to={item.href ? href(`/c/${slug}${item.href}`) : null} />
+                <Row key={`${item.kind}-${item.id}-${item.occurred_at}`} item={item} to={linkOf(item)} />
               ))}
             </ActionRows>
             {/* The API sorts newest first before it slices, so the rows that fall off are the

@@ -26,8 +26,8 @@ import { plainWords } from "@/lib/plainWords";
  * answers come first, things that already happened safely (a number we did not ring) last.
  */
 export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone; action: string; rank: number }> = {
-  inbound_stopped: { label: "Calls not being answered", tone: "stop", action: "Add credits", rank: 0 },
-  credit_low: { label: "Credit low", tone: "warn", action: "Add credits", rank: 1 },
+  inbound_stopped: { label: "Calls not being answered", tone: "stop", action: "Add credit", rank: 0 },
+  credit_low: { label: "Credit low", tone: "warn", action: "Add credit", rank: 1 },
   action_broken: { label: "Action needs a connection", tone: "stop", action: "Reconnect", rank: 2 },
   // The `hot` stage is the platform's key; owners read the business's own name for it
   // (`kindLabel`) and, in the title, its own outcome (`crm/attention.goal_title`).
@@ -45,12 +45,12 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   forwarded_line_quiet: { label: "No calls on your number", tone: "warn", action: "Test forwarding", rank: 1 },
   // D-900: agents set to remember callers wait on the owner accepting the updated statement.
   caller_memory_paused: { label: "Caller memory paused", tone: "warn", action: "Accept the statement", rank: 2 },
-  // D-943: a customer's data request near or past its 90-day deadline.
   // D-1159: "save our number" is on and has no WhatsApp to go from, or goes on the owner's card.
   save_number_stopped: { label: "Message not sent", tone: "warn", action: "Connect WhatsApp", rank: 2 },
   save_number_charged: { label: "Good to know", tone: "neutral", action: "See it", rank: 8 },
   // The owner's WhatsApp, or a message switched on in it, stopped sending; `RULE_ACTION` names the fix.
-  whatsapp_stopped: { label: "WhatsApp", tone: "stop", action: "See what's wrong", rank: 2 },
+  whatsapp_stopped: { label: "WhatsApp stopped", tone: "stop", action: "See what's wrong", rank: 2 },
+  // D-943: a customer's data request near or past its 90-day deadline.
   rights_request_due: { label: "Customer data request due", tone: "warn", action: "Answer it", rank: 2 },
 };
 
