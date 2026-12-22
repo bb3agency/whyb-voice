@@ -18,6 +18,8 @@ function ending(over: Partial<CallEnding>): CallEnding {
     broke: null,
     agent_spoke: true,
     stood_in: null,
+    heard_by: null,
+    heard_instead: null,
     before_our_loop_s: null,
     recording: "kept",
     not_charged: false,
@@ -51,6 +53,15 @@ describe("CallEndingCard", () => {
     render(<CallEndingCard ending={ending({ broke: "ValidationError", stood_in: "unknown" })} />);
     expect(screen.getByText("Our own call service (ValidationError)")).toBeTruthy();
     expect(screen.getByText(/^Spoke part of this call/).textContent).toContain("reason not known");
+  });
+
+  it("says who heard the caller, and why Sarvam took over", () => {
+    const { rerender } = render(<CallEndingCard ending={ending({ heard_by: "plivo" })} />);
+    expect(screen.getByText("Mayna")).toBeTruthy();
+    rerender(<CallEndingCard ending={ending({ heard_by: "plivo", heard_instead: "credit" })} />);
+    expect(screen.getByText("Mayna, then Sarvam. Mayna failed: its credit is used up")).toBeTruthy();
+    rerender(<CallEndingCard ending={ending({})} />);
+    expect(screen.queryByText("Heard by")).toBeNull();
   });
 
   it("shows a code it has no words for, and leaves out what it was not told", () => {

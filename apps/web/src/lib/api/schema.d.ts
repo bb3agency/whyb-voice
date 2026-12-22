@@ -17434,6 +17434,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/voices/mayna-hearing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is left to do before Plivo's Mayna can hear calls */
+        get: operations["mayna_hearing_v1_ops_voices_mayna_hearing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/voices/own-model/cache-shares": {
         parameters: {
             query?: never;
@@ -20053,6 +20070,19 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /** AgentSarvamHearsOut */
+        AgentSarvamHearsOut: {
+            /** Agent Id */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Languages */
+            languages: string[];
+            /** Tenant Id */
+            tenant_id: string;
+            /** Tenant Name */
+            tenant_name: string;
+        };
         /**
          * AgentSpendOut
          * @description One agent: what the client paid, what we paid, and the difference.
@@ -22094,6 +22124,10 @@ export interface components {
             failed_part: ("hearing" | "thinking" | "speaking") | null;
             /** Failure Category */
             failure_category: string | null;
+            /** Heard By */
+            heard_by: string | null;
+            /** Heard Instead */
+            heard_instead: string | null;
             /** How */
             how: string;
             /** Not Charged */
@@ -27084,7 +27118,7 @@ export interface components {
              * Unit
              * @enum {string}
              */
-            unit: "percent" | "inr_per_month" | "usd_per_min" | "inr_per_kchar";
+            unit: "percent" | "inr_per_month" | "usd_per_min" | "inr_per_kchar" | "inr_per_min";
             /** Value */
             value: string | null;
         };
@@ -35275,6 +35309,46 @@ export interface components {
         MasterSwitchIn: {
             /** Enabled */
             enabled: boolean;
+        };
+        /**
+         * MaynaHearingOut
+         * @description Mayna hearing calls: the switch and what stands before it.
+         */
+        MaynaHearingOut: {
+            /** Agents Sarvam Hears */
+            agents_sarvam_hears: components["schemas"]["AgentSarvamHearsOut"][];
+            /** Agents Sarvam Hears Count */
+            agents_sarvam_hears_count: number;
+            /** Can Test */
+            can_test: boolean;
+            /** Disclosed */
+            disclosed: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Key Saved */
+            key_saved: boolean;
+            /** Live Calls */
+            live_calls: number | null;
+            /** Missing */
+            missing: string[];
+            /** Places */
+            places: number;
+            /** Price Inr Per Min */
+            price_inr_per_min: string | null;
+            /** Published Inr Per Min */
+            published_inr_per_min: string;
+            /** Published Read On */
+            published_read_on: string;
+            /** Published Source */
+            published_source: string;
+            /** Ready */
+            ready: boolean;
+            /** Resting */
+            resting: boolean | null;
+            /** Sarvam Inr Per Min */
+            sarvam_inr_per_min: string | null;
+            /** Test Accounts */
+            test_accounts: components["schemas"]["ClearCompanyAccountOut"][];
         };
         /** MeOut */
         MeOut: {
@@ -81868,6 +81942,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClearCompanyOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    mayna_hearing_v1_ops_voices_mayna_hearing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaynaHearingOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

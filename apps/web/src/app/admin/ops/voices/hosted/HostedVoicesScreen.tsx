@@ -23,6 +23,7 @@ import { useRefreshVoiceCatalogue } from "@/lib/api/opsVoices";
 
 import { AddVoicesDrawer } from "./AddVoicesDrawer";
 import { ClearCompanyCard } from "./ClearCompanyCard";
+import { MaynaHearingCard } from "./MaynaHearingCard";
 import { FILTER_SELECT, HostedVoiceList, TierChips } from "./HostedVoiceList";
 import { StudioVoicesCard } from "./StudioVoicesCard";
 import { VoiceDrawer } from "./VoiceDrawer";
@@ -240,6 +241,7 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
       {added.studio_ready ? <StudioVoicesCard /> : null}
       <ClearCompanyCard company="gnani" />
       <ClearCompanyCard company="koyal" />
+      <MaynaHearingCard />
 
       {adding && <AddVoicesDrawer onClose={() => setAdding(false)} />}
       {open && (

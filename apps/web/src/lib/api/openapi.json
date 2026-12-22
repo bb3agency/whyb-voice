@@ -4838,6 +4838,43 @@
         "title": "AgentRetirementOut",
         "type": "object"
       },
+      "AgentSarvamHearsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "tenant_id": {
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "tenant_name": {
+            "title": "Tenant Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "tenant_name",
+          "agent_id",
+          "agent_name",
+          "languages"
+        ],
+        "title": "AgentSarvamHearsOut",
+        "type": "object"
+      },
       "AgentSpendOut": {
         "additionalProperties": false,
         "description": "One agent: what the client paid, what we paid, and the difference.",
@@ -11263,6 +11300,28 @@
             ],
             "title": "Failure Category"
           },
+          "heard_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heard By"
+          },
+          "heard_instead": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heard Instead"
+          },
           "how": {
             "title": "How",
             "type": "string"
@@ -11316,6 +11375,8 @@
           "broke",
           "agent_spoke",
           "stood_in",
+          "heard_by",
+          "heard_instead",
           "before_our_loop_s",
           "recording",
           "not_charged"
@@ -25048,7 +25109,8 @@
               "percent",
               "inr_per_month",
               "usd_per_min",
-              "inr_per_kchar"
+              "inr_per_kchar",
+              "inr_per_min"
             ],
             "title": "Unit",
             "type": "string"
@@ -47851,6 +47913,138 @@
           "enabled"
         ],
         "title": "MasterSwitchIn",
+        "type": "object"
+      },
+      "MaynaHearingOut": {
+        "additionalProperties": false,
+        "description": "Mayna hearing calls: the switch and what stands before it.",
+        "properties": {
+          "agents_sarvam_hears": {
+            "items": {
+              "$ref": "#/components/schemas/AgentSarvamHearsOut"
+            },
+            "title": "Agents Sarvam Hears",
+            "type": "array"
+          },
+          "agents_sarvam_hears_count": {
+            "title": "Agents Sarvam Hears Count",
+            "type": "integer"
+          },
+          "can_test": {
+            "title": "Can Test",
+            "type": "boolean"
+          },
+          "disclosed": {
+            "title": "Disclosed",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "key_saved": {
+            "title": "Key Saved",
+            "type": "boolean"
+          },
+          "live_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Calls"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "places": {
+            "title": "Places",
+            "type": "integer"
+          },
+          "price_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Inr Per Min"
+          },
+          "published_inr_per_min": {
+            "title": "Published Inr Per Min",
+            "type": "string"
+          },
+          "published_read_on": {
+            "title": "Published Read On",
+            "type": "string"
+          },
+          "published_source": {
+            "title": "Published Source",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "resting": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resting"
+          },
+          "sarvam_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sarvam Inr Per Min"
+          },
+          "test_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/ClearCompanyAccountOut"
+            },
+            "title": "Test Accounts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "ready",
+          "key_saved",
+          "price_inr_per_min",
+          "sarvam_inr_per_min",
+          "published_inr_per_min",
+          "published_read_on",
+          "published_source",
+          "disclosed",
+          "missing",
+          "live_calls",
+          "places",
+          "can_test",
+          "test_accounts",
+          "resting",
+          "agents_sarvam_hears",
+          "agents_sarvam_hears_count"
+        ],
+        "title": "MaynaHearingOut",
         "type": "object"
       },
       "MeOut": {
@@ -134494,6 +134688,34 @@
           }
         },
         "summary": "What is left to do before Plivo's Koyal voices can be offered",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/voices/mayna-hearing": {
+      "get": {
+        "operationId": "mayna_hearing_v1_ops_voices_mayna_hearing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaynaHearingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What is left to do before Plivo's Mayna can hear calls",
         "tags": [
           "ops"
         ],
