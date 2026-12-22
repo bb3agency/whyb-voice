@@ -12,6 +12,7 @@ import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
 import { PhoneServiceBanner } from "@/components/phoneService";
 import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS, SkipLink } from "@/components/ui";
 import { LeaveGuard } from "@/components/leaveGuard";
+import { MainFocus } from "@/lib/mainFocus";
 import { ClientRealmProvider } from "@/lib/api/session";
 
 import { ClientAnnouncements } from "./ClientAnnouncements";
@@ -20,6 +21,7 @@ import { ClientShellFallback } from "./ClientShellFallback";
 import { ClientSidebar } from "./ClientSidebar";
 import { ClientTopHeader, CreditStrip } from "./ClientTopHeader";
 import { PhoneBar } from "./PhoneBar";
+import { ShellNotices } from "./ShellNotices";
 import { TrialBanner } from "./TrialBanner";
 import { ViewAsBanner } from "./ViewAsBanner";
 import { WrongAccountRedirect } from "./WrongAccountRedirect";
@@ -71,6 +73,7 @@ export default function ClientRealmLayout({
               even while the session is still resolving and the fallback skeleton is what
               is on screen (WCAG 2.4.1, Level A). */}
           <SkipLink />
+          <MainFocus />
           <LeaveGuard />
           <ClientRealmProvider
             slug={slug}
@@ -85,28 +88,16 @@ export default function ClientRealmLayout({
             <ClientAgentRoster>
             <PaperworkProvider>
             <WrongAccountRedirect slug={slug} />
-              {/* ABOVE the view-as banner and the header, because it is a statement about
-                  the whole window rather than about this screen — and it renders nothing at
-                  all while online, so a connected user pays no DOM for it. */}
-              <OfflineBanner />
-              {/* BELOW the offline strip and above everything else, for the same reason
-                  that one is where it is: it is a statement about the whole window rather
-                  than about this screen. It renders nothing at all when no window is
-                  scheduled, which is every ordinary day. */}
-              <MaintenanceBanner />
-              {/* While the phone service is not answering, from the platform's own health
-                  read; nothing at all otherwise. */}
-              <PhoneServiceBanner />
+              {/* Whose account an operator is in: over everything, and never folded away. */}
               <ViewAsBanner slug={slug} />
-              {/* What we have told every client (or this one): one strip, the most urgent,
-                  until it is dismissed or ends. Nothing renders when there is none. */}
-              <ClientAnnouncements slug={slug} />
-              {/* The trial, only when it needs acting on (its last day, its free minutes
-                  nearly gone, or ended unpaid); on an ordinary trial day the chip in the top
-                  bar carries it. Renders nothing otherwise. */}
-              <TrialBanner />
+              {/* About the whole window rather than this screen, so above the bar. Each draws
+                  nothing on an ordinary day. */}
+              <ShellNotices place="frame">
+                <Notices slug={slug} />
+              </ShellNotices>
               <ClientTopHeader slug={slug} onMenuToggle={() => setIsMobileOpen(true)} />
-            <div className="flex min-h-0 flex-1">
+            {/* Where there is width for both, the page stands beside Pip's open panel, not under it. */}
+            <div className="flex min-h-0 flex-1 min-[1400px]:[:root:has([data-copilot-side])_&]:pr-[26rem]">
             <ClientSidebar slug={slug} isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
               {/* Phones only: the bar has no room for the credit chip there. */}
@@ -120,6 +111,9 @@ export default function ClientRealmLayout({
                 tabIndex={-1}
                 className={SHELL_MAIN_CLASS}
               >
+                <ShellNotices place="page">
+                  <Notices slug={slug} />
+                </ShellNotices>
                 {/* THE DOOR. Inside the shell, so a locked-out client sees their own
                     console with a message in it rather than a bare error page — and
                     wrapping `children` rather than the layout, so the sidebar, the header
@@ -142,5 +136,20 @@ export default function ClientRealmLayout({
         </div>
       </ToastProvider>
     </Providers>
+  );
+}
+
+/** In a fragment: `ShellNotices` counts what these draw, so nothing may stand round them. */
+function Notices({ slug }: { slug: string }) {
+  return (
+    <>
+      <OfflineBanner />
+      <PhoneServiceBanner />
+      <MaintenanceBanner />
+      <ClientAnnouncements slug={slug} />
+      {/* Only when the trial needs acting on (its last day, its free minutes nearly gone, or
+          ended unpaid); on an ordinary trial day the chip in the bar has it. */}
+      <TrialBanner />
+    </>
   );
 }

@@ -280,8 +280,9 @@ function ToastViewport({
       }}
       // Phones: a full-width strip under the status bar, newest on top. From `sm`: the
       // bottom-right corner, newest nearest the edge. `pointer-events-none` lets clicks fall
-      // through the gaps; each card takes its own pointer events back.
-      className="pointer-events-none fixed inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top,0px))] z-toast flex flex-col gap-2 sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:w-[22.5rem] sm:flex-col-reverse"
+      // through the gaps; each card takes its own pointer events back. An open drawer has its actions
+      // in that corner and Pip its ask box, so beside those the stack stands clear of them.
+      className="pointer-events-none fixed inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top,0px))] in-[:root:has([data-app-shell])]:max-sm:top-[calc(4.25rem+env(safe-area-inset-top,0px))] z-toast flex flex-col gap-2 sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:w-[22.5rem] sm:flex-col-reverse sm:in-[:root:has([data-drawer])]:right-auto! sm:in-[:root:has([data-drawer])]:left-4 lg:in-[:root:has([data-copilot-side])]:right-[27rem]"
     >
       <span role="status" aria-live="polite" className="sr-only">
         {polite}
@@ -398,7 +399,7 @@ function ToastCard({
           type="button"
           onClick={onDismiss}
           aria-label={dismissLabel}
-          className="-mr-1 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
+          className="-mr-1 -my-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:h-11 touch:w-11"
         >
           <X aria-hidden className="h-4 w-4" />
         </button>

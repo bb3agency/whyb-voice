@@ -1342,6 +1342,42 @@ h6 {
 .custom-scrollbar::-webkit-scrollbar-thumb {
   border-width: 2px;
 }
+/* Where focus rests when what held it left (lib/mainFocus.ts): a place to go on from, not a control. */
+[data-focus-rest]:focus {
+  outline: none;
+}
+
+/*
+ * PRINTING A CONSOLE PAGE. The shell is as tall as the window and its `<main>` scrolls, so paper
+ * got one window of it. On paper the page stands alone and runs as long as it is.
+ */
+@media print {
+  html:has([data-app-shell]),
+  html:has([data-app-shell]) body {
+    height: auto;
+    overflow: visible;
+  }
+
+  [data-app-shell],
+  [data-app-shell] :has(> main),
+  [data-app-shell] :has(main) {
+    position: static !important;
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  [data-app-shell] main {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  body:has([data-app-shell]) > :not(:has(main)),
+  [data-app-shell] :not(main, main *, :has(main)) {
+    display: none !important;
+  }
+}
+
 /*
  * MARKETING PAGES SCROLL THE DOCUMENT, and Lenis (D-161) needs them to.
  *

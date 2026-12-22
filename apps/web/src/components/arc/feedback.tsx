@@ -29,6 +29,7 @@ import {
   Children,
   forwardRef,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -36,7 +37,7 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
-import type { UseMutationResult } from "@tanstack/react-query";
+import { QueryClientContext, type UseMutationResult } from "@tanstack/react-query";
 import { Check, LoaderCircle, RotateCcw } from "lucide-react";
 import clsx from "clsx";
 
@@ -220,11 +221,6 @@ function raiseSuccess<TData, TVars>(
   });
 }
 
-/**
- * Watches the mutation rather than wrapping `mutate`, so the outcome is announced however
- * the screen starts it (`run`, `mutate` or `mutateAsync`, with or without per-call
- * callbacks). Each settled submission is announced once, keyed on `submittedAt`.
- */
 /** One in-flight key per argument set, or null when the arguments cannot be keyed. */
 function flightKey(vars: unknown): string | null {
   try {
@@ -251,6 +247,12 @@ export function useOnePress(): (press: (release: () => void) => void) => void {
   }, []);
 }
 
+/**
+ * Watches the mutation rather than wrapping `mutate`, so the outcome is announced however
+ * the screen starts it (`run`, `mutate` or `mutateAsync`, with or without per-call
+ * callbacks), and whether or not the screen is still there to hear it. Each settled submission
+ * is announced once, keyed on `submittedAt`.
+ */
 export function useActionFeedback<TData, TError, TVars, TContext>(
   mutation: UseMutationResult<TData, TError, TVars, TContext>,
   options: ActionFeedbackOptions<TData, TVars>,
@@ -280,14 +282,17 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
   // presses in one tick sent a signed confirm twice and the second's "already confirmed"
   // refusal replaced the first's success. Different arguments (another row) still run.
   const inFlight = useRef(new Set<string>());
+  const running = useRef<TVars[]>([]);
   const run = useCallback(
     (vars: TVars) => {
       const key = flightKey(vars);
       if (key !== null && inFlight.current.has(key)) return;
       if (key !== null) inFlight.current.add(key);
+      running.current.push(vars);
       mutateAsync(vars)
         .finally(() => {
           if (key !== null) inFlight.current.delete(key);
+          running.current.splice(running.current.indexOf(vars), 1);
           settledByRun.current.push({ vars, at: Date.now() });
         })
         .then(
@@ -306,6 +311,22 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
     [mutateAsync, toasts, toastId, offerPaperwork],
   );
 
+  const announce = useCallback(
+    (outcome: { status: string; data: unknown; error: unknown }, vars: TVars) => {
+      const current = optionsRef.current;
+      const again = () => mutate(vars);
+      if (outcome.status === "success") {
+        offerPaperwork(outcome.data, again);
+        raiseSuccess(toasts, toastId, current, outcome.data as TData, vars);
+      } else if (offerPaperwork(outcome.error, again)) {
+        return;
+      } else if (shouldToast(current.errorDisplay, outcome.error)) {
+        raiseFailure(toasts, toastId, outcome.error, current.errorTitle ?? FALLBACK_ERROR_TITLE, again);
+      }
+    },
+    [mutate, offerPaperwork, toasts, toastId],
+  );
+
   const announced = useRef("");
   useEffect(() => {
     if (status !== "success" && status !== "error") return;
@@ -316,17 +337,37 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
     const own = byRun.findIndex((entry) => Object.is(entry.vars, variables) && entry.at >= submittedAt);
     settledByRun.current = byRun.filter((entry, at) => at !== own && entry.at >= submittedAt);
     if (own >= 0) return;
-    const current = optionsRef.current;
-    const again = () => mutate(variables as TVars);
-    if (status === "success") {
-      offerPaperwork(data, again);
-      raiseSuccess(toasts, toastId, current, data as TData, variables as TVars);
-    } else if (offerPaperwork(error, again)) {
-      return;
-    } else if (shouldToast(current.errorDisplay, error)) {
-      raiseFailure(toasts, toastId, error, current.errorTitle ?? FALLBACK_ERROR_TITLE, () => mutate(variables as TVars));
-    }
-  }, [status, submittedAt, data, error, variables, mutate, toasts, toastId, offerPaperwork]);
+    announce({ status, data, error }, variables as TVars);
+  }, [status, submittedAt, data, error, variables, announce]);
+
+  // A panel that closes itself in the mutation's `onSuccess` is gone before the effect above
+  // could see the outcome of a `mutate` it started, so the outcome is then read from the cache.
+  const cache = useContext(QueryClientContext)?.getMutationCache();
+  const last = useRef({ status, submittedAt, variables, announce });
+  last.current = { status, submittedAt, variables, announce };
+  useEffect(
+    () => () => {
+      const left = last.current;
+      const byRun =
+        running.current.some((vars) => Object.is(vars, left.variables)) ||
+        settledByRun.current.some((entry) => Object.is(entry.vars, left.variables) && entry.at >= left.submittedAt);
+      if (!cache || left.status !== "pending" || byRun) return;
+      const sent = cache
+        .getAll()
+        .find((one) => one.state.submittedAt === left.submittedAt && Object.is(one.state.variables, left.variables));
+      if (!sent) return;
+      const tell = () => {
+        if (sent.state.status !== "success" && sent.state.status !== "error") return false;
+        left.announce(sent.state, left.variables as TVars);
+        return true;
+      };
+      if (tell()) return;
+      const stop = cache.subscribe(() => {
+        if (tell()) stop();
+      });
+    },
+    [cache],
+  );
 
   const shown: FeedbackStatus =
     status === "pending" ? "pending" : status === "error" ? failedStatus(error) : held ? "success" : "idle";
@@ -455,7 +496,8 @@ function Face({
       className={clsx(
         "inline-flex min-w-0 items-center justify-center gap-2 [grid-area:1/1] motion-safe:transition-opacity motion-safe:duration-(--duration-fast)",
         wrap ? "whitespace-normal [overflow-wrap:anywhere]" : "whitespace-nowrap",
-        shown ? "opacity-100" : "opacity-0",
+        // An unseen face may be wider than the button, and took the presses of what stands beside it.
+        shown ? "opacity-100" : "pointer-events-none opacity-0",
         oneIcon && "[&>svg~svg]:hidden",
       )}
     >
@@ -533,6 +575,8 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
     type = "button",
     disabled,
     onClick,
+    onFocus,
+    onBlur,
     waitingFor = null,
     "aria-describedby": describedBy,
     ...props
@@ -540,12 +584,17 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
   ref,
 ) {
   const reasonId = useId();
+  const [focused, setFocused] = useState(false);
   const status = given ?? "idle";
   const failed = hasFailed(status);
   const retryable = mayRetry && status !== "refused";
   const wrap = isLong(children);
   const busy = status === "pending";
-  const waiting = waitingFor !== null && waitingFor !== false && !busy;
+  // The browser takes focus away from a button that turns `disabled` under it, which drops a
+  // keyboard user at the top of the page. While it holds focus it is greyed the waiting way.
+  const held = Boolean(disabled) && focused;
+  const hasReason = waitingFor !== null && waitingFor !== false;
+  const waiting = (hasReason || held) && !busy;
   const spoken =
     status === "success"
       ? typeof successLabel === "string"
@@ -559,18 +608,26 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
     <button
       ref={ref}
       type={type}
-      disabled={disabled}
+      disabled={disabled && !held}
       aria-disabled={busy || waiting || undefined}
       aria-busy={busy || undefined}
-      aria-describedby={clsx(describedBy, waiting && reasonId) || undefined}
+      aria-describedby={clsx(describedBy, hasReason && !busy && reasonId) || undefined}
       data-status={status}
       data-waiting={waiting || undefined}
       onClick={(event) => {
-        if (busy || waiting) {
+        if (busy || waiting || held) {
           event.preventDefault();
           return;
         }
         onClick?.(event);
+      }}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
       }}
       className={clsx(
         VARIANT[variant],
@@ -617,7 +674,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
         )}
       </span>
     </button>
-    {waiting ? (
+    {hasReason && !busy ? (
       <p id={reasonId} className="text-meta text-ink-muted">
         {waitingFor}
       </p>

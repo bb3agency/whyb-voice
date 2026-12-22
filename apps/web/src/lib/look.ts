@@ -133,6 +133,20 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/ops/engine" },
   { path: "/admin/ops/voices" },
   { path: "/admin/ops", exact: true },
+  // Old addresses that only send on: the page drawn meanwhile is the frame of the one they lead to.
+  { path: "/c/*/agents/*/script" },
+  { path: "/c/*/agents/*/test" },
+  { path: "/c/*/credits" },
+  { path: "/c/*/invoice" },
+  { path: "/c/*/spend" },
+  { path: "/c/*/usage" },
+  { path: "/c/*/setup" },
+  { path: "/c/*/verification" },
+  { path: "/c/*/settings/call-handling" },
+  { path: "/c/*/settings/phone-numbers" },
+  { path: "/admin/ops/call-lines" },
+  { path: "/admin/ops/call-words" },
+  { path: "/admin/ops/spoken-style" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */

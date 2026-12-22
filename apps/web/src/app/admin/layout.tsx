@@ -43,6 +43,7 @@ import {
 } from "@/components/ui";
 import { LeaveGuard } from "@/components/leaveGuard";
 import { Why } from "@/components/why";
+import { MainFocus } from "@/lib/mainFocus";
 import { useHeldTenants, useTenant } from "@/lib/api/admin";
 import { callLinesPagePath, useOpenCallLineRequests } from "@/lib/api/callLines";
 import { useKycReviewQueue } from "@/lib/api/kycReview";
@@ -793,6 +794,7 @@ export default function AdminLayout({
                     shells are siblings and a reader who learns the control in one must find
                     it in the other. */}
                 <SkipLink />
+                <MainFocus />
                 <LeaveGuard />
                 {/* One statement about the whole window, above every screen — the same strip and
                     the same position as the client shell's. Renders nothing while online. */}

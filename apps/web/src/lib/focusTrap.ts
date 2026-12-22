@@ -63,7 +63,7 @@ import { useEffect, useRef, type RefObject } from "react";
 
 /** Elements that can hold focus from a Tab press, in DOM order when queried. */
 const TABBABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], summary, button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Elements a Tab press can actually reach. The selector alone is not that list: a control
@@ -180,7 +180,8 @@ export function useFocusTrap(
         panel.current?.focus();
         return;
       }
-      if (event.shiftKey && (activeElement === first || !inside)) {
+      // On opening, focus may rest on the panel itself, which is before the first control.
+      if (event.shiftKey && (activeElement === first || activeElement === panel.current || !inside)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && (activeElement === last || !inside)) {

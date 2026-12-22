@@ -11,8 +11,8 @@
  */
 
 import clsx from "clsx";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { Check, ChevronDown, ChevronRight, LoaderCircle } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { stageLabel } from "@/lib/goalStage";
@@ -188,11 +188,14 @@ export function ToggleSwitch({
   children,
   className,
   describedBy,
+  status = "idle",
 }: {
   label: ReactNode;
   hint?: ReactNode;
   checked: boolean;
   disabled?: boolean;
+  /** How its save is going (`useActionFeedback(...).status`): it says so beside the label. */
+  status?: "idle" | "pending" | "success" | "error" | "refused";
   onChange: (next: boolean) => void;
   /** Anything shown under the control — a quoted sentence, a warning about OFF. */
   children?: ReactNode;
@@ -200,6 +203,8 @@ export function ToggleSwitch({
   /** The id of text in `children` that is read with the switch, as its description. */
   describedBy?: string;
 }) {
+  const [focused, setFocused] = useState(false);
+  const off = disabled || status === "pending";
   return (
     <div className={className}>
       <label className="flex cursor-pointer items-start gap-3 touch:min-h-11 touch:py-2.5">
@@ -209,18 +214,38 @@ export function ToggleSwitch({
           className="peer sr-only"
           aria-describedby={describedBy}
           checked={checked}
-          disabled={disabled}
+          // Turning `disabled` while it holds focus would drop a keyboard user at the top of
+          // the page, so it is greyed for assistive technology only until focus moves on.
+          disabled={off && !focused}
+          aria-disabled={off || undefined}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           // `disabled` stops a person, not a dispatched click (jsdom delivers one, and so
           // does any script), so the handler refuses too: a greyed switch that still
           // writes is a refusal on screen and a request on the wire.
           onChange={(event) => {
-            if (disabled) return;
+            if (off) return;
             onChange(event.target.checked);
           }}
         />
         <span aria-hidden data-switch className={SWITCH_TRACK} />
         <span className="min-w-0">
-          <span className="block text-sm font-emphasis text-ink">{label}</span>
+          <span className="block text-sm font-emphasis text-ink">
+            {label}
+            <span role="status" className="ml-2 inline-flex items-center gap-1 align-middle text-meta font-normal text-ink-muted empty:hidden">
+              {status === "pending" ? (
+                <>
+                  <LoaderCircle aria-hidden className="h-3.5 w-3.5 motion-safe:animate-spin" />
+                  Saving
+                </>
+              ) : status === "success" ? (
+                <>
+                  <Check aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
+                  Saved
+                </>
+              ) : null}
+            </span>
+          </span>
           {hint && <span className="block text-xs text-ink-muted">{hint}</span>}
         </span>
       </label>
@@ -235,7 +260,7 @@ export function ToggleSwitch({
  * bare switch (no label block) still gets the same pixels rather than a fourth copy.
  */
 const SWITCH_TRACK =
-  "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border border-line bg-surface transition-colors peer-checked:border-brand peer-checked:bg-brand peer-disabled:opacity-50 peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:h-3.5 after:w-3.5 after:rounded-full after:bg-ink-faint after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-white";
+  "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border border-line bg-surface transition-colors peer-checked:border-brand peer-checked:bg-brand peer-disabled:opacity-50 peer-aria-disabled:opacity-50 peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:h-3.5 after:w-3.5 after:rounded-full after:bg-ink-faint after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:bg-white";
 
 /**
  * `defaultOpen` as an opener, never a closer. Handed to `<details open>` directly it was
@@ -710,7 +735,8 @@ export function MonoValue({
   children: ReactNode;
   className?: string;
 }) {
-  return <span className={clsx("font-mono", className)}>{children}</span>;
+  const isPhone = typeof children === "string" && /^\+?[\d ]+$/.test(children);
+  return <span className={clsx("font-mono", isPhone && "whitespace-nowrap", className)}>{children}</span>;
 }
 
 /**
@@ -1449,8 +1475,23 @@ export function ScrollRegion({
   edgeCue?: boolean;
   children: ReactNode;
 }) {
+  // A stop for Tab only while there is something to scroll: a table that fits is one more
+  // press with nothing to do.
+  const region = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const element = region.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const measure = () => setScrolls(element.scrollWidth > element.clientWidth + 1);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(element);
+    for (const child of element.children) watch.observe(child);
+    return () => watch.disconnect();
+  });
   return (
     <div
+      ref={region}
       role="region"
       aria-label={label}
       className={clsx("overflow-x-auto", edgeCue && "scroll-shadow-x", className)}
@@ -1460,7 +1501,7 @@ export function ScrollRegion({
       // guidance for scrollable regions. Waived HERE, once, which is the point of the
       // component: seventeen call sites no longer each need their own waiver.
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- see above
-      tabIndex={0}
+      tabIndex={scrolls ? 0 : undefined}
     >
       {children}
     </div>
@@ -1494,7 +1535,10 @@ export { MAIN_CONTENT_ID };
 export const SHELL_RAIL_CLASS = "mx-auto w-full max-w-(--shell-rail)";
 
 /** The shells' `<main>`: the one scroll container and its gutters. */
-export const SHELL_MAIN_CLASS = "relative flex-1 overflow-y-auto break-words bg-(--page) px-4 py-4 lg:px-8 lg:py-8";
+export const SHELL_MAIN_CLASS =
+  // The scroll padding keeps a field reached by Tab clear of what stands at the foot of the window
+  // (the phone's bar, Pip's button, a selection bar).
+  "relative flex-1 overflow-y-auto break-words bg-(--page) px-4 py-4 scroll-pt-4 scroll-pb-24 outline-none lg:px-8 lg:py-8";
 
 /**
  * "Skip to main content" — WCAG 2.4.1 Bypass Blocks, Level A.
