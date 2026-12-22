@@ -260,6 +260,10 @@ describe("recording a national DND scrub", () => {
       expect(container.textContent).toContain("does NOT open the gate");
     });
     expect(container.textContent).toContain("Ask the provider for a scrub run TODAY");
+    // The result stands in the form's place, so one more press cannot file it again.
+    expect(screen.queryByRole("button", SUBMIT)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Record another scrub" }));
+    expect(((await screen.findByLabelText(/Access provider/)) as HTMLInputElement).value).toBe("");
     expect(container.textContent).not.toContain("This campaign may launch");
   });
 

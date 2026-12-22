@@ -12,6 +12,7 @@ import {
   Skeleton,
   formatWholeCount,
 } from "@/components/ui";
+import { sentenceCase } from "@/components/admin/kit";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
@@ -28,6 +29,8 @@ import {
   useTenantLaunchCheck,
 } from "@/lib/api/preferenceScrub";
 import type { CampaignSummary } from "@/lib/api/campaigns";
+
+import { WriteReceipt } from "@/components/admin/writeEnd";
 
 import { ScrubForm } from "./ScrubForm";
 import { ScrubResult } from "./ScrubResult";
@@ -71,7 +74,7 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
             <InfoTip label="what this is not">
               <p>
                 It is not the platform-wide do-not-call list (that one is on{" "}
-                <Link href="/admin/ops/dnc" className="font-medium underline">
+                <Link href="/admin/ops/dnc" className="font-semibold underline">
                   ops, under do-not-call
                 </Link>
                 ) and it is not the client&apos;s own suppression list.
@@ -89,7 +92,14 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
 
       {campaigns.error && (
         <Panel>
-          <ProblemNotice error={campaigns.error} onRetry={() => campaigns.refetch()} />
+          {/* Withheld, not empty: "no campaign needs a scrub" is also a real state, and an
+              operator who reads it over a failed read believes there is nothing to unblock. */}
+          <ProblemNotice
+            what="Cannot list this client's campaigns"
+            error={campaigns.error}
+            onRetry={() => campaigns.refetch()}
+            note="This is not the same as having none."
+          />
         </Panel>
       )}
 
@@ -97,20 +107,7 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
         <Panel>
           <Skeleton rows={4} />
         </Panel>
-      ) : !campaigns.data ? (
-        /* Withheld, not empty: "no campaign needs a scrub" is also a real state, and an
-           operator who reads it over a failed read believes there is nothing to unblock. */
-        <Panel>
-        <NoticeBox
-          tone="warn"
-          title="Cannot list this client's campaigns"
-        >
-          <p className="mt-1 text-meta opacity-90">
-            This is not the same as having none. Retry above.
-          </p>
-        </NoticeBox>
-        </Panel>
-      ) : scrubbable.length === 0 ? (
+      ) : !campaigns.data ? null : scrubbable.length === 0 ? (
         <Panel>
         <EmptyState
           message={
@@ -149,6 +146,12 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
             <span id="scrub-campaign-hint" className={FIELD_HINT}>
               A scrub covers one campaign&apos;s list, the one the provider saw.
             </span>
+            {/* A phone cuts the closed list after the name, so the rest is said again under it. */}
+            {selected && (
+              <p className="mt-2 text-meta text-ink-muted sm:hidden">
+                {sentenceCase(selected.status)}, {formatWholeCount(String(selected.contacts))} contacts
+              </p>
+            )}
           </Panel>
           {/* Keyed by campaign: switching campaigns must not carry a half-typed reference
               or a previous result into another campaign's record. */}
@@ -181,18 +184,15 @@ function ScrubForCampaign({
   const gate = (
     <>
       <Panel className="space-y-3">
-      {check.error && <ProblemNotice error={check.error} onRetry={() => check.refetch()} />}
       {check.isLoading ? (
         <Skeleton rows={2} />
       ) : !check.data ? (
-        <NoticeBox
-          tone="warn"
-          title="Cannot read this campaign's launch gate"
-        >
-          <p className="text-meta">
-            Unknown right now. You can still record a scrub. Retry above.
-          </p>
-        </NoticeBox>
+        <ProblemNotice
+          what="Cannot read this campaign's launch gate"
+          error={check.error ?? new Error("No answer came back.")}
+          onRetry={() => check.refetch()}
+          note="You can still record a scrub."
+        />
       ) : blocker ? (
         <NoticeBox
           tone="stop"
@@ -225,17 +225,16 @@ function ScrubForCampaign({
   );
   return (
     <PageColumns side={gate} sideFirst>
-      <ScrubForm campaign={campaign} record={record} status={recordFeedback.status} write={write} />
-      {/* Below the form, where the operator's eye is when the write lands. */}
-      {record.error != null && (
+      {/* The result stands in the form's place: everything typed is filed, and one more press
+          would only file it again. */}
+      {record.data ? (
         <Panel>
-          <ProblemNotice error={record.error} />
+          <WriteReceipt againLabel="Record another scrub" onAgain={() => record.reset()}>
+            <ScrubResult result={record.data} />
+          </WriteReceipt>
         </Panel>
-      )}
-      {record.data && (
-        <Panel>
-          <ScrubResult result={record.data} />
-        </Panel>
+      ) : (
+        <ScrubForm campaign={campaign} record={record} status={recordFeedback.status} write={write} />
       )}
     </PageColumns>
   );

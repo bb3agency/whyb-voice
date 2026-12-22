@@ -49,15 +49,16 @@ export function ScrubResult({ result }: { result: PreferenceScrubOut }) {
       {result.malformed > 0 && (
         <p className="mt-2 text-meta opacity-90">
           {formatWholeCount(String(result.malformed))} of the numbers you pasted could not be
-          read as phone numbers, so they suppressed nothing. Check the report for a header row
+          read as phone numbers, so {result.malformed === 1 ? "it" : "they"} suppressed nothing. Check the report for a header row
           or a truncated column, and record the remainder under a second reference.
         </p>
       )}
       {result.unmatched > 0 && (
         <p className="mt-2 text-meta opacity-90">
-          {formatWholeCount(String(result.unmatched))} were readable but are not pending on this
-          campaign: already dialled, or on a different list. That is ordinary; it is shown so
-          the totals add up.
+          {result.unmatched === 1
+            ? "1 number was readable but is not waiting on this campaign's list"
+            : `${formatWholeCount(String(result.unmatched))} numbers were readable but are not waiting on this campaign's list`}
+          : already dialled, or on a different list. That is normal.
         </p>
       )}
     </NoticeBox>

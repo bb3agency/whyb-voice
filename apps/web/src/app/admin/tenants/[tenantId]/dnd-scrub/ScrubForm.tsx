@@ -9,14 +9,13 @@ import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  NoticeBox,
+  ProblemNotice,
   RestrictionNote,
   formatISTInput,
   formatWholeCount,
   istInputToInstant,
 } from "@/components/ui";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
-import { MonoValue } from "@/app/admin/ops/opsLanguage";
 import type { useAdminAccess } from "@/app/admin/access";
 import {
   MAX_BLOCKED_NUMBERS,
@@ -26,6 +25,7 @@ import {
   type useRecordPreferenceScrub,
 } from "@/lib/api/preferenceScrub";
 import type { CampaignSummary } from "@/lib/api/campaigns";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 /**
@@ -59,6 +59,8 @@ export function ScrubForm({
     blockedNumbers: "",
   }));
   const [confirmation, setConfirmation] = useState("");
+  const touched = draft.provider !== "" || draft.scrubRef !== "" || draft.blockedNumbers !== "";
+  useUnsavedGuard(touched);
 
   const set = <K extends keyof ScrubDraft>(key: K, value: ScrubDraft[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -153,7 +155,7 @@ export function ScrubForm({
             disabled={!write.allowed}
             onChange={(e) => set("blockedNumbers", e.target.value)}
             aria-describedby="scrub-blocked-hint"
-            className={`${FIELD} font-mono`}
+            className={`${FIELD} block font-mono`}
           />
           <span id="scrub-blocked-hint" className={FIELD_HINT}>
             {/* The most expensive paste on the screen: a portal hands back the blocked list
@@ -171,33 +173,30 @@ export function ScrubForm({
           match="exact"
           id="scrub-confirm"
           phrase={draft.scrubRef.trim()}
+          label={draft.scrubRef.trim() === "" ? "Type the reference again to confirm" : undefined}
           value={confirmation}
           onChange={setConfirmation}
           disabled={!write.allowed || draft.scrubRef.trim() === ""}
-          hint={
-            <>
-              Type the provider&apos;s reference again. It is the one field a typo makes
-              unrecoverable — <MonoValue>preference_scrub_runs</MonoValue> is append-only, so a
-              run filed under the wrong reference stays filed.
-            </>
-          }
+          hint="Type the provider reference again. A scrub filed under the wrong reference cannot be changed."
         />
 
-        {blocked && (
-          <NoticeBox tone="warn">
-            <p>{blocked}</p>
-          </NoticeBox>
-        )}
-
-        <ActionButton
-          type="submit"
-          status={status}
-          successLabel="Recorded"
-          className="max-sm:w-full max-sm:justify-center"
-          disabled={!write.allowed || blocked !== null || !confirmed}
-        >
-          Record this scrub
-        </ActionButton>
+        {record.error != null && <ProblemNotice error={record.error} />}
+        <div className="flex flex-wrap items-center gap-3">
+          <ActionButton
+            type="submit"
+            status={status}
+            successLabel="Recorded"
+            className="max-sm:w-full max-sm:justify-center"
+            disabled={!write.allowed || blocked !== null || !confirmed}
+          >
+            Record this scrub
+          </ActionButton>
+          {(blocked !== null || !confirmed) && write.allowed && (
+            <p className={`max-w-prose text-meta ${touched ? "text-warn" : "text-ink-muted"}`}>
+              {blocked ?? "Type the reference again above to confirm."}
+            </p>
+          )}
+        </div>
       </form>
     </Section>
   );
