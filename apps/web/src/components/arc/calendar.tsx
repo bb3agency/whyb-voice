@@ -22,6 +22,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import clsx from "clsx";
 
+import { ScrollRegion } from "@/components/ui";
+
 import { Field, FIELD_FLUSH } from "./field";
 import { Popover } from "./popover";
 import {
@@ -198,7 +200,7 @@ export function Calendar({
                         else onKeyDown(event, day);
                       }}
                       className={clsx(
-                        "relative mx-auto grid h-9 w-full max-w-10 place-items-center rounded-md text-sm tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11",
+                        "relative mx-auto grid h-9 w-full max-w-10 place-items-center rounded-md text-body tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11",
                         picked
                           ? "bg-brand-strong font-semibold text-white"
                           : inside
@@ -223,6 +225,10 @@ export function Calendar({
     </div>
   );
 }
+
+/** The box and the label over it, so a calendar that opens upward covers neither. */
+const BOX_AND_LABEL = "inset-x-0 bottom-0 -top-6";
+const BOX_ALONE = "inset-0";
 
 const TRIGGER = clsx(FIELD_FLUSH, "flex items-center gap-2 text-left disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-faint");
 
@@ -268,12 +274,13 @@ export function DatePicker({
   return (
     <Field label={label} hideLabel={hideLabel} hint={hint} error={error} className={className}>
       {(control) => (
-        <div className="relative mt-1 max-w-64">
+        <div className={clsx("relative max-w-64 [.grid>*>&]:max-w-none", !hideLabel && "mt-1")}>
           <Popover
             label={label}
             open={open}
             onOpenChange={setOpen}
             align="start"
+            anchorClassName={hideLabel ? BOX_ALONE : BOX_AND_LABEL}
             className="w-[min(20rem,calc(100vw-1rem))]"
             trigger={
               <button type="button" {...control} disabled={disabled} className={clsx(TRIGGER, clearable && value && "pr-9 touch:pr-12")}>
@@ -345,6 +352,8 @@ export type DateRangePickerProps = {
   presets?: DateRangePreset[];
   presetsLabel?: string;
   placeholder?: string;
+  /** Said until the first day is chosen. */
+  pickStartHint?: string;
   /** Said while the second day is being chosen. */
   pickEndHint?: string;
   clearLabel?: string;
@@ -364,6 +373,7 @@ export function DateRangePicker({
   presets = defaultRangePresets(),
   presetsLabel = "Quick ranges",
   placeholder = "Choose dates",
+  pickStartHint = "Choose the first day.",
   pickEndHint = "Now choose the last day.",
   clearLabel = "Clear the dates",
   disabled = false,
@@ -386,7 +396,7 @@ export function DateRangePicker({
   return (
     <Field label={label} hideLabel={hideLabel} hint={hint} error={error} className={className}>
       {(control) => (
-        <div className="relative mt-1 max-w-80">
+        <div className={clsx("relative max-w-80 [.grid>*>&]:max-w-none", !hideLabel && "mt-1")}>
           <Popover
             label={label}
             open={open}
@@ -395,6 +405,7 @@ export function DateRangePicker({
               if (!next) setAnchor(null);
             }}
             align="start"
+            anchorClassName={hideLabel ? BOX_ALONE : BOX_AND_LABEL}
             className="w-[min(32rem,calc(100vw-1rem))]"
             trigger={
               <button type="button" {...control} disabled={disabled} className={clsx(TRIGGER, value && "pr-9 touch:pr-12")}>
@@ -406,22 +417,30 @@ export function DateRangePicker({
             }
           >
             <div className="flex flex-col gap-3 sm:flex-row">
-              <div role="group" aria-label={presetsLabel} className="flex flex-wrap gap-1.5 sm:w-36 sm:flex-col sm:flex-nowrap">
-                {presets.map((preset) => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => {
-                      setAnchor(null);
-                      onChange(preset.range());
-                      setOpen(false);
-                    }}
-                    className="press rounded-md border border-line px-2.5 py-1.5 text-left text-meta font-medium text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 sm:border-0"
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
+              {/* On a phone one row that slides: two rows of them pushed the month's last week out of
+                  the window. */}
+              <ScrollRegion
+                label={presetsLabel}
+                edgeCue={false}
+                className="max-sm:-mx-3 max-sm:px-3 max-sm:[scrollbar-width:none] sm:w-36 sm:shrink-0 sm:overflow-visible"
+              >
+                <div className="flex gap-1.5 max-sm:w-max max-sm:py-0.5 sm:flex-col">
+                  {presets.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setAnchor(null);
+                        onChange(preset.range());
+                        setOpen(false);
+                      }}
+                      className="press shrink-0 rounded-md border border-line px-2.5 py-1.5 text-left text-meta text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 sm:border-0"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </ScrollRegion>
               <div className="min-w-0 flex-1">
                 <Calendar
                   label={label}
@@ -432,8 +451,8 @@ export function DateRangePicker({
                   focusOnMount
                   onSelect={choose}
                 />
-                <p role="status" className="mt-2 min-h-5 text-meta text-ink-muted">
-                  {anchor ? pickEndHint : ""}
+                <p role="status" className="mt-2 text-meta text-ink-muted">
+                  {anchor ? pickEndHint : pickStartHint}
                 </p>
               </div>
             </div>

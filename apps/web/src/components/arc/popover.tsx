@@ -38,6 +38,11 @@ export type PopoverProps = {
   align?: PopoverAlign;
   /** Gap between trigger and panel, px. */
   offset?: number;
+  /**
+   * Where the area the panel stands clear of lies in the trigger's positioned parent, when that is
+   * more than the trigger (a field with its label): classes for an empty, untouchable box.
+   */
+  anchorClassName?: string;
   className?: string;
 };
 
@@ -51,11 +56,16 @@ export function Popover({
   side = "bottom",
   align = "center",
   offset = 6,
+  anchorClassName,
   className,
 }: PopoverProps) {
   return (
     <PopoverPrimitive.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       <PopoverPrimitive.Trigger asChild>{trigger}</PopoverPrimitive.Trigger>
+      {/* After the trigger: the last of the two to mount is the one Radix places the panel by. */}
+      {anchorClassName ? (
+        <PopoverPrimitive.Anchor aria-hidden className={clsx("pointer-events-none absolute", anchorClassName)} />
+      ) : null}
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
           aria-label={label}
@@ -65,7 +75,7 @@ export function Popover({
           collisionPadding={8}
           className={clsx(
             FLOATING_PANEL,
-            "max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain p-3 text-[13px] leading-relaxed text-ink",
+            "max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain p-3 text-meta text-ink",
             className,
           )}
         >

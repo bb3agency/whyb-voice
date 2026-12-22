@@ -68,4 +68,4 @@ export function Field({ label, hideLabel = false, hint, error, id, className, ch
 }
 
 /** `FIELD` without its top margin, for a control inside a positioned wrapper that carries the gap (so affixes and icons line up with the box). */
-export const FIELD_FLUSH = FIELD.replace(/^mt-1 /, "");
+export const FIELD_FLUSH = FIELD.replace(/^\S*mt-1 /, "");

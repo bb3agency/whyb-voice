@@ -6,6 +6,7 @@ import { Calendar, DatePicker } from "@/components/arc/calendar";
 import { ChipGroup } from "@/components/arc/chip-group";
 import { Combobox } from "@/components/arc/combobox";
 import type { FeedbackStatus } from "@/components/arc/feedback";
+import { FIELD_FLUSH } from "@/components/arc/field";
 import { InlineEdit } from "@/components/arc/inline-edit";
 import {
   addDays,
@@ -405,5 +406,12 @@ describe("inline edit follows the feedback standard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit Agent name: Reception" }));
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Agent name" }), { key: "Escape" });
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});
+
+describe("FIELD_FLUSH", () => {
+  it("has no top margin of its own: its wrapper carries the gap under the label", () => {
+    expect(FIELD_FLUSH).not.toMatch(/mt-1(?:\s|$)/);
+    expect(FIELD_FLUSH).toMatch(/^w-full /);
   });
 });
