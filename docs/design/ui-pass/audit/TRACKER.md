@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**2652 faults: 56 A (broken or unreadable), 701 B (clearly wrong), 1895 C (polish).** 24 of 21 areas are in.
+**2721 faults: 59 A (broken or unreadable), 719 B (clearly wrong), 1943 C (polish).** 25 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -30,6 +30,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [21-public](21-public.md) | Public website | 3 | 40 | 47 |
 | [30-after-save-settings](30-after-save-settings.md) | After a save: client shell, dashboard and results, client settings | 3 | 30 | 27 |
 | [31-after-save-first-run](31-after-save-first-run.md) | First run and sign-in, after the save (areas 04-first-run and 20-auth, second round) | 1 | 13 | 18 |
+| [33-after-save-calls-leads](33-after-save-calls-leads.md) | After a save: Calls and Leads | 3 | 18 | 48 |
 | [39-keyboard-widths](39-keyboard-widths.md) | Keyboard, focus, odd widths, short windows, loading and print | 2 | 23 | 50 |
 
 | # | Severity | Where | What is wrong | Status |
@@ -88,6 +89,9 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 30-2 | A | /ai-assist, month used up, Add ₹…, all widths | After the money is taken nothing says so. | open |
 | 30-3 | A | Team, "Access removed", Give their leads to me, refused because the co | Dead end. | open |
 | 31-6 | A | Account, mobile number: save, then Change and "Remove number" within 2 | The red button in "Remove your mobile number?" reads "✓ Done" before anything is removed, and stays so: | fixed 2c40b33 |
+| 33-1 | A | /callbacks, 375, several rows ticked far down, Move or Cancel them | The sheet closes, the ticks and the bar vanish, and nothing on the screen says it worked: | open |
+| 33-2 | A | /make-a-call, 375, Call now or Book the call works | The button is at the foot of a long form; the short result card takes the form's place above the screen, so the person sees only "Booked for later" an | open |
+| 33-3 | A | /follow-ups/<id>, 375, Start for leads | Opens /leads, which says "Tick the leads to start the Follow-up for.", but the phone list has no tick boxes: | open |
 | 39-1 | A | Every console page, client and operator, 1440 and 375 | Page Down, Space and End do nothing after a page opens. | open |
 | 39-2 | A | /credits, /invoice, /spend, /usage, /setup, /setup/existing-number, /v | An old address opens an empty cream page in the old look with the wrong title ('Agents', 'Dashboard', 'Operations'), then the whole frame turns white  | open |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | fixed 9973f1a |
@@ -768,6 +772,24 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 31-19 | B | A list the frame itself reads comes back malformed: /c/…, /c/…/agents, | The whole console goes, menu and logo too, for a bare "Something went wrong on this page." The operator is offered "Open your console" and "Go to the  | open |
 | 31-22 | B | /agents/new longer flow, name taken (409) | The reason shows on "Check and build", where the name cannot be changed: | open |
 | 31-30 | B | First run, from "Call me now" to the end of the call | No way to stop or go back if the number is wrong; only "Skip for now" is there. | open |
+| 33-4 | B | /follow-ups/<id>, Publish works, all widths | Nothing says so. | open |
+| 33-5 | B | /leads/<id>, They agreed to calls, Save works | The dialog closes and the written message "Saved. | open |
+| 33-6 | B | /follow-ups/<id>, Remove this step is refused | The step vanishes, comes back, and the reason is printed under the whole step list. | open |
+| 33-7 | B | /leads table, 1440 and 1024, ticking people far down | The bar that acts on ticked people sits above the table and does not follow. | open |
+| 33-8 | B | /lead-sources, Waiting for you, Call now works, 1440 and 1024 | The row leaves and the next person slides up, with their own Call now exactly under the pointer (1156, 774 both times). | open |
+| 33-9 | B | /lead-sources, Waiting for you, an answer is refused | The button says "Try again", though a colleague has already decided and pressing again can never work. | open |
+| 33-10 | B | /make-a-call, call placed or booked, all widths | The card never says who: | open |
+| 33-11 | B | /settings/lead-details, How calls end, saving on its own, all widths | "Saving…", "Saved" and every refusal are printed only at the foot of the section, 300 to 3,000px below the box being typed in. | open |
+| 33-12 | B | /settings/lead-details, Keep all or Keep none works | No word of what happened. | open |
+| 33-13 | B | /settings/lead-details, Rename stages and Rename (always captured) wor | The form just closes; no tick, no toast. | open |
+| 33-14 | B | /lead-sources, a Meta source is added, all widths | The screen says "Saved. | open |
+| 33-15 | B | Focus after a save that works, many places, all widths | Keyboard focus falls to the page itself, so the next Tab starts from the top of the page. | open |
+| 33-16 | B | Send a WhatsApp (Call logs, call page, Leads, lead page), a message wi | "What they receive" keeps printing "Hello {{1}}, here is our price list for {{2}}" after both blanks are filled in, so nobody sees the message that wi | open |
+| 33-17 | B | /calls/<id>, Listen to this call, all widths | The press prepares the recording and then shows a stopped player at 0:00, so a second press on Play is needed to hear anything. | open |
+| 33-18 | B | /lead-sources, Fields your form sends, both the names and the kind of  | The "Saved" toast comes while the second half is still being sent: | open |
+| 33-19 | B | /lead-sources, Receiving switched off or on is refused, 375 | Nothing visible happens: | open |
+| 33-20 | B | /lead-sources, a source switched off | The toast says "New leads from it are turned away for now." while the row's chip says "Saved, not called". | open |
+| 33-21 | B | /lead-sources, Meta setup, Recover unread leads finds some | The button shows a tick and "Recovered" and the box a green bar when only 1 of 3 came back. | open |
 | 39-3 | B | Every dialog that opens with focus on its panel: campaign Delete draft | Shift+Tab as the first key leaves the dialog and lands on the page behind it. | open |
 | 39-4 | B | Add credit drawer (from Add credit and from Try again), 1440 | Tab goes amount, method, 'Details', then out of the drawer to nothing, on every round. | open |
 | 39-5 | B | T/numbers, 'Add a number' drawer, 1440 | After 8 Tabs focus leaves the drawer. | open |
@@ -2636,6 +2658,54 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 31-29 | C | First run, "Choose its voice", 375 | The page goes to the top when the voices arrive: | open |
 | 31-31 | C | Sent from /go-live to /agreements or /verify-business, finished there | No way back to the guide; the owner must know to open it again | open |
 | 31-32 | C | Account, email not verified, 375 | The address and "Not verified" stand at the right; once verified they stand at the left, so the line jumps | open |
+| 33-22 | C | /callbacks, after a bulk change, 1440 | The result notice pushes the table down 98 to 118px under the pointer, and Dismiss pulls it back up | open |
+| 33-23 | C | Every confirm dialog, a refusal the server calls final (403, 409) | The filled button (bright red on "Yes, cancel it") stays lit and pressable under the reason, though pressing it can never work | open |
+| 33-24 | C | "Try again" shown for a final refusal: Publish, Call now, Book, They a | A 403 such as "Only an account owner can record this" leaves a button reading "Try again" | open |
+| 33-25 | C | /make-a-call, number refused by the server | The same thing twice: | open |
+| 33-26 | C | /make-a-call, call placed | The words say "Dialling" while the step under them says "Ringing" | open |
+| 33-27 | C | /make-a-call, form to result | The panel shrinks from about 360 to 107px at once and all below jumps up (page 1,527 to 1,189px) | open |
+| 33-28 | C | /follow-ups/<id>, Pause and Resume while waiting | A spinner beside the word "Pause"; every other wait here says what it is doing ("Turning off…", "Publishing…") | open |
+| 33-29 | C | /follow-ups/<id>, Turn off while waiting | Both the dialog's button and the page's Turn off behind it spin, and Pause greys | open |
+| 33-30 | C | /follow-ups/<id>, Remove this step works | A step is gone from the draft and there is no Undo; the toast says "Step removed. | open |
+| 33-31 | C | /follow-ups/<id> Leads, Show more, 375 | After Show more adds three rows at the foot, a floating pill with an up arrow says "3 new rows" and lies over the first row's text. | open |
+| 33-32 | C | /follow-ups, a ready-made one is made | The new page opens with no word that it was made and that it calls nobody yet | open |
+| 33-33 | C | /leads, bulk result | "4 leads changed · of 4 ticked" says one count twice, and in an order nobody speaks | open |
+| 33-34 | C | /leads, bulk result | Dismiss is small black underlined 12px; the campaign and Follow-up results beside it use the green 14px link | open |
+| 33-35 | C | /leads, bulk result with some failed | The names of those that failed cannot be opened, and there is no "tick these again": | open |
+| 33-36 | C | /leads, owner question | "Give these to Dr. | open |
+| 33-37 | C | /leads, everyone matching, the typed number is wrong | Apply stays grey and nothing says the number does not match | open |
+| 33-38 | C | /leads, added to a campaign or started a Follow-up | "1 skipped" gives no reason, though the server sends them apart (already there, bad number, another account's) | open |
+| 33-39 | C | /leads, more than 1,000 people | The "Working on it" panel is about 200px tall over the list with 12px text and no way to put it away | open |
+| 33-40 | C | /leads table, stage changed in a row | "Saving…" and its spinner appear under the name, not by the stage. | open |
+| 33-41 | C | /leads, Mark this lead; /calls, Mark this call from the list | The dialog closes on the press and for the 3 seconds before the answer nothing shows it is working | open |
+| 33-42 | C | /leads, page 2 or 3 at the foot, 1440 and 1024 | The foot reads "Showing 101–200" and page 2 is lit while the rows are still page 1's, for as long as the answer takes. | open |
+| 33-43 | C | /leads, page 2 opened, 375 | The phone stays at the foot of the new page, 13,400px below its first person; at 1440 the list starts from the top. | open |
+| 33-44 | C | /leads/<id>, Remove a note, 375 | The question wraps: | open |
+| 33-45 | C | /leads/<id>, Edit a note | Escape throws away what was typed without a question, and Save closes the box with no "Saved" (Add note does say it) | open |
+| 33-46 | C | /leads/<id>, stage saved, 375 | The stage chip changes width and drops to a line of its own under the name, so the page grows about 30px while it is being read | open |
+| 33-47 | C | /lead-sources, Meta source added | The only button says "I've saved it" when there was nothing to save | open |
+| 33-48 | C | /lead-sources, source just added, 375 | The Header copy button sits about 6px lower than its box; Secret and Address are centred | open |
+| 33-49 | C | /lead-sources, Add source refused, 1440 | The reason is at the top of the drawer, about 750px above the button just pressed | open |
+| 33-50 | C | /lead-sources, Send test lead, first run | The button already says "Run again" while the first run is still going, then turns to "Checked" beside the answer that says the same | open |
+| 33-51 | C | /lead-sources, Send test lead, would not get a call | "A lead like this would not get a call. | open |
+| 33-52 | C | /lead-sources, Send test lead, sample is broken | "That isn't valid JSON. | open |
+| 33-53 | C | /lead-sources, How new leads are called, Save works | Said twice side by side: | open |
+| 33-54 | C | /lead-sources, How new leads are called, hours are wrong | Save goes grey with "Check the calling hours" beside it, but the hours are up to 500px above and nothing leads there | open |
+| 33-55 | C | /lead-sources, Your fields for a portal source, Save works | The drawer closes with no message; for a website form the same drawer says "Saved". | open |
+| 33-56 | C | /settings/lead-details, kept details | The date reads "2026-12-12 22:30 IST"; every other date in the app reads "12 Dec, 10:30 pm" | open |
+| 33-57 | C | /settings/lead-details, Replace works | The filled "Replace on 3" stays lit with the same three ticked, as if nothing had been done, under a plain grey line saying it was | open |
+| 33-58 | C | /settings/lead-details, Add an outcome | The new box is added empty and the page at once says "Not saved yet: | open |
+| 33-59 | C | Any one-line toast, 375 ("Turned off", "Saved") | The words sit about 9px above the middle of the 44px close button, with an empty strip under them | open |
+| 33-60 | C | Toast on desktop, lists that reach the foot of the screen | The toast lies over the Action column of the last rows for 5 seconds: | open |
+| 33-61 | C | Saved views, name already taken, then Cancel (Call logs; same bar on L | "That name is taken. | open |
+| 33-62 | C | /calls/<id>, Show full transcript refused | The button turns to "Hide full transcript" though nothing was opened; the red box says only an owner can open it | open |
+| 33-63 | C | /calls/<id>, Make this call a test, Discard | Only a tick on a button inside the form that then closes (from code), while Save test beside it gives a toast. | open |
+| 33-64 | C | Mark this call, the toast, all widths | "Done" with "This call is marked done." under it says one thing twice; the other choice says only "Needs you". | open |
+| 33-65 | C | /calls, 1440, after picking a mark in the dialog | As the dialog closes, the mouse is left over the list and the preview card of whatever row is under it opens by itself, over that row and the next: | open |
+| 33-66 | C | Send a WhatsApp, Send pressed with blanks empty | Both boxes turn red and say "Fill this in before sending.", but focus stays on Send, so a keyboard user must go back up to find them | open |
+| 33-67 | C | /lead-sources, Meta setup, after Recover | "1 refused, see each row": | open |
+| 33-68 | C | /lead-sources, Meta setup, 375 | Both copy buttons drop to a line of their own under the thing they copy, 18px in from the edge; at 1440 they sit beside it | open |
+| 33-69 | C | /lead-sources, one source being switched | Every source's switch fades at once, and the one pressed goes on saying "On" with no sign of its own | open |
 | 39-26 | C | About 147 routes walked: the Wide / Mobile switch (62 pages), every sc | Tab draws the browser's own hard black line, tight against the letters, where the next control has our green ring. | open |
 | 39-27 | C | Kit and pages, focus rings | Eight ring recipes in use: | open |
 | 39-28 | C | 128 places: every table or strip that could scroll | Tab stops on an empty frame even when nothing scrolls. | open |
