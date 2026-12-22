@@ -71,7 +71,7 @@ export function VoiceSection({ agent, children }: { agent: Agent; children: Reac
       <Section panel headingLevel={3} title="Voice">
         <PanelSections>
           <div>
-            <SettingRows className="-my-3.5">
+            <SettingRows>
               <VoiceNow
                 state={pending.data}
                 published={agent.published}

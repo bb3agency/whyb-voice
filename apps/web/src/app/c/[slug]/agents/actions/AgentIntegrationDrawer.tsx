@@ -51,7 +51,7 @@ export function AgentIntegrationDrawer({
       onClose={onClose}
       title={integrationTitle(row.parts, eg)}
       description={integrationLine(row.parts, eg)}
-      width="lg"
+      width="md"
       initialFocus="container"
     >
       <div className="space-y-6">
@@ -71,7 +71,7 @@ export function AgentIntegrationDrawer({
               usedIn.length === 0 ? (
                 <span className="text-ink-muted">No campaign or line yet</span>
               ) : (
-                <span className="flex flex-col gap-y-1 sm:items-end">
+                <span className="flex flex-col items-start gap-y-1">
                   {usedIn.map((job) => (
                     <Link
                       key={job.id}

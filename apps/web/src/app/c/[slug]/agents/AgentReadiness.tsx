@@ -147,16 +147,16 @@ export function AgentReadinessPanel({
             value={readiness.data.score}
             label="Readiness"
             fixes={fixesFor(readiness.data, link)}
-            fixesTitle="Fix these to raise it"
+            fixesTitle="What would raise it"
             fixesHeadingLevel={4}
-            allDoneText="Nothing to fix. Ready for callers."
+            allDoneText="Nothing to fix."
             pointsLabel={(points) => `+${points}`}
           />
           <ReadinessAdvice advice={readiness.data.advice ?? []} link={link} />
           <Disclosure variant="inline" headingLevel={4} title="How the score is made">
             <ul className="divide-y divide-line">
               {readiness.data.components.map((part) => (
-                <li key={part.key} className="flex items-start justify-between gap-3 py-2">
+                <li key={part.key} className="flex items-start justify-between gap-3 py-2 last:pb-0">
                   <span className="min-w-0">
                     <span className="block text-body text-ink">{part.label}</span>
                     <span className="block text-meta text-ink-muted">{part.detail}</span>

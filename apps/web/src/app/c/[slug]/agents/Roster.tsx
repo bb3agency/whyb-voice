@@ -235,12 +235,20 @@ export function Roster({
  * The deleted agents — a second request, because `GET /v1/agents` deliberately excludes
  * them (history grows without limit while the working roster does not).
  */
-export function Archive({ slug }: { slug: string }) {
+export function Archive({
+  slug,
+  listFailed = false,
+}: {
+  slug: string;
+  /** The list above says it failed already, so this one waits to say the same. */
+  listFailed?: boolean;
+}) {
   const session = useClientSession();
   const archived = useArchivedAgents(session);
   const stats = useAgentStats(session);
 
   if (archived.error) {
+    if (listFailed) return null;
     return (
       <Panel>
         <ProblemNotice what="Your deleted agents did not load." error={archived.error} onRetry={() => void archived.refetch()} />
@@ -436,7 +444,7 @@ function AgentRow({
         </Link>
       )}
       {onDelete && (
-        <span className="-mr-2 shrink-0 @max-xl:mt-1.5">
+        <span className="shrink-0 @max-xl:mt-1.5">
           <RowMenu
             label={agent.name}
             items={[

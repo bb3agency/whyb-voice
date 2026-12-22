@@ -738,8 +738,8 @@ export function OpeningWaitsRow({
               <ToggleSwitch
                 label={
                   <>
-                    <span className="sr-only">Wait for them to say hello</span>
                     <span aria-hidden>{on ? "On" : "Off"}</span>
+                    <span className="sr-only">Wait for them to say hello</span>
                   </>
                 }
                 checked={on}

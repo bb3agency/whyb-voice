@@ -229,21 +229,24 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
     const more = ordered.length - shown.length;
     body =
       shown.length > 0 ? (
-        <ul className="divide-y divide-line">
-          {shown.map((fact) => (
-            <li key={fact.id} className="flex items-start gap-2 py-2.5 text-body text-ink first:pt-0">
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{fact.text}</span>
-              {fact.pinned ? (
-                <Pin aria-label="Always said" className="mt-1 h-3.5 w-3.5 shrink-0 text-brand-strong" />
-              ) : null}
-            </li>
-          ))}
-          {more > 0 ? (
-            <li className="py-2.5 text-meta text-ink-muted">
-              and {countLine(more, "more fact", "more facts")}
-            </li>
-          ) : null}
-        </ul>
+        <section className="space-y-3">
+          <h4 className="text-body font-semibold text-ink">Every agent knows</h4>
+          <ul className="divide-y divide-line">
+            {shown.map((fact) => (
+              <li key={fact.id} className="flex items-start gap-2 py-2.5 text-body text-ink first:pt-0">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{fact.text}</span>
+                {fact.pinned ? (
+                  <Pin aria-label="Always said" className="mt-1 h-3.5 w-3.5 shrink-0 text-brand-strong" />
+                ) : null}
+              </li>
+            ))}
+            {more > 0 ? (
+              <li className="py-2.5 text-meta text-ink-muted">
+                and {countLine(more, "more fact", "more facts")}
+              </li>
+            ) : null}
+          </ul>
+        </section>
       ) : null;
   }
 

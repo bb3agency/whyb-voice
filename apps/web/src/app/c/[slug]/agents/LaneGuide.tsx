@@ -75,7 +75,7 @@ function LaneBody({ lanes }: { lanes: ReturnType<typeof useLanes> }) {
           STATED and it is the server's own words for it. */}
       <ul className="space-y-1 text-body font-semibold text-ink">
         <li>Your agent&apos;s settings change from the next call.</li>
-        <li>Scripts change when you put them live, line by line.</li>
+        <li>So do scripts, on a line or campaign that is live.</li>
       </ul>
       <p className="mt-1 text-meta text-ink-muted">
         {lanes.data.precedence_rule}

@@ -111,7 +111,7 @@ export function BackgroundSound({ agentId }: { agentId: string }) {
   const others = write.allowed && account.data ? othersWithOwn(account.data, agentId) : null;
   return (
     <div className="space-y-2">
-      <SettingRows className="-my-3.5">
+      <SettingRows>
         <AgentVoiceRows
           idPrefix={`agent-${agentId}`}
           rows={["sound"]}

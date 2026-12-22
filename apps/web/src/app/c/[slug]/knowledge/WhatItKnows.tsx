@@ -485,7 +485,7 @@ function PinnedFacts({
                     {" "}
                     <Link
                       href={href(`/c/${session.orgSlug}/agents/${entry.agent_id}`)}
-                      className="underline underline-offset-2 hover:text-ink touch:py-3"
+                      className="font-emphasis text-brand-strong hover:underline underline-offset-2 touch:py-3"
                     >
                       Open {entry.agent_name}
                     </Link>

@@ -101,8 +101,9 @@ export function CallMistakes({
           <span>No mistakes found on real calls in the last {window_days} days.</span>
         </p>
       ) : (
-        // The last text button's empty height is taken back, so the panel ends as it begins.
-        <div className="-mb-2 touch:-mb-3">
+        // The last text button's empty height is taken back, so the panel ends as it begins. On a
+        // phone a row ends on its outlined buttons, which have none to give.
+        <div className={more ? "-mb-2 touch:-mb-3" : "sm:-mb-2"}>
           <ul id={listId} className="divide-y divide-line" aria-label={title}>
             {visible.map((mistake) => (
               <MistakeRow

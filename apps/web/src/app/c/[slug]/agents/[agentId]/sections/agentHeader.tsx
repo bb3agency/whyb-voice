@@ -170,7 +170,7 @@ export function AgentHeader({
   // The badge and the switch say whether it is on, so the line says it only when it adds
   // something they do not: deleted, on for test calls, or a status that disagrees.
   const stateLine =
-    deleted || onTrial || status === undefined
+    deleted || status === undefined || (onTrial && !(agent.published && agent.status === "live"))
       ? live.detail
       : agent.status !== "paused" && agent.published !== (agent.status === "live")
         ? `${live.detail} Status: ${status.label}.`
@@ -182,7 +182,10 @@ export function AgentHeader({
     // line is kept to one, the Voice tab says it.
     phone ? null : voiceLine,
     spend.isSuccess && !deleted ? agentMonthLine(spend.data, agent.id) : null,
-  ].filter((part): part is string => Boolean(part));
+  ]
+    .filter((part): part is string => Boolean(part))
+    // Joined by dots, so no part keeps its own full stop.
+    .map((part, _place, all) => (all.length > 1 ? part.replace(/\.$/, "") : part));
   // On a phone it stands straight under the switch that was refused, above the next buttons.
   const refused = askingOff ? null : move.error;
   const restoreButton = deleted && moves.includes("restore") && (

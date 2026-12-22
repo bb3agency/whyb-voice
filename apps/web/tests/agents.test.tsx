@@ -772,7 +772,7 @@ describe("an agent has no script of its own (D-997)", () => {
     expect(container.textContent).not.toContain("It waits for Apply");
     expect(container.textContent).not.toContain("Waits to be applied");
     expect(container.textContent).not.toContain("Script changes: only once you put them live");
-    expect(container.textContent).toContain("Scripts change when you put them live, line by line.");
+    expect(container.textContent).toContain("So do scripts, on a line or campaign that is live.");
   });
 
   it("does not say switching on needs a script", async () => {

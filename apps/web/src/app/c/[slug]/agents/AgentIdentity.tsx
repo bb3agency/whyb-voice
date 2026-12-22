@@ -216,7 +216,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
             className={FIELD}
           />
           <span className={FIELD_HINT}>
-            Only you see this. Callers never hear it.
+            Callers hear this name.
           </span>
         </label>
         {valid.error("name")}

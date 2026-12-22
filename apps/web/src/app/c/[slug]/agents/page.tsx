@@ -162,7 +162,7 @@ export default function AgentsPage({
         ) : null}
 
         <div className="flex flex-col gap-(--panel-gap,1.25rem) empty:hidden">
-          <Archive slug={slug} />
+          <Archive slug={slug} listFailed={Boolean(agents.error)} />
 
           {/* The precedence rule §2b asks to be STATED, once for the section: it is a property
               of the platform, not of an agent, so it renders only beside a non-empty list. */}

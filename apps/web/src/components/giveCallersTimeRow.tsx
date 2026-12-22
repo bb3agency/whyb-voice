@@ -79,8 +79,8 @@ export function GiveCallersTimeRow({
             <ToggleSwitch
               label={
                 <>
-                  <span className="sr-only">Give callers time</span>
                   <span aria-hidden>{preset.applied ? "On" : "Off"}</span>
+                  <span className="sr-only">Give callers time</span>
                 </>
               }
               checked={preset.applied}

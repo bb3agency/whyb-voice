@@ -121,13 +121,16 @@ export function VoiceNow({
       <SettingRow
         label="Voice callers hear"
         hint={
-          (engineVoice && !published) || noneSet
-            ? voice.headline
-            : voice.live
-              ? "In use on calls now."
-              : published
-                ? "Choose one below to be sure."
-                : "No caller hears it yet."
+          // The value is already the whole sentence.
+          engineVoice && published
+            ? undefined
+            : engineVoice || noneSet
+              ? voice.headline
+              : voice.live
+                ? "In use on calls now."
+                : published
+                  ? "Choose one below to be sure."
+                  : "No caller hears it yet."
         }
         info={
           !engineVoice && !voice.live && !noneSet ? (

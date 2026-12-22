@@ -30,7 +30,6 @@ describe("VoiceNow with a voice the calling platform supplies", () => {
 
     expect(screen.queryByText("Chosen")).toBeNull();
     expect(screen.getByText("Callers hear Anika.")).toBeTruthy();
-    expect(screen.getByText("In use on calls now.")).toBeTruthy();
     expect(screen.getByText("Voice quality and rate")).toBeTruthy();
     expect(screen.getByText(/Clear, ₹2\.50 a minute/)).toBeTruthy();
   });
