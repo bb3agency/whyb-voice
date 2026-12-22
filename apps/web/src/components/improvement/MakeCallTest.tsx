@@ -83,9 +83,9 @@ export function MakeCallTest({ callId, canWrite = true }: { callId: string; canW
 
   return (
     <section aria-label="Make this call a test" className="space-y-3 border-t border-line pt-4">
-      <h3 className="text-heading text-ink">Make this call a test</h3>
+      <h2 className="text-heading text-ink">Make this call a test</h2>
       <p className="text-meta text-ink-muted">
-        {ASSISTANT_NAME} filled this in. Check it, change anything, and save it.
+        {ASSISTANT_NAME} filled this in. Check it, then save it.
       </p>
       <form
         className="space-y-3"
