@@ -56,7 +56,9 @@ export function MainFocus(): null {
       if (!control || !nothingHasFocus()) return;
       const isGreyed = control.isConnected && control.matches(":disabled");
       if (control.isConnected && !isGreyed) return;
-      const next = around.slice(1).find((element) => element.isConnected) ?? document.getElementById(MAIN_CONTENT_ID);
+      // Not the shell itself: it holds everything and scrolls nothing.
+      const near = around.slice(1).find((at) => at.isConnected && at.closest("main,nav,header,[role=dialog]"));
+      const next = near ?? document.getElementById(MAIN_CONTENT_ID);
       if (!next) return;
       greyed = isGreyed ? { control, restingOn: next } : null;
       rest(next);
