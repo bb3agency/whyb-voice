@@ -2,19 +2,18 @@
 
 import { EmptySketch } from "@/components/console/emptySketch";
 import { useState } from "react";
-import { KeyRound, UserPlus } from "lucide-react";
+import { Send, UserPlus } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack } from "@/components/console/panel";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  NoticeBox,
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
@@ -151,20 +150,21 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
     <PageStack>
       <PageTop
         summary={
-          <>
-            {canSignIn !== undefined && waiting !== undefined ? (
-              <>
-                <b>{formatCount(canSignIn)}</b> can sign in, <b>{formatCount(waiting)}</b>{" "}
-                {waiting === 1 ? "invitation" : "invitations"} waiting.{" "}
-              </>
-            ) : null}
-            Who can sign in to this account, and the invitations still waiting.
-          </>
+          canSignIn !== undefined && waiting !== undefined ? (
+            <>
+              <b>{formatCount(canSignIn)}</b> can sign in, <b>{formatCount(waiting)}</b>{" "}
+              {waiting === 1 ? "invitation" : "invitations"} waiting.
+            </>
+          ) : (
+            "Who can sign in to this account, and the invitations still waiting."
+          )
         }
         actions={inviteAction}
       />
 
-      <RestrictionNote reason={write.reason} />
+      <Panel className="empty:hidden">
+        <RestrictionNote reason={write.reason} />
+      </Panel>
 
       {/* The owner's WhatsApp consent is a fact about a person on this account, recorded
           here when it was given off-screen (onboarding call, signed form). */}
@@ -198,7 +198,8 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
              has one, or conclude the client is locked out when they are not. */
           <div>
             <ProblemNotice
-              error={members.error ?? new Error("The member list did not load.")}
+              what="The member list did not load."
+              error={members.error ?? new Error("No answer came back.")}
               onRetry={() => members.refetch()}
             />
           </div>
@@ -218,6 +219,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
                 tenantId={tenantId}
                 member={member}
                 owners={owners}
+                slug={tenant?.slug}
                 write={write}
               />
             ))}
@@ -241,7 +243,8 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
              already holds one. */
           <div>
             <ProblemNotice
-              error={invitations.error ?? new Error("The invitation list did not load.")}
+              what="The invitation list did not load."
+              error={invitations.error ?? new Error("No answer came back.")}
               onRetry={() => invitations.refetch()}
             />
           </div>
@@ -258,14 +261,9 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
 
       </PageColumns>
 
-      <Drawer
-        open={inviting}
-        onClose={() => setInviting(false)}
-        title="Invite somebody"
-        description="The link is emailed to them and never shown here."
-      >
-        <InviteForm tenantId={tenantId} write={inviteWrite} />
-      </Drawer>
+      {inviting && (
+        <InviteDrawer tenantId={tenantId} write={inviteWrite} onClose={() => setInviting(false)} />
+      )}
     </PageStack>
   );
 }
@@ -274,31 +272,64 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
  * A NEW invitation. A second live token for one address is refused by the API
  * (`invitation_already_pending`), which is only actionable because the list of outstanding
  * invitations is on the page behind this drawer, where the one causing it can be cancelled.
+ *
+ * It closes on success, so a second press cannot send a second link; the list behind it then
+ * holds the new row, with when it was sent and when it expires.
  */
-function InviteForm({
+function InviteDrawer({
   tenantId,
   write,
+  onClose,
 }: {
   tenantId: string;
   write: ReturnType<typeof useAdminAccess>;
+  onClose: () => void;
 }) {
   const invite = useInvite();
-  const inviteFeedback = useActionFeedback(invite, { errorDisplay: "inline" });
+  const inviteFeedback = useActionFeedback(invite, {
+    errorDisplay: "inline",
+    successToast: (_data, vars) => `Invitation sent to ${vars.email}`,
+  });
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("owner");
   const malformed = !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
 
   return (
-    <div className="space-y-4">
+    <Drawer
+      open
+      onClose={onClose}
+      title="Invite somebody"
+      description="The link is emailed to them and never shown here."
+      formId="invite-somebody"
+      footer={
+        <>
+          <ActionButton variant="secondary" onClick={onClose} disabled={invite.isPending}>
+            Cancel
+          </ActionButton>
+          <ActionButton
+            type="submit"
+            form="invite-somebody"
+            status={inviteFeedback.status}
+            pendingLabel="Sending…"
+            successLabel="Sent"
+            disabled={malformed || !write.allowed}
+          >
+            <Send aria-hidden className="h-4 w-4" />
+            Send the invitation
+          </ActionButton>
+        </>
+      }
+    >
       <form
+        id="invite-somebody"
         className="space-y-4"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          invite.mutate({ tenantId, email: email.trim(), role });
+          if (malformed || !write.allowed || invite.isPending) return;
+          invite.mutate({ tenantId, email: email.trim(), role }, { onSuccess: onClose });
         }}
       >
-        <RestrictionNote reason={write.reason} />
         <div>
           <label htmlFor="invite-email" className={FIELD_LABEL}>
             Their email address
@@ -315,9 +346,7 @@ function InviteForm({
             }}
             className={FIELD}
           />
-          <span className={FIELD_HINT}>
-            The link goes only to this inbox.
-          </span>
+          <span className={FIELD_HINT}>The link goes only to this inbox.</span>
         </div>
         <div>
           <label htmlFor="invite-role" className={FIELD_LABEL}>
@@ -341,27 +370,8 @@ function InviteForm({
           </select>
           <span className={FIELD_HINT}>{lookup(ROLE_COPY, role)?.can}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <ActionButton type="submit" status={inviteFeedback.status} disabled={malformed || !write.allowed}>
-            <KeyRound aria-hidden className="h-4 w-4" />
-            Send the invitation
-          </ActionButton>
-          {malformed && (
-            <span className="text-meta text-warn">Enter the address the link should go to.</span>
-          )}
-        </div>
+        {invite.error != null && <ProblemNotice error={invite.error} />}
       </form>
-
-      {invite.error != null && <ProblemNotice error={invite.error} />}
-      {invite.data != null && (
-        <NoticeBox tone="ok">
-          <p>
-            The invitation is queued for delivery and the link is good for{" "}
-            {invite.data.expires_in_hours} hours. It appears under Waiting to sign up, where it
-            can be re-sent or cancelled.
-          </p>
-        </NoticeBox>
-      )}
-    </div>
+    </Drawer>
   );
 }

@@ -102,6 +102,7 @@ export function useSetTenantMemberRole(tenantId: string) {
         },
         "Changing someone's role on this client's account.",
       ),
+    // Waited for, so the row never falls back to the old role between the save and the re-read.
     onSuccess: () => invalidate(client, tenantId),
   });
 }
@@ -127,13 +128,13 @@ export function useRemoveTenantMember(tenantId: string) {
 
 export function useRefreshTenantMembers(tenantId: string): () => void {
   const client = useQueryClient();
-  return () => invalidate(client, tenantId);
+  return () => void invalidate(client, tenantId);
 }
 
-function invalidate(client: ReturnType<typeof useQueryClient>, tenantId: string): void {
-  void client.invalidateQueries({ queryKey: tenantMemberKeys.all(tenantId) });
+function invalidate(client: ReturnType<typeof useQueryClient>, tenantId: string): Promise<void> {
   // The invitation list moves with it in one direction: `create_invitation` refuses an
   // address that is already on the team, so an operator who has just removed somebody is
   // very often about to invite them back.
   void client.invalidateQueries({ queryKey: ["admin", "invitations", tenantId] });
+  return client.invalidateQueries({ queryKey: tenantMemberKeys.all(tenantId) });
 }

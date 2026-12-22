@@ -5,6 +5,7 @@ import { Why } from "@/components/why";
 import { UserMinus } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { Drawer } from "@/components/console/drawer";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import { StatusPill } from "@/components/console/statusPill";
@@ -12,12 +13,14 @@ import {
   Avatar,
   FIELD_INLINE,
   NoticeBox,
-  ProblemNotice,
+  SECONDARY_BUTTON,
+  formatCountOf,
   formatIST,
 } from "@/components/ui";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import type { useAdminAccess } from "@/app/admin/access";
 import { ROLE_COPY } from "@/lib/api/members";
+import { viewAsHref } from "@/lib/api/session";
 import {
   useRefreshTenantMembers,
   useRemoveTenantMember,
@@ -32,13 +35,13 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
  * One person who can sign in: who they are, what they hold, and the two things an operator
  * may do about it.
  *
- * WHY REMOVAL AND ROLE CHANGE LOOK SO DIFFERENT. The role is a select on the row because a
- * wrong one is one click back on this same screen. Removal opens a drawer, wants a typed
- * word and says how much work the person is carrying, because it is not undoable by us at
- * all: the way back is a fresh invitation the person has to redeem themselves
- * (`admin/members_routes.py`). The typed word is not the guard — the `X-Confirm-Action`
- * header and `admin:tenants` are — it is what stops a mis-click and makes the operator read
- * the cost.
+ * WHY REMOVAL AND ROLE CHANGE LOOK SO DIFFERENT. A role is one of two, so every change makes
+ * somebody an owner or takes that away: it is asked once, and a wrong one is put back on this
+ * same screen. Removal opens a drawer, wants a typed word and says how much work the person is
+ * carrying, because it is not undoable by us at all: the way back is a fresh invitation the
+ * person has to redeem themselves (`admin/members_routes.py`). The typed word is not the guard
+ * (the `X-Confirm-Action` header and `admin:tenants` are); it stops a mis-click and makes the
+ * operator read the cost.
  *
  * The lead count is on the row, not only in the answer: removing somebody does NOT
  * unassign their work (`tenancy/members.remove_member`), so the number that decides the act
@@ -48,6 +51,7 @@ export function MemberRow({
   tenantId,
   member,
   owners,
+  slug,
   write,
 }: {
   tenantId: string;
@@ -58,17 +62,18 @@ export function MemberRow({
    * in a browser is exactly the read-then-write that lock exists to refuse.
    */
   owners: number;
+  /** The client's own address, for the link to their leads; absent until it is read. */
+  slug: string | undefined;
   write: ReturnType<typeof useAdminAccess>;
 }) {
   const who = member.name ?? member.email;
   const setRole = useSetTenantMemberRole(tenantId);
-  // A select has no face to carry a tick, so the change is confirmed in a toast; the
-  // refusal stays inline under the row.
-  useActionFeedback(setRole, {
+  const roleFeedback = useActionFeedback(setRole, {
     errorDisplay: "inline",
-    successToast: (_data, vars) =>
-      `${who} is now ${lookup(ROLE_COPY, vars.role)?.label.toLowerCase() ?? vars.role}`,
+    successToast: (_data, vars) => `${who} is now ${vars.role === "owner" ? "an owner" : vars.role}`,
   });
+  // The role chosen in the list and not yet settled: asked, or on its way.
+  const [asked, setAsked] = useState<TenantMemberRole | null>(null);
   const remove = useRemoveTenantMember(tenantId);
   const refreshMembers = useRefreshTenantMembers(tenantId);
   const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline" });
@@ -79,6 +84,11 @@ export function MemberRow({
   // No owner who can sign in is left once this one goes.
   const lastOwner = member.role === "owner" && owners === (member.deactivated ? 0 : 1);
   const wordMissing = !confirmationMatches(typed, "REMOVE");
+  const closeRemoval = () => {
+    setRemoving(false);
+    // Only now: re-reading earlier drops this row, and this drawer with it.
+    if (remove.data != null) refreshMembers();
+  };
 
   return (
     <li className="space-y-2 py-3.5 first:pt-0 last:pb-0">
@@ -100,7 +110,7 @@ export function MemberRow({
             Joined {formatIST(member.joined_at, { year: true })},{" "}
             {member.leads_assigned === 0
               ? "no leads assigned"
-              : `${member.leads_assigned} lead${member.leads_assigned === 1 ? "" : "s"} assigned`}
+              : `${formatCountOf(member.leads_assigned, "lead")} assigned`}
           </p>
           {!member.email_verified && (
             <p className="mt-0.5 max-w-prose text-meta text-ink-muted">
@@ -124,19 +134,13 @@ export function MemberRow({
           </label>
           <select
             id={`role-${member.user_id}`}
-            // The value the ROW is showing is also what is sent as `expected_role`, so the
-            // compare-and-swap guards the picture the operator actually read.
-            value={member.role}
+            value={asked ?? member.role}
             disabled={busy || !write.allowed}
             title={lookup(ROLE_COPY, member.role)?.can}
             className={`${FIELD_INLINE} max-sm:flex-1`}
             onChange={(event) => {
               resetIfSettled(setRole);
-              setRole.mutate({
-                userId: member.user_id,
-                role: event.target.value as TenantMemberRole,
-                expectedRole: member.role as TenantMemberRole,
-              });
+              setAsked(event.target.value as TenantMemberRole);
             }}
           >
             {Object.entries(ROLE_COPY).map(([value, copy]) => (
@@ -146,7 +150,7 @@ export function MemberRow({
             ))}
           </select>
           <ActionButton
-            variant="secondary-sm"
+            variant="secondary"
             disabled={busy || !write.allowed}
             onClick={() => {
               setRemoving(true);
@@ -160,17 +164,63 @@ export function MemberRow({
         </div>
       </div>
 
-      {setRole.error != null && <ProblemNotice error={setRole.error} />}
+      {asked !== null && (
+        <ConfirmDialog
+          title={asked === "owner" ? `Make ${who} an owner?` : `Make ${who} staff?`}
+          tone={asked === "owner" ? "primary" : "danger"}
+          confirmLabel={asked === "owner" ? "Make them an owner" : "Make them staff"}
+          pendingLabel="Saving…"
+          successLabel="Saved"
+          status={roleFeedback.status}
+          error={setRole.error}
+          onCancel={() => setAsked(null)}
+          onConfirm={() =>
+            setRole.mutate(
+              {
+                userId: member.user_id,
+                role: asked,
+                // What the row was showing, so the compare-and-swap guards the picture the
+                // operator actually read.
+                expectedRole: member.role as TenantMemberRole,
+              },
+              { onSuccess: () => setAsked(null) },
+            )
+          }
+        >
+          <p>
+            {lookup(ROLE_COPY, asked)?.label}: {lookup(ROLE_COPY, asked)?.can}
+          </p>
+        </ConfirmDialog>
+      )}
 
       <Drawer
         open={removing}
-        onClose={() => {
-          setRemoving(false);
-          // Only now: re-reading earlier drops this row, and this drawer with it.
-          if (remove.data != null) refreshMembers();
-        }}
+        onClose={closeRemoval}
         title={`Remove ${who}'s access`}
-        description="Takes effect on their very next request."
+        description={remove.data == null && !lastOwner ? "Takes effect on their very next request." : undefined}
+        initialFocus="container"
+        footer={
+          lastOwner || remove.data != null ? (
+            <ActionButton variant="secondary" onClick={closeRemoval}>
+              {remove.data != null ? "Done" : "Close"}
+            </ActionButton>
+          ) : (
+            <>
+              <ActionButton variant="secondary" onClick={closeRemoval} disabled={remove.isPending}>
+                Cancel
+              </ActionButton>
+              <ActionButton
+                variant="danger"
+                status={removeFeedback.status}
+                pendingLabel="Removing…"
+                disabled={wordMissing || busy || !write.allowed}
+                onClick={() => remove.mutate(member.user_id)}
+              >
+                Remove their access
+              </ActionButton>
+            </>
+          )
+        }
       >
         <div className="space-y-4">
           {lastOwner ? (
@@ -183,21 +233,28 @@ export function MemberRow({
               </p>
             </NoticeBox>
           ) : remove.data != null ? (
-            <NoticeBox tone="ok">
-              <p>
-                Access removed.{" "}
-                {remove.data.leads_still_assigned === 0
-                  ? "They had no leads."
-                  : `${remove.data.leads_still_assigned} lead${remove.data.leads_still_assigned === 1 ? " is" : "s are"} still assigned to them. Reassign on the client's leads screen.`}
-              </p>
-            </NoticeBox>
+            <>
+              <NoticeBox tone="ok">
+                <p>
+                  Access removed.{" "}
+                  {remove.data.leads_still_assigned === 0
+                    ? "They had no leads."
+                    : `${formatCountOf(remove.data.leads_still_assigned, "lead")} ${remove.data.leads_still_assigned === 1 ? "is" : "are"} still assigned to them.`}
+                </p>
+              </NoticeBox>
+              {remove.data.leads_still_assigned > 0 && slug !== undefined && (
+                <a href={viewAsHref(slug, "/leads")} className={SECONDARY_BUTTON}>
+                  Reassign their leads
+                </a>
+              )}
+            </>
           ) : (
             <>
               <p className="text-body text-ink-muted">
                 They lose access at once.{" "}
                 {member.leads_assigned === 0
                   ? "They have no leads."
-                  : `Their ${member.leads_assigned} lead${member.leads_assigned === 1 ? " stays" : "s stay"} assigned to them.`}{" "}
+                  : `Their ${formatCountOf(member.leads_assigned, "lead")} ${member.leads_assigned === 1 ? "stays" : "stay"} assigned to them.`}{" "}
                 <span className="font-semibold text-ink">There is no undo on our side:</span> to give
                 access back, send a new invitation.
               </p>
@@ -208,19 +265,6 @@ export function MemberRow({
                 onChange={setTyped}
                 disabled={!write.allowed}
               />
-              <div className="flex flex-wrap items-center gap-3">
-                <ActionButton
-                  type="button"
-                  status={removeFeedback.status}
-                  disabled={wordMissing || busy || !write.allowed}
-                  onClick={() => remove.mutate(member.user_id)}
-                >
-                  Remove their access
-                </ActionButton>
-                {wordMissing && (
-                  <span className="text-meta text-warn">Type REMOVE above to confirm.</span>
-                )}
-              </div>
               {/* `WriteFailure`, not `ProblemNotice`: this write SENDS a confirmation header,
                   so `step_up_required` means this console and the API disagree about the
                   string, and `reauthentication_required` needs the prompt, not a red box. */}

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
@@ -135,9 +135,14 @@ describe("who holds a client account", () => {
       [`PATCH ${MEMBERS_PATH}/${STAFF.user_id}`]: { ...STAFF, role: "owner" },
     });
 
-    fireEvent.change(await screen.findByLabelText(`Role for ${STAFF.name}`), {
-      target: { value: "owner" },
-    });
+    const role = (await screen.findByLabelText(`Role for ${STAFF.name}`)) as HTMLSelectElement;
+    fireEvent.change(role, { target: { value: "owner" } });
+    // An owner holds the whole account, so choosing one in the list asks and sends nothing yet,
+    // and the list shows the choice being asked about.
+    const dialog = await screen.findByRole("dialog", { name: `Make ${STAFF.name} an owner?` });
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+    expect(role.value).toBe("owner");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make them an owner" }));
 
     const path = `${MEMBERS_PATH}/${STAFF.user_id}`;
     await waitFor(() => {
@@ -153,6 +158,16 @@ describe("who holds a client account", () => {
     // Promoting someone to owner hands them the account, so the role change takes
     // step-up too (D-731), bound to the tenant and the person.
     expect(patch?.headers["X-Confirm-Action"]).toMatch(/^change_member_role:[^:]+:[^:]+$/);
+  });
+
+  it("puts the old role back in the list when the question is cancelled", async () => {
+    const { calls } = await renderMembers();
+    const role = (await screen.findByLabelText(`Role for ${STAFF.name}`)) as HTMLSelectElement;
+    fireEvent.change(role, { target: { value: "owner" } });
+    const dialog = await screen.findByRole("dialog", { name: `Make ${STAFF.name} an owner?` });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(role.value).toBe("staff");
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
   });
 
   it("arms a removal only after a typed REMOVE, and sends the person-bound confirmation", async () => {
@@ -198,8 +213,12 @@ describe("who holds a client account", () => {
       removeMemberConfirmation(TENANT, OWNER.user_id),
     );
 
-    // The work left behind is restated from the server's own count, inside the answer.
+    // The work left behind is restated from the server's own count, inside the answer, with
+    // the way to it and a way out of the drawer.
     await screen.findByText(/9 leads are still assigned to them/);
+    expect(screen.getByRole("link", { name: "Reassign their leads" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByText(/9 leads are still assigned to them/)).toBeNull());
   });
 
   it("keeps the removal's answer on screen when the refreshed roster no longer has them", async () => {

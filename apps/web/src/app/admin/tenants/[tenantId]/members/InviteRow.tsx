@@ -7,7 +7,16 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { RowMenu } from "@/components/arc/menu";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox, ProblemNotice, formatIST } from "@/components/ui";
+import { SavedNote } from "@/components/admin/kit";
+import {
+  FIELD,
+  FIELD_HINT,
+  FIELD_LABEL,
+  FIELD_NOTE,
+  ProblemNotice,
+  formatCountOf,
+  formatIST,
+} from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
 import {
   useResendTenantInvitation,
@@ -73,15 +82,18 @@ export function InviteRow({
             {formatIST(invite.invited_at)} · expires {formatIST(invite.expires_at)}
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
-            Link last sent {formatIST(invite.last_sent_at)} · sent {invite.send_count} time
-            {invite.send_count === 1 ? "" : "s"}
+            Link last sent {formatIST(invite.last_sent_at)} · sent{" "}
+            {formatCountOf(invite.send_count, "time")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
           <ActionButton
             type="button"
             variant="secondary-sm"
-            status={resendFeedback.status}
+            // The correction runs the same write, and its own button shows that wait.
+            status={correcting || resend.variables?.email !== undefined ? "idle" : resendFeedback.status}
+            pendingLabel="Sending…"
+            successLabel="Sent"
             disabled={busy || !write.allowed}
             onClick={() => resend.mutate({ tenantId, invitationId: invite.id })}
           >
@@ -98,6 +110,8 @@ export function InviteRow({
                 hint: write.allowed ? undefined : (write.reason ?? undefined),
                 onSelect: () => {
                   resetIfSettled(resend);
+                  setEmail("");
+                  setAttestation("");
                   setCorrecting(true);
                 },
               },
@@ -139,13 +153,41 @@ export function InviteRow({
           </p>
         </ConfirmDialog>
       )}
-      {resend.data != null && !correcting && <ResentNotice data={resend.data} />}
+      {resend.data != null && !correcting && (
+        <SavedNote>New link sent. The old one no longer works.</SavedNote>
+      )}
 
       <Drawer
         open={correcting}
         onClose={() => setCorrecting(false)}
         title="Send it to a different address"
         description={`The invitation for ${invite.email}.`}
+        footer={
+          <>
+            <ActionButton variant="secondary" onClick={() => setCorrecting(false)} disabled={resend.isPending}>
+              Cancel
+            </ActionButton>
+            <ActionButton
+              status={resendFeedback.status}
+              pendingLabel="Sending…"
+              successLabel="Sent"
+              disabled={correctionBlocked || busy || !write.allowed}
+              onClick={() =>
+                resend.mutate(
+                  {
+                    tenantId,
+                    invitationId: invite.id,
+                    email: email.trim(),
+                    attestation: attestation.trim(),
+                  },
+                  { onSuccess: () => setCorrecting(false) },
+                )
+              }
+            >
+              Send to the corrected address
+            </ActionButton>
+          </>
+        }
       >
         <div className="space-y-4">
           <p className="text-body text-ink-muted">
@@ -167,6 +209,9 @@ export function InviteRow({
               }}
               className={FIELD}
             />
+            {email.trim() !== "" && correctionMalformed && (
+              <span className={`mt-1 block ${FIELD_NOTE} text-warn`}>That does not look like an email address.</span>
+            )}
           </div>
           <div>
             <label htmlFor={`resend-attestation-${invite.id}`} className={FIELD_LABEL}>
@@ -181,57 +226,16 @@ export function InviteRow({
                 setAttestation(event.target.value);
                 resetIfSettled(resend);
               }}
-              className={FIELD}
+              className={`${FIELD} block`}
             />
             <span className={FIELD_HINT}>
               Required. Say how you know, for example &quot;confirmed on a call with the
               owner&quot; or &quot;from the signed order form&quot;.
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <ActionButton
-              type="button"
-              status={resendFeedback.status}
-              disabled={correctionBlocked || busy || !write.allowed}
-              onClick={() =>
-                resend.mutate({
-                  tenantId,
-                  invitationId: invite.id,
-                  email: email.trim(),
-                  attestation: attestation.trim(),
-                })
-              }
-            >
-              Send to the corrected address
-            </ActionButton>
-            {correctionBlocked && (
-              <span className="text-meta text-warn">
-                {correctionMalformed
-                  ? "That does not look like an email address."
-                  : "Say how you established this address."}
-              </span>
-            )}
-          </div>
           {resend.error != null && <ProblemNotice error={resend.error} />}
-          {resend.data != null && <ResentNotice data={resend.data} />}
         </div>
       </Drawer>
     </li>
-  );
-}
-
-function ResentNotice({
-  data,
-}: {
-  data: NonNullable<ReturnType<typeof useResendTenantInvitation>["data"]>;
-}) {
-  return (
-    <NoticeBox tone="ok">
-      <p>
-        A fresh link is on its way to {data.email}, and the previous one stopped working the
-        moment it was cut. It expires {formatIST(data.expires_at)}. This is send {data.send_count} for
-        this invitation.
-      </p>
-    </NoticeBox>
   );
 }
