@@ -318,7 +318,7 @@ describe("an empty history and a failed one are different sentences", () => {
       routes({ "/v1/leads/lead-a/timeline?limit=50": timeline([]) }),
     );
 
-    await screen.findByText("Nothing has happened yet");
+    await screen.findByText("Nothing has happened yet.");
     expect(container.textContent).toContain("0 entries");
     // The other half of the pair: the empty state must not carry the failure's words.
     expect(screen.queryByRole("alert")).toBeNull();

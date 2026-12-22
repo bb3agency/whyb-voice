@@ -52,23 +52,22 @@ export function LeadCaptured({ session, leadId }: { session: Session; leadId: st
         {given.length === 0 ? (
           <p className="text-body text-ink-muted">No details have been given yet.</p>
         ) : (
-          // Each row draws the line above it; the first line falls outside the box and is cut.
-          <div className="overflow-hidden">
-            <dl className="-mt-px grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-              {given.map((field) => (
-                <div key={field.key} className="flex min-w-0 items-baseline justify-between gap-4 border-t border-line py-2.5">
-                  <dt className="text-body text-ink-muted">
-                    {field.label}
-                    {!field.current && <span className="block text-meta text-ink-faint">No longer asked</span>}
-                  </dt>
-                  <dd className="min-w-0 break-words text-right text-body font-semibold text-ink">
-                    {shown(field)}
-                    {unlistedWords(field) && <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          // The value under its name, not at the far side of the row: an email or a sentence
+          // then has the whole column to stand in.
+          <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+            {given.map((field) => (
+              <div key={field.key} className="min-w-0">
+                <dt className="text-meta text-ink-muted">
+                  {field.label}
+                  {!field.current && <span className="text-ink-faint"> · No longer asked</span>}
+                </dt>
+                <dd className="break-words text-body font-semibold text-ink">
+                  {shown(field)}
+                  {unlistedWords(field) && <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
         )}
         {unmentioned.length > 0 && (
           <ul aria-label="Not mentioned" className="flex flex-wrap items-center gap-1.5 text-meta">

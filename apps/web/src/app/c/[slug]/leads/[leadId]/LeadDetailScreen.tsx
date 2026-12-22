@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MessageSquareText } from "lucide-react";
 
 import { ButtonGroup } from "@/components/arc/button-group";
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
@@ -22,30 +23,28 @@ import {
 import { CopyButton } from "@/components/interior/copy-button";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { ResultChip } from "@/components/console/resultChip";
 import { Section } from "@/components/console/section";
 import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useEditLead, useLead, useLeadTimeline, useMembers } from "@/lib/api/leads";
-import { useStageLabel, useStageLabels } from "@/lib/api/leadStages";
+import { useStageLabels } from "@/lib/api/leadStages";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { calledTimes, leadNextStep, leadTitle, sourceLabel, stageSetBy } from "@/lib/leadLabels";
-import { stageResult } from "@/lib/resultTone";
 
 import { AssigneeSelect } from "../AssigneeSelect";
-import { STATUSES, StatusSelect } from "../StatusSelect";
-import { LeadCallPermission, type LeadCall } from "./LeadCallPermission";
+import { STATUSES, StageChipSelect } from "../StatusSelect";
+import { LeadCallPermission, LeadCallWarning, type LeadCall } from "./LeadCallPermission";
 import { LeadCaptured } from "./LeadCaptured";
 import { LeadTimeline } from "./LeadTimeline";
 
 /** A select's label with its save state beside it: the select itself cannot carry a face. */
 function FieldHead({ label, status }: { label: string; status: FeedbackStatus }) {
   return (
-    <span className="flex items-center gap-2 text-meta font-medium text-ink-muted">
+    <span className="flex items-center gap-2 text-meta text-ink-muted">
       {label}
       <span role="status" className="font-normal text-ink-faint">
         {status === "pending" ? "Saving…" : status === "success" ? "Saved" : ""}
@@ -53,6 +52,9 @@ function FieldHead({ label, status }: { label: string; status: FeedbackStatus })
     </span>
   );
 }
+
+const INLINE_LINK =
+  "rounded-sm font-emphasis text-brand-strong underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
 
 /** How many events one page of the history holds. The API caps this at 100. */
 const TIMELINE_LIMIT = 50;
@@ -87,7 +89,6 @@ const TIMELINE_LIMIT = 50;
 export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: string }) {
   // `href` keeps the D-22 operator session across in-realm links (session.tsx).
   const { session, href } = useClientRealm();
-  const stageLabel = useStageLabel();
   const stageLabels = useStageLabels();
   const lead = useLead(session, leadId);
   const timeline = useLeadTimeline(session, leadId, TIMELINE_LIMIT);
@@ -238,7 +239,6 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   const callHeld = headerActions.find((action) => action.id === "call" && action.disabled);
 
   const person = lead.data;
-  const stageChip = person ? stageResult(person.status) : null;
   const next = person ? leadNextStep(person) : null;
   const history = (
     <LeadTimeline
@@ -250,21 +250,35 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
       impersonating={me.data?.impersonating}
       slug={slug}
       href={href}
+      mayNote={person !== undefined}
     />
   );
 
   return (
     <PageStack>
       <PageTop
-        back={{ href: href(`/c/${slug}/leads`), label: "All people" }}
-        title={person ? leadTitle(person) : undefined}
+        back={{ href: href(`/c/${slug}/leads`), label: `All ${nouns.leads}` }}
+        title={person ? leadTitle(person) : lead.isLoading ? undefined : nouns.Lead}
         status={
-          person && stageChip ? (
+          person ? (
+            // The stage is CHANGED here (ux-audit LD1): this page is where the decision is made,
+            // with the same chip, options and mutation as the table.
             <>
-              <ResultChip family={stageChip.family} mark={stageChip.mark}>
-                {stageLabel(person.status)}
-              </ResultChip>
-              <span className="text-meta text-ink-muted">{stageSetBy(person.status_set_by)}</span>
+              <StageChipSelect
+                value={person.status}
+                labels={stageLabels}
+                label={`Stage for ${person.name ?? person.phone_e164}`}
+                disabled={!mayAssign.allowed || editLead.isPending}
+                onChange={(next) => editing.run({ leadId, edit: { status: next } })}
+              />
+              <span role="status" className="text-meta text-ink-muted">
+                {editingField === "status" && editing.status === "pending"
+                  ? "Saving…"
+                  : editingField === "status" && editing.status === "success"
+                    ? "Saved"
+                    : stageSetBy(person.status_set_by)}
+              </span>
+              <LeadCallWarning session={session} leadId={leadId} />
             </>
           ) : undefined
         }
@@ -299,16 +313,37 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
         }
         actions={
           person ? (
-            <ButtonGroup
-              label={`Actions for ${leadTitle(person)}`}
-              moreLabel={`More actions for ${leadTitle(person)}`}
-              actions={[
-                ...headerActions,
-                ...(person.last_call_id
-                  ? [{ id: "last-call", label: "Open the last call", href: href(`/c/${slug}/calls/${person.last_call_id}`) }]
-                  : []),
-              ]}
-            />
+            <div className="flex flex-col gap-1.5 sm:items-end">
+              <ButtonGroup
+                label={`Actions for ${leadTitle(person)}`}
+                moreLabel={`More actions for ${leadTitle(person)}`}
+                actions={[
+                  ...headerActions,
+                  ...(person.last_call_id
+                    ? [
+                      {
+                        id: "last-call",
+                        label: "Open the last call",
+                        icon: <MessageSquareText className="h-4 w-4" />,
+                        href: href(`/c/${slug}/calls/${person.last_call_id}`),
+                      },
+                    ]
+                    : []),
+                ]}
+              />
+              {/* A held call says why on the page: a disabled button's title is out of reach on
+                  a phone and to a keyboard. */}
+              {callHeld?.hint ? (
+                <p className="max-w-prose text-meta text-ink-muted">
+                  {callHeld.hint}{" "}
+                  {callHeld.hint === NO_DIALER_REASON ? (
+                    <Link href={href(NO_DIALER_SETUP.path(slug))} className={INLINE_LINK}>
+                      {NO_DIALER_SETUP.label}
+                    </Link>
+                  ) : null}
+                </p>
+              ) : null}
+            </div>
           ) : undefined
         }
       />
@@ -320,22 +355,6 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
             error={lead.error}
             onRetry={() => void lead.refetch()}
           />
-        ) : null}
-        {/* A held call says why on the page: a disabled button's title is out of reach on
-            a phone and to a keyboard. */}
-        {callHeld?.hint ? (
-          <NoticeBox
-            tone="warn"
-            action={
-              callHeld.hint === NO_DIALER_REASON ? (
-                <Link href={href(NO_DIALER_SETUP.path(slug))} className={SECONDARY_BUTTON_SM}>
-                  {NO_DIALER_SETUP.label}
-                </Link>
-              ) : undefined
-            }
-          >
-            {callHeld.hint}
-          </NoticeBox>
         ) : null}
         {members.error != null && (
           <ProblemNotice
@@ -375,8 +394,6 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
             sideFirst
             side={
               <>
-                {/* The stage and owner are CHANGEABLE here (ux-audit LD1): this page is where the
-                    decision is made, with the same shared selects and mutation as the table. */}
                 <Section panel title="Where this stands">
                   <div className="space-y-4">
                     {next || person.last_call_headline ? (
@@ -395,33 +412,20 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
                         )}
                       </dl>
                     ) : null}
-                    <div className="grid grid-cols-1 gap-3">
-                      <div className="flex flex-col gap-1">
-                        <FieldHead label="Stage" status={editingField === "status" ? editing.status : "idle"} />
-                        <StatusSelect
-                          value={person.status}
-                          labels={stageLabels}
-                          label={`Stage for ${person.name ?? person.phone_e164}`}
-                          disabled={!mayAssign.allowed || editLead.isPending}
-                          onChange={(next) => editing.run({ leadId, edit: { status: next } })}
-                          className={`${FIELD} mt-0`}
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <FieldHead label="Owner" status={editingField === "owner" ? editing.status : "idle"} />
-                        <AssigneeSelect
-                          lead={person}
-                          members={members.data}
-                          unavailableReason={
-                            members.error
-                              ? "Couldn't load your team. Reload to change owner."
-                              : mayAssign.reason
-                          }
-                          disabled={!mayAssign.allowed || editLead.isPending}
-                          onChange={(userId) => editing.run({ leadId, edit: { assigned_to: userId } })}
-                          className={`${FIELD} mt-0`}
-                        />
-                      </div>
+                    <div className="flex flex-col gap-1">
+                      <FieldHead label="Owner" status={editingField === "owner" ? editing.status : "idle"} />
+                      <AssigneeSelect
+                        lead={person}
+                        members={members.data}
+                        unavailableReason={
+                          members.error
+                            ? "Couldn't load your team. Reload to change owner."
+                            : mayAssign.reason
+                        }
+                        disabled={!mayAssign.allowed || editLead.isPending}
+                        onChange={(userId) => editing.run({ leadId, edit: { assigned_to: userId } })}
+                        className={`${FIELD} mt-0`}
+                      />
                     </div>
                     <RestrictionNote reason={mayAssign.reason} />
                   </div>
@@ -433,7 +437,6 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
                   calls={spokenCalls}
                   doNotCallHref={href(`/c/${slug}/do-not-call`)}
                 />
-
               </>
             }
           >

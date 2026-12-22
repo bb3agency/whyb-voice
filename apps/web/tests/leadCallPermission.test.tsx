@@ -63,7 +63,7 @@ describe("permission to call one person", () => {
 
   it("records the call they agreed on, with the number in the body and not the address", async () => {
     const { calls } = await mount({ [PATH]: NONE, [RECORD]: { ...NONE, status: "granted", source: "inbound_call_verbal" } });
-    fireEvent.click(await screen.findByRole("button", { name: "They agreed" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record that they agreed" }));
     // Proof is asked for before anything is sent.
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText(/It is the proof/)).toBeTruthy();
@@ -91,7 +91,7 @@ describe("permission to call one person", () => {
       },
       [],
     );
-    fireEvent.click(await screen.findByRole("button", { name: "They agreed" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record that they agreed" }));
     expect(screen.queryByRole("option", { name: "On a call" })).toBeNull();
     fireEvent.change(screen.getByLabelText("How did they agree?"), { target: { value: "offline_form_optin" } });
     fireEvent.change(screen.getByLabelText("Form number"), { target: { value: "REG-1" } });
@@ -103,7 +103,7 @@ describe("permission to call one person", () => {
 
   it("holds the button for someone who may not record it, and says why", async () => {
     await mount({ [PATH]: NONE, "/v1/me": { ...ME, permissions: ["leads:read"] } });
-    const button = (await screen.findByRole("button", { name: "They agreed" })) as HTMLButtonElement;
+    const button = (await screen.findByRole("button", { name: "Record that they agreed" })) as HTMLButtonElement;
     await waitFor(() => expect(button.disabled).toBe(true));
   });
 
@@ -115,6 +115,6 @@ describe("permission to call one person", () => {
   it("points a person on the do-not-call list to that list", async () => {
     await mount({ [PATH]: { ...NONE, do_not_call: true } });
     expect((await screen.findByRole("link", { name: "Do-not-call list" })).getAttribute("href")).toContain("/do-not-call");
-    expect(screen.queryByRole("button", { name: "They agreed" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Record that they agreed" })).toBeNull();
   });
 });

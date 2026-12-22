@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { CircleAlert } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
@@ -12,7 +13,6 @@ import {
   NoticeBox,
   ProblemNotice,
   type NoticeTone,
-  RestrictionNote,
   SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   formatIST,
@@ -85,6 +85,21 @@ function permissionTone(held: Permission, mayRecord: boolean): NoticeTone {
   return mayRecord ? "warn" : "ok";
 }
 
+/** What stands in the way of calling this person, for beside the button that calls them. */
+export function LeadCallWarning({ session, leadId }: { session: Session; leadId: string }) {
+  const held = useLeadCallPermission(session, leadId).data;
+  const words = held ? permissionWords(held) : null;
+  if (!held || !words) return null;
+  const tone = permissionTone(held, words.mayRecord);
+  if (tone === "ok") return null;
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-meta font-semibold ${tone === "stop" ? "text-danger" : "text-warn"}`}>
+      <CircleAlert aria-hidden className="size-3.5 shrink-0" />
+      {words.text}
+    </span>
+  );
+}
+
 /**
  * Whether this person agreed to be called, and the place to record that they did. Shown when
  * it decides something: a person nobody asked, on an account that calls anyone, has no line.
@@ -121,24 +136,27 @@ export function LeadCallPermission({
 
   return (
     <Section panel title="Permission to call">
-      <div className="space-y-3">
-        <NoticeBox
-          tone={permissionTone(held.data, words.mayRecord)}
-          title={words.text}
-          action={
-            words.mayRecord ? (
-              <button type="button" className={SECONDARY_BUTTON_SM} disabled={!write.allowed} onClick={() => setOpen(true)}>
-                They agreed
-              </button>
-            ) : held.data.do_not_call ? (
-              <Link href={doNotCallHref} className={TEXT_ACTION}>
-                Do-not-call list
-              </Link>
-            ) : undefined
-          }
-        />
-        {words.mayRecord ? <RestrictionNote reason={write.reason} /> : null}
-      </div>
+      <NoticeBox
+        tone={permissionTone(held.data, words.mayRecord)}
+        title={words.text}
+        action={
+          words.mayRecord ? (
+            <button
+              type="button"
+              className={SECONDARY_BUTTON_SM}
+              disabled={!write.allowed}
+              title={write.reason ?? undefined}
+              onClick={() => setOpen(true)}
+            >
+              Record that they agreed
+            </button>
+          ) : held.data.do_not_call ? (
+            <Link href={doNotCallHref} className={TEXT_ACTION}>
+              Do-not-call list
+            </Link>
+          ) : undefined
+        }
+      />
       {open ? (
         <RecordDialog
           session={session}

@@ -67,9 +67,12 @@ export function LeadTimeline({
   impersonating,
   slug,
   href,
+  mayNote,
 }: {
   session: Session;
   leadId: string;
+  /** False for a person who did not load: a note needs somebody to be about. */
+  mayNote: boolean;
   timeline: ReturnType<typeof useLeadTimeline>;
   events: LeadTimelineEvent[];
   timelineTotal: number | undefined;
@@ -97,7 +100,7 @@ export function LeadTimeline({
       <div className="space-y-3">
 
         {/* A note joins this history, so it is written here (W7.2). */}
-        <NoteComposer session={session} leadId={leadId} />
+        {mayNote ? <NoteComposer session={session} leadId={leadId} /> : null}
 
         {/* The timeline's own failure, its own retry. It must not be answered by the
             header above it, and it must not be answered by an empty list. */}
@@ -141,7 +144,7 @@ export function LeadTimeline({
                 order above. */}
             <EmptyState
               illustration={<EmptySketch kind="calls" />}
-              message="Nothing has happened yet"
+              message="Nothing has happened yet."
               hint="Calls, stage changes, alerts and your notes show here."
             />
           </div>
@@ -202,7 +205,7 @@ function TimelineRow({
               {" · "}
               <Link
                 href={href(`/c/${slug}/calls/${event.call_id}`)}
-                className="font-medium text-ink-muted hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
+                className="font-emphasis text-ink-muted hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
               >
                 {event.note ? "Written from the call" : "Open the call"}
               </Link>
