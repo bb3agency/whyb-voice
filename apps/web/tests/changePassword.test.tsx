@@ -190,7 +190,7 @@ describe("the client realm's account screen", () => {
 
     await waitFor(() =>
       expect(fieldMessage("Current password")).toContain(
-        "That is not the current password on this account",
+        "That is not your current password.",
       ),
     );
     // NOT also in the notice: one refusal in two places reads as two failures.

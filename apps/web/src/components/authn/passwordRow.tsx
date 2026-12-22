@@ -32,6 +32,7 @@ import { AuthField, AuthProblemNotice, NewPasswordHint } from "@/components/auth
 import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow } from "@/components/console/settingRow";
 import { useFormValidation } from "@/components/formValidation";
+import { FIELD_HINT } from "@/components/ui";
 import {
   MAX_PASSWORD_CHARS,
   MIN_PASSWORD_CHARS_BY_REALM,
@@ -167,22 +168,28 @@ export function PasswordRow({ realm, changePassword }: PasswordRowProps) {
             feedback.run();
           })}
         >
-          <AuthField
-            label="Current password"
-            type="password"
-            reveals="current password"
-            autoComplete="current-password"
-            maxLength={MAX_PASSWORD_CHARS}
-            valid={valid}
-            ask="Enter your current password."
-            value={current}
-            inputRef={firstField}
-            onChange={(event) => {
-              setCurrent(event.target.value);
-              clearRefusal();
-            }}
-            error={currentProblem}
-          />
+          <div>
+            <AuthField
+              label="Current password"
+              type="password"
+              reveals="current password"
+              autoComplete="current-password"
+              maxLength={MAX_PASSWORD_CHARS}
+              valid={valid}
+              ask="Enter your current password."
+              value={current}
+              inputRef={firstField}
+              onChange={(event) => {
+                setCurrent(event.target.value);
+                clearRefusal();
+              }}
+              error={currentProblem}
+            />
+            {/* The refusal takes this line's place, so a wrong password moves nothing under the box. */}
+            {currentProblem || valid.message("Current password") ? null : (
+              <span className={FIELD_HINT}>The one you sign in with now.</span>
+            )}
+          </div>
 
           <AuthField
             label="New password"

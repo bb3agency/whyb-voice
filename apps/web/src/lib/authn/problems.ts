@@ -203,8 +203,7 @@ const SIGN_IN_COPY: Record<string, string> = {
   // the notice, so a screen-reader user hears which of the two boxes to go back to. The
   // copy lives here, with every other authentication sentence, so the form does not
   // become a second place that decides what a code means.
-  [AUTHN_CODES.invalidCurrentPassword]:
-    "That is not the current password on this account. Nothing changed.",
+  [AUTHN_CODES.invalidCurrentPassword]: "That is not your current password.",
   [AUTHN_CODES.passwordUnchanged]: "That is your current password. Choose a new one.",
   [AUTHN_CODES.mobileNumberInvalid]: MOBILE_NUMBER_INVALID,
   [AUTHN_CODES.invalidResetToken]:
