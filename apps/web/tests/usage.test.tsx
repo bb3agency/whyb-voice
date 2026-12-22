@@ -358,7 +358,7 @@ describe("the usage panel", () => {
     // that explains itself rather than on a "could not find the text" timeout.
     await screen.findByText("Extra charges");
     expect(container.textContent).not.toContain("7.1250");
-    expect(container.textContent).toContain("₹7.1 per extra minute");
+    expect(container.textContent).toContain("₹7.12 per extra minute");
   });
 
   it("prints the metered minutes under the display rule, never the raw string", async () => {

@@ -7,7 +7,7 @@
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
-import { formatINR } from "@/components/ui";
+import { formatINRExact } from "@/lib/numberDisplay";
 import { untilRefused } from "@/lib/api/queryRetry";
 
 import { apiRequest, type Session } from "./client";
@@ -32,5 +32,5 @@ export function useLiveRate(session: Session, enabled: boolean): UseQueryResult<
 /** "about ₹10.50 a minute", or null when the server could not price it. */
 export function liveRatePhrase(rate: LiveRate | undefined): string | null {
   if (!rate || rate.inr_per_min === null || rate.calls === 0) return null;
-  return `about ${formatINR(rate.inr_per_min)} a minute`;
+  return `about ${formatINRExact(rate.inr_per_min)} a minute`;
 }

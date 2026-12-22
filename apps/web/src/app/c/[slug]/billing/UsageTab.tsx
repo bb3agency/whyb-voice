@@ -31,6 +31,7 @@ import { useCaps, useSetCaps, type Caps } from "@/lib/api/caps";
 import { useClientRealm } from "@/lib/api/session";
 import { useUsage, useWriteAccess, type UsagePanel, type WriteAccess } from "@/lib/api/hooks";
 import { formatBillingMonth } from "@/lib/billingMonth";
+import { formatINRExact } from "@/lib/numberDisplay";
 import { sameRupees } from "@/lib/api/credits";
 import type { Session } from "@/lib/api/client";
 
@@ -64,8 +65,8 @@ const SPEND_LIMIT_ID = "spending-limit";
  * Every money field is an exact decimal STRING and stays one all the way to the DOM.
  * `formatINR` formats the DIGITS — it never parses them — because `Number("10159.00")` is
  * how ₹10,159.00 becomes ₹10,158.999999999998 on the screen a client checks against their
- * own books. Amounts and rates alike read under the client display rule (at most one
- * decimal, `lib/numberDisplay.ts`); the paisa-exact figures are on the statement, which is
+ * own books. Amounts read under the client display rule (at most one decimal,
+ * `lib/numberDisplay.ts`) and a price per minute to the paisa; the paisa-exact figures are on the statement, which is
  * the tax document.
  *
  * ## THE PERMISSION IS THE TAB'S, NOT THE SCREEN'S
@@ -184,7 +185,7 @@ export function UsageTab({
                     stateWords={{ near: "Nearly used", over: "Extra minutes" }}
                     hint={
                       hasNonZeroDigit(data.overage_minutes)
-                        ? `Minutes past your plan are charged at ${formatINR(data.overage_rate_inr)} each.`
+                        ? `Minutes past your plan are charged at ${formatINRExact(data.overage_rate_inr)} each.`
                         : undefined
                     }
                   />
@@ -227,7 +228,7 @@ export function UsageTab({
                         the statement and "Total so far" leave it out, so this does too. */}
                     {!data.trial.active && (
                       <Row
-                        label={`Extra usage (${formatDecimal(data.overage_minutes)} min × ${formatINR(data.overage_rate_inr)})`}
+                        label={`Extra usage (${formatDecimal(data.overage_minutes)} min × ${formatINRExact(data.overage_rate_inr)})`}
                         value={formatINR(data.overage_cost_inr)}
                       />
                     )}
@@ -289,7 +290,7 @@ export function UsageTab({
                          state. */
                       data.llm_surcharge_rate_inr === null
                         ? ` (${formatDecimal(data.llm_surcharge_minutes)} min)`
-                        : ` (${formatDecimal(data.llm_surcharge_minutes)} min × ${formatINR(
+                        : ` (${formatDecimal(data.llm_surcharge_minutes)} min × ${formatINRExact(
                             data.llm_surcharge_rate_inr,
                           )})`
                     }`}
@@ -625,7 +626,7 @@ export function monthTiles(data: UsagePanel): StatItem[] {
     {
       label: "Extra charges",
       value: formatINR(data.overage_cost_inr),
-      hint: `${formatINR(data.overage_rate_inr)} per extra minute`,
+      hint: `${formatINRExact(data.overage_rate_inr)} per extra minute`,
     },
   ];
 }

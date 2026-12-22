@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { businessItems } from "@/app/c/[slug]/BusinessSwitch";
-import { formatINR } from "@/components/ui";
 import DataRightsPage from "@/app/c/[slug]/data-rights/page";
 import HelpIndexPage from "@/app/c/[slug]/help/page";
 import HelpTopicPage from "@/app/c/[slug]/help/[topic]/page";
@@ -170,7 +169,7 @@ describe("job cards", () => {
 
 describe("money and talk on calls", () => {
   it("says the live rate only when the server priced it", () => {
-    expect(liveRatePhrase({ calls: 2, inr_per_min: "10.50" })).toBe(`about ${formatINR("10.50")} a minute`);
+    expect(liveRatePhrase({ calls: 2, inr_per_min: "10.50" })).toBe("about ₹10.50 a minute");
     expect(liveRatePhrase({ calls: 2, inr_per_min: null })).toBeNull();
     expect(liveRatePhrase(undefined)).toBeNull();
   });
