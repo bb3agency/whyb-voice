@@ -9,7 +9,7 @@
  * here, so one changed meanwhile is refused rather than overwritten.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { CampaignStatusPill } from "@/app/c/[slug]/campaigns/campaignStatus";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
@@ -50,8 +50,9 @@ export function ApplyToJobs({
   legend: string;
 }) {
   const { picked, setPicked } = picks;
+  const legendId = useId();
   if (jobs.length === 0) {
-    return <p className="text-sm text-ink-muted">No campaigns or lines yet. New ones start with these.</p>;
+    return <p className="text-body text-ink-muted">No campaigns or lines yet. New ones start with these.</p>;
   }
   const toggle = (key: string, on: boolean) =>
     setPicked((current) => {
@@ -62,12 +63,15 @@ export function ApplyToJobs({
     });
   const all = jobs.every((job) => picked.has(`${job.kind}:${job.id}`));
   return (
-    <fieldset className="min-w-0 space-y-2" disabled={disabled}>
-      <legend className="text-sm font-medium text-ink">{legend}</legend>
-      <div className="flex justify-end">
+    <fieldset className="min-w-0 space-y-2" disabled={disabled} aria-labelledby={legendId}>
+      {/* A `<legend>` cannot share its line, and "Tick all" belongs on it. */}
+      <div className="flex items-baseline justify-between gap-3">
+        <span id={legendId} className="text-body font-semibold text-ink">
+          {legend}
+        </span>
         <button
           type="button"
-          className={`${TEXT_ACTION} text-xs`}
+          className={`${TEXT_ACTION} shrink-0`}
           onClick={() =>
             setPicked(all ? new Set() : new Set(jobs.map((job) => `${job.kind}:${job.id}`)))
           }
@@ -88,8 +92,8 @@ export function ApplyToJobs({
                   onChange={(event) => toggle(key, event.target.checked)}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-ink [overflow-wrap:anywhere]">{job.name}</span>
-                  <span className="block text-xs text-ink-muted">
+                  <span className="block text-body font-emphasis text-ink [overflow-wrap:anywhere]">{job.name}</span>
+                  <span className="block text-meta text-ink-muted">
                     {job.kind === "campaign" ? "Campaign" : "Inbound line"}
                     {job.untouched ? "" : " · has its own list"}
                   </span>

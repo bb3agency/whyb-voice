@@ -15,6 +15,7 @@ import { ChevronDown, ChevronUp, PenLine, Plus, Trash2 } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import { ActionButton } from "@/components/arc/feedback";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { AgentMark } from "@/components/console/agentMark";
 import { Section } from "@/components/console/section";
 import { SavedTick } from "@/components/console/savedTick";
@@ -22,6 +23,8 @@ import { useFormValidation } from "@/components/formValidation";
 import { useStageLabel } from "@/lib/api/leadStages";
 import { stageLabel as platformStageLabel } from "@/lib/goalStage";
 import {
+  DISCLOSURE_LIST,
+  Disclosure,
   FIELD,
   FIELD_LABEL,
   FilterChip,
@@ -165,6 +168,23 @@ export function ontoLatest(
   return out;
 }
 
+/** An outcome just added that nobody has named: it waits here while the finished ones are saved. */
+function unnamed(row: OutcomeRow): boolean {
+  return row.key === null && row.label.trim() === "";
+}
+
+/** `change` over the named rows, with each unnamed one put back where it stood. */
+export function aroundUnnamed(
+  rows: readonly OutcomeRow[],
+  change: (named: OutcomeRow[]) => readonly OutcomeRow[],
+): OutcomeRow[] {
+  const next = [...change(rows.filter((row) => !unnamed(row)))];
+  rows.forEach((row, index) => {
+    if (unnamed(row)) next.splice(Math.min(index, next.length), 0, row);
+  });
+  return next;
+}
+
 /** Why the list cannot be saved yet, said about the list; null when it can. */
 export function outcomesProblem(rows: readonly OutcomeRow[], max: number): string | null {
   if (rows.length > max) return `An agent can have at most ${max} outcomes.`;
@@ -230,7 +250,7 @@ export function CallOutcomesView({
       info="Missed, Hung up early, Call-back booked, Transferred and Needs you come from what happened on the call. Your own outcomes move the lead to the stage you pick, never to won or lost."
     >
       {!agent ? (
-        <p className="text-sm text-ink-muted">No agents yet. Outcomes appear here once you create one.</p>
+        <p className="text-body text-ink-muted">No agents yet. Outcomes show here once you create one.</p>
       ) : (
         <div className="space-y-4">
           {data.agents.length > 1 && (
@@ -288,13 +308,15 @@ function OutcomesEditor({
   // somebody else's change as if it had been seen.
   const [base, setBase] = useState(agent);
   const saved = useMemo(() => JSON.stringify(toWire(toRows(base))), [base]);
-  const dirty = JSON.stringify(toWire(rows)) !== saved;
-  useUnsavedGuard(dirty);
-  const problem = outcomesProblem(rows, max);
+  const finished = rows.filter((row) => !unnamed(row));
+  const naming = finished.length < rows.length;
+  const dirty = JSON.stringify(toWire(finished)) !== saved;
+  useUnsavedGuard(dirty || rows.some((row) => unnamed(row) && row.meaning.trim() !== ""));
+  const problem = outcomesProblem(finished, max);
   // The fields stay open while a save is on its way: the list saves itself as it is edited,
   // so locking it during each save would swallow what the owner types next.
   const disabled = !canWrite;
-  const wire = JSON.stringify(toWire(rows));
+  const wire = JSON.stringify(toWire(finished));
   // The list a save was refused for: not sent again until the owner changes it, so a
   // refusal is read rather than retried every pause.
   const [refused, setRefused] = useState<string | null>(null);
@@ -313,7 +335,7 @@ function OutcomesEditor({
     seen.current = agent.digest;
     if (agent.digest === base.digest) return;
     setBase(agent);
-    setRows((current) => followServer(current, toRows(agent), saved, null));
+    setRows((current) => aroundUnnamed(current, (mine) => followServer(mine, toRows(agent), saved, null)));
     // The typing a refusal held was taken back, so nothing is waiting on the latest any more.
     if (conflict) {
       setConflict(false);
@@ -327,7 +349,7 @@ function OutcomesEditor({
       {
         onSuccess: (stored) => {
           setBase(stored);
-          setRows((current) => followServer(current, toRows(stored), saved, body));
+          setRows((current) => aroundUnnamed(current, (mine) => followServer(mine, toRows(stored), saved, body)));
         },
         onError: (error) => {
           if (error instanceof ApiProblem && error.code === CALL_OUTCOMES_CHANGED) setConflict(true);
@@ -378,8 +400,33 @@ function OutcomesEditor({
     });
   }
 
+  /** The outcome just added: open, with the cursor in its name. */
+  const [added, setAdded] = useState<string | null>(null);
+  const [leftBlank, setLeftBlank] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<OutcomeRow | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (added) form.current?.querySelector<HTMLInputElement>(`[data-outcome="${added}"]`)?.focus();
+  }, [added]);
+  const add = () => {
+    const id = uid();
+    setRows((current) => [
+      ...current,
+      { uid: id, key: null, label: "", meaning: "", counts_when: "", not_when: "", lead_status: "contacted" },
+    ]);
+    setAdded(id);
+  };
+  const remove = (id: string) => setRows((current) => current.filter((row) => row.uid !== id));
+  // The list saves itself, so a delete is final within a second: asked first, except for an
+  // outcome nothing was typed into.
+  const askDelete = (row: OutcomeRow) => {
+    if (row.key === null && !row.label.trim() && !row.meaning.trim()) remove(row.uid);
+    else setDeleting(row);
+  };
+
   return (
     <form
+      ref={form}
       noValidate
       className="space-y-4"
       onSubmit={validation.onSubmit(() => {
@@ -404,39 +451,38 @@ function OutcomesEditor({
         </div>
       )}
       {rows.length === 0 ? (
-        <p className="text-sm text-ink-muted">No outcomes of your own. Calls still get sorted.</p>
+        <p className="text-body text-ink-muted">No outcomes of your own. Calls still get sorted.</p>
       ) : (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className={DISCLOSURE_LIST}>
           {rows.map((row, index) => {
             const named = row.label.trim() || "this outcome";
             return (
-              <li key={row.uid} className="py-3">
-                <div className="flex items-center justify-between gap-2">
-                  {/* The dot the call log draws for calls filed here, so the colour is learnt
-                      where it is chosen; the lead stage below says it in words. */}
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted">
-                    <OutcomeDot kind={businessOutcomeKind(row.key, row.lead_status)} />
-                    Outcome {index + 1}
-                  </span>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button type="button" onClick={() => move(index, -1)} disabled={disabled || index === 0} aria-label={`Move ${named} up`} className={SECONDARY_BUTTON_SM}>
-                      <ChevronUp aria-hidden className="h-4 w-4" />
-                    </button>
-                    <button type="button" onClick={() => move(index, 1)} disabled={disabled || index === rows.length - 1} aria-label={`Move ${named} down`} className={SECONDARY_BUTTON_SM}>
-                      <ChevronDown aria-hidden className="h-4 w-4" />
-                    </button>
-                    <button type="button" onClick={() => setRows((current) => current.filter((r) => r.uid !== row.uid))} disabled={disabled} aria-label={`Delete ${named}`} className={SECONDARY_BUTTON_SM}>
-                      <Trash2 aria-hidden className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-                <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
+              <li key={row.uid}>
+                {/* Folded to its name, meaning and stage: ten open forms are three screens tall. */}
+                <Disclosure
+                  variant="row"
+                  headingLevel={3}
+                  title={row.label.trim() || "New outcome"}
+                  subtitle={row.meaning.trim() || undefined}
+                  defaultOpen={row.uid === added}
+                  status={
+                    // The dot the call log draws for calls filed here, so the colour is learnt
+                    // where it is chosen.
+                    <span className="inline-flex items-center gap-1.5">
+                      <OutcomeDot kind={businessOutcomeKind(row.key, row.lead_status)} />
+                      {moveWords[row.lead_status]}
+                    </span>
+                  }
+                >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
                   <div>
                     <label className="block">
                       <span className={FIELD_LABEL}>Outcome name</span>
                       <input
                         {...validation.field(`label-${row.uid}`, "Give this outcome a name.")}
                         required
+                        data-outcome={row.uid}
+                        onBlur={() => setLeftBlank(row.label.trim() === "" ? row.uid : null)}
                         maxLength={40}
                         value={row.label}
                         disabled={disabled}
@@ -446,6 +492,9 @@ function OutcomesEditor({
                       />
                     </label>
                     {validation.error(`label-${row.uid}`)}
+                    {leftBlank === row.uid && row.label.trim() === "" && !validation.message(`label-${row.uid}`) ? (
+                      <p className="mt-1 text-meta text-danger">Give this outcome a name.</p>
+                    ) : null}
                   </div>
                   <label className="block">
                     <span className={FIELD_LABEL}>Moves the lead to</span>
@@ -507,6 +556,20 @@ function OutcomesEditor({
                     />
                   </label>
                 </div>
+                  <div className="mt-4 flex items-center gap-2">
+                    <button type="button" onClick={() => move(index, -1)} disabled={disabled || index === 0} aria-label={`Move ${named} up`} title="Move up" className={SECONDARY_BUTTON_SM}>
+                      <ChevronUp aria-hidden className="h-4 w-4" />
+                    </button>
+                    <button type="button" onClick={() => move(index, 1)} disabled={disabled || index === rows.length - 1} aria-label={`Move ${named} down`} title="Move down" className={SECONDARY_BUTTON_SM}>
+                      <ChevronDown aria-hidden className="h-4 w-4" />
+                    </button>
+                    <span aria-hidden className="mx-1 h-5 w-px bg-line" />
+                    <button type="button" onClick={() => askDelete(row)} disabled={disabled} aria-label={`Delete ${named}`} className={SECONDARY_BUTTON_SM}>
+                      <Trash2 aria-hidden className="h-4 w-4" />
+                      Delete
+                    </button>
+                  </div>
+                </Disclosure>
               </li>
             );
           })}
@@ -517,14 +580,31 @@ function OutcomesEditor({
         type="button"
         className={SECONDARY_BUTTON}
         disabled={disabled || rows.length >= max}
-        onClick={() =>
-          setRows((current) => [...current, { uid: uid(), key: null, label: "", meaning: "", counts_when: "", not_when: "", lead_status: "contacted" }])
-        }
+        onClick={add}
       >
         <Plus aria-hidden className="h-4 w-4" />
         {rows.length >= max ? `At most ${max} outcomes` : "Add an outcome"}
       </button>
+      {deleting ? (
+        <ConfirmDialog
+          title={`Delete “${deleting.label.trim() || "this outcome"}”?`}
+          confirmLabel="Delete"
+          pendingLabel="Deleting…"
+          error={null}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => {
+            remove(deleting.uid);
+            setDeleting(null);
+          }}
+        >
+          <p>New calls are no longer sorted under it.</p>
+          <p>Calls already sorted keep it.</p>
+        </ConfirmDialog>
+      ) : null}
 
+      {/* Held at the foot of the screen: the list saves itself, and the box being typed in can be
+          three screens above the end of the section. */}
+      <div className="sticky bottom-0 z-sticky space-y-3 border-t border-line bg-surface py-3">
       {save.error && <ProblemNotice error={save.error} />}
       {conflict && (
         <div className="flex flex-wrap items-center gap-3">
@@ -541,19 +621,22 @@ function OutcomesEditor({
       )}
       {loadError != null && <ProblemNotice error={loadError} />}
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4" role="status" aria-live="polite">
+      <div className="flex flex-wrap items-center gap-3" role="status" aria-live="polite">
         <SavedTick at={save.isSuccess && !dirty ? save.submittedAt : 0} />
         <span className="text-meta text-ink-muted">
           {conflict
             ? "Not saved yet. Load the latest first."
             : problem
-            ? `Not saved yet: ${problem}`
-            : isPending || (dirty && wire !== refused)
-              ? "Saving…"
-              : dirty
-                ? "Not saved. Change it to try again."
-                : "Changes save on their own. Sorted calls keep their outcome."}
+              ? `Not saved yet: ${problem}`
+              : isPending || (dirty && wire !== refused)
+                ? "Saving…"
+                : dirty
+                  ? "Not saved. Change it to try again."
+                  : naming
+                    ? "Name the new outcome to save it."
+                    : "Changes save on their own. Sorted calls keep their outcome."}
         </span>
+      </div>
       </div>
     </form>
   );

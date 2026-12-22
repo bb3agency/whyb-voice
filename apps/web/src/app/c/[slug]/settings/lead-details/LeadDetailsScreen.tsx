@@ -3,7 +3,7 @@
 import { useActionFeedback } from "@/components/arc/feedback";
 import { CallOutcomesView } from "@/components/leadFields/CallOutcomesView";
 import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { LEAD_DETAILS_LINE, LeadDetailsView, type JobLinks } from "@/components/leadFields/LeadDetailsView";
 import { StageNamesView } from "@/components/leadFields/StageNamesView";
 import { ProblemNotice, Skeleton, formatCountOf } from "@/components/ui";
@@ -123,13 +123,27 @@ export function LeadDetailsScreen() {
     return (
       <PageStack>
         <PageTop summary={LEAD_DETAILS_LINE} />
-        <Panel>
-          {fields.error ? (
-            <ProblemNotice error={fields.error} onRetry={() => void fields.refetch()} />
-          ) : (
-            <Skeleton rows={8} label={`Loading the ${nouns.lead} details`} />
-          )}
-        </Panel>
+        {fields.error ? (
+          <Panel>
+            <ProblemNotice
+              what={`Your ${nouns.lead} details did not load.`}
+              error={fields.error}
+              onRetry={() => void fields.refetch()}
+            />
+          </Panel>
+        ) : (
+          <PageColumns
+            side={
+              <Panel>
+                <Skeleton rows={4} />
+              </Panel>
+            }
+          >
+            <Panel>
+              <Skeleton rows={8} label={`Loading the ${nouns.lead} details`} />
+            </Panel>
+          </PageColumns>
+        )}
       </PageStack>
     );
   const adding = fields.data.jobs.filter((job) => job.fields.length > 0).length;
@@ -149,7 +163,7 @@ export function LeadDetailsScreen() {
           </>
         }
       />
-      {fields.error ? <ProblemNotice error={fields.error} onRetry={() => void fields.refetch()} /> : null}
+      {fields.error ? <ProblemNotice what={`Your ${nouns.lead} details did not load.`} error={fields.error} onRetry={() => void fields.refetch()} /> : null}
       <LeadDetailsView
         data={fields.data}
         audience="client"
@@ -162,7 +176,7 @@ export function LeadDetailsScreen() {
           !outcomes.data ? (
             <Panel>
               {outcomes.error ? (
-                <ProblemNotice error={outcomes.error} onRetry={() => void outcomes.refetch()} />
+                <ProblemNotice what="How calls end did not load." error={outcomes.error} onRetry={() => void outcomes.refetch()} />
               ) : (
                 <Skeleton rows={4} label="Loading how calls end" />
               )}
@@ -185,7 +199,7 @@ export function LeadDetailsScreen() {
           !stages.data ? (
             <Panel>
               {stages.error ? (
-                <ProblemNotice error={stages.error} onRetry={() => void stages.refetch()} />
+                <ProblemNotice what="Your stage names did not load." error={stages.error} onRetry={() => void stages.refetch()} />
               ) : (
                 <Skeleton rows={3} label="Loading the stage names" />
               )}

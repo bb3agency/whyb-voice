@@ -15,7 +15,7 @@ import { useState } from "react";
 import { Pencil } from "lucide-react";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 
-import { ActionButton } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { FIELD, FilterChip, ProblemNotice, SECONDARY_BUTTON, StageDot } from "@/components/ui";
 import type { LeadStages, StageKey, StageSuggestions } from "@/lib/api/leadStages";
@@ -45,6 +45,7 @@ export function StageNamesView({
   save: UseMutationResult<LeadStages, Error, Partial<Record<StageKey, string>>>;
 }) {
   const [names, setNames] = useState<Record<string, string> | null>(null);
+  const saving = useActionFeedback(save, { errorDisplay: "inline", successToast: "Names saved" });
   const editing = names !== null;
   const offered = Object.fromEntries((suggestions.data?.suggestions ?? []).map((s) => [s.key, s.names]));
   const start = () => {
@@ -114,15 +115,15 @@ export function StageNamesView({
               </li>
             ))}
           </ul>
+          <p className="text-meta text-ink-muted">Leave one empty to use the usual name.</p>
           {save.error ? <ProblemNotice error={save.error} /> : null}
           <div className="flex flex-wrap items-center gap-3">
-            <ActionButton type="submit" status={save.isPending ? "pending" : "idle"} pendingLabel="Saving…">
+            <ActionButton type="submit" status={saving.status} pendingLabel="Saving…">
               Save names
             </ActionButton>
             <button type="button" className={SECONDARY_BUTTON} onClick={() => setNames(null)}>
               Cancel
             </button>
-            <span className="text-meta text-ink-muted">Leave one empty to use the usual name.</span>
           </div>
         </form>
       ) : (
@@ -133,7 +134,7 @@ export function StageNamesView({
                 <StageDot stage={stage.key} />
               </span>
               <span className="min-w-0">
-                <span className="block text-body font-medium text-ink">{stage.label}</span>
+                <span className="block text-body font-semibold text-ink">{stage.label}</span>
                 <span className="block text-meta text-ink-muted">{STAGE_MEANING[stage.key]}</span>
               </span>
             </li>

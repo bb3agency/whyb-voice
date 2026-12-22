@@ -30,18 +30,19 @@ import {
 } from "@/app/c/[slug]/campaigns/CampaignNotes";
 import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { EmptyState } from "@/components/console/emptyState";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
   FIELD,
-  PRIMARY_BUTTON_SM,
+  NoticeBox,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
   Skeleton,
-  formatISTStamp,
+  formatIST,
 } from "@/components/ui";
 import type { JobKind } from "@/lib/api/campaignWorkspace";
 import type {
@@ -133,8 +134,8 @@ export function LeadDetailsView({
     <>
       <Section
         panel
-        title="New ones start with"
-        description={<Origin data={data} your={your} />}
+        title="New campaigns and lines start with"
+        description={origin(data, your)}
       >
         <StartingSet data={data} canWrite={canWrite} writes={writes} audience={audience} />
       </Section>
@@ -178,10 +179,11 @@ export function LeadDetailsView({
           <InOrder place={2}>
             <div className="flex flex-col gap-(--panel-gap)">
               {lists}
-              {after}
             </div>
           </InOrder>
         </PageColumns>
+        {/* Across both columns: beside the short side it left a third of the page empty. */}
+        {after}
       </>
     );
   return (
@@ -212,6 +214,7 @@ function CoreFields({
   rename: UseMutationResult<LeadFields, Error, CoreLabelsIn>;
 }) {
   const [names, setNames] = useState<Record<string, string> | null>(null);
+  const renaming = useActionFeedback(rename, { errorDisplay: "inline", successToast: "Names saved" });
   const editing = names !== null;
   const start = () => {
     rename.reset();
@@ -269,15 +272,15 @@ function CoreFields({
               </li>
             ))}
           </ul>
+          <p className="text-meta text-ink-muted">Leave one empty to use the usual name.</p>
           {rename.error ? <ProblemNotice error={rename.error} /> : null}
           <div className="flex flex-wrap items-center gap-3">
-            <ActionButton type="submit" status={rename.isPending ? "pending" : "idle"} pendingLabel="Saving…">
+            <ActionButton type="submit" status={renaming.status} pendingLabel="Saving…">
               Save names
             </ActionButton>
             <button type="button" className={SECONDARY_BUTTON} onClick={() => setNames(null)}>
               Cancel
             </button>
-            <span className="text-meta text-ink-muted">Leave one empty to use the usual name.</span>
           </div>
         </form>
       ) : (
@@ -286,7 +289,7 @@ function CoreFields({
             <li key={field.key} className="flex min-w-0 items-start gap-2">
               <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint" />
               <span className="min-w-0">
-                <span className="block text-body font-medium text-ink">{field.label}</span>
+                <span className="block text-body font-semibold text-ink">{field.label}</span>
                 <span className="block text-meta text-ink-muted">
                   {lookup(CORE_MEANING, field.key) ?? field.label}
                 </span>
@@ -305,17 +308,17 @@ export function keptDraft(data: Pick<LeadFields, "draft">): boolean {
   return draft?.status === "done" && draft.reviewed && draft.fields.length > 0;
 }
 
-function Origin({ data, your }: { data: LeadFields; your: string }) {
+/** Where the starting set came from; nothing while there is none to speak of. */
+function origin(data: LeadFields, your: string): ReactNode {
   if (data.draft?.status === "done" && !data.draft.reviewed) {
     return (
       <>
-        Drafted from {your} business details. Keep what fits.{" "}
-        <Why inline>Nothing changes until they are kept.</Why>
+        Drafted from {your} business details. Nothing changes until they are kept.
       </>
     );
   }
   if (data.draft && keptDraft(data)) {
-    const when = data.draft.completed_at ? ` on ${formatISTStamp(data.draft.completed_at)}` : "";
+    const when = data.draft.completed_at ? ` on ${formatIST(data.draft.completed_at)}` : "";
     return (
       <>
         Drafted from {your} business details{when}.{" "}
@@ -323,6 +326,7 @@ function Origin({ data, your }: { data: LeadFields; your: string }) {
       </>
     );
   }
+  if (data.starting_fields.length === 0) return undefined;
   if (data.has_standard_set) {
     return <>Standard details for {data.business_type_label.toLowerCase()}.</>;
   }
@@ -343,9 +347,10 @@ function StartingSet({
   const status = data.draft?.status;
   if (status === "queued" || status === "running") return <Drafting />;
   const noFieldsAnywhere = data.jobs.every((job) => job.fields.length === 0) && data.starting_fields.length === 0;
+  const offering = data.can_draft && noFieldsAnywhere;
   return (
     <div className="space-y-6">
-      {data.can_draft && noFieldsAnywhere && (
+      {offering && (
         <DraftOffer data={data} canWrite={canWrite} draft={writes.draft} audience={audience} />
       )}
       {data.draft?.status === "done" && !data.draft.reviewed ? (
@@ -357,7 +362,8 @@ function StartingSet({
           audience={audience}
         />
       ) : (
-        <StartAgain data={data} canWrite={canWrite} replace={writes.replace} />
+        // The offer above already says there is nothing here yet.
+        !offering && <StartAgain data={data} canWrite={canWrite} replace={writes.replace} />
       )}
     </div>
   );
@@ -391,7 +397,7 @@ function DraftOffer({
   const failed = data.draft?.status === "failed";
   return (
     <div className={OWN_BOX}>
-      <p className="text-sm font-medium text-ink">
+      <p className="text-body font-semibold text-ink">
         {failed ? "The details could not be drafted last time." : "Nothing here yet."}
       </p>
       <p className="mt-1 max-w-prose text-sm text-ink-muted [text-wrap:pretty]">
@@ -451,6 +457,21 @@ function DraftReview({
 }) {
   const [kept, setKept] = useState<Set<string>>(() => new Set(draft.fields.map((f) => f.key)));
   const picks = useJobPicks(jobs);
+  const toasts = useToast();
+  // From the write's own promise: this panel gives way to the kept list before a callback of its
+  // own could say how many campaigns took the details.
+  const send = (body: DraftReviewIn) =>
+    void review
+      ?.mutateAsync(body)
+      .then((answer) =>
+        toasts.toast({
+          kind: "success",
+          title: body.keep.length === 0 ? "None kept" : body.keep.length === 1 ? "1 detail kept" : `${body.keep.length} details kept`,
+          description: body.jobs?.length ? appliedSentence(answer) : undefined,
+        }),
+      )
+      // The refusal stands above the buttons.
+      .catch(() => undefined);
   const count = kept.size;
   const owner = audience === "client" && review !== undefined;
   const busy = review?.isPending ?? false;
@@ -489,7 +510,7 @@ function DraftReview({
                   />
                 )}
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-ink">{field.label}</span>
+                  <span className="block text-body font-semibold text-ink">{field.label}</span>
                   {field.reason && <span className="block text-xs text-ink-muted">{field.reason}</span>}
                 </span>
               </label>
@@ -508,7 +529,7 @@ function DraftReview({
               status={busy && !keepingNone ? "pending" : "idle"}
               pendingLabel="Keeping…"
               disabled={!canWrite || count === 0 || (busy && keepingNone)}
-              onClick={() => review.mutate({ keep: [...kept], jobs: picks.refs })}
+              onClick={() => send({ keep: [...kept], jobs: picks.refs })}
             >
               {count === draft.fields.length ? `Keep all ${count}` : `Keep ${count} of ${draft.fields.length}`}
             </ActionButton>
@@ -516,7 +537,7 @@ function DraftReview({
               variant="secondary"
               status={busy && keepingNone ? "pending" : "idle"}
               disabled={!canWrite || (busy && !keepingNone)}
-              onClick={() => review.mutate({ keep: [], jobs: [] })}
+              onClick={() => send({ keep: [], jobs: [] })}
             >
               Keep none
             </ActionButton>
@@ -586,9 +607,9 @@ function StartAgainPanel({
     <div className={`space-y-3 ${OWN_BOX}`}>
       <ApplyToJobs jobs={jobs} picks={picks} disabled={replace.isPending} legend="Replace the list on" />
       {replace.data && !confirming && (
-        <p role="status" className="text-sm text-ink-muted">
+        <NoticeBox tone="ok" role="status">
           {appliedSentence(replace.data)}
-        </p>
+        </NoticeBox>
       )}
       {replace.error && !confirming && <ProblemNotice error={replace.error} />}
       <div className="flex flex-wrap items-center gap-2">
@@ -600,7 +621,7 @@ function StartAgainPanel({
             setConfirming(true);
           }}
         >
-          Replace on {picks.refs.length}
+          {picks.refs.length === 0 ? "Replace" : `Replace on ${picks.refs.length}`}
         </ActionButton>
         <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
           Close
@@ -615,9 +636,22 @@ function StartAgainPanel({
           successLabel="Replaced"
           error={replace.error}
           onCancel={() => setConfirming(false)}
-          onConfirm={() => replace.mutate({ jobs: picks.refs }, { onSuccess: () => setConfirming(false) })}
+          onConfirm={() => replace.mutate(
+              { jobs: picks.refs },
+              {
+                onSuccess: () => {
+                  setConfirming(false);
+                  picks.setPicked(new Set());
+                },
+              },
+            )}
         >
-          <p>They will note {fields.map((field) => field.label).join(", ")} from their next call.</p>
+          <p>From their next call they will note:</p>
+          <ul className="list-disc space-y-0.5 pl-5">
+            {fields.map((field) => (
+              <li key={field.key}>{field.label}</li>
+            ))}
+          </ul>
           <p>Past answers stay on their leads and calls.</p>
         </ConfirmDialog>
       )}
@@ -634,7 +668,7 @@ const LIST_COPY: Record<JobKind, { title: string; empty: string; create: string;
   },
   line: {
     title: "Inbound lines",
-    empty: "No Inbound lines yet",
+    empty: "No inbound lines yet",
     create: "New line",
     hint: "Each line notes its own list.",
   },
@@ -670,7 +704,7 @@ function JobList({
           hint={audience === "operator" ? "The client has none yet." : "New ones start with the details above."}
           action={
             links && canWrite ? (
-              <Link href={links.create(kind)} className={PRIMARY_BUTTON_SM}>
+              <Link href={links.create(kind)} className={SECONDARY_BUTTON}>
                 <Plus aria-hidden className="h-4 w-4" />
                 {copy.create}
               </Link>
@@ -678,7 +712,7 @@ function JobList({
           }
         />
       ) : (
-        <FoldGroup className="space-y-8">
+        <FoldGroup className="space-y-3">
           {jobs.map((job) => (
             <JobNotes
               key={job.id}
@@ -704,7 +738,7 @@ function JobHint({ job, links }: { job: LeadFieldsJob; links: JobLinks | null })
     <span className="flex flex-wrap items-center gap-x-2">
       <span>In {job.agent_name}&apos;s voice.</span>
       {links && (
-        <Link href={links.open(job.kind, job.id)} className="font-medium text-brand-strong hover:underline">
+        <Link href={links.open(job.kind, job.id)} className="font-emphasis text-brand-strong hover:underline">
           {job.kind === "campaign" ? "Open campaign" : "Open line"}
         </Link>
       )}

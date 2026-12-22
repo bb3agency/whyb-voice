@@ -102,14 +102,14 @@ export function LeadSuggestions({
 
   return (
     <section aria-labelledby="lead-suggestions-heading" className="rounded-card border border-line p-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 id="lead-suggestions-heading" className="text-body font-semibold text-ink">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 id="lead-suggestions-heading" className="whitespace-nowrap text-body font-semibold text-ink">
           {count ? `Suggested changes (${count})` : "Suggested changes"}
         </h3>
         {canWrite && !reading && (
           <ActionButton
             variant="text"
-            className="shrink-0 text-xs"
+            className="-my-1 shrink-0"
             status={check.isPending ? "pending" : "idle"}
             pendingLabel="Starting…"
             onClick={() => check.mutate()}
@@ -119,7 +119,7 @@ export function LeadSuggestions({
         )}
       </div>
 
-      <p role="status" aria-live="polite" className="mt-0.5 text-xs text-ink-muted">
+      <p role="status" aria-live="polite" className="mt-0.5 text-meta text-ink-muted">
         {reading ? (
           <span className="text-shimmer">Checking what it’s for, the script and recent calls…</span>
         ) : count ? (
@@ -161,7 +161,7 @@ export function LeadSuggestions({
         </div>
       )}
       {dirty && count > 0 && canWrite && (
-        <p className="mt-2 text-xs text-ink-muted">Save or undo the changes below to accept one.</p>
+        <p className="mt-2 text-meta text-ink-muted">Save or undo the changes below to accept one.</p>
       )}
       {api.kept ? (
         <div className="mt-2 space-y-2">
@@ -209,7 +209,7 @@ function Row({
     <li className="py-2.5">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-medium text-ink">{title(s)}</p>
+          <p className="break-words text-body font-semibold text-ink">{title(s)}</p>
           {s.values.length > 0 ? (
             <ul aria-label={s.kind === "remove_fields" ? "Details" : "Choices"} className="mt-1 flex flex-wrap gap-1">
               {s.values.map((value) => (
@@ -224,29 +224,27 @@ function Row({
               ))}
             </ul>
           ) : (
-            s.kind === "new_field" && <p className="mt-0.5 text-xs text-ink-muted">In the caller&apos;s own words</p>
+            s.kind === "new_field" && <p className="mt-0.5 text-meta text-ink-muted">In the caller&apos;s own words</p>
           )}
-          <p className="mt-1 text-xs text-ink-faint">
-            {evidence(s)}
-            <span aria-hidden> · </span>
-            <button
-              type="button"
-              className="text-ink-muted underline decoration-line underline-offset-2 hover:text-ink"
-              aria-expanded={why}
-              aria-controls={reasonId}
-              onClick={() => setWhy((open) => !open)}
-            >
-              {why ? "Hide" : "Why?"}
-            </button>
-          </p>
+          <p className="mt-1 text-meta text-ink-muted">{evidence(s)}</p>
+          <button
+            type="button"
+            className="-mx-1 inline-flex min-h-6 items-center rounded-sm px-1 text-meta text-ink-muted underline decoration-line underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+            aria-expanded={why}
+            aria-controls={reasonId}
+            onClick={() => setWhy((open) => !open)}
+          >
+            {why ? "Hide" : "Why?"}
+          </button>
           {why && (
-            <p id={reasonId} className="mt-1 max-w-prose text-xs text-ink-muted [text-wrap:pretty]">
+            <p id={reasonId} className="mt-1 max-w-prose text-meta text-ink [text-wrap:pretty]">
               {s.reason}
             </p>
           )}
         </div>
         {canWrite && (
-          <div className="flex shrink-0 items-center gap-0.5">
+          // The cross itself ends on the card's edge, where the row's rule ends.
+          <div className="-mr-2.5 flex shrink-0 items-center gap-0.5 touch:-mr-4">
             <button type="button" className={SECONDARY_BUTTON_SM} disabled={acceptDisabled} onClick={onAccept}>
               {accepting ? "Accepting…" : "Accept"}
             </button>

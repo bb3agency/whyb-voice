@@ -350,6 +350,55 @@ describe("how calls end (D-836)", () => {
     expect(calls.filter((c) => c.path === "/v1/agents/a1/call-outcomes")).toHaveLength(1);
   });
 
+  it("asks before an outcome is deleted, and Cancel keeps it", async () => {
+    const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields(),
+      "/v1/call-outcomes": callOutcomes({ agents: [owned] }),
+      "PUT /v1/agents/a1/call-outcomes": owned,
+    });
+    await screen.findByRole("heading", { name: "How calls end" });
+    const bin = () => screen.getByRole("button", { name: /^Delete .*Not interested/, hidden: true });
+    fireEvent.click(bin());
+    const ask = await screen.findByRole("dialog", { name: /Delete “Not interested”/ });
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    expect(bin()).toBeTruthy();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+
+    fireEvent.click(bin());
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /Delete “Not interested”/ })).getByRole("button", { name: "Delete" }));
+    await waitFor(
+      () => {
+        const put = calls.find((c) => c.method === "PUT");
+        const sent = JSON.parse(put?.body ?? "{}") as { outcomes: { label: string }[] };
+        expect(sent.outcomes.map((o) => o.label)).toEqual(["Wants to buy or book"]);
+      },
+      { timeout: 4000 },
+    );
+  });
+
+  it("saves the other outcomes while a new one still has no name", async () => {
+    const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields(),
+      "/v1/call-outcomes": callOutcomes({ agents: [owned] }),
+      "PUT /v1/agents/a1/call-outcomes": owned,
+    });
+    await screen.findByRole("heading", { name: "How calls end" });
+    fireEvent.click(screen.getByRole("button", { name: "Add an outcome" }));
+    fireEvent.change(screen.getAllByRole("textbox", { name: "Outcome name", hidden: true })[0], { target: { value: "Wants to buy" } });
+    await waitFor(
+      () => {
+        const put = calls.find((c) => c.method === "PUT");
+        const sent = JSON.parse(put?.body ?? "{}") as { outcomes: { label: string }[] };
+        expect(sent.outcomes.map((o) => o.label)).toEqual(["Wants to buy", "Not interested"]);
+      },
+      { timeout: 4000 },
+    );
+  });
+
   it("keeps the field being typed in when an autosave lands, and learns the new outcome's key", async () => {
     const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
     const stored = {
