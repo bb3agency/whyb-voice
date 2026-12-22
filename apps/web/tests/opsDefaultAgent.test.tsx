@@ -48,6 +48,7 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
     preview_source: "vendor",
     used_by: { live: 0, ready: 0, not_published: 0, total: 0 },
     person_clone: false,
+    person_clone_fixed: false,
     clone_consent: null,
     clone_blocker: null,
     ...over,

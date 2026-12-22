@@ -9,10 +9,13 @@ import {
   formatINRExact,
   formatRupeeRateExact,
 } from "@/components/ui";
+import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Why } from "@/components/why";
+import { formatDay } from "@/lib/api/replyTimes";
 import {
   useTtsSpeakingRate,
   type FleetSpend,
+  type KoyalUsageDay,
   type SpeakingRatePoint,
   type TtsSpeakingRate,
 } from "@/lib/api/spend";
@@ -43,6 +46,7 @@ export function VoiceCostModel({ board }: { board: FleetSpend | undefined }) {
     <Disclosure title="Voice cost model" subtitle={subtitle}>
       <div className="space-y-6">
         <TtsPlanSection board={board} />
+        <KoyalUsageSection days={board?.koyal_usage ?? []} />
         <section className="space-y-3">
           <h3 className="text-body font-semibold text-ink">TTS speaking rate — measured</h3>
           {query.error ? (
@@ -96,6 +100,60 @@ function TtsPlanSection({ board }: { board: FleetSpend | undefined }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+const KOYAL_COLUMNS: DataColumn<KoyalUsageDay>[] = [
+  { id: "day", header: "Read on", cell: (day) => formatDay(day.day) },
+  { id: "billed", header: "Plivo billed", align: "right", cell: (day) => <Count of={day.billed} /> },
+  { id: "ours", header: "We recorded", align: "right", cell: (day) => <Count of={day.ours} /> },
+  {
+    id: "gap",
+    header: "Gap",
+    align: "right",
+    cell: (day) =>
+      day.gap_pct === null ? (
+        <span className="text-ink-muted">
+          {day.restarted ? "Plivo's count started again" : "First reading"}
+        </span>
+      ) : (
+        <span className={`tabular-nums ${day.apart ? "font-semibold text-danger" : ""}`}>
+          {day.gap_pct}%{day.apart && ", too far apart"}
+        </span>
+      ),
+  },
+];
+
+function Count({ of }: { of: number | null }) {
+  return <span className="tabular-nums">{of === null ? "—" : formatCount(of)}</span>;
+}
+
+/**
+ * WHAT PLIVO COUNTED vs WHAT WE COUNTED, a day a row. Absent until a speech account is saved:
+ * an empty table would read as a bill of nothing.
+ */
+function KoyalUsageSection({ days }: { days: KoyalUsageDay[] }) {
+  if (days.length === 0) return null;
+  return (
+    <section className="space-y-3">
+      <h3 className="text-body font-semibold text-ink">
+        Koyal characters: Plivo&apos;s count and ours
+      </h3>
+      <DataTable
+        rows={days}
+        columns={KOYAL_COLUMNS}
+        getRowId={(day) => day.day}
+        label="Koyal characters by day"
+        maxRows={7}
+      />
+      <Why>
+        <p>
+          Read once a day, early in the morning, so a row covers the 24 hours before it. The delay
+          measure&apos;s own lines are in Plivo&apos;s count and not in ours. The gap that alarms is
+          set in Platform configuration.
+        </p>
+      </Why>
     </section>
   );
 }

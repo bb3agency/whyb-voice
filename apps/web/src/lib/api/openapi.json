@@ -33953,6 +33953,13 @@
             "title": "Cost Inr",
             "type": "string"
           },
+          "koyal_usage": {
+            "items": {
+              "$ref": "#/components/schemas/KoyalUsageOut"
+            },
+            "title": "Koyal Usage",
+            "type": "array"
+          },
           "margin_inr": {
             "title": "Margin Inr",
             "type": "string"
@@ -38231,6 +38238,10 @@
             "title": "Person Clone",
             "type": "boolean"
           },
+          "person_clone_fixed": {
+            "title": "Person Clone Fixed",
+            "type": "boolean"
+          },
           "preview_available": {
             "title": "Preview Available",
             "type": "boolean"
@@ -38362,6 +38373,7 @@
           "tones",
           "languages",
           "person_clone",
+          "person_clone_fixed",
           "clone_consent",
           "clone_blocker"
         ],
@@ -41756,6 +41768,68 @@
           "pinned_not_yet_on"
         ],
         "title": "KnowsOut",
+        "type": "object"
+      },
+      "KoyalUsageOut": {
+        "additionalProperties": false,
+        "description": "The characters Plivo billed for Koyal speech between two morning readings, beside ours.",
+        "properties": {
+          "apart": {
+            "title": "Apart",
+            "type": "boolean"
+          },
+          "billed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billed"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "gap_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap Pct"
+          },
+          "ours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ours"
+          },
+          "restarted": {
+            "title": "Restarted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "billed",
+          "ours",
+          "gap_pct",
+          "apart",
+          "restarted"
+        ],
+        "title": "KoyalUsageOut",
         "type": "object"
       },
       "KycDocumentOut": {

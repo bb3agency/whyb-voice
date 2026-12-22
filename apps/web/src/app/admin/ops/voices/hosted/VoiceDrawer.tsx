@@ -618,9 +618,13 @@ function CloneSection({ voice }: { voice: HostedVoice }) {
       <SectionTitle>Cloned voice of a real person</SectionTitle>
       <ToggleSwitch
         label="A cloned voice of a real person"
-        hint="Clients see the name above. Record the speaker's consent once."
+        hint={
+          voice.person_clone_fixed
+            ? "Made for our own account, so it stays marked. Record the speaker's consent once."
+            : "Clients see the name above. Record the speaker's consent once."
+        }
         checked={voice.person_clone || recording}
-        disabled={markFeedback.status === "pending"}
+        disabled={voice.person_clone_fixed || markFeedback.status === "pending"}
         onChange={(on) => {
           // With no consent on file the server refuses the bare mark on an offered voice, so
           // switching on opens the consent form; recording it sets the mark too.

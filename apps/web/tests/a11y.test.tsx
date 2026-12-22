@@ -716,6 +716,7 @@ const FLEET_SPEND = {
   // The POPULATED vendor card, because this file exists to sweep the state that renders the
   // most markup: a plan fee, an attribution against it and the allotment nobody used. The
   // empty-list branch is a paragraph and has nothing for axe to find.
+  koyal_usage: [{ day: "2026-12-22", billed: 120000, ours: 90000, gap_pct: "25.0", apart: true, restarted: false }],
   tts_plan: [
     {
       provider: "cartesia",
@@ -4591,6 +4592,7 @@ function hostedVoice(over: Partial<HostedVoice> = {}): HostedVoice {
     preview_source: "upload",
     used_by: { live: 0, ready: 0, not_published: 0, total: 0 },
     person_clone: false,
+    person_clone_fixed: false,
     clone_consent: null,
     clone_blocker: null,
     ...over,

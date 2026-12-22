@@ -1245,6 +1245,35 @@ describe("the voice vendors' bill on the money board", () => {
     expect(container.textContent).not.toContain("2438.45");
   });
 
+  it("sets Plivo's count of the Koyal characters beside ours, and says which day is too far", async () => {
+    const day = { day: "2026-12-22", billed: 120000, ours: 90000, gap_pct: "25.0", apart: true, restarted: false };
+    const empty = { billed: null, ours: null, gap_pct: null, apart: false };
+    await renderAdminRoute(<FleetSpendPage />, {
+      [FLEET_ROUTE]: {
+        ...FLEET,
+        koyal_usage: [
+          day,
+          { ...day, day: "2026-12-21", ours: 119000, gap_pct: "0.8", apart: false },
+          { ...day, ...empty, day: "2026-12-20", restarted: true },
+          { ...day, ...empty, day: "2026-12-19" },
+        ],
+      },
+      [TTS_ROUTE]: TTS_MEASURED,
+    });
+    await screen.findByRole("heading", { name: "Koyal characters: Plivo's count and ours" });
+    const cells = screen.getAllByRole("row").map((r) => r.textContent ?? "");
+    expect(cells.some((c) => c.includes("1,20,000") && c.includes("25.0%, too far apart"))).toBe(true);
+    expect(cells.some((c) => c.includes("0.8%") && !c.includes("too far"))).toBe(true);
+    expect(cells.some((c) => c.includes("Plivo's count started again"))).toBe(true);
+    expect(cells.some((c) => c.includes("First reading"))).toBe(true);
+  });
+
+  it("shows no Koyal count while no speech account is saved", async () => {
+    await renderAdminRoute(<FleetSpendPage />, { [FLEET_ROUTE]: FLEET, [TTS_ROUTE]: TTS_MEASURED });
+    await screen.findByText("Voice vendors — plan spend against attributed");
+    expect(screen.queryByText(/Koyal characters/)).toBeNull();
+  });
+
   it("warns that an unpriced vendor attributes no cost at all", async () => {
     const { container } = await renderAdminRoute(<FleetSpendPage />, {
       [FLEET_ROUTE]: {

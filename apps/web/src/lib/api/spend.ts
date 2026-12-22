@@ -73,6 +73,7 @@ export type AbsorbedAiSpend = Schemas["AbsorbedAiSpendOut"];
 
 /** Every live client's month, worst margin first. Admin realm only. */
 export type FleetSpend = Schemas["FleetSpendOut"];
+export type KoyalUsageDay = Schemas["KoyalUsageOut"];
 export type FleetTenant = Schemas["FleetTenantOut"];
 
 /**

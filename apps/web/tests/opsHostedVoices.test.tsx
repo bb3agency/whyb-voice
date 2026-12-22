@@ -92,6 +92,7 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
     preview_source: "upload",
     used_by: { live: 0, ready: 0, not_published: 0, total: 0 },
     person_clone: false,
+    person_clone_fixed: false,
     clone_consent: null,
     clone_blocker: null,
     ...over,
@@ -810,6 +811,17 @@ describe("a cloned voice of a real person (D-721)", () => {
     expect(sent.form.get("consented_on")).toBe(today);
     expect(String(sent.form.get("statement"))).toMatch(/cloned copy of my voice/);
     expect(sent.form.get("document")).toBeInstanceOf(File);
+  });
+
+  it("a voice made for our own account asks for the consent and cannot be unmarked", async () => {
+    const ours = voice({ ...PERSON_CLONE, person_clone_fixed: true });
+    renderAdminPage(<VoicesPage />, routes({ [HOSTED_VOICES_PROBE_PATH]: hosted({ voices: [ours] }) }));
+
+    const drawer = await openVoice("Aditya");
+    const mark = within(drawer).getByRole("switch", { name: /A cloned voice of a real person/ }) as HTMLInputElement;
+    expect(mark.disabled).toBe(true);
+    expect(mark.checked).toBe(true);
+    expect(within(drawer).getByRole("button", { name: "Record consent" })).toBeTruthy();
   });
 
   it("switching an offered voice to cloned opens the consent form instead of a refusal", async () => {

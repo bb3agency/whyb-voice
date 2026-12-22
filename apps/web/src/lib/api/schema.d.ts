@@ -30381,6 +30381,8 @@ export interface components {
             clients: number;
             /** Cost Inr */
             cost_inr: string;
+            /** Koyal Usage */
+            koyal_usage?: components["schemas"]["KoyalUsageOut"][];
             /** Margin Inr */
             margin_inr: string;
             /** Margin Pct */
@@ -31798,6 +31800,8 @@ export interface components {
             offered: boolean;
             /** Person Clone */
             person_clone: boolean;
+            /** Person Clone Fixed */
+            person_clone_fixed: boolean;
             /** Preview Available */
             preview_available: boolean;
             /** Preview Source */
@@ -33040,6 +33044,27 @@ export interface components {
             items: components["schemas"]["KnownItemOut"][];
             /** Pinned Not Yet On */
             pinned_not_yet_on: components["schemas"]["PinnedNotYetOut"][];
+        };
+        /**
+         * KoyalUsageOut
+         * @description The characters Plivo billed for Koyal speech between two morning readings, beside ours.
+         */
+        KoyalUsageOut: {
+            /** Apart */
+            apart: boolean;
+            /** Billed */
+            billed: number | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Gap Pct */
+            gap_pct: string | null;
+            /** Ours */
+            ours: number | null;
+            /** Restarted */
+            restarted: boolean;
         };
         /**
          * KycDocumentOut
