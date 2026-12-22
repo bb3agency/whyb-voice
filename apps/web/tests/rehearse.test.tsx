@@ -66,6 +66,9 @@ describe("Rehearse", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
 
     expect(await within(dialog).findByText(TWO_TOOLS.reply)).toBeTruthy();
+    // One grey line at a time: what to type first, then which script answered.
+    expect(within(dialog).queryByText("Type what a caller would say. No one is called.")).toBeNull();
+    expect(within(dialog).getByText("It answers with your saved script.")).toBeTruthy();
     const did = within(dialog).getByRole("list", { name: "What it did" });
     const rows = within(did).getAllByRole("listitem");
     expect(rows[0]?.textContent).toContain("Would book a call-back for 5 PM on 3 Dec");

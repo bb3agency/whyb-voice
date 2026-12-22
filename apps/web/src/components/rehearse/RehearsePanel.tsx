@@ -8,6 +8,7 @@ import { FIELD, NoticeBox, ProblemNotice } from "@/components/ui";
 import { useRehearse } from "@/lib/api/rehearse";
 import type { ScriptHolder } from "@/lib/api/scriptChecks";
 import type { Session } from "@/lib/api/client";
+import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
 import { fixInstruction, STAYED_QUIET, type RehearsalTurn } from "./rehearseModel";
 
@@ -88,10 +89,15 @@ export function RehearsePanel({
 
   return (
     <div className="flex min-h-full flex-col gap-4">
+      {/* One line at a time: what to do, then which script is answering. */}
       <p className="text-meta text-ink-muted">
-        {rehearsal.runs === "live"
-          ? "It answers with the script callers hear now."
-          : "It answers with your saved script. Save a change first to try it here."}
+        {hasOpenDrafts()
+          ? "It answers with your saved script. Save a change first to try it here."
+          : turns.length === 0
+            ? "Type what a caller would say. No one is called."
+            : rehearsal.runs === "live"
+              ? "It answers with the script callers hear now."
+              : "It answers with your saved script."}
       </p>
       {turns.length ? (
         <ol className="space-y-3" aria-live="polite">
@@ -100,8 +106,8 @@ export function RehearsePanel({
               key={index}
               className={
                 turn.from === "you"
-                  ? "ml-auto max-w-[85%] rounded-md bg-surface-muted px-3 py-2 text-sm text-ink [overflow-wrap:anywhere]"
-                  : "max-w-[92%] space-y-1.5 text-sm text-ink [overflow-wrap:anywhere]"
+                  ? "ml-auto max-w-[85%] rounded-md bg-surface-muted px-3 py-2 text-body text-ink [overflow-wrap:anywhere]"
+                  : "max-w-[92%] space-y-1.5 text-body text-ink [overflow-wrap:anywhere]"
               }
             >
               <span className="sr-only">{turn.from === "you" ? "You: " : "Agent: "}</span>
@@ -148,9 +154,7 @@ export function RehearsePanel({
             </li>
           ) : null}
         </ol>
-      ) : (
-        <p className="text-body text-ink-muted">Type what a caller would say. No one is called.</p>
-      )}
+      ) : null}
       {send.error ? <ProblemNotice error={send.error} /> : null}
       {rehearsal.note || turns.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -197,7 +201,7 @@ export function RehearsePanel({
         />
         <ActionButton
           type="submit"
-          variant="secondary-sm"
+          variant="secondary"
           status={sendFeedback.status}
           pendingLabel="Sending…"
           successLabel="Sent"
