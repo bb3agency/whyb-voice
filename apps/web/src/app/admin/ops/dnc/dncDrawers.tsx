@@ -352,7 +352,13 @@ export function ReleaseConfirm({
           pendingLabel="Releasing…"
         >
           <Undo2 aria-hidden className="h-4 w-4 max-sm:hidden" />
-          Release <MonoValue>{number}</MonoValue>
+          {/* The drawer's title names the number; a phone's half-width button has no room to. */}
+          <span>
+            Release{" "}
+            <span className="max-sm:hidden">
+              <MonoValue>{number}</MonoValue>
+            </span>
+          </span>
         </ActionButton>
       </FormFoot>
     </form>

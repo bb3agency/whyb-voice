@@ -164,7 +164,7 @@ export function CallMistakesScreen() {
         summary={
           summary ? (
             <>
-              <b>{summary.strong}</b>
+              <strong>{summary.strong}</strong>
               {summary.rest}
             </>
           ) : undefined

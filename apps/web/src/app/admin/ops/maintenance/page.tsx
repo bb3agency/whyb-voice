@@ -37,7 +37,7 @@ export default function MaintenancePage() {
         summaryPending={!access.refused && loading}
         summary={
           read?.current ? (
-            <b>{STATE_COPY[read.current.state].what}</b>
+            <span className="text-ink">{STATE_COPY[read.current.state].what}</span>
           ) : (
             "Close the client portals for planned work, then open them again."
           )

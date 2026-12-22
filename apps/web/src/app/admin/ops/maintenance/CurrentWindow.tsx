@@ -8,7 +8,6 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric } from "@/components/console/metric";
 import { PageColumns, Panel } from "@/components/console/panel";
-import { TEXT_ACTION } from "@/components/console/section";
 import {
   NoticeBox,
   PRIMARY_BUTTON,
@@ -196,7 +195,7 @@ export function CurrentWindow({ window: current, mayAct }: { window: Maintenance
         {!scheduled && (
           <p className="max-w-prose text-meta text-ink-muted">
             {ENDING_RESTORES}{" "}
-            <Link href="/admin/ops/alerts" className={TEXT_ACTION}>
+            <Link href="/admin/ops/alerts" className="font-emphasis text-ink underline underline-offset-2">
               Open alerts
             </Link>
           </p>
