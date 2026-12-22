@@ -22,12 +22,15 @@ export function WaitingTable({
   rows = 6,
   columns = 4,
   head = true,
+  tall = false,
   label,
 }: {
   rows?: number;
   columns?: number;
   /** False for a plain list of rows with no column names. */
   head?: boolean;
+  /** Rows of three lines each, the same on a phone: a table that scrolls sideways there. */
+  tall?: boolean;
   label?: string;
 }) {
   return (
@@ -44,7 +47,13 @@ export function WaitingTable({
           </div>
         ) : null}
         {Array.from({ length: rows }, (_, row) => (
-          <div key={row} className="flex h-[4.75rem] flex-col justify-center gap-2 sm:h-12 sm:flex-row sm:items-center sm:gap-6 sm:px-3">
+          <div
+            key={row}
+            className={clsx(
+              "flex flex-col justify-center gap-2 sm:flex-row sm:items-center sm:gap-6 sm:px-3",
+              tall ? "h-22" : "h-[4.75rem] sm:h-12",
+            )}
+          >
             {Array.from({ length: columns }, (_, column) => (
               <span key={column} className={clsx("min-w-0 sm:flex-1", column > 1 && "max-sm:hidden")}>
                 <span className={clsx(BAR, "h-4 max-w-full", column === 0 ? NAMES[row % NAMES.length] : "w-20")} />

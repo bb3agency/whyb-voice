@@ -24,7 +24,7 @@ import clsx from "clsx";
 
 import { ScrollRegion } from "@/components/ui";
 
-import { Field, FIELD_FLUSH } from "./field";
+import { Field, FIELD_PRESS } from "./field";
 import { Popover } from "./popover";
 import {
   addDays,
@@ -230,8 +230,6 @@ export function Calendar({
 const BOX_AND_LABEL = "inset-x-0 bottom-0 -top-6";
 const BOX_ALONE = "inset-0";
 
-const TRIGGER = clsx(FIELD_FLUSH, "flex items-center gap-2 text-left disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-faint");
-
 /** Inside the field's right end, so a date with something to clear is as wide as one without. */
 const CLEAR =
   "absolute inset-y-0 right-0.5 my-auto grid h-8 w-8 place-items-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11";
@@ -283,7 +281,7 @@ export function DatePicker({
             anchorClassName={hideLabel ? BOX_ALONE : BOX_AND_LABEL}
             className="w-[min(20rem,calc(100vw-1rem))]"
             trigger={
-              <button type="button" {...control} disabled={disabled} className={clsx(TRIGGER, clearable && value && "pr-9 touch:pr-12")}>
+              <button type="button" {...control} disabled={disabled} className={clsx(FIELD_PRESS, clearable && value && "pr-9 touch:pr-12")}>
                 <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
                 <span className={clsx("min-w-0 flex-1 truncate", !value && "text-ink-muted")}>
                   {value ? formatDateShort(value) : placeholder}
@@ -408,7 +406,7 @@ export function DateRangePicker({
             anchorClassName={hideLabel ? BOX_ALONE : BOX_AND_LABEL}
             className="w-[min(32rem,calc(100vw-1rem))]"
             trigger={
-              <button type="button" {...control} disabled={disabled} className={clsx(TRIGGER, value && "pr-9 touch:pr-12")}>
+              <button type="button" {...control} disabled={disabled} className={clsx(FIELD_PRESS, value && "pr-9 touch:pr-12")}>
                 <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
                 <span className={clsx("min-w-0 flex-1 truncate", !value && "text-ink-muted")}>
                   {value ? formatDateRange(value.start, value.end) : placeholder}

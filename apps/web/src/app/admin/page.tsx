@@ -22,6 +22,7 @@ import { PinnedCards } from "@/components/copilot/PinnedCards";
 import { adminSession } from "@/lib/api/admin";
 import { RowMenu } from "@/components/arc/menu";
 import { SearchField } from "@/components/arc/search-field";
+import { WaitingTable } from "@/components/arc/waiting";
 import {
   FIELD_INLINE,
   FilterChip,
@@ -29,7 +30,6 @@ import {
   ProblemNotice,
   RestrictionNote,
   ScrollRegion,
-  Skeleton,
   formatCount,
   formatIST,
   istDateStamp,
@@ -357,7 +357,7 @@ export default function AdminClientsPage() {
       {tenants.error ? null : (
       <div>
         {tenants.isLoading || pastTheEnd ? (
-          <Skeleton rows={5} />
+          <WaitingTable tall rows={5} columns={5} label="Loading the clients" />
         ) : !rows ? (
           /* Deliberately NOT the empty state: "there are no clients" is a claim about the
              world that a parked read is not evidence for. */

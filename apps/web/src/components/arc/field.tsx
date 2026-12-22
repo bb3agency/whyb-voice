@@ -69,3 +69,8 @@ export function Field({ label, hideLabel = false, hint, error, id, className, ch
 
 /** `FIELD` without its top margin, for a control inside a positioned wrapper that carries the gap (so affixes and icons line up with the box). */
 export const FIELD_FLUSH = FIELD.replace(/^\S*mt-1 /, "");
+
+/** A field box that is pressed rather than typed in, and opens a list or a calendar. Its edge
+ *  darkens under the mouse as an outline button's does, on a paler ground: 5% grey is the look of a
+ *  box that is switched off. */
+export const FIELD_PRESS = `${FIELD_FLUSH} flex items-center gap-2 text-left [&:not(:disabled)]:hover:border-(--button-line-hover) [&:not(:disabled)]:hover:bg-ink/[0.03]`;

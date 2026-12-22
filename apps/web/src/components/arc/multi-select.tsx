@@ -19,7 +19,7 @@ import clsx from "clsx";
 
 import { formatCount } from "@/components/ui";
 
-import { Field, FIELD_FLUSH } from "./field";
+import { Field, FIELD_FLUSH, FIELD_PRESS } from "./field";
 import { Popover } from "./popover";
 
 export type MultiSelectOption = { value: string; label: string; hint?: string; disabled?: boolean };
@@ -101,10 +101,7 @@ export function MultiSelect({
                 type="button"
                 {...control}
                 disabled={disabled}
-                className={clsx(
-                  FIELD_FLUSH,
-                  "flex items-center gap-2 text-left disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-faint",
-                )}
+                className={FIELD_PRESS}
               >
                 <span className={clsx("min-w-0 flex-1 truncate", picked.length === 0 && "text-ink-muted")}>{summary}</span>
                 <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
