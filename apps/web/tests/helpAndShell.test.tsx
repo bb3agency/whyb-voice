@@ -67,7 +67,7 @@ describe("help pages", () => {
 
   it("offer no way to a person until the support contact is set", async () => {
     await renderClientPage(<HelpIndexPage params={indexParams()} />, { "/v1/me": OWNER });
-    await screen.findByRole("button", { name: /Show me around/ });
+    await screen.findByRole("link", { name: /Show me around/ });
     expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
   });
 
@@ -114,13 +114,12 @@ describe("help pages", () => {
     );
   });
 
-  it("opens the tour only when asked", async () => {
+  // The tour itself, over the Dashboard it is about, is in tests/accountTour.test.tsx.
+  it("leads to the tour, which never opens by itself", async () => {
     await renderClientPage(<HelpIndexPage params={indexParams()} />, { "/v1/me": OWNER });
-    const start = await screen.findByRole("button", { name: /Show me around/ });
+    const start = await screen.findByRole("link", { name: /Show me around/ });
+    expect(start.getAttribute("href")).toBe("/c/acme?tour=account");
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(start);
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Step 1 of 4")).toBeTruthy();
   });
 });
 
