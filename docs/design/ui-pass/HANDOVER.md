@@ -102,5 +102,16 @@ This replaces "one pull request, not merged" for this pass.
 3. Then five more audit waves over the whole app. Each wave finds what is left, and it is fixed.
 4. Then it is released again the same way.
 
+**No push to `main` or `production` until the founder says so again** (23 Dec 2026, with the one-price order below). Merge `origin/main` in first.
+
+### One price for every pack (D-1182, 23 Dec 2026)
+
+Every credit pack has the same price: one for Clear, one for Studio. Screens show the price of a minute once, read from the API; a pack shows its
+amount and its minutes. No words that a bigger pack is cheaper, and no label saying which pack a price is for. Kept: the price each purchase was
+bought at, the operator's override for one client, and the 30-day notice of a price change. Branch `feat/one-price-every-pack` owns
+`RateCardPanel.tsx`, `opsRateCard.ts`, `openapi.json`, `schema.d.ts`, `opsRateCard.test.tsx`, `fixtures/rateCard.ts`, `apps/api/billing/**`,
+`apps/api/ops/config_routes.py` and `apps/workers/rate_card_notice.py`: in a merge, `main`'s version of these wins. `feat/regulated-callers` (D-1181)
+changes `CampaignsListScreen`, `NewCampaignScreen`, `blockerCopy` and the admin `KycScreen`: keep its changes.
+
 Before each push: types are clean and the production build works (a build that fails would only stop the deploy), and `main` is merged in.
 Still never touched without the founder: the server, legal wording, the two notices, Telugu and Hindi wording, prices, GST.
