@@ -254,13 +254,16 @@ export function ReleaseConfirm({
   entry,
   mutation,
   status,
-  onDone,
+  onCancel,
+  onReleased,
 }: {
   entry: GlobalDncEntry;
   mutation: ReturnType<typeof useReleaseGlobally>;
   /** The release's state from the screen's `useActionFeedback`. */
   status: FeedbackStatus;
-  onDone: () => void;
+  onCancel: () => void;
+  /** Only after the server has lifted it: the page then says the number was released. */
+  onReleased: () => void;
 }) {
   const [confirm, setConfirm] = useState("");
   const releasing = status === "pending";
@@ -306,7 +309,7 @@ export function ReleaseConfirm({
       />
 
       <div className={PINNED_ACTIONS}>
-        <button type="button" disabled={releasing} onClick={onDone} className={SECONDARY_BUTTON}>
+        <button type="button" disabled={releasing} onClick={onCancel} className={SECONDARY_BUTTON}>
           Cancel
         </button>
         <ActionButton
@@ -314,7 +317,7 @@ export function ReleaseConfirm({
           status={status}
           disabled={!confirmationMatches(confirm, "RELEASE", "exact")}
           pendingLabel="Releasing…"
-          onClick={() => mutation.mutate(entry.id, { onSuccess: () => onDone() })}
+          onClick={() => mutation.mutate(entry.id, { onSuccess: () => onReleased() })}
           className="max-sm:flex-1"
         >
           <Undo2 aria-hidden className="h-4 w-4" />

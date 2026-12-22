@@ -340,7 +340,8 @@ export function DncScreen() {
             entry={releasingEntry}
             mutation={release}
             status={releaseFeedback.status}
-            onDone={() => {
+            onCancel={() => setReleasingId(null)}
+            onReleased={() => {
               setReleased(formatPhone(releasingEntry.phone_e164));
               setReleasingId(null);
             }}

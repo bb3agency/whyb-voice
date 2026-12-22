@@ -327,6 +327,8 @@ describe("the platform-wide do-not-call list", () => {
       target: { value: "RELEASE" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    // Backing out released nothing, so the page must not say it did.
+    expect(screen.queryByText(/^Released/)).toBeNull();
     // The SECOND row's confirmation opens empty and its button is dead: the typed word
     // belongs to the number it was typed against, which is the whole reason it is
     // collected per row rather than once for the list.
