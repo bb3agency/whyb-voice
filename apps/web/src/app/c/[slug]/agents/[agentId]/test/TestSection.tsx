@@ -17,9 +17,11 @@
  * outside the score: the owner cannot change it, so it never sinks their result (D-828).
  */
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { ApiProblem } from "@/lib/api/client";
@@ -73,6 +75,8 @@ export function TestSection({
   const markWrongFeedback = useActionFeedback(markWrong, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "test and improve this agent");
   const [closed, setClosed] = useState<string | null>(null);
+  //: The fixes kept on this screen, whose "Kept" stands until it is closed.
+  const [settled, setSettled] = useState<string | null>(null);
   const holders = tests.data?.fix_holders ?? [];
   const [picked, setPicked] = useState<string | null>(null);
   const holder = holders.length === 1 ? holders[0]! : (holders.find((h) => h.id === picked) ?? null);
@@ -172,13 +176,16 @@ export function TestSection({
     <div className="space-y-5">
       {data && !data.available && (
         <p data-server-text className="text-body text-ink-muted">
-          {data.unavailable_reason}
+          {data.unavailable_reason}{" "}
+          <Link href={links.script} className={TEXT_ACTION_SM}>
+            {agent.direction === "outbound" ? "Open its campaigns" : "Open its lines"}
+          </Link>
         </p>
       )}
       <RestrictionNote reason={write.reason} />
 
       {tests.isLoading && <Skeleton rows={4} />}
-      {tests.error && <ProblemNotice error={tests.error} onRetry={() => void tests.refetch()} />}
+      {tests.error && <ProblemNotice what="Its tests did not load." error={tests.error} onRetry={() => void tests.refetch()} />}
 
       {data &&
         (testing ? (
@@ -200,6 +207,7 @@ export function TestSection({
             improving={improving}
             hasProposal={proposal !== null}
             showingReview={showReview}
+            settled={proposal !== null && settled === proposal.created_at}
             runStatus={runStatus}
             links={links}
             holderPicker={
@@ -230,6 +238,7 @@ export function TestSection({
               slug={slug}
               run={done}
               improvement={proposal}
+              onSettled={() => setSettled(proposal.created_at)}
               onClose={() => {
                 setClosed(proposal.created_at);
                 void tests.refetch();

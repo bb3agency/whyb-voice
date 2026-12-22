@@ -39,7 +39,7 @@ export function LeftOutNotice({ parts: all, linesShown = true }: { parts: LeftOu
       {unfixed.length > 0 && (
         <NoticeBox tone="neutral" title={`${ASSISTANT_NAME} could not fix everything`}>
           <PartList parts={unfixed} />
-          <p className="mt-2 text-meta">Edit {unfixed.length === 1 ? "it" : "them"} after you keep this, or keep your lines.</p>
+          <p className="mt-2 text-meta">Edit {unfixed.length === 1 ? "that part" : "those parts"} before you keep the script, or after.</p>
         </NoticeBox>
       )}
     </>

@@ -7,7 +7,9 @@
  * The script is a short list of its parts' names, each with a one-line preview. Tapping one
  * opens that part alone with the builder's own editor (`PartEditor`, `SectionFields`); opening
  * another closes it. Save writes the whole saved script with only that part changed, through
- * the caller's own save, and is held by the builder's `validate` on that part alone.
+ * the caller's own save, and is held by the builder's `validate` on that part alone. A save that
+ * went through closes the part and leaves the list open for the next one; a refused one is said
+ * in the part, over the Save that was pressed.
  *
  * The open state is ours rather than a native `<details>` (`Disclosure`, `Accordion`): an open
  * part holds unsaved words, and a `<details>` closes itself on a tap before anything can ask
@@ -18,7 +20,7 @@
  */
 
 import { ChevronRight, TriangleAlert } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import type { CallScript } from "@/lib/api/script";
@@ -94,11 +96,18 @@ export function ScriptPartsEditor({
   limits = DEFAULT_LIMITS,
   language = "your callers' language",
   show = null,
+  refusal,
+  onOpenPart,
 }: {
   /** The saved script: every Save starts from it and changes one part. */
   script: CallScript;
   /** `editedFrom` is the script this part was opened on: what was saved since is kept. */
   onSave: (next: CallScript, editedFrom: CallScript) => void;
+  /** Why the last save was refused. */
+  refusal?: ReactNode;
+  /** A part opened on the script as it is now: the caller notes which version that is, and
+   *  drops the refusal of the part before it. */
+  onOpenPart?: () => void;
   onClose: () => void;
   saving?: boolean;
   /** Parts another surface edits, not listed here. */
@@ -119,6 +128,11 @@ export function ScriptPartsEditor({
   show?: { stageId: string | null } | null;
 }) {
   const rows = useMemo(() => rowsOf(script, leaveOut, steps), [script, leaveOut, steps]);
+  // The steps are listed apart and numbered: they are what happens on the call, in order.
+  const groups = [
+    { name: null, rows: rows.filter((r) => r.kind === "part") },
+    { name: "Steps", rows: rows.filter((r) => r.kind === "step") },
+  ].filter((g) => g.rows.length > 0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<CallScript>(script);
   const [openedOn, setOpenedOn] = useState<CallScript>(script);
@@ -130,6 +144,25 @@ export function ScriptPartsEditor({
   const open = rows.find((r) => r.id === openId) ?? null;
   const issues = useMemo(() => (open ? issuesOn(open, validate(draft, limits)) : []), [open, draft, limits]);
 
+  // The caller owns the save, so it went through when `saving` ends with nothing refused.
+  const wasSaving = useRef(false);
+  useEffect(() => {
+    if (saving) {
+      wasSaving.current = true;
+      return;
+    }
+    if (!wasSaving.current) return;
+    wasSaving.current = false;
+    if (open && !refusal) closeRow(open);
+    // `closeRow` is made anew on each render; only the end of a save closes a part.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saving, refusal]);
+
+  const refused = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (refusal) refused.current?.scrollIntoView?.({ block: "nearest" });
+  }, [refusal]);
+
   const button = (row: Row) => document.getElementById(`${domId(row)}-toggle`);
   const focusFirstField = (row: Row) =>
     window.requestAnimationFrame(() =>
@@ -140,6 +173,7 @@ export function ScriptPartsEditor({
     );
 
   const openRow = (row: Row) => {
+    onOpenPart?.();
     setDraft(script);
     setOpenedOn(script);
     setTried(false);
@@ -178,6 +212,7 @@ export function ScriptPartsEditor({
       (show.stageId ? rows.find((r) => r.kind === "step" && r.stageId === show.stageId) : undefined) ??
       rows.find((r) => warningsOn(r, warnings).length > 0);
     if (target && !dirty) {
+      onOpenPart?.();
       setDraft(script);
       setOpenedOn(script);
       setOpenId(target.id);
@@ -206,123 +241,134 @@ export function ScriptPartsEditor({
 
   return (
     <section aria-labelledby="script-parts-heading" className="space-y-3">
-      <div>
-        <h3 id="script-parts-heading" className="text-heading text-ink">
-          Edit your script
-        </h3>
-        <p className="mt-1 text-meta text-ink-muted">Tap a part to change it.</p>
-      </div>
-      <ul className="divide-y divide-line border-y border-line">
-        {rows.map((row) => {
-          const isOpen = row.id === openId;
-          const id = domId(row);
-          const flagged = warningsOn(row, warnings);
-          return (
-            <li key={row.id} data-editing={isOpen || undefined}>
-              <button
-                id={`${id}-toggle`}
-                type="button"
-                aria-expanded={isOpen}
-                aria-controls={isOpen ? `${id}-panel` : undefined}
-                className="group flex w-full items-start gap-3 rounded-sm py-3 text-left touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
-                onClick={() => toggle(row)}
-              >
-                <ChevronRight
-                  aria-hidden
-                  className={`mt-0.5 h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none group-hover:text-ink ${
-                    isOpen ? "rotate-90" : ""
-                  }`}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-body font-medium text-ink">{row.label}</span>
-                  {!isOpen && (
-                    <span className="block truncate text-meta text-ink-muted">
-                      {firstLine(row.preview) || "Not set"}
-                    </span>
-                  )}
-                </span>
-                {!isOpen && flagged.length > 0 && (
-                  <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-meta text-warn">
-                    <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-                    {flagged.length === 1 ? "1 to check" : `${flagged.length} to check`}
-                  </span>
-                )}
-              </button>
-              {isOpen && (
-                <div
-                  id={`${id}-panel`}
-                  role="region"
-                  aria-labelledby={`${id}-toggle`}
-                  className="space-y-3 pb-4 pl-7"
-                >
-                  {generatePart && (
-                    <GeneratePart
-                      {...generatePart}
-                      what={row.label}
-                      sendAs={row.kind === "part" ? row.asks : undefined}
-                      held={dirty ? "Save or cancel your edits first." : undefined}
-                    />
-                  )}
-                  {row.kind === "part" ? (
-                    <PartBody
-                      part={row.part}
-                      idBase={id}
-                      draft={draft}
-                      issues={tried ? issues : []}
-                      language={language}
-                      warnings={flagged}
-                      onChange={setDraft}
-                    />
-                  ) : (
-                    <StepBody
-                      stageId={row.stageId}
-                      idBase={id}
-                      draft={draft}
-                      issues={tried ? issues : []}
-                      limits={limits}
-                      language={language}
-                      languages={languages}
-                      warnings={warnings}
-                      generate={generatePart}
-                      onChange={(patch) => editStep(row.stageId, patch)}
-                    />
-                  )}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ActionButton
-                      variant="primary-sm"
-                      status={saving ? "pending" : "idle"}
-                      pendingLabel="Saving…"
-                      disabled={!dirty}
-                      aria-label={`Save ${row.label}`}
-                      onClick={() => save(row)}
-                    >
-                      Save
-                    </ActionButton>
-                    <ActionButton
-                      variant="secondary-sm"
-                      disabled={saving}
-                      aria-label={`Cancel ${row.label}`}
-                      onClick={() => closeRow(row)}
-                    >
-                      Cancel
-                    </ActionButton>
-                  </div>
-                  {nudged && dirty && (
-                    <p role="status" className="text-meta text-warn">
-                      Save or cancel this part first.
-                    </p>
-                  )}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 id="script-parts-heading" className="text-heading text-ink">
+            Edit your script
+          </h3>
+          <p className="mt-1 text-meta text-ink-muted">Tap a part to change it.</p>
+        </div>
         <ActionButton variant="secondary-sm" disabled={saving} onClick={onClose}>
-          Close
+          Done
         </ActionButton>
       </div>
+      {groups.map((group) => (
+        <div key={group.name ?? "parts"} className="space-y-1">
+          {group.name && <h4 className="pt-2 text-body font-semibold text-ink">{group.name}</h4>}
+          <ul className="divide-y divide-line border-y border-line">
+            {group.rows.map((row, index) => {
+              const isOpen = row.id === openId;
+              const id = domId(row);
+              const flagged = warningsOn(row, warnings);
+              return (
+                <li key={row.id} data-editing={isOpen || undefined}>
+                  <button
+                    id={`${id}-toggle`}
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={isOpen ? `${id}-panel` : undefined}
+                    className="group flex w-full items-start gap-3 rounded-sm py-3 text-left touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+                    onClick={() => toggle(row)}
+                  >
+                    <ChevronRight
+                      aria-hidden
+                      className={`mt-0.5 h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none group-hover:text-ink ${
+                        isOpen ? "rotate-90" : ""
+                      }`}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-body font-emphasis text-ink">
+                        {group.name && (
+                          <span aria-hidden className="tabular-nums text-ink-muted">{`${index + 1}. `}</span>
+                        )}
+                        {row.label}
+                      </span>
+                      {!isOpen && (
+                        <span className="line-clamp-2 text-meta text-ink-muted [overflow-wrap:anywhere]">
+                          {firstLine(row.preview) || "Not set"}
+                        </span>
+                      )}
+                    </span>
+                    {!isOpen && flagged.length > 0 && (
+                      <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-meta text-warn">
+                        <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
+                        {flagged.length === 1 ? "1 to check" : `${flagged.length} to check`}
+                      </span>
+                    )}
+                  </button>
+                  {isOpen && (
+                    <div
+                      id={`${id}-panel`}
+                      role="region"
+                      aria-labelledby={`${id}-toggle`}
+                      className="space-y-3 pb-4 pl-7"
+                    >
+                      {generatePart && (
+                        <GeneratePart
+                          {...generatePart}
+                          what={row.label}
+                          sendAs={row.kind === "part" ? row.asks : undefined}
+                          held={dirty ? "Save or cancel your edits first." : undefined}
+                        />
+                      )}
+                      {row.kind === "part" ? (
+                        <PartBody
+                          part={row.part}
+                          idBase={id}
+                          draft={draft}
+                          issues={tried ? issues : []}
+                          language={language}
+                          warnings={flagged}
+                          onChange={setDraft}
+                        />
+                      ) : (
+                        <StepBody
+                          stageId={row.stageId}
+                          idBase={id}
+                          draft={draft}
+                          issues={tried ? issues : []}
+                          limits={limits}
+                          language={language}
+                          languages={languages}
+                          warnings={warnings}
+                          generate={generatePart}
+                          onChange={(patch) => editStep(row.stageId, patch)}
+                        />
+                      )}
+                      {refusal && <div ref={refused}>{refusal}</div>}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ActionButton
+                          variant="primary-sm"
+                          status={saving ? "pending" : "idle"}
+                          pendingLabel="Saving…"
+                          disabled={!dirty}
+                          aria-label={`Save ${row.label}`}
+                          onClick={() => save(row)}
+                        >
+                          Save
+                        </ActionButton>
+                        <ActionButton
+                          variant="secondary-sm"
+                          disabled={saving}
+                          aria-label={`Cancel ${row.label}`}
+                          onClick={() => closeRow(row)}
+                        >
+                          Cancel
+                        </ActionButton>
+                      </div>
+                      {nudged && dirty && (
+                        <p role="status" className="text-meta text-warn">
+                          Save or cancel this part first.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }

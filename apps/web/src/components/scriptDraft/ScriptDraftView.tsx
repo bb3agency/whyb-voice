@@ -128,6 +128,7 @@ export function ScriptDraftView({
   const waiting = ready && outcome === null;
   const section = useRef<HTMLDivElement>(null);
   const waitingHeading = useRef<HTMLHeadingElement>(null);
+  const decision = useRef<HTMLDivElement>(null);
 
   // The decision is what this view now needs. Focus moves to it only when nothing else holds
   // focus or the focus was inside this view (Stop writing has just gone): never out of a box
@@ -136,12 +137,23 @@ export function ScriptDraftView({
     if (!waiting) return;
     const active = document.activeElement;
     const free = active === null || active === document.body || section.current?.contains(active);
-    if (free) waitingHeading.current?.focus({ preventScroll: true });
+    if (!free) return;
+    waitingHeading.current?.focus({ preventScroll: true });
+    // Pip took a while to write, and what it wrote stands above the decision: without this the
+    // two buttons arrive below the screen. A person typing elsewhere is left where they are.
+    decision.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [waiting]);
 
   const steps = history.filter((entry) => !isTerminalPhase(entry.phase));
   return (
     <div ref={section} role="group" aria-label={`${ASSISTANT_NAME}'s script draft`} className="min-w-0 space-y-3">
+      {/* Above the lines, which arrive one by one and would push it from under the finger. */}
+      {writing && cancel ? (
+        <ActionButton variant="secondary-sm" status={cancel.status} pendingLabel="Stopping" onClick={cancel.run}>
+          Stop writing
+        </ActionButton>
+      ) : null}
+
       <TimelineList label="How the draft is going">
         {steps.length === 0 && writing ? (
           <TimelineRow icon={<Loader2 aria-hidden className="h-3.5 w-3.5 motion-safe:animate-spin" />}>
@@ -189,14 +201,6 @@ export function ScriptDraftView({
         </ol>
       ) : null}
 
-      {writing && cancel ? (
-        <div className="pl-7">
-          <ActionButton variant="secondary-sm" status={cancel.status} pendingLabel="Stopping" onClick={cancel.run}>
-            Stop writing
-          </ActionButton>
-        </div>
-      ) : null}
-
       {ready ? <ScriptDiff changes={diff.changes} /> : null}
 
       {/* Keep puts the draft live, so what it left out is named before it, as the page's
@@ -223,38 +227,40 @@ export function ScriptDraftView({
       ) : null}
 
       {waiting ? (
-        <TimelineRow as="div" icon={<Hand aria-hidden className="h-3.5 w-3.5" />}>
-          <h4 ref={waitingHeading} tabIndex={-1} className="text-meta font-medium text-ink focus:outline-none">
-            Waiting for you
-          </h4>
-          <p className="text-meta text-ink-muted">Keep puts it live. Discard leaves yours as it is.</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <ActionButton
-              variant="primary-sm"
-              status={keep.status}
-              retryable={keep.retryable}
-              pendingLabel="Keeping"
-              successLabel="Kept"
-              waitingFor={waitingFor}
-              disabled={discard.status === "pending"}
-              onClick={keep.run}
-            >
-              Keep
-            </ActionButton>
-            <ActionButton
-              variant="secondary-sm"
-              status={discard.status}
-              retryable={discard.retryable}
-              pendingLabel="Discarding"
-              successLabel="Discarded"
-              disabled={keep.status === "pending" || waitingFor !== null}
-              onClick={discard.run}
-            >
-              Discard
-            </ActionButton>
-            {extra}
-          </div>
-        </TimelineRow>
+        <div ref={decision} className="scroll-mb-24">
+          <TimelineRow as="div" icon={<Hand aria-hidden className="h-3.5 w-3.5" />}>
+            <h4 ref={waitingHeading} tabIndex={-1} className="text-meta font-semibold text-ink focus:outline-none">
+              Waiting for you
+            </h4>
+            <p className="text-meta text-ink-muted">Keep puts it live. Discard leaves yours as it is.</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <ActionButton
+                variant="primary-sm"
+                status={keep.status}
+                retryable={keep.retryable}
+                pendingLabel="Keeping"
+                successLabel="Kept"
+                waitingFor={waitingFor}
+                disabled={discard.status === "pending"}
+                onClick={keep.run}
+              >
+                Keep
+              </ActionButton>
+              <ActionButton
+                variant="secondary-sm"
+                status={discard.status}
+                retryable={discard.retryable}
+                pendingLabel="Discarding"
+                successLabel="Discarded"
+                disabled={keep.status === "pending" || waitingFor !== null}
+                onClick={discard.run}
+              >
+                Discard
+              </ActionButton>
+              {extra}
+            </div>
+          </TimelineRow>
+        </div>
       ) : null}
 
       {outcome !== null ? (

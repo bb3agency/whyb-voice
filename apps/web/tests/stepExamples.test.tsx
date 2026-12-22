@@ -277,10 +277,10 @@ describe("examples on Pip's draft", () => {
   it("opens them for editing and keeps the edit", () => {
     const onApply = vi.fn();
     review(onApply);
-    fireEvent.click(screen.getByRole("button", { name: "Review Open the app" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Open the app" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Way 3" }), { target: { value: "Find the app." } });
-    fireEvent.click(screen.getByRole("button", { name: "Update Open the app" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add it to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done with Open the app" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use it in my script" }));
     const kept = (onApply.mock.calls[0]?.[0] as CallScript).stages.find((s) => s.id === "open");
     expect(kept?.examples?.["te-IN"]?.turns).toEqual(["Open it.", "Tap it.", "Find the app."]);
   });
@@ -288,7 +288,7 @@ describe("examples on Pip's draft", () => {
   it("passes axe, closed and open", async () => {
     const r = review();
     await expectNoA11yViolations(r.container, "draft review with examples");
-    fireEvent.click(screen.getByRole("button", { name: "Review Open the app" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Open the app" }));
     await expectNoA11yViolations(r.container, "draft review with examples open");
   });
 

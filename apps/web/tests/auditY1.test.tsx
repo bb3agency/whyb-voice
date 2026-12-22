@@ -46,8 +46,8 @@ describe("a Pip suggestion reviewed after the owner changed the draft (Y1-01)", 
     expect(box.checked).toBe(false);
     expect(box.disabled).toBe(true);
     // Nothing is left to add: the button cannot say it adds a change it would drop.
-    expect(screen.queryByRole("button", { name: /Add it to my draft|Add all/ })).toBeNull();
-    expect((screen.getByRole("button", { name: /to my draft/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /Use it in my script|Use all/ })).toBeNull();
+    expect((screen.getByRole("button", { name: /in my script/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("warns that keeping a change replaces what the owner wrote in that step since", () => {
@@ -58,7 +58,7 @@ describe("a Pip suggestion reviewed after the owner changed the draft (Y1-01)", 
 
     const row = screen.getByText("Price").closest("li")!;
     expect(within(row).getByText("You changed this step. Keeping this replaces your edit.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Add it to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use it in my script" }));
     expect(onApply).toHaveBeenCalledOnce();
   });
 
@@ -66,7 +66,7 @@ describe("a Pip suggestion reviewed after the owner changed the draft (Y1-01)", 
     const proposal: CallScript = { ...BASE, stages: [GREET, { ...PRICE, instruction: "Say the price per kilo." }, CLOSE] };
     render(<ProposalReview current={BASE} base={BASE} proposal={proposal} onApply={() => undefined} onDiscard={() => undefined} />);
     expect(screen.queryByText(/after Pip wrote this|since\. Keeping/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Add it to my draft" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Use it in my script" })).toBeTruthy();
   });
 });
 
@@ -80,7 +80,7 @@ describe("a suggestion reworded in the review (Y1-06)", () => {
       </UnsavedRegistry.Provider>,
     );
     expect(report).not.toHaveBeenCalledWith(expect.anything(), true);
-    fireEvent.click(screen.getByRole("button", { name: "Review The goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit The goal" }));
     fireEvent.change(screen.getByLabelText("The goal", { selector: "textarea" }), {
       target: { value: "Take orders, bookings and returns." },
     });

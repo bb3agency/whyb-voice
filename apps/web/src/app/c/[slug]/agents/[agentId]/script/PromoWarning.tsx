@@ -51,7 +51,7 @@ export function PromoWarning({
       <ul className="space-y-1">
         {shown.map((finding) => (
           <li key={`${finding.where}-${finding.phrase}`} className="text-meta">
-            <span className="font-medium">{finding.where}:</span> “{finding.quote}”
+            <span className="font-semibold">{finding.where}:</span> “{finding.quote}”
           </li>
         ))}
       </ul>

@@ -147,7 +147,7 @@ describe("Pip writing a campaign's script", () => {
       [`PUT ${base}/script`]: workspaceFixture({ source_ids: [SOURCE_ID], script: SCRIPT }),
       [`/v1/agents/${FIXTURE_AGENT_ID}/script`]: noReply(),
     });
-    fireEvent.click(await screen.findByRole("button", { name: /to my draft/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /in my script/ }));
     await waitFor(() => expect(rendered.calls.some((c) => c.method === "PUT")).toBe(true));
     const saved = rendered.calls.filter((c) => c.method === "PUT" && c.path === `${base}/script`);
     expect(saved).toHaveLength(1);
@@ -167,7 +167,7 @@ describe("Pip writing a campaign's script", () => {
       [`/v1/agents/${FIXTURE_AGENT_ID}/script`]: noReply(),
     });
     const reads = () => rendered.calls.filter((c) => c.method === "GET" && c.path === `${base}/workspace`).length;
-    fireEvent.click(await screen.findByRole("button", { name: /to my draft/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /in my script/ }));
     const before = reads();
     expect(await screen.findByText("Saved, but not on its calls yet")).toBeTruthy();
     await waitFor(() => expect(reads()).toBeGreaterThan(before));

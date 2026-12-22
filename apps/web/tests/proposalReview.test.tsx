@@ -38,7 +38,7 @@ describe("a suggestion's changes, kept one by one", () => {
       />,
     );
     expect(screen.getByRole("heading", { name: "1 suggested change" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Add it to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use it in my script" }));
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ goal: "Take orders by phone.", ending: "Thank them." }));
   });
 
@@ -51,13 +51,13 @@ describe("a suggestion's changes, kept one by one", () => {
     expect(screen.getByText("New step")).toBeTruthy();
     expect(screen.getByText("Changed")).toBeTruthy();
 
-    const add = screen.getByRole("button", { name: "Add all 2 to my draft" });
+    const add = screen.getByRole("button", { name: "Use all 2 in my script" });
     expect(add.closest("div.sticky")).toBeTruthy();
 
     const boxes = screen.getAllByRole("checkbox");
     fireEvent.click(boxes[0]);
     expect(boxes[0].closest("li")?.className).toContain("opacity-55");
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 of 2 to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use 1 of 2 in my script" }));
     expect(onApply).toHaveBeenCalledTimes(1);
   });
 
@@ -89,6 +89,33 @@ describe("a suggestion's changes, kept one by one", () => {
   });
 });
 
+describe("where the kept changes go", () => {
+  it("says they go live at once on a line, and never calls them a draft", () => {
+    render(<ProposalReview live current={CURRENT} proposal={PROPOSAL} onApply={() => undefined} onDiscard={() => undefined} />);
+    expect(screen.getByText(/Kept ones go live at once\./)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Use all 2 on live calls" })).toBeTruthy();
+    expect(document.body.textContent).not.toContain("draft");
+  });
+
+  it("prints a refused save beside the button that was pressed", () => {
+    render(
+      <ProposalReview
+        current={CURRENT}
+        proposal={PROPOSAL}
+        refusal={<p>Someone changed it.</p>}
+        onApply={() => undefined}
+        onDiscard={() => undefined}
+      />,
+    );
+    expect(screen.getByText("Someone changed it.").closest("div.sticky")).toBeTruthy();
+  });
+
+  it("starts at its heading when the owner asked for it", () => {
+    render(<ProposalReview openedByHand current={CURRENT} proposal={PROPOSAL} onApply={() => undefined} onDiscard={() => undefined} />);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "2 suggested changes" }));
+  });
+});
+
 describe("a suggestion reworded before it is kept (D-831)", () => {
   const STEP = PROPOSAL.stages[0];
 
@@ -99,18 +126,18 @@ describe("a suggestion reworded before it is kept (D-831)", () => {
     fireEvent.click(goal);
     expect(goal.checked).toBe(false);
 
-    fireEvent.click(screen.getByRole("button", { name: "Review The goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit The goal" }));
     fireEvent.change(screen.getByLabelText("The goal", { selector: "textarea" }), {
       target: { value: "Take the order and the delivery area, then confirm it." },
     });
     expect(goal.checked).toBe(true);
     expect(screen.getByText("Edited by you")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Review Price objection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Price objection" }));
     // The old example line is read-only now (its examples replace it), so the step's text is edited.
     fireEvent.change(screen.getByLabelText("What it does here"), { target: { value: "Ask what they need first." } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Add all 2 to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use all 2 in my script" }));
     const kept = onApply.mock.calls[0][0] as CallScript;
     expect(kept.goal).toBe("Take the order and the delivery area, then confirm it.");
     expect(kept.stages[0]).toMatchObject({ id: "price", instruction: "Ask what they need first." });
@@ -119,18 +146,18 @@ describe("a suggestion reworded before it is kept (D-831)", () => {
   it("holds the draft and shows the builder's own message on the row until it is fixed", () => {
     const onApply = vi.fn();
     render(<ProposalReview current={CURRENT} proposal={PROPOSAL} onApply={onApply} onDiscard={() => undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: "Review Price objection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Price objection" }));
     const name = screen.getByLabelText("Step name");
     fireEvent.change(name, { target: { value: " " } });
     expect(screen.getByText("Give this step a name.")).toBeTruthy();
     expect(name.getAttribute("aria-invalid")).toBe("true");
 
-    fireEvent.click(screen.getByRole("button", { name: "Add all 2 to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use all 2 in my script" }));
     expect(onApply).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toContain("Fix “Price objection” first");
 
     fireEvent.change(name, { target: { value: "Too costly" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add all 2 to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use all 2 in my script" }));
     expect((onApply.mock.calls[0][0] as CallScript).stages[0].name).toBe("Too costly");
   });
 
@@ -144,51 +171,51 @@ describe("a suggestion reworded before it is kept (D-831)", () => {
         onDiscard={() => undefined}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Review Your business in one line" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Your business in one line" }));
     const line = screen.getByRole("textbox", { name: "Your business in one line" });
     // The input's maxLength stops typing; a paste through the model is what reaches this.
     fireEvent.change(line, { target: { value: "x".repeat(201) } });
     expect(screen.getByText("Keep this under 200 letters.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Add it to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use it in my script" }));
     expect(onApply).not.toHaveBeenCalled();
   });
 
   it("puts the suggestion's own words back on reset", () => {
     const onApply = vi.fn();
     render(<ProposalReview current={CURRENT} proposal={PROPOSAL} onApply={onApply} onDiscard={() => undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: "Review Price objection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Price objection" }));
     fireEvent.change(screen.getByLabelText("What it does here"), { target: { value: "Just say sorry." } });
     fireEvent.click(screen.getByRole("button", { name: "Reset to suggestion" }));
     expect((screen.getByLabelText("What it does here") as HTMLTextAreaElement).value).toBe(STEP.instruction);
     expect(screen.queryByText("Edited by you")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add all 2 to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use all 2 in my script" }));
     expect((onApply.mock.calls[0][0] as CallScript).stages[0].instruction).toBe(STEP.instruction);
   });
 });
 
 describe("a row being edited, then updated or cancelled", () => {
-  it("tints the row being edited and gives it Update and Cancel", () => {
+  it("boxes the row being edited and gives it Done and Cancel", () => {
     render(<ProposalReview current={CURRENT} proposal={PROPOSAL} onApply={() => undefined} onDiscard={() => undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: "Review The goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit The goal" }));
     const row = screen.getByRole("checkbox", { name: "The goal" }).closest("li");
     expect(row?.getAttribute("data-editing")).toBe("true");
-    expect(row?.className).toContain("bg-brand-soft");
-    expect(screen.getByRole("button", { name: "Update The goal" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cancel reviewing The goal" })).toBeTruthy();
-    // Only the row being edited is tinted.
+    expect(row?.className).toContain("ring-1");
+    expect(screen.getByRole("button", { name: "Done with The goal" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel editing The goal" })).toBeTruthy();
+    // Only the row being edited is boxed.
     expect(screen.getByRole("checkbox", { name: "Price objection" }).closest("li")?.getAttribute("data-editing")).toBeNull();
   });
 
-  it("shows only the final wording once updated, and keeps it", () => {
+  it("shows only the final wording once settled, and keeps it", () => {
     const onApply = vi.fn();
     render(<ProposalReview current={CURRENT} proposal={PROPOSAL} onApply={onApply} onDiscard={() => undefined} />);
     const goal = screen.getByRole("checkbox", { name: "The goal" }) as HTMLInputElement;
     fireEvent.click(goal);
-    fireEvent.click(screen.getByRole("button", { name: "Review The goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit The goal" }));
     fireEvent.change(screen.getByLabelText("The goal", { selector: "textarea" }), {
       target: { value: "Take the order and confirm it." },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Update The goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done with The goal" }));
 
     const row = goal.closest("li") as HTMLElement;
     expect(row.getAttribute("data-editing")).toBeNull();
@@ -214,17 +241,17 @@ describe("a row being edited, then updated or cancelled", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel editing The goal" }));
     expect(row.textContent).toContain("Reviewed by you");
 
-    fireEvent.click(screen.getByRole("button", { name: "Add all 2 to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use all 2 in my script" }));
     expect((onApply.mock.calls[0][0] as CallScript).goal).toBe("Take the order and confirm it.");
   });
 
-  it("keeps a row open when its update has a problem", () => {
+  it("keeps a row open when its wording has a problem", () => {
     render(<ProposalReview current={CURRENT} proposal={PROPOSAL} onApply={() => undefined} onDiscard={() => undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: "Review Price objection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Price objection" }));
     fireEvent.change(screen.getByLabelText("Step name"), { target: { value: " " } });
-    fireEvent.click(screen.getByRole("button", { name: "Update Price objection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done with Price objection" }));
     expect(screen.getByText("Give this step a name.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Update Price objection" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Done with Price objection" })).toBeTruthy();
   });
 
   it("puts the row back as it was on cancel", () => {
@@ -232,10 +259,10 @@ describe("a row being edited, then updated or cancelled", () => {
     render(<ProposalReview current={CURRENT} proposal={PROPOSAL} onApply={onApply} onDiscard={() => undefined} />);
     const goal = screen.getByRole("checkbox", { name: "The goal" }) as HTMLInputElement;
     fireEvent.click(goal);
-    fireEvent.click(screen.getByRole("button", { name: "Review The goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit The goal" }));
     fireEvent.change(screen.getByLabelText("The goal", { selector: "textarea" }), { target: { value: "Something else." } });
     expect(goal.checked).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel reviewing The goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel editing The goal" }));
 
     expect(goal.checked).toBe(false);
     expect(screen.queryByText("Edited by you")).toBeNull();
@@ -243,7 +270,7 @@ describe("a row being edited, then updated or cancelled", () => {
     expect(row.textContent).toContain("Now");
     expect(row.textContent).toContain(PROPOSAL.goal);
     fireEvent.click(goal);
-    fireEvent.click(screen.getByRole("button", { name: "Add all 2 to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use all 2 in my script" }));
     expect((onApply.mock.calls[0][0] as CallScript).goal).toBe(PROPOSAL.goal);
   });
 });
@@ -262,7 +289,7 @@ describe("a suggestion that takes something away (A-04)", () => {
     );
     expect(screen.getByText("Pip removes this step")).toBeTruthy();
     expect(screen.getByText("Pip removes this")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 of 3 to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use 1 of 3 in my script" }));
     const kept = onApply.mock.calls[0][0] as CallScript;
     expect(kept.identity).toBe("A calm voice.");
     expect(kept.stages).toHaveLength(1);
@@ -314,7 +341,7 @@ describe("a deletion, a rename and a move Pip made, each shown as itself", () =>
     expect(screen.getByText("Tips")).toBeTruthy();
     expect(screen.getByText("Pip removes this step")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Add it to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use it in my script" }));
     expect((onApply.mock.calls[0][0] as CallScript).stages.map((s) => s.id)).toEqual(["a", "b", "z"]);
   });
 
@@ -327,7 +354,7 @@ describe("a deletion, a rename and a move Pip made, each shown as itself", () =>
     render(<ProposalReview current={OWNERS} proposal={proposal} onApply={onApply} onDiscard={() => undefined} />);
     expect(screen.getByText("Step renamed")).toBeTruthy();
     expect(screen.getByText(/Name: Sowing help/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Add it to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use it in my script" }));
     expect((onApply.mock.calls[0][0] as CallScript).stages[1].name).toBe("Sowing help");
   });
 
@@ -340,7 +367,7 @@ describe("a deletion, a rename and a move Pip made, each shown as itself", () =>
     expect(screen.getByText("Order of the steps")).toBeTruthy();
     expect(screen.getByText("Steps moved")).toBeTruthy();
     expect(screen.getByText(/1\. Ask\s+2\. Tips\s+3\. Help\s+4\. Close/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Add it to my draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use it in my script" }));
     expect((onApply.mock.calls[0][0] as CallScript).stages.map((s) => s.id)).toEqual(["a", "c", "b", "z"]);
   });
 

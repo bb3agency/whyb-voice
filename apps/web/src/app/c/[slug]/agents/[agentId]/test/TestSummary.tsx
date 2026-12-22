@@ -67,7 +67,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * larger target (research row 7).
  */
 const PRIMARY_WIDE = `${PRIMARY_BUTTON} w-full justify-center sm:w-auto`;
-const SECONDARY_WIDE = `${SECONDARY_BUTTON_SM} flex-1 justify-center whitespace-nowrap sm:flex-none`;
+const SECONDARY_WIDE = `${SECONDARY_BUTTON_SM} flex-auto justify-center whitespace-nowrap sm:flex-none`;
 
 /**
  * "How this works": the explanation the screen no longer prints, one short line each, behind a
@@ -114,7 +114,7 @@ export function HowItWorks({ data, run }: { data: TestConversations; run?: TestR
             {points.map((point) => (
               <li key={point.id} className="flex justify-between gap-3 tabular-nums">
                 <span>{point.latest ? "This test" : formatIST(point.created_at)}</span>
-                <span className={point.latest ? "font-medium text-ink" : ""}>
+                <span className={point.latest ? "font-semibold text-ink" : ""}>
                   {point.passed} of {point.judged} OK
                 </span>
               </li>
@@ -154,7 +154,7 @@ export function FirstRun({
           tone="neutral"
           title="Add your prices first"
           action={
-            <Link href={pricesHref} className="text-meta font-medium text-ink underline underline-offset-2">
+            <Link href={pricesHref} className={TEXT_ACTION_SM}>
               Add prices
             </Link>
           }
@@ -190,14 +190,15 @@ export function Running({ run, trials }: { run: TestRun | null; trials: number }
       role="status"
       aria-live="polite"
     >
-      <h4 id="tests-running-heading" className="text-heading text-ink">
+      {/* The panel's own title is on screen just above; this names the region alone. */}
+      <h4 id="tests-running-heading" className="sr-only">
         Testing your agent
       </h4>
       <ProgressBar
         value={run?.status === "running" ? doneTries : null}
         max={total}
         label={run?.status === "running" ? `Round ${Math.min(doneTries + 1, total)} of ${total}` : "Getting ready"}
-        pendingLabel="Starting"
+        pendingLabel=""
         completeLabel="Finishing"
       />
       <p className="text-meta text-ink-muted">Takes a few minutes. You can leave this page.</p>
@@ -274,6 +275,8 @@ export interface NextStepProps {
   improving: boolean;
   hasProposal: boolean;
   showingReview: boolean;
+  /** The fixes on screen were just kept or put aside. */
+  settled?: boolean;
   /** The "Test again" request's state, for its button. */
   runStatus?: FeedbackStatus;
   links: ResultLinks;
@@ -309,7 +312,7 @@ export function Verdict(props: NextStepProps) {
   const firstSetting = settings[0]?.setting ?? null;
   const waiting = data.waiting_tests ?? 0;
   const stopNote = run.improve_note && !improving ? run.improve_note : null;
-  const line = stepLine(step, run, props.showingReview, stopNote !== null && props.hasProposal);
+  const line = stepLine(step, run, props.showingReview && !props.settled, stopNote !== null && props.hasProposal && !props.settled);
   // "Test again" leads only when the script changed since this test; otherwise it is the
   // quiet companion of whatever leads.
   const retestLeads = step === "retest" && !unchanged;
@@ -325,14 +328,26 @@ export function Verdict(props: NextStepProps) {
           </h4>
           {headline.detail && <p className="text-meta text-ink-muted">{headline.detail}</p>}
         </div>
+        <span className="ml-auto shrink-0">
+          <HowItWorks data={data} run={run} />
+        </span>
       </div>
       <ScoreBar counts={counts} />
+
+      {/* Above the button that was pressed: under it, on a phone, it was behind the tab bar. */}
+      {unchanged && (
+        <div data-server-text>
+          <NoticeBox tone="neutral" role="status" title={unchanged.said}>
+            {unchanged.next}
+          </NoticeBox>
+        </div>
+      )}
 
       {improving ? (
         <WorkingOnFixes count={fixable} />
       ) : (
         <>
-          {line && <p className="text-body font-medium text-ink">{line}</p>}
+          {line && <p className="text-body font-semibold text-ink">{line}</p>}
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             {step === "review" && !props.showingReview && (
               <button type="button" className={PRIMARY_WIDE} onClick={props.onReopen}>
@@ -366,7 +381,7 @@ export function Verdict(props: NextStepProps) {
               {!retestLeads && (
                 <ActionButton
                   variant="secondary-sm"
-                  className="flex-1 sm:flex-none"
+                  className="flex-auto sm:flex-none"
                   status={props.runStatus ?? "idle"}
                   pendingLabel="Starting…"
                   successLabel="Started"
@@ -391,13 +406,6 @@ export function Verdict(props: NextStepProps) {
         </>
       )}
 
-      {unchanged && (
-        <div data-server-text>
-          <NoticeBox tone="neutral" role="status" title={unchanged.said}>
-            {unchanged.next}
-          </NoticeBox>
-        </div>
-      )}
       {stopNote && !props.hasProposal && (
         <div data-server-text>
           <NoticeBox
@@ -406,7 +414,6 @@ export function Verdict(props: NextStepProps) {
           />
         </div>
       )}
-      <HowItWorks data={data} run={run} />
     </section>
   );
 }

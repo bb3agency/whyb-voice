@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { TEXT_ACTION } from "@/components/console/section";
-import { PRIMARY_BUTTON_SM, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { FIELD_INLINE, PRIMARY_BUTTON_SM, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { INSTRUCTION_MAX } from "@/lib/api/campaignWorkspace";
 import { isImeComposing } from "@/lib/imeEnter";
 
@@ -64,7 +64,7 @@ export function GeneratePart({
         </button>
         <select
           aria-label={`Language for ${what}`}
-          className="rounded border border-line bg-surface px-1.5 py-0.5 text-meta text-ink"
+          className={FIELD_INLINE}
           value={language}
           onChange={(e) => setLanguage(e.target.value)}
         >
@@ -97,7 +97,7 @@ export function GeneratePart({
             type="text"
             maxLength={INSTRUCTION_MAX}
             placeholder="For example: make it warmer"
-            className="min-w-0 flex-1 basis-full rounded border border-line bg-surface px-2 py-1 text-meta text-ink sm:basis-0"
+            className={`${FIELD_INLINE} flex-1 basis-full sm:basis-0`}
             value={instruction}
             onChange={(e) => setInstruction(e.target.value)}
             onKeyDown={(e) => {

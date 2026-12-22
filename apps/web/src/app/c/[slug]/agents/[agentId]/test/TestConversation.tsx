@@ -42,7 +42,7 @@ export function TriesAndConversation({ tries }: { tries: TestTry[] }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="text-meta font-medium text-ink-muted">The chat</p>
+        <p className="text-meta font-semibold text-ink-muted">The chat</p>
         {/* The tries as one segmented strip (the console's segmented look), each with a
             dot for its verdict, said in words to a screen reader. */}
         {tries.length > 1 && (
@@ -61,7 +61,7 @@ export function TriesAndConversation({ tries }: { tries: TestTry[] }) {
                   aria-pressed={selected}
                   onClick={() => setShown(index)}
                   className={`press inline-flex min-h-8 touch:min-h-11 items-center gap-1.5 rounded-[7px] px-3 text-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-                    selected ? "bg-surface font-medium text-ink shadow-card ring-1 ring-ink/[0.06]" : "text-ink-muted hover:text-ink"
+                    selected ? "bg-surface font-emphasis text-ink shadow-card ring-1 ring-ink/[0.06]" : "text-ink-muted hover:text-ink"
                   }`}
                 >
                   <span aria-hidden className={`size-1.5 rounded-full ${word.dot}`} />
@@ -119,7 +119,7 @@ function Bubble({
     <div className={`flex ${right ? "justify-end" : "justify-start"}`}>
       <div className={`flex min-w-0 max-w-[88%] flex-col gap-1 sm:max-w-[75%] ${right ? "items-end" : "items-start"}`}>
         <p className="px-1 text-meta text-ink-muted">
-          <span className="font-medium">{who}</span>
+          <span className="font-semibold">{who}</span>
           {language && <span>, {language}</span>}
         </p>
         <p

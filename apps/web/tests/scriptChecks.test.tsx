@@ -198,14 +198,17 @@ describe("the refusal, with Pip's fix and Show me", () => {
     expect(screen.getByText(SCRIPT_NEEDS_FIX_TEXT)).toBeTruthy();
     const fix = await screen.findByRole("button", { name: "Let Pip fix it" });
     await waitFor(() => expect((fix as HTMLButtonElement).disabled).toBe(false));
+    await expectNoA11yViolations(r.container, "script needs fixing");
+    fireEvent.click(screen.getByRole("button", { name: "Show me" }));
+    expect(shown).toHaveBeenCalledWith({ stageId: "intro", path: "stages.0.scripts.te-IN" });
     fireEvent.click(fix);
     await waitFor(() =>
       expect(r.calls.some((c) => c.method === "POST" && c.path === `${base}/script/proposal`)).toBe(true),
     );
     const body = JSON.parse(r.calls.find((c) => c.method === "POST")?.body ?? "{}") as { instruction?: string };
     expect(body.instruction).toContain("Step 1: asks them to say when it is done");
-    fireEvent.click(screen.getByRole("button", { name: "Show me" }));
-    expect(shown).toHaveBeenCalledWith({ stageId: "intro", path: "stages.0.scripts.te-IN" });
-    await expectNoA11yViolations(r.container, "script needs fixing");
+    // Asked once: the buttons give way to what happens next, so it cannot be asked for twice.
+    expect(await screen.findByText(/Pip is fixing it/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Let Pip fix it" })).toBeNull();
   });
 });

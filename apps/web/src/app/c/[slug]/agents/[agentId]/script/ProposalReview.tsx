@@ -4,26 +4,26 @@
  * AN AI PROPOSAL, REVIEWED BEFORE IT TOUCHES ANYTHING.
  *
  * Every change is its own row with its own "Keep" box, all kept to start with; the owner
- * unticks what they do not want and only the rest is applied to their draft (`applyChanges`).
- * Nothing goes live from here: the draft still waits for "Put it live".
+ * unticks what they do not want and only the rest is applied (`applyChanges`). The button saves
+ * them to the script itself: a line's callers, and a running campaign's, hear them at once
+ * (`live`), so the words here must never call it a draft.
  *
- * Each suggestion can be reworded before it is kept (D-831): "Review" opens the row's fields
- * on a tinted ground, an edit ticks the row, and "Reset to suggestion" puts Pip's words back.
- * "Cancel" puts the row back as it was when "Review" was pressed; "Update" settles it, and the
- * row then shows only the final wording, without the Now/Suggested pair it was judged from,
- * and its button reads "Edit": editing it again opens that final wording alone, never the
- * comparison.
+ * Each suggestion can be reworded before it is kept (D-831): "Edit" opens the row's fields in a
+ * box, an edit ticks the row, and "Reset to suggestion" puts Pip's words back. "Cancel" puts the
+ * row back as it was when "Edit" was pressed; "Done" settles it, and the row then shows only the
+ * final wording, without the Now/Suggested pair it was judged from. Editing it again opens that
+ * final wording alone, never the comparison.
  * The edited values go through the same `applyChanges` and the builder's own `validate`, so
  * a kept change can
  * never be one the builder would refuse; a problem is shown on the row that caused it and
- * holds "Add" until it is fixed.
+ * holds the save until it is fixed.
  *
  * `base` is the script the proposal was made from, when that is not the working copy (a
  * suggestion Pip wrote earlier, D-820): the changes are listed against it, so an edit the
  * owner made since is never offered back, and the kept ones are applied to `current`.
  */
 
-import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ExpandableText } from "@/components/arc/expandable-text";
 import { ActionButton } from "@/components/arc/feedback";
@@ -31,6 +31,7 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { PRIMARY_BUTTON_SM, SECONDARY_BUTTON_SM, type NoticeTone } from "@/components/ui";
 import type { CallScript } from "@/lib/api/script";
+import { languageLabel } from "@/lib/languageNames";
 import { keepInView } from "@/lib/keepInView";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
@@ -108,6 +109,9 @@ export function ProposalReview({
   notes,
   languages = [],
   warnings = [],
+  live = false,
+  refusal,
+  openedByHand = false,
   children,
 }: {
   /** The call's languages, main first, each with its name: a step's examples are per language. */
@@ -121,10 +125,16 @@ export function ProposalReview({
   /** What the proposal was made from, when that is not `current`. */
   base?: CallScript;
   proposal: CallScript;
+  /** The kept changes reach callers as soon as they are saved (an Inbound line). */
+  live?: boolean;
+  /** Why the last save of these was refused, shown beside the button that was pressed. */
+  refusal?: ReactNode;
+  /** The owner asked for this review in place of another view: it starts at its heading. */
+  openedByHand?: boolean;
   onApply: (next: CallScript) => void;
   onDiscard: () => void;
   /** Which of the two is on its way to the server. Both wait while either is: a Discard
-   * pressed while Add is still clearing would win, and the kept changes would be lost. */
+   * pressed while the save is still clearing would win, and the kept changes would be lost. */
   pending?: "apply" | "discard" | null;
   /** A reason "Keep" must wait (the owner has not confirmed the unplaced lines yet). */
   gate?: string | null;
@@ -152,16 +162,24 @@ export function ProposalReview({
   const [touched, setTouched] = useState<Set<string>>(() => new Set());
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [tried, setTried] = useState(false);
-  // Rows the owner settled with "Update": only the final wording shows.
+  // Rows the owner settled with "Done": only the final wording shows.
   const [settled, setSettled] = useState<Set<string>>(() => new Set());
-  // Rows whose "Update" was refused, so their problems show although nothing was typed.
+  // Rows whose "Done" was refused, so their problems show although nothing was typed.
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
-  // Each open row as it stood when "Review" was pressed, for "Cancel".
+  // Each open row as it stood when "Edit" was pressed, for "Cancel".
   const opened = useRef(new Map<string, { edited: CallScript; touched: boolean; kept: boolean; settled: boolean }>());
-  // The owner's rewording lives only here until "Add", so leaving the tab or the page asks.
+  // The owner's rewording lives only here until it is saved, so leaving the tab or the page asks.
   useUnsavedGuard(touched.size > 0);
   const list = useRef<HTMLUListElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!openedByHand) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView?.({ block: "center" });
+  }, [openedByHand]);
   const keptCount = changes.filter((c) => kept.has(c.id)).length;
+  // One kind alone is already counted by the heading.
+  const counts = tally(changes);
 
   const result = useMemo(() => applyTraced(current, proposal, kept, edited), [current, proposal, kept, edited]);
   const issuesByRow = useMemo(() => {
@@ -248,7 +266,7 @@ export function ProposalReview({
     closeRow(change.id);
   };
 
-  /** The builder's problems with this row, judged as if it were kept (Update keeps it). */
+  /** The builder's problems with this row, judged as if it were kept (Done keeps it). */
   const problemsIfKept = (change: Change): Issue[] => {
     const traced = applyTraced(current, proposal, new Set([...kept, change.id]), edited);
     return validate(traced.script, limits).filter((issue) =>
@@ -269,6 +287,7 @@ export function ProposalReview({
     closeRow(change.id);
   };
 
+  const where = live ? "on live calls" : "in my script";
   const add = () => {
     if (blocked.length > 0) {
       setTried(true);
@@ -288,13 +307,16 @@ export function ProposalReview({
   return (
     <section aria-labelledby="proposal-heading" className="space-y-4">
       <div>
-        <h3 id="proposal-heading" className="text-heading text-ink">
+        <h3 id="proposal-heading" ref={heading} tabIndex={-1} className="text-heading text-ink focus:outline-none">
           {changes.length === 1 ? "1 suggested change" : `${changes.length} suggested changes`}
         </h3>
-        <p className="mt-1 text-meta text-ink-muted">Untick or review any. Kept ones go to your draft, not live.</p>
-        {changes.length > 1 && (
+        <p className="mt-1 text-meta text-ink-muted">
+          Untick or edit any.{" "}
+          {live ? "Kept ones go live at once." : "Kept ones go in your script. A running campaign uses them."}
+        </p>
+        {counts.length > 1 && (
           <ul aria-label="Changes by kind" className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-            {tally(changes).map((line) => (
+            {counts.map((line) => (
               <li key={line.tone}>
                 <StatusPill tone={line.tone}>{line.label}</StatusPill>
               </li>
@@ -306,7 +328,7 @@ export function ProposalReview({
       {changes.length === 0 ? (
         <p className="text-body text-ink-muted">Same as your script. Nothing to change.</p>
       ) : (
-        <ul ref={list} className="divide-y divide-line border-y border-line">
+        <ul ref={list} className="divide-y divide-line">
           {changes.map((change) => {
             const on = kept.has(change.id);
             const rowIssues = issuesByRow.get(change.id) ?? [];
@@ -364,20 +386,21 @@ export function ProposalReview({
       )}
       {/* The one primary action stays in reach however long the list is. */}
       <div className="sticky bottom-0 -mx-1 space-y-2 border-t border-line bg-surface px-1 pb-1 pt-3">
+        {refusal}
         <div className="flex flex-wrap items-center gap-2">
           <ActionButton
             variant="primary-sm"
             status={pending === "apply" ? "pending" : "idle"}
-            pendingLabel="Adding…"
+            pendingLabel="Saving…"
             disabled={keptCount === 0 || tooMany || Boolean(gate) || pending === "discard"}
             title={gate ?? undefined}
             onClick={add}
           >
             {keptCount === offered && offered > 0
               ? offered === 1
-                ? "Add it to my draft"
-                : `Add all ${offered} to my draft`
-              : `Add ${keptCount} of ${offered} to my draft`}
+                ? `Use it ${where}`
+                : `Use all ${offered} ${where}`
+              : `Use ${keptCount} of ${offered} ${where}`}
           </ActionButton>
           <ActionButton
             variant="secondary-sm"
@@ -449,13 +472,13 @@ function Row({
   const editable = !gone && change.kind !== "section-removed" && change.kind !== "order";
   return (
     // An unticked change fades, so what will be applied is visible at a glance; the row being
-    // edited sits on a tinted ground so the eye stays on it.
+    // edited is boxed so the eye stays on it, unfilled, since green marks added words here.
     <li
       ref={row}
       data-editing={open || undefined}
       className={`flex items-start gap-3 py-3 transition-[opacity,background-color] duration-150 ${
         open
-          ? "-mx-3 rounded-lg bg-brand-soft px-3 ring-1 ring-brand/40 dark:bg-brand-strong/20"
+          ? "my-2 rounded-lg px-3 ring-1 ring-brand/40"
           : kept
             ? ""
             : "opacity-55"
@@ -464,23 +487,23 @@ function Row({
       <input
         id={`${id}-keep`}
         type="checkbox"
-        className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--brand-strong)]"
+        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[var(--brand-strong)]"
         checked={kept}
         disabled={gone}
         onChange={(e) => onKeep(e.target.checked)}
       />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <label htmlFor={`${id}-keep`} className="cursor-pointer text-body font-medium text-ink">
+          <label htmlFor={`${id}-keep`} className="cursor-pointer text-body font-emphasis text-ink">
             {headline(change)}
           </label>
-          {/* Once updated there is one final version, so nothing says what it changed from. */}
+          {/* Once settled there is one final version, so nothing says what it changed from. */}
           {settled ? (
-            <span className="text-meta font-medium text-brand-strong">Reviewed by you</span>
+            <span className="text-meta font-semibold text-brand-strong">Reviewed by you</span>
           ) : (
             <>
               <StatusPill tone={kindTone(change)}>{kindLabel(change)}</StatusPill>
-              {edited && <span className="text-meta font-medium text-brand-strong">Edited by you</span>}
+              {edited && <span className="text-meta font-semibold text-brand-strong">Edited by you</span>}
             </>
           )}
         </div>
@@ -491,13 +514,13 @@ function Row({
         {editable &&
           (open ? (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" className={PRIMARY_BUTTON_SM} aria-label={`Update ${headline(change)}`} onClick={held(onUpdate)}>
-                Update
+              <button type="button" className={PRIMARY_BUTTON_SM} aria-label={`Done with ${headline(change)}`} onClick={held(onUpdate)}>
+                Done
               </button>
               <button
                 type="button"
                 className={SECONDARY_BUTTON_SM}
-                aria-label={`Cancel ${settled ? "editing" : "reviewing"} ${headline(change)}`}
+                aria-label={`Cancel editing ${headline(change)}`}
                 onClick={held(onCancel)}
               >
                 Cancel
@@ -514,11 +537,10 @@ function Row({
                 type="button"
                 className={`${TEXT_ACTION} text-meta`}
                 aria-expanded={false}
-                aria-label={`${settled ? "Edit" : "Review"} ${headline(change)}`}
+                aria-label={`Edit ${headline(change)}`}
                 onClick={held(onEdit)}
               >
-                {/* Reviewed once, a row is final: further changes are edits, not a review. */}
-                {settled ? "Edit" : "Review"}
+                Edit
               </button>
               {why && <WhyNote what={headline(change)} note={why} />}
               {edited && !settled && (
@@ -534,13 +556,13 @@ function Row({
 }
 
 /**
- * The suggestion's fields under the brand rule, where its text was. A row already updated is
+ * The suggestion's fields under the brand rule, where its text was. A row already settled is
  * edited as the final wording alone, so it carries no "Suggested" label.
  */
 function Editing({ id, final = false, children }: { id: string; final?: boolean; children: ReactNode }) {
   return (
     <div id={`${id}-edit`} className="border-l-2 border-brand pl-3">
-      {!final && <p className="mb-1 text-meta font-medium text-ink-muted">Suggested</p>}
+      {!final && <p className="mb-1 text-meta font-semibold text-ink-muted">Suggested</p>}
       {children}
     </div>
   );
@@ -653,7 +675,7 @@ function SectionBody({
       examples={after.examples}
       languages={exampleLanguages(after.examples, languages.map((l) => l.tag)).map((tag) => ({
         tag,
-        name: named.get(tag) ?? tag,
+        name: named.get(tag) ?? languageLabel(tag),
       }))}
       first={first}
       warnings={warnings}
@@ -700,7 +722,7 @@ function SectionBody({
   );
 }
 
-/** A row the owner settled with "Update": the wording that goes to the draft, nothing to compare. */
+/** A row the owner settled with "Done": the wording that goes to the draft, nothing to compare. */
 function Settled({ text, issues }: { text: string; issues: Issue[] }) {
   return (
     <div className="mt-1.5">
@@ -830,7 +852,7 @@ export function Quote({
         after ? "border-brand text-ink" : "border-line text-ink-muted"
       }`}
     >
-      <span className="block font-medium text-ink-muted">
+      <span className="block font-semibold text-ink-muted">
         {after ? "Suggested" : "Now"}
       </span>
       <ExpandableText lines={4} moreLabel="Show all" textClassName="whitespace-pre-wrap">

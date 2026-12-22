@@ -17,6 +17,7 @@ import { isTerminalPhase, useScriptDraftStream, type DraftPhase, type ScriptDraf
 import { ScriptDraftView, type DraftOutcome } from "./ScriptDraftView";
 
 const KEPT = "Kept. The new script is live.";
+const STOPPED = "Stopped. Nothing was saved.";
 const DISCARDED = "Draft discarded. Your script is as it was.";
 
 export interface ScriptDraftLiveProps {
@@ -33,8 +34,8 @@ export interface ScriptDraftLiveProps {
   /** More ways to decide beside Keep and Discard. */
   extra?: ReactNode;
   /**
-   * Confirm Keep and Discard in a toast too: on a page the draft view goes as soon as the
-   * holder reloads without a draft, taking its own "Kept" line with it.
+   * Confirm Keep, Discard and Stop writing in a toast too: on a page the draft view goes as soon as the
+   * holder reloads without a draft, taking its own line with it.
    */
   toastOutcome?: boolean;
 }
@@ -62,7 +63,10 @@ function CampaignDraft(props: ScriptDraftLiveProps) {
     successToast: props.toastOutcome ? DISCARDED : undefined,
   });
   const cancel = useCancelCampaignDraft(session, holder.id);
-  const cancelFeedback = useActionFeedback(cancel, { errorTitle: "Could not stop writing" });
+  const cancelFeedback = useActionFeedback(cancel, {
+    errorTitle: "Could not stop writing",
+    successToast: props.toastOutcome ? STOPPED : undefined,
+  });
   return (
     <DraftBody
       {...props}
@@ -87,7 +91,10 @@ function LineDraft(props: ScriptDraftLiveProps) {
     successToast: props.toastOutcome ? DISCARDED : undefined,
   });
   const cancel = useCancelLineDraft(session, holder.id);
-  const cancelFeedback = useActionFeedback(cancel, { errorTitle: "Could not stop writing" });
+  const cancelFeedback = useActionFeedback(cancel, {
+    errorTitle: "Could not stop writing",
+    successToast: props.toastOutcome ? STOPPED : undefined,
+  });
   return (
     <DraftBody
       {...props}

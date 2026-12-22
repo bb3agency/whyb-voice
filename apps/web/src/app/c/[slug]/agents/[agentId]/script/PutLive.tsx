@@ -15,8 +15,9 @@ import type { ReactNode } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ModalDialog } from "@/components/modalDialog";
-import { ProblemNotice } from "@/components/ui";
+import { formatIST, ProblemNotice } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
+import type { PendingChange } from "@/lib/api/publishing";
 import { useApplyScript, type ScriptOut } from "@/lib/api/script";
 
 export type PutLiveResult = { live: boolean };
@@ -43,6 +44,7 @@ export function usePutLive(session: Session, agentId: string) {
 export function PutLiveDialog({
   agentOn,
   voiceLine,
+  changes,
   pending,
   status,
   error,
@@ -52,8 +54,10 @@ export function PutLiveDialog({
 }: {
   /** Whether the agent is switched on, so the consequence is said truly. */
   agentOn: boolean;
-  /** The voice tier callers hear it in ("Clear voice · ₹2.50 / min"), when known. */
+  /** The voice tier callers hear it in ("Clear voice, ₹2.50 a minute"), when known. */
   voiceLine?: string | null;
+  /** What is waiting, in the server's words. */
+  changes: readonly PendingChange[];
   pending: boolean;
   /** The put-live action's state (`usePutLive().status`); `pending` alone is read as busy. */
   status?: FeedbackStatus;
@@ -88,6 +92,16 @@ export function PutLiveDialog({
         </>
       }
     >
+      {changes.length > 0 && (
+        <ul className="mt-3 divide-y divide-line border-y border-line">
+          {changes.map((change) => (
+            <li key={change.field} className="py-2.5">
+              <p className="text-body font-semibold text-ink">{change.headline}</p>
+              <p className="text-meta text-ink-muted">Waiting since {formatIST(change.staged_at)}</p>
+            </li>
+          ))}
+        </ul>
+      )}
       {voiceLine && <p className="mt-2 text-meta text-ink-muted">Voice: {voiceLine}</p>}
       {promo && <div className="mt-3">{promo}</div>}
       {error != null && (

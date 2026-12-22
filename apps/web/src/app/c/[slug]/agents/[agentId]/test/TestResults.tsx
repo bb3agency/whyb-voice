@@ -98,8 +98,8 @@ export interface RowActions {
 
 const count = (n: number) => `${n} ${n === 1 ? "test" : "tests"}`;
 
-/** A card's buttons share a phone's width and wrap whole rather than break a label; their own width above. */
-const CARD_BUTTON = `${SECONDARY_BUTTON_SM} flex-1 justify-center whitespace-nowrap sm:flex-none`;
+/** A card's buttons keep their own width and wrap whole rather than break a label. */
+const CARD_BUTTON = `${SECONDARY_BUTTON_SM} whitespace-nowrap`;
 
 export function Results({ run, actions }: { run: TestRun; actions: RowActions }) {
   const by = (place: string) => run.results.filter((r) => standingOf(r) === place);
@@ -122,8 +122,8 @@ export function Results({ run, actions }: { run: TestRun; actions: RowActions })
           ))}
         </ul>
       )}
-      {works.length > 0 && <Folded title="OK" rows={works} actions={quiet} />}
-      {wrong.length > 0 && <Folded title="Not a problem" rows={wrong} actions={quiet} />}
+      {works.length > 0 && <Folded title={`${count(works.length)} passed`} rows={works} actions={quiet} />}
+      {wrong.length > 0 && <Folded title={`${count(wrong.length)} you marked as not a problem`} rows={wrong} actions={quiet} />}
       {note && <p className="text-meta text-ink-muted">{note.line}</p>}
     </div>
   );
@@ -132,10 +132,9 @@ export function Results({ run, actions }: { run: TestRun; actions: RowActions })
 function Folded({ title, rows, actions }: { title: string; rows: TestResult[]; actions: RowActions }) {
   return (
     <details className="group/fold">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm text-heading text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm text-body font-emphasis text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand [&::-webkit-details-marker]:hidden">
         <Chevron className="group-open/fold:rotate-90" />
         {title}
-        <span className="text-meta font-normal text-ink-muted">{count(rows.length)}</span>
       </summary>
       <ul className="divide-y divide-line">
         {rows.map((r) => (
@@ -195,19 +194,16 @@ function TestCard({ result, actions, compact = false }: { result: TestResult; ac
   const hasWhy = !compact || Boolean(result.reason) || cut;
 
   return (
-    <li className="py-4">
-      <div className="flex items-start justify-between gap-3">
+    <li className="py-3.5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:min-h-8">
         <p data-user-text className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">
           {shown}
         </p>
-        {!compact && (
-          <StatusPill tone={status.tone} className="mt-0.5">
-            {status.label}
-          </StatusPill>
-        )}
+        {!compact && <StatusPill tone={status.tone}>{status.label}</StatusPill>}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         {canFix && (
           <button type="button" className={CARD_BUTTON} onClick={() => actions.onFix(result.key)}>
             <PipMark size={14} className="shrink-0" />
@@ -241,6 +237,7 @@ function TestCard({ result, actions, compact = false }: { result: TestResult; ac
             Why?
           </button>
         )}
+      </div>
       </div>
 
       {why && (
@@ -294,7 +291,7 @@ function WhyDetails({
         <dl className="max-w-prose space-y-2.5">
           {fullTitle && (
             <div>
-              <dt className="text-meta font-medium text-ink-muted">The test</dt>
+              <dt className="text-meta font-semibold text-ink-muted">The test</dt>
               <dd data-user-text className="text-ink [overflow-wrap:anywhere]">
                 {fullTitle}
               </dd>
@@ -302,7 +299,7 @@ function WhyDetails({
           )}
           {result.reason && (
             <div>
-              <dt className="text-meta font-medium text-ink-muted">What happened</dt>
+              <dt className="text-meta font-semibold text-ink-muted">What happened</dt>
               <dd className="text-ink [overflow-wrap:anywhere]">
                 {result.reason}
                 {result.limit && (
@@ -317,13 +314,13 @@ function WhyDetails({
           )}
           {result.expect && attention && (
             <div>
-              <dt className="text-meta font-medium text-ink-muted">A good answer</dt>
+              <dt className="text-meta font-semibold text-ink-muted">A good answer</dt>
               <dd className="text-ink [overflow-wrap:anywhere]">{result.expect}</dd>
             </div>
           )}
           {setting && setting.reason !== result.reason && (
             <div>
-              <dt className="text-meta font-medium text-ink-muted">The setting</dt>
+              <dt className="text-meta font-semibold text-ink-muted">The setting</dt>
               <dd className="text-ink">{setting.reason}</dd>
             </div>
           )}
@@ -370,4 +367,4 @@ function MarkWrongButton({
 }
 
 const MARK_WRONG =
-  "press inline-flex min-h-8 touch:min-h-11 items-center rounded-md px-2 text-meta font-medium text-ink-muted hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+  "press inline-flex min-h-8 touch:min-h-11 items-center rounded-md px-2 text-meta font-emphasis text-ink-muted hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";

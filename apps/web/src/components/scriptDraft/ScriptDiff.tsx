@@ -57,7 +57,7 @@ export function ScriptDiff({ changes }: { changes: readonly DraftChange[] }) {
         label = change.label;
         return (
           <div key={`${change.path}-${index}`} className="min-w-0">
-            {heading ? <p className="mt-2 text-meta font-medium text-ink-muted">{heading}</p> : null}
+            {heading ? <p className="mt-2 text-meta font-semibold text-ink-muted">{heading}</p> : null}
             {(change.op === "removed" || change.op === "changed") && change.before !== null ? (
               <DiffLine op="removed" text={change.before} />
             ) : null}

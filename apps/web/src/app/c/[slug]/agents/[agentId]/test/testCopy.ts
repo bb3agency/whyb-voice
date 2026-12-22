@@ -326,7 +326,8 @@ export function headlineOf(run: Pick<TestRun, "comparison" | "results" | "create
     return {
       title: moved.join(", "),
       detail: `Now ${okWords(counts.passed, counts.passed + counts.failing)}`,
-      tone: compared.broken > 0 ? "stop" : "ok",
+      // Some fixed and some broke is mixed news, never a plain failure.
+      tone: compared.broken === 0 ? "ok" : compared.fixed > 0 ? "warn" : "stop",
     };
   }
   return scoreHeadline(counts);

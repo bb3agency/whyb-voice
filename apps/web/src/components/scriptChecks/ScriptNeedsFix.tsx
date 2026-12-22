@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { useCampaignWorkspace, useRequestCampaignScript } from "@/lib/api/campaignWorkspace";
 import { useInboundLine, useRequestLineScript } from "@/lib/api/inboundLines";
 import {
@@ -20,27 +20,33 @@ export const SCRIPT_NEEDS_FIX_TEXT = "A line in the script needs fixing before c
 /**
  * A refusal of Put it live, Start or a put-live after a save (`script_needs_fix`): one short
  * line and the two things to do about it. The lines themselves are shown where they are
- * edited, each under its own line, and "Show me" goes to the first.
+ * edited, each under its own line, and "Show me" goes to the first. `quiet` where another
+ * button beside it is already the filled one (an open part's Save).
  */
-export function ScriptNeedsFix({ holder, canWrite, refusal }: { holder: ScriptHolder; canWrite: boolean; refusal?: string }) {
+export function ScriptNeedsFix({ quiet, ...props }: FixProps & { holder: ScriptHolder }) {
   return (
-    <div role="group" aria-label="The script needs fixing" className="space-y-2 border-l-2 border-danger pl-3">
-      <p className="text-body text-ink">{SCRIPT_NEEDS_FIX_TEXT}</p>
-      <ScriptFixActions holder={holder} canWrite={canWrite} refusal={refusal} />
+    <div role="group" aria-label="The script needs fixing">
+      <NoticeBox tone="stop" role="alert" title={SCRIPT_NEEDS_FIX_TEXT}>
+        <div className="mt-2">
+          <ScriptFixActions {...props} quiet={quiet} />
+        </div>
+      </NoticeBox>
     </div>
   );
 }
 
-/** "Let Pip fix it" and "Show me", for the holder's saved script. */
-export function ScriptFixActions({ holder, canWrite, refusal }: { holder: ScriptHolder; canWrite: boolean; refusal?: string }) {
-  return holder.kind === "campaign" ? (
-    <CampaignFix id={holder.id} canWrite={canWrite} refusal={refusal} />
-  ) : (
-    <LineFix id={holder.id} canWrite={canWrite} refusal={refusal} />
-  );
+interface FixProps {
+  canWrite: boolean;
+  refusal?: string;
+  quiet?: boolean;
 }
 
-function CampaignFix({ id, canWrite, refusal }: { id: string; canWrite: boolean; refusal?: string }) {
+/** "Let Pip fix it" and "Show me", for the holder's saved script. */
+export function ScriptFixActions({ holder, ...props }: FixProps & { holder: ScriptHolder }) {
+  return holder.kind === "campaign" ? <CampaignFix id={holder.id} {...props} /> : <LineFix id={holder.id} {...props} />;
+}
+
+function CampaignFix({ id, ...props }: FixProps & { id: string }) {
   const { session } = useClientRealm();
   const script = useCampaignWorkspace(session, id).data?.script ?? null;
   const ask = useRequestCampaignScript(session, id);
@@ -52,13 +58,13 @@ function CampaignFix({ id, canWrite, refusal }: { id: string; canWrite: boolean;
       status={feedback.status}
       error={ask.error}
       onAsk={(instruction) => feedback.run({ instruction })}
-      canWrite={canWrite}
-      refusal={refusal}
+      asked={ask.isSuccess}
+      {...props}
     />
   );
 }
 
-function LineFix({ id, canWrite, refusal }: { id: string; canWrite: boolean; refusal?: string }) {
+function LineFix({ id, ...props }: FixProps & { id: string }) {
   const { session } = useClientRealm();
   const script = useInboundLine(session, id).data?.script ?? null;
   const ask = useRequestLineScript(session, id);
@@ -70,15 +76,15 @@ function LineFix({ id, canWrite, refusal }: { id: string; canWrite: boolean; ref
       status={feedback.status}
       error={ask.error}
       onAsk={(instruction) => feedback.run({ instruction })}
-      canWrite={canWrite}
-      refusal={refusal}
+      asked={ask.isSuccess}
+      {...props}
     />
   );
 }
 
 const FEEDBACK = {
   errorDisplay: "inline",
-  successToast: `${ASSISTANT_NAME} is fixing those lines. Review them in Script.`,
+  successToast: `${ASSISTANT_NAME} is fixing those lines.`,
 } as const;
 
 function FixButtons({
@@ -86,31 +92,41 @@ function FixButtons({
   script,
   status,
   error,
+  asked,
   onAsk,
   canWrite,
   refusal,
-}: {
+  quiet = false,
+}: FixProps & {
   holder: ScriptHolder;
   script: unknown;
   status: FeedbackStatus;
   error: unknown;
+  /** Pip has taken the request: a second press would ask for the same fix twice. */
+  asked: boolean;
   onAsk: (instruction: string) => void;
-  canWrite: boolean;
-  refusal?: string;
 }) {
   const { session } = useClientRealm();
   const checks = useScriptChecks(session, holder, script);
-  if (checks.isError) return <ProblemNotice error={checks.error} onRetry={() => checks.refetch()} />;
+  if (asked) {
+    return (
+      <p role="status" className="text-body text-ink-muted">
+        {ASSISTANT_NAME} is fixing it. Review it in Script when it is ready.
+      </p>
+    );
+  }
+  if (checks.isError) {
+    return <ProblemNotice what="The lines to fix did not load." error={checks.error} onRetry={() => checks.refetch()} />;
+  }
   const blocking: ScriptFinding[] = checks.isSuccess ? checks.data.findings.filter((f) => f.severity === "block") : [];
   const first = blocking[0];
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <ActionButton
-          variant="primary-sm"
+          variant={quiet ? "secondary-sm" : "primary-sm"}
           status={status}
           pendingLabel={`Asking ${ASSISTANT_NAME}…`}
-          successLabel="Asked"
           disabled={!canWrite || blocking.length === 0}
           title={refusal}
           onClick={() => onAsk(fixLinesAsk(blocking))}
@@ -134,11 +150,16 @@ function FixButtons({
 /** The checks on the saved script did not answer: said, with a retry, never read as "none". */
 export function ChecksUnread({ onRetry }: { onRetry: () => void }) {
   return (
-    <p className="mb-2 text-meta text-ink-muted">
-      Could not check the script&apos;s lines.{" "}
-      <button type="button" className="font-medium text-brand-strong hover:underline" onClick={onRetry}>
-        Try again
-      </button>
-    </p>
+    <NoticeBox
+      tone="neutral"
+      className="mb-2"
+      action={
+        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onRetry}>
+          Try again
+        </button>
+      }
+    >
+      Could not check the script&apos;s lines.
+    </NoticeBox>
   );
 }

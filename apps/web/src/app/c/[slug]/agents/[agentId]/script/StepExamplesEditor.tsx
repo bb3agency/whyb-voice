@@ -289,7 +289,7 @@ function ExampleInput({
       <textarea
         id={id}
         rows={1}
-        className={`${FIELD} mt-0.5 field-sizing-content min-h-10 resize-none`}
+        className={`${FIELD} mt-0.5 field-sizing-content min-h-10 resize-none touch:min-h-11`}
         aria-label={label}
         value={value}
         placeholder={placeholder}
@@ -334,7 +334,7 @@ function WarningLine({ id, warning }: { id: string; warning: LineWarning }) {
             {" "}
             <button
               type="button"
-              className="rounded-sm py-0.5 font-medium text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:py-2 dark:text-brand-bright"
+              className="rounded-sm py-0.5 font-emphasis text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:py-2 dark:text-brand-bright"
               aria-expanded={open}
               aria-controls={open ? `${id}-why` : undefined}
               onClick={() => setOpen((was) => !was)}
@@ -382,7 +382,7 @@ export function ExamplesReadout({
         const turns = ex.turns.map((t, i) => ({ t, i })).filter(({ t }) => t.trim());
         return (
           <div key={tag} className="text-meta">
-            <p className="font-medium text-ink-muted">Ways the agent says it{shown.length > 1 || languages.length > 1 ? ` · ${name}` : ""}</p>
+            <p className="font-semibold text-ink-muted">Ways the agent says it{shown.length > 1 || languages.length > 1 ? ` · ${name}` : ""}</p>
             <ul className="mt-0.5 space-y-0.5">
               {turns.map(({ t, i }) => (
                 <li key={i} className="text-ink [overflow-wrap:anywhere]">

@@ -108,6 +108,39 @@ describe("a saved script, edited one part at a time", () => {
     expect(field.getAttribute("aria-invalid")).toBe("true");
   });
 
+  it("closes the part a save went through on, and leaves the list open for the next", () => {
+    const onClose = vi.fn();
+    const props = { leaveOut: CANVAS, steps: false, onSave: () => {}, onClose };
+    const { rerender } = render(<ScriptPartsEditor script={SCRIPT} {...props} />);
+    fireEvent.click(toggle("The goal"));
+    fireEvent.change(screen.getByRole("textbox", { name: "The goal" }), { target: { value: "Book a visit." } });
+    rerender(<ScriptPartsEditor script={SCRIPT} {...props} saving />);
+    rerender(<ScriptPartsEditor script={{ ...SCRIPT, goal: "Book a visit." }} {...props} />);
+    expect(toggle("The goal").getAttribute("aria-expanded")).toBe("false");
+    expect(toggle("The goal").textContent).toContain("Book a visit.");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps a refused part open with its words, and says why inside it", () => {
+    const props = { script: SCRIPT, leaveOut: CANVAS, steps: false, onSave: () => {}, onClose: () => {} };
+    const { rerender } = render(<ScriptPartsEditor {...props} />);
+    fireEvent.click(toggle("The goal"));
+    fireEvent.change(screen.getByRole("textbox", { name: "The goal" }), { target: { value: "Book a visit." } });
+    rerender(<ScriptPartsEditor {...props} saving />);
+    rerender(<ScriptPartsEditor {...props} refusal={<p>Someone changed it.</p>} />);
+    const panel = screen.getByRole("region", { name: /The goal/ });
+    expect(within(panel).getByText("Someone changed it.")).toBeTruthy();
+    expect((within(panel).getByRole("textbox", { name: "The goal" }) as HTMLTextAreaElement).value).toBe("Book a visit.");
+  });
+
+  it("tells its owner when a part opens, so a save sends the version it was opened on", () => {
+    const onOpenPart = vi.fn();
+    render(<ScriptPartsEditor script={SCRIPT} leaveOut={CANVAS} steps={false} onOpenPart={onOpenPart} onSave={() => {}} onClose={() => {}} />);
+    expect(onOpenPart).not.toHaveBeenCalled();
+    fireEvent.click(toggle("The goal"));
+    expect(onOpenPart).toHaveBeenCalledTimes(1);
+  });
+
   it("offers Pip's rewrite of the open part", () => {
     const onGenerate = vi.fn();
     render(

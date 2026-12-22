@@ -69,12 +69,15 @@ export function ImprovementReview({
   slug,
   run,
   improvement,
+  onSettled,
   onClose,
 }: {
   agentId: string;
   slug: string;
   run: TestRun;
   improvement: Improvement;
+  /** The choice is made; "Kept" is what stands here now. */
+  onSettled?: () => void;
   onClose: () => void;
 }) {
   const session = useClientSession();
@@ -112,6 +115,7 @@ export function ImprovementReview({
     }
     await settle.mutateAsync({ runId: run.id });
     setDone({ facts: keptFacts.length });
+    onSettled?.();
   };
   const keep = useAsyncAction(() => keepChain(), { errorDisplay: "inline" });
   const saving = keep.status === "pending";
@@ -260,7 +264,7 @@ function FactRow({
           onChange={(e) => onChange({ keep: e.target.checked })}
         />
         <div className="min-w-0 flex-1 space-y-1">
-          <p id={`${id}-label`} className="text-body font-medium text-ink">
+          <p id={`${id}-label`} className="text-body font-emphasis text-ink">
             {fact.action === "fix" ? "Correct a pinned fact" : "Pin a fact"}: {fact.question}
           </p>
           {fact.why && <p className="text-meta text-ink">{fact.why}</p>}
