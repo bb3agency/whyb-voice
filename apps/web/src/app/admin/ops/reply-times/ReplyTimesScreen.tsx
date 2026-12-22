@@ -3,11 +3,12 @@
 import { useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { WaitingFigures, WaitingTable } from "@/components/arc/waiting";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { RestrictionNote } from "@/components/ui";
 import {
   DEFAULT_WINDOW_DAYS,
   ANSWER_NOTE,
@@ -20,6 +21,8 @@ import {
 } from "@/lib/api/replyTimes";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
+
+import { ReadFailure } from "../ReadFailure";
 
 import { OverTargetSummary, ReplyTimesReport } from "./ReplyTimesReport";
 
@@ -64,7 +67,7 @@ export function ReplyTimesScreen() {
             },
             {
               key: "targets",
-              label: "Targets for the wait for an answer (typical / slow)",
+              label: "Targets for the wait for an answer (usual / slow)",
               value: `${formatMs(data.typical_target_ms)} / ${formatMs(data.slow_target_ms)}`,
             },
             {
@@ -74,7 +77,7 @@ export function ReplyTimesScreen() {
             },
             {
               key: "typical",
-              label: "Typical wait for an answer (median of each call's median)",
+              label: "Usual wait for an answer (median of each call's median)",
               value: formatMs(data.overall.answer_typical_ms),
             },
             {
@@ -84,7 +87,7 @@ export function ReplyTimesScreen() {
             },
             {
               key: "first_sound",
-              label: "Typical wait for the first sound, a filler line included",
+              label: "Usual wait for the first sound, a filler line included",
               value: formatMs(data.overall.first_sound_typical_ms),
             },
             {
@@ -159,39 +162,27 @@ export function ReplyTimesScreen() {
         summaryPending={!access.refused && !data && report.error == null}
         summary={
           <>
-            {data && !data.empty_reason ? <OverTargetSummary report={data} /> : null}
-            How long callers waited for an answer, and where the wait went.{" "}
-            <InfoTip label="What these figures are">
-              <p>{ANSWER_NOTE}</p>
-              <p>{RECOGNISER_NOTE}</p>
-              <p>
-                The platform sends each call&rsquo;s typical (median), slow (90th percentile)
-                and longest wait once the call ends, and times each turn step by step a few
-                minutes later. When a filler spoke first, the answer&rsquo;s start is
-                estimated from the audio queued behind it.
-              </p>
-              <p>
-                The model&rsquo;s first word is part of that wait, timed from the turn reaching
-                the voice platform to the first word it can speak, not from when the caller
-                stopped.
-              </p>
-              <p>
-                Each call counts once, however long it was. Typical is the middle of the
-                calls&rsquo; own typical replies; slow is the point nine calls in ten had their
-                slow replies under.
-              </p>
+            {data && !data.empty_reason ? (
+              <OverTargetSummary report={data} />
+            ) : (
+              "How long callers waited for an answer, and where the wait went."
+            )}{" "}
+            <InfoTip label="What a wait is">
+              <p>A wait runs from the caller stopping to the first word of the real answer.</p>
+              <p>A filler line such as &ldquo;one moment&rdquo; does not end it.</p>
             </InfoTip>
           </>
         }
         actions={
           access.refused ? undefined : (
             <SegmentedControl
+              fill
               label="Window"
               value={String(days)}
               onValueChange={(value) => setDays(Number(value))}
               options={WINDOW_CHOICES.map((choice) => ({
                 value: String(choice),
-                label: `Last ${windowLabel(choice)}`,
+                label: windowLabel(choice),
               }))}
             />
           )
@@ -199,15 +190,22 @@ export function ReplyTimesScreen() {
       />
 
       {access.refused ? (
-        <RestrictionNote reason={access.reason} />
+        <Panel>
+          <RestrictionNote reason={access.reason} />
+        </Panel>
       ) : report.error != null ? (
         <Panel>
-          <ProblemNotice error={report.error} what="The response-time report could not be read." onRetry={() => void report.refetch()} />
+          <ReadFailure error={report.error} what="The response-time report could not be read" onRetry={() => void report.refetch()} />
         </Panel>
       ) : !data ? (
-        <Panel>
-          <Skeleton rows={6} label="Loading the response-time report" />
-        </Panel>
+        <>
+          <Panel>
+            <WaitingFigures label="Loading the response-time report" />
+          </Panel>
+          <Panel>
+            <WaitingTable rows={6} columns={6} />
+          </Panel>
+        </>
       ) : (
         <ReplyTimesReport report={data} />
       )}

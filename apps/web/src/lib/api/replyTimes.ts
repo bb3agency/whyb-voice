@@ -15,6 +15,7 @@ import { lookup } from "@/lib/lookup";
 
 import { adminSession } from "./admin";
 import { apiRequest } from "./client";
+import { secondsText } from "./proof";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -70,11 +71,14 @@ export const ANSWER_NOTE =
  * caller stopped, so that word's own delay is in none of them.
  */
 export const RECOGNISER_NOTE =
-  "On our own call loop a wait starts when the speech-to-text says the caller stopped, less the " +
-  "pause it waits for. How long that word took to arrive is not counted, so each wait is a " +
-  "little longer than shown. The delay measure prints by how much.";
+  "On our own call loop a wait starts when the hearing service says the caller stopped, less the " +
+  "pause it waits for. How long that news took to arrive is not counted, so each wait is a " +
+  "little longer than shown.";
 
-/** The steps of a turn's wait (`TurnSplit`), in the order they happen, with their gloss. */
+/**
+ * The steps of a turn's wait (`TurnSplit`), in the order they happen, with their gloss. `view`
+ * is where they are shown: the steps every turn has, or what happens inside them.
+ */
 export const SPLIT_STEPS: readonly {
   key: keyof Pick<
     TurnSplit,
@@ -87,34 +91,53 @@ export const SPLIT_STEPS: readonly {
   >;
   label: string;
   gloss: string;
+  view: "steps" | "inside";
 }[] = [
   {
     key: "wait_before_decision_ms",
-    label: "Wait before decision",
-    gloss: "Caller stopped to the turn being decided: the recogniser, the final words and the Ear check together.",
+    label: "Knowing they finished",
+    gloss: "From the caller stopping to the agent deciding they have finished. Hearing the last words and the Ear check are part of it.",
+    view: "steps",
   },
-  { key: "recogniser_ms", label: "Recogniser", gloss: "Caller stopped to their final words arriving." },
+  {
+    key: "recogniser_ms",
+    label: "Hearing the last words",
+    gloss: "From the caller stopping to their last words arriving as text.",
+    view: "inside",
+  },
   {
     key: "ear_check_ms",
     label: "Ear check",
-    gloss: "Final words arriving to Ear's verdict that the turn was over. Blank off Ear.",
+    gloss: "From the last words arriving to Ear deciding the caller had finished. Blank where Ear is not used.",
+    view: "inside",
   },
   {
     key: "model_asked_ms",
-    label: "Model asked",
-    gloss: "When the model was asked, from the caller stopping. Below zero with early answers: asked before the turn was decided.",
+    label: "Model asked after",
+    gloss: "When the model was asked, counted from the caller stopping. Below zero with early answers: it was asked before the caller had finished.",
+    view: "inside",
   },
   {
     key: "model_first_sentence_ms",
-    label: "Model's first sentence",
-    gloss: "The model being asked to the first words of the answer leaving it. A filler does not count.",
+    label: "Model",
+    gloss: "From asking the model to the first words of its answer. A filler does not count.",
+    view: "steps",
   },
   {
     key: "voice_ms",
     label: "Voice",
-    gloss: "The answer's first words leaving the model to being heard, including any wait behind a filler still speaking.",
+    gloss: "From the answer's first words leaving the model to the caller hearing them, with any wait behind a filler still being spoken.",
+    view: "steps",
   },
 ];
+
+/**
+ * A wait a caller felt, in seconds with one decimal ("1.3 s"), as on Reply speed by language. The
+ * steps inside a wait are shorter than a tenth of a second and stay in `formatMs`.
+ */
+export function formatWait(ms: number | null | undefined): string {
+  return Number.isFinite(ms) ? (secondsText(ms) ?? "—") : "—";
+}
 
 /** Whole milliseconds, or `—` when the server withheld or the platform did not report it. */
 export function formatMs(value: number | null | undefined): string {
@@ -140,7 +163,7 @@ export const TIER_LABELS: Record<VoiceTierKey, string> = {
  * new setting fails `tsc` here. Each call carries the settings its agent was published with.
  */
 export const SETTING_LABELS: Record<SettingKey, string> = {
-  turn_detection: "Turn detection",
+  turn_detection: "How the agent knows the caller has finished",
   known_facts: "Facts known by heart",
   known_facts_size: "Size of facts known by heart",
   filler_delay_ms: "Filler after (ms)",
@@ -154,8 +177,8 @@ const SETTING_VALUE_LABELS: Record<string, string> = {
   on: "On",
   off: "Off",
   timer: "Silence",
-  ear: "Ear",
-  smart: "Smart",
+  ear: "Listening (Ear)",
+  smart: "A model decides (Smart)",
   timer_v2: "Silence + check",
   none: "None",
   under_2000: "Under 2,000 characters",
@@ -174,7 +197,8 @@ export const EMPTY_COPY: Record<EmptyReason, { message: string; hint: string }> 
     hint: "Widen the window, or check the alerts screen if calls were expected.",
   },
   not_reported: {
-    message: "Calls finished in this window, but the voice platform sent no reply times for any of them",    hint: "It measures only connected calls and can send its figures a little after a call ends. If this persists, the platform is not reporting call quality.",
+    message: "Calls finished in this window, but the voice platform sent no reply times for any of them",
+    hint: "It measures only connected calls and can send its figures a little after a call ends. If this persists, the platform is not reporting call quality.",
   },
 };
 

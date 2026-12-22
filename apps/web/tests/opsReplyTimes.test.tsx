@@ -37,12 +37,12 @@ describe("the voice response time report", () => {
     const { container } = renderAdminPage(<ReplyTimesPage />, routes());
 
     await screen.findByRole("table", { name: "Reply times by client" });
-    expect(container.textContent).toContain("3 of 10 calls with an answer time");
-    expect(container.textContent).toContain("typical 1,600 ms");
-    expect(container.textContent).toContain("slow 2,200 ms");
-    // Rounded to whole milliseconds, never recomputed.
-    expect(container.textContent).toContain("1,312 ms");
-    expect(container.textContent).toContain("2,460 ms");
+    expect(container.textContent).toContain("3 of 10 calls are over target");
+    expect(container.textContent).toContain("Target 1.6 s");
+    expect(container.textContent).toContain("Target 2.2 s");
+    // Seconds with one decimal, as a caller feels a wait; never recomputed.
+    expect(container.textContent).toContain("1.3 s");
+    expect(container.textContent).toContain("2.5 s");
   });
 
   it("shows the first word and the cold starts apart from the turns", async () => {
@@ -52,10 +52,10 @@ describe("the voice response time report", () => {
     );
 
     await screen.findByRole("heading", { name: "First word" });
-    expect(container.textContent).toContain("1,180 ms");
-    expect(container.textContent).toContain("12 calls · slow 2,040 ms");
-    expect(container.textContent).toContain("Our API 310 ms · getting ready 45 ms");
-    expect(container.textContent).toContain("No copy was ready · longest 14 s");
+    expect(container.textContent).toContain("1.2 s");
+    expect(container.textContent).toContain("Slow 2.0 s · 12 calls");
+    expect(container.textContent).toContain("Our own server 310 ms, getting ready 45 ms.");
+    expect(container.textContent).toContain("No agent was ready · longest 14 s");
   });
 
   it("shows the first word of calls nobody answered a turn of", async () => {
@@ -70,7 +70,7 @@ describe("the voice response time report", () => {
     );
 
     await screen.findByRole("heading", { name: "First word" });
-    expect(container.textContent).toContain("A copy was ready for every call");
+    expect(container.textContent).toContain("An agent was ready for every call");
   });
 
   it("leaves the first word out when no call timed it", async () => {
@@ -94,7 +94,7 @@ describe("the voice response time report", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "By call setting" }));
     const table = await screen.findByRole("table", { name: "Reply times by call setting" });
-    expect(table.textContent).toContain("Turn detection");
+    expect(table.textContent).toContain("How the agent knows the caller has finished");
     expect(table.textContent).toContain("Ear");
     expect(table.textContent).toContain("Facts known by heart");
     expect(table.textContent).toContain("Not recorded");
@@ -104,9 +104,9 @@ describe("the voice response time report", () => {
     const { container } = renderAdminPage(<ReplyTimesPage />, routes());
 
     await screen.findByRole("table", { name: "Reply times by client" });
-    expect(container.textContent).toContain("Typical wait for an answer");
-    expect(container.textContent).toContain("Typical first sound");
-    expect(container.textContent).toContain("812 ms");
+    expect(container.textContent).toContain("Usual wait");
+    expect(container.textContent).toContain("Usual first sound");
+    expect(container.textContent).toContain("0.8 s");
     expect(container.textContent).not.toMatch(/no filler found/i);
   });
 
@@ -114,17 +114,18 @@ describe("the voice response time report", () => {
     renderAdminPage(<ReplyTimesPage />, routes());
 
     fireEvent.click(await screen.findByRole("button", { name: "Where the wait goes" }));
-    const modes = await screen.findByRole("table", { name: "Where the wait goes, by turn detection" });
+    const modes = await screen.findByRole("table", { name: "Where the wait goes, by how the agent knows the caller has finished" });
+    expect(rowOf(modes, "Ear").join(" ")).toContain("slow 2.2 s");
+    fireEvent.click(screen.getByRole("radio", { name: "Inside the steps" }));
     const ear = rowOf(modes, "Ear");
     expect(ear).toContain("310 ms");
     expect(ear).toContain("-140 ms");
-    expect(ear.join(" ")).toContain("slow 2,240 ms");
     // Off Ear there is no Ear check: a dash, never zero.
     const timer = rowOf(modes, "Silence");
     expect(timer).toContain("—");
     expect(timer).not.toContain("0 ms");
 
-    const agents = screen.getByRole("table", { name: "Where the wait goes, by agent and turn detection" });
+    const agents = screen.getByRole("table", { name: "Where the wait goes, by agent" });
     expect(agents.textContent).toContain("Anjali");
   });
 
@@ -141,7 +142,7 @@ describe("the voice response time report", () => {
   it("times the model's first word from the turn reaching the platform", async () => {
     renderAdminPage(<ReplyTimesPage />, routes());
 
-    fireEvent.click(await screen.findByRole("button", { name: /What these figures are/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "How this is measured" }));
     await screen.findByText(/from the turn reaching\s+the voice platform/);
   });
 
@@ -158,9 +159,11 @@ describe("the voice response time report", () => {
     renderAdminPage(<ReplyTimesPage />, routes({ [WINDOW_PATH(7)]: timed }));
 
     const across = await screen.findByRole("region", { name: "Across every client" });
-    expect(across.textContent).toContain("Model's own first token");
+    expect(across.textContent).toContain("Model alone");
     expect(across.textContent).toContain("412 ms");
-    expect(across.textContent).toContain("Slow: — · 9 calls timed");
+    expect(across.textContent).toContain("9 calls timed");
+    // No slow figure below ten calls: it is left out, never a dash inside a sentence.
+    expect(across.textContent).not.toContain("Slow —");
     expect(across.textContent).toContain("186 ms");
     expect(across.textContent).toContain("74 ms");
   });
@@ -169,7 +172,7 @@ describe("the voice response time report", () => {
     renderAdminPage(<ReplyTimesPage />, routes());
 
     const across = await screen.findByRole("region", { name: "Across every client" });
-    expect(across.textContent).not.toContain("Model's own first token");
+    expect(across.textContent).not.toContain("Model alone");
   });
 
   it("shows a withheld slow figure as a dash, never as zero", async () => {
@@ -179,6 +182,27 @@ describe("the voice response time report", () => {
     const cells = rowOf(table, "Sri Dental");
     expect(cells).toContain("—");
     expect(cells).not.toContain("0 ms");
+  });
+
+  it("shows a few figures at a time, and every one of them by the choice above the tables", async () => {
+    renderAdminPage(<ReplyTimesPage />, routes());
+    const table = await screen.findByRole("table", { name: "Reply times by client" });
+    const heads = () => within(table).getAllByRole("columnheader").map((head) => head.textContent);
+    expect(heads()).toEqual(["Client", "Over target", "Calls", "Usual wait", "Slow wait"]);
+    fireEvent.click(screen.getByRole("radio", { name: "Model and voice" }));
+    expect(heads()).toEqual(["Client", "First sound", "Model's first word", "Model alone", "Voice alone"]);
+    fireEvent.click(screen.getByRole("radio", { name: "Problems" }));
+    expect(heads()).toEqual(["Client", "Replies over 5 s", "Model errors", "Knowledge lookups", "Calls"]);
+  });
+
+  it("says so when no call has an answer time yet", async () => {
+    const { container } = renderAdminPage(
+      <ReplyTimesPage />,
+      routes({ [WINDOW_PATH(7)]: replyTimeReport({ overall: figures({ calls_answer_measured: 0, calls_over_target: 0 }) }) }),
+    );
+    await screen.findByRole("table", { name: "Reply times by client" });
+    expect(container.textContent).toContain("No call has an answer time yet.");
+    expect(container.textContent).not.toContain("0 of 0");
   });
 
   it("links a slow call to the client's own call screen through view-as", async () => {
@@ -230,7 +254,7 @@ describe("the voice response time report", () => {
     );
 
     await screen.findByRole("table", { name: "Reply times by client" });
-    fireEvent.click(screen.getByRole("radio", { name: "Last 30 days" }));
+    fireEvent.click(screen.getByRole("radio", { name: "30 days" }));
     await waitFor(() => {
       expect(calls.some((call) => call.path === WINDOW_PATH(30))).toBe(true);
     });
