@@ -159,7 +159,7 @@ describe("the client directory scales", () => {
     });
 
     await screen.findByText(/Sri Traders/);
-    expect(container.textContent).toContain("added 3 Nov 2026");
+    expect(container.textContent).toContain("Added 3 Nov 2026");
   });
 
   it("steps back to the last page when the set shrank under the one on screen", async () => {
@@ -269,7 +269,7 @@ describe("readiness, as an operator reads it", () => {
     expect(link.getAttribute("href")).toBe(`/admin/tenants/${TENANT}/kyc`);
   });
 
-  it("files the national scrub as nobody's to clear, with no button, and keeps codes behind Details", async () => {
+  it("files the national scrub as nobody's to clear, with no button, and keeps codes behind a tap", async () => {
     // A7-17 and A7-22.
     const { container } = await renderAdminRoute(
       <TenantReadinessPage params={routeParams({ tenantId: TENANT })} />,
@@ -295,8 +295,11 @@ describe("readiness, as an operator reads it", () => {
     await screen.findByText("Not available yet");
     expect(container.textContent).not.toContain("Ours to clear");
     expect(screen.queryByRole("link", { name: /Record the scrub/ })).toBeNull();
-    const code = screen.getByText("national_dnd_scrub_missing");
-    expect(code.closest("details")).not.toBeNull();
+    expect(screen.queryByText("national_dnd_scrub_missing")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "About Promotional campaigns are not available yet" }),
+    );
+    expect(await screen.findByText("national_dnd_scrub_missing")).toBeTruthy();
   });
 
   it("says plainly when nothing is in the way", async () => {
@@ -359,7 +362,7 @@ describe("the activity trail", () => {
     expect(container.textContent).toContain("Ops Anand");
     // "One of us did this wearing the client's face" is a different fact from either
     // "we did this" or "they did this", and it has to be visible as one.
-    expect(container.textContent).toContain("as the client");
+    expect(container.textContent).toContain("As the client");
   });
 
   it("keeps the trail and its pager on screen while an older page loads", async () => {
@@ -409,7 +412,7 @@ describe("the activity trail", () => {
 
     await screen.findByText("admin.plan_tier_changed");
     // A segmented control (D-655: one filter over one list), so its options are radios.
-    fireEvent.click(screen.getByRole("radio", { name: "the client" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Client" }));
 
     await screen.findByText(/Nothing matches this filter/);
     expect(calls.some((call) => call.path.includes("actor_type=user"))).toBe(true);

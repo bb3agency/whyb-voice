@@ -34,7 +34,7 @@ const ACTOR_COPY = {
   },
   client: {
     heading: "Theirs to clear",
-    tone: "info",
+    tone: "neutral",
     blurb: "The client's own to do. We can explain them, not do them.",
   },
   outside: {
@@ -84,7 +84,7 @@ export function ReadinessScreen({
    */
   useCopilotSurface({
     route: "/admin/tenants/{id}/readiness",
-    title: "Readiness",
+    title: "Before their first call",
     realm: "admin",
     fields: [],
     facts: [
@@ -133,22 +133,15 @@ export function ReadinessScreen({
         }
         summary={
           <>
-            {blocked ? (
-              <>
-                <b>{rows.length}</b> account-level {rows.length === 1 ? "condition" : "conditions"}
-              </>
-            ) : (
-              "Account-level conditions"
-            )}{" "}
-            holding up outgoing calls, and whose move each is.{" "}
+            What is holding up their outgoing calls, and whose move each is.{" "}
             <InfoTip label="this list">
               <p>
                 This is the same list the client sees on their own readiness screen, with
                 the same sentences, so a support call is two people quoting one line.
               </p>
               <p>
-                A campaign&apos;s own blockers — its template, its number, its contact list
-                — belong to that campaign and are not here.
+                A campaign&apos;s own blockers (its template, its number, its contact list)
+                belong to that campaign and are not here.
               </p>
             </InfoTip>
           </>
@@ -163,7 +156,7 @@ export function ReadinessScreen({
         /* A failed read must not render as "nothing is in the way": that sentence would
            send an operator to tell a client they are clear to dial. */
         <Panel>
-          <ProblemNotice error={readiness.error} onRetry={() => void readiness.refetch()} />
+          <ProblemNotice what="These checks did not load." error={readiness.error} onRetry={() => void readiness.refetch()} />
         </Panel>
       ) : readiness.data?.may_operate ? (
         <Panel>
@@ -185,10 +178,10 @@ export function ReadinessScreen({
               panel
               headingLevel={3}
               title={ACTOR_COPY[actor].heading}
-              action={<StatusPill tone={ACTOR_COPY[actor].tone}>{`${group.length} of ${rows.length}`}</StatusPill>}
+              action={<StatusPill tone={ACTOR_COPY[actor].tone}>{group.length}</StatusPill>}
+              description={ACTOR_COPY[actor].blurb}
             >
-              <p className="-mt-2 max-w-prose text-body text-ink-muted [text-wrap:pretty]">{ACTOR_COPY[actor].blurb}</p>
-              <ul className="mt-3 divide-y divide-line border-t border-line">
+              <ul className="divide-y divide-line border-t border-line">
                 {group.map((row) => (
                   <RuleRow
                     key={row.rule}
@@ -221,15 +214,20 @@ function RuleRow({
   return (
     <li className="flex flex-col gap-3 py-4 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
       <div className="min-w-0">
-        <p className="text-body font-semibold text-ink">{row.title}</p>
+        <p className="text-body font-semibold text-ink">
+          {row.title}
+          {"\u2060"}
+          {/* The rule code is for engineers and support, so it sits behind the ⓘ. */}
+          <InfoTip label={row.title} className="-my-1 ml-1">
+            <p>Its code, for support:</p>
+            <p className="break-all font-mono">{row.rule}</p>
+          </InfoTip>
+        </p>
         {/* The gate's own sentence, verbatim: the client is reading this same string. */}
         <p className="mt-1 max-w-prose text-body text-ink-muted">{row.reason}</p>
-        <p className="mt-1.5 max-w-prose text-body text-ink">{row.next_step}</p>
-        {/* The rule code is for engineers and support, so it sits behind Details. */}
-        <details className="mt-1.5 text-meta text-ink-muted">
-          <summary className="w-fit cursor-pointer">Details</summary>
-          <p className="mt-1 break-all font-mono">{row.rule}</p>
-        </details>
+        <p className="mt-1.5 max-w-prose text-body text-ink">
+          <span className="font-semibold">Next:</span> {row.next_step}
+        </p>
       </div>
       {screen && (
         <Link

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { OffsetPager, PagedRows, StatusPill } from "@/components/admin/kit";
+import { CopyButton } from "@/components/interior/copy-button";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatIST } from "@/components/ui";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
@@ -25,10 +26,10 @@ import { lookup } from "@/lib/lookup";
 type ActorFilter = ActorType | "all";
 
 const ACTOR_FILTERS: { value: ActorFilter; label: string }[] = [
-  { value: "all", label: "everyone" },
-  { value: "admin", label: "us" },
-  { value: "user", label: "the client" },
-  { value: "system", label: "automatic" },
+  { value: "all", label: "All" },
+  { value: "admin", label: "Us" },
+  { value: "user", label: "Client" },
+  { value: "system", label: "Automatic" },
 ];
 
 function isActorFilter(value: string): value is ActorFilter {
@@ -47,7 +48,7 @@ function who(entry: ActivityEntry): string {
 function ViewAsMark() {
   return (
     <span title="Done from a view-as session: one of us, acting inside the client's console">
-      <StatusPill tone="warn">as the client</StatusPill>
+      <StatusPill tone="warn">As the client</StatusPill>
     </span>
   );
 }
@@ -57,7 +58,15 @@ function onText(entry: ActivityEntry) {
   return (
     <>
       {entry.object_type}
-      {entry.object_id && <span className="ml-1 font-mono [overflow-wrap:anywhere]">{entry.object_id}</span>}
+      {/* The end of the id tells two rows apart; the whole of it is what a search needs. */}
+      {entry.object_id && (
+        <span className="ml-1 inline-flex items-center gap-1 whitespace-nowrap align-middle">
+          <span className="font-mono" title={entry.object_id}>
+            {entry.object_id.length > 8 ? `…${entry.object_id.slice(-6)}` : entry.object_id}
+          </span>
+          {entry.object_id.length > 8 && <CopyButton value={entry.object_id} label="Copy the whole id" />}
+        </span>
+      )}
     </>
   );
 }
@@ -93,7 +102,7 @@ const COLUMNS: DataColumn<ActivityEntry>[] = [
           {who(entry)} · {formatIST(entry.at, { year: true })}
         </p>
         {entry.object_type && (
-          <p className="mt-0.5 text-meta text-ink-muted sm:hidden">On {onText(entry)}</p>
+          <div className="mt-0.5 text-meta text-ink-muted sm:hidden">On {onText(entry)}</div>
         )}
       </div>
     ),
@@ -126,6 +135,8 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
   const [offset, setOffset] = useState(0);
   const tenantQuery = useTenant(tenantId);
   const activity = useTenantActivity(tenantId, { offset, actorType });
+  // The same question the page opened with, so a filter can say "3 of 30".
+  const everyone = useTenantActivity(tenantId, { offset: 0, actorType: "all" }).data?.total;
 
   const page = activity.data;
   const entries = page?.entries ?? [];
@@ -174,16 +185,22 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
       <PageTop
         summary={
           <>
-            {page && actorType === "all" && page.total > 0 ? (
+            {page && everyone !== undefined && everyone > 0 ? (
               <>
-                <b>{formatCount(page.total)}</b> {page.total === 1 ? "act" : "acts"} recorded.{" "}
+                <b>{formatCount(page.total)}</b>
+                {actorType === "all" ? "" : ` of ${formatCount(everyone)}`} {everyone === 1 ? "act" : "acts"},
+                newest first.{" "}
               </>
-            ) : null}
-            Every audited act on this account, newest first — ours and theirs.{" "}
+            ) : (
+              "Every audited act on this account, newest first. "
+            )}
             <InfoTip label="the activity trail">
               <p>
                 This is a view of the tamper-evident audit ledger itself, so nothing on it
                 can be edited or removed.
+              </p>
+              <p>
+                &quot;As the client&quot; marks what one of us did from inside the client&apos;s console.
               </p>
               <p>
                 It says who acted and what they did; what a change contained lives on the
@@ -214,22 +231,18 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
       ) : activity.error ? (
         /* "Nothing has been done to this account" is a claim about the record, and a
            failed read is not evidence for it. */
-        <ProblemNotice error={activity.error} onRetry={() => void activity.refetch()} />
+        <ProblemNotice what="The activity did not load." error={activity.error} onRetry={() => void activity.refetch()} />
       ) : entries.length === 0 ? (
-        <EmptyState
-          message={
-            actorType === "all"
-              ? "Nothing has been recorded against this account yet."
-              : "Nothing matches this filter."
-          }
-          action={
-            actorType === "all" ? undefined : (
-              <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => refilter("all")}>
-                Show everyone
-              </button>
-            )
-          }
-        />
+        actorType === "all" ? (
+          <EmptyState message="Nothing has been recorded against this account yet." />
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-body text-ink-muted">Nothing matches this filter.</p>
+            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => refilter("all")}>
+              Show everyone
+            </button>
+          </div>
+        )
       ) : (
         <PagedRows busy={activity.isPlaceholderData}>
           <DataTable
