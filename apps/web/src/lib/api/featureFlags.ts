@@ -91,8 +91,8 @@ export function useSetFeatureFlag(tenantId: string) {
         { method: "PUT", body, confirmAction: featureFlagConfirmation(tenantId, flag) },
         "Changing a feature flag for this client.",
       ),
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: featureFlagsQueryKey(tenantId) }),
+    // Waited for, so the row does not fall back to the old position before the re-read.
+    onSuccess: () => client.invalidateQueries({ queryKey: featureFlagsQueryKey(tenantId) }),
   });
 }
 

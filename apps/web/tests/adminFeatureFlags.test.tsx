@@ -120,9 +120,7 @@ describe("the feature-flag screen", () => {
       }),
     });
 
-    await screen.findByText(
-      "Cannot change a flag while the current state is unreadable",
-    );
+    await screen.findByText(/Nothing can be changed until they load/);
 
     // Not a disabled radio and not an empty form: no position control exists at all,
     // because a blind write here replaces whatever a colleague set.
@@ -139,10 +137,10 @@ describe("the feature-flag screen", () => {
       ),
     });
 
-    await screen.findByText("None — follows the default");
+    await screen.findByText("None, follows the default");
     // The resolution is shown as three facts, not collapsed into one verdict.
     expect(container.textContent).toContain("Platform default");
-    expect(container.textContent).toContain("from the default");
+    expect(container.textContent).toContain("From the default");
   });
 
   it("tells the operator when nothing reads the flag yet", async () => {
@@ -283,18 +281,23 @@ describe("the feature-flag screen", () => {
     });
 
     await screen.findByText("Left over from an older release");
-    // Setting it is refused (it would store a row nothing reads); clearing it is not.
-    fireEvent.click(screen.getByRole("radio", { name: /On for this client/ }));
-    fireEvent.change(screen.getByLabelText("Why"), {
-      target: { value: "Trying to set a flag this build does not declare." },
-    });
-    expect(saveButton().disabled).toBe(true);
-    await screen.findByText(/does not declare this flag/);
+    // Setting it would store a row nothing reads, so the only act offered is clearing it.
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    const clear = screen.getByRole("button", { name: "Clear it" }) as HTMLButtonElement;
+    expect(clear.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Why"), { target: { value: "Not used any more." } });
+    expect(clear.disabled).toBe(false);
+  });
 
-    fireEvent.click(
-      screen.getByRole("radio", { name: /Follow the platform default/ }),
-    );
-    expect(saveButton().disabled).toBe(false);
+  it("offers nothing to press on a leftover flag this client never set", async () => {
+    await render({
+      [FLAGS_PATH]: flags(
+        flag({ flag: "retired_beta_view", declared: false, description: null, consumed_by: null, platform_default: null }),
+      ),
+    });
+    await screen.findByText("Left over from an older release");
+    expect(screen.queryByRole("button", { name: "Clear it" })).toBeNull();
+    expect(screen.queryByLabelText("Why")).toBeNull();
   });
 
   it("surfaces a refused write rather than pretending it landed", async () => {

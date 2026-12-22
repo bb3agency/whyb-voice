@@ -13,7 +13,6 @@ import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  MonoValue,
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
@@ -178,7 +177,7 @@ export default function FeatureFlagsPage({
               Not the platform switches. Halting outbound calling, the load-shed mode and our
               own <Term id="tm" term="telemarketer" audience="operator" /> registration are
               global and live on{" "}
-              <Link href="/admin/ops" className="font-medium underline">
+              <Link href="/admin/ops" className="font-semibold underline">
                 the operations screen
               </Link>
               .
@@ -193,8 +192,16 @@ export default function FeatureFlagsPage({
       </Panel>
 
       {flags.error && (
+        /* The controls are WITHHELD rather than merely disabled: a write here replaces
+           whatever is on file, so acting while the current state is unreadable can
+           silently reverse a colleague's change, and nothing downstream would refuse it. */
         <Panel>
-          <ProblemNotice error={flags.error} onRetry={() => flags.refetch()} />
+          <ProblemNotice
+            what="The feature flags did not load."
+            error={flags.error}
+            onRetry={() => flags.refetch()}
+            note="Nothing can be changed until they load: a change made blind could undo a colleague's."
+          />
         </Panel>
       )}
 
@@ -202,25 +209,7 @@ export default function FeatureFlagsPage({
         <Panel>
           <Skeleton rows={4} />
         </Panel>
-      ) : !flags.data ? (
-        /* The controls are WITHHELD rather than merely disabled: a write here replaces
-           whatever is on file, so acting while the current state is unreadable can
-           silently reverse a colleague's change — and nothing downstream would refuse it. */
-        <Panel>
-        <NoticeBox
-          tone="warn"
-          title="Cannot change a flag while the current state is unreadable"
-        >
-          <p className="mt-1 text-meta opacity-90">
-            Retry above; the controls come back with it.{" "}
-            <InfoTip label="the withheld flag change">
-              A change replaces what is on file, so making one blind could undo a
-              colleague&apos;s unseen.
-            </InfoTip>
-          </p>
-        </NoticeBox>
-        </Panel>
-      ) : flags.data.items.length === 0 ? (
+      ) : !flags.data ? null : flags.data.items.length === 0 ? (
         <Panel>
           <EmptyState message="No feature flags to set." />
         </Panel>
@@ -228,10 +217,7 @@ export default function FeatureFlagsPage({
         <ul aria-label="Feature flags" className="flex flex-col gap-(--panel-gap,1.25rem)">
           {flags.data.items.map((flag) => (
             <FlagRow
-              // Remounted only when the STORED position changes — an equal refetch keeps
-              // the key, so a poll or a sibling write cannot wipe a reason an operator is
-              // halfway through typing (react.dev/learn/you-might-not-need-an-effect).
-              key={`${flag.flag}|${flag.override}|${flag.reason}`}
+              key={flag.flag}
               flag={flag}
               set={set}
               setStatus={setFeedback.status}
@@ -262,16 +248,20 @@ function FlagRow({
   setStatus: FeedbackStatus;
   write: ReturnType<typeof useAdminAccess>;
 }) {
-  // `null` here is the OVERRIDE's absence, not "unknown" — the three-way choice the API
-  // takes. It starts at whatever is on file, so the form opens describing the truth.
-  const [position, setPosition] = useState<boolean | null>(flag.override);
+  // `undefined` is "not touched", so an untouched form always describes what is on file; `null`
+  // is the OVERRIDE's absence, one of the three choices the API takes.
+  const [chosen, setChosen] = useState<boolean | null | undefined>(undefined);
+  // A flag this build does not declare can only be cleared.
+  const position = flag.declared ? (chosen === undefined ? flag.override : chosen) : null;
   const [reason, setReason] = useState("");
 
   const draft: FeatureFlagIn = { enabled: position, reason };
   const blocked = flagBlockReason(draft, flag);
   const projected = projectedState(draft, flag);
   const result = set.data?.flag === flag.flag ? set.data : null;
-  const dirty = position !== flag.override || reason !== "";
+  const dirty = (flag.declared && position !== flag.override) || reason !== "";
+  // Nothing to change on an old flag with nothing on file.
+  const editable = flag.declared || flag.override !== null;
   useUnsavedGuard(dirty);
   const reasonId = `${flag.flag}-reason`;
 
@@ -282,7 +272,7 @@ function FlagRow({
       headingLevel={3}
       title={
         <span className="flex flex-wrap items-center gap-2">
-          <MonoValue className="text-body font-semibold text-ink">{flag.flag}</MonoValue>
+          {flag.description ?? "No longer used."}
           {/* The answer itself, so a list of flags can be read without opening any of them. */}
           <StatusPill tone={flag.enabled ? "ok" : "neutral"}>{flag.enabled ? "On" : "Off"}</StatusPill>
           {!flag.declared && <StatusPill>Left over from an older release</StatusPill>}
@@ -294,11 +284,8 @@ function FlagRow({
     >
       <div>
       <div className="space-y-4">
-        <div className="-mt-1.5">
-          <p className="max-w-prose text-body text-ink-muted">
-            {flag.description ??
-              "No longer used."}
-          </p>
+        <div className="-mt-2">
+          <p className="font-mono text-meta text-ink-muted [overflow-wrap:anywhere]">{flag.flag}</p>
           {!flag.declared && (
             <p className="mt-1 text-meta text-ink-muted">
               Changes nothing. Safe to clear.
@@ -311,12 +298,12 @@ function FlagRow({
           )}
         </div>
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-meta sm:grid-cols-3">
+      <dl className="flex flex-wrap gap-x-12 gap-y-2 text-meta">
         <div>
           <dt className="text-ink-muted">Platform default</dt>
           <dd className="mt-0.5 font-semibold text-ink">
             {flag.platform_default === null
-              ? "— (not declared)"
+              ? "Not declared"
               : flag.platform_default
                 ? "On"
                 : "Off"}
@@ -325,20 +312,17 @@ function FlagRow({
         <div>
           <dt className="text-ink-muted">This client&apos;s override</dt>
           <dd className="mt-0.5 font-semibold text-ink">
-            {flag.override === null ? "None — follows the default" : flag.override ? "On" : "Off"}
+            {flag.override === null ? "None, follows the default" : flag.override ? "On" : "Off"}
           </dd>
         </div>
         <div>
           <dt className="text-ink-muted">In effect</dt>
           <dd className="mt-0.5 font-semibold text-ink">
-            {flag.enabled ? "On" : "Off"}
-            <span className="ml-1 font-normal text-ink-muted">
-              ({flag.source === "tenant_override" ? "from the override" : "from the default"})
-            </span>
+            {flag.source === "tenant_override" ? "From the override" : "From the default"}
           </dd>
         </div>
         {flag.override !== null && (
-          <div className="col-span-2 sm:col-span-3">
+          <div className="basis-full">
             <dt className="text-ink-muted">Why</dt>
             <dd className="mt-0.5 whitespace-pre-wrap text-ink">
               {flag.reason ?? "—"}
@@ -352,25 +336,36 @@ function FlagRow({
       </div>
 
       {/* Folded: most visits ask what a flag is, and every form open at once hid that. */}
-      <Disclosure variant="inline" headingLevel={4} title={`Change ${flag.flag}`} className="mt-4 border-t border-line pt-1">
+      {editable && (
+      <Disclosure variant="inline" headingLevel={4} title={flag.declared ? "Change" : "Clear it"} className="-mb-2 mt-4 border-t border-line pt-1">
       <form
-        className="max-w-2xl space-y-4"
+        className="max-w-2xl space-y-4 pb-2"
         // No rule the browser can refuse here (only `maxLength`), and every refusal is
         // already written in our words beside the control.
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (blocked === null) set.mutate({ flag: flag.flag, ...draft });
+          if (blocked !== null) return;
+          set.mutate(
+            { flag: flag.flag, ...draft },
+            {
+              onSuccess: () => {
+                setChosen(undefined);
+                setReason("");
+              },
+            },
+          );
         }}
       >
         <RestrictionNote reason={write.reason} />
 
+        {flag.declared && (
         <RadioGroup
           label="This client's position"
           name={`${flag.flag}-position`}
           value={positionKey(position)}
           onChange={(next) => {
-            setPosition(POSITIONS.find((option) => positionKey(option.value) === next)?.value ?? null);
+            setChosen(POSITIONS.find((option) => positionKey(option.value) === next)?.value ?? null);
             resetIfSettled(set);
           }}
           options={POSITIONS.map((option) => ({
@@ -381,6 +376,7 @@ function FlagRow({
           }))}
           disabled={!write.allowed}
         />
+        )}
 
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1 basis-64">
@@ -415,10 +411,26 @@ function FlagRow({
               set.isPending && set.variables?.flag !== flag.flag ? "Waiting for the other flag to save." : null
             }
           >
-            Save this flag
+            {flag.declared ? "Save this flag" : "Clear it"}
           </ActionButton>
         </div>
-        <div className={`${FIELD_HINT} flex items-start gap-1`}>
+        {set.error != null && result === null && set.variables?.flag === flag.flag && (
+          <ProblemNotice error={set.error} />
+        )}
+        {result && (
+          <SavedNote>
+            {result.changed ? (
+              <>
+                Changed from <span className="font-semibold">{result.before.enabled ? "on" : "off"}</span>{" "}
+                to <span className="font-semibold">{result.after.enabled ? "on" : "off"}</span>. It
+                applies from this client&apos;s next request.
+              </>
+            ) : (
+              "Nothing changed. That is already what was on file."
+            )}
+          </SavedNote>
+        )}
+        <div className={`${FIELD_HINT} flex items-center gap-1`}>
           <span>
             Required in both directions. No phone numbers and no transcript text.
             {dirty && projected.enabled !== null && (
@@ -438,30 +450,10 @@ function FlagRow({
         </div>
         {/* Untouched, it is why the button is off, not a mistake: amber on a form nobody
             has typed in read as an error on arrival. */}
-        {blocked && <p className={`text-meta ${dirty ? "text-warn" : "text-ink-muted"}`}>{blocked}</p>}
+        {blocked && write.allowed && <p className={`text-meta ${dirty ? "text-warn" : "text-ink-muted"}`}>{blocked}</p>}
       </form>
       </Disclosure>
-      <div className="space-y-3 not-empty:mt-4">
-
-      {set.error != null && result === null && set.variables?.flag === flag.flag && (
-        <ProblemNotice error={set.error} />
       )}
-      {result && (
-        <SavedNote>
-            {result.changed ? (
-              <>
-                Changed from <span className="font-medium">{result.before.enabled ? "on" : "off"}</span>{" "}
-                to <span className="font-medium">{result.after.enabled ? "on" : "off"}</span>. It
-                applies from this client&apos;s next request.
-              </>
-            ) : (
-              <>
-                Nothing changed. That is already what was on file.
-              </>
-            )}
-        </SavedNote>
-      )}
-      </div>
       </div>
     </Section>
     </li>
