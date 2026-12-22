@@ -22,11 +22,9 @@ import {
   sidebarPanelClass,
   useSidebarCollapse,
 } from "@/components/sidebarCollapse";
-import { AgentMark } from "@/components/console/agentMark";
 import { Avatar } from "@/components/ui";
 import { clientAccountPath, clientAuthn, CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
 import { ACCOUNT_TOUR_ATTR, accountTourIdOf } from "@/lib/accountTour";
-import { useAgents } from "@/lib/api/agents";
 import { useAgreementsReadiness } from "@/lib/api/agreements";
 import { useFirstRun } from "@/lib/api/firstRun";
 import { useMe } from "@/lib/api/hooks";
@@ -43,7 +41,6 @@ import {
   type NavGroup,
   type NavItem,
 } from "@/lib/clientNav";
-import { isDeleted } from "@/lib/agentState";
 import { useLook, type Look } from "@/lib/look";
 import { currentNavItem } from "@/lib/nav";
 
@@ -86,9 +83,6 @@ export function selectedRow(look: Look | undefined): { row: string; icon: string
 }
 
 /** A badge's fill: the text tokens, so the white count on them keeps 4.5:1. */
-/** The most agents listed under Agents in the sidebar (W12.5): more, and the roster is the list. */
-export const SIDEBAR_AGENTS_MAX = 5;
-
 const BADGE_FILL: Record<NonNullable<NavItem["badgeTone"]>, string> = {
   warn: "bg-warn",
   stop: "bg-danger",
@@ -145,16 +139,12 @@ export function ClientSidebar({
   const onHelp = pathname === help || pathname.startsWith(`${help}/`);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const everything = useShowEverything();
-  // A small account's agents, one tap away under Agents (W12.5). Same query as the roster.
-  const roster = (useAgents(session).data ?? []).filter((agent) => !isDeleted(agent));
-  const quickAgents = roster.length > 0 && roster.length <= SIDEBAR_AGENTS_MAX ? roster : [];
-  const agentsHref = `/c/${slug}/agents`;
 
   const renderItem = (item: NavItem, to: string = item.href) => {
     const active = item.href === current?.href;
     const Icon = item.icon;
     const tourId = accountTourIdOf(item.href.slice(`/c/${slug}`.length));
-    const row = (
+    return (
       <Link
         key={item.href}
         {...(tourId ? { [ACCOUNT_TOUR_ATTR]: tourId } : {})}
@@ -204,43 +194,6 @@ export function ClientSidebar({
           </span>
         )}
       </Link>
-    );
-    if (item.href !== agentsHref || quickAgents.length === 0 || isCollapsed) return row;
-    return (
-      <div key={item.href}>
-        {row}
-        <ul aria-label="Your agents" className={look ? "mb-1" : "mb-1 ml-7 border-l border-line pl-2"}>
-          {quickAgents.map((agent) => {
-            const path = `${agentsHref}/${agent.id}`;
-            const here = pathname === path || pathname.startsWith(`${path}/`);
-            return (
-              <li key={agent.id}>
-                <Link
-                  href={href(path)}
-                  onClick={onClose}
-                  aria-current={here ? "page" : undefined}
-                  // Marked: the 26px square is centred under the icons above it, its name on their
-                  // labels' edge.
-                  className={`${look ? "flex items-center gap-[7px] rounded-lg py-1 pl-[11px] pr-3 text-[14px] touch:min-h-11" : "block [overflow-wrap:anywhere] rounded-md px-2 py-1.5 text-meta touch:min-h-11 touch:py-3"} transition-colors ${
-                    here ? selected.row : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
-                  }`}
-                >
-                  {look ? (
-                    <>
-                      <AgentMark id={agent.id} name={agent.name} size="md" />
-                      <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {agent.name}
-                      </span>
-                    </>
-                  ) : (
-                    agent.name
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
     );
   };
 

@@ -1,0 +1,5759 @@
+{
+ "EMPTY_ACCOUNT_IMPROVE": {
+  "window_days": 30,
+  "numbers": {
+   "numbers": [],
+   "min_recent_placed": 30,
+   "min_baseline_placed": 60,
+   "drop_ratio": 0.6
+  },
+  "compare": {
+   "holders": [],
+   "best_id": null,
+   "best_state": "too_few",
+   "best_chance": null,
+   "best_chance_needed": null,
+   "differences": [],
+   "min_answered": 20,
+   "min_judged": 10,
+   "early_seconds": 20,
+   "total_spend_inr": "0.00",
+   "total_goals": 0,
+   "total_cost_per_goal_inr": null
+  },
+  "patterns": {
+   "patterns": [],
+   "min_holders": 2
+  },
+  "follow_ups": {
+   "hot_leads": 0,
+   "callbacks_due": 0
+  },
+  "contacts": {
+   "on_dnc": 0,
+   "unreachable": 0,
+   "called_too_often": 0,
+   "too_often_days": 7
+  },
+  "fixes": []
+ },
+ "FULL_ACCOUNT_IMPROVE": {
+  "window_days": 30,
+  "numbers": {
+   "numbers": [
+    {
+     "e164": "+918000000001",
+     "weeks": [
+      {
+       "week_start": "2026-10-05",
+       "placed": 100,
+       "answered": 50
+      },
+      {
+       "week_start": "2026-10-12",
+       "placed": 100,
+       "answered": 52
+      },
+      {
+       "week_start": "2026-10-19",
+       "placed": 100,
+       "answered": 48
+      },
+      {
+       "week_start": "2026-10-26",
+       "placed": 100,
+       "answered": 10
+      }
+     ],
+     "recent_placed": 100,
+     "recent_rate": 0.1,
+     "baseline_placed": 300,
+     "baseline_rate": 0.5,
+     "dropped": true
+    },
+    {
+     "e164": "+918000000002",
+     "weeks": [
+      {
+       "week_start": "2026-10-05",
+       "placed": 100,
+       "answered": 40
+      },
+      {
+       "week_start": "2026-10-12",
+       "placed": 100,
+       "answered": 41
+      }
+     ],
+     "recent_placed": 12,
+     "recent_rate": null,
+     "baseline_placed": 40,
+     "baseline_rate": null,
+     "dropped": false
+    }
+   ],
+   "min_recent_placed": 30,
+   "min_baseline_placed": 60,
+   "drop_ratio": 0.6
+  },
+  "compare": {
+   "holders": [
+    {
+     "kind": "campaign",
+     "id": "camp-best",
+     "name": "Sample App installs",
+     "placed": 80,
+     "answered": 40,
+     "goals": 20,
+     "answer_rate": 0.5,
+     "goal_rate": 0.5,
+     "early_rate": 0.1,
+     "drop_off_share": 0.3,
+     "spend_inr": "200.00",
+     "cost_per_goal_inr": "10.00"
+    },
+    {
+     "kind": "campaign",
+     "id": "camp-other",
+     "name": "Renewals",
+     "placed": 90,
+     "answered": 30,
+     "goals": 3,
+     "answer_rate": 0.3333,
+     "goal_rate": 0.1,
+     "early_rate": 0.4,
+     "drop_off_share": 0.6,
+     "spend_inr": "150.00",
+     "cost_per_goal_inr": "50.00"
+    },
+    {
+     "kind": "inbound_line",
+     "id": "line-1",
+     "name": "Front desk",
+     "placed": 25,
+     "answered": 25,
+     "goals": 0,
+     "answer_rate": 1,
+     "goal_rate": 0,
+     "early_rate": 0,
+     "drop_off_share": null,
+     "spend_inr": "40.00",
+     "cost_per_goal_inr": null
+    }
+   ],
+   "best_id": "camp-best",
+   "best_state": "named",
+   "best_chance": 0.9912,
+   "best_chance_needed": 0.9833,
+   "differences": [
+    {
+     "kind": "opening_length",
+     "best": "8 words",
+     "others": "30 words",
+     "instruction": "Make the opening line shorter, about 8 words, as on “Sample App installs”, which reaches its goal most often. Keep the AI and recording notices it says. Keep the steps as they are."
+    },
+    {
+     "kind": "calling_hours",
+     "best": "10:00-13:00",
+     "others": "all day",
+     "instruction": null
+    }
+   ],
+   "min_answered": 20,
+   "min_judged": 10,
+   "early_seconds": 20,
+   "total_spend_inr": "390.00",
+   "total_goals": 23,
+   "total_cost_per_goal_inr": "16.96"
+  },
+  "patterns": {
+   "patterns": [
+    {
+     "kind": "said_again",
+     "label": "Said the same line again",
+     "calls": 7,
+     "holders": 3,
+     "agents": [
+      {
+       "id": "agent-1",
+       "name": "Asha"
+      }
+     ]
+    }
+   ],
+   "min_holders": 2
+  },
+  "follow_ups": {
+   "hot_leads": 4,
+   "callbacks_due": 2
+  },
+  "contacts": {
+   "on_dnc": 3,
+   "unreachable": 5,
+   "called_too_often": 2,
+   "too_often_days": 7
+  },
+  "fixes": [
+   {
+    "kind": "pip_repair",
+    "holder_kind": "campaign",
+    "holder_id": "camp-other",
+    "holder_name": "Renewals",
+    "at": "2026-11-22T05:00:00Z",
+    "detail": null
+   },
+   {
+    "kind": "best_hours",
+    "holder_kind": "campaign",
+    "holder_id": "camp-best",
+    "holder_name": "Sample App installs",
+    "at": "2026-11-21T05:00:00Z",
+    "detail": "10:00-13:00"
+   },
+   {
+    "kind": "pip_notices",
+    "holder_kind": "inbound_line",
+    "holder_id": "line-1",
+    "holder_name": "Front desk",
+    "at": "2026-11-20T05:00:00Z",
+    "detail": null
+   }
+  ]
+ },
+ "WEEKLY_SUMMARY": {
+  "id": "sum-1",
+  "week_start": "2026-11-16",
+  "paragraph": "Your agents answered half the people they called. Most stopped at the price step. Sample App installs did best.",
+  "figures": {
+   "calls": 120,
+   "answer_rate": 0.5,
+   "answer_rate_pct": 50,
+   "outgoing_placed": 80,
+   "goals": 23,
+   "fixes": 4,
+   "best_name": "Sample App installs"
+  },
+  "created_at": "2026-11-23T02:20:00Z"
+ },
+ "CALLER_QUESTION": {
+  "key": "delivery",
+  "question": "Do you deliver to Guntur?",
+  "topic": "Delivery",
+  "why": "callers",
+  "callers": 6,
+  "times": 8,
+  "agent_ids": [
+   "agent-1",
+   "agent-2"
+  ],
+  "latest_call_id": "call-1",
+  "latest_at": "2026-11-22T05:00:00Z",
+  "example": null,
+  "draft": null,
+  "draft_source_kind": null,
+  "draft_source_label": null,
+  "drafting": false
+ },
+ "ALERTS_PAGE_READS": {
+  "/v1/notifications/preferences": {
+   "kinds": [
+    {
+     "key": "hot_lead",
+     "label": "A call flagged for you",
+     "always": false,
+     "why": null,
+     "cells": {
+      "bell": "on",
+      "computer": "on",
+      "phone": "on",
+      "email": "on",
+      "whatsapp": "on"
+     }
+    },
+    {
+     "key": "campaign_finished",
+     "label": "A campaign finished",
+     "always": false,
+     "why": null,
+     "cells": {
+      "bell": "on",
+      "computer": "none",
+      "phone": "none",
+      "email": "on",
+      "whatsapp": "none"
+     }
+    },
+    {
+     "key": "credit_low",
+     "label": "Low credit",
+     "always": true,
+     "why": "When credit runs out your agents stop calling and answering.",
+     "cells": {
+      "bell": "always",
+      "computer": "always",
+      "phone": "always",
+      "email": "always",
+      "whatsapp": "none"
+     }
+    }
+   ],
+   "quiet_enabled": false,
+   "quiet_start_hour": 21,
+   "quiet_end_hour": 8,
+   "daily_cap": 12,
+   "governs_account": true,
+   "account_editable": true
+  },
+  "/v1/notifications/push": {
+   "available": false,
+   "public_key": null,
+   "devices": []
+  },
+  "/v1/campaigns": [],
+  "/v1/inbound-lines": {
+   "lines": []
+  }
+ },
+ "alertPreferencesFixture": {
+  "kinds": [
+   {
+    "key": "hot_lead",
+    "label": "A call flagged for you",
+    "always": false,
+    "why": null,
+    "cells": {
+     "bell": "on",
+     "computer": "on",
+     "phone": "on",
+     "email": "on",
+     "whatsapp": "on"
+    }
+   },
+   {
+    "key": "campaign_finished",
+    "label": "A campaign finished",
+    "always": false,
+    "why": null,
+    "cells": {
+     "bell": "on",
+     "computer": "none",
+     "phone": "none",
+     "email": "on",
+     "whatsapp": "none"
+    }
+   },
+   {
+    "key": "credit_low",
+    "label": "Low credit",
+    "always": true,
+    "why": "When credit runs out your agents stop calling and answering.",
+    "cells": {
+     "bell": "always",
+     "computer": "always",
+     "phone": "always",
+     "email": "always",
+     "whatsapp": "none"
+    }
+   }
+  ],
+  "quiet_enabled": false,
+  "quiet_start_hour": 21,
+  "quiet_end_hour": 8,
+  "daily_cap": 12,
+  "governs_account": true,
+  "account_editable": true
+ },
+ "pushStatusFixture": {
+  "available": false,
+  "public_key": null,
+  "devices": []
+ },
+ "CALL_WORDS": {
+  "about": "FOUNDER-OWNED. The words the call checks listen for.",
+  "entries": [
+   {
+    "key": "detection.stalls",
+    "group": "detection",
+    "shape": "pattern",
+    "value": "let me check",
+    "shipped": "let me check",
+    "edited": false,
+    "changed_at": null,
+    "asked_for": "'let me check and tell you' in Telugu letters and in Hindi letters.",
+    "note": null,
+    "confirmation": "change_call_words:detection.stalls"
+   },
+   {
+    "key": "detection.topic.pricing",
+    "group": "detection",
+    "shape": "list",
+    "value": [
+     "price",
+     "cost",
+     "rate"
+    ],
+    "shipped": [
+     "price",
+     "cost"
+    ],
+    "edited": true,
+    "changed_at": "2026-11-06T05:00:00Z",
+    "asked_for": "Each topic's trigger words in Telugu letters and Hindi letters.",
+    "note": null,
+    "confirmation": "change_call_words:detection.topic.pricing"
+   },
+   {
+    "key": "optout.not_now",
+    "group": "optout",
+    "shape": "table",
+    "value": {
+     "te": {
+      "latin": "ippudu",
+      "native": "now"
+     }
+    },
+    "shipped": {
+     "te": {
+      "latin": "ippudu",
+      "native": "now"
+     }
+    },
+    "edited": false,
+    "changed_at": null,
+    "asked_for": null,
+    "note": "'Now' a few words before an opt-out makes it 'not now'.",
+    "confirmation": "change_call_words:optout.not_now"
+   }
+  ]
+ },
+ "PRICING_DETAIL": {
+  "key": "detection.topic.pricing",
+  "group": "detection",
+  "shape": "list",
+  "value": [
+   "price",
+   "cost",
+   "rate"
+  ],
+  "shipped": [
+   "price",
+   "cost"
+  ],
+  "edited": true,
+  "changed_at": "2026-11-06T05:00:00Z",
+  "asked_for": "Each topic's trigger words in Telugu letters and Hindi letters.",
+  "note": null,
+  "confirmation": "change_call_words:detection.topic.pricing",
+  "history": [
+   {
+    "value": [
+     "price",
+     "cost",
+     "rate"
+    ],
+    "note": "rate is asked often",
+    "changed_by": "0192f0aa-7777-7000-8000-0000000000e1",
+    "changed_at": "2026-11-06T05:00:00Z"
+   }
+  ]
+ },
+ "GIVE_TIME_ON": {
+  "on": true,
+  "owner_choice": null,
+  "script_asks": true,
+  "nudge_after_seconds": 20,
+  "nudge_count": 3,
+  "end_after_silence_seconds": 120,
+  "call_cap_s": 900
+ },
+ "EMPTY_DIAGNOSIS": {
+  "window_days": 30,
+  "drop_off": {
+   "judged_calls": 0,
+   "min_calls": 10,
+   "steps": [],
+   "worst_step": null
+  },
+  "mistakes": [],
+  "early_hang_ups": {
+   "answered": 0,
+   "early": 0,
+   "rate": null,
+   "others_answered": 0,
+   "others_rate": null,
+   "min_answered": 20,
+   "early_seconds": 20
+  },
+  "refusal_reasons": []
+ },
+ "FULL_DIAGNOSIS": {
+  "window_days": 30,
+  "drop_off": {
+   "judged_calls": 12,
+   "min_calls": 10,
+   "worst_step": 2,
+   "steps": [
+    {
+     "step": 1,
+     "name": "Greets",
+     "reached": 12,
+     "not_reached": 0,
+     "unclear": 0,
+     "lost_here": 0
+    },
+    {
+     "step": 2,
+     "name": "Books a visit",
+     "reached": 6,
+     "not_reached": 5,
+     "unclear": 1,
+     "lost_here": 5
+    }
+   ]
+  },
+  "mistakes": [
+   {
+    "kind": "said_again",
+    "label": "Said the same line again",
+    "calls": 3,
+    "last_call_id": "call-1",
+    "last_seen_at": "2026-11-20T10:00:00Z",
+    "status": "repairing"
+   }
+  ],
+  "early_hang_ups": {
+   "answered": 40,
+   "early": 8,
+   "rate": 0.2,
+   "others_answered": 30,
+   "others_rate": 0.1,
+   "min_answered": 20,
+   "early_seconds": 20
+  },
+  "refusal_reasons": [
+   {
+    "reason": "price",
+    "calls": 4
+   }
+  ]
+ },
+ "OPERATOR_MODEL_NAMES": [
+  {
+   "id": "gemini-2.5-flash-lite",
+   "name": "Gemini 2.5 Flash Lite"
+  },
+  {
+   "id": "gpt-4o-mini",
+   "name": "GPT-4o mini"
+  }
+ ],
+ "operatorEngineCatalogue": {
+  "available": true,
+  "studio_available": true,
+  "note": "2 of 2 voices can be chosen today.",
+  "default_model_label": "Gemini 2.5 Flash Lite",
+  "voices": [
+   {
+    "voice_id": "engine:anjali",
+    "label": "Anjali",
+    "rung": "clear",
+    "language_note": "Speaks Telugu, Hindi and English.",
+    "tones": [],
+    "gender": null,
+    "languages": [],
+    "native_language": null,
+    "preview_available": false,
+    "is_custom": false,
+    "offerable": true,
+    "reason": null,
+    "standing": "offered"
+   },
+   {
+    "voice_id": "byok:meera",
+    "label": "Meera",
+    "rung": "studio",
+    "language_note": "Speaks English.",
+    "tones": [],
+    "gender": null,
+    "languages": [],
+    "native_language": null,
+    "preview_available": false,
+    "is_custom": false,
+    "offerable": true,
+    "reason": null,
+    "standing": "offered"
+   }
+  ],
+  "models": [
+   {
+    "model_id": "engine-model:gemini-2.5-flash-lite",
+    "label": "Gemini 2.5 Flash Lite",
+    "offerable": true,
+    "reason": null
+   },
+   {
+    "model_id": "engine-model:gpt-4o-mini",
+    "label": "GPT-4o mini",
+    "offerable": true,
+    "reason": null
+   }
+  ]
+ },
+ "NO_FORWARDING": {
+  "lines": [],
+  "calevate_numbers": [],
+  "testing_available": true,
+  "concurrency_testable": true,
+  "max_lines": 5
+ },
+ "NO_FORWARDING_ROUTES": {
+  "/v1/forwarding": {
+   "lines": [],
+   "calevate_numbers": [],
+   "testing_available": true,
+   "concurrency_testable": true,
+   "max_lines": 5
+  }
+ },
+ "PHONE_NUMBERS_SETTINGS_ROUTES": {
+  "/v1/call-lines": {
+   "call_lines": 1,
+   "in_progress": 0,
+   "on_trial": false
+  },
+  "/v1/forwarding/save-number": {
+   "enabled": false
+  },
+  "/v1/new-number": {
+   "step": "not_started",
+   "e164": null,
+   "old_numbers": [
+    "+918035001234"
+   ],
+   "note": null,
+   "certificate": null,
+   "forwarded": [],
+   "inr_per_month": "499.00"
+  }
+ },
+ "LINE": {
+  "id": "l1",
+  "e164": "+919812345678",
+  "line_kind": "mobile",
+  "carrier": "airtel",
+  "mode": "conditional",
+  "ring_seconds": 20,
+  "calevate_number_id": "n1",
+  "calevate_number_e164": "+918012345678",
+  "status": "working",
+  "attested_at": "2026-10-11T04:00:00Z",
+  "last_tested_at": "2026-10-11T05:00:00Z",
+  "caller_id_finding": "business_number_shown",
+  "concurrency_finding": "one_arrived",
+  "last_test_outcome": "arrived",
+  "quiet_since": "2026-10-08T05:00:00Z"
+ },
+ "WITH_LINE": {
+  "lines": [
+   {
+    "id": "l1",
+    "e164": "+919812345678",
+    "line_kind": "mobile",
+    "carrier": "airtel",
+    "mode": "conditional",
+    "ring_seconds": 20,
+    "calevate_number_id": "n1",
+    "calevate_number_e164": "+918012345678",
+    "status": "working",
+    "attested_at": "2026-10-11T04:00:00Z",
+    "last_tested_at": "2026-10-11T05:00:00Z",
+    "caller_id_finding": "business_number_shown",
+    "concurrency_finding": "one_arrived",
+    "last_test_outcome": "arrived",
+    "quiet_since": "2026-10-08T05:00:00Z"
+   }
+  ],
+  "calevate_numbers": [
+   {
+    "id": "n1",
+    "e164": "+918012345678",
+    "answering": true
+   }
+  ],
+  "testing_available": true,
+  "concurrency_testable": true,
+  "max_lines": 5
+ },
+ "READY_TO_FORWARD": {
+  "lines": [],
+  "calevate_numbers": [
+   {
+    "id": "n1",
+    "e164": "+918012345678",
+    "answering": true
+   }
+  ],
+  "testing_available": true,
+  "concurrency_testable": true,
+  "max_lines": 5
+ },
+ "SETTLED_TEST": {
+  "id": "t1",
+  "line_id": "l1",
+  "status": "settled",
+  "outcome": "arrived",
+  "legs_placed": 2,
+  "caller_id_finding": "business_number_shown",
+  "concurrency_finding": "one_arrived",
+  "failure_code": null,
+  "created_at": "2026-10-11T05:00:00Z",
+  "settled_at": "2026-10-11T05:03:00Z"
+ },
+ "CODES": {
+  "carriers": [
+   {
+    "carrier": "airtel",
+    "method": "codes",
+    "codes": [
+     {
+      "condition": "no_answer",
+      "activate": "**61*{number}**{seconds}#",
+      "deactivate": "##61#",
+      "evidence": "web_secondary",
+      "source": "https://example.invalid/codes"
+     },
+     {
+      "condition": "busy",
+      "activate": "**67*{number}#",
+      "deactivate": "##67#",
+      "evidence": "web_secondary",
+      "source": "https://example.invalid/codes"
+     },
+     {
+      "condition": "unreachable",
+      "activate": "**62*{number}#",
+      "deactivate": "##62#",
+      "evidence": "web_secondary",
+      "source": "https://example.invalid/codes"
+     },
+     {
+      "condition": "all_calls",
+      "activate": "**21*{number}#",
+      "deactivate": "##21#",
+      "evidence": "web_secondary",
+      "source": "https://example.invalid/codes"
+     },
+     {
+      "condition": "everything",
+      "activate": null,
+      "deactivate": "##002#",
+      "evidence": "web_secondary",
+      "source": "https://example.invalid/codes"
+     }
+    ],
+    "unconfirmed": [],
+    "app_path": null,
+    "note": "Airtel's own page lists the all-calls code."
+   },
+   {
+    "carrier": "vi",
+    "method": "codes",
+    "codes": [
+     {
+      "condition": "no_answer",
+      "activate": "*61*{number}**{seconds}#",
+      "deactivate": "##61#",
+      "evidence": "carrier_own",
+      "source": "https://example.invalid/codes"
+     },
+     {
+      "condition": "busy",
+      "activate": "*67*{number}#",
+      "deactivate": "##67#",
+      "evidence": "carrier_own",
+      "source": "https://example.invalid/codes"
+     },
+     {
+      "condition": "unreachable",
+      "activate": "*62*{number}#",
+      "deactivate": "##62#",
+      "evidence": "carrier_own",
+      "source": "https://example.invalid/codes"
+     },
+     {
+      "condition": "all_calls",
+      "activate": "*21*{number}#",
+      "deactivate": "##21#",
+      "evidence": "carrier_own",
+      "source": "https://example.invalid/codes"
+     },
+     {
+      "condition": "everything",
+      "activate": null,
+      "deactivate": "##002#",
+      "evidence": "carrier_own",
+      "source": "https://example.invalid/codes"
+     }
+    ],
+    "unconfirmed": [],
+    "app_path": null,
+    "note": null
+   },
+   {
+    "carrier": "jio",
+    "method": "app",
+    "codes": [],
+    "unconfirmed": [
+     {
+      "label": "Standard codes",
+      "codes": [
+       {
+        "condition": "no_answer",
+        "activate": "**61*{number}**{seconds}#",
+        "deactivate": "##61#",
+        "evidence": "web_secondary",
+        "source": "https://example.invalid/codes"
+       },
+       {
+        "condition": "busy",
+        "activate": "**67*{number}#",
+        "deactivate": "##67#",
+        "evidence": "web_secondary",
+        "source": "https://example.invalid/codes"
+       },
+       {
+        "condition": "unreachable",
+        "activate": "**62*{number}#",
+        "deactivate": "##62#",
+        "evidence": "web_secondary",
+        "source": "https://example.invalid/codes"
+       },
+       {
+        "condition": "all_calls",
+        "activate": "**21*{number}#",
+        "deactivate": "##21#",
+        "evidence": "web_secondary",
+        "source": "https://example.invalid/codes"
+       },
+       {
+        "condition": "everything",
+        "activate": null,
+        "deactivate": "##002#",
+        "evidence": "web_secondary",
+        "source": "https://example.invalid/codes"
+       }
+      ]
+     }
+    ],
+    "app_path": "MyJio app: Profile > Mobile Settings > Service Settings > Call Forwarding.",
+    "note": "Jio publishes no codes."
+   }
+  ],
+  "provider": {
+   "carrier": "provider",
+   "method": "ask_provider",
+   "codes": [],
+   "unconfirmed": [],
+   "app_path": null,
+   "note": null
+  },
+  "ring_time_source": "https://example.invalid/standard",
+  "read_on": "2026-10-11"
+ },
+ "ADMIN_FORWARDING": {
+  "lines": [
+   {
+    "id": "l1",
+    "e164": "+919812345678",
+    "line_kind": "mobile",
+    "carrier": "airtel",
+    "mode": "conditional",
+    "ring_seconds": 20,
+    "calevate_number_id": "n1",
+    "calevate_number_e164": "+918012345678",
+    "status": "working",
+    "attested_at": "2026-10-11T04:00:00Z",
+    "last_tested_at": "2026-10-11T05:00:00Z",
+    "caller_id_finding": "business_number_shown",
+    "concurrency_finding": "one_arrived",
+    "last_test_outcome": "arrived",
+    "quiet_since": "2026-10-08T05:00:00Z"
+   }
+  ],
+  "recent_tests": [
+   {
+    "id": "t1",
+    "line_id": "l1",
+    "status": "settled",
+    "outcome": "arrived",
+    "legs_placed": 2,
+    "caller_id_finding": "business_number_shown",
+    "concurrency_finding": "one_arrived",
+    "failure_code": null,
+    "created_at": "2026-10-11T05:00:00Z",
+    "settled_at": "2026-10-11T05:03:00Z"
+   }
+  ],
+  "save_number_enabled": true,
+  "save_number_sent": 4
+ },
+ "LEAD_CALLING_DEFAULT": {
+  "hours_start": "09:00:00",
+  "hours_end": "21:00:00",
+  "days": [
+   "mon",
+   "tue",
+   "wed",
+   "thu",
+   "fri",
+   "sat",
+   "sun"
+  ],
+  "holidays": [],
+  "after_hours": "next_open",
+  "detect_machines": false,
+  "callback_grace_minutes": 120,
+  "callback_default_days": 1,
+  "new_leads_follow_up": {
+   "id": "00000000-0000-7000-8000-000000000001",
+   "name": "Call new leads",
+   "status": "live"
+  },
+  "updated_at": null,
+  "window_start": "09:00:00",
+  "window_end": "21:00:00",
+  "held_count": 0,
+  "trial_notice": null,
+  "always_applied": [
+   "Numbers on your do-not-call list, or the national one, are never called.",
+   "Calls go out only between 9 AM and 9 PM Indian time, whatever hours you set here."
+  ],
+  "agents_updated": 0
+ },
+ "LEAD_CALLING_ROUTES": {
+  "/v1/lead-calling": {
+   "hours_start": "09:00:00",
+   "hours_end": "21:00:00",
+   "days": [
+    "mon",
+    "tue",
+    "wed",
+    "thu",
+    "fri",
+    "sat",
+    "sun"
+   ],
+   "holidays": [],
+   "after_hours": "next_open",
+   "detect_machines": false,
+   "callback_grace_minutes": 120,
+   "callback_default_days": 1,
+   "new_leads_follow_up": {
+    "id": "00000000-0000-7000-8000-000000000001",
+    "name": "Call new leads",
+    "status": "live"
+   },
+   "updated_at": null,
+   "window_start": "09:00:00",
+   "window_end": "21:00:00",
+   "held_count": 0,
+   "trial_notice": null,
+   "always_applied": [
+    "Numbers on your do-not-call list, or the national one, are never called.",
+    "Calls go out only between 9 AM and 9 PM Indian time, whatever hours you set here."
+   ],
+   "agents_updated": 0
+  },
+  "/v1/lead-calling/held": {
+   "items": []
+  }
+ },
+ "REJECTED": {
+  "tenant_id": "t3",
+  "client": "Lakshmi Traders",
+  "step": "fix",
+  "turn": "operator",
+  "engine": "pipecat",
+  "account": "plivo",
+  "account_label": "Plivo",
+  "sends": true,
+  "can_send": true,
+  "kyc_status": "verified",
+  "application": {
+   "status": "rejected",
+   "reference": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+   "by_hand": false,
+   "reason": "Business name differs from the certificate.",
+   "sent_at": "2026-12-03T05:30:00Z",
+   "checked_at": "2026-12-03T05:45:00Z"
+  },
+  "in_own_name": false,
+  "new_numbers": [],
+  "old_numbers": [
+   {
+    "id": "t3-old",
+    "e164": "+918035001234",
+    "held_by": "Exotel",
+    "answers": true
+   }
+  ],
+  "certificate_wanted": null,
+  "certificate_came": false,
+  "note": null,
+  "told_at": null,
+  "can_change_engine": false
+ },
+ "JOURNEYS": [
+  {
+   "tenant_id": "t3",
+   "client": "Lakshmi Traders",
+   "step": "fix",
+   "turn": "operator",
+   "engine": "pipecat",
+   "account": "plivo",
+   "account_label": "Plivo",
+   "sends": true,
+   "can_send": true,
+   "kyc_status": "verified",
+   "application": {
+    "status": "rejected",
+    "reference": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "by_hand": false,
+    "reason": "Business name differs from the certificate.",
+    "sent_at": "2026-12-03T05:30:00Z",
+    "checked_at": "2026-12-03T05:45:00Z"
+   },
+   "in_own_name": false,
+   "new_numbers": [],
+   "old_numbers": [
+    {
+     "id": "t3-old",
+     "e164": "+918035001234",
+     "held_by": "Exotel",
+     "answers": true
+    }
+   ],
+   "certificate_wanted": null,
+   "certificate_came": false,
+   "note": null,
+   "told_at": null,
+   "can_change_engine": false
+  },
+  {
+   "tenant_id": "t1",
+   "client": "Sri Clinic",
+   "step": "send",
+   "turn": "operator",
+   "engine": "pipecat",
+   "account": "plivo",
+   "account_label": "Plivo",
+   "sends": true,
+   "can_send": true,
+   "kyc_status": "verified",
+   "application": null,
+   "in_own_name": false,
+   "new_numbers": [],
+   "old_numbers": [
+    {
+     "id": "t1-old",
+     "e164": "+918035001234",
+     "held_by": "Exotel",
+     "answers": true
+    }
+   ],
+   "certificate_wanted": null,
+   "certificate_came": false,
+   "note": null,
+   "told_at": null,
+   "can_change_engine": false
+  },
+  {
+   "tenant_id": "t2",
+   "client": "Asha Motors",
+   "step": "business",
+   "turn": "client",
+   "engine": "pipecat",
+   "account": "plivo",
+   "account_label": "Plivo",
+   "sends": true,
+   "can_send": false,
+   "kyc_status": "verified",
+   "application": null,
+   "in_own_name": false,
+   "new_numbers": [],
+   "old_numbers": [
+    {
+     "id": "t2-old",
+     "e164": "+918035001234",
+     "held_by": "Exotel",
+     "answers": true
+    }
+   ],
+   "certificate_wanted": null,
+   "certificate_came": false,
+   "note": null,
+   "told_at": null,
+   "can_change_engine": false
+  },
+  {
+   "tenant_id": "t4",
+   "client": "Vani Schools",
+   "step": "business",
+   "turn": "client",
+   "engine": "pipecat",
+   "account": "plivo",
+   "account_label": "Plivo",
+   "sends": true,
+   "can_send": false,
+   "kyc_status": "verified",
+   "application": null,
+   "in_own_name": false,
+   "new_numbers": [],
+   "old_numbers": [
+    {
+     "id": "t4-old",
+     "e164": "+918035001234",
+     "held_by": "Exotel",
+     "answers": true
+    }
+   ],
+   "certificate_wanted": null,
+   "certificate_came": false,
+   "note": null,
+   "told_at": null,
+   "can_change_engine": false
+  },
+  {
+   "tenant_id": "t5",
+   "client": "Kiran Estates",
+   "step": "callers",
+   "turn": "client",
+   "engine": "pipecat",
+   "account": "plivo",
+   "account_label": "Plivo",
+   "sends": true,
+   "can_send": false,
+   "kyc_status": "verified",
+   "application": null,
+   "in_own_name": true,
+   "new_numbers": [
+    {
+     "id": "n5",
+     "e164": "+918047110001",
+     "held_by": "Our own call loop",
+     "answers": true
+    }
+   ],
+   "old_numbers": [
+    {
+     "id": "t5-old",
+     "e164": "+918035001234",
+     "held_by": "Exotel",
+     "answers": true
+    }
+   ],
+   "certificate_wanted": null,
+   "certificate_came": false,
+   "note": null,
+   "told_at": "2026-12-02T05:30:00Z",
+   "can_change_engine": false
+  }
+ ],
+ "OPS_CONFIG_SECTIONS": [
+  {
+   "id": "voice-engine",
+   "label": "Voice engine",
+   "hint": "Voice engine hint.",
+   "subsections": [
+    {
+     "id": "engine",
+     "label": "Active engine"
+    },
+    {
+     "id": "bolna",
+     "label": "Bolna"
+    }
+   ],
+   "panels_before": [],
+   "panels_after": [
+    "engine_minute_price"
+   ]
+  },
+  {
+   "id": "telephony",
+   "label": "Telephony and carrier",
+   "hint": "Telephony and carrier hint.",
+   "subsections": [
+    {
+     "id": "carrier",
+     "label": "Carrier"
+    },
+    {
+     "id": "numbers",
+     "label": "Phone numbers"
+    }
+   ],
+   "panels_before": [],
+   "panels_after": []
+  },
+  {
+   "id": "calling-limits",
+   "label": "Calling limits and pacing",
+   "hint": "Calling limits and pacing hint.",
+   "subsections": [
+    {
+     "id": "limits",
+     "label": "Limits"
+    }
+   ],
+   "panels_before": [],
+   "panels_after": []
+  },
+  {
+   "id": "language-models",
+   "label": "Language models and tiers",
+   "hint": "Language models and tiers hint.",
+   "subsections": [
+    {
+     "id": "tiers",
+     "label": "Client tiers"
+    },
+    {
+     "id": "default",
+     "label": "Platform default"
+    },
+    {
+     "id": "azure",
+     "label": "Azure OpenAI"
+    }
+   ],
+   "panels_before": [],
+   "panels_after": [
+    "model_pricing",
+    "in_call_data_use",
+    "dashboard_data_use"
+   ]
+  },
+  {
+   "id": "speech",
+   "label": "Speech",
+   "hint": "Speech hint.",
+   "subsections": [
+    {
+     "id": "stt",
+     "label": "Speech-to-text (STT)"
+    }
+   ],
+   "panels_before": [],
+   "panels_after": []
+  },
+  {
+   "id": "billing",
+   "label": "Billing and pricing",
+   "hint": "Billing and pricing hint.",
+   "subsections": [
+    {
+     "id": "prices",
+     "label": "Prices"
+    }
+   ],
+   "panels_before": [
+    "rate_card"
+   ],
+   "panels_after": [
+    "fx_rate",
+    "number_price",
+    "tts_plan_fee"
+   ]
+  },
+  {
+   "id": "security",
+   "label": "Security and access",
+   "hint": "Security and access hint.",
+   "subsections": [
+    {
+     "id": "access",
+     "label": "Access"
+    }
+   ],
+   "panels_before": [],
+   "panels_after": []
+  },
+  {
+   "id": "infrastructure",
+   "label": "Infrastructure",
+   "hint": "Infrastructure hint.",
+   "subsections": [
+    {
+     "id": "database",
+     "label": "Database"
+    },
+    {
+     "id": "storage",
+     "label": "Object storage"
+    }
+   ],
+   "panels_before": [],
+   "panels_after": [
+    "server_only_keys"
+   ]
+  }
+ ],
+ "SELF_SERVE_PRICE_META": {
+  "nullable": false,
+  "label": "Self-serve price per minute",
+  "description": "The self-serve list price per calling minute.",
+  "details": null,
+  "section": "billing",
+  "subsection": "prices",
+  "engine_scope": null,
+  "used_by_current_engine": true,
+  "control": {
+   "kind": "money_inr",
+   "unit": "per minute",
+   "minimum": "0",
+   "minimum_exclusive": true,
+   "maximum": "10000",
+   "step": "0.01",
+   "min_length": null,
+   "max_length": null,
+   "pattern": null,
+   "placeholder": null,
+   "help": null,
+   "source": null,
+   "multiple": false,
+   "risk": "high",
+   "risk_reason": "Every self-serve client is charged this price."
+  }
+ },
+ "OPS_INR_LLM_PRICES": {
+  "prices": [
+   {
+    "model": "sarvam-105b",
+    "billable": false,
+    "in_inr_per_mtok": null,
+    "cached_in_inr_per_mtok": null,
+    "out_inr_per_mtok": null,
+    "source_note": null,
+    "reference_in_inr_per_mtok": "29.28",
+    "reference_cached_in_inr_per_mtok": "10.98",
+    "reference_out_inr_per_mtok": "73.20",
+    "reference_source": "https://www.sarvam.ai/api-pricing",
+    "reference_read_on": "2026-10-10"
+   }
+  ],
+  "as_of": "2026-10-10T06:30:00Z"
+ },
+ "inrLlmRow": {
+  "model": "sarvam-105b",
+  "billable": false,
+  "in_inr_per_mtok": null,
+  "cached_in_inr_per_mtok": null,
+  "out_inr_per_mtok": null,
+  "source_note": null,
+  "reference_in_inr_per_mtok": "29.28",
+  "reference_cached_in_inr_per_mtok": "10.98",
+  "reference_out_inr_per_mtok": "73.20",
+  "reference_source": "https://www.sarvam.ai/api-pricing",
+  "reference_read_on": "2026-10-10"
+ },
+ "inrLlmPrices": {
+  "prices": [
+   {
+    "model": "sarvam-105b",
+    "billable": false,
+    "in_inr_per_mtok": null,
+    "cached_in_inr_per_mtok": null,
+    "out_inr_per_mtok": null,
+    "source_note": null,
+    "reference_in_inr_per_mtok": "29.28",
+    "reference_cached_in_inr_per_mtok": "10.98",
+    "reference_out_inr_per_mtok": "73.20",
+    "reference_source": "https://www.sarvam.ai/api-pricing",
+    "reference_read_on": "2026-10-10"
+   }
+  ],
+  "as_of": "2026-10-10T06:30:00Z"
+ },
+ "OPS_RATE_CARD": {
+  "effective_from": "2026-09-07T04:30:00Z",
+  "target_gross_margin_pct": "20",
+  "engine": "fake",
+  "pending": [],
+  "notice_days": 30,
+  "notice_recipients": 3,
+  "earliest_effective_from": "2026-10-08T09:44:00Z",
+  "own_model_prompt_basis": null,
+  "floor_inputs": {
+   "speaking_rate_basis": "assumed 540 chars/call-min (TRD 10.1, unmeasured - pilot gate 12)",
+   "chars_per_call_minute": "540",
+   "usd_inr": "95",
+   "usd_inr_source": "typed",
+   "gateway_fee_percent": null,
+   "unattested": [
+    "razorpay_topup_fee"
+   ]
+  },
+  "speaking_rate": {
+   "measured": false,
+   "chars_per_call_minute": "540",
+   "calls": 3,
+   "minimum_calls": 20,
+   "window": null,
+   "basis": "assumed 540 chars/call-min (TRD 10.1, unmeasured - pilot gate 12); 3 of 20 calls measured",
+   "cost_floor_inr_per_min": "4.1211",
+   "refusal_floor_inr_per_min": "4.1211",
+   "floor_above_refusal": false
+  },
+  "cells": [
+   {
+    "pack_id": "starter",
+    "amount_inr": "2000.00",
+    "voice_tier": "clear",
+    "tier_label": "Clear",
+    "inr_per_min": "5.0000",
+    "cost_floor_inr_per_min": "4.1211",
+    "gross_margin_pct": "17.60",
+    "below_target": true,
+    "below_floor": false,
+    "breakeven_call_minutes": null,
+    "cost_inr_per_min_at_volume": "4.1211",
+    "gross_margin_pct_at_volume": "17.60",
+    "below_target_at_volume": true,
+    "below_floor_at_volume": false
+   },
+   {
+    "pack_id": "max",
+    "amount_inr": "50000.00",
+    "voice_tier": "studio",
+    "tier_label": "Studio",
+    "inr_per_min": "6.0000",
+    "cost_floor_inr_per_min": "5.5899",
+    "gross_margin_pct": "6.84",
+    "below_target": true,
+    "below_floor": false,
+    "breakeven_call_minutes": "126",
+    "cost_inr_per_min_at_volume": "4.9299",
+    "gross_margin_pct_at_volume": "17.84",
+    "below_target_at_volume": true,
+    "below_floor_at_volume": false
+   }
+  ],
+  "cartesia_volume": {
+   "month": "2026-09",
+   "measured_call_minutes": "200",
+   "measured_characters": "108000",
+   "month_days_elapsed": "30.00",
+   "month_days": 30,
+   "projected_call_minutes": "200",
+   "plan_bill_inr": "509.6800",
+   "plan_bill_attested": false,
+   "cost_inr_per_min": "4.9299",
+   "plan_id": "pro",
+   "modelled_chars_per_call_minute": "540",
+   "modelled_chars_basis": "assumed 540 chars/call-min (unmeasured - pilot gate 12)",
+   "fx_usd_inr": "88",
+   "fx_source": "frankfurter:FBIL",
+   "fx_as_of": "2026-09-08",
+   "floor_inr_per_min": "5.5899",
+   "best_marginal_cost_inr_per_min": "4.6395",
+   "refusal_floor_inr_per_min": "5.5899",
+   "refusal_usd_inr": "95",
+   "refusal_floor_frozen": true,
+   "plan_crossover_call_minutes": "1439",
+   "plans": [
+    {
+     "plan_id": "pro",
+     "fee_inr": "440",
+     "included_credits": "100000",
+     "included_call_minutes": "185",
+     "marginal_cost_inr_per_min": "5.5899",
+     "tts_concurrency": 3
+    }
+   ],
+   "ladder": [
+    {
+     "call_minutes": "200",
+     "plan_id": "pro",
+     "cost_inr_per_min": "4.9299"
+    }
+   ]
+  }
+ },
+ "pipFigures": {
+  "answers": 10,
+  "done": 6,
+  "done_share": 0.6,
+  "thumbs_up": 3,
+  "thumbs_down": 1,
+  "thumbs_down_share": 0.25,
+  "reasons": [],
+  "tool_failures": 0,
+  "permission_refusals": 0,
+  "actions_done": 4,
+  "actions_undone": 1,
+  "actions_failed": 0,
+  "action_failure_share": 0,
+  "proposals": 2,
+  "proposals_accepted": 1,
+  "proposals_abandoned": 1,
+  "fell_back": 1,
+  "first_token_typical_ms": 640,
+  "first_token_slow_ms": null,
+  "total_typical_ms": 2100,
+  "total_slow_ms": null,
+  "low": [],
+  "examples": []
+ },
+ "pipQualityReport": {
+  "realm": "client",
+  "window_days": 7,
+  "complete": true,
+  "questions": 12,
+  "refusals": [
+   {
+    "reason": "fair_use",
+    "count": 2
+   }
+  ],
+  "overall": {
+   "answers": 10,
+   "done": 6,
+   "done_share": 0.6,
+   "thumbs_up": 3,
+   "thumbs_down": 1,
+   "thumbs_down_share": 0.25,
+   "reasons": [
+    {
+     "reason": "not_done",
+     "count": 3
+    }
+   ],
+   "tool_failures": 0,
+   "permission_refusals": 0,
+   "actions_done": 4,
+   "actions_undone": 1,
+   "actions_failed": 0,
+   "action_failure_share": 0,
+   "proposals": 2,
+   "proposals_accepted": 1,
+   "proposals_abandoned": 1,
+   "fell_back": 1,
+   "first_token_typical_ms": 640,
+   "first_token_slow_ms": null,
+   "total_typical_ms": 2100,
+   "total_slow_ms": null,
+   "low": [],
+   "examples": []
+  },
+  "by_area": [
+   {
+    "area": "leads",
+    "figures": {
+     "answers": 6,
+     "done": 6,
+     "done_share": 0.6,
+     "thumbs_up": 1,
+     "thumbs_down": 4,
+     "thumbs_down_share": 0.8,
+     "reasons": [
+      {
+       "reason": "not_done",
+       "count": 3
+      }
+     ],
+     "tool_failures": 0,
+     "permission_refusals": 0,
+     "actions_done": 4,
+     "actions_undone": 1,
+     "actions_failed": 0,
+     "action_failure_share": 0,
+     "proposals": 2,
+     "proposals_accepted": 1,
+     "proposals_abandoned": 1,
+     "fell_back": 1,
+     "first_token_typical_ms": 640,
+     "first_token_slow_ms": null,
+     "total_typical_ms": 2100,
+     "total_slow_ms": null,
+     "low": [
+      "thumbs_down"
+     ],
+     "examples": [
+      {
+       "turn_id": "0192f0aa-2222-7000-8000-0000000000b1",
+       "tenant_id": "0192f0aa-3333-7000-8000-0000000000c1",
+       "why": "thumbs_down",
+       "note": "it missed the booking"
+      }
+     ]
+    }
+   },
+   {
+    "area": "calls",
+    "figures": {
+     "answers": 4,
+     "done": 6,
+     "done_share": 0.6,
+     "thumbs_up": 3,
+     "thumbs_down": 1,
+     "thumbs_down_share": 0.25,
+     "reasons": [],
+     "tool_failures": 0,
+     "permission_refusals": 0,
+     "actions_done": 4,
+     "actions_undone": 1,
+     "actions_failed": 0,
+     "action_failure_share": 0,
+     "proposals": 2,
+     "proposals_accepted": 1,
+     "proposals_abandoned": 1,
+     "fell_back": 1,
+     "first_token_typical_ms": 640,
+     "first_token_slow_ms": null,
+     "total_typical_ms": 2100,
+     "total_slow_ms": null,
+     "low": [],
+     "examples": []
+    }
+   }
+  ],
+  "by_tool": [
+   {
+    "tool": "lead_set_status",
+    "area": "leads",
+    "is_action": true,
+    "figures": {
+     "answers": 5,
+     "done": 6,
+     "done_share": 0.6,
+     "thumbs_up": 3,
+     "thumbs_down": 1,
+     "thumbs_down_share": 0.25,
+     "reasons": [],
+     "tool_failures": 0,
+     "permission_refusals": 0,
+     "actions_done": 4,
+     "actions_undone": 1,
+     "actions_failed": 1,
+     "action_failure_share": 0,
+     "proposals": 2,
+     "proposals_accepted": 1,
+     "proposals_abandoned": 1,
+     "fell_back": 1,
+     "first_token_typical_ms": 640,
+     "first_token_slow_ms": null,
+     "total_typical_ms": 2100,
+     "total_slow_ms": null,
+     "low": [],
+     "examples": []
+    }
+   }
+  ],
+  "by_provider": [
+   {
+    "provider": "google",
+    "answers": 9
+   }
+  ],
+  "thumbs_down_low_share": 0.4,
+  "min_votes": 5,
+  "action_failure_low_share": 0.25,
+  "min_attempts": 5
+ },
+ "REPLY_SPEED_FIXTURE": {
+  "typical_target_ms": 1600,
+  "slow_target_ms": 2200,
+  "p90_min_calls": 10,
+  "current_week_partial": true,
+  "weeks": [
+   {
+    "week_start": "2026-10-05",
+    "language": "all",
+    "calls": 0,
+    "answered": 0,
+    "answered_share": null,
+    "average_call_s": null,
+    "calls_measured": 0,
+    "reply_typical_ms": null,
+    "reply_slow_ms": null
+   },
+   {
+    "week_start": "2026-10-12",
+    "language": "all",
+    "calls": 0,
+    "answered": 0,
+    "answered_share": null,
+    "average_call_s": null,
+    "calls_measured": 0,
+    "reply_typical_ms": null,
+    "reply_slow_ms": null
+   },
+   {
+    "week_start": "2026-10-19",
+    "language": "all",
+    "calls": 0,
+    "answered": 0,
+    "answered_share": null,
+    "average_call_s": null,
+    "calls_measured": 0,
+    "reply_typical_ms": null,
+    "reply_slow_ms": null
+   },
+   {
+    "week_start": "2026-10-26",
+    "language": "all",
+    "calls": 12,
+    "answered": 9,
+    "answered_share": 0.75,
+    "average_call_s": 84,
+    "calls_measured": 9,
+    "reply_typical_ms": 1420,
+    "reply_slow_ms": null
+   },
+   {
+    "week_start": "2026-10-26",
+    "language": "te-IN",
+    "calls": 8,
+    "answered": 6,
+    "answered_share": 0.75,
+    "average_call_s": null,
+    "calls_measured": 0,
+    "reply_typical_ms": 1300,
+    "reply_slow_ms": null
+   },
+   {
+    "week_start": "2026-10-26",
+    "language": "hi-IN",
+    "calls": 4,
+    "answered": 3,
+    "answered_share": 0.75,
+    "average_call_s": null,
+    "calls_measured": 0,
+    "reply_typical_ms": 1700,
+    "reply_slow_ms": null
+   }
+  ]
+ },
+ "COST_PER_RESULT_ROUTE": "/v1/analytics/cost-per-result",
+ "COST_PER_RESULT": {
+  "billing_step_seconds": 30,
+  "goal_labels": [
+   "Visit booked"
+  ],
+  "windows": [
+   {
+    "days": 7,
+    "from_date": "2026-10-24",
+    "to_date": "2026-10-30",
+    "spent_inr": "120.00",
+    "answered_calls": 12,
+    "leads": 4,
+    "goals_reached": 2,
+    "per_answered_call_inr": "10.00",
+    "per_lead_inr": "30.00",
+    "per_goal_inr": "60.00"
+   },
+   {
+    "days": 30,
+    "from_date": "2026-10-01",
+    "to_date": "2026-10-30",
+    "spent_inr": "400.00",
+    "answered_calls": 40,
+    "leads": 0,
+    "goals_reached": 0,
+    "per_answered_call_inr": "10.00",
+    "per_lead_inr": null,
+    "per_goal_inr": null
+   }
+  ]
+ },
+ "RATE_CARD": {
+  "list_rate_inr_per_min": "4.0000",
+  "from_inr_per_min": "4.0000",
+  "from_clear_inr_per_min": "4.0000",
+  "from_studio_inr_per_min": "5.5000",
+  "clear_tier_label": "Clear",
+  "studio_tier_label": "Studio",
+  "voice_not_offered": "clear",
+  "voice_not_offered_notice": "Not open yet: we are still confirming what this voice costs to run. Credit you buy today keeps its rate, and moving an agent onto it later costs nothing.",
+  "billing_step_seconds": 30,
+  "packs": [
+   {
+    "pack_id": "starter",
+    "amount_inr": "2000.00",
+    "paid_credits": "2000.00",
+    "bonus_credits": "0.00",
+    "total_credits": "2000.00",
+    "bonus_pct": "0",
+    "clear_inr_per_min": "4.0000",
+    "studio_inr_per_min": "7.0000",
+    "clear_minutes": 500,
+    "studio_minutes": 285,
+    "effective_rate_inr_per_min": "4.0000",
+    "talk_time_minutes": 500,
+    "best_value": false
+   },
+   {
+    "pack_id": "growth",
+    "amount_inr": "5000.00",
+    "paid_credits": "5000.00",
+    "bonus_credits": "0.00",
+    "total_credits": "5000.00",
+    "bonus_pct": "0",
+    "clear_inr_per_min": "4.0000",
+    "studio_inr_per_min": "6.7000",
+    "clear_minutes": 1250,
+    "studio_minutes": 746,
+    "effective_rate_inr_per_min": "4.0000",
+    "talk_time_minutes": 1250,
+    "best_value": false
+   },
+   {
+    "pack_id": "scale",
+    "amount_inr": "10000.00",
+    "paid_credits": "10000.00",
+    "bonus_credits": "0.00",
+    "total_credits": "10000.00",
+    "bonus_pct": "0",
+    "clear_inr_per_min": "4.0000",
+    "studio_inr_per_min": "6.4000",
+    "clear_minutes": 2500,
+    "studio_minutes": 1562,
+    "effective_rate_inr_per_min": "4.0000",
+    "talk_time_minutes": 2500,
+    "best_value": false
+   },
+   {
+    "pack_id": "plus",
+    "amount_inr": "15000.00",
+    "paid_credits": "15000.00",
+    "bonus_credits": "0.00",
+    "total_credits": "15000.00",
+    "bonus_pct": "0",
+    "clear_inr_per_min": "4.0000",
+    "studio_inr_per_min": "6.1000",
+    "clear_minutes": 3750,
+    "studio_minutes": 2459,
+    "effective_rate_inr_per_min": "4.0000",
+    "talk_time_minutes": 3750,
+    "best_value": false
+   },
+   {
+    "pack_id": "pro",
+    "amount_inr": "25000.00",
+    "paid_credits": "25000.00",
+    "bonus_credits": "0.00",
+    "total_credits": "25000.00",
+    "bonus_pct": "0",
+    "clear_inr_per_min": "4.0000",
+    "studio_inr_per_min": "5.8000",
+    "clear_minutes": 6250,
+    "studio_minutes": 4310,
+    "effective_rate_inr_per_min": "4.0000",
+    "talk_time_minutes": 6250,
+    "best_value": false
+   },
+   {
+    "pack_id": "max",
+    "amount_inr": "50000.00",
+    "paid_credits": "50000.00",
+    "bonus_credits": "0.00",
+    "total_credits": "50000.00",
+    "bonus_pct": "0",
+    "clear_inr_per_min": "4.0000",
+    "studio_inr_per_min": "5.5000",
+    "clear_minutes": 12500,
+    "studio_minutes": 9090,
+    "effective_rate_inr_per_min": "4.0000",
+    "talk_time_minutes": 12500,
+    "best_value": true
+   }
+  ],
+  "worked_month": {
+   "minutes": 3000,
+   "numbers": 1,
+   "number_inr_per_month": null,
+   "platform_fee_inr_per_month": null,
+   "registered_buyer_note": "If your business is registered for GST: we charge no GST, so there is no input tax credit to claim on what you pay us. Compare our price with another supplier's price before GST, not with the total you pay them.",
+   "voices": [
+    {
+     "voice": "studio",
+     "pack_id": "pro",
+     "inr_per_min": "5.80",
+     "talk_inr": "17400.00",
+     "total_inr": null,
+     "all_in_inr_per_min": null
+    }
+   ]
+  }
+ },
+ "RATE_CARD_ROUTES": {
+  "/v1/public/rate-card": {
+   "list_rate_inr_per_min": "4.0000",
+   "from_inr_per_min": "4.0000",
+   "from_clear_inr_per_min": "4.0000",
+   "from_studio_inr_per_min": "5.5000",
+   "clear_tier_label": "Clear",
+   "studio_tier_label": "Studio",
+   "voice_not_offered": "clear",
+   "voice_not_offered_notice": "Not open yet: we are still confirming what this voice costs to run. Credit you buy today keeps its rate, and moving an agent onto it later costs nothing.",
+   "billing_step_seconds": 30,
+   "packs": [
+    {
+     "pack_id": "starter",
+     "amount_inr": "2000.00",
+     "paid_credits": "2000.00",
+     "bonus_credits": "0.00",
+     "total_credits": "2000.00",
+     "bonus_pct": "0",
+     "clear_inr_per_min": "4.0000",
+     "studio_inr_per_min": "7.0000",
+     "clear_minutes": 500,
+     "studio_minutes": 285,
+     "effective_rate_inr_per_min": "4.0000",
+     "talk_time_minutes": 500,
+     "best_value": false
+    },
+    {
+     "pack_id": "growth",
+     "amount_inr": "5000.00",
+     "paid_credits": "5000.00",
+     "bonus_credits": "0.00",
+     "total_credits": "5000.00",
+     "bonus_pct": "0",
+     "clear_inr_per_min": "4.0000",
+     "studio_inr_per_min": "6.7000",
+     "clear_minutes": 1250,
+     "studio_minutes": 746,
+     "effective_rate_inr_per_min": "4.0000",
+     "talk_time_minutes": 1250,
+     "best_value": false
+    },
+    {
+     "pack_id": "scale",
+     "amount_inr": "10000.00",
+     "paid_credits": "10000.00",
+     "bonus_credits": "0.00",
+     "total_credits": "10000.00",
+     "bonus_pct": "0",
+     "clear_inr_per_min": "4.0000",
+     "studio_inr_per_min": "6.4000",
+     "clear_minutes": 2500,
+     "studio_minutes": 1562,
+     "effective_rate_inr_per_min": "4.0000",
+     "talk_time_minutes": 2500,
+     "best_value": false
+    },
+    {
+     "pack_id": "plus",
+     "amount_inr": "15000.00",
+     "paid_credits": "15000.00",
+     "bonus_credits": "0.00",
+     "total_credits": "15000.00",
+     "bonus_pct": "0",
+     "clear_inr_per_min": "4.0000",
+     "studio_inr_per_min": "6.1000",
+     "clear_minutes": 3750,
+     "studio_minutes": 2459,
+     "effective_rate_inr_per_min": "4.0000",
+     "talk_time_minutes": 3750,
+     "best_value": false
+    },
+    {
+     "pack_id": "pro",
+     "amount_inr": "25000.00",
+     "paid_credits": "25000.00",
+     "bonus_credits": "0.00",
+     "total_credits": "25000.00",
+     "bonus_pct": "0",
+     "clear_inr_per_min": "4.0000",
+     "studio_inr_per_min": "5.8000",
+     "clear_minutes": 6250,
+     "studio_minutes": 4310,
+     "effective_rate_inr_per_min": "4.0000",
+     "talk_time_minutes": 6250,
+     "best_value": false
+    },
+    {
+     "pack_id": "max",
+     "amount_inr": "50000.00",
+     "paid_credits": "50000.00",
+     "bonus_credits": "0.00",
+     "total_credits": "50000.00",
+     "bonus_pct": "0",
+     "clear_inr_per_min": "4.0000",
+     "studio_inr_per_min": "5.5000",
+     "clear_minutes": 12500,
+     "studio_minutes": 9090,
+     "effective_rate_inr_per_min": "4.0000",
+     "talk_time_minutes": 12500,
+     "best_value": true
+    }
+   ],
+   "worked_month": {
+    "minutes": 3000,
+    "numbers": 1,
+    "number_inr_per_month": null,
+    "platform_fee_inr_per_month": null,
+    "registered_buyer_note": "If your business is registered for GST: we charge no GST, so there is no input tax credit to claim on what you pay us. Compare our price with another supplier's price before GST, not with the total you pay them.",
+    "voices": [
+     {
+      "voice": "studio",
+      "pack_id": "pro",
+      "inr_per_min": "5.80",
+      "talk_inr": "17400.00",
+      "total_inr": null,
+      "all_in_inr_per_min": null
+     }
+    ]
+   }
+  }
+ },
+ "SLOW_CALL_ID": "019f0000-0000-7000-8000-0000000000c1",
+ "figures": {
+  "calls": 14,
+  "calls_measured": 12,
+  "calls_answer_measured": 10,
+  "answer_typical_ms": 1312.4,
+  "answer_slow_ms": 2460,
+  "answer_worst_ms": 7210,
+  "first_sound_typical_ms": 812.4,
+  "first_sound_slow_ms": 1460,
+  "first_sound_worst_ms": 6210,
+  "first_token_typical_ms": 305,
+  "first_token_slow_ms": 520,
+  "calls_over_target": 3,
+  "slow_reply_problems": 1,
+  "turns": 96,
+  "model_errors": 2,
+  "rescues": 1,
+  "interruptions": 7,
+  "long_silences": 4,
+  "knowledge_turns": 18,
+  "calls_provider_timed": 0
+ },
+ "split": {
+  "turn_detection": "ear",
+  "calls_timed": 6,
+  "turns_timed": 41,
+  "answer_ms": 1380,
+  "answer_slow_ms": 2240,
+  "first_sound_ms": 990,
+  "wait_before_decision_ms": 520,
+  "recogniser_ms": 210,
+  "ear_check_ms": 310,
+  "model_first_sentence_ms": 640,
+  "voice_ms": 220,
+  "model_asked_ms": -140,
+  "turns_filler_first": 5,
+  "turns_estimated": 5
+ },
+ "replyTimeReport": {
+  "window_days": 7,
+  "typical_target_ms": 1600,
+  "slow_target_ms": 2200,
+  "complete": true,
+  "empty_reason": null,
+  "overall": {
+   "calls": 14,
+   "calls_measured": 12,
+   "calls_answer_measured": 10,
+   "answer_typical_ms": 1312.4,
+   "answer_slow_ms": 2460,
+   "answer_worst_ms": 7210,
+   "first_sound_typical_ms": 812.4,
+   "first_sound_slow_ms": 1460,
+   "first_sound_worst_ms": 6210,
+   "first_token_typical_ms": 305,
+   "first_token_slow_ms": 520,
+   "calls_over_target": 3,
+   "slow_reply_problems": 1,
+   "turns": 96,
+   "model_errors": 2,
+   "rescues": 1,
+   "interruptions": 7,
+   "long_silences": 4,
+   "knowledge_turns": 18,
+   "calls_provider_timed": 0
+  },
+  "by_client": [
+   {
+    "tenant_id": "019f0000-0000-7000-8000-0000000000a1",
+    "client_name": "Sri Foods",
+    "client_slug": "srifoods",
+    "calls": 14,
+    "calls_measured": 12,
+    "calls_answer_measured": 10,
+    "answer_typical_ms": 1312.4,
+    "answer_slow_ms": 2460,
+    "answer_worst_ms": 7210,
+    "first_sound_typical_ms": 812.4,
+    "first_sound_slow_ms": 1460,
+    "first_sound_worst_ms": 6210,
+    "first_token_typical_ms": 305,
+    "first_token_slow_ms": 520,
+    "calls_over_target": 3,
+    "slow_reply_problems": 1,
+    "turns": 96,
+    "model_errors": 2,
+    "rescues": 1,
+    "interruptions": 7,
+    "long_silences": 4,
+    "knowledge_turns": 18,
+    "calls_provider_timed": 0
+   },
+   {
+    "tenant_id": "019f0000-0000-7000-8000-0000000000a2",
+    "client_name": "Sri Dental",
+    "client_slug": "sri-dental",
+    "calls": 2,
+    "calls_measured": 2,
+    "calls_answer_measured": 10,
+    "answer_typical_ms": 1312.4,
+    "answer_slow_ms": null,
+    "answer_worst_ms": 7210,
+    "first_sound_typical_ms": 812.4,
+    "first_sound_slow_ms": 1460,
+    "first_sound_worst_ms": 6210,
+    "first_token_typical_ms": 305,
+    "first_token_slow_ms": 520,
+    "calls_over_target": 0,
+    "slow_reply_problems": 1,
+    "turns": 96,
+    "model_errors": 2,
+    "rescues": 1,
+    "interruptions": 7,
+    "long_silences": 4,
+    "knowledge_turns": 18,
+    "calls_provider_timed": 0
+   }
+  ],
+  "by_agent": [
+   {
+    "tenant_id": "019f0000-0000-7000-8000-0000000000a1",
+    "client_name": "Sri Foods",
+    "client_slug": "srifoods",
+    "agent_id": "019f0000-0000-7000-8000-0000000000b1",
+    "agent_name": "Receptionist",
+    "calls": 14,
+    "calls_measured": 12,
+    "calls_answer_measured": 10,
+    "answer_typical_ms": 1312.4,
+    "answer_slow_ms": 2460,
+    "answer_worst_ms": 7210,
+    "first_sound_typical_ms": 812.4,
+    "first_sound_slow_ms": 1460,
+    "first_sound_worst_ms": 6210,
+    "first_token_typical_ms": 305,
+    "first_token_slow_ms": 520,
+    "calls_over_target": 3,
+    "slow_reply_problems": 1,
+    "turns": 96,
+    "model_errors": 2,
+    "rescues": 1,
+    "interruptions": 7,
+    "long_silences": 4,
+    "knowledge_turns": 18,
+    "calls_provider_timed": 0
+   }
+  ],
+  "agents_total": 1,
+  "by_tier": [
+   {
+    "tier": "clear",
+    "calls": 14,
+    "calls_measured": 12,
+    "calls_answer_measured": 10,
+    "answer_typical_ms": 1312.4,
+    "answer_slow_ms": 2460,
+    "answer_worst_ms": 7210,
+    "first_sound_typical_ms": 812.4,
+    "first_sound_slow_ms": 1460,
+    "first_sound_worst_ms": 6210,
+    "first_token_typical_ms": 305,
+    "first_token_slow_ms": 520,
+    "calls_over_target": 0,
+    "slow_reply_problems": 1,
+    "turns": 96,
+    "model_errors": 2,
+    "rescues": 1,
+    "interruptions": 7,
+    "long_silences": 4,
+    "knowledge_turns": 18,
+    "calls_provider_timed": 0
+   },
+   {
+    "tier": "studio",
+    "calls": 14,
+    "calls_measured": 12,
+    "calls_answer_measured": 10,
+    "answer_typical_ms": 1312.4,
+    "answer_slow_ms": 2460,
+    "answer_worst_ms": 7210,
+    "first_sound_typical_ms": 812.4,
+    "first_sound_slow_ms": 1460,
+    "first_sound_worst_ms": 6210,
+    "first_token_typical_ms": 305,
+    "first_token_slow_ms": 520,
+    "calls_over_target": 3,
+    "slow_reply_problems": 1,
+    "turns": 96,
+    "model_errors": 2,
+    "rescues": 1,
+    "interruptions": 7,
+    "long_silences": 4,
+    "knowledge_turns": 18,
+    "calls_provider_timed": 0
+   }
+  ],
+  "by_day": [
+   {
+    "day": "2026-10-13",
+    "calls": 14,
+    "calls_measured": 12,
+    "calls_answer_measured": 10,
+    "answer_typical_ms": 1312.4,
+    "answer_slow_ms": 2460,
+    "answer_worst_ms": 7210,
+    "first_sound_typical_ms": 812.4,
+    "first_sound_slow_ms": 1460,
+    "first_sound_worst_ms": 6210,
+    "first_token_typical_ms": 305,
+    "first_token_slow_ms": 520,
+    "calls_over_target": 0,
+    "slow_reply_problems": 1,
+    "turns": 96,
+    "model_errors": 2,
+    "rescues": 1,
+    "interruptions": 7,
+    "long_silences": 4,
+    "knowledge_turns": 18,
+    "calls_provider_timed": 0
+   },
+   {
+    "day": "2026-10-14",
+    "calls": 14,
+    "calls_measured": 12,
+    "calls_answer_measured": 10,
+    "answer_typical_ms": 1312.4,
+    "answer_slow_ms": 2460,
+    "answer_worst_ms": 7210,
+    "first_sound_typical_ms": 812.4,
+    "first_sound_slow_ms": 1460,
+    "first_sound_worst_ms": 6210,
+    "first_token_typical_ms": 305,
+    "first_token_slow_ms": 520,
+    "calls_over_target": 3,
+    "slow_reply_problems": 1,
+    "turns": 96,
+    "model_errors": 2,
+    "rescues": 1,
+    "interruptions": 7,
+    "long_silences": 4,
+    "knowledge_turns": 18,
+    "calls_provider_timed": 0
+   }
+  ],
+  "by_setting": [
+   {
+    "setting": "turn_detection",
+    "value": "ear",
+    "calls": 14,
+    "calls_measured": 12,
+    "calls_answer_measured": 10,
+    "answer_typical_ms": 1312.4,
+    "answer_slow_ms": 2460,
+    "answer_worst_ms": 7210,
+    "first_sound_typical_ms": 812.4,
+    "first_sound_slow_ms": 1460,
+    "first_sound_worst_ms": 6210,
+    "first_token_typical_ms": 305,
+    "first_token_slow_ms": 520,
+    "calls_over_target": 3,
+    "slow_reply_problems": 1,
+    "turns": 96,
+    "model_errors": 2,
+    "rescues": 1,
+    "interruptions": 7,
+    "long_silences": 4,
+    "knowledge_turns": 18,
+    "calls_provider_timed": 0
+   },
+   {
+    "setting": "known_facts",
+    "value": "not_recorded",
+    "calls": 14,
+    "calls_measured": 12,
+    "calls_answer_measured": 10,
+    "answer_typical_ms": 1312.4,
+    "answer_slow_ms": 2460,
+    "answer_worst_ms": 7210,
+    "first_sound_typical_ms": 812.4,
+    "first_sound_slow_ms": 1460,
+    "first_sound_worst_ms": 6210,
+    "first_token_typical_ms": 305,
+    "first_token_slow_ms": 520,
+    "calls_over_target": 0,
+    "slow_reply_problems": 1,
+    "turns": 96,
+    "model_errors": 2,
+    "rescues": 1,
+    "interruptions": 7,
+    "long_silences": 4,
+    "knowledge_turns": 18,
+    "calls_provider_timed": 0
+   }
+  ],
+  "split_by_turn_detection": [
+   {
+    "turn_detection": "ear",
+    "calls_timed": 6,
+    "turns_timed": 41,
+    "answer_ms": 1380,
+    "answer_slow_ms": 2240,
+    "first_sound_ms": 990,
+    "wait_before_decision_ms": 520,
+    "recogniser_ms": 210,
+    "ear_check_ms": 310,
+    "model_first_sentence_ms": 640,
+    "voice_ms": 220,
+    "model_asked_ms": -140,
+    "turns_filler_first": 5,
+    "turns_estimated": 5
+   },
+   {
+    "turn_detection": "timer",
+    "calls_timed": 6,
+    "turns_timed": 30,
+    "answer_ms": 1710,
+    "answer_slow_ms": null,
+    "first_sound_ms": 990,
+    "wait_before_decision_ms": 800,
+    "recogniser_ms": null,
+    "ear_check_ms": null,
+    "model_first_sentence_ms": 640,
+    "voice_ms": 220,
+    "model_asked_ms": -140,
+    "turns_filler_first": 5,
+    "turns_estimated": 5
+   }
+  ],
+  "split_by_agent": [
+   {
+    "tenant_id": "019f0000-0000-7000-8000-0000000000a1",
+    "client_name": "Sri Foods",
+    "client_slug": "srifoods",
+    "agent_id": "019f0000-0000-7000-8000-0000000000b1",
+    "agent_name": "Anjali",
+    "turn_detection": "ear",
+    "calls_timed": 6,
+    "turns_timed": 41,
+    "answer_ms": 1380,
+    "answer_slow_ms": 2240,
+    "first_sound_ms": 990,
+    "wait_before_decision_ms": 520,
+    "recogniser_ms": 210,
+    "ear_check_ms": 310,
+    "model_first_sentence_ms": 640,
+    "voice_ms": 220,
+    "model_asked_ms": -140,
+    "turns_filler_first": 5,
+    "turns_estimated": 5
+   },
+   {
+    "tenant_id": "019f0000-0000-7000-8000-0000000000a1",
+    "client_name": "Sri Foods",
+    "client_slug": "srifoods",
+    "agent_id": "019f0000-0000-7000-8000-0000000000b1",
+    "agent_name": "Anjali",
+    "turn_detection": "timer",
+    "calls_timed": 6,
+    "turns_timed": 41,
+    "answer_ms": 1380,
+    "answer_slow_ms": 2240,
+    "first_sound_ms": 990,
+    "wait_before_decision_ms": 520,
+    "recogniser_ms": 210,
+    "ear_check_ms": null,
+    "model_first_sentence_ms": 640,
+    "voice_ms": 220,
+    "model_asked_ms": -140,
+    "turns_filler_first": 5,
+    "turns_estimated": 5
+   }
+  ],
+  "worst_calls": [
+   {
+    "call_id": "019f0000-0000-7000-8000-0000000000c1",
+    "tenant_id": "019f0000-0000-7000-8000-0000000000a1",
+    "client_name": "Sri Foods",
+    "client_slug": "srifoods",
+    "agent_id": "019f0000-0000-7000-8000-0000000000b1",
+    "agent_name": "Receptionist",
+    "started_at": "2026-10-14T05:30:00Z",
+    "voice_tier": "studio",
+    "turns": 9,
+    "answer_median_ms": 2400,
+    "answer_p90_ms": 6400,
+    "answer_max_ms": 7210,
+    "first_sound_median_ms": 1900,
+    "first_sound_p90_ms": 5400,
+    "first_token_p90_ms": 780,
+    "slow_reply": true,
+    "model_errors": 2,
+    "knowledge_turns": 3
+   }
+  ]
+ },
+ "NO_MAINTENANCE": {
+  "state": "none",
+  "starts_at": null,
+  "ends_at": null,
+  "reason": null
+ },
+ "LEGAL_READY": {
+  "may_operate": true,
+  "verdict": "Nothing is holding up your outgoing calls.",
+  "outstanding_documents": 0,
+  "pending_legal_review": true,
+  "provisional_notice": "These documents are drafts.",
+  "acceptance_statement": "I accept the Terms of Service, the Privacy Policy, the Data Processing Addendum and the Acceptable Use Policy on behalf of this business.",
+  "acceptance_statement_version": "1+pre-review",
+  "can_accept": true,
+  "can_accept_reason": null,
+  "documents": [
+   {
+    "blocking": true,
+    "version": "1+pre-review",
+    "provisional": true,
+    "effective_date": null,
+    "state": "accepted",
+    "headline": "Accepted.",
+    "accepted_version": "1+pre-review",
+    "accepted_at": "2026-08-20T06:00:00Z",
+    "accepted_by_name": "Padmavathi Rao",
+    "slug": "terms",
+    "title": "Terms of Service",
+    "href": "/legal/terms"
+   },
+   {
+    "blocking": true,
+    "version": "1+pre-review",
+    "provisional": true,
+    "effective_date": null,
+    "state": "accepted",
+    "headline": "Accepted.",
+    "accepted_version": "1+pre-review",
+    "accepted_at": "2026-08-20T06:00:00Z",
+    "accepted_by_name": "Padmavathi Rao",
+    "slug": "privacy",
+    "title": "Privacy Policy",
+    "href": "/legal/privacy"
+   },
+   {
+    "blocking": true,
+    "version": "1+pre-review",
+    "provisional": true,
+    "effective_date": null,
+    "state": "accepted",
+    "headline": "Accepted.",
+    "accepted_version": "1+pre-review",
+    "accepted_at": "2026-08-20T06:00:00Z",
+    "accepted_by_name": "Padmavathi Rao",
+    "slug": "acceptable-use",
+    "title": "Acceptable Use",
+    "href": "/legal/acceptable-use"
+   },
+   {
+    "blocking": true,
+    "version": "1+pre-review",
+    "provisional": true,
+    "effective_date": null,
+    "state": "accepted",
+    "headline": "Accepted.",
+    "accepted_version": "1+pre-review",
+    "accepted_at": "2026-08-20T06:00:00Z",
+    "accepted_by_name": "Padmavathi Rao",
+    "slug": "dpa",
+    "title": "Data Processing Addendum",
+    "href": "/legal/dpa"
+   }
+  ],
+  "blockers": [],
+  "upcoming": []
+ },
+ "LIVE_CALLS_PATH": "/v1/calls?status=in_progress&limit=20",
+ "NOTIFICATIONS_PATH": "/v1/notifications?limit=20",
+ "EMPTY_NOTIFICATIONS": {
+  "items": [],
+  "unread": 0,
+  "attention_total": 0,
+  "seen_through": null
+ },
+ "CLIENT_SHELL_ROUTES": {
+  "/v1/maintenance": {
+   "state": "none",
+   "starts_at": null,
+   "ends_at": null,
+   "reason": null
+  },
+  "/v1/legal/readiness": {
+   "may_operate": true,
+   "verdict": "Nothing is holding up your outgoing calls.",
+   "outstanding_documents": 0,
+   "pending_legal_review": true,
+   "provisional_notice": "These documents are drafts.",
+   "acceptance_statement": "I accept the Terms of Service, the Privacy Policy, the Data Processing Addendum and the Acceptable Use Policy on behalf of this business.",
+   "acceptance_statement_version": "1+pre-review",
+   "can_accept": true,
+   "can_accept_reason": null,
+   "documents": [
+    {
+     "blocking": true,
+     "version": "1+pre-review",
+     "provisional": true,
+     "effective_date": null,
+     "state": "accepted",
+     "headline": "Accepted.",
+     "accepted_version": "1+pre-review",
+     "accepted_at": "2026-08-20T06:00:00Z",
+     "accepted_by_name": "Padmavathi Rao",
+     "slug": "terms",
+     "title": "Terms of Service",
+     "href": "/legal/terms"
+    },
+    {
+     "blocking": true,
+     "version": "1+pre-review",
+     "provisional": true,
+     "effective_date": null,
+     "state": "accepted",
+     "headline": "Accepted.",
+     "accepted_version": "1+pre-review",
+     "accepted_at": "2026-08-20T06:00:00Z",
+     "accepted_by_name": "Padmavathi Rao",
+     "slug": "privacy",
+     "title": "Privacy Policy",
+     "href": "/legal/privacy"
+    },
+    {
+     "blocking": true,
+     "version": "1+pre-review",
+     "provisional": true,
+     "effective_date": null,
+     "state": "accepted",
+     "headline": "Accepted.",
+     "accepted_version": "1+pre-review",
+     "accepted_at": "2026-08-20T06:00:00Z",
+     "accepted_by_name": "Padmavathi Rao",
+     "slug": "acceptable-use",
+     "title": "Acceptable Use",
+     "href": "/legal/acceptable-use"
+    },
+    {
+     "blocking": true,
+     "version": "1+pre-review",
+     "provisional": true,
+     "effective_date": null,
+     "state": "accepted",
+     "headline": "Accepted.",
+     "accepted_version": "1+pre-review",
+     "accepted_at": "2026-08-20T06:00:00Z",
+     "accepted_by_name": "Padmavathi Rao",
+     "slug": "dpa",
+     "title": "Data Processing Addendum",
+     "href": "/legal/dpa"
+    }
+   ],
+   "blockers": [],
+   "upcoming": []
+  },
+  "/v1/calls?status=in_progress&limit=20": [],
+  "/v1/billing/wallet": {
+   "tenant_id": "o1",
+   "prepaid": true,
+   "balance_inr": "3400.00",
+   "is_low": false,
+   "low_balance_threshold_inr": "200.00",
+   "low_balance_alert_chosen": false,
+   "granted_inr": "0.00",
+   "paid_inr": "2500.00",
+   "trial": null,
+   "outbound_stopped": false,
+   "runway": {
+    "basis": "projected",
+    "days": 10,
+    "daily_burn_inr": "340.00",
+    "history_days": 30,
+    "beyond_horizon": false,
+    "window_days": 30,
+    "min_history_days": 7,
+    "max_days": 365
+   },
+   "minutes_left": [
+    {
+     "voice_tier": "clear",
+     "label": "Clear",
+     "minutes": 240
+    },
+    {
+     "voice_tier": "studio",
+     "label": "Studio",
+     "minutes": 171
+    }
+   ],
+   "drawdown": {
+    "calls_inr": "8400.00",
+    "ai_assist_inr": "0.00",
+    "number_rental_inr": "0.00",
+    "adjustments_inr": "0.00",
+    "spent_inr": "8400.00",
+    "added_inr": "12100.00",
+    "refunded_inr": "0.00",
+    "expired_inr": "0.00"
+   }
+  },
+  "/v1/announcements": {
+   "items": []
+  },
+  "/v1/attention": {
+   "total": 0,
+   "items": []
+  },
+  "/v1/notifications?limit=20": {
+   "items": [],
+   "unread": 0,
+   "attention_total": 0,
+   "seen_through": null
+  }
+ },
+ "WHATSAPP_NEVER_ASKED": {
+  "status": "none",
+  "channel": null,
+  "captured_at": null,
+  "notice_version": null,
+  "messageable": false,
+  "current_notice_version": "whatsapp-alerts-v1",
+  "current_notice_text": "I agree that Calevate may send WhatsApp messages to this number to alert me about activity in my own account, such as a hot lead.",
+  "delivery_available": false,
+  "delivery_unavailable_reason": "no_credential"
+ },
+ "CALL_HANDLING_BOUNDS": {
+  "not_followed": [],
+  "turn_silence_min_ms": 200,
+  "turn_silence_max_ms": 3000,
+  "platform_turn_silence_ms": 250,
+  "platform_end_call_on_finish": true,
+  "nudge_after_min_s": 10,
+  "nudge_after_max_s": 180,
+  "platform_nudge_after_seconds": 15,
+  "nudge_count_min": 1,
+  "nudge_count_max": 5,
+  "platform_nudge_count": 1,
+  "nudge_phrase_max_chars": 120,
+  "end_after_silence_min_s": 5,
+  "end_after_silence_max_s": 180,
+  "platform_end_after_silence_seconds": 20,
+  "filler_lines_max": 8,
+  "filler_line_max_chars": 60,
+  "ambiences": [
+   "off",
+   "office",
+   "office-quiet"
+  ],
+  "platform_ambience": "off",
+  "ambience_volume_min_pct": 5,
+  "ambience_volume_max_pct": 100,
+  "platform_ambience_volume_pct": 15,
+  "opening_wait_available": false,
+  "opening_wait_min_ms": 500,
+  "opening_wait_max_ms": 10000,
+  "opening_wait_step_ms": 100,
+  "platform_opening_wait_ms": null,
+  "reask_after_min_ms": 1500,
+  "reask_after_max_ms": 10000,
+  "reask_after_step_ms": 100,
+  "platform_reask_after_ms": 5000,
+  "thinking_delay_min_ms": 200,
+  "thinking_delay_max_ms": 5000,
+  "platform_thinking_delay_ms": 3500
+ },
+ "GIVE_CALLERS_TIME": {
+  "applied": false,
+  "nudge_after_seconds": 20,
+  "nudge_count": 3,
+  "nudge_phrase": "కనిపించిందా అండి?",
+  "end_after_silence_seconds": 120,
+  "reask_after_ms": 0,
+  "call_cap_s": 900
+ },
+ "VOICE_OWN_NONE": {
+  "nudge_after_seconds": null,
+  "nudge_count": null,
+  "nudge_phrase": null,
+  "end_after_silence_seconds": null,
+  "filler_lines": null,
+  "ambience": null,
+  "ambience_volume_pct": null,
+  "opening_wait_ms": null,
+  "reask_after_ms": null,
+  "thinking_delay_ms": null
+ },
+ "VOICE_EFFECTIVE_DEFAULTS": {
+  "nudge_after_seconds_effective": 15,
+  "nudge_count_effective": 1,
+  "nudge_phrase_effective": "",
+  "end_after_silence_seconds_effective": 20,
+  "filler_lines_effective": [],
+  "ambience_effective": "off",
+  "ambience_volume_pct_effective": 15,
+  "opening_wait_ms_effective": null,
+  "reask_after_ms_effective": 5000,
+  "thinking_delay_ms_effective": 3500
+ },
+ "VOICE_SOURCES_PLATFORM": {
+  "nudge_after_seconds_source": "platform",
+  "nudge_count_source": "platform",
+  "nudge_phrase_source": "platform",
+  "end_after_silence_seconds_source": "platform",
+  "filler_lines_source": "platform",
+  "ambience_source": "platform",
+  "ambience_volume_pct_source": "platform",
+  "opening_wait_ms_source": "platform",
+  "reask_after_ms_source": "platform",
+  "thinking_delay_ms_source": "platform"
+ },
+ "VOICE_ORGANIZATION_NONE": {
+  "organization_nudge_after_seconds": null,
+  "organization_nudge_count": null,
+  "organization_nudge_phrase": null,
+  "organization_end_after_silence_seconds": null,
+  "organization_filler_lines": null,
+  "organization_ambience": null,
+  "organization_ambience_volume_pct": null,
+  "organization_opening_wait_ms": null,
+  "organization_reask_after_ms": null,
+  "organization_thinking_delay_ms": null
+ },
+ "LANES": {
+  "precedence_rule": "Script decides content.",
+  "lanes": [],
+  "call_cap_default_s": 600,
+  "call_cap_min_s": 60,
+  "call_cap_max_s": 3600
+ },
+ "KYC_NOT_STARTED": {
+  "recorded": false,
+  "is_verified": false,
+  "number_purchase_available": false,
+  "self_verification_available": false,
+  "status": null,
+  "entity_type": null,
+  "document_kind": null,
+  "document_ref": null,
+  "evidence_ref": null,
+  "signatory_name": null,
+  "submitted_at": null,
+  "rejection_reason": null,
+  "verification_provider": null,
+  "verification_reference": null,
+  "verification_source": null,
+  "verified_at": null,
+  "verified_name": null,
+  "kyc_path": null,
+  "legal_business_name": null,
+  "gst_registered": null,
+  "gstin": null,
+  "owner_id_type": null,
+  "owner_id_masked": null,
+  "name_match": null,
+  "digilocker_required": false,
+  "digilocker_required_reason": null,
+  "digilocker_outstanding": false,
+  "documents": []
+ },
+ "DLT_NOT_RECORDED": {
+  "recorded": false,
+  "status": null,
+  "tm_link_status": null,
+  "pe_id": null,
+  "entity_name": null,
+  "registered_at": null,
+  "verified_at": null,
+  "is_active": false,
+  "calevate_tm_id": null,
+  "calevate_tm_active": false
+ },
+ "OWNER_ME": {
+  "user_id": "u1",
+  "realm": "client",
+  "role": "owner",
+  "permissions": [
+   "org:read",
+   "org:manage",
+   "calls:read",
+   "leads:read",
+   "agents:read"
+  ],
+  "impersonating": false,
+  "withheld_acts": [],
+  "organization": {
+   "id": "o1",
+   "name": "Sri Clinic",
+   "slug": "acme",
+   "status": "active"
+  }
+ },
+ "EMPTY_WALLET_LOTS": {
+  "tiers": [
+   {
+    "voice_tier": "clear",
+    "label": "Clear",
+    "minutes_left": "0"
+   },
+   {
+    "voice_tier": "studio",
+    "label": "Studio",
+    "minutes_left": "0"
+   }
+  ],
+  "lots": [],
+  "overdraft_inr": "0.00"
+ },
+ "HOSTED_VOICES_PROBE_PATH": "/v1/ops/voices/hosted?scope=added",
+ "NOT_HOSTED": {
+  "available": false,
+  "platform": "the voice platform",
+  "scope": "added",
+  "voices": [],
+  "cached": 0,
+  "offered": 0,
+  "studio_ready": false,
+  "note": "Voices on this platform come from Calevate's own catalogue."
+ },
+ "OWN_NUMBERS_STATUS_PATH": "/v1/numbers/own/status",
+ "OWN_NUMBERS_OFF": {
+  "available": false,
+  "paid": false,
+  "trial": null,
+  "step": null,
+  "blocker": null,
+  "kyc_status": null,
+  "business_status": null,
+  "business_review_note": null,
+  "business_submitted_at": null,
+  "inr_per_month": null
+ },
+ "PLATFORM_FEE_OFF": {
+  "enabled": false,
+  "amount_inr": null,
+  "exemption": null,
+  "outbound_paused": false,
+  "grace_days": 7,
+  "charges": []
+ },
+ "AGENT_SPEND_PATH": "/v1/billing/spend",
+ "LEAD_FIELDS_CORE_ONLY": {
+  "jobs": [],
+  "business_type": null,
+  "business_type_label": "Your business",
+  "can_draft": false,
+  "core_fields": [],
+  "core_default_labels": {},
+  "draft": null,
+  "has_standard_set": false,
+  "need_key": "need",
+  "standard_fields": [],
+  "starting_fields": []
+ },
+ "ROSTER_READINESS_PATH": "/v1/readiness?limit=200",
+ "NO_ACCOUNT_READINESS": {
+  "score": null,
+  "agents": [],
+  "top_fixes": [],
+  "computed_at": "2026-10-24T05:00:00Z"
+ },
+ "agentCallHandling": {
+  "agent_id": "agent-1",
+  "turn_silence_ms": null,
+  "turn_silence_ms_effective": 250,
+  "turn_silence_source": "platform",
+  "end_call_on_finish": null,
+  "end_call_on_finish_effective": true,
+  "end_call_on_finish_source": "platform",
+  "organization_turn_silence_ms": null,
+  "organization_end_call_on_finish": null,
+  "opening_waits_for_caller": false,
+  "nudge_after_seconds": null,
+  "nudge_count": null,
+  "nudge_phrase": null,
+  "end_after_silence_seconds": null,
+  "filler_lines": null,
+  "ambience": null,
+  "ambience_volume_pct": null,
+  "opening_wait_ms": null,
+  "reask_after_ms": null,
+  "thinking_delay_ms": null,
+  "nudge_after_seconds_effective": 15,
+  "nudge_count_effective": 1,
+  "nudge_phrase_effective": "",
+  "end_after_silence_seconds_effective": 20,
+  "filler_lines_effective": [],
+  "ambience_effective": "off",
+  "ambience_volume_pct_effective": 15,
+  "opening_wait_ms_effective": null,
+  "reask_after_ms_effective": 5000,
+  "thinking_delay_ms_effective": 3500,
+  "nudge_after_seconds_source": "platform",
+  "nudge_count_source": "platform",
+  "nudge_phrase_source": "platform",
+  "end_after_silence_seconds_source": "platform",
+  "filler_lines_source": "platform",
+  "ambience_source": "platform",
+  "ambience_volume_pct_source": "platform",
+  "opening_wait_ms_source": "platform",
+  "reask_after_ms_source": "platform",
+  "thinking_delay_ms_source": "platform",
+  "organization_nudge_after_seconds": null,
+  "organization_nudge_count": null,
+  "organization_nudge_phrase": null,
+  "organization_end_after_silence_seconds": null,
+  "organization_filler_lines": null,
+  "organization_ambience": null,
+  "organization_ambience_volume_pct": null,
+  "organization_opening_wait_ms": null,
+  "organization_reask_after_ms": null,
+  "organization_thinking_delay_ms": null,
+  "bounds": {
+   "not_followed": [],
+   "turn_silence_min_ms": 200,
+   "turn_silence_max_ms": 3000,
+   "platform_turn_silence_ms": 250,
+   "platform_end_call_on_finish": true,
+   "nudge_after_min_s": 10,
+   "nudge_after_max_s": 180,
+   "platform_nudge_after_seconds": 15,
+   "nudge_count_min": 1,
+   "nudge_count_max": 5,
+   "platform_nudge_count": 1,
+   "nudge_phrase_max_chars": 120,
+   "end_after_silence_min_s": 5,
+   "end_after_silence_max_s": 180,
+   "platform_end_after_silence_seconds": 20,
+   "filler_lines_max": 8,
+   "filler_line_max_chars": 60,
+   "ambiences": [
+    "off",
+    "office",
+    "office-quiet"
+   ],
+   "platform_ambience": "off",
+   "ambience_volume_min_pct": 5,
+   "ambience_volume_max_pct": 100,
+   "platform_ambience_volume_pct": 15,
+   "opening_wait_available": false,
+   "opening_wait_min_ms": 500,
+   "opening_wait_max_ms": 10000,
+   "opening_wait_step_ms": 100,
+   "platform_opening_wait_ms": null,
+   "reask_after_min_ms": 1500,
+   "reask_after_max_ms": 10000,
+   "reask_after_step_ms": 100,
+   "platform_reask_after_ms": 5000,
+   "thinking_delay_min_ms": 200,
+   "thinking_delay_max_ms": 5000,
+   "platform_thinking_delay_ms": 3500
+  },
+  "give_callers_time": {
+   "applied": false,
+   "nudge_after_seconds": 20,
+   "nudge_count": 3,
+   "nudge_phrase": "కనిపించిందా అండి?",
+   "end_after_silence_seconds": 120,
+   "reask_after_ms": 0,
+   "call_cap_s": 900
+  }
+ },
+ "organizationCallHandling": {
+  "turn_silence_ms": null,
+  "turn_silence_ms_effective": 250,
+  "end_call_on_finish": null,
+  "end_call_on_finish_effective": true,
+  "nudge_after_seconds": null,
+  "nudge_count": null,
+  "nudge_phrase": null,
+  "end_after_silence_seconds": null,
+  "filler_lines": null,
+  "ambience": null,
+  "ambience_volume_pct": null,
+  "opening_wait_ms": null,
+  "reask_after_ms": null,
+  "thinking_delay_ms": null,
+  "nudge_after_seconds_effective": 15,
+  "nudge_count_effective": 1,
+  "nudge_phrase_effective": "",
+  "end_after_silence_seconds_effective": 20,
+  "filler_lines_effective": [],
+  "ambience_effective": "off",
+  "ambience_volume_pct_effective": 15,
+  "opening_wait_ms_effective": null,
+  "reask_after_ms_effective": 5000,
+  "thinking_delay_ms_effective": 3500,
+  "agents_with_own": [],
+  "agents_with_own_total": 0,
+  "bounds": {
+   "not_followed": [],
+   "turn_silence_min_ms": 200,
+   "turn_silence_max_ms": 3000,
+   "platform_turn_silence_ms": 250,
+   "platform_end_call_on_finish": true,
+   "nudge_after_min_s": 10,
+   "nudge_after_max_s": 180,
+   "platform_nudge_after_seconds": 15,
+   "nudge_count_min": 1,
+   "nudge_count_max": 5,
+   "platform_nudge_count": 1,
+   "nudge_phrase_max_chars": 120,
+   "end_after_silence_min_s": 5,
+   "end_after_silence_max_s": 180,
+   "platform_end_after_silence_seconds": 20,
+   "filler_lines_max": 8,
+   "filler_line_max_chars": 60,
+   "ambiences": [
+    "off",
+    "office",
+    "office-quiet"
+   ],
+   "platform_ambience": "off",
+   "ambience_volume_min_pct": 5,
+   "ambience_volume_max_pct": 100,
+   "platform_ambience_volume_pct": 15,
+   "opening_wait_available": false,
+   "opening_wait_min_ms": 500,
+   "opening_wait_max_ms": 10000,
+   "opening_wait_step_ms": 100,
+   "platform_opening_wait_ms": null,
+   "reask_after_min_ms": 1500,
+   "reask_after_max_ms": 10000,
+   "reask_after_step_ms": 100,
+   "platform_reask_after_ms": 5000,
+   "thinking_delay_min_ms": 200,
+   "thinking_delay_max_ms": 5000,
+   "platform_thinking_delay_ms": 3500
+  }
+ },
+ "teamAlertReads": {
+  "/v1/team-alerts/contacts": {
+   "contacts": [],
+   "max_contacts": 10,
+   "whatsapp_accounts": []
+  },
+  "/v1/agents/agent-1/team-alert": {
+   "in_call": false,
+   "in_call_live": false,
+   "team_addresses": 0,
+   "jobs": [
+    {
+     "kind": "campaign",
+     "id": "camp-1",
+     "name": "Existing customers"
+    },
+    {
+     "kind": "line",
+     "id": "line-1",
+     "name": "Front desk"
+    }
+   ]
+  }
+ },
+ "agentTurnDetection": {
+  "agent_id": "agent-1",
+  "turn_detection": null,
+  "turn_detection_effective": "ear",
+  "console_turn_detection": "ear",
+  "modes": [
+   "timer",
+   "ear",
+   "timer_v2"
+  ],
+  "turn_silence_ms_effective": 250,
+  "turn_silence_source": "platform"
+ },
+ "agentReplyLength": {
+  "agent_id": "agent-1",
+  "max_reply_tokens": null,
+  "default": 300,
+  "effective": 300,
+  "min": 100,
+  "max": 800
+ },
+ "promptHolder": {
+  "kind": "campaign",
+  "holder_id": "camp-1",
+  "name": "Diwali orders",
+  "status": "running",
+  "has_script": true,
+  "layers": [
+   {
+    "key": "preamble",
+    "title": "Calevate's opening rules",
+    "purpose": "Names the agent and the business, and says platform rules come first.",
+    "owner": "platform",
+    "from_agent_settings": true,
+    "text": "--- PLATFORM RULES ---\nYou are Asha, answering calls for Sri Bakery.",
+    "chars": 68
+   },
+   {
+    "key": "client_script",
+    "title": "The client's script",
+    "purpose": "The client's own script: who the agent is, its steps and its facts.",
+    "owner": "client",
+    "from_agent_settings": true,
+    "text": "<<CLIENT SCRIPT>>\n[IDENTITY]\nYou are Asha.\n[OPENING]\nNamaskaram, Sri Bakery.\n<</CLIENT SCRIPT>>",
+    "chars": 93
+   },
+   {
+    "key": "truthful_answers",
+    "title": "Truthful answers (AI and recording)",
+    "purpose": "Always answer truthfully whether it is an AI and whether the call is recorded.",
+    "owner": "platform",
+    "from_agent_settings": false,
+    "text": "If asked whether you are an AI, say yes.",
+    "chars": 40
+   }
+  ],
+  "separator_chars": 4,
+  "total_chars": 205,
+  "caller_memory": "from_our_calls",
+  "drift_state": "applied",
+  "drift_checked_at": "2026-10-25T04:30:00Z",
+  "sent_now": {
+   "greeting": "Namaskaram, Sri Bakery.",
+   "settings": [
+    {
+     "key": "languages",
+     "label": "Languages",
+     "value": "Telugu, English"
+    },
+    {
+     "key": "temperature",
+     "label": "Temperature",
+     "value": "0.3"
+    },
+    {
+     "key": "max_call_seconds",
+     "label": "Longest call",
+     "value": "600 s"
+    }
+   ],
+   "thinking_lines": [
+    "One moment."
+   ],
+   "built_in_tools": [
+    {
+     "key": "escalate_to_human",
+     "label": "Hand over to a person",
+     "on": true
+    },
+    {
+     "key": "send_sms",
+     "label": "Send an SMS",
+     "on": false
+    }
+   ],
+   "custom_actions": [
+    "save_order"
+   ],
+   "instructions_chars": 205,
+   "greeting_chars": 23,
+   "payload_bytes": 4100
+  },
+  "refused": null,
+  "published": {
+   "instructions_chars": 205,
+   "greeting_chars": 23,
+   "payload_bytes": 4100,
+   "at": "2026-10-25T04:00:00Z"
+  },
+  "changed_since_publish": false
+ },
+ "agentPromptLayers": {
+  "agent_id": "agent-1",
+  "holders": [
+   {
+    "kind": "campaign",
+    "holder_id": "camp-1",
+    "name": "Diwali orders",
+    "status": "running",
+    "has_script": true,
+    "layers": [
+     {
+      "key": "preamble",
+      "title": "Calevate's opening rules",
+      "purpose": "Names the agent and the business, and says platform rules come first.",
+      "owner": "platform",
+      "from_agent_settings": true,
+      "text": "--- PLATFORM RULES ---\nYou are Asha, answering calls for Sri Bakery.",
+      "chars": 68
+     },
+     {
+      "key": "client_script",
+      "title": "The client's script",
+      "purpose": "The client's own script: who the agent is, its steps and its facts.",
+      "owner": "client",
+      "from_agent_settings": true,
+      "text": "<<CLIENT SCRIPT>>\n[IDENTITY]\nYou are Asha.\n[OPENING]\nNamaskaram, Sri Bakery.\n<</CLIENT SCRIPT>>",
+      "chars": 93
+     },
+     {
+      "key": "truthful_answers",
+      "title": "Truthful answers (AI and recording)",
+      "purpose": "Always answer truthfully whether it is an AI and whether the call is recorded.",
+      "owner": "platform",
+      "from_agent_settings": false,
+      "text": "If asked whether you are an AI, say yes.",
+      "chars": 40
+     }
+    ],
+    "separator_chars": 4,
+    "total_chars": 205,
+    "caller_memory": "from_our_calls",
+    "drift_state": "applied",
+    "drift_checked_at": "2026-10-25T04:30:00Z",
+    "sent_now": {
+     "greeting": "Namaskaram, Sri Bakery.",
+     "settings": [
+      {
+       "key": "languages",
+       "label": "Languages",
+       "value": "Telugu, English"
+      },
+      {
+       "key": "temperature",
+       "label": "Temperature",
+       "value": "0.3"
+      },
+      {
+       "key": "max_call_seconds",
+       "label": "Longest call",
+       "value": "600 s"
+      }
+     ],
+     "thinking_lines": [
+      "One moment."
+     ],
+     "built_in_tools": [
+      {
+       "key": "escalate_to_human",
+       "label": "Hand over to a person",
+       "on": true
+      },
+      {
+       "key": "send_sms",
+       "label": "Send an SMS",
+       "on": false
+      }
+     ],
+     "custom_actions": [
+      "save_order"
+     ],
+     "instructions_chars": 205,
+     "greeting_chars": 23,
+     "payload_bytes": 4100
+    },
+    "refused": null,
+    "published": {
+     "instructions_chars": 205,
+     "greeting_chars": 23,
+     "payload_bytes": 4100,
+     "at": "2026-10-25T04:00:00Z"
+    },
+    "changed_since_publish": false
+   }
+  ],
+  "more_holders": 0
+ },
+ "agentRow": {
+  "id": "agent-1",
+  "name": "Reception",
+  "direction": "inbound",
+  "status": "live",
+  "archived_at": null,
+  "language_primary": "te-IN",
+  "reply_languages": [
+   "te-IN"
+  ],
+  "disclosure_line": "Namaskaram, this is an AI assistant calling for Sri Clinic.",
+  "ai_disclosure_line": "Namaskaram, this is an AI assistant calling for Sri Clinic.",
+  "ai_disclosure_enabled": true,
+  "recording_notice_line": "This call is being recorded.",
+  "recording_notice_enabled": true,
+  "caller_memory_notice_line": "I keep a short note of what you ask about.",
+  "caller_memory_enabled": false,
+  "caller_memory_available": true,
+  "caller_memory_paused": false,
+  "caller_has_screen": false,
+  "purpose": "sales",
+  "opening_line": "Namaskaram, this is an AI assistant calling for Sri Clinic. This call is being recorded.",
+  "script_opening_line": "",
+  "first_words": "Namaskaram, this is an AI assistant calling for Sri Clinic. This call is being recorded.",
+  "truthful_answer_rule": "Whatever these settings say, the agent always answers honestly when a caller asks.",
+  "engine": "bolna",
+  "published": true,
+  "inbound_number_count": 1,
+  "extraction_fields": [],
+  "llm_tier": null,
+  "llm_tier_effective": "standard",
+  "llm_tier_label": "Standard",
+  "llm_tier_source": "platform",
+  "llm_surcharged": false
+ },
+ "prepaidWallet": {
+  "tenant_id": "o1",
+  "prepaid": true,
+  "balance_inr": "3400.00",
+  "is_low": false,
+  "low_balance_threshold_inr": "200.00",
+  "low_balance_alert_chosen": false,
+  "granted_inr": "0.00",
+  "paid_inr": "2500.00",
+  "trial": null,
+  "outbound_stopped": false,
+  "runway": {
+   "basis": "projected",
+   "days": 10,
+   "daily_burn_inr": "340.00",
+   "history_days": 30,
+   "beyond_horizon": false,
+   "window_days": 30,
+   "min_history_days": 7,
+   "max_days": 365
+  },
+  "minutes_left": [
+   {
+    "voice_tier": "clear",
+    "label": "Clear",
+    "minutes": 240
+   },
+   {
+    "voice_tier": "studio",
+    "label": "Studio",
+    "minutes": 171
+   }
+  ],
+  "drawdown": {
+   "calls_inr": "8400.00",
+   "ai_assist_inr": "0.00",
+   "number_rental_inr": "0.00",
+   "adjustments_inr": "0.00",
+   "spent_inr": "8400.00",
+   "added_inr": "12100.00",
+   "refunded_inr": "0.00",
+   "expired_inr": "0.00"
+  }
+ },
+ "activeTrialBlock": {
+  "active": true,
+  "status": "active",
+  "days": 3,
+  "started_at": "2026-10-07T17:28:00Z",
+  "ends_at": "2026-10-10T17:28:00Z",
+  "days_remaining": 3,
+  "ended_at": null,
+  "test_calls_only": false,
+  "free_minutes": null,
+  "minutes_left": null
+ },
+ "tenantSummary": {
+  "id": "t1",
+  "name": "Sri Traders",
+  "slug": "sri-traders",
+  "status": "active",
+  "plan_tier": "prepaid",
+  "vertical_template": "clinic",
+  "live_agents": 2,
+  "calls_7d": 412,
+  "leads": 96,
+  "last_call_at": "2026-08-12T09:15:00Z",
+  "holds": [],
+  "capped": false
+ },
+ "walletLots": {
+  "tiers": [
+   {
+    "voice_tier": "clear",
+    "label": "Clear",
+    "minutes_left": "500"
+   },
+   {
+    "voice_tier": "studio",
+    "label": "Studio",
+    "minutes_left": "285"
+   }
+  ],
+  "lots": [
+   {
+    "lot_id": "0192f0aa-5555-7000-8000-000000000001",
+    "opened_at": "2026-09-01T04:30:00Z",
+    "credits_remaining": "2000.0000",
+    "clear_inr_per_min": "4.0000",
+    "studio_inr_per_min": "7.0000"
+   }
+  ],
+  "overdraft_inr": "0.00"
+ },
+ "clientLlmTiers": {
+  "default_llm_tier": null,
+  "effective_tier": "standard",
+  "effective_tier_label": "Standard",
+  "effective_is_available": true,
+  "in_force_surcharge_inr_per_minute": "0",
+  "upgrade_surcharge_inr_per_minute": "1.5000",
+  "tier_choosable": true,
+  "tier_note": null,
+  "available": [
+   {
+    "tier": "standard",
+    "label": "Standard",
+    "description": "Quick, natural replies for everyday calls. Our lowest-cost option.",
+    "client_surcharge_inr_per_minute": "0",
+    "is_platform_default": true,
+    "is_available": true,
+    "unavailable_reason": null
+   },
+   {
+    "tier": "plus",
+    "label": "Plus",
+    "description": "Stronger reasoning for longer calls and detailed questions.",
+    "client_surcharge_inr_per_minute": "1.5000",
+    "is_platform_default": false,
+    "is_available": true,
+    "unavailable_reason": null
+   },
+   {
+    "tier": "pro",
+    "label": "Pro",
+    "description": "Our most capable option, for the most involved conversations.",
+    "client_surcharge_inr_per_minute": "1.5000",
+    "is_platform_default": false,
+    "is_available": true,
+    "unavailable_reason": null
+   }
+  ]
+ },
+ "spendThisMonth": {
+  "month": "2026-12",
+  "charge_basis": "wallet_debit",
+  "calls": 0,
+  "minutes_used": "0.0000",
+  "retainer_inr": null,
+  "period_charge_inr": "0.00",
+  "itemised_charge_inr": "0.00",
+  "itemisation_residual_inr": "0.00",
+  "residual_reason": null,
+  "by_agent": [],
+  "top_calls": [],
+  "top_calls_truncated": false
+ },
+ "agentScript": {
+  "script": {
+   "opening_line": "Namaskaram.",
+   "steps": [],
+   "faqs": [],
+   "faq_fallback": "",
+   "end_call_extra_rules": [],
+   "variables": [],
+   "raw_override": null,
+   "schema_version": 2,
+   "business_line": "",
+   "identity": "",
+   "goal": "",
+   "outbound_purpose": "",
+   "style": {
+    "tone": "",
+    "address_form": "",
+    "code_mix": "natural",
+    "sample_phrases": [],
+    "pronunciations": []
+   },
+   "stages": [],
+   "objections": [],
+   "policies": {
+    "offer_call_backs": true,
+    "share_prices": true,
+    "take_bookings": true
+   },
+   "ending": "",
+   "example_exchange": [],
+   "example_needs_review": false
+  },
+  "draft": null,
+  "stored_schema_version": 2,
+  "context": null,
+  "version": 4,
+  "is_freeform": false,
+  "has_pending": false,
+  "standard_variables": []
+ },
+ "settledPending": {
+  "agent_id": "agent-1",
+  "agent_status": "live",
+  "published": true,
+  "has_pending": false,
+  "pending": [],
+  "effective_call_cap_s": 600,
+  "call_cap_is_platform_default": true,
+  "worst_case_call_cost_inr": "12.50",
+  "precedence_rule": "Script decides content.",
+  "voice": {
+   "configured": {
+    "voice_id": "engine:anika",
+    "provider": null,
+    "voice_tier": "clear",
+    "catalog": null
+   },
+   "live": {
+    "voice_id": "engine:anika",
+    "provider": null,
+    "voice_tier": "clear",
+    "catalog": null
+   },
+   "republish_required": false,
+   "headline": "Callers hear Anika.",
+   "unnamed_note": null
+  },
+  "voice_tier_rates": [
+   {
+    "voice_tier": "clear",
+    "label": "Clear",
+    "inr_per_min": "2.50",
+    "further_open_lots": 0
+   },
+   {
+    "voice_tier": "studio",
+    "label": "Studio",
+    "inr_per_min": "4.00",
+    "further_open_lots": 0
+   }
+  ],
+  "engine_verification": {
+   "state": "applied",
+   "confirmed": true,
+   "publishable": true,
+   "verified_at": "2026-10-13T09:20:00Z",
+   "headline": "The voice platform was read back and is running this script and voice."
+  },
+  "holders_verification": null
+ },
+ "clientVoiceTuning": {
+  "agent_id": "agent-1",
+  "studio": true,
+  "speed": null,
+  "volume": null,
+  "emotion": "calm",
+  "options": {
+   "not_followed": [],
+   "speed_min": "0.6",
+   "speed_max": "1.5",
+   "speed_step": "0.01",
+   "volume_min": "0.5",
+   "volume_max": "2.0",
+   "emotions": [
+    "neutral",
+    "calm",
+    "content",
+    "sad",
+    "angry",
+    "scared",
+    "happy",
+    "excited"
+   ],
+   "previews_per_day": 20
+  },
+  "previews_left_today": 20
+ },
+ "agentJobs": {
+  "agent_id": "agent-1",
+  "jobs": [],
+  "total": 0
+ },
+ "noVoiceNotes": {
+  "/v1/agents/agent-1/voice-notes": {
+   "items": [],
+   "limit": 20
+  }
+ },
+ "agentReadiness": {
+  "agent_id": "agent-1",
+  "agent_name": "Reception",
+  "score": 85,
+  "max_score": 100,
+  "components": [
+   {
+    "key": "knowledge",
+    "label": "What it knows",
+    "points": 40,
+    "max_points": 40,
+    "state": "full",
+    "detail": "8 things added for your agents; 0 open questions to answer."
+   },
+   {
+    "key": "job",
+    "label": "Has a job",
+    "points": 0,
+    "max_points": 20,
+    "state": "none",
+    "detail": "No Inbound line or campaign uses it yet."
+   }
+  ],
+  "fixes": [
+   {
+    "component": "job",
+    "action": "Give it a job: an Inbound line or a campaign.",
+    "href": "/inbound",
+    "points": 20
+   }
+  ],
+  "computed_at": "2026-10-24T05:00:00Z"
+ },
+ "TELUGU_STYLE": {
+  "language": "te-IN",
+  "name": "Telugu",
+  "register_name": "Neutral spoken Telugu",
+  "review": "needs_native_review",
+  "reviewed_by": "Sri",
+  "reviewed_on": "2026-10-11",
+  "total": 6,
+  "approved": 2,
+  "unpublished_changes": 1,
+  "publish_confirmation": "publish_spoken_style:te-IN",
+  "history": [
+   {
+    "reviewer_name": "Sri",
+    "reviewed_on": "2026-10-11",
+    "published_at": "2026-10-11T08:00:00Z",
+    "published_by": "0192f0aa-7777-7000-8000-0000000000e1",
+    "note": "first pass"
+   }
+  ],
+  "entries": [
+   {
+    "kind": "register",
+    "key": "line",
+    "status": "approved",
+    "origin": "file",
+    "value": {
+     "text": "Everyday spoken Telugu, neutral for both Telangana and Andhra."
+    },
+    "published_value": {
+     "text": "Everyday spoken Telugu, neutral for both Telangana and Andhra."
+    },
+    "unpublished": false
+   },
+   {
+    "kind": "swap",
+    "key": "ధన్యవాదాలు",
+    "status": "approved",
+    "origin": "file",
+    "value": {
+     "formal": "ధన్యవాదాలు",
+     "spoken": "thanks అండి",
+     "in_prompt": true
+    },
+    "published_value": {
+     "formal": "ధన్యవాదాలు",
+     "spoken": "thanks అండి",
+     "in_prompt": true
+    },
+    "unpublished": true
+   },
+   {
+    "kind": "swap",
+    "key": "ధర",
+    "status": "retired",
+    "origin": "file",
+    "value": null,
+    "published_value": {
+     "formal": "ధర",
+     "spoken": "price",
+     "in_prompt": false
+    },
+    "unpublished": false
+   },
+   {
+    "kind": "filler",
+    "key": "sare-andi",
+    "status": "needs_review",
+    "origin": "file",
+    "value": {
+     "text": "సరే అండి",
+     "use": "Acknowledging what the caller said."
+    },
+    "published_value": {
+     "text": "సరే అండి",
+     "use": "Acknowledging what the caller said."
+    },
+    "unpublished": false
+   },
+   {
+    "kind": "number_rule",
+    "key": "prices",
+    "status": "needs_review",
+    "origin": "file",
+    "value": {
+     "text": "Prices in English words: \"one twenty rupees\"."
+    },
+    "published_value": {
+     "text": "Prices in English words: \"one twenty rupees\"."
+    },
+    "unpublished": false
+   },
+   {
+    "kind": "example",
+    "key": "retail",
+    "status": "needs_review",
+    "origin": "file",
+    "value": {
+     "turns": [
+      {
+       "speaker": "caller",
+       "text": "మీ దగ్గర ఎండు మిర్చి దొరుకుతుందా అండి?"
+      },
+      {
+       "speaker": "agent",
+       "text": "హా అండి, చెప్తాను. మీకు whole chilli కావాలా, powder కావాలా?"
+      }
+     ]
+    },
+    "published_value": null,
+    "unpublished": false
+   },
+   {
+    "kind": "opening",
+    "key": "inbound",
+    "status": "needs_review",
+    "origin": "file",
+    "value": {
+     "text": "నమస్కారం అండి, {business} కి call చేసినందుకు thanks."
+    },
+    "published_value": {
+     "text": "నమస్కారం అండి, {business} కి call చేసినందుకు thanks."
+    },
+    "unpublished": false
+   }
+  ]
+ },
+ "STYLE_LIST": {
+  "languages": [
+   {
+    "language": "te-IN",
+    "name": "Telugu",
+    "register_name": "Neutral spoken Telugu",
+    "review": "needs_native_review",
+    "reviewed_by": "Sri",
+    "reviewed_on": "2026-10-11",
+    "total": 6,
+    "approved": 2,
+    "unpublished_changes": 1
+   },
+   {
+    "language": "hi-IN",
+    "name": "Hindi",
+    "register_name": "Everyday spoken Hindi (Hindustani)",
+    "review": "needs_native_review",
+    "reviewed_by": null,
+    "reviewed_on": null,
+    "total": 40,
+    "approved": 0,
+    "unpublished_changes": 0
+   }
+  ]
+ },
+ "COMPARISON_SETUP": {
+  "sarvam_ready": true,
+  "cartesia_ready": true,
+  "steps": []
+ },
+ "COMPARISON_VOICES": {
+  "cartesia": [
+   {
+    "vendor_id": "car-1",
+    "label": "Priya Studio",
+    "language": "te",
+    "gender": "female"
+   }
+  ],
+  "sarvam": [
+   {
+    "vendor_id": "anushka",
+    "label": "Anushka",
+    "language": "te-IN",
+    "gender": null
+   }
+  ]
+ },
+ "COMPARISON_ROUND_ID": "0192f0aa-0000-7000-8000-00000000a001",
+ "COMPARISON_TRIAL_ID": "0192f0aa-0000-7000-8000-00000000b001",
+ "COMPARISON_SENTENCES": {
+  "language": "te-IN",
+  "sentences": [
+   "నమస్కారం అండి",
+   "వన్ ట్వంటీ రూపీస్"
+  ],
+  "max_sentences": 20,
+  "max_chars": 200
+ },
+ "COMPARISON_ROUNDS": {
+  "rounds": [
+   {
+    "id": "0192f0aa-0000-7000-8000-00000000a001",
+    "title": "Telugu test",
+    "created_at": "2026-11-01T06:00:00Z",
+    "finished_at": null,
+    "pairs": 1,
+    "rated": 0
+   }
+  ]
+ },
+ "COMPARISON_ROUND": {
+  "id": "0192f0aa-0000-7000-8000-00000000a001",
+  "title": "Telugu test",
+  "language": "te-IN",
+  "created_at": "2026-11-01T06:00:00Z",
+  "finished_at": null,
+  "pairs": 1,
+  "rated": 0,
+  "cartesia_voices": 1,
+  "sarvam_voices": 1,
+  "trials": [
+   {
+    "id": "0192f0aa-0000-7000-8000-00000000b001",
+    "position": 1,
+    "sentence": "వన్ ట్వంటీ రూపీస్",
+    "rating_a": null,
+    "rating_b": null,
+    "preference": null,
+    "rated": false
+   }
+  ]
+ },
+ "VOICE_LINES": {
+  "waiting": 2,
+  "max_chars": 200,
+  "lines": [
+   {
+    "line": "on_the_line",
+    "said_by": "agents",
+    "use": "The caller has gone quiet.",
+    "languages": [
+     {
+      "language": "te-IN",
+      "language_name": "Telugu",
+      "said": "Telugu words for on_the_line.",
+      "source": "shipped",
+      "draft": null,
+      "offered": true,
+      "waiting": false,
+      "changed_at": null,
+      "confirmation": "change_voice_line:on_the_line:te-IN"
+     },
+     {
+      "language": "hi-IN",
+      "language_name": "Hindi",
+      "said": "",
+      "source": "platform",
+      "draft": "A machine's words.",
+      "offered": true,
+      "waiting": false,
+      "changed_at": null,
+      "confirmation": "change_voice_line:on_the_line:hi-IN"
+     }
+    ]
+   },
+   {
+    "line": "say_again",
+    "said_by": "loop",
+    "use": "Asks the caller to repeat, so the agent can try again.",
+    "languages": [
+     {
+      "language": "te-IN",
+      "language_name": "Telugu",
+      "said": "Telugu words for say_again.",
+      "source": "draft",
+      "draft": null,
+      "offered": true,
+      "waiting": true,
+      "changed_at": null,
+      "confirmation": "change_voice_line:say_again:te-IN"
+     },
+     {
+      "language": "hi-IN",
+      "language_name": "Hindi",
+      "said": "Please say that again.",
+      "source": "missing",
+      "draft": null,
+      "offered": true,
+      "waiting": true,
+      "changed_at": null,
+      "confirmation": "change_voice_line:say_again:hi-IN"
+     },
+     {
+      "language": "en-IN",
+      "language_name": "English",
+      "said": "English words for say_again.",
+      "source": "shipped",
+      "draft": null,
+      "offered": true,
+      "waiting": false,
+      "changed_at": null,
+      "confirmation": "change_voice_line:say_again:en-IN"
+     },
+     {
+      "language": "ta-IN",
+      "language_name": "Tamil",
+      "said": "Please say that again.",
+      "source": "missing",
+      "draft": null,
+      "offered": false,
+      "waiting": false,
+      "changed_at": null,
+      "confirmation": "change_voice_line:say_again:ta-IN"
+     }
+    ]
+   },
+   {
+    "line": "trouble",
+    "said_by": "loop",
+    "use": "The call cannot go on. Said last, then the line is closed.",
+    "languages": [
+     {
+      "language": "te-IN",
+      "language_name": "Telugu",
+      "said": "Telugu words for trouble.",
+      "source": "written",
+      "draft": null,
+      "offered": true,
+      "waiting": false,
+      "changed_at": "2026-12-03T05:00:00Z",
+      "confirmation": "change_voice_line:trouble:te-IN"
+     },
+     {
+      "language": "en-IN",
+      "language_name": "English",
+      "said": "English words for trouble.",
+      "source": "shipped",
+      "draft": null,
+      "offered": true,
+      "waiting": false,
+      "changed_at": null,
+      "confirmation": "change_voice_line:trouble:en-IN"
+     }
+    ]
+   }
+  ]
+ },
+ "WHATSAPP_OFF": {
+  "setup": {
+   "available": false,
+   "reason": "not_configured",
+   "coexistence": false,
+   "pricing_url": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing",
+   "payment_method_url": "https://business.facebook.com/wa/manage/home/"
+  },
+  "accounts": []
+ },
+ "WHATSAPP_OFF_ROUTES": {
+  "/v1/whatsapp": {
+   "setup": {
+    "available": false,
+    "reason": "not_configured",
+    "coexistence": false,
+    "pricing_url": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing",
+    "payment_method_url": "https://business.facebook.com/wa/manage/home/"
+   },
+   "accounts": []
+  }
+ },
+ "WHATSAPP_READY": {
+  "setup": {
+   "available": true,
+   "reason": null,
+   "coexistence": false,
+   "pricing_url": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing",
+   "payment_method_url": "https://business.facebook.com/wa/manage/home/"
+  },
+  "accounts": []
+ },
+ "ACCOUNT": {
+  "id": "0192f0aa-5555-7000-8000-000000000001",
+  "status": "connected",
+  "onboarding": "new",
+  "display_phone_number": "+91 98765 43210",
+  "verified_name": "Lakshmi Traders",
+  "name_status": "APPROVED",
+  "quality_rating": "GREEN",
+  "messaging_limit": "TIER_250",
+  "registered": true,
+  "webhooks_subscribed": true,
+  "setup_error": null,
+  "templates_submitted": true,
+  "account_alert": null,
+  "last_send_error": null,
+  "last_event_at": "2026-10-15T05:00:00Z",
+  "connected_at": "2026-10-15T04:00:00Z"
+ },
+ "WHATSAPP_CONNECTED": {
+  "setup": {
+   "available": true,
+   "reason": null,
+   "coexistence": false,
+   "pricing_url": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing",
+   "payment_method_url": "https://business.facebook.com/wa/manage/home/"
+  },
+  "accounts": [
+   {
+    "id": "0192f0aa-5555-7000-8000-000000000001",
+    "status": "connected",
+    "onboarding": "new",
+    "display_phone_number": "+91 98765 43210",
+    "verified_name": "Lakshmi Traders",
+    "name_status": "APPROVED",
+    "quality_rating": "GREEN",
+    "messaging_limit": "TIER_250",
+    "registered": true,
+    "webhooks_subscribed": true,
+    "setup_error": null,
+    "templates_submitted": true,
+    "account_alert": null,
+    "last_send_error": null,
+    "last_event_at": "2026-10-15T05:00:00Z",
+    "connected_at": "2026-10-15T04:00:00Z"
+   }
+  ]
+ },
+ "TEMPLATES": [
+  {
+   "id": "0192f0aa-6666-7000-8000-000000000001",
+   "account_id": "0192f0aa-5555-7000-8000-000000000001",
+   "name": "calevate_payment_link",
+   "language": "te",
+   "category": "UTILITY",
+   "body": "నమస్కారం, మీరు {{1}} కోసం అడిగిన చెల్లింపు లింక్ ఇది. మొత్తం: ₹{{2}}. ఇక్కడ చెల్లించండి: {{3}} ధన్యవాదాలు.",
+   "variables": [
+    {
+     "label": "What the payment is for",
+     "example": "your order"
+    },
+    {
+     "label": "Amount in rupees",
+     "example": "1500"
+    },
+    {
+     "label": "Payment link",
+     "example": "https://rzp.io/l/example"
+    }
+   ],
+   "origin": "calevate",
+   "purpose": "payment_link",
+   "status": "approved",
+   "rejection_code": null,
+   "category_changed_to": null,
+   "submitted_at": "2026-10-15T04:00:00Z",
+   "decided_at": "2026-10-15T06:00:00Z"
+  },
+  {
+   "id": "0192f0aa-6666-7000-8000-000000000002",
+   "account_id": "0192f0aa-5555-7000-8000-000000000001",
+   "name": "order_ready",
+   "language": "en",
+   "category": "UTILITY",
+   "body": "Your order is ready, {{1}}. Thank you.",
+   "variables": [
+    {
+     "label": "Customer's name",
+     "example": "Ravi"
+    }
+   ],
+   "origin": "client",
+   "purpose": null,
+   "status": "rejected",
+   "rejection_code": "INVALID_FORMAT",
+   "category_changed_to": null,
+   "submitted_at": "2026-10-15T04:00:00Z",
+   "decided_at": "2026-10-15T06:00:00Z"
+  }
+ ],
+ "ADMIN_WHATSAPP": {
+  "configured": true,
+  "app_secret_set": true,
+  "verify_token_set": true,
+  "coexistence": false,
+  "week_count": 3,
+  "weekly_limit": 10,
+  "last_event_at": "2026-10-15T05:00:00Z",
+  "callback_path": "/hooks/v1/meta/whatsapp",
+  "clients": [
+   {
+    "tenant_id": "t1",
+    "name": "Lakshmi Traders",
+    "slug": "lakshmi",
+    "accounts": [
+     {
+      "id": "0192f0aa-5555-7000-8000-000000000001",
+      "status": "connected",
+      "onboarding": "new",
+      "display_phone_number": "+91 98765 43210",
+      "verified_name": "Lakshmi Traders",
+      "name_status": "APPROVED",
+      "quality_rating": "GREEN",
+      "messaging_limit": "TIER_250",
+      "setup_error": null,
+      "account_alert": null,
+      "last_send_error": null,
+      "last_event_at": "2026-10-15T05:00:00Z",
+      "connected_at": "2026-10-15T04:00:00Z",
+      "templates_approved": 12,
+      "templates_pending": 0,
+      "templates_rejected": 0
+     }
+    ]
+   }
+  ]
+ },
+ "SLUG": "acme",
+ "FIXTURE_CAMPAIGN_ID": "0192f0aa-2222-7000-8000-000000000001",
+ "FIXTURE_AGENT_ID": "0192f0aa-3333-7000-8000-000000000002",
+ "CONTACTS_PAGE": 10,
+ "contactsPath": "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/contacts?limit=10&offset=0",
+ "timelinePath": "/v1/analytics/campaigns?days=366&campaign_id=0192f0aa-2222-7000-8000-000000000001",
+ "LIST_PATH": "/v1/campaigns/page?limit=25&offset=0",
+ "progressFixture": {
+  "id": "0192f0aa-2222-7000-8000-000000000001",
+  "name": "Diwali offer",
+  "classification": "promotional",
+  "agent_id": "0192f0aa-3333-7000-8000-000000000002",
+  "agent_name": "Outbound follow-up",
+  "purpose": "Our Diwali offer on service plans",
+  "goal": "They book a service visit",
+  "number_id": null,
+  "consent_source": null,
+  "consent_collected_at": null,
+  "created_at": "2026-08-10T06:00:00Z",
+  "retry_policy": {
+   "max_attempts": 3,
+   "gaps_minutes": [
+    30,
+    120
+   ],
+   "spread": true
+  },
+  "pause_reason": null,
+  "complaint_review_required": false,
+  "complaint_reviewed_at": null,
+  "not_calling": [],
+  "waiting_for_calling_hours": false,
+  "effective_concurrency": 3,
+  "status": "draft",
+  "launched_at": null,
+  "concurrency": 3,
+  "contacts": {},
+  "total": 0,
+  "retries_waiting": 0,
+  "recently_called_waiting": 0,
+  "next_retry_at": null,
+  "to_call": 0,
+  "switched_off": 0,
+  "left_out": 0,
+  "holiday_today": false,
+  "holidays_ahead": []
+ },
+ "contactsFixture": {
+  "items": [],
+  "total": 0,
+  "counts": {
+   "connected": 0,
+   "no_answer": 0,
+   "busy": 0,
+   "voicemail": 0,
+   "failed": 0,
+   "do_not_call": 0,
+   "calling": 0,
+   "not_called": 0
+  },
+  "included": 0,
+  "everyone": 0
+ },
+ "resultsFixture": {
+  "contacts": 0,
+  "outcomes": {
+   "connected": 0,
+   "no_answer": 0,
+   "busy": 0,
+   "voicemail": 0,
+   "failed": 0,
+   "do_not_call": 0,
+   "calling": 0,
+   "not_called": 0
+  },
+  "tried": 0,
+  "pickup_rate": null,
+  "calls": 0,
+  "connected_calls": 0,
+  "people_answered": 0,
+  "average_call_s": null,
+  "talk_seconds": 0,
+  "outcome_tags": {},
+  "sentiment": {},
+  "leads": 0,
+  "hot_leads": 0,
+  "interested_leads": 0,
+  "recent_leads": [],
+  "opt_outs": 0,
+  "credits_spent_inr": "0.00",
+  "business_outcomes": [],
+  "business_outcomes_unset": 0,
+  "fields": []
+ },
+ "workspaceFixture": {
+  "campaign_id": "0192f0aa-2222-7000-8000-000000000001",
+  "agent_id": "0192f0aa-3333-7000-8000-000000000002",
+  "status": "draft",
+  "main_task": "Tell customers about our Diwali offer on service plans.",
+  "source_ids": [],
+  "proposal": null,
+  "script": null,
+  "step_outcomes_pending": false,
+  "step_outcomes_by_owner": false,
+  "script_digest": "d41d8cd98f00b204e9800998ecf8427e"
+ },
+ "scriptVersionsFixture": {
+  "current_version_id": "0192f0aa-9999-7000-8000-000000000001",
+  "put_back": {
+   "version": null,
+   "unavailable": "already_current"
+  },
+  "versions": [
+   {
+    "id": "0192f0aa-9999-7000-8000-000000000001",
+    "author": "owner",
+    "owner_made": true,
+    "reason": "You saved the script.",
+    "created_at": "2026-11-23T10:40:00Z"
+   }
+  ]
+ },
+ "insightsFixture": {
+  "best_hours": {
+   "state": "empty",
+   "best": null,
+   "blocks": [],
+   "hours": [],
+   "min_people_per_block": 50,
+   "chance_needed": 0.9875,
+   "calling_hours": null,
+   "applied": null,
+   "auto": false
+  },
+  "retry": {
+   "spread": true,
+   "max_attempts": 3,
+   "gaps_minutes": [
+    30,
+    120
+   ]
+  },
+  "opening": {
+   "opening_b": null,
+   "state": "off",
+   "chance_b_better": null,
+   "goal_chance_b_better": null,
+   "openings": [],
+   "min_answered_per_opening": 388,
+   "win_chance": 0.95,
+   "stayed_seconds": 20,
+   "list_size": {
+    "people": 2000,
+    "answer_rate": 0.5,
+    "answered_needed": 776,
+    "large_enough": true
+   },
+   "decision": null
+  }
+ },
+ "settingsFixture": {
+  "agent_id": "0192f0aa-3333-7000-8000-000000000002",
+  "agent_name": "Outbound follow-up",
+  "applied_now": false,
+  "defaults": {
+   "language_primary": "te-IN",
+   "languages_extra": []
+  },
+  "offered_languages": [
+   "te-IN",
+   "hi-IN",
+   "en-IN"
+  ],
+  "example_limits": {
+   "turns_min": 3,
+   "turns_max": 5,
+   "line_max": 200
+  },
+  "overrides": {}
+ },
+ "notesFixture": {
+  "agent_id": "0192f0aa-3333-7000-8000-000000000002",
+  "agent_name": "Outbound follow-up",
+  "fields": [],
+  "core_fields": [],
+  "digest": "empty",
+  "applied_now": false
+ },
+ "detailRoutes": {
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/contacts?limit=10&offset=0": {
+   "items": [],
+   "total": 0,
+   "counts": {
+    "connected": 0,
+    "no_answer": 0,
+    "busy": 0,
+    "voicemail": 0,
+    "failed": 0,
+    "do_not_call": 0,
+    "calling": 0,
+    "not_called": 0
+   },
+   "included": 0,
+   "everyone": 0
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/results": {
+   "contacts": 0,
+   "outcomes": {
+    "connected": 0,
+    "no_answer": 0,
+    "busy": 0,
+    "voicemail": 0,
+    "failed": 0,
+    "do_not_call": 0,
+    "calling": 0,
+    "not_called": 0
+   },
+   "tried": 0,
+   "pickup_rate": null,
+   "calls": 0,
+   "connected_calls": 0,
+   "people_answered": 0,
+   "average_call_s": null,
+   "talk_seconds": 0,
+   "outcome_tags": {},
+   "sentiment": {},
+   "leads": 0,
+   "hot_leads": 0,
+   "interested_leads": 0,
+   "recent_leads": [],
+   "opt_outs": 0,
+   "credits_spent_inr": "0.00",
+   "business_outcomes": [],
+   "business_outcomes_unset": 0,
+   "fields": []
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/workspace": {
+   "campaign_id": "0192f0aa-2222-7000-8000-000000000001",
+   "agent_id": "0192f0aa-3333-7000-8000-000000000002",
+   "status": "draft",
+   "main_task": "Tell customers about our Diwali offer on service plans.",
+   "source_ids": [],
+   "proposal": null,
+   "script": null,
+   "step_outcomes_pending": false,
+   "step_outcomes_by_owner": false,
+   "script_digest": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/insights": {
+   "best_hours": {
+    "state": "empty",
+    "best": null,
+    "blocks": [],
+    "hours": [],
+    "min_people_per_block": 50,
+    "chance_needed": 0.9875,
+    "calling_hours": null,
+    "applied": null,
+    "auto": false
+   },
+   "retry": {
+    "spread": true,
+    "max_attempts": 3,
+    "gaps_minutes": [
+     30,
+     120
+    ]
+   },
+   "opening": {
+    "opening_b": null,
+    "state": "off",
+    "chance_b_better": null,
+    "goal_chance_b_better": null,
+    "openings": [],
+    "min_answered_per_opening": 388,
+    "win_chance": 0.95,
+    "stayed_seconds": 20,
+    "list_size": {
+     "people": 2000,
+     "answer_rate": 0.5,
+     "answered_needed": 776,
+     "large_enough": true
+    },
+    "decision": null
+   }
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/questions": [],
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/diagnosis": {
+   "window_days": 30,
+   "drop_off": {
+    "judged_calls": 0,
+    "min_calls": 10,
+    "steps": [],
+    "worst_step": null
+   },
+   "mistakes": [],
+   "early_hang_ups": {
+    "answered": 0,
+    "early": 0,
+    "rate": null,
+    "others_answered": 0,
+    "others_rate": null,
+    "min_answered": 20,
+    "early_seconds": 20
+   },
+   "refusal_reasons": []
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/give-callers-time": {
+   "on": true,
+   "owner_choice": null,
+   "script_asks": true,
+   "nudge_after_seconds": 20,
+   "nudge_count": 3,
+   "end_after_silence_seconds": 120,
+   "call_cap_s": 900
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/whatsapp-follow-up": {
+   "phase": "none",
+   "connected": true,
+   "failure": null,
+   "made": null
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/cost-estimate": {
+   "people": 0,
+   "tries": 3,
+   "voice": "clear",
+   "dials_sampled": 0,
+   "answered_sampled": 0,
+   "lookback_days": 30,
+   "inr_per_min": null,
+   "low_inr": null,
+   "high_inr": null,
+   "unknown": "no_people"
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/left-out": {
+   "people": [],
+   "total": 0
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/landlines": {
+   "landlines": 0,
+   "checked": 0,
+   "total": 0,
+   "checking": false
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/settings": {
+   "agent_id": "0192f0aa-3333-7000-8000-000000000002",
+   "agent_name": "Outbound follow-up",
+   "applied_now": false,
+   "defaults": {
+    "language_primary": "te-IN",
+    "languages_extra": []
+   },
+   "offered_languages": [
+    "te-IN",
+    "hi-IN",
+    "en-IN"
+   ],
+   "example_limits": {
+    "turns_min": 3,
+    "turns_max": 5,
+    "line_max": 200
+   },
+   "overrides": {}
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/notes": {
+   "agent_id": "0192f0aa-3333-7000-8000-000000000002",
+   "agent_name": "Outbound follow-up",
+   "fields": [],
+   "core_fields": [],
+   "digest": "empty",
+   "applied_now": false
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/team-alert": {
+   "kind": "campaign",
+   "id": "0192f0aa-2222-7000-8000-000000000001",
+   "name": "Existing customers",
+   "agent_id": "agent-1",
+   "on_outcomes": [
+    "ready"
+   ],
+   "on_fields": [],
+   "saved": false,
+   "team_addresses": 0,
+   "outcomes": [
+    {
+     "key": "ready",
+     "label": "Ready to buy",
+     "values": [],
+     "positive": true,
+     "goal": true
+    },
+    {
+     "key": "booked",
+     "label": "Booked",
+     "values": [],
+     "positive": false,
+     "goal": false
+    }
+   ],
+   "fields": [
+    {
+     "key": "setup",
+     "label": "Setup progress",
+     "values": [
+      "Done",
+      "Stuck"
+     ],
+     "positive": false,
+     "goal": false
+    }
+   ]
+  },
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/test-calls": [],
+  "/v1/campaigns/0192f0aa-2222-7000-8000-000000000001/test-numbers": {
+   "numbers": []
+  },
+  "/v1/campaigns/numbers": [],
+  "/v1/call-lines": {
+   "call_lines": 3,
+   "in_progress": 0,
+   "max_lines": 10,
+   "on_trial": false,
+   "being_applied": false
+  },
+  "/v1/kb/notes": {
+   "notes": []
+  },
+  "/v1/kb/uploads": [],
+  "/v1/agents": [],
+  "/v1/compliance/dlt-registration": {
+   "recorded": false,
+   "status": null,
+   "tm_link_status": null,
+   "pe_id": null,
+   "entity_name": null,
+   "registered_at": null,
+   "verified_at": null,
+   "is_active": false,
+   "calevate_tm_id": null,
+   "calevate_tm_active": false
+  },
+  "/v1/analytics/campaigns?days=366&campaign_id=0192f0aa-2222-7000-8000-000000000001": {
+   "window": {
+    "days": 366,
+    "from_date": "2025-10-25",
+    "to_date": "2026-10-24",
+    "timezone": "Asia/Kolkata"
+   },
+   "campaigns": []
+  }
+ },
+ "dltRegistrationRoute": {
+  "/v1/compliance/dlt-registration": {
+   "recorded": false,
+   "status": null,
+   "tm_link_status": null,
+   "pe_id": null,
+   "entity_name": null,
+   "registered_at": null,
+   "verified_at": null,
+   "is_active": false,
+   "calevate_tm_id": null,
+   "calevate_tm_active": false
+  }
+ },
+ "ENGINE_SWITCH": {
+  "selected": "bolna",
+  "engines": [
+   {
+    "engine": "bolna",
+    "label": "Bolna",
+    "selected": true,
+    "ready": true,
+    "checks": [],
+    "agents": 3,
+    "left_behind": 0,
+    "held": true,
+    "held_since": "2026-12-02T10:00:00Z"
+   },
+   {
+    "engine": "pipecat",
+    "label": "Our own call loop",
+    "selected": false,
+    "ready": false,
+    "checks": [
+     {
+      "code": "carrier",
+      "label": "Phone carrier",
+      "ok": false,
+      "missing": "Missing the Plivo token.",
+      "credentials": [
+       "plivo_auth_token"
+      ],
+      "settings": [
+       "carrier",
+       "plivo_auth_id",
+       "plivo_balance_warning",
+       "plivo_balance_critical",
+       "carrier_charge_tolerance_pct"
+      ],
+      "panel": null,
+      "model": null,
+      "gives_address": false
+     },
+     {
+      "code": "callback_address",
+      "label": "Our address for call results",
+      "ok": true,
+      "missing": null,
+      "credentials": [],
+      "settings": [
+       "webhook_base_url",
+       "engine_actions_base_url"
+      ],
+      "panel": null,
+      "model": null,
+      "gives_address": false
+     },
+     {
+      "code": "voices",
+      "label": "Clear voices switched on",
+      "ok": false,
+      "missing": "No Clear voice is switched on for it.",
+      "credentials": [],
+      "settings": [],
+      "panel": "voices",
+      "model": null,
+      "gives_address": false
+     }
+    ],
+    "agents": 1,
+    "left_behind": 2,
+    "held": false,
+    "held_since": null
+   }
+  ],
+  "run": {
+   "id": "33333333-3333-4333-8333-333333333333",
+   "from_engine": "pipecat",
+   "from_label": "Our own call loop",
+   "to_engine": "bolna",
+   "to_label": "Bolna",
+   "status": "paused",
+   "total": 4,
+   "moved": 3,
+   "failures": [
+    {
+     "tenant_id": "11111111-1111-4111-8111-111111111111",
+     "agent_id": "22222222-2222-4222-8222-222222222222",
+     "agent": "Front desk",
+     "client": "Asha Stores",
+     "code": "engine_has_no_voice_for_agent",
+     "detail": "None of the voices on offer can speak this agent's language right now.",
+     "at": "2026-12-02T10:05:00Z",
+     "trying": false
+    }
+   ],
+   "created_at": "2026-12-02T09:55:00Z",
+   "updated_at": "2026-12-02T10:05:00Z",
+   "finished_at": null
+  }
+ },
+ "PIPECAT_READY": {
+  "selected": "bolna",
+  "engines": [
+   {
+    "engine": "bolna",
+    "label": "Bolna",
+    "selected": true,
+    "ready": true,
+    "checks": [],
+    "agents": 3,
+    "left_behind": 0,
+    "held": true,
+    "held_since": "2026-12-02T10:00:00Z"
+   },
+   {
+    "engine": "pipecat",
+    "label": "Our own call loop",
+    "selected": false,
+    "ready": true,
+    "checks": [
+     {
+      "code": "carrier",
+      "label": "Phone carrier",
+      "ok": true,
+      "missing": null,
+      "credentials": [
+       "plivo_auth_token"
+      ],
+      "settings": [
+       "carrier",
+       "plivo_auth_id",
+       "plivo_balance_warning",
+       "plivo_balance_critical",
+       "carrier_charge_tolerance_pct"
+      ],
+      "panel": null,
+      "model": null,
+      "gives_address": false
+     },
+     {
+      "code": "callback_address",
+      "label": "Our address for call results",
+      "ok": true,
+      "missing": null,
+      "credentials": [],
+      "settings": [
+       "webhook_base_url",
+       "engine_actions_base_url"
+      ],
+      "panel": null,
+      "model": null,
+      "gives_address": false
+     },
+     {
+      "code": "voices",
+      "label": "Clear voices switched on",
+      "ok": true,
+      "missing": null,
+      "credentials": [],
+      "settings": [],
+      "panel": "voices",
+      "model": null,
+      "gives_address": false
+     }
+    ],
+    "agents": 1,
+    "left_behind": 2,
+    "held": false,
+    "held_since": null
+   }
+  ],
+  "run": {
+   "id": "33333333-3333-4333-8333-333333333333",
+   "from_engine": "pipecat",
+   "from_label": "Our own call loop",
+   "to_engine": "bolna",
+   "to_label": "Bolna",
+   "status": "paused",
+   "total": 4,
+   "moved": 3,
+   "failures": [
+    {
+     "tenant_id": "11111111-1111-4111-8111-111111111111",
+     "agent_id": "22222222-2222-4222-8222-222222222222",
+     "agent": "Front desk",
+     "client": "Asha Stores",
+     "code": "engine_has_no_voice_for_agent",
+     "detail": "None of the voices on offer can speak this agent's language right now.",
+     "at": "2026-12-02T10:05:00Z",
+     "trying": false
+    }
+   ],
+   "created_at": "2026-12-02T09:55:00Z",
+   "updated_at": "2026-12-02T10:05:00Z",
+   "finished_at": null
+  }
+ },
+ "SWITCH_PREVIEW": {
+  "to": "pipecat",
+  "to_label": "Our own call loop",
+  "agents": [
+   {
+    "tenant_id": "11111111-1111-4111-8111-111111111111",
+    "client": "Asha Stores",
+    "agent_id": "22222222-2222-4222-8222-222222222222",
+    "agent": "Front desk",
+    "lines": 1,
+    "campaigns": 0,
+    "voice": "Kavitha",
+    "new_voice": "Meera",
+    "new_voice_language": null,
+    "language": null,
+    "blocked": null
+   }
+  ],
+  "agents_total": 1,
+  "to_move": {
+   "clients": 2,
+   "without": 1
+  },
+  "calls_running": 2,
+  "trial_number_left": "+918012300000"
+ },
+ "SETUP_VOICES": {
+  "voices": [
+   {
+    "voice_id": "engine:sarvam-v4-kavitha",
+    "label": "Kavitha",
+    "gender": "female",
+    "language": "te-IN",
+    "offered": false
+   },
+   {
+    "voice_id": "engine:sarvam-v3-priya",
+    "label": "Priya",
+    "gender": "female",
+    "language": null,
+    "offered": false
+   }
+  ],
+  "languages": [
+   {
+    "tag": "te-IN",
+    "name": "Telugu"
+   },
+   {
+    "tag": "hi-IN",
+    "name": "Hindi"
+   }
+  ],
+  "offered": 0,
+  "samples": true
+ },
+ "SETUP_AGENTS": {
+  "agents": [
+   {
+    "tenant_id": "11111111-1111-4111-8111-111111111111",
+    "client": "Asha Stores",
+    "agent_id": "22222222-2222-4222-8222-222222222222",
+    "agent": "Front desk"
+   }
+  ]
+ },
+ "SWITCH_NUMBERS": {
+  "clients": 2,
+  "without": 1
+ },
+ "CARRIER_BALANCE": {
+  "configured": true,
+  "balance": "2500.00000",
+  "currency": null,
+  "account_type": "standard",
+  "billing_mode": "prepaid",
+  "read_at": "2026-12-11T04:55:00Z",
+  "tried_at": "2026-12-11T04:55:00Z",
+  "failures": 0,
+  "standing": "ok",
+  "warning": 2000,
+  "critical": 500
+ },
+ "PENDING_APPROVAL": {
+  "id": "0192f0aa-0000-7000-8000-00000000a001",
+  "realm": "client",
+  "tool": "dnc_add",
+  "tier": "confirm",
+  "status": "pending_approval",
+  "source": "job",
+  "object_type": "lead",
+  "object_id": "0192f0aa-0000-7000-8000-0000000001ea",
+  "args": null,
+  "summary": "Add this caller to your do-not-call list so no campaign rings them again.",
+  "refusal_reason": null,
+  "can_undo": false,
+  "undoable_until": null,
+  "undone_at": null,
+  "decided_at": null,
+  "job_id": "0192f0aa-0000-7000-8000-00000000b001",
+  "created_at": "2026-10-09T03:30:00Z"
+ },
+ "DONE_ACTION": {
+  "id": "0192f0aa-0000-7000-8000-00000000a002",
+  "realm": "client",
+  "tool": "lead_set_status",
+  "tier": "immediate",
+  "status": "done",
+  "source": "interactive",
+  "object_type": "lead",
+  "object_id": "0192f0aa-0000-7000-8000-0000000001ea",
+  "args": null,
+  "summary": "Marked this lead as Contacted. It was New.",
+  "refusal_reason": null,
+  "can_undo": true,
+  "undoable_until": "2099-01-01T00:00:00Z",
+  "undone_at": null,
+  "decided_at": null,
+  "job_id": null,
+  "created_at": "2026-10-09T03:30:00Z"
+ },
+ "REFUSED_ACTION": {
+  "id": "0192f0aa-0000-7000-8000-00000000a003",
+  "realm": "client",
+  "tool": "campaign_launch",
+  "tier": "confirm",
+  "status": "refused",
+  "source": "job",
+  "object_type": "lead",
+  "object_id": "0192f0aa-0000-7000-8000-0000000001ea",
+  "args": null,
+  "summary": null,
+  "refusal_reason": "Calls are paused for this account until your business verification is approved, so the campaign was not started.",
+  "can_undo": false,
+  "undoable_until": null,
+  "undone_at": null,
+  "decided_at": null,
+  "job_id": null,
+  "created_at": "2026-10-09T03:30:00Z"
+ },
+ "RUNNING_JOB": {
+  "id": "0192f0aa-0000-7000-8000-00000000b001",
+  "status": "running",
+  "goal": "Morning call-backs: Call back yesterday's missed leads.",
+  "screen_route": "/c/{slug}/assistant",
+  "progress": [
+   {
+    "at": "2026-10-09T03:30:00Z",
+    "kind": "step",
+    "text": "Looked up yesterday's missed calls: 14 leads."
+   },
+   {
+    "at": "2026-10-09T03:30:00Z",
+    "kind": "approval",
+    "text": "Waiting for your approval: start a call-back campaign for 14 leads.",
+    "action_id": "0192f0aa-0000-7000-8000-00000000a001"
+   }
+  ],
+  "result": null,
+  "error_code": null,
+  "created_at": "2026-10-09T03:30:00Z",
+  "started_at": "2026-10-09T03:30:00Z",
+  "finished_at": null
+ },
+ "ROUTINE_ON": {
+  "id": "0192f0aa-0000-7000-8000-00000000c001",
+  "name": "Morning call-backs",
+  "instruction": "Call back yesterday's missed leads and tell me who did not pick up twice.",
+  "schedule": {
+   "days": [
+    "mon",
+    "tue",
+    "wed",
+    "thu",
+    "fri"
+   ],
+   "time": "09:30"
+  },
+  "enabled": true,
+  "next_run_at": "2026-10-12T04:00:00Z",
+  "last_run_at": "2026-10-09T03:30:00Z",
+  "created_at": "2026-10-09T03:30:00Z",
+  "updated_at": "2026-10-09T03:30:00Z"
+ },
+ "ROUTINE_OFF": {
+  "id": "0192f0aa-0000-7000-8000-00000000c002",
+  "name": "Friday lead summary for the whole sales team at the Kukatpally branch",
+  "instruction": "Summarise this week's leads: how many came in, who is hot, who has not been called back, and which campaign brought the most.",
+  "schedule": {
+   "days": [
+    "fri"
+   ],
+   "time": "17:00"
+  },
+  "enabled": false,
+  "next_run_at": null,
+  "last_run_at": "2026-10-09T03:30:00Z",
+  "created_at": "2026-10-09T03:30:00Z",
+  "updated_at": "2026-10-09T03:30:00Z"
+ },
+ "PREVIEW": {
+  "action_id": "0192f0aa-0000-7000-8000-00000000a001",
+  "tool": "dnc_add",
+  "object_type": "lead",
+  "title": "Stop calling this number",
+  "summary": "Add this caller to your do-not-call list.",
+  "current": "Can be called",
+  "proposed": "Never called again",
+  "cost": null,
+  "reversal": "Removing a number from the list needs the owner, on the Do not call screen.",
+  "still_applies": true,
+  "refusal": null,
+  "expires_at": "2026-10-10T03:30:00Z"
+ },
+ "workspaceRoutes": {
+  "/v1/copilot/approvals": {
+   "actions": [
+    {
+     "id": "0192f0aa-0000-7000-8000-00000000a001",
+     "realm": "client",
+     "tool": "dnc_add",
+     "tier": "confirm",
+     "status": "pending_approval",
+     "source": "job",
+     "object_type": "lead",
+     "object_id": "0192f0aa-0000-7000-8000-0000000001ea",
+     "args": null,
+     "summary": "Add this caller to your do-not-call list so no campaign rings them again.",
+     "refusal_reason": null,
+     "can_undo": false,
+     "undoable_until": null,
+     "undone_at": null,
+     "decided_at": null,
+     "job_id": "0192f0aa-0000-7000-8000-00000000b001",
+     "created_at": "2026-10-09T03:30:00Z"
+    }
+   ],
+   "has_more": false
+  },
+  "/v1/copilot/jobs": {
+   "jobs": [
+    {
+     "id": "0192f0aa-0000-7000-8000-00000000b001",
+     "status": "running",
+     "goal": "Morning call-backs: Call back yesterday's missed leads.",
+     "screen_route": "/c/{slug}/assistant",
+     "progress": [
+      {
+       "at": "2026-10-09T03:30:00Z",
+       "kind": "step",
+       "text": "Looked up yesterday's missed calls: 14 leads."
+      },
+      {
+       "at": "2026-10-09T03:30:00Z",
+       "kind": "approval",
+       "text": "Waiting for your approval: start a call-back campaign for 14 leads.",
+       "action_id": "0192f0aa-0000-7000-8000-00000000a001"
+      }
+     ],
+     "result": null,
+     "error_code": null,
+     "created_at": "2026-10-09T03:30:00Z",
+     "started_at": "2026-10-09T03:30:00Z",
+     "finished_at": null
+    }
+   ]
+  },
+  "/v1/copilot/routines": {
+   "routines": [
+    {
+     "id": "0192f0aa-0000-7000-8000-00000000c001",
+     "name": "Morning call-backs",
+     "instruction": "Call back yesterday's missed leads and tell me who did not pick up twice.",
+     "schedule": {
+      "days": [
+       "mon",
+       "tue",
+       "wed",
+       "thu",
+       "fri"
+      ],
+      "time": "09:30"
+     },
+     "enabled": true,
+     "next_run_at": "2026-10-12T04:00:00Z",
+     "last_run_at": "2026-10-09T03:30:00Z",
+     "created_at": "2026-10-09T03:30:00Z",
+     "updated_at": "2026-10-09T03:30:00Z"
+    },
+    {
+     "id": "0192f0aa-0000-7000-8000-00000000c002",
+     "name": "Friday lead summary for the whole sales team at the Kukatpally branch",
+     "instruction": "Summarise this week's leads: how many came in, who is hot, who has not been called back, and which campaign brought the most.",
+     "schedule": {
+      "days": [
+       "fri"
+      ],
+      "time": "17:00"
+     },
+     "enabled": false,
+     "next_run_at": null,
+     "last_run_at": "2026-10-09T03:30:00Z",
+     "created_at": "2026-10-09T03:30:00Z",
+     "updated_at": "2026-10-09T03:30:00Z"
+    }
+   ]
+  },
+  "/v1/copilot/plans?limit=10": {
+   "plans": []
+  },
+  "/v1/copilot/conversation?limit=50": {
+   "turns": [],
+   "has_more": false
+  },
+  "/v1/copilot/actions?limit=30": {
+   "actions": [
+    {
+     "id": "0192f0aa-0000-7000-8000-00000000a002",
+     "realm": "client",
+     "tool": "lead_set_status",
+     "tier": "immediate",
+     "status": "done",
+     "source": "interactive",
+     "object_type": "lead",
+     "object_id": "0192f0aa-0000-7000-8000-0000000001ea",
+     "args": null,
+     "summary": "Marked this lead as Contacted. It was New.",
+     "refusal_reason": null,
+     "can_undo": true,
+     "undoable_until": "2099-01-01T00:00:00Z",
+     "undone_at": null,
+     "decided_at": null,
+     "job_id": null,
+     "created_at": "2026-10-09T03:30:00Z"
+    },
+    {
+     "id": "0192f0aa-0000-7000-8000-00000000a003",
+     "realm": "client",
+     "tool": "campaign_launch",
+     "tier": "confirm",
+     "status": "refused",
+     "source": "job",
+     "object_type": "lead",
+     "object_id": "0192f0aa-0000-7000-8000-0000000001ea",
+     "args": null,
+     "summary": null,
+     "refusal_reason": "Calls are paused for this account until your business verification is approved, so the campaign was not started.",
+     "can_undo": false,
+     "undoable_until": null,
+     "undone_at": null,
+     "decided_at": null,
+     "job_id": null,
+     "created_at": "2026-10-09T03:30:00Z"
+    },
+    {
+     "id": "0192f0aa-0000-7000-8000-00000000a001",
+     "realm": "client",
+     "tool": "dnc_add",
+     "tier": "confirm",
+     "status": "pending_approval",
+     "source": "job",
+     "object_type": "lead",
+     "object_id": "0192f0aa-0000-7000-8000-0000000001ea",
+     "args": null,
+     "summary": "Add this caller to your do-not-call list so no campaign rings them again.",
+     "refusal_reason": null,
+     "can_undo": false,
+     "undoable_until": null,
+     "undone_at": null,
+     "decided_at": null,
+     "job_id": "0192f0aa-0000-7000-8000-00000000b001",
+     "created_at": "2026-10-09T03:30:00Z"
+    }
+   ],
+   "has_more": true
+  }
+ },
+ "NEUTRAL_WORDING": {
+  "offer_label": "Service",
+  "price_label": "Price",
+  "offers_hint": "What callers can ask about. Add a price where you give one.",
+  "booking_title": "How do callers go ahead?",
+  "booking_hint": "What a caller should know before they book, buy or sign up.",
+  "examples": {
+   "branch_label": null,
+   "offer_name": null,
+   "offer_price": null,
+   "offer_note": null,
+   "faq_question": null,
+   "staff_name": null,
+   "staff_spoken": null,
+   "staff_role": null,
+   "booking_rules": null,
+   "contact_name": null
+  },
+  "drafted": false
+ },
+ "NO_UNFINISHED": [],
+ "OWNER_JOINED": {
+  "owner_present": true,
+  "invite_pending": false
+ },
+ "businessProfileFixture": {
+  "business_name": "Sri Clinic",
+  "legal_name": null,
+  "wording": {
+   "offer_label": "Service",
+   "price_label": "Price",
+   "offers_hint": "What callers can ask about. Add a price where you give one.",
+   "booking_title": "How do callers go ahead?",
+   "booking_hint": "What a caller should know before they book, buy or sign up.",
+   "examples": {
+    "branch_label": null,
+    "offer_name": null,
+    "offer_price": null,
+    "offer_note": null,
+    "faq_question": null,
+    "staff_name": null,
+    "staff_spoken": null,
+    "staff_role": null,
+    "booking_rules": null,
+    "contact_name": null
+   },
+   "drafted": false
+  },
+  "hours": [
+   {
+    "day": "mon",
+    "opens": "09:00",
+    "closes": "18:00",
+    "closed": false
+   }
+  ],
+  "branches": [
+   {
+    "label": "Main",
+    "address": "1 Test Road, Hyderabad"
+   }
+  ],
+  "services": [
+   {
+    "name": "Consultation",
+    "price_inr": "500",
+    "notes": null
+   }
+  ],
+  "faqs": [],
+  "staff": [],
+  "booking_rules": null,
+  "facts": [],
+  "fact_slots": [],
+  "contacts": [
+   {
+    "id": "c1",
+    "label": "Front desk",
+    "phone_e164": "+919000000999",
+    "note": null
+   }
+  ],
+  "languages": [
+   "te-IN"
+  ],
+  "setup": {
+   "steps": [
+    {
+     "id": "hours",
+     "state": "done"
+    },
+    {
+     "id": "branches",
+     "state": "done"
+    },
+    {
+     "id": "services",
+     "state": "done"
+    },
+    {
+     "id": "faqs",
+     "state": "done"
+    },
+    {
+     "id": "staff",
+     "state": "done"
+    },
+    {
+     "id": "booking",
+     "state": "done"
+    },
+    {
+     "id": "contacts",
+     "state": "done"
+    },
+    {
+     "id": "languages",
+     "state": "done"
+    }
+   ],
+   "started": true,
+   "dismissed": false,
+   "complete": true,
+   "on_dashboard": false,
+   "nudges": []
+  },
+  "blockers": [],
+  "required_steps": [
+   "hours",
+   "branches",
+   "services",
+   "contacts"
+  ],
+  "updated_at": null,
+  "agents_updated": null
+ },
+ "adminBusinessProfileFixture": {
+  "business_name": "Sri Clinic",
+  "legal_name": null,
+  "wording": {
+   "offer_label": "Service",
+   "price_label": "Price",
+   "offers_hint": "What callers can ask about. Add a price where you give one.",
+   "booking_title": "How do callers go ahead?",
+   "booking_hint": "What a caller should know before they book, buy or sign up.",
+   "examples": {
+    "branch_label": null,
+    "offer_name": null,
+    "offer_price": null,
+    "offer_note": null,
+    "faq_question": null,
+    "staff_name": null,
+    "staff_spoken": null,
+    "staff_role": null,
+    "booking_rules": null,
+    "contact_name": null
+   },
+   "drafted": false
+  },
+  "hours": [
+   {
+    "day": "mon",
+    "opens": "09:00",
+    "closes": "18:00",
+    "closed": false
+   }
+  ],
+  "branches": [
+   {
+    "label": "Main",
+    "address": "1 Test Road, Hyderabad"
+   }
+  ],
+  "services": [
+   {
+    "name": "Consultation",
+    "price_inr": "500",
+    "notes": null
+   }
+  ],
+  "faqs": [],
+  "staff": [],
+  "booking_rules": null,
+  "facts": [],
+  "fact_slots": [],
+  "contacts": [
+   {
+    "id": "c1",
+    "label": "Front desk",
+    "phone_e164": "+919000000999",
+    "note": null
+   }
+  ],
+  "languages": [
+   "te-IN"
+  ],
+  "setup": {
+   "steps": [
+    {
+     "id": "hours",
+     "state": "done"
+    },
+    {
+     "id": "branches",
+     "state": "done"
+    },
+    {
+     "id": "services",
+     "state": "done"
+    },
+    {
+     "id": "faqs",
+     "state": "done"
+    },
+    {
+     "id": "staff",
+     "state": "done"
+    },
+    {
+     "id": "booking",
+     "state": "done"
+    },
+    {
+     "id": "contacts",
+     "state": "done"
+    },
+    {
+     "id": "languages",
+     "state": "done"
+    }
+   ],
+   "started": true,
+   "dismissed": false,
+   "complete": true,
+   "on_dashboard": false,
+   "nudges": []
+  },
+  "blockers": [],
+  "required_steps": [
+   "hours",
+   "branches",
+   "services",
+   "contacts"
+  ],
+  "updated_at": null,
+  "agents_updated": null,
+  "merge_notes": []
+ },
+ "BUSINESS_TYPES_FIXTURE": {
+  "custom": "custom",
+  "choices": [
+   {
+    "value": "retail",
+    "label": "Shop, food or produce",
+    "hint": "Product, quantity, pickup or delivery",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Green Basket Organics",
+     "org_slug": "green-basket-organics",
+     "knowledge_title": "This week's price list",
+     "knowledge_answer": "Free home delivery on orders above ₹500 within 5 km.",
+     "extraction_reason": "so we can pack the order before the customer arrives",
+     "script_brief": "We sell organic vegetables, fruits and groceries in Hyderabad. Callers ask what is in stock and the price, and place orders for pickup or delivery. Take the order and a call-back time.",
+     "extraction_label": "Product",
+     "extraction_options": "Pickup, Home delivery",
+     "end_call_rules": "Never promise stock or a delivery time without checking.\nAlways offer a call-back if unsure.",
+     "lead_search": "green chilli for Saturday",
+     "booking_job_title": "Take orders",
+     "booking_job_line": "Your agent can check your Google Calendar and book pickup times for callers."
+    }
+   },
+   {
+    "value": "restaurant",
+    "label": "Restaurant, cafe or caterer",
+    "hint": "Table booking, takeaway or delivery, party size, occasion",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Spice Route Kitchen",
+     "org_slug": "spice-route-kitchen",
+     "knowledge_title": "Menu and timings",
+     "knowledge_answer": "We are open 12 noon to 11 pm, and we take table bookings for up to 20 people.",
+     "extraction_reason": "so the kitchen can prepare for the table before the guests arrive",
+     "script_brief": "We are a family restaurant in Vijayawada. Callers book tables, ask about the menu and order takeaway or delivery. Take the booking or order and a call-back time.",
+     "extraction_label": "Booking or order",
+     "extraction_options": "Table booking, Takeaway, Home delivery",
+     "end_call_rules": "Never confirm a table that is not free.\nAlways offer a call-back if unsure.",
+     "lead_search": "table for 8 on Sunday",
+     "booking_job_title": "Book tables",
+     "booking_job_line": "Your agent can check your Google Calendar and book tables for callers."
+    }
+   },
+   {
+    "value": "local_services",
+    "label": "Home or local service",
+    "hint": "Service wanted, at your place or theirs, area, preferred staff",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "CoolCare Services",
+     "org_slug": "coolcare-services",
+     "knowledge_title": "Service charges",
+     "knowledge_answer": "An AC service visit is ₹599, and parts are charged separately.",
+     "extraction_reason": "so we can send the right technician",
+     "script_brief": "We repair and service ACs, fridges and washing machines across Hyderabad. Callers describe the problem and book a technician visit. Book a slot and take a call-back time.",
+     "extraction_label": "Service wanted",
+     "extraction_options": "At the shop, At home",
+     "end_call_rules": "Never promise a technician or a slot without checking.\nAlways offer a call-back if unsure.",
+     "lead_search": "AC not cooling",
+     "booking_job_title": "Book visits",
+     "booking_job_line": "Your agent can check your Google Calendar and book callers into a free slot."
+    }
+   },
+   {
+    "value": "salon",
+    "label": "Salon, spa or beauty",
+    "hint": "Service, preferred stylist, at the salon or at home, slot",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Glow Studio",
+     "org_slug": "glow-studio",
+     "knowledge_title": "Service menu",
+     "knowledge_answer": "Bridal packages start at ₹8,000, including a trial session.",
+     "extraction_reason": "so we can send the right stylist",
+     "script_brief": "We are a salon in Madhapur. Callers ask about prices and book haircuts, facials and bridal makeup, at the studio or at home. Book a slot and take a call-back time.",
+     "extraction_label": "Service",
+     "extraction_options": "At the salon, At home",
+     "end_call_rules": "Never promise a stylist or a slot without checking.\nAlways offer a call-back if unsure.",
+     "lead_search": "bridal makeup in December",
+     "booking_job_title": "Book slots",
+     "booking_job_line": "Your agent can check your Google Calendar and book callers into a free slot."
+    }
+   },
+   {
+    "value": "automobile",
+    "label": "Automobile or repairs",
+    "hint": "Vehicle, work needed, registration, pickup",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Sai Ram Motors",
+     "org_slug": "sai-ram-motors",
+     "knowledge_title": "Service price list",
+     "knowledge_answer": "Pickup and drop is free within 5 km for a general service.",
+     "extraction_reason": "so the workshop can plan the day's jobs",
+     "script_brief": "We are a two-wheeler and car service centre in Kukatpally. Callers book services, ask about repair costs and spare parts, and ask for pickup. Book a service slot and take the vehicle details.",
+     "extraction_label": "Vehicle",
+     "extraction_options": "Two-wheeler, Car, Auto or commercial",
+     "end_call_rules": "Never quote a repair cost before inspection.\nAlways offer a call-back if unsure.",
+     "lead_search": "Activa service on Monday",
+     "booking_job_title": "Book service slots",
+     "booking_job_line": "Your agent can check your Google Calendar and book vehicles in."
+    }
+   },
+   {
+    "value": "clinic",
+    "label": "Clinic or health",
+    "hint": "Reason for the visit, urgency, preferred doctor",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Sunrise Clinic",
+     "org_slug": "sunrise-clinic",
+     "knowledge_title": "Clinic hours",
+     "knowledge_answer": "Our consultation fee is ₹500, adjusted against any treatment on the same day.",
+     "extraction_reason": "so we can route urgent cases to a doctor first",
+     "script_brief": "We are a dental clinic in Hyderabad. Callers usually want to book a check-up or ask about teeth cleaning prices. Book appointments and take a callback number.",
+     "extraction_label": "Reason for visit",
+     "extraction_options": "New, Follow-up, Emergency",
+     "end_call_rules": "Never promise a same-day appointment.\nAlways offer a callback if unsure.",
+     "lead_search": "teeth cleaning on Saturday",
+     "booking_job_title": "Book appointments",
+     "booking_job_line": "Your agent can check your Google Calendar and book callers in."
+    }
+   },
+   {
+    "value": "real_estate",
+    "label": "Real estate",
+    "hint": "Budget, locality, size, site visit",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Skyline Properties",
+     "org_slug": "skyline-properties",
+     "knowledge_title": "Site visit timings",
+     "knowledge_answer": "The 2 BHK units in Gachibowli start at ₹85 lakh, and the price on the phone is indicative until a site visit.",
+     "extraction_reason": "so we can call back the buyers whose budget matches an available unit",
+     "script_brief": "We are a property office in Hyderabad. Callers usually ask about available flats, price and location. Book site visits and take a budget and a callback number.",
+     "extraction_label": "Budget",
+     "extraction_options": "Ready to move, Under construction, Plot",
+     "end_call_rules": "Never quote a final price on the phone.\nAlways offer a site visit if unsure.",
+     "lead_search": "3BHK in Gachibowli",
+     "booking_job_title": "Book site visits",
+     "booking_job_line": "Your agent can check your Google Calendar and book site visits for callers."
+    }
+   },
+   {
+    "value": "insurance",
+    "label": "Insurance",
+    "hint": "Policy type, cover, renewal date",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Sujatha Insurance Services",
+     "org_slug": "sujatha-insurance",
+     "knowledge_title": "Renewal documents",
+     "knowledge_answer": "A term life renewal needs the policy number and a current address proof; the premium is confirmed once we pull up the policy.",
+     "extraction_reason": "so we can call back the policies that are closest to lapsing first",
+     "script_brief": "We are an insurance agency in Vijayawada. Callers usually ask about renewals, premiums and claims. Take the policy number and book an advisor callback.",
+     "extraction_label": "Policy type",
+     "extraction_options": "New policy, Renewal, Claim",
+     "end_call_rules": "Never confirm a premium without the policy number.\nAlways offer an advisor callback if unsure.",
+     "lead_search": "renewal due this month",
+     "booking_job_title": "Book meetings",
+     "booking_job_line": "Your agent can check your Google Calendar and book callers a meeting with you."
+    }
+   },
+   {
+    "value": "education",
+    "label": "Education or coaching",
+    "hint": "Course, class or year, demo class",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Vidya Coaching Centre",
+     "org_slug": "vidya-coaching",
+     "knowledge_title": "Batch timings",
+     "knowledge_answer": "The NEET crash course is ₹45,000 for the weekend batch, and the fee can be paid in two instalments.",
+     "extraction_reason": "so we can call back the parents whose child is closest to an exam date",
+     "script_brief": "We are a coaching centre in Guntur. Callers usually ask about courses, batch timings and fees. Book counselling sessions and take the student's class and a callback number.",
+     "extraction_label": "Course",
+     "extraction_options": "Enquiry, Demo booked, Admitted",
+     "end_call_rules": "Never promise a seat in a batch that is full.\nAlways offer a callback if unsure.",
+     "lead_search": "NEET weekend batch",
+     "booking_job_title": "Book counselling sessions",
+     "booking_job_line": "Your agent can check your Google Calendar and book counselling sessions for callers."
+    }
+   },
+   {
+    "value": "agriculture",
+    "label": "Farming or agri business",
+    "hint": "Crop, land, village or district, what the farmer needs",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Green Field Agri Services",
+     "org_slug": "green-field-agri",
+     "knowledge_title": "Products and prices",
+     "knowledge_answer": "Soil testing is free for members, and results are sent within 7 days.",
+     "extraction_reason": "so an expert can call the farmers whose crop needs attention first",
+     "script_brief": "We help farmers in Guntur district with seeds, inputs and crop advice. Callers ask about products, prices and problems with their crop. Take the crop, the need and a call-back time.",
+     "extraction_label": "Need",
+     "extraction_options": "Seeds or inputs, Advice, Sell produce",
+     "end_call_rules": "Never recommend a dose or a product without an expert.\nAlways offer a call-back if unsure.",
+     "lead_search": "cotton pest problem",
+     "booking_job_title": "Book expert calls",
+     "booking_job_line": "Your agent can check your Google Calendar and book callers a call with an expert."
+    }
+   },
+   {
+    "value": "online_service",
+    "label": "App, software or online service",
+    "hint": "What they need help with, account, device",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "QuickLedger",
+     "org_slug": "quickledger",
+     "knowledge_title": "Getting started guide",
+     "knowledge_answer": "The basic plan is free; the business plan is ₹299 a month, billed monthly.",
+     "extraction_reason": "so we can follow up with the people who signed up but never started",
+     "script_brief": "We make a billing app for small shops. Callers ask how to sign up, how to add their first item and what the plans cost. Help them get started and take a call-back time.",
+     "extraction_label": "Needs help with",
+     "extraction_options": "Not signed up, Signed up, Using it",
+     "end_call_rules": "Never promise a new feature or a fix date.\nAlways offer a call-back if unsure.",
+     "lead_search": "signed up but not using",
+     "booking_job_title": "Book demos",
+     "booking_job_line": "Your agent can check your Google Calendar and book demos for callers."
+    }
+   },
+   {
+    "value": "hospitality",
+    "label": "Hotel, stay or travel",
+    "hint": "What they want to book, the date, how many people",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Godavari Residency",
+     "org_slug": "godavari-residency",
+     "knowledge_title": "Room tariff",
+     "knowledge_answer": "Check-in is at 12 noon and check-out at 11 am; breakfast comes with every room.",
+     "extraction_reason": "so the front desk can hold the right room before the guest arrives",
+     "script_brief": "We are a hotel with a restaurant in Rajahmundry. Callers ask about rooms, tariffs and table bookings. Take the booking details and a call-back time.",
+     "extraction_label": "Booking for",
+     "extraction_options": "Room, Table, Package",
+     "end_call_rules": "Never confirm a room without checking availability.\nAlways offer a call-back if unsure.",
+     "lead_search": "family room for the festival weekend",
+     "booking_job_title": "Take reservations",
+     "booking_job_line": "Your agent can check your Google Calendar and book reservations for callers."
+    }
+   },
+   {
+    "value": "finance",
+    "label": "Loans or finance",
+    "hint": "Loan type, amount, how they earn",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Sri Lakshmi Finance",
+     "org_slug": "sri-lakshmi-finance",
+     "knowledge_title": "Documents needed",
+     "knowledge_answer": "A personal loan needs PAN, Aadhaar and three months of bank statements; the rate is confirmed after the check.",
+     "extraction_reason": "so an advisor can call back the people closest to applying first",
+     "script_brief": "We are a loan agency in Warangal for home, personal and business loans. Callers ask about eligibility, documents and rates. Take the loan details and book an advisor call.",
+     "extraction_label": "Loan type",
+     "extraction_options": "Home, Personal, Business",
+     "end_call_rules": "Never promise a loan approval or an interest rate.\nAlways offer an advisor call-back if unsure.",
+     "lead_search": "home loan this month",
+     "booking_job_title": "Book advisor calls",
+     "booking_job_line": "Your agent can check your Google Calendar and book callers a call with an advisor."
+    }
+   },
+   {
+    "value": "professional_services",
+    "label": "Legal, accounts or consulting",
+    "hint": "Service needed, how soon, a meeting",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "Reddy and Associates",
+     "org_slug": "reddy-associates",
+     "knowledge_title": "Office timings",
+     "knowledge_answer": "GST registration takes three working days once the documents are in.",
+     "extraction_reason": "so the right person can prepare before the meeting",
+     "script_brief": "We are a chartered accountant's office in Visakhapatnam. Callers ask about GST filing, income tax returns and company registration. Book a meeting and take what they need.",
+     "extraction_label": "Service needed",
+     "extraction_options": "This week, This month, No hurry",
+     "end_call_rules": "Never give tax or legal advice on the call.\nAlways offer a meeting if unsure.",
+     "lead_search": "GST filing this month",
+     "booking_job_title": "Book meetings",
+     "booking_job_line": "Your agent can check your Google Calendar and book callers a meeting with you."
+    }
+   },
+   {
+    "value": "fitness",
+    "label": "Gym, yoga or fitness",
+    "hint": "Goal, membership, trial session",
+    "has_standard_set": true,
+    "examples": {
+     "org_name": "FitZone Gym",
+     "org_slug": "fitzone-gym",
+     "knowledge_title": "Batch timings",
+     "knowledge_answer": "The gym opens at 5 am; the monthly membership is ₹1,500 with a free first session.",
+     "extraction_reason": "so a trainer can call the people who asked for a trial",
+     "script_brief": "We are a gym with yoga classes in Kondapur. Callers ask about timings, membership fees and trainers. Book a trial session and take a call-back time.",
+     "extraction_label": "Goal",
+     "extraction_options": "Monthly, Quarterly, Yearly",
+     "end_call_rules": "Never promise results or give diet advice.\nAlways offer a trial session if unsure.",
+     "lead_search": "morning yoga batch",
+     "booking_job_title": "Book trial sessions",
+     "booking_job_line": "Your agent can check your Google Calendar and book trial sessions for callers."
+    }
+   },
+   {
+    "value": "custom",
+    "label": "Something else",
+    "hint": "Details drafted once from the business's own details",
+    "has_standard_set": false,
+    "examples": null
+   }
+  ]
+ },
+ "SHIPPED_TYPE_KEYS": [
+  "retail",
+  "restaurant",
+  "local_services",
+  "salon",
+  "automobile",
+  "clinic",
+  "real_estate",
+  "insurance",
+  "education",
+  "agriculture",
+  "online_service",
+  "hospitality",
+  "finance",
+  "professional_services",
+  "fitness",
+  "custom"
+ ],
+ "HEALTH_TYPE_KEYS": [
+  "clinic"
+ ],
+ "TYPES_WITH_EXAMPLES": [
+  "retail",
+  "restaurant",
+  "local_services",
+  "salon",
+  "automobile",
+  "clinic",
+  "real_estate",
+  "insurance",
+  "education",
+  "agriculture",
+  "online_service",
+  "hospitality",
+  "finance",
+  "professional_services",
+  "fitness",
+  "custom"
+ ]
+}
