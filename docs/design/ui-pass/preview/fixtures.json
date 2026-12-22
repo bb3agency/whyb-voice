@@ -1411,14 +1411,14 @@
     "amount_inr": "2000.00",
     "voice_tier": "clear",
     "tier_label": "Clear",
-    "inr_per_min": "5.0000",
+    "inr_per_min": "4.5000",
     "cost_floor_inr_per_min": "4.1211",
-    "gross_margin_pct": "17.60",
+    "gross_margin_pct": "8.42",
     "below_target": true,
     "below_floor": false,
     "breakeven_call_minutes": null,
     "cost_inr_per_min_at_volume": "4.1211",
-    "gross_margin_pct_at_volume": "17.60",
+    "gross_margin_pct_at_volume": "8.42",
     "below_target_at_volume": true,
     "below_floor_at_volume": false
    },
@@ -1769,10 +1769,10 @@
   ]
  },
  "RATE_CARD": {
-  "list_rate_inr_per_min": "4.0000",
-  "from_inr_per_min": "4.0000",
-  "from_clear_inr_per_min": "4.0000",
-  "from_studio_inr_per_min": "5.5000",
+  "list_rate_inr_per_min": "4.5000",
+  "from_inr_per_min": "4.5000",
+  "from_clear_inr_per_min": "4.5000",
+  "from_studio_inr_per_min": "6.0000",
   "clear_tier_label": "Clear",
   "studio_tier_label": "Studio",
   "voice_not_offered": "clear",
@@ -1786,12 +1786,12 @@
     "bonus_credits": "0.00",
     "total_credits": "2000.00",
     "bonus_pct": "0",
-    "clear_inr_per_min": "4.0000",
-    "studio_inr_per_min": "7.0000",
-    "clear_minutes": 500,
-    "studio_minutes": 285,
-    "effective_rate_inr_per_min": "4.0000",
-    "talk_time_minutes": 500,
+    "clear_inr_per_min": "4.5000",
+    "studio_inr_per_min": "6.0000",
+    "clear_minutes": 444,
+    "studio_minutes": 333,
+    "effective_rate_inr_per_min": "4.5000",
+    "talk_time_minutes": 444,
     "best_value": false
    },
    {
@@ -1801,12 +1801,12 @@
     "bonus_credits": "0.00",
     "total_credits": "5000.00",
     "bonus_pct": "0",
-    "clear_inr_per_min": "4.0000",
-    "studio_inr_per_min": "6.7000",
-    "clear_minutes": 1250,
-    "studio_minutes": 746,
-    "effective_rate_inr_per_min": "4.0000",
-    "talk_time_minutes": 1250,
+    "clear_inr_per_min": "4.5000",
+    "studio_inr_per_min": "6.0000",
+    "clear_minutes": 1111,
+    "studio_minutes": 833,
+    "effective_rate_inr_per_min": "4.5000",
+    "talk_time_minutes": 1111,
     "best_value": false
    },
    {
@@ -1816,12 +1816,12 @@
     "bonus_credits": "0.00",
     "total_credits": "10000.00",
     "bonus_pct": "0",
-    "clear_inr_per_min": "4.0000",
-    "studio_inr_per_min": "6.4000",
-    "clear_minutes": 2500,
-    "studio_minutes": 1562,
-    "effective_rate_inr_per_min": "4.0000",
-    "talk_time_minutes": 2500,
+    "clear_inr_per_min": "4.5000",
+    "studio_inr_per_min": "6.0000",
+    "clear_minutes": 2222,
+    "studio_minutes": 1666,
+    "effective_rate_inr_per_min": "4.5000",
+    "talk_time_minutes": 2222,
     "best_value": false
    },
    {
@@ -1831,12 +1831,12 @@
     "bonus_credits": "0.00",
     "total_credits": "15000.00",
     "bonus_pct": "0",
-    "clear_inr_per_min": "4.0000",
-    "studio_inr_per_min": "6.1000",
-    "clear_minutes": 3750,
-    "studio_minutes": 2459,
-    "effective_rate_inr_per_min": "4.0000",
-    "talk_time_minutes": 3750,
+    "clear_inr_per_min": "4.5000",
+    "studio_inr_per_min": "6.0000",
+    "clear_minutes": 3333,
+    "studio_minutes": 2500,
+    "effective_rate_inr_per_min": "4.5000",
+    "talk_time_minutes": 3333,
     "best_value": false
    },
    {
@@ -1846,12 +1846,12 @@
     "bonus_credits": "0.00",
     "total_credits": "25000.00",
     "bonus_pct": "0",
-    "clear_inr_per_min": "4.0000",
-    "studio_inr_per_min": "5.8000",
-    "clear_minutes": 6250,
-    "studio_minutes": 4310,
-    "effective_rate_inr_per_min": "4.0000",
-    "talk_time_minutes": 6250,
+    "clear_inr_per_min": "4.5000",
+    "studio_inr_per_min": "6.0000",
+    "clear_minutes": 5555,
+    "studio_minutes": 4166,
+    "effective_rate_inr_per_min": "4.5000",
+    "talk_time_minutes": 5555,
     "best_value": false
    },
    {
@@ -1861,12 +1861,12 @@
     "bonus_credits": "0.00",
     "total_credits": "50000.00",
     "bonus_pct": "0",
-    "clear_inr_per_min": "4.0000",
-    "studio_inr_per_min": "5.5000",
-    "clear_minutes": 12500,
-    "studio_minutes": 9090,
-    "effective_rate_inr_per_min": "4.0000",
-    "talk_time_minutes": 12500,
+    "clear_inr_per_min": "4.5000",
+    "studio_inr_per_min": "6.0000",
+    "clear_minutes": 11111,
+    "studio_minutes": 8333,
+    "effective_rate_inr_per_min": "4.5000",
+    "talk_time_minutes": 11111,
     "best_value": true
    }
   ],
@@ -1880,8 +1880,8 @@
     {
      "voice": "studio",
      "pack_id": "pro",
-     "inr_per_min": "5.80",
-     "talk_inr": "17400.00",
+     "inr_per_min": "6.00",
+     "talk_inr": "18000.00",
      "total_inr": null,
      "all_in_inr_per_min": null
     }
@@ -1890,10 +1890,10 @@
  },
  "RATE_CARD_ROUTES": {
   "/v1/public/rate-card": {
-   "list_rate_inr_per_min": "4.0000",
-   "from_inr_per_min": "4.0000",
-   "from_clear_inr_per_min": "4.0000",
-   "from_studio_inr_per_min": "5.5000",
+   "list_rate_inr_per_min": "4.5000",
+   "from_inr_per_min": "4.5000",
+   "from_clear_inr_per_min": "4.5000",
+   "from_studio_inr_per_min": "6.0000",
    "clear_tier_label": "Clear",
    "studio_tier_label": "Studio",
    "voice_not_offered": "clear",
@@ -1907,12 +1907,12 @@
      "bonus_credits": "0.00",
      "total_credits": "2000.00",
      "bonus_pct": "0",
-     "clear_inr_per_min": "4.0000",
-     "studio_inr_per_min": "7.0000",
-     "clear_minutes": 500,
-     "studio_minutes": 285,
-     "effective_rate_inr_per_min": "4.0000",
-     "talk_time_minutes": 500,
+     "clear_inr_per_min": "4.5000",
+     "studio_inr_per_min": "6.0000",
+     "clear_minutes": 444,
+     "studio_minutes": 333,
+     "effective_rate_inr_per_min": "4.5000",
+     "talk_time_minutes": 444,
      "best_value": false
     },
     {
@@ -1922,12 +1922,12 @@
      "bonus_credits": "0.00",
      "total_credits": "5000.00",
      "bonus_pct": "0",
-     "clear_inr_per_min": "4.0000",
-     "studio_inr_per_min": "6.7000",
-     "clear_minutes": 1250,
-     "studio_minutes": 746,
-     "effective_rate_inr_per_min": "4.0000",
-     "talk_time_minutes": 1250,
+     "clear_inr_per_min": "4.5000",
+     "studio_inr_per_min": "6.0000",
+     "clear_minutes": 1111,
+     "studio_minutes": 833,
+     "effective_rate_inr_per_min": "4.5000",
+     "talk_time_minutes": 1111,
      "best_value": false
     },
     {
@@ -1937,12 +1937,12 @@
      "bonus_credits": "0.00",
      "total_credits": "10000.00",
      "bonus_pct": "0",
-     "clear_inr_per_min": "4.0000",
-     "studio_inr_per_min": "6.4000",
-     "clear_minutes": 2500,
-     "studio_minutes": 1562,
-     "effective_rate_inr_per_min": "4.0000",
-     "talk_time_minutes": 2500,
+     "clear_inr_per_min": "4.5000",
+     "studio_inr_per_min": "6.0000",
+     "clear_minutes": 2222,
+     "studio_minutes": 1666,
+     "effective_rate_inr_per_min": "4.5000",
+     "talk_time_minutes": 2222,
      "best_value": false
     },
     {
@@ -1952,12 +1952,12 @@
      "bonus_credits": "0.00",
      "total_credits": "15000.00",
      "bonus_pct": "0",
-     "clear_inr_per_min": "4.0000",
-     "studio_inr_per_min": "6.1000",
-     "clear_minutes": 3750,
-     "studio_minutes": 2459,
-     "effective_rate_inr_per_min": "4.0000",
-     "talk_time_minutes": 3750,
+     "clear_inr_per_min": "4.5000",
+     "studio_inr_per_min": "6.0000",
+     "clear_minutes": 3333,
+     "studio_minutes": 2500,
+     "effective_rate_inr_per_min": "4.5000",
+     "talk_time_minutes": 3333,
      "best_value": false
     },
     {
@@ -1967,12 +1967,12 @@
      "bonus_credits": "0.00",
      "total_credits": "25000.00",
      "bonus_pct": "0",
-     "clear_inr_per_min": "4.0000",
-     "studio_inr_per_min": "5.8000",
-     "clear_minutes": 6250,
-     "studio_minutes": 4310,
-     "effective_rate_inr_per_min": "4.0000",
-     "talk_time_minutes": 6250,
+     "clear_inr_per_min": "4.5000",
+     "studio_inr_per_min": "6.0000",
+     "clear_minutes": 5555,
+     "studio_minutes": 4166,
+     "effective_rate_inr_per_min": "4.5000",
+     "talk_time_minutes": 5555,
      "best_value": false
     },
     {
@@ -1982,12 +1982,12 @@
      "bonus_credits": "0.00",
      "total_credits": "50000.00",
      "bonus_pct": "0",
-     "clear_inr_per_min": "4.0000",
-     "studio_inr_per_min": "5.5000",
-     "clear_minutes": 12500,
-     "studio_minutes": 9090,
-     "effective_rate_inr_per_min": "4.0000",
-     "talk_time_minutes": 12500,
+     "clear_inr_per_min": "4.5000",
+     "studio_inr_per_min": "6.0000",
+     "clear_minutes": 11111,
+     "studio_minutes": 8333,
+     "effective_rate_inr_per_min": "4.5000",
+     "talk_time_minutes": 11111,
      "best_value": true
     }
    ],
@@ -2001,8 +2001,8 @@
      {
       "voice": "studio",
       "pack_id": "pro",
-      "inr_per_min": "5.80",
-      "talk_inr": "17400.00",
+      "inr_per_min": "6.00",
+      "talk_inr": "18000.00",
       "total_inr": null,
       "all_in_inr_per_min": null
      }
@@ -2595,12 +2595,12 @@
     {
      "voice_tier": "clear",
      "label": "Clear",
-     "minutes": 240
+     "minutes": 755
     },
     {
      "voice_tier": "studio",
      "label": "Studio",
-     "minutes": 171
+     "minutes": 566
     }
    ],
    "drawdown": {
@@ -3334,12 +3334,12 @@
    {
     "voice_tier": "clear",
     "label": "Clear",
-    "minutes": 240
+    "minutes": 755
    },
    {
     "voice_tier": "studio",
     "label": "Studio",
-    "minutes": 171
+    "minutes": 566
    }
   ],
   "drawdown": {
@@ -3384,12 +3384,12 @@
    {
     "voice_tier": "clear",
     "label": "Clear",
-    "minutes_left": "500"
+    "minutes_left": "444"
    },
    {
     "voice_tier": "studio",
     "label": "Studio",
-    "minutes_left": "285"
+    "minutes_left": "333"
    }
   ],
   "lots": [
@@ -3397,8 +3397,8 @@
     "lot_id": "0192f0aa-5555-7000-8000-000000000001",
     "opened_at": "2026-09-01T04:30:00Z",
     "credits_remaining": "2000.0000",
-    "clear_inr_per_min": "4.0000",
-    "studio_inr_per_min": "7.0000"
+    "clear_inr_per_min": "4.5000",
+    "studio_inr_per_min": "6.0000"
    }
   ],
   "overdraft_inr": "0.00"
