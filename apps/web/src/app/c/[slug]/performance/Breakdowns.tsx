@@ -241,8 +241,8 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
           <span className="[overflow-wrap:anywhere]">{groupName(group, by)}</span>
         ),
     },
-    { id: "calls", header: "Calls", align: "right", cell: (group) => formatCount(group.calls), sort: { value: (g) => g.calls, kind: "number", first: "desc" } },
-    { id: "answered", header: "Answered", align: "right", cell: (group) => formatCount(group.answered), sort: { value: (g) => g.answered, kind: "number", first: "desc" } },
+    { id: "calls", header: "Calls", align: "right", card: "half", cell: (group) => formatCount(group.calls), sort: { value: (g) => g.calls, kind: "number", first: "desc" } },
+    { id: "answered", header: "Answered", align: "right", card: "half", cell: (group) => formatCount(group.answered), sort: { value: (g) => g.answered, kind: "number", first: "desc" } },
     { id: "latest", header: "Latest call", cell: (group) => formatIST(group.latest_at), sort: { value: (g) => g.latest_at, kind: "time", first: "desc" }, hideBelow: "sm" },
     ...(by !== "outcome"
       ? [{ id: "went", header: "How it went", cell: (group: CallGroup) => latestCallWords(group) }]

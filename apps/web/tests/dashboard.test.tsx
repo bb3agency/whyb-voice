@@ -704,7 +704,13 @@ describe("a held number (D-860)", () => {
   });
 
   it("leads with calls stopped and the IST release day, with credit the one action", async () => {
-    await renderClientPage(page, routes({ "/v1/campaigns/numbers": [held("2026-11-06T18:30:00Z")] }));
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/me": { ...ME, permissions: [...ME.permissions, "org:manage"] },
+        "/v1/campaigns/numbers": [held("2026-11-06T18:30:00Z")],
+      }),
+    );
     expect(await screen.findByText("Calls stopped. Add credit to keep your number.")).toBeTruthy();
     expect(screen.getByText("Released on Saturday, 7 November.")).toBeTruthy();
     expect(screen.getByText("Once released, we can't get it back.")).toBeTruthy();

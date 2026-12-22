@@ -55,8 +55,8 @@ export function QualityWeeks() {
     { id: "week", header: HEADERS[0], cell: (w) => formatDateRange(w.from_date, w.to_date) },
     { id: "read", header: HEADERS[1], align: "right", cell: (w) => formatCount(w.calls_read) },
     { id: "goal", header: HEADERS[2], align: "right", cell: goalWords },
-    { id: "unknown", header: HEADERS[3], align: "right", cell: (w) => formatCount(w.calls_not_known) },
-    { id: "mistakes", header: HEADERS[4], align: "right", cell: (w) => formatCount(w.calls_with_mistakes), hideBelow: "sm" },
+    { id: "unknown", header: HEADERS[3], align: "right", card: "half", cell: (w) => formatCount(w.calls_not_known) },
+    { id: "mistakes", header: HEADERS[4], align: "right", card: "half", cell: (w) => formatCount(w.calls_with_mistakes), hideBelow: "sm" },
   ];
 
   return (

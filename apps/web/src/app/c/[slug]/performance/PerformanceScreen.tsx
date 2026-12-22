@@ -338,9 +338,11 @@ export function PerformanceScreen() {
                 </div>
               )}
               {wordsKnown && perf.data && perf.data.funnel.calls > 0 ? (
-                <p className="mt-auto border-t border-line pt-3 text-meta text-ink-muted">
-                  {formatCount(perf.data.inbound)} incoming, {formatCount(perf.data.outbound)} outgoing
-                </p>
+                <div className="mt-auto pt-3">
+                  <p className="border-t border-line pt-3 text-meta text-ink-muted">
+                    {formatCount(perf.data.inbound)} incoming, {formatCount(perf.data.outbound)} outgoing
+                  </p>
+                </div>
               ) : null}
             </Panel>
             <Panel>
