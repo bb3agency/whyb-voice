@@ -73,12 +73,8 @@ export default function AgreementsPage() {
     return (
       <Panel>
         <ProblemNotice
-          error={
-            readiness.error ??
-            new Error(
-              "Your agreements did not load.",
-            )
-          }
+          what="Your agreements did not load."
+          error={readiness.error ?? new Error("Try again in a moment.")}
           onRetry={() => void readiness.refetch()}
         />
       </Panel>

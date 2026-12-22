@@ -31,13 +31,14 @@ export function WhyTip({
 }) {
   return (
     <Popover
+      toRead
       label={about}
       align={align}
       className="w-72 max-w-[calc(100vw-2rem)]"
       trigger={
         <button
           type="button"
-          className={`press inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 text-meta font-medium text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-ink/[0.05] data-[state=open]:text-ink ${className}`}
+          className={`press inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 text-meta font-emphasis text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-ink/[0.05] data-[state=open]:text-ink ${className}`}
         >
           <CircleHelp aria-hidden className="h-4 w-4 shrink-0" />
           {label}

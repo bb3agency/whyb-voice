@@ -1,15 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { CircleCheck } from "lucide-react";
 
+import { TICK_BOX } from "@/components/businessProfile/fields";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { ProblemNotice, RestrictionNote } from "@/components/ui";
-import { needsAction, useAcceptAgreement, type LegalReadiness } from "@/lib/api/agreements";
+import { NoticeBox, ProblemNotice, RestrictionNote } from "@/components/ui";
+import {
+  isAcceptanceStale,
+  needsAction,
+  useAcceptAgreement,
+  useAgreementsReadiness,
+  type LegalReadiness,
+} from "@/lib/api/agreements";
 import { useClientSession } from "@/lib/api/session";
 
 import { AGREEMENTS_COPY as COPY, acceptLabel } from "./copy";
-import { WhyTip } from "./_ui/WhyTip";
 
 /**
  * The tick and the button — or the sentence saying why there is neither.
@@ -17,10 +22,12 @@ import { WhyTip } from "./_ui/WhyTip";
  * The statement text and its version are the server's and are posted back exactly as they
  * arrived: the stored `statement_version` is evidence only while the text it names can be
  * produced, and a sentence living in this component could not be. A console showing a
- * stale build is REFUSED (`legal_statement_not_current`), never recorded.
+ * stale build is REFUSED (`legal_statement_not_current`), never recorded: the screen then
+ * reads the agreements again and asks for the tick again, so nothing is accepted unseen.
  */
-export function AcceptPanel({ readiness }: { readiness: LegalReadiness }) {
+export function AcceptPanel({ readiness, onAccepted }: { readiness: LegalReadiness; onAccepted: () => void }) {
   const session = useClientSession();
+  const { refetch } = useAgreementsReadiness(session);
   const accept = useAcceptAgreement(session);
   const acceptFeedback = useActionFeedback(accept, { errorDisplay: "inline" });
   const [ticked, setTicked] = useState(false);
@@ -30,15 +37,7 @@ export function AcceptPanel({ readiness }: { readiness: LegalReadiness }) {
   );
 
   if (outstanding.length === 0) {
-    return (
-      <p className="mt-4 flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
-        <CircleCheck className="h-4 w-4 shrink-0 text-brand-strong" aria-hidden="true" />
-        {COPY.allAccepted}
-        <WhyTip about="when we ask again" label="More">
-          <p>{COPY.allAcceptedWhy}</p>
-        </WhyTip>
-      </p>
-    );
+    return <p className="mt-4 border-t border-line pt-3 text-meta text-ink-muted">{COPY.askAgain}</p>;
   }
 
   if (!readiness.can_accept) {
@@ -67,16 +66,21 @@ export function AcceptPanel({ readiness }: { readiness: LegalReadiness }) {
           statementVersion: readiness.acceptance_statement_version,
         });
       }
-    } catch {
+    } catch (refused) {
       // Swallowed HERE and nowhere else, and it is not a swallowed error: the refusal is
       // already on `accept.error` and is rendered below, verbatim, with its remediation.
       // What this catch stops is the loop's own rejection escaping into an unhandled
       // promise — `mutateAsync` rejects as well as recording, unlike `mutate` — which in
       // a browser is a console error nobody sees and in the suite is an unhandled
       // rejection that can fail an unrelated test.
+      if (isAcceptanceStale(refused)) {
+        setTicked(false);
+        await refetch();
+      }
       return;
     }
     setTicked(false);
+    onAccepted();
   };
 
   return (
@@ -90,36 +94,40 @@ export function AcceptPanel({ readiness }: { readiness: LegalReadiness }) {
     >
       <h3 className="text-body font-semibold text-ink">{COPY.agreeHeading}</h3>
       {/* The statement is legal text: shown whole, word for word, never shortened. The
-          whole sentence is the tap target, not the 20px box beside it, and the box scrolls
-          inside itself if a future statement runs long on a phone. */}
-      <label className="mt-2 flex max-h-72 cursor-pointer items-start gap-3 overflow-y-auto overscroll-contain rounded-md border border-line p-3 text-body leading-relaxed text-ink hover:bg-ink/[0.03]">
+          whole sentence is the tap target, not the small box beside it. */}
+      <label className="mt-2 flex max-w-[80ch] cursor-pointer items-start gap-3 text-body leading-relaxed text-ink">
         <input
           type="checkbox"
           checked={ticked}
           onChange={(event) => setTicked(event.target.checked)}
-          className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+          className={`${TICK_BOX} mt-0.5`}
         />
         <span className="[text-wrap:pretty]">{readiness.acceptance_statement}</span>
       </label>
       {accept.error ? (
         <div className="mt-4">
-          <ProblemNotice error={accept.error} />
+          {isAcceptanceStale(accept.error) ? (
+            <NoticeBox tone="stop" title={COPY.staleTitle}>
+              <p role="alert">{COPY.staleBody}</p>
+            </NoticeBox>
+          ) : (
+            <ProblemNotice error={accept.error} />
+          )}
         </div>
       ) : null}
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-x-5 gap-y-3">
-        <p className="mr-auto min-w-0 basis-56 grow text-meta text-ink-muted">
-          {COPY.recordNote}
-        </p>
+      <div className="mt-4 space-y-2">
         <ActionButton
           type="submit"
-          status={acceptFeedback.status}
-          disabled={!ticked}
+          // A changed agreement is read and ticked again: the button keeps its own name for that.
+          status={isAcceptanceStale(accept.error) ? "idle" : acceptFeedback.status}
+          waitingFor={ticked ? null : COPY.tickFirst}
           pendingLabel={COPY.pending}
           successLabel={COPY.success}
           className="max-sm:w-full"
         >
           {acceptLabel(outstanding.length)}
         </ActionButton>
+        <p className="text-meta text-ink-muted">{COPY.recordNote}</p>
       </div>
     </form>
   );

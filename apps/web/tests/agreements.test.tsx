@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import AgreementsPage from "@/app/c/[slug]/agreements/page";
@@ -155,7 +155,10 @@ describe("the screen renders the server's verdict and never its own", () => {
     expect(screen.getAllByText("Accepted")).toHaveLength(4);
     expect(screen.getAllByText(/Padmavathi Rao/)).toHaveLength(4);
     expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(screen.getByText(/Nothing else is blocking calls/i)).toBeTruthy();
+    // Nothing is left, so there is no list of what is left, and a campaign's own checks are named.
+    expect(screen.queryByText("Before calls can start")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Your agreements" })).toBeTruthy();
+    expect(screen.getByText(/Campaigns can have their own checks/)).toBeTruthy();
   });
 
   it("says an undated document is undated rather than hiding the row", async () => {
@@ -182,7 +185,7 @@ describe("the layout", () => {
     expect(screen.queryByText(/2026-09-02/)).toBeNull();
   });
 
-  it("offers one primary next step, and a second destination as a quiet link", async () => {
+  it("offers one primary next step, and each row of the owner its own way", async () => {
     const verify = {
       reason: "We have not verified this business yet.",
       actor: "client" as const,
@@ -199,9 +202,12 @@ describe("the layout", () => {
       }),
     });
     await screen.findByText("Outgoing calls blocked");
-    expect(screen.getByRole("link", { name: /Review and accept/ }).getAttribute("href")).toBe("#accept");
-    // Two verification rules are one trip to one page, so one link.
-    expect(screen.getAllByRole("link", { name: /Verify your business/ })).toHaveLength(1);
+    for (const link of screen.getAllByRole("link", { name: /Review and accept/ })) {
+      expect(link.getAttribute("href")).toBe("#accept");
+    }
+    const rows = screen.getAllByRole("link", { name: /Verify your business/ });
+    expect(rows).toHaveLength(2);
+    for (const link of rows) expect(link.getAttribute("href")).toBe("/c/acme/verify-business");
   });
 
   it("lists the calling numbers as coming up, with a link to confirm them (D-941)", async () => {
@@ -221,7 +227,8 @@ describe("the layout", () => {
     });
     expect(await screen.findByText("Confirm your calling numbers before 17 Nov")).toBeTruthy();
     expect(screen.getByText("Coming up")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Confirm numbers/ }).getAttribute("href")).toBe(
+    const row = screen.getByText("Coming up").closest("li") as HTMLElement;
+    expect(within(row).getByRole("link", { name: /Confirm numbers/ }).getAttribute("href")).toBe(
       "/c/acme/verify-business#calling-numbers",
     );
   });
@@ -250,7 +257,8 @@ describe("accepting", () => {
     const button = screen.getByRole("button", { name: /Accept 4 agreements/i });
     // Nothing may be recorded before the person has ticked the statement they are agreeing
     // to: the wording IS half the evidence the ledger row stores.
-    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Tick the box above first.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(
@@ -275,10 +283,14 @@ describe("accepting", () => {
 
     // The POST answers with the WHOLE screen, so the verdict flips without a re-read.
     await screen.findByText("Ready to make calls");
+    // The form has gone; the reader stands on the list that took its place, not at the top.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("group", { name: "Your agreements" })),
+    );
   });
 
-  it("renders the refusal when a version moved under an open tab", async () => {
-    await renderClientPage(<AgreementsPage />, {
+  it("reads the agreements again and asks for the tick again when one changed under an open tab", async () => {
+    const { calls } = await renderClientPage(<AgreementsPage />, {
       ...ME_ROUTE,
       [READINESS_PATH]: readiness(),
       [ACCEPTANCES_PATH]: problem(409, {
@@ -289,16 +301,30 @@ describe("accepting", () => {
     });
 
     await screen.findByText("Outgoing calls blocked");
+    const reads = () => calls.filter((call) => call.path === READINESS_PATH).length;
+    const before = reads();
     fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(
-      screen.getByRole("button", { name: /Accept 4 agreements/i }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: /Accept 4 agreements/i }));
 
-    await screen.findByText(
-      "The version of this document on your screen is out of date.",
-    );
+    await screen.findByText("Read it and tick again.");
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    // The button keeps its name: pressing it again now would accept what was not read.
+    expect(screen.getByRole("button", { name: /Accept 4 agreements/i }).getAttribute("aria-disabled")).toBe("true");
     // Still blocked, and the screen says so: a refused write must not read as a success.
     expect(screen.getByText("Outgoing calls blocked")).toBeTruthy();
+  });
+
+  it("keeps any other refusal in the server's words", async () => {
+    await renderClientPage(<AgreementsPage />, {
+      ...ME_ROUTE,
+      [READINESS_PATH]: readiness(),
+      [ACCEPTANCES_PATH]: problem(503, { title: "The acceptance was not saved.", retryable: true }),
+    });
+    await screen.findByText("Outgoing calls blocked");
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /Accept 4 agreements/i }));
+    expect(await screen.findByText("The acceptance was not saved.")).toBeTruthy();
   });
 });
 
@@ -316,6 +342,8 @@ describe("who may sign", () => {
 
     await screen.findByText("Outgoing calls blocked");
     expect(screen.getByText(reason)).toBeTruthy();
+    expect(screen.getByText("The owner's move")).toBeTruthy();
+    expect(screen.queryByText("Your move")).toBeNull();
     // Absent, not disabled. A disabled control with no explanation is the shape D-22
     // exists to stop, and this one has a contract ledger behind it.
     expect(screen.queryByRole("checkbox")).toBeNull();

@@ -15,8 +15,8 @@ import { AGREEMENTS_COPY as COPY, inForceFrom } from "./copy";
  */
 const STATE_BADGE: Record<Exclude<DocumentState, "not_required">, { label: string; tone: NoticeTone }> = {
   accepted: { label: "Accepted", tone: "ok" },
-  never_accepted: { label: "Not accepted", tone: "stop" },
-  reacceptance_required: { label: "Needs accepting again", tone: "stop" },
+  never_accepted: { label: "Not accepted", tone: "neutral" },
+  reacceptance_required: { label: "Needs accepting again", tone: "warn" },
   changed: { label: "Updated", tone: "warn" },
 };
 
