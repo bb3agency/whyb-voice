@@ -81,8 +81,8 @@ export function Templates({
   return (
     <Section
       headingLevel={3}
-      title="Message templates"
-      description="Chats must start with an approved template."
+      title="Ready-made messages"
+      description="Chats must start with one Meta has approved."
       info={<p>{`Meta reviews each one in up to ${TEMPLATE_REVIEW_HOURS} hours.`}</p>}
       action={
         <button
@@ -125,14 +125,14 @@ export function Templates({
         <Skeleton rows={4} />
       ) : !templates.data ? (
         <ProblemNotice
-          error={templates.error ?? new Error("We could not load your message templates.")}
+          error={templates.error ?? new Error("We could not load your ready-made messages.")}
           onRetry={() => void templates.refetch()}
         />
       ) : templates.data.filter((t) => t.account_id === account.id).length === 0 ? (
         <p className="text-body text-ink-muted">
           {account.templates_submitted
-            ? "No templates yet."
-            : "WHYB Voice's standard templates are on their way to Meta."}
+            ? "No messages yet."
+            : "WHYB Voice's standard messages are on their way to Meta."}
         </p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
@@ -181,9 +181,9 @@ function MessageRow({
   const startWith = group.templates.find((t) => NEEDS_OWNER.has(t.status)) ?? first;
   return (
     <li className="py-3">
-      <div className="flex items-center justify-between gap-x-4">
-        <div className="min-w-0">
-          <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">{titleOf(first)}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0 grow basis-60">
+          <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{titleOf(first)}</p>
           <p className="text-meta text-ink-muted">
             {group.templates.map((t) => templateLanguageLabel(t.language)).join(", ")}
           </p>

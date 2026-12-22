@@ -66,6 +66,17 @@ function screenWith(account: Partial<WhatsAppAccount>, over: Routes = {}) {
   });
 }
 
+describe("an answer without a field this page reads", () => {
+  it("costs WhatsApp's own panel, never the page", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { messages: _messages, ...older } = ACCOUNT;
+    await screenWith({}, { "/v1/whatsapp": { ...WHATSAPP_CONNECTED, accounts: [older] } });
+    expect(await screen.findByRole("button", { name: "Add destination" })).toBeTruthy();
+    expect(await screen.findByText("Send results to")).toBeTruthy();
+    quiet.mockRestore();
+  });
+});
+
 function read(account: Partial<WhatsAppAccount>) {
   const full = { ...ACCOUNT, ...account };
   const steps = connectionSteps(full);

@@ -33,9 +33,19 @@ import { PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { StatusPill } from "@/components/console/statusPill";
-import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, formatISTDay } from "@/components/ui";
+import {
+  DISCLOSURE_LIST,
+  Disclosure,
+  NoticeBox,
+  PRIMARY_BUTTON_SM,
+  ProblemNotice,
+  SECONDARY_BUTTON_SM,
+  Skeleton,
+  formatIST,
+  formatISTDay,
+} from "@/components/ui";
 import { Why } from "@/components/why";
-import { useCredentialUsage } from "@/lib/api/actions";
+import { PROVIDER_LABELS, useCredentialUsage, type IntegrationCredential } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import {
   TEMPLATE_REVIEW_HOURS,
@@ -56,7 +66,9 @@ import {
   type WhatsAppSignup,
 } from "@/lib/api/whatsapp";
 import { prepareEmbeddedSignup, runEmbeddedSignup } from "@/lib/facebookSignup";
+import { wordsFor } from "@/lib/plainWords";
 
+import { INTEGRATION_KEYS } from "../anchors";
 import { WhatStops } from "../UsedBy";
 import { WhatWeCanDo, YourAccount } from "./AccountControl";
 import { BusinessDetails, detailsOf, type BusinessOnWhatsApp } from "./BusinessDetails";
@@ -81,15 +93,20 @@ function cancelledWords(step: string | null): string {
 export function WhatsAppSection({
   session,
   canWrite,
+  providerKeys = [],
   onPasteKey,
 }: {
   session: Session;
   canWrite: boolean;
+  /** Keys already pasted for WhatsApp: agents send with these, so this is not a first set-up. */
+  providerKeys?: readonly IntegrationCredential[];
   onPasteKey: (kind: GuideKind) => void;
 }) {
   const overview = useWhatsApp(session);
   const [choice, setChoice] = useState<SignupChoice | null>(null);
   const [showKeys, setShowKeys] = useState(false);
+  // Asked to move from a provider's key to the business's own number.
+  const [moving, setMoving] = useState(false);
   const [pin, setPin] = useState<string | null>(null);
   // Typed before Meta's window opens. `ready` says the owner has gone on to the window.
   const [business, setBusiness] = useState<BusinessOnWhatsApp | null>(null);
@@ -103,7 +120,9 @@ export function WhatsAppSection({
   // Asked for from a button far below, the PIN shows up here.
   const pinNotice = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (pin) pinNotice.current?.scrollIntoView?.({ block: "center" });
+    if (!pin) return;
+    pinNotice.current?.scrollIntoView?.({ block: "center" });
+    pinNotice.current?.focus({ preventScroll: true });
   }, [pin]);
   const settled = (result: WhatsAppConnected, picture: Blob | null) => {
     if (result.pin) setPin(result.pin);
@@ -114,6 +133,17 @@ export function WhatsAppSection({
       setFirstPicture(picture);
     }
   };
+
+  // Each step replaces the one before in the same place, so its heading comes back into view.
+  const top = useRef<HTMLDivElement>(null);
+  const step = `${choice ?? "start"}${ready ? "-ready" : ""}`;
+  const seen = useRef(step);
+  useEffect(() => {
+    if (seen.current === step) return;
+    seen.current = step;
+    // After a connection the PIN is what to look at, and it is scrolled to above.
+    if (!pin) top.current?.scrollIntoView?.({ block: "start" });
+  }, [step, pin]);
 
   if (overview.isPending) {
     return (
@@ -133,8 +163,10 @@ export function WhatsAppSection({
 
   const { setup, accounts } = overview.data;
   const live = accounts.filter((a) => a.status !== "disconnected");
+  const sendsByKey = providerKeys.length > 0 && !moving && !showKeys && choice === null;
 
   return (
+    <div ref={top} className="scroll-mt-5">
     <Section
       panel
       icon={LOGO}
@@ -144,7 +176,7 @@ export function WhatsAppSection({
       <div className="space-y-8">
         {overview.isError && <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />}
         {pin && (
-          <div ref={pinNotice}>
+          <div ref={pinNotice} tabIndex={-1}>
           <NoticeBox
             tone="ok"
             title="Save your WhatsApp PIN now"
@@ -177,8 +209,32 @@ export function WhatsAppSection({
           />
         ))}
 
-        {live.length === 0 && (
+        {live.length === 0 && sendsByKey && (
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <div className="min-w-0 grow basis-60">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body font-semibold text-ink">
+                <span className="[overflow-wrap:anywhere]">{providerKeys.map((c) => c.label).join(", ")}</span>
+                <StatusPill tone="ok">Connected</StatusPill>
+              </p>
+              <p className="text-meta text-ink-muted">
+                Your agents send through {[...new Set(providerKeys.map((c) => wordsFor(PROVIDER_LABELS, c.kind)))].join(" and ")}.{" "}
+                <a href={`#${INTEGRATION_KEYS}`} className="underline underline-offset-2">
+                  Change the key
+                </a>
+              </p>
+            </div>
+            <button type="button" className={SECONDARY_BUTTON_SM} disabled={!canWrite} onClick={() => setMoving(true)}>
+              Connect your own number
+            </button>
+          </div>
+        )}
+        {live.length === 0 && !sendsByKey && (
           <div className="space-y-6">
+            {moving && choice === null && (
+              <button type="button" className={TEXT_ACTION} onClick={() => setMoving(false)}>
+                ← Keep the key
+              </button>
+            )}
             {!setup.available ? (
               <NoticeBox
                 tone="neutral"
@@ -191,7 +247,9 @@ export function WhatsAppSection({
                 Use a key from your provider below.
               </NoticeBox>
             ) : choice === null ? (
-              <Chooser label="How do you use WhatsApp for your business today?">
+              <div className="space-y-3">
+              <h3 className="text-body font-semibold text-ink">How do you use WhatsApp today?</h3>
+              <Chooser label="How do you use WhatsApp today?">
                 <ChooserItem
                   icon={<MessageCircle className="h-5 w-5" />}
                   title="I'm new to WhatsApp Business"
@@ -211,11 +269,12 @@ export function WhatsAppSection({
                 <ChooserItem
                   icon={<Store className="h-5 w-5" />}
                   title="I already send WhatsApp through another company"
-                  description="Like AiSensy or Interakt."
+                  description="Like AiSensy or Interakt. Sign in, or paste its key."
                   disabled={!canWrite}
                   onSelect={() => setChoice("grant_access")}
                 />
               </Chooser>
+              </div>
             ) : choice === "new" && !ready ? (
               <BusinessDetails
                 session={session}
@@ -255,15 +314,11 @@ export function WhatsAppSection({
                 <KeyGuides canWrite={canWrite} onPasteKey={onPasteKey} />
               </Section>
             )}
-            {setup.available && choice === null && !showKeys && (
-              <button type="button" className={TEXT_ACTION} onClick={() => setShowKeys(true)}>
-                Use a key from your provider instead
-              </button>
-            )}
           </div>
         )}
       </div>
     </Section>
+    </div>
   );
 }
 
@@ -292,6 +347,13 @@ function ConnectFlow({
   const connectFeedback = useActionFeedback(connect, { errorDisplay: "inline" });
   const [phase, setPhase] = useState<"ready" | "meta" | "saving">("ready");
   const [notice, setNotice] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (phase !== "meta") return undefined;
+    const timer = window.setTimeout(() => setSlow(true), 8_000);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
 
   // Ask for the state and load Meta's SDK as soon as the owner picks how they connect, so the
   // click on Connect opens Meta's window at once: a browser blocks a pop-up opened after a
@@ -391,14 +453,16 @@ function ConnectFlow({
         <p className="flex flex-wrap items-center gap-x-4 text-body text-ink-muted" role="status">
           Waiting for Meta&rsquo;s window…
           {/* A blocked pop-up never answers: the owner can always start over. */}
-          <button type="button" className={TEXT_ACTION} onClick={() => setPhase("ready")}>
-            Meta&rsquo;s window did not open
-          </button>
+          {slow ? (
+            <button type="button" className={TEXT_ACTION} onClick={() => setPhase("ready")}>
+              Window not open? Start again
+            </button>
+          ) : null}
         </p>
       )}
       {phase === "saving" && <p className="text-body text-ink-muted" role="status">Getting your number ready…</p>}
 
-      <div className="flex justify-end">
+      <div>
         <ActionButton
           // Getting ready, Meta's window and the save after it are one action to the owner.
           status={
@@ -508,67 +572,93 @@ function Problems({
     </a>
   );
 
+  // Worst first: only the first is open, so four notices never read as four equal faults.
+  const notices: ReactNode[] = [];
+  if (account.token_state !== "ok") {
+    notices.push(
+      <NoticeBox
+        key="link"
+        tone={expired ? "stop" : "warn"}
+        title={
+          account.removed_in_meta
+            ? "You removed WHYB Voice in Meta"
+            : expired
+              ? "Reconnect WhatsApp to keep sending"
+              : `Reconnect WhatsApp before ${formatISTDay(account.token_expires_at) ?? "it expires"}`
+        }
+        role={expired ? "alert" : "status"}
+        action={
+          <button
+            type="button"
+            // Nothing is sent until this is pressed, so it is the page's filled button.
+            className={expired ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM}
+            disabled={!canWrite}
+            onClick={onReconnect}
+          >
+            Reconnect WhatsApp
+          </button>
+        }
+      >
+        {account.removed_in_meta ? (
+          "Nothing is sent now. Your number is still yours."
+        ) : (
+          <Why inline>
+            Meta can end its link to your number, and it ends if the app is removed in Meta
+            Business settings. Reconnecting signs in again. Your templates and actions stay.
+          </Why>
+        )}
+      </NoticeBox>,
+    );
+  }
+  if (alert) {
+    const notice = (
+      <NoticeBox key="alert" tone="warn" title={alert} action={manager}>
+        <Why inline>
+          Meta told us{account.account_alert_at ? ` on ${formatIST(account.account_alert_at)}` : ""}. You fix
+          it in WhatsApp Manager, and this updates when Meta does.
+        </Why>
+      </NoticeBox>
+    );
+    // A restriction stops messages today; a link that only expires soon does not.
+    if (expired) notices.push(notice);
+    else notices.unshift(notice);
+  }
+  if (account.setup_error && !expired) {
+    notices.push(
+      <NoticeBox key="setup" tone="warn" title="One step did not finish" role="status" action={finish}>
+        Nothing was charged.
+      </NoticeBox>,
+    );
+  }
+  if (account.send_block_code && account.payment !== "problem" && !alert && !expired && !account.setup_error) {
+    notices.push(
+      <NoticeBox key="block" tone="warn" title="Meta says this number can't send yet" action={manager}>
+        {sendErrorWords(account.send_block_code) === sendErrorWords(null)
+          ? "WhatsApp Manager shows what Meta needs."
+          : sendErrorWords(account.send_block_code)}
+      </NoticeBox>,
+    );
+  }
+  if (sendFailedLast) {
+    notices.push(
+      <NoticeBox key="failed" tone="warn" title="Last message not delivered">
+        {sendErrorWords(account.last_send_error)}{" "}
+        <Why inline>
+          Meta reported it{account.last_send_error_at ? ` on ${formatIST(account.last_send_error_at)}` : ""}. The
+          caller&rsquo;s lead shows which message it was.
+        </Why>
+      </NoticeBox>,
+    );
+  }
+  if (notices.length === 0) return null;
+  const [worst, ...rest] = notices;
   return (
     <>
-      {account.token_state !== "ok" && (
-        <NoticeBox
-          tone={expired ? "stop" : "warn"}
-          title={
-            account.removed_in_meta
-              ? "You removed WHYB Voice in Meta"
-              : expired
-                ? "Reconnect WhatsApp to keep sending"
-                : `Reconnect WhatsApp before ${formatISTDay(account.token_expires_at) ?? "it expires"}`
-          }
-          role={expired ? "alert" : "status"}
-          action={
-            <button type="button" className={SECONDARY_BUTTON_SM} disabled={!canWrite} onClick={onReconnect}>
-              Reconnect WhatsApp
-            </button>
-          }
-        >
-          {account.removed_in_meta ? (
-            "Nothing is sent now. Your number is still yours."
-          ) : (
-            <Why inline>
-              Meta can end its link to your number, and it ends if the app is removed in Meta
-              Business settings. Reconnecting signs in again. Your templates and actions stay.
-            </Why>
-          )}
-        </NoticeBox>
-      )}
-
-      {account.setup_error && !expired && (
-        <NoticeBox tone="warn" title="One step did not finish" role="status" action={finish}>
-          Nothing was charged.
-        </NoticeBox>
-      )}
-
-      {alert && (
-        <NoticeBox tone="warn" title={alert} action={manager}>
-          <Why inline>
-            Meta told us{account.account_alert_at ? ` on ${formatIST(account.account_alert_at)}` : ""}. You fix
-            it in WhatsApp Manager, and this updates when Meta does.
-          </Why>
-        </NoticeBox>
-      )}
-
-      {account.send_block_code && account.payment !== "problem" && !alert && !expired && !account.setup_error && (
-        <NoticeBox tone="warn" title="Meta says this number can't send yet" action={manager}>
-          {sendErrorWords(account.send_block_code) === sendErrorWords(null)
-            ? "WhatsApp Manager shows what Meta needs."
-            : sendErrorWords(account.send_block_code)}
-        </NoticeBox>
-      )}
-
-      {sendFailedLast && (
-        <NoticeBox tone="warn" title="Last message not delivered">
-          {sendErrorWords(account.last_send_error)}{" "}
-          <Why inline>
-            Meta reported it{account.last_send_error_at ? ` on ${formatIST(account.last_send_error_at)}` : ""}. The
-            caller&rsquo;s lead shows which message it was.
-          </Why>
-        </NoticeBox>
+      {worst}
+      {rest.length > 0 && (
+        <Disclosure variant="inline" headingLevel={4} title={`${rest.length} more to look at`}>
+          <div className="space-y-4">{rest}</div>
+        </Disclosure>
       )}
     </>
   );
@@ -640,7 +730,6 @@ function ConnectedAccount({
   const quality = qualityLabel(account.quality_rating);
   const limit = limitLabel(account.messaging_limit);
   const name = account.verified_name ?? "Your WhatsApp";
-
   const finishButton = (label: string, done: string) => (
     <ActionButton
       variant="secondary-sm"
@@ -653,6 +742,35 @@ function ConnectedAccount({
     >
       {label}
     </ActionButton>
+  );
+  const allDone = steps.every((step) => step.state === "done");
+  const connection = (
+    <div className="space-y-4">
+      <Checklist label="Connection" items={stepItems(steps, paymentUrl, templatesId)} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {!account.setup_error && finishButton("Check now", "Checked")}
+        <span className="text-meta text-ink-muted">This updates by itself when Meta tells us.</span>
+      </div>
+    </div>
+  );
+  const profileCard = (
+    <div className="space-y-3">
+      {account.profile_error && !account.setup_error && (
+        <NoticeBox tone="warn" title="Your details are not on WhatsApp yet" role="status">
+          {account.profile_error === "whatsapp_profile_refused"
+            ? "Meta refused one of them. Press Edit details to fix it."
+            : "Meta was busy. Press Check now to try again."}
+        </NoticeBox>
+      )}
+      <ProfileCard
+        session={session}
+        account={account}
+        profile={profile}
+        canWrite={canWrite}
+        managerUrl={paymentUrl}
+        picture={picture}
+      />
+    </div>
   );
 
   return (
@@ -724,34 +842,30 @@ function ConnectedAccount({
         {finish.isError && <ProblemNotice error={finish.error} />}
       </div>
 
-      <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
-        <div className="space-y-4">
-          <Checklist label="Connection" items={stepItems(steps, paymentUrl, templatesId)} />
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {reachable && !account.setup_error && finishButton("Check now", "Checked")}
-            {reachable && <span className="text-meta text-ink-muted">This updates by itself when Meta tells us.</span>}
+      {/* While Meta refuses our key it tells us none of this: the notice above is all there is to do. */}
+      {!reachable ? null : allDone ? (
+        <>
+          {profileCard}
+          <div className={DISCLOSURE_LIST}>
+            <Disclosure variant="row" headingLevel={3} title="Connection" status={`All ${steps.length} steps done`}>
+              {connection}
+            </Disclosure>
+            <Disclosure variant="row" headingLevel={3} title="What WHYB Voice can do">
+              <WhatWeCanDo />
+            </Disclosure>
           </div>
-        </div>
-        <div className="space-y-3">
-          {account.profile_error && !account.setup_error && reachable && (
-            <NoticeBox tone="warn" title="Your details are not on WhatsApp yet" role="status">
-              {account.profile_error === "whatsapp_profile_refused"
-                ? "Meta refused one of them. Press Edit details to fix it."
-                : "Meta was busy. Press Check now to try again."}
-            </NoticeBox>
-          )}
-          <ProfileCard
-            session={session}
-            account={account}
-            profile={profile}
-            canWrite={canWrite}
-            managerUrl={paymentUrl}
-            picture={picture}
-          />
-        </div>
-      </div>
-
-      <WhatWeCanDo />
+        </>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
+            {connection}
+            {profileCard}
+          </div>
+          <Section headingLevel={3} title="What WHYB Voice can do">
+            <WhatWeCanDo />
+          </Section>
+        </>
+      )}
 
       <YourAccount session={session} account={account} canWrite={canWrite} managerUrl={paymentUrl} onPin={onPin} />
 

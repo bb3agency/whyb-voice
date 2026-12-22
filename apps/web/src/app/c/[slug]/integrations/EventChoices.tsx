@@ -1,6 +1,7 @@
 "use client";
 
 import { FIELD, FIELD_LABEL, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { Why } from "@/components/why";
 import {
   EVENT_LABELS,
   WEBHOOK_ONLY_EVENTS,
@@ -40,11 +41,14 @@ export function EventChoices({
   selected,
   onToggle,
   disabled,
+  names = false,
 }: {
   catalogue: string[];
   selected: OutboundEvent[];
   onToggle: (event: OutboundEvent, on: boolean) => void;
   disabled: boolean;
+  /** Offer each event's own name, which only a system reading them needs. */
+  names?: boolean;
 }) {
   const unknown = catalogue.filter((name) => !hasKey(EVENT_LABELS, name));
   const offered = catalogue.filter((name): name is OutboundEvent => hasKey(EVENT_LABELS, name));
@@ -78,13 +82,18 @@ export function EventChoices({
               if (hasKey(EVENT_LABELS, name)) onToggle(name, e.target.checked);
             }}
           />
-          {/* The name drops under the words when both do not fit, instead of squeezing them. */}
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <span className="text-ink-muted">{eventLabel(name)}</span>
-            <code className="text-meta text-ink-faint">{name}</code>
-          </span>
+          <span className="min-w-0 text-ink">{eventLabel(name)}</span>
         </label>
       ))}
+      {names ? (
+        <Why label="Names your system gets">
+          {offered.map((name) => (
+            <span key={name} className="block">
+              {eventLabel(name)}: <code>{name}</code>
+            </span>
+          ))}
+        </Why>
+      ) : null}
       {unknown.length > 0 && (
         <p className="text-meta text-ink-faint">
           <span className="block">This account can also receive {unknown.join(", ")}.</span>

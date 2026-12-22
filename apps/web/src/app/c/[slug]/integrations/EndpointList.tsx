@@ -1,14 +1,16 @@
 "use client";
 
 import { Webhook } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { IconTile } from "@/components/console/iconTile";
+import { SavedTick } from "@/components/console/savedTick";
 import { SheetLink } from "@/components/spreadsheetField";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import type { WriteAccess } from "@/lib/api/hooks";
 import {
   LEADSQUARED_KIND,
@@ -21,10 +23,35 @@ import { StatusPill } from "@/components/console/statusPill";
 
 import { namesOf } from "../agents/actions/sharing";
 
+const unlinked = (endpoint: Endpoint) =>
+  endpoint.active && endpoint.kind === SHEET_KIND && !endpoint.secret_fingerprint;
+
+/** What signs or carries its deliveries: which secret for a webhook, whether an account is
+ *  attached for a sheet or a CRM. */
+function Connection({ endpoint }: { endpoint: Endpoint }) {
+  if (!endpoint.active) return null;
+  const line =
+    endpoint.kind === LEADSQUARED_KIND
+      ? "Its keys are saved"
+      : endpoint.kind !== SHEET_KIND
+        ? `Signed with secret ${endpoint.secret_fingerprint ?? "not known"}`
+        : endpoint.secret_fingerprint
+          ? "Google is connected"
+          : "Nothing is sent. Add it again, then stop this one.";
+  return (
+    <p className="text-meta font-normal text-ink-muted">
+      {line}
+      {endpoint.previous_secret_expires_at && (
+        <span className="block">The old secret works until {formatIST(endpoint.previous_secret_expires_at)}</span>
+      )}
+    </p>
+  );
+}
+
 /**
  * Every destination this account has registered, and the one thing you can do to each.
  *
- * "Stop sending events" stays a visible row button rather than a menu item: it ends a
+ * "Stop" stays a visible row button rather than a menu item: it ends a
  * client's lead feed immediately and cannot be undone here, and a high-consequence
  * control is never tucked away (UX-DOCTRINE §3). Its confirmation carries the cost.
  *
@@ -33,15 +60,21 @@ import { namesOf } from "../agents/actions/sharing";
  */
 export function EndpointList({
   endpoints,
+  fresh = null,
+  saved = null,
   write,
   busy,
   onStop,
   onRotate,
   onEdit,
-  onAdd,
+  onAddSheet,
   onRetry,
 }: {
   endpoints: ReturnType<typeof useEndpoints>;
+  /** The id of the one just added: its row takes focus and is lit for a moment. */
+  fresh?: string | null;
+  /** The one just changed, and when: its row says so. */
+  saved?: { id: string; at: number } | null;
   write: WriteAccess;
   busy: boolean;
   onStop: (endpoint: Endpoint) => void;
@@ -49,17 +82,38 @@ export function EndpointList({
   onRotate: (endpoint: Endpoint) => void;
   /** Change the events and extras of an active destination. */
   onEdit: (endpoint: Endpoint) => void;
-  /** The empty list's button; absent when this viewer cannot add one. */
-  onAdd?: () => void;
+  /** Add a sheet, for one whose Google account is gone; absent when this viewer cannot. */
+  onAddSheet?: () => void;
   /** The failed read's retry; defaults to asking for the destinations again. */
   onRetry?: () => void;
 }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [lit, setLit] = useState<string | null>(null);
+  const here = fresh !== null && (endpoints.data?.some((e) => e.id === fresh) ?? false);
+  useEffect(() => {
+    if (!here) return undefined;
+    setLit(fresh);
+    // After the closing drawer has put focus back on the button that opened it.
+    const show = window.setTimeout(() => {
+      row.current?.scrollIntoView?.({ block: "center" });
+      row.current?.focus({ preventScroll: true });
+    }, 0);
+    const dim = window.setTimeout(() => setLit(null), 4_000);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(dim);
+    };
+  }, [fresh, here]);
   const columns: DataColumn<Endpoint>[] = [
     {
       id: "url",
       header: "Destination",
       cell: (endpoint) => (
-        <div className="flex min-w-0 items-start gap-3">
+        <div
+          ref={endpoint.id === fresh ? row : undefined}
+          tabIndex={endpoint.id === fresh ? -1 : undefined}
+          className="flex min-w-0 items-start gap-3"
+        >
           <IconTile service={endpoint.kind === SHEET_KIND ? "google_sheets" : null} icon={Webhook} />
           <div className="min-w-0 space-y-1">
             {endpoint.kind === SHEET_KIND && endpoint.url ? (
@@ -75,13 +129,12 @@ export function EndpointList({
                 <span className="text-meta text-ink-muted">LeadSquared</span>
               )}
               {!endpoint.active && <StatusPill>Off</StatusPill>}
-              {/* A sheet with no Google credential fails every delivery. The Key column says so
-                  in faint text and is hidden on a phone, so the failure is marked here too. */}
-              {endpoint.active && endpoint.kind === SHEET_KIND && !endpoint.secret_fingerprint && (
-                <StatusPill tone="stop">Not connected</StatusPill>
-              )}
+              {/* A sheet with no Google credential fails every delivery. */}
+              {unlinked(endpoint) && <StatusPill tone="stop">Not connected</StatusPill>}
               {endpoint.active && endpoint.paused_at ? <StatusPill tone="warn">Paused</StatusPill> : null}
             </div>
+            <Connection endpoint={endpoint} />
+            {saved?.id === endpoint.id ? <SavedTick at={saved.at} /> : null}
           </div>
         </div>
       ),
@@ -90,6 +143,7 @@ export function EndpointList({
       id: "events",
       header: "Sends",
       hideBelow: "md",
+      card: "block",
       cell: (endpoint) => (
         <span className="text-meta text-ink-muted">
           {endpoint.events.map((name) => eventLabel(name) ?? name).join(", ")}
@@ -105,29 +159,6 @@ export function EndpointList({
       ),
     },
     {
-      id: "key",
-      header: "Key",
-      hideBelow: "sm",
-      // The fingerprint answers a different question per kind: WHICH signing secret for a
-      // webhook, and only "is a Google credential attached yet" for a sheet.
-      cell: (endpoint) => (
-        <span className="text-meta text-ink-muted">
-          {endpoint.kind === LEADSQUARED_KIND
-            ? "LeadSquared keys saved"
-            : endpoint.kind === SHEET_KIND
-            ? endpoint.secret_fingerprint
-              ? "Google connection ready"
-              : "Not connected to Google. Sends fail."
-            : `key ···${endpoint.secret_fingerprint ?? "—"}`}
-          {endpoint.previous_secret_expires_at && (
-            <span className="block">
-              old key also signs until {formatIST(endpoint.previous_secret_expires_at)}
-            </span>
-          )}
-        </span>
-      ),
-    },
-    {
       id: "action",
       header: "Action",
       align: "right",
@@ -136,7 +167,12 @@ export function EndpointList({
         endpoint.active ? (
           // These open a dialog; while a stop or a new secret is being sent, the dialog's own
           // button spins and these hold (native `disabled`, the held-secondary case).
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2 lg:flex-nowrap">
+            {onAddSheet && unlinked(endpoint) && (
+              <ActionButton variant="secondary-sm" disabled={busy} onClick={onAddSheet} aria-label={`Add ${endpoint.name ?? "the sheet"} again`}>
+                Add it again
+              </ActionButton>
+            )}
             <ActionButton
               variant="secondary-sm"
               disabled={!write.allowed || busy}
@@ -150,9 +186,9 @@ export function EndpointList({
                 variant="secondary-sm"
                 disabled={!write.allowed || busy}
                 onClick={() => onRotate(endpoint)}
-                aria-label={`New signing secret for ${endpoint.url}`}
+                aria-label={`New secret for ${endpoint.url}`}
               >
-                New signing secret
+                New secret
               </ActionButton>
             )}
             <ActionButton
@@ -161,7 +197,7 @@ export function EndpointList({
               onClick={() => onStop(endpoint)}
               aria-label={`Stop sending events to ${endpoint.url}`}
             >
-              Stop sending events
+              Stop
             </ActionButton>
           </div>
         ) : (
@@ -181,18 +217,11 @@ export function EndpointList({
           onRetry={onRetry ?? (() => void endpoints.refetch())}
         />
       ) : endpoints.data.length ? (
-        <DataTable label="Your destinations" rows={endpoints.data} columns={columns} getRowId={(e) => e.id} />
+        <DataTable label="Your destinations" rows={endpoints.data} columns={columns} getRowId={(e) => e.id} rowClassName={(e) => (e.id === lit ? "bg-brand-soft" : "")} />
       ) : (
         <EmptyState
           illustration={<EmptySketch kind="deliveries" />}
           message="No destinations yet."
-          action={
-            onAdd ? (
-              <button type="button" className={SECONDARY_BUTTON_SM} onClick={onAdd}>
-                Add your first destination
-              </button>
-            ) : undefined
-          }
         />
       )}
     </div>

@@ -89,9 +89,12 @@ function nameStep(account: WhatsAppAccount): ConnectionStep {
 }
 
 function messagesStep(account: WhatsAppAccount): ConnectionStep {
-  const { total, approved, waiting, last_decided_at } = account.messages;
-  const base = { id: "messages" as const, label: "Ready-made messages", at: last_decided_at };
+  // Optional here only: during a release this page can be served beside the API of the one before.
+  const messages: WhatsAppAccount["messages"] | undefined = account.messages;
+  const base = { id: "messages" as const, label: "Ready-made messages", at: messages?.last_decided_at ?? null };
   if (account.token_state === "invalid") return { ...base, ...UNSEEN };
+  if (!messages) return { ...base, state: "unknown", line: "Meta has not told us yet." };
+  const { total, approved, waiting } = messages;
   if (total === 0) {
     return { ...base, state: "waiting", line: "On their way to Meta for approval." };
   }
@@ -114,10 +117,9 @@ export function connectionSteps(account: WhatsAppAccount): ConnectionStep[] {
 export function headline(account: WhatsAppAccount, steps: ConnectionStep[]): { text: string; tone: NoticeTone } {
   if (account.removed_in_meta) return { text: "Removed in Meta", tone: "stop" };
   if (account.token_state === "invalid") return { text: "Reconnect needed", tone: "stop" };
+  if (accountAlertWords(account.account_alert)) return { text: "Needs attention", tone: "warn" };
   if (account.setup_error) return { text: "One step not finished", tone: "warn" };
-  if (account.status === "needs_attention" || accountAlertWords(account.account_alert)) {
-    return { text: "Needs attention", tone: "warn" };
-  }
+  if (account.status === "needs_attention") return { text: "Needs attention", tone: "warn" };
   if (account.payment === "problem") return { text: "Payment problem", tone: "stop" };
   if (account.send_block_code) return { text: "Can't send yet", tone: "warn" };
   if (account.name_status === "DECLINED") return { text: "Name declined", tone: "warn" };

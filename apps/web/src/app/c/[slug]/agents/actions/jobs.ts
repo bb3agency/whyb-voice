@@ -13,7 +13,7 @@
 
 import { formatINR } from "@/components/ui";
 import type { ActionSetup, ActionTool, ActionToolInput, OAuthKind } from "@/lib/api/actions";
-import { templateLanguageLabel } from "@/lib/api/whatsapp";
+import { PURPOSE_LABELS, templateLanguageLabel } from "@/lib/api/whatsapp";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
 import type { VerticalExamples } from "@/lib/verticalExamples";
@@ -185,6 +185,13 @@ export function needsConnecting(job: Job, accounts: readonly { kind: string }[] 
   return accounts !== undefined && kinds.length > 0 && !accounts.some((a) => kinds.includes(a.kind));
 }
 
+/** A stored template name as its message is called where it is picked: "whyb_payment_link_v1" is
+ *  "Payment link". */
+function messageTitle(template: string): string {
+  const name = template.replace(/^whyb_/, "").replace(/_v\d+$/, "");
+  return lookup(PURPOSE_LABELS, name) ?? plainWords(name);
+}
+
 /** One plain line saying how an action is set up, for its row: "AiSensy · Price list · Telugu". */
 export function toolSummary(tool: SetUpAction): string {
   const c = tool.config;
@@ -196,14 +203,14 @@ export function toolSummary(tool: SetUpAction): string {
       const language = str(c, "language");
       // The business's own WhatsApp needs no service name; another company's does.
       parts.push(tool.provider === "meta_cloud" ? null : provider);
-      parts.push(template ? plainWords(template) : null, language ? templateLanguageLabel(language) : null);
+      parts.push(template ? messageTitle(template) : null, language ? templateLanguageLabel(language) : null);
       break;
     }
     case "payment_link": {
       const fixed = str(c, "fixed_amount_inr");
       parts.push("Razorpay", fixed ? `${formatINR(fixed)} each time` : "Amount agreed on the call");
       const template = str(nested(c, "message"), "template");
-      parts.push(template ? plainWords(template) : null);
+      parts.push(template ? messageTitle(template) : null);
       break;
     }
     case "crm":

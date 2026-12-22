@@ -94,6 +94,8 @@ export function integrationTitle(parts: readonly StoredAction[], eg: Pick<Vertic
 }
 
 export function integrationLine(parts: readonly StoredAction[], eg: Pick<VerticalExamples, "bookingJobLine">): string {
+  // An older one that still runs once the call is over, whose own line says "while on the call".
+  if (parts[0]!.trigger === "after_call" && parts[0]!.kind === "crm") return "Saves the caller as a lead after each call.";
   return jobLine(jobOf(parts[0]!), eg);
 }
 

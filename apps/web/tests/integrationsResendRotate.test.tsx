@@ -129,7 +129,7 @@ describe("a new signing secret", () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: /New signing secret for/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /New secret for/ }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Issue a new secret" }));
 

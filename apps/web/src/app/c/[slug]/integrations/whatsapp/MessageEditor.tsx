@@ -11,15 +11,14 @@
 
 import { useId, useState, type ReactNode } from "react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
-import { Drawer, DrawerSubmit } from "@/components/console/drawer";
+import { Drawer } from "@/components/console/drawer";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
   NoticeBox,
-  PRIMARY_BUTTON,
   ProblemNotice,
   SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
@@ -55,6 +54,12 @@ import {
 
 import { MessageFields } from "./MessageFields";
 
+/** Said once Meta has the message: its own answer comes later. */
+const SENT = {
+  successToast: "Sent to Meta",
+  successDescription: `It answers in up to ${TEMPLATE_REVIEW_HOURS} hours.`,
+};
+
 /** The states whose words Meta lets us change (`whatsapp/template_edit.EDITABLE`). */
 const EDITABLE = new Set(["approved", "rejected", "paused", "submit_failed"]);
 
@@ -88,7 +93,7 @@ function EditorDrawer({
   error,
   dirty,
   ready,
-  sending,
+  status,
   onClose,
   onSend,
   children,
@@ -98,7 +103,7 @@ function EditorDrawer({
   error: unknown;
   dirty: boolean;
   ready: boolean;
-  sending: boolean;
+  status: FeedbackStatus;
   onClose: () => void;
   onSend: () => void;
   children: ReactNode;
@@ -112,15 +117,15 @@ function EditorDrawer({
       title={title}
       description={description}
       formId={formId}
-      dirty={dirty && !sending}
+      dirty={dirty && status !== "pending"}
       footer={
         <>
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
             Cancel
           </button>
-          <DrawerSubmit className={PRIMARY_BUTTON} disabled={!ready || sending}>
-            {sending ? "Sending…" : "Send to Meta"}
-          </DrawerSubmit>
+          <ActionButton type="submit" form={formId} status={status} disabled={!ready} pendingLabel="Sending…">
+            Send to Meta
+          </ActionButton>
         </>
       }
     >
@@ -133,8 +138,9 @@ function EditorDrawer({
           onSend();
         }}
       >
-        {error != null && <ProblemNotice error={error} />}
         {children}
+        {/* Last, beside the button: the form is taller than the drawer. */}
+        {error != null && <ProblemNotice error={error} />}
       </form>
     </Drawer>
   );
@@ -174,7 +180,7 @@ export function EditMessage({
   const [drafts, setDrafts] = useState<Record<string, MessageDraft>>({});
   const [added, setAdded] = useState<Record<string, Detail[]>>({});
   const edit = useEditTemplate(session);
-  const feedback = useActionFeedback(edit, { errorDisplay: "inline", successToast: "Sent to Meta" });
+  const feedback = useActionFeedback(edit, { errorDisplay: "inline", ...SENT });
 
   const { template, details, first } = held.find((h) => h.template.id === chosen) ?? held[0];
   const known = [...details, ...(added[template.id] ?? [])];
@@ -208,7 +214,7 @@ export function EditMessage({
       error={feedback.error}
       dirty={held.some((h) => !same(drafts[h.template.id] ?? h.first, h.first))}
       ready={!locked && (changed || template.status === "submit_failed") && sendable(draft, known, keep)}
-      sending={edit.isPending}
+      status={feedback.status}
       onClose={onClose}
       onSend={send}
     >
@@ -294,7 +300,7 @@ export function NewMessage({
   onClose: () => void;
 }) {
   const create = useCreateTemplate(session);
-  const feedback = useActionFeedback(create, { errorDisplay: "inline", successToast: "Sent to Meta" });
+  const feedback = useActionFeedback(create, { errorDisplay: "inline", ...SENT });
   const eg = useVerticalExamples();
   const languages = templateLanguages(useAgentLanguages(session).tags);
   const [purpose, setPurpose] = useState("");
@@ -332,7 +338,7 @@ export function NewMessage({
       error={feedback.error}
       dirty={purpose !== "" || !same(draft, EMPTY)}
       ready={name.length > 0 && sendable(draft, known, [])}
-      sending={create.isPending}
+      status={feedback.status}
       onClose={onClose}
       onSend={send}
     >

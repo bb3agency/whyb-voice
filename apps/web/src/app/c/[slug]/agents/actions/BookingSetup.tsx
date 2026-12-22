@@ -18,12 +18,12 @@
  * them: as the business's shared set-up, or as one campaign's or line's own (D-1178).
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
-import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, FilterChip, ProblemNotice } from "@/components/ui";
+import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, FilterChip, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import type { ActionToolInput } from "@/lib/api/actions";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
 import type { Session } from "@/lib/api/client";
@@ -31,6 +31,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { FormFoot } from "@/components/formFoot";
 import { AccountRow } from "./AccountRow";
 import type { StoredAction } from "./rows";
 import {
@@ -144,6 +145,7 @@ export function BookingSetup({
     },
   });
 
+  const formId = useId();
   const blocked = !draft.credentialId
     ? "Connect a Google Calendar first."
     : draft.days.length === 0
@@ -179,6 +181,7 @@ export function BookingSetup({
 
   return (
     <form
+      id={formId}
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -186,7 +189,8 @@ export function BookingSetup({
       }}
     >
       <div>
-        <SettingRows className="border-y border-line">
+        {/* First in its drawer, whose head already draws the line above. */}
+        <SettingRows className="-mt-3 border-b border-line">
           <AccountRow
             label="Calendar"
             kind="google_calendar"
@@ -289,7 +293,7 @@ export function BookingSetup({
             />
           </label>
           <span className={FIELD_HINT}>
-            &ldquo;primary&rdquo; is the main calendar of the account above.
+            Leave &ldquo;primary&rdquo; for the main calendar of the account above.
           </span>
         </Disclosure>
 
@@ -299,20 +303,20 @@ export function BookingSetup({
           </div>
         ) : null}
 
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-x-5 gap-y-3">
-          {blocked ? <p className="mr-auto text-meta text-ink-muted">{blocked}</p> : null}
-          <button type="button" className={TEXT_ACTION} onClick={onDone}>
+        <FormFoot>
+          <button type="button" className={SECONDARY_BUTTON} onClick={onDone}>
             Cancel
           </button>
           <ActionButton
             type="submit"
+            form={formId}
             status={submit.status}
-            disabled={blocked !== null}
+            waitingFor={blocked}
             successLabel="Saved"
           >
             {saveLabel}
           </ActionButton>
-        </div>
+        </FormFoot>
       </div>
     </form>
   );

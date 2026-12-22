@@ -39,12 +39,15 @@ export function EditEndpointDrawer({
   catalogue,
   session,
   write,
+  onSaved,
   onClose,
 }: {
   endpoint: Endpoint;
   catalogue: string[];
   session: Session;
   write: WriteAccess;
+  /** Saved: the drawer closes, and the destination's own row says so. */
+  onSaved: () => void;
   onClose: () => void;
 }) {
   const update = useUpdateEndpoint(session);
@@ -93,9 +96,10 @@ export function EditEndpointDrawer({
         },
       });
       if (everyCall !== endpoint.every_call) await setEvery.mutateAsync({ endpointId: endpoint.id, everyCall });
+      onSaved();
       onClose();
     },
-    { errorDisplay: "inline", successToast: "Saved" },
+    { errorDisplay: "inline" },
   );
 
   return (
@@ -105,7 +109,10 @@ export function EditEndpointDrawer({
       title="Change what is sent"
       width="lg"
       footer={
-        <div className="flex flex-wrap gap-2">
+        <>
+          <button type="button" onClick={onClose} className={SECONDARY_BUTTON}>
+            Cancel
+          </button>
           <ActionButton
             type="button"
             status={save.status}
@@ -116,10 +123,7 @@ export function EditEndpointDrawer({
           >
             Save
           </ActionButton>
-          <button type="button" onClick={onClose} className={SECONDARY_BUTTON}>
-            Cancel
-          </button>
-        </div>
+        </>
       }
     >
       <div className="space-y-4">
@@ -134,6 +138,7 @@ export function EditEndpointDrawer({
         {save.error != null && <ProblemNotice error={save.error} />}
         <EventChoices
           catalogue={offered}
+          names={!eventsOnly}
           selected={events}
           disabled={!write.allowed}
           onToggle={(event, on) =>

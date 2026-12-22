@@ -16,7 +16,7 @@ export function savedNote(saved: readonly (Partial<Pick<SetupSaved, "kept" | "sw
   const off = [...new Set(saved.flatMap((s) => s.switched_off ?? []))];
   const parts = [
     kept.length ? `${namesOf(kept)} kept the old settings, because the new ones would not work there.` : null,
-    off.length ? `It is now off for ${namesOf(off)}. Switch it on from each agent's own page.` : null,
+    off.length ? `It is now off for ${namesOf(off)}. Switch it on again below.` : null,
   ].filter(Boolean);
   return parts.length ? parts.join(" ") : null;
 }

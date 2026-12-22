@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { FIELD_LABEL, ProblemNotice } from "@/components/ui";
+import { FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { useFormValidation } from "@/components/formValidation";
 import type { Session } from "@/lib/api/client";
 import type { WriteAccess } from "@/lib/api/hooks";
@@ -12,6 +12,7 @@ import { useCreateEndpoint, type OutboundEvent } from "@/lib/api/integrations";
 import { EndpointExtras, wireExtras, type ExtrasState } from "./EndpointExtras";
 import { EventChoices, INPUT } from "./EventChoices";
 import { EveryCallChoice } from "./EveryCallChoice";
+import { FormFoot } from "@/components/formFoot";
 
 /**
  * Register a webhook. Its events come from the catalogue and its extras from
@@ -22,12 +23,15 @@ export function WebhookForm({
   catalogue,
   write,
   onSecret,
+  onClose,
 }: {
   session: Session;
   catalogue: string[];
   write: WriteAccess;
-  onSecret: (secret: string) => void;
+  onSecret: (made: { id: string; secret: string; url: string }) => void;
+  onClose: () => void;
 }) {
+  const formId = useId();
   const create = useCreateEndpoint(session);
   const createFeedback = useActionFeedback(create, { errorDisplay: "inline" });
   const [url, setUrl] = useState("");
@@ -42,12 +46,8 @@ export function WebhookForm({
 
   return (
     <div className="space-y-3">
-      {create.error && (
-        <div className="mb-3">
-          <ProblemNotice error={create.error} />
-        </div>
-      )}
       <form
+        id={formId}
         className="space-y-3"
         noValidate
         onSubmit={valid.onSubmit(() => {
@@ -55,7 +55,7 @@ export function WebhookForm({
             { url, events, every_call: everyCall, auto_subscribe_new_events: false, ...wireExtras(events, extras) },
             {
               onSuccess: (data) => {
-                onSecret(data.secret);
+                onSecret({ id: data.id, secret: data.secret, url });
                 setUrl("");
               },
             },
@@ -83,6 +83,7 @@ export function WebhookForm({
         </div>
         <EventChoices
           catalogue={catalogue}
+          names
           selected={events}
           disabled={!write.allowed}
           onToggle={(event, on) =>
@@ -98,15 +99,24 @@ export function WebhookForm({
           onChange={setExtras}
           disabled={!write.allowed}
         />
-        <ActionButton
-          type="submit"
-          status={createFeedback.status}
-          disabled={!write.allowed || !url || events.length === 0}
-          pendingLabel="Adding…"
-          successLabel="Added"
-        >
-          Send to this address
-        </ActionButton>
+        {/* Last, beside the button: the form is taller than the drawer. */}
+        {create.error && <ProblemNotice error={create.error} />}
+        <FormFoot>
+          <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
+            Cancel
+          </button>
+          <ActionButton
+            type="submit"
+            form={formId}
+            status={createFeedback.status}
+            disabled={!write.allowed}
+            waitingFor={events.length === 0 ? "Choose what to send first." : null}
+            pendingLabel="Adding…"
+            successLabel="Added"
+          >
+            Send to this address
+          </ActionButton>
+        </FormFoot>
       </form>
     </div>
   );

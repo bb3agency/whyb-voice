@@ -29,6 +29,9 @@ import { spreadsheetId, type DraftParam, type Kind, type Provider } from "./para
 
 export type KindDraft = Record<string, string>;
 
+/** Boxes side by side where each keeps room for its words, and one to a line on a phone. */
+const BOXES = "grid grid-cols-1 items-start gap-3 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]";
+
 /** What a form reads back: a shared set-up's settings, or one campaign's or line's own. */
 type StoredSettings = Pick<ActionTool, "config" | "credential_id">;
 
@@ -196,6 +199,7 @@ function Field({
   hint,
   placeholder,
   inputMode,
+  needed,
 }: {
   label: string;
   value: string;
@@ -203,12 +207,16 @@ function Field({
   hint?: string;
   placeholder?: string;
   inputMode?: "decimal" | "numeric" | "url";
+  /** A box the save cannot do without: what it says when left empty, under its name in the form. */
+  needed?: { valid: FormValidation; name: string; ask: string };
 }) {
   return (
-    <div className="flex-1 sm:min-w-[10rem]">
+    <div>
       <label className="block">
         <span className={FIELD_LABEL}>{label}</span>
         <input
+          {...needed?.valid.field(needed.name, needed.ask)}
+          required={needed !== undefined}
           className={FIELD}
           value={value}
           inputMode={inputMode}
@@ -216,10 +224,19 @@ function Field({
           onChange={(e) => onChange(e.target.value)}
         />
       </label>
+      {needed?.valid.error(needed.name)}
       {hint ? <span className={FIELD_HINT}>{hint}</span> : null}
     </div>
   );
 }
+
+/** How long a payment link can be paid, as an owner says it. The server takes 20 minutes to 7 days. */
+const LINK_LIFE = [
+  { minutes: "60", label: "1 hour" },
+  { minutes: "1440", label: "1 day" },
+  { minutes: "4320", label: "3 days" },
+  { minutes: "10080", label: "7 days" },
+] as const;
 
 export function KindFields({
   kind,
@@ -273,7 +290,7 @@ export function KindFields({
 
   if (kind === "custom_api" || (kind === "caller_lookup" && provider === "api")) {
     return (
-      <div className="flex flex-wrap gap-2">
+      <div className={BOXES}>
         {kind === "custom_api" ? (
           <div className="w-28">
             <label className="block">
@@ -323,12 +340,17 @@ export function KindFields({
   // WhatsApp connected through our own sign-in is `WhatsAppMessage`.
   if (kind === "whatsapp") {
     return (
-      <div className="flex flex-wrap gap-2">
+      <div className={BOXES}>
         <Field
           label={provider === "aisensy" ? "Campaign name" : "Template name"}
           value={draft.template}
           onChange={set("template")}
           hint="Must be an approved template."
+          needed={{
+            valid,
+            name: "template",
+            ask: provider === "aisensy" ? "Enter the campaign's name." : "Enter the template's name.",
+          }}
         />
         {provider !== "aisensy" ? (
           <Field label="Template language" value={draft.language} onChange={set("language")} />
@@ -339,6 +361,7 @@ export function KindFields({
             value={draft.phone_number_id}
             onChange={set("phone_number_id")}
             hint="From WhatsApp Manager → API Setup."
+            needed={{ valid, name: "phone_number_id", ask: "Paste the phone number ID." }}
           />
         ) : null}
       </div>
@@ -347,8 +370,8 @@ export function KindFields({
 
   if (kind === "calendar") {
     return (
-      <div className="flex flex-wrap gap-2">
-        <div className="flex-1 sm:min-w-[10rem]">
+      <div className={BOXES}>
+        <div>
           <label className="block">
             <span className={FIELD_LABEL}>
               <CalendarClock className="mr-1 inline h-3.5 w-3.5" />
@@ -370,7 +393,7 @@ export function KindFields({
           label="Calendar"
           value={draft.calendar_id}
           onChange={set("calendar_id")}
-          hint="“primary” is your main calendar. Times are in India time."
+          hint="Leave “primary” for your main calendar. Times are in India time."
         />
       </div>
     );
@@ -388,7 +411,7 @@ export function KindFields({
         </label>
         {sheetFields}
         {draft.operation === "lookup" ? (
-          <div className="flex flex-wrap gap-2">
+          <div className={BOXES}>
             <Field label="Phone number column" value={draft.match_header} onChange={set("match_header")} />
             <Field
               label="Columns the agent may read"
@@ -422,22 +445,36 @@ export function KindFields({
         <label className="block">
           <span className={FIELD_LABEL}>Amount</span>
           <select className={FIELD} value={draft.amount_mode} onChange={(e) => set("amount_mode")(e.target.value)}>
-            <option value="asked">The agent says how much (add a value called amount)</option>
+            <option value="asked">The agent says how much</option>
             <option value="fixed">Always the same amount</option>
           </select>
+          {draft.amount_mode === "asked" ? (
+            <span className={FIELD_HINT}>It fills the value called “amount”, under Advanced.</span>
+          ) : null}
         </label>
-        <div className="flex flex-wrap gap-2">
+        <div className={BOXES}>
           {draft.amount_mode === "fixed" ? (
             <Field label="Amount (₹)" value={draft.fixed_amount_inr} onChange={set("fixed_amount_inr")} inputMode="decimal" />
           ) : null}
           <Field label="Smallest (₹)" value={draft.min_amount_inr} onChange={set("min_amount_inr")} inputMode="decimal" />
           <Field label="Largest (₹)" value={draft.max_amount_inr} onChange={set("max_amount_inr")} inputMode="decimal" />
-          <Field
-            label="Link expires after (minutes)"
-            value={draft.expire_minutes}
-            onChange={set("expire_minutes")}
-            inputMode="numeric"
-          />
+          <label className="block">
+            <span className={FIELD_LABEL}>Link works for</span>
+            <select
+              className={FIELD}
+              value={draft.expire_minutes}
+              onChange={(e) => set("expire_minutes")(e.target.value)}
+            >
+              {LINK_LIFE.some((life) => life.minutes === draft.expire_minutes) ? null : (
+                <option value={draft.expire_minutes}>{draft.expire_minutes} minutes</option>
+              )}
+              {LINK_LIFE.map((life) => (
+                <option key={life.minutes} value={life.minutes}>
+                  {life.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <Field
           label="What the payment is for"
@@ -445,15 +482,19 @@ export function KindFields({
           onChange={set("pay_description")}
           hint="Shown to the caller on the payment page."
         />
-        <p className="pt-1 text-xs font-medium text-ink">The WhatsApp message that carries the link</p>
-        <div className="flex flex-wrap gap-2">
-          <div className="flex-1 sm:min-w-[10rem]">
+        <p className="pt-1 text-body font-semibold text-ink">The WhatsApp message that carries the link</p>
+        <div className={BOXES}>
+          <div>
             <label className="block">
               <span className={FIELD_LABEL}>Sent with</span>
-              <span className="mt-1 flex items-center gap-2">
-                <ServiceLogo service={draft.msg_provider} className="h-5 w-5" />
+              {/* The logo sits inside the field, so this box lines up with its neighbours. */}
+              <span className="relative mt-1 block">
+                <ServiceLogo
+                  service={draft.msg_provider}
+                  className="pointer-events-none absolute top-1/2 left-2.5 h-5 w-5 -translate-y-1/2"
+                />
                 <select
-                  className={`${FIELD} mt-0`}
+                  className={`${FIELD} mt-0 pl-9`}
                   value={draft.msg_provider}
                   onChange={(e) => onChange({ ...draft, msg_provider: e.target.value, msg_credential_id: "" })}
                 >
@@ -464,7 +505,7 @@ export function KindFields({
               </span>
             </label>
           </div>
-          <div className="flex-1 sm:min-w-[10rem]">
+          <div>
             <label className="block">
               <span className={FIELD_LABEL}>WhatsApp account</span>
               <select
@@ -472,7 +513,7 @@ export function KindFields({
                 value={draft.msg_credential_id}
                 onChange={(e) => set("msg_credential_id")(e.target.value)}
               >
-                <option value="">— choose —</option>
+                <option value="">Choose an account</option>
                 {whatsappCreds.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label} (····{c.last_four})
@@ -488,10 +529,10 @@ export function KindFields({
           )}
         </div>
         <Field
-          label="Template blanks, in order"
+          label="What fills the message's blanks, in order"
           value={draft.msg_body_values}
           onChange={set("msg_body_values")}
-          hint="Any of: link, amount, description. E.g. amount, link"
+          hint="Write link, amount or description, with commas. For example: amount, link."
         />
         <p className={FIELD_HINT}>
           <span className="block">Paid into your own Razorpay account.</span>
@@ -516,7 +557,8 @@ export function KindFields({
         <p className={FIELD_HINT}>
           <span className="block">The caller&rsquo;s number finds their record.</span>
           <span className="block">
-            Name each value after its field, e.g. {provider === "zoho" ? "Last_Name" : "firstname"}.{" "}
+            Each value under Advanced goes into the {provider === "zoho" ? "Zoho" : "HubSpot"} field it is named after,
+            like {provider === "zoho" ? "Last_Name" : "firstname"}.{" "}
             <Why inline>
               Found with or without +91 or a 0 in front. A record we find is updated, so no
               duplicates. After the call, its summary is added as a note. Saved in the
@@ -533,7 +575,7 @@ export function KindFields({
     return (
       <div className="space-y-2">
         {sheetFields}
-        <div className="flex flex-wrap gap-2">
+        <div className={BOXES}>
           <Field label="Phone number column" value={draft.match_header} onChange={set("match_header")} />
           <Field
             label="Columns the agent may read"
@@ -617,7 +659,7 @@ function PaymentTemplatePicker({
   approved.sort((a, b) => Number(b.purpose === "payment_link") - Number(a.purpose === "payment_link"));
   const chosen = approved.find((t) => t.name === draft.msg_template && t.language === draft.msg_language);
   return (
-    <div className="flex-1 space-y-1 sm:min-w-[12rem]">
+    <div className="space-y-1">
       <label className="block">
         <span className={FIELD_LABEL}>Message</span>
         <select

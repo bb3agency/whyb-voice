@@ -174,7 +174,7 @@ describe("the retained delivery body", () => {
     expect(await screen.findByText(BODY)).toBeTruthy();
     expect(calls.filter((c) => c.path === payloadPath)).toHaveLength(1);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Close/ })[0]!);
     await waitFor(() => expect(screen.queryByText(BODY)).toBeNull());
 
     fireEvent.click(await screen.findByRole("button", { name: "View" }));
@@ -187,16 +187,16 @@ describe("the retained delivery body", () => {
     // a customer's details on the strength of a request that has not answered — and on a
     // switch between rows it would print the wrong customer's, under the new row's
     // heading.
-    const { container } = await renderClientPage(page, {
+    await renderClientPage(page, {
       ...routes(),
       "/v1/integrations/deliveries/d1/payload": PAYLOAD,
     });
 
     fireEvent.click(await screen.findByRole("button", { name: "View" }));
     expect(await screen.findByText(BODY)).toBeTruthy();
-    fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Close/ })[0]!);
 
-    await waitFor(() => expect(container.textContent).not.toContain(BODY));
+    await waitFor(() => expect(document.body.textContent).not.toContain(BODY));
   });
 
   it("is not offered at all to a reader without calls:read_raw", async () => {
@@ -215,7 +215,7 @@ describe("the retained delivery body", () => {
     });
 
     expect(
-      await screen.findByTitle(/No copy kept/),
+      await screen.findByText("No copy"),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "View" })).toBeNull();
   });
@@ -262,7 +262,7 @@ describe("the retained delivery body", () => {
     expect(
       await screen.findByText(/Only the first part of this body is kept/),
     ).toBeTruthy();
-    expect(screen.getByText(/40,00,000 bytes/)).toBeTruthy();
+    expect(screen.getByText(/3\.8 MB/)).toBeTruthy();
   });
 });
 

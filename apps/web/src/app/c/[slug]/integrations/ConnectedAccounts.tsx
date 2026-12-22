@@ -20,13 +20,14 @@
  * refused by the server with the reason, which renders here as the error.
  */
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { KeyRound } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Why } from "@/components/why";
-import { PageColumns, Panel } from "@/components/console/panel";
+import { PageColumns } from "@/components/console/panel";
 import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { IconTile } from "@/components/console/iconTile";
 import { StatusPill } from "@/components/console/statusPill";
@@ -56,10 +57,12 @@ import {
   type OAuthKind,
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
+import { useClientRealm } from "@/lib/api/session";
 import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 
 import type { KeyKind } from "../agents/actions/params";
-import { INTEGRATION_KEYS } from "./anchors";
+import { INTEGRATIONS_ON_CALLS, INTEGRATION_ACCOUNTS, INTEGRATION_KEYS } from "./anchors";
+import { SectionBoundary } from "./SectionBoundary";
 import { AccountLine, CONNECT_WIDTH, ServiceRow } from "./ServiceRow";
 import { UsedBy, WhatStops } from "./UsedBy";
 import { useAccountSignIn } from "./useAccountSignIn";
@@ -96,26 +99,30 @@ const SIGN_IN: { kind: OAuthKind; label: string; what: string; why?: string | st
 const SIGN_IN_KINDS: readonly string[] = SIGN_IN.map((s) => s.kind);
 const WHATSAPP_KINDS: readonly string[] = ["aisensy", "interakt", "meta_cloud"];
 
-const KEY_KINDS: { kind: KeyKind; label: string; hint: string }[] = [
-  { kind: "aisensy", label: "AiSensy API key", hint: "AiSensy → Manage → API key." },
+/** `named` is an example of what an owner calls one of these. */
+const KEY_KINDS: { kind: KeyKind; label: string; hint: string; named: string }[] = [
+  { kind: "aisensy", label: "AiSensy API key", hint: "AiSensy → Manage → API key.", named: "Main WhatsApp number" },
   {
     kind: "meta_cloud",
     label: "WhatsApp Cloud API token",
     hint: "A permanent system user token from Meta Business Settings.",
+    named: "Main WhatsApp number",
   },
-  { kind: "interakt", label: "Interakt API key", hint: "Interakt → Settings → Developer Settings." },
+  { kind: "interakt", label: "Interakt API key", hint: "Interakt → Settings → Developer Settings.", named: "Main WhatsApp number" },
   {
     kind: "razorpay",
     label: "Razorpay keys",
     hint: "Razorpay → Account & Settings → API Keys.",
+    named: "Payments account",
   },
-  { kind: "custom_api", label: "Your own API key", hint: "Sent only to your own address." },
+  { kind: "custom_api", label: "Your own API key", hint: "Sent only to your own address.", named: "Our booking system" },
 ];
 
 export function ConnectedAccounts({
   session,
   canWrite,
   canConnect = canWrite,
+  onBroken,
   children,
 }: {
   session: Session;
@@ -123,9 +130,12 @@ export function ConnectedAccounts({
   /** Connecting, replacing or removing an account is the owner's (`integrations.connect`):
    * a view-as operator may check one, never connect or disconnect it. */
   canConnect?: boolean;
+  /** Told when an account here needs reconnecting, whose filled button is then the page's one. */
+  onBroken?: (broken: boolean) => void;
   /** Stands between the accounts and WhatsApp, whose set-up is long: where results go. */
   children?: ReactNode;
 }) {
+  const { href } = useClientRealm();
   const creds = useCredentials(session);
   const status = useConnectionsStatus(session);
   // "Connect WhatsApp" on a campaign and in this list names the section below.
@@ -133,7 +143,7 @@ export function ConnectedAccounts({
   const { signIn, connect, complete, error: signInError, statusFor } = useAccountSignIn(session);
   const usage = useCredentialUsage(session);
   const remove = useDeleteCredential(session);
-  // The dialog shows the refusal while it is open, and the notice below the list after.
+  // The dialog shows the refusal.
   const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline" });
   const probe = useTestCredential(session);
   const probeFeedback = useActionFeedback(probe, { errorDisplay: "inline" });
@@ -151,6 +161,9 @@ export function ConnectedAccounts({
     SIGN_IN_KINDS.includes(c.kind) &&
     !(complete.isSuccess && complete.variables?.replaces === c.id);
 
+  const broken = creds.data?.some(needsReconnect) ?? false;
+  useEffect(() => onBroken?.(broken), [broken, onBroken]);
+
   /**
    * One button for the state the account is in: Test while it is connected, Reconnect once a
    * test says it refused us (signing in again renews it in place, so its actions keep
@@ -165,7 +178,7 @@ export function ConnectedAccounts({
           disabled={!canConnect || (connect.isPending && connect.variables !== c.kind)}
           onClick={() => signIn(c.kind as OAuthKind, c.id)}
           aria-label={`Reconnect ${c.label}`}
-          pendingLabel="Opening sign-in…"
+          pendingLabel={complete.isPending ? "Finishing…" : "Opening sign-in…"}
           successLabel="Reconnected"
         >
           Reconnect
@@ -183,24 +196,54 @@ export function ConnectedAccounts({
           Test
         </ActionButton>
       )}
-      <button
-        type="button"
-        className={TEXT_ACTION_DANGER}
-        disabled={!canConnect}
-        onClick={() => setPendingDelete(c)}
-        aria-label={`Disconnect ${c.label}`}
-      >
-        Disconnect
-      </button>
+      {canConnect ? (
+        <button
+          type="button"
+          className={TEXT_ACTION_DANGER}
+          onClick={() => setPendingDelete(c)}
+          aria-label={`Disconnect ${c.label}`}
+        >
+          Disconnect
+        </button>
+      ) : null}
     </span>
   );
   // A reconnect that went through answers the test that asked for it.
   const checkResult = (c: IntegrationCredential) =>
-    tested?.id === c.id && !(complete.isSuccess && complete.variables?.replaces === c.id) ? (
+    probe.isError && probe.variables === c.id ? (
+      <ProblemNotice error={probe.error} />
+    ) : tested?.id === c.id && !(complete.isSuccess && complete.variables?.replaces === c.id) ? (
       <p className={`text-meta ${tested.result.ok ? "text-ink-muted" : "text-danger"}`} role="status">
         {tested.result.message}
       </p>
     ) : null;
+
+  /** What the last sign-in for this service came to, in its own row. */
+  const signInResult = (kind: OAuthKind) => {
+    if (signInError) {
+      const failed = connect.error ? connect.variables : complete.variables?.kind;
+      return failed === kind ? <ProblemNotice error={signInError} /> : null;
+    }
+    if (!complete.isSuccess || complete.variables.kind !== kind) return null;
+    return complete.variables.replaces ? (
+      <NoticeBox tone="ok" role="status" title={`${complete.data.label} works again`}>
+        Everything that uses it carries on as before.
+      </NoticeBox>
+    ) : (
+      <NoticeBox
+        tone="ok"
+        role="status"
+        title={`${complete.data.label} is connected`}
+        action={
+          <a href={`#${INTEGRATIONS_ON_CALLS}`} className={SECONDARY_BUTTON_SM}>
+            Set it up
+          </a>
+        }
+      >
+        Next, choose what your agents do with it.
+      </NoticeBox>
+    );
+  };
 
   // A WhatsApp connected through Meta is shown and disconnected in its own section;
   // deleting its key here would leave that section saying "Connected" with nothing to send with.
@@ -208,6 +251,8 @@ export function ConnectedAccounts({
     creds.data?.filter(
       (c) => !SIGN_IN_KINDS.includes(c.kind) && c.non_secret?.connected_via !== "embedded_signup",
     ) ?? [];
+
+  const whatsAppKeys = keys.filter((c) => WHATSAPP_KINDS.includes(c.kind));
 
   const keysPanel = (
     <div id={INTEGRATION_KEYS} ref={keysRef} className="scroll-mt-5">
@@ -254,11 +299,10 @@ export function ConnectedAccounts({
                     </div>
                   </div>
                   <span className="flex flex-wrap items-center gap-x-4">
-                    {KEY_KINDS.some((k) => k.kind === c.kind) ? (
+                    {canConnect && KEY_KINDS.some((k) => k.kind === c.kind) ? (
                       <button
                         type="button"
                         className={TEXT_ACTION}
-                        disabled={!canConnect}
                         aria-expanded={replacing === c.id}
                         aria-label={`Replace ${c.label}`}
                         onClick={() => setReplacing((open) => (open === c.id ? null : c.id))}
@@ -281,13 +325,19 @@ export function ConnectedAccounts({
     </div>
   );
 
+  const anyUnavailable =
+    status.data !== undefined &&
+    creds.data !== undefined &&
+    SIGN_IN.some((s) => status.data[s.kind] !== true && !creds.data.some((c) => c.kind === s.kind));
+
   return (
     <>
+      <div id={INTEGRATION_ACCOUNTS} className="scroll-mt-5">
       <PageColumns side={keysPanel}>
         <Section
           panel
           title="Accounts your agents use"
-          description="Connect each one once. Every agent can then use it on calls."
+          description="Connect each one once. Then choose which agents may use it."
         >
           {/* Both reads decide each row: without the status, every service would read "Not
               available yet" while it loads or after it failed, which is a false statement. */}
@@ -318,17 +368,10 @@ export function ConnectedAccounts({
                         <StatusPill>{unavailable ? "Not available yet" : "Not connected"}</StatusPill>
                       )
                     }
-                    // One question per row, after the line it explains: what we do in the account,
-                    // or, while it cannot be connected, why not. Two stacked disclosures read as two
-                    // problems.
                     what={
                       <>
                         {s.what}{" "}
-                        {unavailable ? (
-                          <Why inline label="Why not yet?">
-                            We have not switched this on yet.
-                          </Why>
-                        ) : s.why ? (
+                        {!unavailable && s.why ? (
                           <Why inline>
                             {(Array.isArray(s.why) ? s.why : [s.why]).map((line) => (
                               <span key={line} className="block">
@@ -347,7 +390,7 @@ export function ConnectedAccounts({
                           status={statusFor(s.kind)}
                           disabled={!canConnect || !available || (connect.isPending && connect.variables !== s.kind)}
                           onClick={() => signIn(s.kind)}
-                          pendingLabel="Opening sign-in…"
+                          pendingLabel={complete.isPending ? "Finishing…" : "Opening sign-in…"}
                           successLabel="Connected"
                         >
                           Connect {s.label}
@@ -361,7 +404,7 @@ export function ConnectedAccounts({
                           status={statusFor(s.kind)}
                           disabled={!canConnect || !available || (connect.isPending && connect.variables !== s.kind)}
                           onClick={() => signIn(s.kind)}
-                          pendingLabel="Opening sign-in…"
+                          pendingLabel={complete.isPending ? "Finishing…" : "Opening sign-in…"}
                           successLabel="Connected"
                         >
                           Connect another
@@ -369,61 +412,63 @@ export function ConnectedAccounts({
                       )
                     }
                   >
-                    {mine.length > 0
-                      ? mine.map((c) => (
+                    {mine.length > 0 || signInResult(s.kind) ? (
+                      <>
+                        {mine.map((c) => (
                           <div key={c.id} className="space-y-1.5">
                             <AccountLine actions={accountActions(c)}>
-                              <p className="text-body text-ink [overflow-wrap:anywhere]">{c.label}</p>
+                              <p className="text-body text-ink [overflow-wrap:anywhere]">
+                                <AccountName name={c.label} />
+                              </p>
                               <UsedBy usage={usage.data} ids={[c.id]} />
                             </AccountLine>
                             {checkResult(c)}
                           </div>
-                        ))
-                      : null}
+                        ))}
+                        {signInResult(s.kind)}
+                      </>
+                    ) : null}
                   </ServiceRow>
                 );
               })}
-              <WhatsAppRow session={session} usage={usage.data} providerKeys={keys.filter((c) => WHATSAPP_KINDS.includes(c.kind))} />
+              <WhatsAppRow session={session} usage={usage.data} providerKeys={whatsAppKeys} />
             </ul>
           )}
-          {signInError ? <ProblemNotice error={signInError} /> : null}
-          {complete.isSuccess ? (
-            complete.variables.replaces ? (
-              <NoticeBox tone="ok" title="Reconnected" className="mt-3">
-                {complete.data.label} works again. Everything that uses it carries on as before.
-              </NoticeBox>
-            ) : (
-              <NoticeBox tone="ok" title="Connected" className="mt-3">
-                {complete.data.label} is connected. Set it up under Used on calls.
-              </NoticeBox>
-            )
+          {anyUnavailable ? (
+            <p className="mt-3 text-meta text-ink-muted">
+              Need one that is not available yet?{" "}
+              <Link href={href(`/c/${session.orgSlug}/help`)} className="underline underline-offset-2">
+                Ask us
+              </Link>
+              .
+            </p>
           ) : null}
         </Section>
       </PageColumns>
+      </div>
 
       {children}
 
       <div id={WHATSAPP_ANCHOR} className="scroll-mt-5">
+        <SectionBoundary name="WhatsApp">
         <WhatsAppSection
           session={session}
           canWrite={canConnect}
+          providerKeys={whatsAppKeys}
           onPasteKey={(kind) => {
             setAddKind(kind);
             setAdding(true);
             requestAnimationFrame(() => keysRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
           }}
         />
+        </SectionBoundary>
       </div>
       <div id="caller-messages" className="scroll-mt-5">
-        <CallerMessagesPanel session={session} />
+        <SectionBoundary name="messages to your callers">
+          <CallerMessagesPanel session={session} />
+        </SectionBoundary>
       </div>
 
-      {probe.isError || (remove.error && pendingDelete === null) ? (
-        <Panel className="space-y-3">
-          {probe.isError ? <ProblemNotice error={probe.error} /> : null}
-          {remove.error && pendingDelete === null ? <ProblemNotice error={remove.error} /> : null}
-        </Panel>
-      ) : null}
       {pendingDelete && (
         <ConfirmDialog
           title={`Disconnect “${pendingDelete.label}”?`}
@@ -432,7 +477,10 @@ export function ConnectedAccounts({
           successLabel="Disconnected"
           status={removeFeedback.status}
           error={remove.error}
-          onCancel={() => setPendingDelete(null)}
+          onCancel={() => {
+            remove.reset();
+            setPendingDelete(null);
+          }}
           onConfirm={() => remove.mutate(pendingDelete.id, { onSuccess: () => setPendingDelete(null) })}
         >
           <WhatStops usage={usage.data} id={pendingDelete.id} />
@@ -447,6 +495,17 @@ export function ConnectedAccounts({
       )}
     </>
   );
+}
+
+/** An account's name, whose email address breaks before the @ or a dot and never inside a word. */
+function AccountName({ name }: { name: string }) {
+  if (!name.includes("@")) return name;
+  return name.split(/(?=[@.])/).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 ? <wbr /> : null}
+      {part}
+    </Fragment>
+  ));
 }
 
 /** A new key in the old one's place, so nothing that uses it has to be set up again. */
@@ -563,7 +622,6 @@ function KeySecretField({
       {valid.message("secret") ? (
         <FieldMessage id={`${id}-error`}>{valid.message("secret")}</FieldMessage>
       ) : null}
-      <span className={FIELD_HINT}>Shown once, here. We seal it and never show it again.</span>
     </div>
   );
 }
@@ -624,7 +682,7 @@ function AddKey({
             className={FIELD}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Main WhatsApp number"
+            placeholder={chosen?.named}
             required
           />
         </label>

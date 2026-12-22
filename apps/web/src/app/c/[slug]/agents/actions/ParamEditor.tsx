@@ -47,7 +47,7 @@ export function ParamEditor({
 
   return (
     <div>
-      <p className="text-body font-medium text-ink">Values it sends</p>
+      <p className="text-body font-semibold text-ink">Values it sends</p>
       {params.length === 0 ? (
         <p className="mt-1 text-meta text-ink-muted">No values yet.</p>
       ) : (

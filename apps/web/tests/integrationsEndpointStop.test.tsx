@@ -121,12 +121,10 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
     });
 
     await screen.findByText(URL_A);
-    // The visible label states the operation. "Turn off" described a toggle for what is
-    // a delete — a match-between-system-and-real-world failure independent of the
-    // missing confirmation.
+    // "Stop", not "Turn off": it deletes the destination, and there is no turning back on.
     expect(stopButtons().map((b) => b.textContent)).toEqual([
-      expect.stringContaining("Stop sending events"),
-      expect.stringContaining("Stop sending events"),
+      "Stop",
+      "Stop",
     ]);
     // …and each button's accessible name carries its own row, so two endpoints are two
     // distinct announcements.
@@ -162,7 +160,7 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
     fireEvent.click(stopButtons()[0]);
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
-        name: "Stop sending events",
+        name: "Stop sending",
       }),
     );
 
@@ -206,7 +204,7 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
     fireEvent.click(stopButtons()[0]);
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
-        name: "Stop sending events",
+        name: "Stop sending",
       }),
     );
 

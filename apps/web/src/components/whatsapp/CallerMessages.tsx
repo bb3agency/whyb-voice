@@ -13,15 +13,15 @@ import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Drawer, DrawerSubmit } from "@/components/console/drawer";
+import { Drawer } from "@/components/console/drawer";
 import { Section, TEXT_ACTION } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { CopyButton } from "@/components/interior/copy-button";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
   NoticeBox,
-  PRIMARY_BUTTON,
   ProblemNotice,
   SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
@@ -242,22 +242,34 @@ function MessageSwitch({
   hint: string;
 }) {
   const flip = useSwitchCallerMessage(session, message.message);
-  // The switch itself shows the new state; a refusal is drawn under it.
-  useActionFeedback(flip, { errorDisplay: "inline" });
+  // The switch says it is saving; a refusal is drawn under it.
+  const flipped = useActionFeedback(flip, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "change the messages your callers get");
   const [reading, setReading] = useState(false);
   const [settingUp, setSettingUp] = useState(false);
   const wordsId = useId();
   const trouble = MESSAGE_TROUBLE[message.state] ?? englishTrouble(message.english);
   const stuck = message.enabled && !message.sends;
+  // Waiting at Meta, or paused by it, says so in its own words below.
+  const heldUp = stuck && message.state !== "waiting" && message.state !== "paused";
   const provider = message.provider;
   return (
     <div className="space-y-2">
       <ToggleSwitch
-        label={title}
+        label={
+          <>
+            {title}
+            {heldUp && (
+              <StatusPill tone="warn" className="ml-2 align-middle">
+                Paused
+              </StatusPill>
+            )}
+          </>
+        }
         hint={hint}
-        checked={message.enabled}
-        disabled={!write.allowed || flip.isPending || (!message.enabled && NOTHING_CARRIES.has(message.state))}
+        checked={flip.isPending ? flip.variables : message.enabled}
+        status={flipped.status}
+        disabled={!write.allowed || (!message.enabled && NOTHING_CARRIES.has(message.state))}
         onChange={(next) => flip.mutate(next)}
       />
       {/* Beside the switch's own words, clear of its track. */}
@@ -288,8 +300,8 @@ function MessageSwitch({
             </button>
           </div>
         )}
-        {stuck && message.state !== "waiting" && message.state !== "paused" && (
-          <p className="text-meta font-medium text-ink">On, but nothing is sent until this is fixed.</p>
+        {heldUp && (
+          <p className="text-meta text-ink">On, but nothing is sent until this is fixed.</p>
         )}
         {message.sends && (
           <p className="text-meta text-ink-muted">
@@ -307,7 +319,8 @@ function MessageSwitch({
           </p>
         )}
         {flip.error != null && <ProblemNotice error={flip.error} />}
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {/* Their height under a finger hangs out of the row, so the panel does not end in a gap. */}
+        <div className="flex flex-wrap gap-x-4 gap-y-1 touch:-my-2.5 touch:gap-y-0">
           <button
             type="button"
             className={TEXT_ACTION}
@@ -324,7 +337,7 @@ function MessageSwitch({
             </button>
           )}
         </div>
-        <div id={wordsId} className="space-y-2 empty:hidden">
+        <div id={wordsId} className="space-y-2 pt-1 empty:hidden">
           {reading && message.words.map((w) => <Words key={w.language} language={w.language} text={sample(message, w.body)} />)}
         </div>
       </div>
@@ -409,7 +422,11 @@ function ProviderSetUp({
   onClose: () => void;
 }) {
   const save = useSetCallerMessageProvider(session, message.message);
-  useActionFeedback(save, { errorDisplay: "inline" });
+  const saveFeedback = useActionFeedback(save, {
+    errorDisplay: "inline",
+    successToast: (_message, sent) =>
+      `Sent through ${lookup(PROVIDER_NAME, message.keys.find((k) => k.id === sent.credential_id)?.kind) ?? "your provider"} from now on`,
+  });
   const held = message.provider;
   const [keyId, setKeyId] = useState(held?.credential_id ?? message.keys[0]?.id ?? "");
   const [language, setLanguage] = useState(held?.language ?? message.words[0]?.language ?? "en");
@@ -433,9 +450,16 @@ function ProviderSetUp({
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
             Cancel
           </button>
-          <DrawerSubmit className={PRIMARY_BUTTON} disabled={!ready || save.isPending}>
-            {save.isPending ? "Saving…" : "It's approved, use it"}
-          </DrawerSubmit>
+          <ActionButton
+            type="submit"
+            form={formId}
+            status={saveFeedback.status}
+            retryable={saveFeedback.retryable}
+            disabled={!ready}
+            pendingLabel="Saving…"
+          >
+            It&apos;s approved, use it
+          </ActionButton>
         </>
       }
     >

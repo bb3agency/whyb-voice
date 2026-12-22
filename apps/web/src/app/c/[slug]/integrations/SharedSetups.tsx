@@ -6,11 +6,11 @@
  * or off, and a campaign or line may set it differently on its own page.
  */
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { Chooser, ChooserItem } from "@/components/console/chooser";
-import { Drawer } from "@/components/console/drawer";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { IconTile } from "@/components/console/iconTile";
@@ -19,6 +19,7 @@ import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useActionSetups, useConnectionsStatus, useCredentials, useSaveSetups } from "@/lib/api/actions";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
 import type { Session } from "@/lib/api/client";
+import { useClientRealm } from "@/lib/api/session";
 import { capabilitiesOf } from "@/lib/businessCapabilities";
 import { useScrollToHash } from "@/lib/scrollToHash";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
@@ -48,9 +49,13 @@ import {
 } from "../agents/actions/rows";
 import { namesOf } from "../agents/actions/sharing";
 import { INTEGRATIONS_ON_CALLS } from "./anchors";
+import { FootedDrawer } from "@/components/formFoot";
 import { SetupDrawer } from "./SetupDrawer";
 
+const STEP_LINK = "underline underline-offset-2 hover:text-ink";
+
 export function SharedSetups({ session, canWrite }: { session: Session; canWrite: boolean }) {
+  const { href } = useClientRealm();
   const setups = useActionSetups(session);
   const creds = useCredentials(session);
   const status = useConnectionsStatus(session);
@@ -59,7 +64,7 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
   const eg = useVerticalExamples();
   const caps = capabilitiesOf(useBusinessCopy(session).data);
   const [adding, setAdding] = useState<Job | "choosing" | null>(null);
-  const [opened, setOpened] = useState<{ id: string; changing: boolean } | null>(null);
+  const [opened, setOpened] = useState<{ id: string; changing: boolean; justMade?: boolean } | null>(null);
   const [goTo, setGoTo] = useState<string | null>(null);
   useScrollToHash(!setups.isLoading);
 
@@ -105,15 +110,31 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
       <Section
         panel
         title="Used on calls"
-        description="Set up once. Each agent, campaign and line starts from this."
-        info={
-          <p>
-            Switch one on or off for an agent on the agent&rsquo;s own page. To save somewhere else for one campaign or
-            line, customise it on that campaign&rsquo;s or line&rsquo;s page.
-          </p>
-        }
+        info={<p>To save somewhere else for one campaign or line, customise it on that campaign&rsquo;s or line&rsquo;s page.</p>}
         action={rows.length > 0 ? add : undefined}
       >
+        {/* Always in sight, on a phone too: an integration set up here does nothing until 2 and 3. */}
+        <ol aria-label="How to use one" className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-meta text-ink-muted">
+          <li>1. Set it up here, once.</li>
+          <li>
+            2. Allow it for{" "}
+            <Link href={href(`/c/${session.orgSlug}/agents`)} className={STEP_LINK}>
+              your agents
+            </Link>
+            .
+          </li>
+          <li>
+            3. Switch it on in a{" "}
+            <Link href={href(`/c/${session.orgSlug}/campaigns`)} className={STEP_LINK}>
+              campaign
+            </Link>{" "}
+            or{" "}
+            <Link href={href(`/c/${session.orgSlug}/inbound`)} className={STEP_LINK}>
+              line
+            </Link>
+            .
+          </li>
+        </ol>
         {setups.isPending ? (
           <Skeleton rows={3} label="Loading integrations…" />
         ) : !setups.data ? (
@@ -144,7 +165,7 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
                             : "No agent uses it yet"
                       }
                       fix={canWrite ? fixFor(parts[0], title, () => setOpened({ id, changing: true })) : null}
-                      open={{ label: "Change", onClick: () => setOpened({ id, changing: false }) }}
+                      open={{ label: "Open", onClick: () => setOpened({ id, changing: false }) }}
                     />
                   );
                 })}
@@ -154,7 +175,7 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
         )}
       </Section>
 
-      <Drawer
+      <FootedDrawer
         open={adding !== null}
         onClose={() => setAdding(null)}
         title={adding === null || adding === "choosing" ? "Add an integration" : jobTitle(adding, eg)}
@@ -200,19 +221,20 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
               onSave={async (halves) => {
                 const saved = await save.mutateAsync(halves);
                 // Straight on to who may use it: a set-up no agent has does nothing.
-                if (saved[0]) setOpened({ id: saved[0].id, changing: false });
+                if (saved[0]) setOpened({ id: saved[0].id, changing: false, justMade: true });
               }}
               onDone={() => setAdding(null)}
             />
           </div>
         ) : null}
-      </Drawer>
+      </FootedDrawer>
 
       {openedRow && opened ? (
         <SetupDrawer
           key={openedRow[0]!.id}
           parts={openedRow}
           startChanging={opened.changing}
+          justMade={opened.justMade}
           takenNames={takenNames}
           session={session}
           canWrite={canWrite}

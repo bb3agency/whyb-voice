@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { ActionButton, useAsyncAction, useActionFeedback } from "@/components/arc/feedback";
-import { NoticeBox, ProblemNotice } from "@/components/ui";
+import { NoticeBox, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { useFormValidation } from "@/components/formValidation";
-import { SpreadsheetField, newSheetDraft, sheetReady, useSheetFile, type SheetDraft } from "@/components/spreadsheetField";
+import { SheetLink, SpreadsheetField, newSheetDraft, sheetReady, useSheetFile, type SheetDraft } from "@/components/spreadsheetField";
 import { ApiProblem, type Session } from "@/lib/api/client";
 import type { WriteAccess } from "@/lib/api/hooks";
 import {
@@ -15,8 +15,10 @@ import {
   type OutboundEvent,
 } from "@/lib/api/integrations";
 
+import type { AddedDestination } from "./DestinationAdded";
 import { EventChoices } from "./EventChoices";
 import { EveryCallChoice } from "./EveryCallChoice";
+import { FormFoot } from "@/components/formFoot";
 
 /** What a new file is called until the owner renames it. */
 const NEW_FILE_NAME = "Call results";
@@ -93,11 +95,17 @@ export function SheetsForm({
   session,
   catalogue,
   write,
+  onAdded,
+  onClose,
 }: {
   session: Session;
   catalogue: string[];
   write: WriteAccess;
+  /** The sheet is added: the drawer shows its ending in place of this form. */
+  onAdded: (added: AddedDestination) => void;
+  onClose: () => void;
 }) {
+  const formId = useId();
   const create = useCreateSheetsEndpoint(session);
   useActionFeedback(create, { errorDisplay: "inline" });
   const makeFile = useSheetFile(session);
@@ -110,7 +118,7 @@ export function SheetsForm({
       const file = await makeFile(sheet);
       // Kept before the next step can fail, so trying again never makes a second file.
       setSheet(file);
-      await create.mutateAsync({
+      const made = await create.mutateAsync({
         spreadsheet: file.spreadsheetId,
         credential_id: file.credentialId,
         worksheet: file.worksheet,
@@ -118,7 +126,20 @@ export function SheetsForm({
         events,
         every_call: everyCall,
       });
-      setSheet({ ...newSheetDraft(NEW_FILE_NAME), credentialId: file.credentialId });
+      onAdded({
+        id: made.id,
+        title: "Sheet added",
+        now: (
+          <>
+            <p>
+              New events will be added to the <strong>{made.worksheet}</strong> tab.
+            </p>
+            <p className="mt-1">
+              <SheetLink id={made.spreadsheet_id} name="Open the sheet" />
+            </p>
+          </>
+        ),
+      });
     },
     { errorDisplay: "inline" },
   );
@@ -152,6 +173,7 @@ export function SheetsForm({
     <div className="space-y-3">
       <p className="text-meta text-ink-faint">One row per event.</p>
       <form
+        id={formId}
         className="mt-3 space-y-3"
         noValidate
         onSubmit={valid.onSubmit(() => {
@@ -173,22 +195,28 @@ export function SheetsForm({
         {/* Beside the button: the form is taller than the drawer, so at its top the answer to a
             press would be out of sight. */}
         {save.error != null && <ProblemNotice error={save.error} />}
-        {create.data && (
-          <NoticeBox tone="ok" title="Sheet added">
-            <p className="mt-1">
-              New events will be added to the <strong>{create.data.worksheet}</strong> tab.
-            </p>
-          </NoticeBox>
-        )}
-        <ActionButton
-          type="submit"
-          status={save.status}
-          disabled={!write.allowed || (!sheetReady(sheet) && save.status === "idle") || events.length === 0}
-          pendingLabel="Adding…"
-          successLabel="Added"
-        >
-          Add sheet
-        </ActionButton>
+        <FormFoot>
+          <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
+            Cancel
+          </button>
+          <ActionButton
+            type="submit"
+            form={formId}
+            status={save.status}
+            disabled={!write.allowed}
+            waitingFor={
+              events.length === 0
+                ? "Choose what to send first."
+                : !sheetReady(sheet) && sheet.mode === "existing" && save.status === "idle"
+                  ? "Choose a spreadsheet first."
+                  : null
+            }
+            pendingLabel="Adding…"
+            successLabel="Added"
+          >
+            Add sheet
+          </ActionButton>
+        </FormFoot>
       </form>
     </div>
   );

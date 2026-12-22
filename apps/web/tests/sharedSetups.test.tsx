@@ -116,6 +116,7 @@ describe("adding an integration", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("Agents that may use it")).toBeTruthy();
+    expect(screen.getByText("Saved. Now choose who may use it.")).toBeTruthy();
     const sent = calls.filter((c) => c.method === "POST").map((c) => JSON.parse(c.body ?? "{}"));
     expect(sent.map((b) => [b.name, b.config.operation])).toEqual([
       ["find_free_times", "check"],
@@ -202,7 +203,7 @@ describe("a link to another part of the same page", () => {
 });
 
 describe("one that is set up", () => {
-  const open = async () => fireEvent.click(await screen.findByRole("button", { name: "Change Look up an order" }));
+  const open = async () => fireEvent.click(await screen.findByRole("button", { name: "Open Look up an order" }));
 
   it("says who uses it, and saves a change for all of them", async () => {
     const { calls } = await renderClientPage(
@@ -259,7 +260,8 @@ describe("one that is set up", () => {
     await open();
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
+    const question = (await screen.findByText("Delete this integration?")).closest("[role=dialog],[role=alertdialog]") as HTMLElement;
+    fireEvent.click(within(question).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === `${SETUPS}/setup-1`)).toBe(true));
   });
 
@@ -272,8 +274,10 @@ describe("one that is set up", () => {
       }),
     );
     await open();
-    fireEvent.click(await screen.findByRole("button", { name: "Keep one" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep this one, remove the other" }));
     await waitFor(() => expect(calls.some((c) => c.path === `${SETUPS}/setup-2/merge/setup-1`)).toBe(true));
+    // The notice stays a moment with its tick, so the press is seen to have worked.
+    expect((await screen.findAllByText("Done")).length).toBeGreaterThan(0);
   });
 
   it("moves an older after-call CRM record into the call in one press, and sends WhatsApp to Follow-ups", async () => {
@@ -283,12 +287,12 @@ describe("one that is set up", () => {
       <Shared />,
       routes({ [SETUPS]: [crm, whatsapp], [`PUT ${SETUPS}/s-crm`]: { ...crm, changed_agents: 0, kept: [], switched_off: [] } }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: /^Change Save callers/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Open Save callers/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Run it during the call" }));
     await waitFor(() => expect(bodyOf(calls, "PUT", `${SETUPS}/s-crm`)).toMatchObject({ trigger: "during_call", name: "save_to_crm" }));
     fireEvent.click(screen.getAllByRole("button", { name: /^Close/ })[0]!);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Change Send a WhatsApp message" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Send a WhatsApp message" }));
     expect((await screen.findByRole("link", { name: "Make a Follow-up" })).getAttribute("href")).toContain("/follow-ups");
   });
 });

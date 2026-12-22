@@ -35,7 +35,7 @@ import {
 } from "@/lib/whatsappMessage";
 
 const TOOL =
-  "press inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md border border-line px-2 text-meta font-medium text-ink [&:not(:disabled)]:hover:bg-ink/[0.04] disabled:cursor-default disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:min-w-11";
+  "press inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md border border-line px-2 text-meta font-semibold text-ink [&:not(:disabled)]:hover:bg-ink/[0.04] disabled:cursor-default disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:min-w-11";
 
 /** The words: styles, the details to put in, and the first thing wrong with them. */
 function WordsBox({
@@ -296,7 +296,7 @@ function AiHelp({
         <MessagePreview draft={{ ...words, button }} details={details} label="AI suggests" />
         {(written.check ?? []).length > 0 && (
           <div className="text-meta text-ink">
-            <p className="font-medium">Please check:</p>
+            <p className="font-semibold">Please check:</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
               {(written.check ?? []).map((doubt) => (
                 <li key={doubt}>{doubt}</li>

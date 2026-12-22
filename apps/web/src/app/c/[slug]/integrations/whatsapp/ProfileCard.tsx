@@ -10,11 +10,11 @@
 
 import { useId, useState } from "react";
 
-import { useActionFeedback, type ActionFeedback } from "@/components/arc/feedback";
-import { Drawer, DrawerSubmit } from "@/components/console/drawer";
+import { ActionButton, useActionFeedback, type ActionFeedback } from "@/components/arc/feedback";
+import { Drawer } from "@/components/console/drawer";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
-import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { NoticeBox, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
 import {
@@ -212,9 +212,16 @@ function EditDetails({
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
             Cancel
           </button>
-          <DrawerSubmit className={PRIMARY_BUTTON} disabled={!changed || save.isPending}>
-            {save.isPending ? "Saving…" : "Save"}
-          </DrawerSubmit>
+          <ActionButton
+            type="submit"
+            form={formId}
+            status={feedback.status}
+            retryable={feedback.retryable}
+            disabled={!changed}
+            pendingLabel="Saving…"
+          >
+            Save
+          </ActionButton>
         </>
       }
     >
@@ -224,8 +231,9 @@ function EditDetails({
         className="space-y-4"
         onSubmit={valid.onSubmit(() => save.mutate(change, { onSuccess: onClose }))}
       >
-        {feedback.error != null && <ProblemNotice error={feedback.error} />}
         <ProfileFields draft={draft} onChange={setDraft} form={form} valid={valid} />
+        {/* Last, beside the button: the form is taller than the drawer. */}
+        {feedback.error != null && <ProblemNotice error={feedback.error} />}
       </form>
     </Drawer>
   );

@@ -19,6 +19,7 @@ import {
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
+  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
@@ -26,6 +27,8 @@ import {
   formatIST,
   type NoticeTone,
 } from "@/components/ui";
+import { CopyButton } from "@/components/interior/copy-button";
+import { Why } from "@/components/why";
 import { useAgents } from "@/lib/api/agents";
 import { API_BASE } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -33,6 +36,8 @@ import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
 import { CopyRow } from "../../lead-sources/IssuedSecretNotice";
+import { OnceDrawer } from "../OnceDrawer";
+import { SEND_RESULTS } from "../anchors";
 import {
   useApiActivity,
   useApiKeys,
@@ -52,6 +57,11 @@ const STATE: Record<ApiKey["state"], { label: string; tone: NoticeTone }> = {
   revoked: { label: "Revoked", tone: "neutral" },
 };
 
+const CHECK_KEY = `curl ${API_BASE}/api/v1/me \\\n  -H "Authorization: Bearer YOUR_KEY"`;
+
+/** "640 ms", "1.1 s". */
+const tookWords = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
+
 /**
  * Keys for the business's own systems to use the public API (D-1047): make one, see what
  * each one did in the last day, renew it before it lapses, stop it at once.
@@ -69,7 +79,7 @@ export function DevelopersScreen() {
   const revoke = useRevokeApiKey(session);
   const revokeFeedback = useActionFeedback(revoke, { errorDisplay: "inline" });
   const renew = useRenewApiKey(session);
-  useActionFeedback(renew, { errorDisplay: "inline", successToast: "Renewed for 90 days" });
+  const renewFeedback = useActionFeedback(renew, { errorDisplay: "inline" });
   const [keyFilter, setKeyFilter] = useState<string | null>(null);
   const [failedOnly, setFailedOnly] = useState(false);
   const activity = useApiActivity(session, keyFilter, failedOnly, write.allowed);
@@ -135,16 +145,19 @@ export function DevelopersScreen() {
         </p>
       }
     >
-      <CopyRow
-        label="Check a key works"
-        value={`curl ${API_BASE}/api/v1/me -H "Authorization: Bearer YOUR_KEY"`}
-        copyLabel="Copy the command"
-      />
+      <p className="text-meta font-semibold text-ink-muted">Check a key works</p>
+      <div className="mt-1 flex items-start gap-1">
+        {/* Broken where a shell allows it: a line broken inside a word is copied wrong by eye. */}
+        <pre className="min-w-0 flex-1 rounded bg-surface-muted px-2 py-1 font-mono text-meta whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
+          {CHECK_KEY}
+        </pre>
+        <CopyButton value={CHECK_KEY} label="Copy the command" />
+      </div>
       <p className="mt-3 text-meta text-ink-muted">
         Calls that ring a phone need an <span className="font-mono">Idempotency-Key</span> header.
       </p>
       <p className="mt-1 text-meta text-ink-muted">
-        <Link href={href(`/c/${session.orgSlug}/integrations`)} className="underline">
+        <Link href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)} className="underline">
           Webhooks
         </Link>{" "}
         tell your system when calls finish.
@@ -159,7 +172,7 @@ export function DevelopersScreen() {
       <PageColumns side={firstRequest}>
         <Section
           panel
-          title="API keys"
+          title="Your keys"
           description="Each key works from a server, never from a web page."
           info={
             <p>
@@ -213,7 +226,8 @@ export function DevelopersScreen() {
                     <div className="flex shrink-0 gap-2">
                       <ActionButton
                         variant="secondary-sm"
-                        status={renew.isPending && renew.variables === key.id ? "pending" : undefined}
+                        status={renew.variables === key.id ? renewFeedback.status : undefined}
+                        successLabel="Renewed"
                         pendingLabel="Renewing…"
                         disabled={!write.allowed}
                         onClick={() => renew.mutate(key.id)}
@@ -237,18 +251,27 @@ export function DevelopersScreen() {
         </Section>
 
         <Section panel title="Recent requests" description="The last 100, newest first.">
-          <div className="mb-4 flex flex-wrap gap-2">
-            <FilterChip label="All keys" active={keyFilter === null} onClick={() => setKeyFilter(null)} />
-            {list?.map((key) => (
-              <FilterChip
-                key={key.id}
-                label={key.name}
-                active={keyFilter === key.id}
-                onClick={() => setKeyFilter(key.id)}
-              />
-            ))}
-            <FilterChip label="Refused only" active={failedOnly} onClick={() => setFailedOnly(!failedOnly)} />
-          </div>
+          {/* Nothing sent and nothing narrowed: there is nothing to filter. */}
+          {keyFilter === null && !failedOnly && !activity.data?.requests.length ? null : (
+            <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+              {list && list.length > 1 ? (
+                <div role="group" aria-label="Key" className="flex flex-wrap gap-2">
+                  <FilterChip label="All keys" active={keyFilter === null} onClick={() => setKeyFilter(null)} />
+                  {list.map((key) => (
+                    <FilterChip
+                      key={key.id}
+                      label={key.name}
+                      active={keyFilter === key.id}
+                      onClick={() => setKeyFilter(key.id)}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              <div role="group" aria-label="Result">
+                <FilterChip label="Refused only" active={failedOnly} onClick={() => setFailedOnly(!failedOnly)} />
+              </div>
+            </div>
+          )}
           {activity.isLoading ? (
             <Skeleton rows={3} label="Loading recent requests…" />
           ) : activity.error || !activity.data ? (
@@ -271,17 +294,15 @@ export function DevelopersScreen() {
                   </span>
                   {row.replayed && <span>answered from the first try</span>}
                   {!keyFilter && <span>{names.get(row.api_key_id) ?? ""}</span>}
-                  <span className="tabular-nums">{`${row.latency_ms} ms`}</span>
+                  <span className="tabular-nums">{tookWords(row.latency_ms)}</span>
                   <span className="tabular-nums">{formatIST(row.created_at)}</span>
                 </p>
                 {row.problem_code && (
-                  <details className="col-start-2 mt-1 min-w-0">
-                    <summary className="cursor-pointer text-ink-muted">
-                      <span className="font-mono">{row.problem_code}</span> · What to do
-                    </summary>
-                    <p className="mt-1 text-ink-muted">{row.remediation ?? "Check the request and try again."}</p>
-                    {row.trace_id && <p className="mt-1 font-mono text-ink-faint">{`Reference ${row.trace_id}`}</p>}
-                  </details>
+                  <Why label="Why, and what to do" className="col-start-2 mt-1 min-w-0">
+                    <p>{row.remediation ?? "Check the request and try again."}</p>
+                    <p className="font-mono [overflow-wrap:anywhere]">{row.problem_code}</p>
+                    {row.trace_id && <p className="font-mono [overflow-wrap:anywhere]">{`Reference ${row.trace_id}`}</p>}
+                  </Why>
                 )}
               </li>
             ))}
@@ -299,26 +320,15 @@ export function DevelopersScreen() {
         }}
       />
 
-      <Drawer
-        open={made !== null}
-        onClose={() => setMade(null)}
-        title="Your new key"
-        width="lg"
-        footer={
-          <button type="button" onClick={() => setMade(null)} className={PRIMARY_BUTTON}>
-            I&apos;ve saved it
-          </button>
-        }
-      >
+      <OnceDrawer open={made !== null} title="Your new key" onSaved={() => setMade(null)}>
         {made && (
-          <div className="space-y-3 text-body">
-            <p className="font-medium text-ink">Copy it now. We keep no copy and cannot show it again.</p>
+          <>
             <CopyRow label={made.key.name} value={made.secret} copyLabel="Copy the key" />
             <p className="text-meta text-ink-muted">Keep it on your server or in your automation tool.</p>
             <p className="text-meta text-ink-muted">Never put it in a web page or an app.</p>
-          </div>
+          </>
         )}
-      </Drawer>
+      </OnceDrawer>
 
       {stopping && (
         <ConfirmDialog
@@ -365,6 +375,11 @@ function MakeKeyDrawer({
   const [addresses, setAddresses] = useState("");
   const [rate, setRate] = useState("");
   const formId = "make-api-key";
+  const close = () => {
+    // The drawer stays mounted between openings, so a refusal would greet the next one.
+    create.reset();
+    onClose();
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -396,16 +411,21 @@ function MakeKeyDrawer({
   return (
     <Drawer
       open={open}
-      onClose={() => {
-        // The drawer stays mounted between openings, so a refusal would greet the next one.
-        create.reset();
-        onClose();
-      }}
+      onClose={close}
       title="Make an API key"
       description="We will ask for the code we email you."
       formId={formId}
       dirty={name.length > 0}
-      footer={<DrawerSubmit disabled={!name.trim() || create.isPending}>Make the key</DrawerSubmit>}
+      footer={
+        <>
+          <button type="button" onClick={close} className={SECONDARY_BUTTON}>
+            Cancel
+          </button>
+          <DrawerSubmit className={PRIMARY_BUTTON} disabled={!name.trim() || create.isPending}>
+            {create.isPending ? "Making it…" : "Make the key"}
+          </DrawerSubmit>
+        </>
+      }
     >
       <form id={formId} onSubmit={submit} noValidate className="space-y-5">
         {create.error && <ProblemNotice error={create.error} />}
@@ -434,7 +454,7 @@ function MakeKeyDrawer({
                 onChange={() => setPreset(p.id)}
               />
               <span>
-                <span className="font-medium text-ink">{p.label}</span>
+                <span className="font-semibold text-ink">{p.label}</span>
                 <span className="block text-meta text-ink-muted">{p.hint}</span>
               </span>
             </label>

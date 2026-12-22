@@ -85,7 +85,7 @@ async function openLeadSquared(): Promise<HTMLElement> {
 }
 
 function fill(dialog: HTMLElement, outcomeField = ""): void {
-  fireEvent.change(within(dialog).getByLabelText("API host"), {
+  fireEvent.change(within(dialog).getByLabelText("API address (host)"), {
     target: { value: "api-in21.leadsquared.com" },
   });
   fireEvent.change(within(dialog).getByLabelText("LeadSquared access key"), {
@@ -95,7 +95,7 @@ function fill(dialog: HTMLElement, outcomeField = ""): void {
     target: { value: "secret-value" },
   });
   if (outcomeField) {
-    fireEvent.change(within(dialog).getByLabelText(/Field for call results/), {
+    fireEvent.change(within(dialog).getByLabelText(/field for call results/), {
       target: { value: outcomeField },
     });
   }
@@ -128,6 +128,9 @@ describe("connecting LeadSquared", () => {
     });
     await screen.findByText("LeadSquared connected");
     expect(document.body.textContent).not.toContain("secret-value");
+    expect(screen.queryByRole("radio", { name: /LeadSquared/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("adds call results only with the field they are written to", async () => {
@@ -147,7 +150,7 @@ describe("connecting LeadSquared", () => {
     const dialog = await openLeadSquared();
     fill(dialog);
     fireEvent.click(within(dialog).getByRole("button", { name: "Send another detail from each call" }));
-    fireEvent.change(within(dialog).getByLabelText("LeadSquared field 2"), {
+    fireEvent.change(within(dialog).getByLabelText("Extra field 1"), {
       target: { value: "mx_Crop" },
     });
     const pick = within(dialog).getByLabelText("Fill it with");
@@ -195,7 +198,7 @@ describe("connecting LeadSquared", () => {
         },
       ],
     });
-    expect(await screen.findByText("LeadSquared keys saved")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /New signing secret/ })).toBeNull();
+    expect(await screen.findByText("Its keys are saved")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /New secret/ })).toBeNull();
   });
 });

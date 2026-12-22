@@ -79,7 +79,7 @@ function MenuPath({ path }: { path: string[] }) {
       {path.map((part, i) => (
         <span key={part} className="inline-flex items-center gap-1">
           {i > 0 && <ChevronRight aria-hidden className="h-3 w-3 text-ink-faint" />}
-          <span className="rounded-md border border-line px-1.5 py-0.5 font-medium text-ink">{part}</span>
+          <span className="rounded-md border border-line px-1.5 py-0.5 font-semibold text-ink">{part}</span>
         </span>
       ))}
     </span>

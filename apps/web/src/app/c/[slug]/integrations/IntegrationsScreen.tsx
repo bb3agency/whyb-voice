@@ -5,7 +5,6 @@ import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { Drawer } from "@/components/console/drawer";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
@@ -13,6 +12,7 @@ import {
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
+  SECONDARY_BUTTON,
   formatCount,
   formatCountOf,
   formatIST,
@@ -32,15 +32,20 @@ import {
 } from "@/lib/api/integrations";
 import { useCredentials } from "@/lib/api/actions";
 import { useClientRealm } from "@/lib/api/session";
+import { useWhatsApp } from "@/lib/api/whatsapp";
 
 import { CopyRow } from "../lead-sources/IssuedSecretNotice";
-import { AddDestinationDrawer } from "./AddDestinationDrawer";
+import { AddDestinationDrawer, type DestinationKind } from "./AddDestinationDrawer";
+import { SEND_RESULTS } from "./anchors";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { DeliveryLog } from "./DeliveryLog";
 import { EditEndpointDrawer } from "./EditEndpointDrawer";
 import { EndpointList } from "./EndpointList";
+import { OnceDrawer } from "./OnceDrawer";
+import { SectionBoundary } from "./SectionBoundary";
 import { SharedSetups } from "./SharedSetups";
 import { useIntegrationsCopilot } from "./copilot";
+import { destinationName } from "./destinationName";
 
 /**
  * The account's connections (D-700: the accounts agents act in during calls) and outbound
@@ -69,13 +74,19 @@ export function IntegrationsScreen() {
   // The dialog shows the refusal while open, the notice above the list after it closes.
   const deactivateFeedback = useActionFeedback(deactivate, { errorDisplay: "inline" });
   const options = useEndpointOptions(session);
-  const write = useWriteAccess(session, "org:manage", "change where events are sent");
+  const write = useWriteAccess(session, "org:manage", "change these connections");
   // Accounts and keys are the owner's to connect (`integrations.connect`), even when a
   // view-as operator may manage where events go.
   const connect = useActAccess(session, "org:manage", "integrations.connect", "connect or remove an account");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<DestinationKind | null>(null);
+  // The one just added: its row is brought into view and lit for a moment.
+  const [fresh, setFresh] = useState<string | null>(null);
+  // While an account needs reconnecting, that is the page's one filled button.
+  const [broken, setBroken] = useState(false);
+  const signedOut = useWhatsApp(session).data?.accounts.some((a) => a.status !== "disconnected" && a.token_state === "invalid");
   const [stopping, setStopping] = useState<Endpoint | null>(null);
   const [editing, setEditing] = useState<Endpoint | null>(null);
+  const [saved, setSaved] = useState<{ id: string; at: number } | null>(null);
   // A new signing secret: which endpoint is being asked about, then the secret, shown once.
   const rotate = useRotateEndpointSecret(session);
   const rotateFeedback = useActionFeedback(rotate, { errorDisplay: "inline" });
@@ -129,11 +140,11 @@ export function IntegrationsScreen() {
             ) : null}
             {live ? (
               live.length === 0 ? (
-                " Results go nowhere yet."
+                " Results stay in WHYB. Send them somewhere too."
               ) : (
                 <>
                   {" "}
-                  Results go to <b>{formatCountOf(live.length, "place")}</b>
+                  Results go to <b>{formatCountOf(live.length, "destination")}</b>
                   {paused > 0 ? (
                     <>
                       , <b>{formatCount(paused)}</b> paused
@@ -148,11 +159,11 @@ export function IntegrationsScreen() {
         actions={
           <button
             type="button"
-            onClick={() => setAdding(true)}
+            onClick={() => setAdding("webhook")}
             // Both forms are built from the options read: no answer, no forms.
             disabled={!write.allowed || !options.data}
             title={write.reason ?? undefined}
-            className={PRIMARY_BUTTON}
+            className={broken || signedOut ? SECONDARY_BUTTON : PRIMARY_BUTTON}
           >
             Add destination
           </button>
@@ -160,9 +171,14 @@ export function IntegrationsScreen() {
       />
       <RestrictionNote reason={write.reason} />
 
-      {connect.reason !== write.reason && <RestrictionNote reason={connect.reason} />}
-      <ConnectedAccounts session={session} canWrite={write.allowed} canConnect={connect.allowed}>
-        <SharedSetups session={session} canWrite={write.allowed} />
+      {/* One note: a reader who may change nothing needs no second one about accounts. */}
+      {write.allowed && <RestrictionNote reason={connect.reason} />}
+      <ConnectedAccounts session={session} canWrite={write.allowed} canConnect={connect.allowed} onBroken={setBroken}>
+        <SectionBoundary name="what your agents use on calls">
+          <SharedSetups session={session} canWrite={write.allowed} />
+        </SectionBoundary>
+        <div id={SEND_RESULTS} className="scroll-mt-5">
+        <SectionBoundary name="your destinations">
         <Section
           panel
           title="Send results to"
@@ -182,12 +198,16 @@ export function IntegrationsScreen() {
           {deactivate.error && !stopping && <ProblemNotice error={deactivate.error} />}
           <EndpointList
             endpoints={endpoints}
+            fresh={fresh}
+            saved={saved}
             write={write}
             busy={deactivate.isPending || rotate.isPending}
             onStop={setStopping}
             onRotate={setRotating}
             onEdit={setEditing}
-            onAdd={write.allowed && options.data ? () => setAdding(true) : undefined}
+            onAddSheet={
+              write.allowed && options.data?.sheets_delivery_available ? () => setAdding("sheet") : undefined
+            }
             onRetry={() => {
               void endpoints.refetch();
               if (options.error) void options.refetch();
@@ -203,8 +223,11 @@ export function IntegrationsScreen() {
             </p>
           </div>
         </Section>
+        </SectionBoundary>
+        </div>
       </ConnectedAccounts>
 
+      <SectionBoundary name="your recent deliveries">
       <DeliveryLog
         deliveries={deliveries}
         payloadAccess={payloadAccess}
@@ -216,6 +239,7 @@ export function IntegrationsScreen() {
         canResend={write.allowed}
         resend={resend}
       />
+      </SectionBoundary>
 
       {rotating && (
         <ConfirmDialog
@@ -249,29 +273,18 @@ export function IntegrationsScreen() {
         </ConfirmDialog>
       )}
 
-      <Drawer
-        open={issued !== null}
-        onClose={() => setIssued(null)}
-        title="Your new signing secret"
-        width="lg"
-        footer={
-          <button type="button" onClick={() => setIssued(null)} className={PRIMARY_BUTTON}>
-            I&apos;ve saved it
-          </button>
-        }
-      >
+      <OnceDrawer open={issued !== null} title="Your new signing secret" onSaved={() => setIssued(null)}>
         {issued && (
-          <div className="space-y-3 text-body">
-            <p className="font-medium text-ink">Copy this now — we will not show it again.</p>
+          <>
             <CopyRow label="Signing secret" value={issued.secret} copyLabel="Copy signing secret" />
             <p className="text-meta text-ink-muted">
               {issued.previous_secret_expires_at
                 ? `Old secret works until ${formatIST(issued.previous_secret_expires_at)}. Switch before then.`
                 : "The old secret has stopped. Use the new one now."}
             </p>
-          </div>
+          </>
         )}
-      </Drawer>
+      </OnceDrawer>
 
       {editing && options.data && (
         <EditEndpointDrawer
@@ -279,14 +292,19 @@ export function IntegrationsScreen() {
           catalogue={options.data.events}
           session={session}
           write={write}
+          onSaved={() => setSaved({ id: editing.id, at: Date.now() })}
           onClose={() => setEditing(null)}
         />
       )}
 
       {options.data && (
         <AddDestinationDrawer
-          open={adding}
-          onClose={() => setAdding(false)}
+          open={adding !== null}
+          startWith={adding ?? undefined}
+          onClose={(addedId) => {
+            setAdding(null);
+            setFresh(addedId ?? null);
+          }}
           session={session}
           options={options.data}
           write={write}
@@ -299,7 +317,7 @@ export function IntegrationsScreen() {
       {stopping && (
         <ConfirmDialog
           title="Stop sending to this destination?"
-          confirmLabel="Stop sending events"
+          confirmLabel="Stop sending"
           pendingLabel="Stopping…"
           successLabel="Stopped"
           cancelLabel="Keep sending"
@@ -312,7 +330,7 @@ export function IntegrationsScreen() {
           onConfirm={() => deactivate.mutate(stopping.id, { onSuccess: () => setStopping(null) })}
         >
           <p>
-            <span className="break-all font-mono text-ink">{stopping.name ?? stopping.url}</span> will stop
+            <span className="font-semibold text-ink [overflow-wrap:anywhere]">{stopping.kind === "webhook" ? stopping.url : destinationName(stopping)}</span> will stop
             receiving leads and call results immediately.
           </p>
           <p>

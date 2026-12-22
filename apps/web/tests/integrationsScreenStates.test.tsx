@@ -57,7 +57,7 @@ function render(over: Partial<Routes> = {}) {
 const FAILED = problem(503, { title: "Unavailable", detail: "Try again." });
 
 describe("the accounts list", () => {
-  it("asks one question per service: why not yet while it is off, why once it is on", async () => {
+  it("asks why only on a service that is on, and offers one way to ask for the others", async () => {
     await render();
     const list = (await screen.findByText("Google Calendar")).closest("ul");
     expect(list).not.toBeNull();
@@ -69,7 +69,8 @@ describe("the accounts list", () => {
         .filter((t) => t === "Why?" || t === "Why not yet?"),
     );
     // WhatsApp, last, asks none: its button opens its own section.
-    expect(questions).toEqual([["Why not yet?"], ["Why?"], ["Why?"], ["Why not yet?"], []]);
+    expect(questions).toEqual([[], ["Why?"], ["Why?"], [], []]);
+    expect(screen.getAllByRole("link", { name: "Ask us" })).toHaveLength(1);
   });
 });
 

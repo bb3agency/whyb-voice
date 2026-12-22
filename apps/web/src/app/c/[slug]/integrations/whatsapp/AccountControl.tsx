@@ -59,7 +59,7 @@ function Lines({ heading, lines, mark }: { heading: string; lines: readonly stri
 
 export function WhatWeCanDo() {
   return (
-    <Section headingLevel={3} title="What WHYB Voice can do">
+    <>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Lines heading="We can" lines={CAN} mark={<Check className="text-brand-strong dark:text-brand-bright" />} />
         <Lines heading="We cannot" lines={CANNOT} mark={<X className="text-ink-muted" />} />
@@ -70,7 +70,7 @@ export function WhatWeCanDo() {
           the number to another company.
         </Why>
       </div>
-    </Section>
+    </>
   );
 }
 
@@ -89,7 +89,7 @@ function ControlRow({
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0 grow basis-60">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-body font-medium text-ink">{label}</span>
+          <span className="text-body font-semibold text-ink">{label}</span>
           {pill}
         </p>
         {children && <div className="mt-0.5 text-body text-ink-muted">{children}</div>}
@@ -322,7 +322,7 @@ function History({
           return (
             <li key={row.id} className="flex items-start justify-between gap-3 py-3 first:pt-0">
               <div className="min-w-0">
-                <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">
+                <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
                   {row.lead_id ? (
                     <Link
                       href={href(`/c/${session.orgSlug}/leads/${row.lead_id}`)}

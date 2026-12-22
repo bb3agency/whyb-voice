@@ -32,7 +32,7 @@ export function UsedBy({
   if (!usage || ids.length === 0) return null;
   const { agents, sheets, messages } = together(usage, ids);
   const users = [
-    ...(agents.length ? [namesOf(agents)] : []),
+    ...(agents.length > 2 ? [`${agents[0]} and ${agents.length - 1} more`] : agents.length ? [namesOf(agents)] : []),
     ...(sheets ? [sheetsOf(sheets)] : []),
     ...(messages.length ? [`your ${messages.join(" and ")} ${messages.length === 1 ? "message" : "messages"}`] : []),
   ];

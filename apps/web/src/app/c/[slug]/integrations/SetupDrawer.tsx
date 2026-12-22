@@ -6,11 +6,12 @@
  */
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Drawer } from "@/components/console/drawer";
-import { TEXT_ACTION, TEXT_DANGER_LOOK } from "@/components/console/section";
+import { ConfirmDialog } from "@/components/confirmDialog";
+import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
+import { SavedTick } from "@/components/console/savedTick";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton, ToggleSwitch } from "@/components/ui";
 import {
@@ -32,6 +33,7 @@ import { IntegrationForm, hasForm } from "../agents/actions/IntegrationForm";
 import { everyone, integrationLine, integrationSummary, integrationTitle } from "../agents/actions/rows";
 import { namesOf, savedNote } from "../agents/actions/sharing";
 import { useSwitchOnWithheld } from "../agents/actions/viewAsWithheld";
+import { FootedDrawer } from "@/components/formFoot";
 
 export function SetupDrawer({
   parts,
@@ -39,10 +41,13 @@ export function SetupDrawer({
   takenNames,
   session,
   canWrite,
+  justMade = false,
   onClose,
 }: {
   parts: readonly ActionSetup[];
   startChanging: boolean;
+  /** It was set up a moment ago, so no agent has it yet. */
+  justMade?: boolean;
   takenNames: readonly string[];
   session: Session;
   canWrite: boolean;
@@ -54,13 +59,15 @@ export function SetupDrawer({
   useActionFeedback(save, { errorDisplay: "inline" });
   const [changing, setChanging] = useState(startChanging);
   const [note, setNote] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState(0);
   const first = parts[0]!;
   const { kind } = first;
   const editable = canWrite && hasForm(kind);
   const users = everyone(parts.map((p) => p.used_by));
+  const movable = useLinger(first.trigger === "after_call");
 
   return (
-    <Drawer
+    <FootedDrawer
       open
       onClose={onClose}
       title={integrationTitle(parts, eg)}
@@ -77,37 +84,61 @@ export function SetupDrawer({
           takenNames={takenNames}
           fields={null}
           saveLabel={users.length > 0 ? `Save for ${namesOf(users)}` : "Save"}
-          onSave={async (halves) => setNote(savedNote(await save.mutateAsync(halves)))}
+          onSave={async (halves) => {
+            setNote(savedNote(await save.mutateAsync(halves)));
+            setSavedAt(Date.now());
+          }}
           onDone={() => setChanging(false)}
         />
       ) : (
         <div className="space-y-8">
-          {first.trigger === "after_call" ? <AfterCallMove setup={first} session={session} /> : null}
+          {movable ? <AfterCallMove setup={first} session={session} /> : null}
           {note ? (
             <NoticeBox tone="info" title="Saved">
               {note}
             </NoticeBox>
           ) : null}
-          <SettingRows className="border-y border-line">
+          {/* The drawer's own head already draws a line above the first thing in it. */}
+          <SettingRows className={`border-b border-line ${note || movable ? "border-t" : "-mt-3"}`}>
             <SettingRow
-              label="Set up"
+              label="Settings"
               hint="A campaign or line that changed something keeps its own."
               value={integrationSummary(parts, accounts) || "Nothing yet"}
               action={
                 editable ? (
-                  <button type="button" className={TEXT_ACTION} onClick={() => setChanging(true)}>
-                    Change
-                  </button>
+                  <span className="flex items-center gap-3">
+                    {note ? null : <SavedTick at={savedAt} />}
+                    <button type="button" className={TEXT_ACTION} onClick={() => setChanging(true)}>
+                      Change
+                    </button>
+                  </span>
                 ) : undefined
               }
             />
           </SettingRows>
+          {justMade && users.length === 0 ? (
+            <NoticeBox tone="ok" title="Saved. Now choose who may use it." role="status" />
+          ) : null}
           <WhoMayUseIt parts={parts} session={session} canWrite={canWrite} />
-          <Tidy parts={parts} session={session} canWrite={canWrite} inUse={users.length > 0} onGone={onClose} />
+          <Tidy parts={parts} session={session} canWrite={canWrite} users={users} onGone={onClose} />
         </div>
       )}
-    </Drawer>
+    </FootedDrawer>
   );
+}
+
+/** True for two seconds after its reason has gone, so the button that did the work is seen to say so. */
+function useLinger(here: boolean): boolean {
+  const [held, setHeld] = useState(here);
+  useEffect(() => {
+    if (here) {
+      setHeld(true);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setHeld(false), 2_000);
+    return () => window.clearTimeout(timer);
+  }, [here]);
+  return here || held;
 }
 
 function WhoMayUseIt({
@@ -124,13 +155,14 @@ function WhoMayUseIt({
   const use = useUseSetup(session);
   const useFeedback = useActionFeedback(use, { errorDisplay: "inline" });
   const everyAgent = useSetEveryAgent(session);
-  useActionFeedback(everyAgent, { errorDisplay: "inline" });
+  const everyFeedback = useActionFeedback(everyAgent, { errorDisplay: "inline" });
   const onWithheld = useSwitchOnWithheld(session);
   // On for an agent only when every half is.
   const has = (id: string) => parts.every((p) => p.used_by.some((a) => a.id === id));
   const all = parts.every((p) => p.every_agent);
   const setupIds = parts.map((p) => p.id);
-  const outcome = everyAgent.data;
+  // What could not take it is true only until the owner switches every agent off again.
+  const outcome = everyAgent.variables?.enabled ? everyAgent.data : undefined;
 
   return (
     <section className="space-y-3">
@@ -138,8 +170,10 @@ function WhoMayUseIt({
       {parts.every((p) => p.may_be_every_agent) || all ? (
         <ToggleSwitch
           label="Every agent, new ones too"
-          checked={all}
-          disabled={!canWrite || everyAgent.isPending || (!all && onWithheld !== null)}
+          hint={!all && agents.data && agents.data.length > 0 && agents.data.every((a) => has(a.id)) ? "On for all of them now, but not for new ones." : undefined}
+          checked={everyAgent.isPending ? everyAgent.variables.enabled : all}
+          status={everyFeedback.status}
+          disabled={!canWrite || (!all && onWithheld !== null)}
           onChange={(enabled) => everyAgent.mutate({ setupIds, enabled })}
         />
       ) : null}
@@ -163,7 +197,7 @@ function WhoMayUseIt({
               <span className="min-w-0 text-body text-ink [overflow-wrap:anywhere]">{agent.name}</span>
               {has(agent.id) ? (
                 <span className="flex shrink-0 items-center gap-x-4">
-                  <span className="text-meta text-ink-muted">On</span>
+                  <span className="text-meta text-ink-muted">Allowed</span>
                   <Link
                     className={TEXT_ACTION}
                     aria-label={`Open ${agent.name}`}
@@ -177,11 +211,11 @@ function WhoMayUseIt({
                   variant="secondary-sm"
                   aria-label={`Let ${agent.name} use it`}
                   status={use.variables?.agentId === agent.id ? useFeedback.status : "idle"}
-                  successLabel="On"
+                  successLabel="Allowed"
                   disabled={!canWrite || onWithheld !== null || (use.isPending && use.variables?.agentId !== agent.id)}
                   onClick={() => use.mutate({ agentId: agent.id, setupIds })}
                 >
-                  Switch on
+                  Allow
                 </ActionButton>
               )}
             </li>
@@ -191,7 +225,15 @@ function WhoMayUseIt({
       {use.error ? <ProblemNotice error={use.error} /> : null}
       <RestrictionNote reason={onWithheld} />
       <p className="text-meta text-ink-muted">
-        For campaigns and lines you have, switch it on there.
+        Then switch it on in{" "}
+        <Link className="underline underline-offset-2" href={href(`/c/${session.orgSlug}/campaigns`)}>
+          each campaign
+        </Link>{" "}
+        and{" "}
+        <Link className="underline underline-offset-2" href={href(`/c/${session.orgSlug}/inbound`)}>
+          each line
+        </Link>{" "}
+        you already have. New ones start with it.
       </p>
     </section>
   );
@@ -202,13 +244,14 @@ function Tidy({
   parts,
   session,
   canWrite,
-  inUse,
+  users,
   onGone,
 }: {
   parts: readonly ActionSetup[];
   session: Session;
   canWrite: boolean;
-  inUse: boolean;
+  /** The agents that have it: it goes only once none does. */
+  users: ReturnType<typeof everyone>;
   onGone: () => void;
 }) {
   const merge = useMergeSetups(session);
@@ -218,9 +261,13 @@ function Tidy({
   const [sure, setSure] = useState(false);
   const twins = parts.flatMap((p) => p.twins.map((t) => ({ setupId: t.id, into: p.id })));
 
+  const shown = useLinger(twins.length > 0);
+  const count = useRef(twins.length);
+  if (twins.length > 0) count.current = twins.length;
+
   return (
     <>
-      {twins.length > 0 && canWrite ? (
+      {shown && canWrite ? (
         <NoticeBox
           tone="info"
           title="You have set this up more than once"
@@ -231,7 +278,7 @@ function Tidy({
               successLabel="Done"
               onClick={() => merge.mutate(twins)}
             >
-              Keep one
+              Keep this one, remove {count.current === 1 ? "the other" : `${count.current} others`}
             </ActionButton>
           }
         >
@@ -239,27 +286,37 @@ function Tidy({
           {merge.error ? <ProblemNotice error={merge.error} /> : null}
         </NoticeBox>
       ) : null}
-      {canWrite && !inUse ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4">
-          {sure ? <p className="text-body text-ink">Delete it? This cannot be undone.</p> : null}
-          <ActionButton
-            variant="text"
-            className={TEXT_DANGER_LOOK}
-            status={removeFeedback.status}
-            pendingLabel="Deleting…"
-            successLabel="Deleted"
-            onClick={() => (sure ? remove.mutate(parts.map((p) => p.id), { onSuccess: onGone }) : setSure(true))}
-          >
-            {sure ? "Yes, delete it" : "Delete"}
-          </ActionButton>
-          {sure ? (
-            <button type="button" className={TEXT_ACTION} onClick={() => setSure(false)}>
-              Keep it
+      {canWrite ? (
+        <div className="border-t border-line pt-3">
+          {users.length > 0 ? (
+            <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
+              To delete it, first switch it off for {namesOf(users)}.
+            </p>
+          ) : (
+            <button type="button" className={TEXT_ACTION_DANGER} onClick={() => setSure(true)}>
+              Delete
             </button>
-          ) : null}
+          )}
         </div>
       ) : null}
-      {remove.error ? <ProblemNotice error={remove.error} /> : null}
+      {sure ? (
+        <ConfirmDialog
+          title="Delete this integration?"
+          confirmLabel="Delete"
+          pendingLabel="Deleting…"
+          successLabel="Deleted"
+          cancelLabel="Keep it"
+          status={removeFeedback.status}
+          error={remove.error}
+          onCancel={() => {
+            remove.reset();
+            setSure(false);
+          }}
+          onConfirm={() => remove.mutate(parts.map((p) => p.id), { onSuccess: onGone })}
+        >
+          <p>No agent uses it. This cannot be undone.</p>
+        </ConfirmDialog>
+      ) : null}
     </>
   );
 }

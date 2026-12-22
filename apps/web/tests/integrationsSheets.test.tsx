@@ -292,6 +292,34 @@ describe("the event catalogue", () => {
     expect(sent.include_transcript).toBe(false);
   });
 
+  it("ends with a test to send and Done, once the secret is saved", async () => {
+    const id = "0192f0aa-1111-7000-8000-000000000001";
+    const { calls } = await render({
+      "POST /v1/integrations/endpoints": {
+        id,
+        url: "https://crm.example.com/hook",
+        events: ["lead.created"],
+        active: true,
+        secret: "shown-once",
+      },
+      [`POST /v1/integrations/endpoints/${id}/test`]: { delivery_id: "d-test", event: "lead.created" },
+    });
+    const dialog = await choose("webhook");
+    fireEvent.change(within(dialog).getByLabelText("Where should we send them?"), {
+      target: { value: "https://crm.example.com/hook" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send to this address" }));
+    fireEvent.click(await screen.findByRole("button", { name: "I've saved it" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Send a test" }));
+    await waitFor(() => expect(calls.some((c) => c.path === `/v1/integrations/endpoints/${id}/test`)).toBe(true));
+    // The form and its kinds are gone: nothing can be added twice from here.
+    expect(screen.queryByRole("button", { name: "Send to this address" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /Google Sheet/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("does not offer 'a call recording is ready' to a spreadsheet", async () => {
     // Its link expires within minutes; a cell holding it is a dead link, and the API
     // refuses the event for a sheet.
@@ -418,6 +446,11 @@ describe("registering a Google Sheet", () => {
 
     await screen.findByText("Sheet added");
     expect(document.body.textContent).toContain("New events will be added to the");
+    // A second press would make a second sheet and write every event twice.
+    expect(screen.queryByRole("button", { name: "Add sheet" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Open the sheet/ }).getAttribute("href")).toContain("1AbCdEfGhIjKlMnOpQrStUvWxYz");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("makes a new spreadsheet, and never a second one when the next step fails", async () => {
@@ -605,7 +638,7 @@ describe("D-587 on the create paths", () => {
     });
 
     await screen.findByText(
-      /Only an account owner can change where events are sent/,
+      /Only an account owner can change these connections/,
     );
     // Both forms are reached through one button since the round-2 redesign; it is the gate.
     expect(screen.getByRole("button", { name: "Add destination" })).toHaveProperty(

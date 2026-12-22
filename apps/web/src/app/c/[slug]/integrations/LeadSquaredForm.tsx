@@ -1,15 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import { PasswordInput } from "@/components/passwordInput";
 import {
   FIELD_HINT,
   FIELD_LABEL,
-  NoticeBox,
   ProblemNotice,
+  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
 } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
@@ -17,8 +18,10 @@ import type { WriteAccess } from "@/lib/api/hooks";
 import { useCreateLeadSquaredEndpoint } from "@/lib/api/integrations";
 import { capturedDetails, useLeadFields, type LeadFields } from "@/lib/api/leadFields";
 
+import type { AddedDestination } from "./DestinationAdded";
 import { INPUT } from "./EventChoices";
 import { EveryCallChoice } from "./EveryCallChoice";
+import { FormFoot } from "@/components/formFoot";
 
 /**
  * SEND LEADS AND CALL RESULTS TO LEADSQUARED (D-942) — one form, three things to paste from
@@ -53,7 +56,20 @@ interface ExtraField {
   readonly attribute: string;
   readonly detail: string;
 }
-export function LeadSquaredForm({ session, write }: { session: Session; write: WriteAccess }) {
+
+export function LeadSquaredForm({
+  session,
+  write,
+  onAdded,
+  onClose,
+}: {
+  session: Session;
+  write: WriteAccess;
+  /** Connected: the drawer shows its ending in place of this form. */
+  onAdded: (added: AddedDestination) => void;
+  onClose: () => void;
+}) {
+  const formId = useId();
   const create = useCreateLeadSquaredEndpoint(session);
   const feedback = useActionFeedback(create, { errorDisplay: "inline" });
   const valid = useFormValidation();
@@ -67,14 +83,6 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
   const accessTrack = valid.track("accessKey", "Paste the access key.");
   const secretTrack = valid.track("secretKey", "Paste the secret key.");
 
-  if (create.isSuccess) {
-    return (
-      <NoticeBox tone="ok" title="LeadSquared connected">
-        New leads now go to {create.data.api_host}.
-      </NoticeBox>
-    );
-  }
-
   const field = outcomeField.trim();
   const chosen: Record<string, string> = Object.fromEntries(
     extras
@@ -87,24 +95,34 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
     setExtras((rows) => rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
   return (
     <form
+      id={formId}
       className="space-y-3"
       noValidate
       onSubmit={valid.onSubmit(() =>
-        create.mutate({
-          api_host: host.trim(),
-          access_key: accessKey.trim(),
-          secret_key: secretKey.trim(),
-          events: sendsCalls ? ["lead.created", "call.completed"] : ["lead.created"],
-          fields: mapped,
-          every_call: everyCall,
-        }),
+        create.mutate(
+          {
+            api_host: host.trim(),
+            access_key: accessKey.trim(),
+            secret_key: secretKey.trim(),
+            events: sendsCalls ? ["lead.created", "call.completed"] : ["lead.created"],
+            fields: mapped,
+            every_call: everyCall,
+          },
+          {
+            onSuccess: (made) =>
+              onAdded({
+                id: made.id,
+                title: "LeadSquared connected",
+                now: `${sendsCalls ? "New leads and call results" : "New leads"} now go to ${made.api_host}.`,
+              }),
+          },
+        ),
       )}
     >
-      {create.error ? <ProblemNotice error={create.error} /> : null}
       <p className={FIELD_HINT}>In LeadSquared: My Profile → Settings → API and Webhooks.</p>
       <div>
         <label className="block">
-          <span className={FIELD_LABEL}>API host</span>
+          <span className={FIELD_LABEL}>API address (host)</span>
           <input
             {...valid.field("host", "Paste the host from LeadSquared.")}
             required
@@ -150,7 +168,7 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
         </span>
       </div>
       <label className="block">
-        <span className={FIELD_LABEL}>Field for call results (optional)</span>
+        <span className={FIELD_LABEL}>LeadSquared field for call results (optional)</span>
         <input
           value={outcomeField}
           disabled={!write.allowed}
@@ -164,9 +182,9 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
         </span>
       </label>
       {extras.map((extra, index) => (
-        <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div key={index} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
           <label className="block">
-            <span className={FIELD_LABEL}>LeadSquared field {index + 2}</span>
+            <span className={FIELD_LABEL}>Extra field {index + 1}</span>
             <input
               value={extra.attribute}
               disabled={!write.allowed}
@@ -192,6 +210,14 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
               ))}
             </select>
           </label>
+          <button
+            type="button"
+            className={`${TEXT_ACTION} max-sm:justify-self-start`}
+            aria-label={`Remove extra field ${index + 1}`}
+            onClick={() => setExtras((rows) => rows.filter((_, i) => i !== index))}
+          >
+            Remove
+          </button>
         </div>
       ))}
       <button
@@ -203,15 +229,23 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
         Send another detail from each call
       </button>
       <EveryCallChoice value={everyCall} onChange={setEveryCall} disabled={!write.allowed} />
-      <ActionButton
-        type="submit"
-        status={feedback.status}
-        disabled={!write.allowed}
-        pendingLabel="Checking your keys…"
-        successLabel="Connected"
-      >
-        Connect LeadSquared
-      </ActionButton>
+      {/* Last, beside the button: the form is taller than the drawer. */}
+      {create.error ? <ProblemNotice error={create.error} /> : null}
+      <FormFoot>
+        <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
+          Cancel
+        </button>
+        <ActionButton
+          type="submit"
+          form={formId}
+          status={feedback.status}
+          disabled={!write.allowed}
+          pendingLabel="Checking your keys…"
+          successLabel="Connected"
+        >
+          Connect LeadSquared
+        </ActionButton>
+      </FormFoot>
     </form>
   );
 }

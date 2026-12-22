@@ -13,7 +13,7 @@
  * job (REDESIGN-2). The wire body is unchanged.
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -21,12 +21,13 @@ import { ServiceLogo } from "@/components/console/serviceLogo";
 import { SettingRows } from "@/components/console/settingRow";
 import { useFormValidation } from "@/components/formValidation";
 import { Why } from "@/components/why";
-import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
+import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { useCredentials, type ActionToolInput } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useWhatsApp } from "@/lib/api/whatsapp";
 
+import { FormFoot } from "@/components/formFoot";
 import { AccountRow } from "./AccountRow";
 import { DEFAULT_INSTRUCTIONS, NAME_BASE, defaultParams, uniqueName } from "./jobs";
 import { KindFields, buildConfig, initialDraft, type KindDraft } from "./KindFields";
@@ -99,6 +100,7 @@ export function ActionForm({
     },
     { errorDisplay: "inline" },
   );
+  const formId = useId();
   const [touched, setTouched] = useState(false);
   useUnsavedGuard(touched && submit.status !== "success");
   const valid = useFormValidation();
@@ -126,6 +128,24 @@ export function ActionForm({
   const signedIn = whatsapp.data?.accounts.some((a) => a.status === "connected") === true;
   const [ownKey, setOwnKey] = useState(existing !== undefined && existing.provider !== "meta_cloud");
   const holdsKey = creds.data?.some((c) => ["aisensy", "interakt", "meta_cloud"].includes(c.kind)) === true;
+  // Once, when the accounts land: a new set-up starts on a service that is connected, never on
+  // one the owner would first have to notice is not theirs.
+  const started = useRef(existing !== undefined);
+  useEffect(() => {
+    if (started.current || !creds.data) return;
+    started.current = true;
+    const holds = (accountKind: string | null) => creds.data.some((c) => c.kind === accountKind);
+    if (kind === "payment_link") {
+      const sender = ["meta_cloud", "aisensy", "interakt"].find(holds);
+      if (sender) setDraft((d) => (d.msg_credential_id ? d : { ...d, msg_provider: sender }));
+    } else if ((kind === "crm" || kind === "caller_lookup") && !holds(credentialKindFor(kind, provider))) {
+      const next = choices?.find((c) => holds(credentialKindFor(kind, c.value)))?.value;
+      if (next) {
+        setProvider(next);
+        setParams(defaultParams(kind, next));
+      }
+    }
+  }, [creds.data, kind, provider, choices]);
   const pickCredential = useCallback((id: string) => setCredentialId(id), []);
 
   // Once, when the reads land: a new action uses the connected WhatsApp, or the key there is.
@@ -195,16 +215,17 @@ export function ActionForm({
     return (
       <div>
         <ConnectWhatsApp session={session} onOwnKey={() => setOwnKey(true)} />
-        <div className="flex justify-end">
-          <button type="button" className={TEXT_ACTION} onClick={onDone}>
+        <FormFoot>
+          <button type="button" className={SECONDARY_BUTTON} onClick={onDone}>
             Cancel
           </button>
-        </div>
+        </FormFoot>
       </div>
     );
   }
   return (
     <form
+      id={formId}
       className="min-w-0"
       noValidate
       onChange={() => setTouched(true)}
@@ -367,20 +388,20 @@ export function ActionForm({
             <ProblemNotice error={submit.error} />
           </div>
         ) : null}
-        {/* The button's waiting reason (its sibling <p>) takes a line of its own under the pair. */}
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-x-5 gap-y-2 [&>p]:basis-full [&>p]:text-right">
-          <button type="button" className={TEXT_ACTION} onClick={onDone}>
+        <FormFoot>
+          <button type="button" className={SECONDARY_BUTTON} onClick={onDone}>
             Cancel
           </button>
           <ActionButton
             type="submit"
+            form={formId}
             status={submit.status}
             successLabel="Saved"
             waitingFor={waitingFor}
           >
             {saveLabel}
           </ActionButton>
-        </div>
+        </FormFoot>
       </div>
     </form>
   );

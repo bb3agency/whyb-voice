@@ -9,17 +9,18 @@ import {
   FIELD_LABEL,
   NOTICE_BAR,
   NOTICE_BASE,
+  NoticeBox,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
-  ScrollRegion,
   Skeleton,
   formatCount,
   formatIST,
 } from "@/components/ui";
-import { CARD } from "@/components/console/dataTable";
+import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
+import { InfoTip } from "@/components/console/infoTip";
 import { Why } from "@/components/why";
 import type { WriteAccess } from "@/lib/api/hooks";
 import {
@@ -32,7 +33,7 @@ import {
   useResumeEndpoint,
   useSendTestDelivery,
   type DeliveryStatus,
-  type Endpoint,
+  type Delivery,
   type OutboundEvent,
   type useResendDelivery,
 } from "@/lib/api/integrations";
@@ -41,6 +42,9 @@ import { hasKey, lookup } from "@/lib/lookup";
 import { StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
 import { plainWords, wordsFor } from "@/lib/plainWords";
+
+import { destinationName } from "./destinationName";
+import { PayloadDrawer } from "./PayloadDrawer";
 
 /**
  * DELIVERIES ARE SHOWN, INCLUDING THE FAILURES. An integration that quietly stops is
@@ -134,15 +138,9 @@ function useLogControls(canResend: boolean) {
   };
 }
 
-function destinationName(endpoint: Endpoint): string {
-  if (endpoint.kind === "google_sheets") return "Google Sheet";
-  if (endpoint.kind === "leadsquared") return "LeadSquared";
-  try {
-    return new URL(endpoint.url ?? "").host || "Webhook";
-  } catch {
-    return "Webhook";
-  }
-}
+/** Rows shown before "Show all": the log answers "did today's arrive?" without six screens of it. */
+const FIRST = 10;
+
 export function DeliveryLog({
   deliveries,
   payloadAccess,
@@ -168,6 +166,106 @@ export function DeliveryLog({
 }) {
   const controls = useLogControls(canResend);
   const shown = controls.filtered ? controls.narrowed : deliveries;
+  const [all, setAll] = useState(false);
+  const endpointById = new Map(controls.all?.map((endpoint) => [endpoint.id, endpoint]));
+  const columns: DataColumn<Delivery>[] = [
+    {
+      id: "event",
+      header: "What happened",
+      width: "grow",
+      cell: (delivery) => {
+        const endpoint = delivery.endpoint_id ? endpointById.get(delivery.endpoint_id) : undefined;
+        return (
+          <>
+            <span className="text-ink">
+              {delivery.event_type
+                ? (eventLabel(delivery.event_type) ?? plainWords(delivery.event_type.replace(/\./g, " ")))
+                : "—"}
+            </span>
+            {delivery.is_test && <span className="ml-2 text-meta text-ink-muted">Test</span>}
+            {endpoint ? (
+              <span className="block text-meta font-normal text-ink-muted [overflow-wrap:anywhere]">
+                To {destinationName(endpoint)}
+              </span>
+            ) : null}
+          </>
+        );
+      },
+    },
+    {
+      id: "result",
+      header: "Result",
+      card: "block",
+      cell: (delivery) => (
+        <>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <StatusPill tone={lookup(STATUS_TONE, delivery.status) ?? "neutral"}>
+              {delivery.status ? wordsFor(STATUS_WORDS, delivery.status) : "—"}
+            </StatusPill>
+            {delivery.next_attempt_at && (
+              <span className="text-meta text-ink-muted">next try {formatIST(delivery.next_attempt_at)}</span>
+            )}
+            {delivery.resendable && canResend && (
+              <ActionButton
+                variant="secondary-sm"
+                status={resend.isPending && resend.variables === delivery.id ? "pending" : "idle"}
+                pendingLabel="Sending…"
+                onClick={() => resend.mutate(delivery.id)}
+                // One resend at a time; the row being sent spins, the others hold.
+                disabled={resend.isPending && resend.variables !== delivery.id}
+                aria-label={`Send this ${eventLabel(delivery.event_type ?? "") ?? "delivery"} again`}
+              >
+                Send again
+              </ActionButton>
+            )}
+          </div>
+          {/* The reason a row did not arrive, worded by the server for its kind. */}
+          {delivery.why ? <Why className="mt-1">{delivery.why}</Why> : null}
+        </>
+      ),
+    },
+    {
+      id: "tries",
+      header: "Tries",
+      width: "fit",
+      cell: (delivery) => <span className="tabular-nums text-ink-muted">{delivery.attempts}</span>,
+    },
+    {
+      id: "when",
+      header: "When",
+      align: "right",
+      width: "fit",
+      cell: (delivery) => <span className="text-meta text-ink-muted">{formatIST(delivery.last_at)}</span>,
+    },
+    // Only for a reader who could use it: a permanently empty column is a promise the screen
+    // cannot keep.
+    ...(mayReadPayload
+      ? [
+          {
+            id: "sent",
+            header: "Sent",
+            align: "right" as const,
+            width: "fit" as const,
+            cell: (delivery: Delivery) =>
+              delivery.payload_stored ? (
+                <ActionButton
+                  variant="secondary-sm"
+                  status={openPayload === delivery.id && payloadStatus === "pending" ? "pending" : "idle"}
+                  onClick={() => onTogglePayload(delivery.id)}
+                  pendingLabel="Opening…"
+                >
+                  View
+                </ActionButton>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-meta text-ink-muted">
+                  No copy
+                  <InfoTip label="No copy kept">It was too old, erased, or had no customer in it.</InfoTip>
+                </span>
+              ),
+          },
+        ]
+      : []),
+  ];
   return (
     <Section panel title="Recent deliveries" description="What we sent to your destinations, and whether it arrived.">
       {controls.paused.map((endpoint) => (
@@ -186,18 +284,27 @@ export function DeliveryLog({
             retryable={controls.resumeFeedback.retryable}
             pendingLabel="Resuming…"
             disabled={controls.resume.isPending && controls.resume.variables !== endpoint.id}
-            onClick={() => controls.resumeFeedback.run(endpoint.id)}
+            onClick={() => {
+              controls.test.reset();
+              controls.resumeFeedback.run(endpoint.id);
+            }}
           >
             Resume
           </ActionButton>
         </div>
       ))}
-      {controls.resume.error && <ProblemNotice error={controls.resume.error} />}
+      {controls.resume.error && (
+        <div className="mb-4">
+          <ProblemNotice error={controls.resume.error} />
+        </div>
+      )}
       {controls.resume.data?.resumed && (
-        <p role="status" className="mb-3 text-meta text-ink-muted">
-          Resumed. Sending {formatCount(controls.resume.data.replayed)} kept{" "}
-          {controls.resume.data.replayed === 1 ? "delivery" : "deliveries"}, oldest first.
-        </p>
+        <div className="mb-4">
+          <NoticeBox tone="ok" title="Resumed" role="status">
+            Sending {formatCount(controls.resume.data.replayed)} kept{" "}
+            {controls.resume.data.replayed === 1 ? "delivery" : "deliveries"}, oldest first.
+          </NoticeBox>
+        </div>
       )}
 
       {/* With no destination there is nothing to narrow and nothing to test: the empty
@@ -249,7 +356,7 @@ export function DeliveryLog({
             </select>
           </label>
           <label className="min-w-40 flex-1">
-            <span className={FIELD_LABEL}>Event</span>
+            <span className={FIELD_LABEL}>What happened</span>
             <select
               className={FIELD}
               value={controls.event}
@@ -272,19 +379,31 @@ export function DeliveryLog({
               status={controls.testFeedback.status}
               retryable={controls.testFeedback.retryable}
               pendingLabel="Sending…"
-              title="Sends one signed delivery with made-up data."
-              onClick={() => controls.chosen && controls.testFeedback.run(controls.chosen.id)}
+              onClick={() => {
+                controls.resume.reset();
+                if (controls.chosen) controls.testFeedback.run(controls.chosen.id);
+              }}
             >
               Send a test
             </ActionButton>
           )}
+          {canResend && controls.chosen?.kind === "webhook" && controls.chosen.active && (
+            <p className="basis-full text-meta text-ink-muted">A test is one signed delivery with made-up data.</p>
+          )}
         </div>
       )}
-      {controls.test.error && <ProblemNotice error={controls.test.error} />}
-      {controls.test.isSuccess && (
-        <p role="status" className="mb-3 text-meta text-ink-muted">
-          Test sent. It shows below in a few seconds.
-        </p>
+      {controls.test.error && (
+        <div className="mb-4">
+          <ProblemNotice error={controls.test.error} />
+        </div>
+      )}
+      {/* Gone once its row is in the list below. */}
+      {controls.test.data && !shown.data?.some((d) => d.id === controls.test.data?.delivery_id) && (
+        <div className="mb-4">
+          <NoticeBox tone="ok" title="Test sent" role="status">
+            It shows below in a few seconds.
+          </NoticeBox>
+        </div>
       )}
 
       {/* Why the payload column is not here — said ONLY when the answer is ours rather
@@ -294,7 +413,11 @@ export function DeliveryLog({
           already has the shell's read-only banner. `unknown` is the case that had no
           voice at all: a dead `/v1/me` withdrew the column exactly like a refusal. */}
       <RestrictionNote reason={payloadAccess.unknown ? payloadAccess.reason : null} />
-      {resend.error && <ProblemNotice error={resend.error} />}
+      {resend.error && (
+        <div className="mb-4">
+          <ProblemNotice error={resend.error} />
+        </div>
+      )}
 
       {/* A failed read AND a paused one (offline: not loading, `error === null`,
           `data === undefined`) both refuse here, so the card never falls through to
@@ -308,96 +431,19 @@ export function DeliveryLog({
           onRetry={() => shown.refetch()}
         />
       ) : shown.data.length ? (
-        <ScrollRegion label="Delivery log" className="scroll-shadow-x">
-          {/* Stacked rows below `sm` (the DataTable card pattern): a 500px floor in a 360px
-              phone left the result and its resend button off the right edge. */}
-          <table className={`w-full text-body sm:min-w-[500px] ${CARD.table}`}>
-          <thead className={CARD.head}>
-            <tr className="border-b border-line text-left text-meta text-ink-muted">
-              <th className="pb-2 font-semibold">Event</th>
-              <th className="pb-2 font-semibold">Result</th>
-              <th className="pb-2 font-semibold">Tries</th>
-              <th className="pb-2 text-right font-semibold">When</th>
-              {/* Only rendered for a reader who could use it. A permanently empty
-                  column is a promise the screen cannot keep. */}
-              {mayReadPayload && <th className="pb-2 text-right font-semibold">Sent</th>}
-            </tr>
-          </thead>
-          <tbody className={`divide-y divide-line ${CARD.body}`}>
-            {shown.data.map((delivery) => (
-              <tr key={delivery.id} className={`${CARD.row} max-sm:px-0!`}>
-                <td className={`py-3 ${CARD.title}`}>
-                  <span className="text-meta text-ink">
-                    {delivery.event_type ? (eventLabel(delivery.event_type) ?? plainWords(delivery.event_type.replace(/\./g, " "))) : "—"}
-                  </span>
-                  {delivery.is_test && <span className="ml-2 text-meta text-ink-muted">Test</span>}
-                </td>
-                <td data-label="Result" className={`py-3 ${CARD.field}`}>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:flex-col max-sm:items-end">
-                  <StatusPill tone={lookup(STATUS_TONE, delivery.status) ?? "neutral"}>
-                    {delivery.status ? wordsFor(STATUS_WORDS, delivery.status) : "—"}
-                  </StatusPill>
-                  {delivery.next_attempt_at && (
-                    <span className="text-meta text-ink-muted">
-                      next try {formatIST(delivery.next_attempt_at)}
-                    </span>
-                  )}
-                  {delivery.resendable && canResend && (
-                    <ActionButton
-                      variant="secondary-sm"
-                      status={resend.isPending && resend.variables === delivery.id ? "pending" : "idle"}
-                      pendingLabel="Sending…"
-                      onClick={() => resend.mutate(delivery.id)}
-                      // One resend at a time; the row being sent spins, the others hold.
-                      disabled={resend.isPending && resend.variables !== delivery.id}
-                      aria-label={`Send this ${eventLabel(delivery.event_type ?? "") ?? "delivery"} again`}
-                    >
-                      Send again
-                    </ActionButton>
-                  )}
-                  </span>
-                  {/* The reason a row did not arrive, worded by the server for its kind. */}
-                  {delivery.why ? (
-                    <Why className="mt-1 max-sm:text-right">{delivery.why}</Why>
-                  ) : null}
-                </td>
-                <td data-label="Tries" className={`py-3 tabular-nums text-ink-muted ${CARD.field}`}>
-                  {delivery.attempts}
-                </td>
-                <td data-label="When" className={`py-3 text-right text-meta text-ink-muted ${CARD.field}`}>
-                  {formatIST(delivery.last_at)}
-                </td>
-                {mayReadPayload && (
-                  <td data-label="Sent" className={`py-3 text-right ${CARD.field}`}>
-                    {delivery.payload_stored ? (
-                      <ActionButton
-                        variant="secondary-sm"
-                        status={openPayload === delivery.id && payloadStatus !== "success" ? payloadStatus : "idle"}
-                        onClick={() => onTogglePayload(delivery.id)}
-                        title="Shows the exact data we sent, personal details included."
-                        pendingLabel="Opening…"
-                      >
-                        {openPayload === delivery.id ? "Hide" : "View"}
-                      </ActionButton>
-                    ) : (
-                      // Not a blank cell and not a zero: a copy is kept only while the
-                      // lead-retention policy allows, an erasure destroys it, and the
-                      // events that name no customer never had one. "—" with the
-                      // reason on hover says which kind of nothing this is.
-                      <span
-                        className="text-meta text-ink-muted"
-                        title="No copy kept: too old, erased, or no customer in it."
-                      >
-                        —
-                      </span>
-                    )}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </ScrollRegion>
+        <>
+          <DataTable
+            label="Delivery log"
+            rows={all ? shown.data : shown.data.slice(0, FIRST)}
+            columns={columns}
+            getRowId={(delivery) => delivery.id}
+          />
+          {!all && shown.data.length > FIRST ? (
+            <button type="button" className={`mt-3 ${SECONDARY_BUTTON_SM}`} onClick={() => setAll(true)}>
+              Show all {formatCount(shown.data.length)}
+            </button>
+          ) : null}
+        </>
       ) : (
         <EmptyState
           illustration={<EmptySketch kind="deliveries" />}
@@ -405,71 +451,7 @@ export function DeliveryLog({
           hint="Every delivery shows here, even refused ones."
         />
       )}
-      {/* The dash's reason in words: it was only in a hover title, which a phone cannot show. */}
-      {mayReadPayload && shown.data?.some((delivery) => !delivery.payload_stored) ? (
-        <p className="mt-3 text-meta text-ink-muted">— No copy kept: too old, erased, or no customer in it.</p>
-      ) : null}
-
-      {/* What we sent, for the one delivery someone opened.
-          §52: loading is a skeleton, failure is a refusal in the client's own words
-          (ProblemNotice renders the problem+json — including
-          `delivery_body_not_retained`, which is a real answer and not an empty
-          state), and neither is ever a number or a blank box. */}
-      {openPayload && (
-        <div className="mt-4 border-t border-line pt-4">
-          <div className="flex items-center gap-2">
-            <h3 className="text-body font-semibold text-ink">
-              What we sent
-            </h3>
-            <button
-              type="button"
-              onClick={() => onTogglePayload(openPayload)}
-              className={`ml-auto ${SECONDARY_BUTTON_SM}`}
-            >
-              Close
-            </button>
-          </div>
-          {payload.isPending ? (
-            <div className="mt-2">
-              <Skeleton rows={3} />
-            </div>
-          ) : payload.error ? (
-            <div className="mt-2">
-              <ProblemNotice error={payload.error} />
-            </div>
-          ) : payload.data ? (
-            <>
-              <p className="mt-1 text-meta text-ink-muted">
-                Exactly what it received. Holds customer details.
-              </p>
-              {payload.data.truncated && (
-                <p className="mt-2 text-meta text-warn">
-                  Only the first part of this body is kept. The full body was{" "}
-                  {formatCount(payload.data.original_bytes)} bytes.
-                </p>
-              )}
-              {/* Focusable for the same reason every `ScrollRegion` is, on the other
-                  axis: `max-h-80` makes this a VERTICALLY scrolling container, and
-                  there is no key that scrolls a non-focusable element, so a keyboard
-                  reader could see the first 320px of a payload and no more. Not
-                  `ScrollRegion` itself — that component is the sideways case and
-                  hardcodes `overflow-x-auto`; the waiver's argument is written there.
-                  Plain text, not the kit's JSON tree: this is the forensic record of what
-                  the endpoint received, so it is shown byte for byte, and a tree would
-                  re-render escapes, spacing and a truncated tail. */}
-              <pre
-                role="region"
-                aria-label="Delivered payload"
-                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- see above
-                tabIndex={0}
-                className="mt-2 max-h-80 overflow-auto rounded-md bg-surface-muted p-3 font-mono text-xs whitespace-pre-wrap break-all"
-              >
-                {payload.data.body}
-              </pre>
-            </>
-          ) : null}
-        </div>
-      )}
+      {openPayload ? <PayloadDrawer payload={payload} onClose={() => onTogglePayload(openPayload)} /> : null}
     </Section>
   );
 }

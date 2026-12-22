@@ -200,7 +200,8 @@ function CheckATime({ agentId, session, job, check, minutes }: TryProps & { chec
           type="submit"
           variant="secondary"
           status={testFeedback.status}
-          disabled={!at || testBlocked !== null}
+          disabled={testBlocked !== null}
+          waitingFor={at ? null : "Pick a time first."}
           pendingLabel="Checking…"
           successLabel="Checked"
         >

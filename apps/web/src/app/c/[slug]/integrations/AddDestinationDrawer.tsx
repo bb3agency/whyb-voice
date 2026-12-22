@@ -1,19 +1,20 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Webhook } from "lucide-react";
 
-import { Drawer } from "@/components/console/drawer";
 import { IconTile } from "@/components/console/iconTile";
 import { InfoTip } from "@/components/console/infoTip";
-import { PRIMARY_BUTTON } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import type { WriteAccess } from "@/lib/api/hooks";
 import type { EndpointOptions } from "@/lib/api/integrations";
 
 import { ChoiceCards } from "@/components/console/choiceCards";
 import { CopyRow } from "../lead-sources/IssuedSecretNotice";
+import { FootedDrawer } from "@/components/formFoot";
+import { DestinationAdded, type AddedDestination } from "./DestinationAdded";
 import { LeadSquaredForm } from "./LeadSquaredForm";
+import { OnceDrawer } from "./OnceDrawer";
 import { SheetsForm, SheetsUnavailable } from "./SheetsForm";
 import { WebhookForm } from "./WebhookForm";
 
@@ -24,7 +25,7 @@ const KINDS = [
 ] as const;
 
 /**
- * SEND RESULTS TO: your own system (a signed webhook), a Google Sheet or LeadSquared. This
+ * ADD A DESTINATION: your own system (a signed webhook), a Google Sheet or LeadSquared. This
  * is the one place call results leave for a client's own tools; an agent action no longer
  * writes them after the call.
  *
@@ -33,45 +34,40 @@ const KINDS = [
  * not available" is likewise the server's selector, never a conclusion from silence. The
  * webhook's success step is the one moment its signing secret exists in plaintext.
  */
+export type DestinationKind = (typeof KINDS)[number]["value"];
+
 export function AddDestinationDrawer({
   open,
+  startWith = "webhook",
   onClose,
   session,
   options,
   write,
 }: {
   open: boolean;
-  onClose: () => void;
+  /** The kind the drawer opens on. */
+  startWith?: DestinationKind;
+  /** Closed: with the id of the destination added this time, if one was. */
+  onClose: (addedId?: string) => void;
   session: Session;
   options: EndpointOptions;
   write: WriteAccess;
 }) {
   const name = useId();
-  const [kind, setKind] = useState<(typeof KINDS)[number]["value"]>("webhook");
+  const [kind, setKind] = useState<DestinationKind>(startWith);
   const [secret, setSecret] = useState<string | null>(null);
+  const [added, setAdded] = useState<AddedDestination | null>(null);
+  useEffect(() => {
+    if (open) setKind(startWith);
+  }, [open, startWith]);
 
-  const close = () => {
-    setSecret(null);
-    onClose();
-  };
-
-  return (
-    <Drawer
-      open={open}
-      onClose={close}
-      title={secret ? "Your signing secret" : "Send results to"}
-      width="lg"
-      footer={
-        secret ? (
-          <button type="button" onClick={close} className={PRIMARY_BUTTON}>
-            I&apos;ve saved it
-          </button>
-        ) : undefined
-      }
-    >
-      {secret ? (
-        <div className="space-y-3 text-body">
-          <p className="font-medium text-ink">Copy this now — we will not show it again.</p>
+  if (secret) {
+    return (
+      <OnceDrawer
+        open={open}
+        title="Your signing secret"
+        onSaved={() => setSecret(null)}
+      >
           <CopyRow label="Signing secret" value={secret} copyLabel="Copy signing secret" />
           <p className="flex items-center gap-1 text-meta text-ink-muted">
             <span>
@@ -82,8 +78,23 @@ export function AddDestinationDrawer({
               Reject anything older than five minutes.
             </InfoTip>
           </p>
-        </div>
-      ) : (
+      </OnceDrawer>
+    );
+  }
+  const close = () => {
+    setAdded(null);
+    onClose(added?.id);
+  };
+  if (added) {
+    return (
+      // Its own key: the drawer that held the form or the secret asks nothing when this one closes.
+      <FootedDrawer key="added" open={open} onClose={close} title="Add a destination" width="lg">
+        <DestinationAdded session={session} added={added} onDone={close} />
+      </FootedDrawer>
+    );
+  }
+  return (
+    <FootedDrawer open={open} onClose={close} title="Add a destination" width="lg">
         <div className="space-y-5">
           <ChoiceCards
             legend="Send results to"
@@ -92,17 +103,36 @@ export function AddDestinationDrawer({
             value={kind}
             options={KINDS.map((option) => ({
               ...option,
-              icon: <IconTile service={option.value === "sheet" ? "google_sheets" : null} icon={Webhook} />,
+              // On a phone the tile over each choice pushed the form below the fold.
+              icon: (
+                <span className="max-sm:hidden">
+                  <IconTile service={option.value === "sheet" ? "google_sheets" : null} icon={Webhook} />
+                </span>
+              ),
             }))}
             onChange={setKind}
             columns="sm:grid-cols-3"
           />
           {kind === "leadsquared" ? (
-            <LeadSquaredForm session={session} write={write} />
+            <LeadSquaredForm session={session} write={write} onAdded={setAdded} onClose={close} />
           ) : kind === "webhook" ? (
-            <WebhookForm session={session} catalogue={options.events} write={write} onSecret={setSecret} />
+            <WebhookForm
+              session={session}
+              catalogue={options.events}
+              write={write}
+              onSecret={(made) => {
+                setSecret(made.secret);
+                setAdded({
+                  id: made.id,
+                  title: "Your system is added",
+                  now: <p className="[overflow-wrap:anywhere]">New events now go to {made.url}.</p>,
+                  testable: true,
+                });
+              }}
+              onClose={close}
+            />
           ) : options.sheets_delivery_available ? (
-            <SheetsForm session={session} catalogue={options.events} write={write} />
+            <SheetsForm session={session} catalogue={options.events} write={write} onAdded={setAdded} onClose={close} />
           ) : (
             // The server's boolean, rendered; the words name the remediation the API's own
             // refusal names, so a client who meets both hears one story.
@@ -113,7 +143,6 @@ export function AddDestinationDrawer({
             />
           )}
         </div>
-      )}
-    </Drawer>
+    </FootedDrawer>
   );
 }
