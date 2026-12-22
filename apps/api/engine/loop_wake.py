@@ -8,6 +8,8 @@ way to start one, so a session that carries no call is opened and closed again
 * A dial (`before_a_dial`) that would find no copy free knocks and waits a little. One that has not
   woken by then is not placed, spends no attempt and is tried again shortly; the copy goes on
   starting for it.
+* A caller who rings in (`before_an_answer`, asked for by `apps/voice-runtime`): their phone goes on
+  ringing until a copy is awake, because the phone company picks up only when we answer it.
 * An owner typing their number into a test-call form (`wake_for_somebody`, from
   `workers/loop_wake`), so the wait is over before they press the button.
 * Our own server taking no calls while Pipecat Cloud stands in for it (`keep_the_stand_in_awake`,
@@ -15,11 +17,7 @@ way to start one, so a session that carries no call is opened and closed again
   again before it would end, so only who rings in the first moments waits.
 * The console's "Test the call service" (`try_the_call_service`).
 
-Only for copies on Pipecat Cloud: our own server has every place ready. A caller who rings in on a
-cold pool still waits: Plivo can play sound before it answers (`<PreAnswer>`), but nowhere says
-that a call stays unanswered through the `<Redirect>` this would need, nor that Indian phone
-companies pass that sound on, and warns that "some carriers may timeout"
-(plivo.com/docs/voice/xml/routing, read 19 Dec 2026).
+Only for copies on Pipecat Cloud: our own server has every place ready.
 """
 
 from __future__ import annotations
@@ -42,25 +40,27 @@ from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.engine.loop_health import read_hosted_health
 from apps.api.engine.pipecat_cloud import deployment
-from apps.api.reliability.loop_reading import LoopReading
+from apps.api.reliability.loop_awake import (
+    AWAKE_FOR_S,
+    PICK_UP_S,
+    Awake,
+    keep_awake,
+    kept_awake,
+    ringing,
+    rings_no_more,
+)
+from apps.api.reliability.loop_reading import LoopReading, kept_reading
 
 log = get_logger(__name__)
 
-#: A woken copy waits five minutes for its next session (`pipecat-cloud/guides/
-#: capacity-planning.md`, "Agent Cooldown"); believed for a little less.
-AWAKE_FOR_S: Final = 240
 #: What the console's button waits, which is inside what Cloudflare and nginx give a request.
 BUTTON_WAIT_S: Final = 50.0
 #: How long our API's answer, which follows the loop's waking, is waited for: the loop's own
 #: question takes three seconds at most.
 _API_ANSWER_S: Final = 5.0
-#: A dialled person may take this much longer than the ringing to reach the loop.
-_PICK_UP_S: Final = 15
 _LOOK_EVERY_S: Final = 0.25
 
-_AWAKE_KEY: Final = "whyb:voice_loop:awake"
 _WAKING_KEY: Final = "whyb:voice_loop:waking"
-_RINGING_KEY: Final = "whyb:voice_loop:ringing"
 _STAND_IN_KEY: Final = "whyb:voice_loop:stand_in_knock"
 
 #: `slow` had not woken in the time given; `full` is a pool with no room for another copy.
@@ -86,21 +86,6 @@ class Knock:
             and self.ours is not False
             and self.api not in ("refused", "unreachable")
         )
-
-
-@dataclass(frozen=True, slots=True)
-class Awake:
-    """Copies that were woken lately."""
-
-    at: float
-    copies: int
-    #: Calls that were on then: one more now has taken one of the copies.
-    calls: int
-
-    def free(self, calls: int) -> int:
-        if time.time() - self.at > AWAKE_FOR_S:
-            return 0
-        return max(0, self.copies - max(0, calls - self.calls))
 
 
 def loop_waking_error() -> ProblemError:
@@ -182,20 +167,6 @@ def _closed(exc: ConnectionClosed, seconds: float) -> Knock:
 # --- one waking at a time ---------------------------------------------------------------------
 
 
-async def kept_awake() -> Awake | None:
-    try:
-        held = json.loads(await get_redis().get(_AWAKE_KEY) or "null")
-        return Awake(**held) if isinstance(held, dict) else None
-    except (RedisError, ValueError, TypeError) as exc:
-        log.warning("loop_awake_unread", extra={"error": type(exc).__name__})
-        return None
-
-
-async def _keep_awake(copies: int, calls: int) -> None:
-    held = {"at": time.time(), "copies": copies, "calls": calls}
-    await get_redis().set(_AWAKE_KEY, json.dumps(held), ex=AWAKE_FOR_S)
-
-
 async def _waking_since() -> float | None:
     held = await get_redis().get(_WAKING_KEY)
     return float(held) if held else None
@@ -221,7 +192,7 @@ async def _wake(cfg: Settings, copies: int, calls: int) -> Knock:
             extra={"asked": copies, "awake": len(awake), "seconds": round(answer.seconds, 1)},
         )
         if awake:
-            await _keep_awake(len(awake), calls)
+            await keep_awake(len(awake), calls)
         return answer
     finally:
         await get_redis().delete(_WAKING_KEY)
@@ -247,56 +218,55 @@ async def _start_waking(cfg: Settings, copies: int, calls: int) -> asyncio.Task[
 # --- who asks ---------------------------------------------------------------------------------
 
 
-async def _ringing(ref: str, for_s: int) -> int:
-    """How many dials are ringing somebody now, this one included. A dial is counted for as long as
-    its phone may ring; counted a little too long, it wakes one copy too many."""
-    now = time.time()
-    async with get_redis().pipeline(transaction=True) as pipe:
-        pipe.zremrangebyscore(_RINGING_KEY, 0, now)
-        pipe.zadd(_RINGING_KEY, {ref: now + for_s})
-        pipe.zcard(_RINGING_KEY)
-        pipe.expire(_RINGING_KEY, for_s)
-        answered = await pipe.execute()
-    return int(answered[2])
+async def _until_awake(cfg: Settings, reading: LoopReading, wanted: int, wait_s: float) -> bool:
+    """Whether `wanted` copies are free, waking them for at most `wait_s`. The wait is counted from
+    when the waking began and not from this call, so calls that ring together do not each wait in
+    turn for the same copy."""
+    room = max(1, reading.max_calls - reading.calls) if reading.max_calls else wanted
+    wanted = min(wanted, room)
+    until = None
+    while True:
+        awake = await kept_awake()
+        if awake is not None and awake.free(reading.calls) >= wanted:
+            return True
+        since = await _waking_since()
+        until = until or (since or time.time()) + wait_s
+        if time.time() >= until:
+            return False
+        if since is None and (waking := await _start_waking(cfg, wanted, reading.calls)):
+            done, _ = await asyncio.wait({waking}, timeout=max(0.0, until - time.time()))
+            if done:
+                # One try for each call: a pool that woke too few would only be asked again.
+                awake = await kept_awake()
+                return awake is not None and awake.free(reading.calls) >= wanted
+            continue
+        await asyncio.sleep(_LOOK_EVERY_S)
 
 
 async def before_a_dial(cfg: Settings, reading: LoopReading, ref: str) -> None:
-    """Return once a copy is free for this dial, or raise `loop_waking_error`.
-
-    The wait is counted from when the waking began and not from this dial, so a campaign's dials do
-    not each wait in turn for the same copy."""
+    """Return once a copy is free for this dial, or raise `loop_waking_error`."""
     wait_s = cfg.own_loop_wake_wait_seconds
     if reading.free is None or not wait_s:
         return
     try:
-        wanted = await _ringing(ref, cfg.own_loop_ring_seconds + _PICK_UP_S)
-        if reading.free >= wanted:
+        wanted = await ringing(ref, cfg.own_loop_ring_seconds + PICK_UP_S)
+        if reading.free >= wanted or await _until_awake(cfg, reading, wanted, wait_s):
             return
-        room = max(1, reading.max_calls - reading.calls) if reading.max_calls else wanted
-        wanted = min(wanted, room)
-        until = None
-        while True:
-            awake = await kept_awake()
-            if awake is not None and awake.free(reading.calls) >= wanted:
-                return
-            since = await _waking_since()
-            until = until or (since or time.time()) + wait_s
-            if time.time() >= until:
-                await get_redis().zrem(_RINGING_KEY, ref)
-                raise loop_waking_error()
-            if since is None and (waking := await _start_waking(cfg, wanted, reading.calls)):
-                done, _ = await asyncio.wait({waking}, timeout=max(0.0, until - time.time()))
-                if done:
-                    # One try for each dial: a pool that woke too few would only be asked again.
-                    awake = await kept_awake()
-                    if awake is not None and awake.free(reading.calls) >= wanted:
-                        return
-                    until = time.time()
-                continue
-            await asyncio.sleep(_LOOK_EVERY_S)
+        await rings_no_more(ref)
     except RedisError as exc:
         # Who else is dialling cannot be said. The call goes out as it did before any of this.
         log.warning("loop_wake_uncounted", extra={"error": type(exc).__name__})
+        return
+    raise loop_waking_error()
+
+
+async def before_an_answer(cfg: Settings, wanted: int) -> str:
+    """Wake what the callers ringing now want. Whoever holds their answer reads `kept_awake`."""
+    reading = await kept_reading()
+    if reading is None or reading.free is None or reading.free >= wanted:
+        return "ready"
+    ready = await _until_awake(cfg, reading, wanted, cfg.own_loop_answer_hold_seconds)
+    return "awake" if ready else "slow"
 
 
 async def wake_for_somebody(cfg: Settings) -> str:
@@ -351,7 +321,7 @@ async def try_the_call_service(cfg: Settings, *, wait_s: float = BUTTON_WAIT_S) 
         return Tried(Knock("slow", wait_s), cold)
     found = task.result()
     if found.takes_a_call and cold:
-        await _keep_awake(1, health.calls)
+        await keep_awake(1, health.calls)
     return Tried(found, cold)
 
 
@@ -362,6 +332,7 @@ __all__ = [
     "Knock",
     "Tried",
     "before_a_dial",
+    "before_an_answer",
     "keep_the_stand_in_awake",
     "kept_awake",
     "knock_address",

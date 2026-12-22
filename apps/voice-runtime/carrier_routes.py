@@ -73,6 +73,7 @@ from apps.api.reliability.engine_intake_keys import (
     seal_delivery,
 )
 from apps.api.reliability.held_callers import HeldCaller, held
+from apps.api.reliability.loop_awake import PICK_UP_S, kept_awake, ringing
 from apps.api.reliability.loop_reading import (
     ANSWER_READING_S,
     LoopStanding,
@@ -123,6 +124,10 @@ TRANSFER_LOOK_S: Final = 1.0
 UNTAKEN_LOOK_S: Final = 1.5
 #: The most spent asking how our loop stands. It is asked of every call that comes in.
 READING_LOOK_S: Final = 0.3
+#: `workers/loop_wake.wake_call_loop`. A literal for `scripts/check_job_wiring`.
+WAKE_JOB: Final = "wake_call_loop"
+#: How often a held answer looks whether a copy of the loop has woken.
+_AWAKE_LOOK_S: Final = 0.2
 #: Our handle for a call: the engine, the tenant and the call.
 _REF: Final = re.compile(r"^pipecat:[0-9a-f-]{36}:[0-9a-f-]{36}$")
 _LEG_FIELD: Final = re.compile(r"^Legs\[(\d{1,2})\]\[(\w{1,40})\]$")
@@ -478,6 +483,48 @@ async def _loop_stands() -> tuple[LoopStanding, LoopPlace]:
     return reading.standing, place_for(get_settings(), reading)
 
 
+async def _ring_until_ready(call_id: str) -> float:
+    """Let the caller's phone ring while a copy of our loop starts for them, and return the seconds
+    it was held. Plivo picks up only when it has our answer: it asks while the call is "ringing
+    (inbound, not yet answered)" (plivo.com/docs/voice/xml/overview, read 22 Dec 2026). Answered at
+    once, the caller said hello three times into a line nobody was on yet (22 Dec 2026).
+
+    Whatever goes wrong here, the call is answered: a caller who waits on the line is better off
+    than one who is never picked up."""
+    hold_s = get_settings().own_loop_answer_hold_seconds
+    if not hold_s:
+        return 0.0
+    began = time.perf_counter()
+    ready = False
+    try:
+        async with asyncio.timeout(hold_s):
+            reading = await kept_reading()
+            if reading is None or reading.free is None:
+                return 0.0
+            wanted = await ringing(call_id, hold_s + PICK_UP_S)
+            ready = reading.free >= wanted
+            if ready:
+                return 0.0
+            asked = False
+            while not ready:
+                awake = await kept_awake()
+                ready = awake is not None and awake.free(reading.calls) >= wanted
+                if not ready and not asked:
+                    asked = True
+                    await enqueue(
+                        WAKE_JOB, {"callers": wanted}, job_id=job_id_for(WAKE_JOB, call_id)
+                    )
+                elif not ready:
+                    await asyncio.sleep(_AWAKE_LOOK_S)
+    except TimeoutError:
+        pass
+    except (RedisError, OSError) as exc:
+        log.warning("voice_answer_not_held", extra={"error": type(exc).__name__})
+    held = time.perf_counter() - began
+    log.info("voice_answer_held", extra={"seconds": round(held, 1), "ready": ready})
+    return held
+
+
 async def _phone_instead(fields: dict[str, Any]) -> tuple[str, str] | None:
     """(the phone to ring, the number that was rung), when the business gave one."""
     caller = plus(_word(fields, "From", "CallFrom"))
@@ -565,6 +612,9 @@ async def plivo_answer(request: Request, ref: _RefParam = "") -> Response:
         # so it has gone since.
         document = _OVER if ours else await _plivo_instead(fields, call_id, why=_WHY[standing])
     elif call_id:
+        if not ours and place == "pipecat_cloud":
+            # Not our own time to answer, which `_measure` is about.
+            started += await _ring_until_ready(call_id)
         try:
             document = plivo_stream_document(
                 stream_address(

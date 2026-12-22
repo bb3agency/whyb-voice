@@ -344,8 +344,10 @@ seconds at the very best to start (their figure; ours is not measured yet). So:
   Not ready by then, nobody is rung, no attempt is spent, and it goes out a minute later. People rung at the
   same moment each get an instance.
 - *An owner's test call*: the loop starts when their number is typed.
-- *A caller who rings in* waits in silence. Only **Kept warm** 1 avoids it, so set it before a client is live.
-  What they said meanwhile is left out of the call, and its length is on the call's report (`stale_audio_ms`).
+- *A caller who rings in* hears their phone ring until an instance is awake, up to **Let a caller's phone ring
+  while it starts** (13 s, D-1176), and then we pick up. Our log says `voice_answer_held` with the seconds and
+  whether one was ready. Not ready by then, we pick up all the same and they wait in silence. Only **Kept
+  warm** 1 avoids the ringing too, so set it before a client is live. What they said in a silence is left out of the call, and its length is on the call's report (`stale_audio_ms`).
 - **Test the call service**, on the same panel, starts it with no call and says how long that took and whether
   our API let it in. The instance stays four to five minutes, so ring then.
 

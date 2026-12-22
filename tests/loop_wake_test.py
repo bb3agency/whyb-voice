@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -26,7 +27,7 @@ from apps.api.db.session import untenanted_session
 from apps.api.engine import loop_health, loop_wake, pipecat
 from apps.api.main import app
 from apps.api.ops import call_service_routes
-from apps.api.reliability import loop_reading
+from apps.api.reliability import loop_awake, loop_reading
 from apps.api.reliability.loop_reading import LoopReading
 from apps.workers import voice_loop_watch
 from apps.workers.loop_wake import wake_call_loop
@@ -39,9 +40,9 @@ from tests.pipecat_cloud_test import cloud as cloud
 from websockets.asyncio.server import Server, ServerConnection, serve
 
 _KEYS = (
-    loop_wake._AWAKE_KEY,
+    loop_awake.AWAKE_KEY,
     loop_wake._WAKING_KEY,
-    loop_wake._RINGING_KEY,
+    loop_awake.RINGING_KEY,
     loop_reading.KEY,
     loop_wake._STAND_IN_KEY,
 )
@@ -194,11 +195,11 @@ async def test_a_dial_waits_for_a_copy_and_the_next_one_finds_it_awake(
     assert gateway.knocks == 1
     awake = await loop_wake.kept_awake()
     assert awake is not None and awake.copies == 1
-    await get_redis().delete(loop_wake._RINGING_KEY)
+    await get_redis().delete(loop_awake.RINGING_KEY)
     await loop_wake.before_a_dial(_waits(20), _cold(), "two")
     assert gateway.knocks == 1
     # The copy is on a call by now, and somebody else is to be rung.
-    await get_redis().delete(loop_wake._RINGING_KEY)
+    await get_redis().delete(loop_awake.RINGING_KEY)
     await loop_wake.before_a_dial(_waits(20), _cold(calls=1), "three")
     assert gateway.knocks == 2
 
@@ -216,7 +217,7 @@ async def test_no_more_copies_are_asked_for_than_the_pool_may_hold(
     hosted: Cloud, gateway: Gateway
 ) -> None:
     for number in range(6):
-        await loop_wake._ringing(f"ring-{number}", 60)
+        await loop_awake.ringing(f"ring-{number}", 60)
     await loop_wake.before_a_dial(_waits(20), _cold(max_calls=5, calls=3), "last")
     assert gateway.knocks == 2
 
@@ -245,7 +246,7 @@ async def test_a_loop_that_will_not_wake_has_nobody_rung(hosted: Cloud, gateway:
     with pytest.raises(ProblemError) as off:
         await loop_wake.before_a_dial(_waits(20), _cold(), "one")
     assert dial_was_not_placed(off.value)
-    assert await get_redis().zcard(loop_wake._RINGING_KEY) == 0
+    assert await get_redis().zcard(loop_awake.RINGING_KEY) == 0
 
 
 @pytest.mark.parametrize(
@@ -283,7 +284,7 @@ async def test_a_redis_that_is_away_stops_no_call(
     async def away(ref: str, for_s: int) -> int:
         raise Away("gone")
 
-    monkeypatch.setattr(loop_wake, "_ringing", away)
+    monkeypatch.setattr(loop_wake, "ringing", away)
     await loop_wake.before_a_dial(_waits(20), _cold(), "one")
     assert gateway.knocks == 0
 
@@ -296,6 +297,40 @@ async def test_the_dial_gate_asks_for_a_copy(hosted: Cloud, gateway: Gateway) ->
     pipecat.loop_reading = loop_health.loop_reading
     await pipecat._refuse_without_a_loop("pipecat:a:b")
     assert gateway.knocks == 1
+
+
+# --- a caller who rings in ------------------------------------------------------------------------
+
+
+async def test_a_caller_has_a_copy_woken_for_them(hosted: Cloud, gateway: Gateway) -> None:
+    await loop_reading.keep_reading(_cold(taken_at=time.time()))
+    assert await wake_call_loop({}, {"callers": 2}) == "awake"
+    assert (gateway.knocks, gateway.together) == (2, 2)
+    awake = await loop_awake.kept_awake()
+    assert awake is not None and awake.free(0) == 2
+    # The next one finds them awake.
+    assert await wake_call_loop({}, {"callers": 1}) == "awake"
+    assert gateway.knocks == 2
+
+
+async def test_no_copy_is_woken_for_a_caller_where_one_is_free_or_nothing_is_known(
+    hosted: Cloud, gateway: Gateway
+) -> None:
+    assert await wake_call_loop({}, {"callers": 1}) == "ready"
+    await loop_reading.keep_reading(_cold(free=1, taken_at=time.time()))
+    assert await wake_call_loop({}, {"callers": 1}) == "ready"
+    assert gateway.knocks == 0
+
+
+async def test_a_loop_too_slow_for_a_caller_goes_on_starting(
+    hosted: Cloud, gateway: Gateway
+) -> None:
+    gateway.starts_in_s = 1.5
+    await loop_reading.keep_reading(_cold(taken_at=time.time()))
+    cfg = get_settings().model_copy(update={"own_loop_answer_hold_seconds": 1})
+    assert await loop_wake.before_an_answer(cfg, 1) == "slow"
+    await asyncio.wait(set(loop_wake._WAKINGS), timeout=5)
+    assert await loop_awake.kept_awake() is not None
 
 
 # --- standing in for our own server ---------------------------------------------------------------
