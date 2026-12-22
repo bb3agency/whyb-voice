@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient, type Query } from "@tanstack/rea
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatDuration } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatDuration } from "@/components/ui";
 import { apiRequest, type Session } from "@/lib/api/client";
 import { untilRefused } from "@/lib/api/queryRetry";
 import type { components } from "@/lib/api/schema";
@@ -146,9 +146,8 @@ export function CallHearingCard({ session, callId }: { session: Session; callId:
   const look = useLook();
   const queries = useQueryClient();
   const path = `/v1/calls/${callId}/hearing`;
-  const key = ["call-hearing", session.orgSlug, callId];
   const hearing = useQuery({
-    queryKey: key,
+    queryKey: ["call-hearing", session.orgSlug, callId],
     queryFn: () => apiRequest<Hearing>(session, path),
     refetchInterval: untilRefused((query: Query<Hearing>) =>
       query.state.data?.state === "waiting" ? EVERY_MS : false,
@@ -156,11 +155,12 @@ export function CallHearingCard({ session, callId }: { session: Session; callId:
   });
   const ask = useMutation({
     mutationFn: () => apiRequest<Hearing>(session, path, { method: "POST" }),
-    onSuccess: (now) => queries.setQueryData(key, now),
+    onSuccess: (now) => queries.setQueryData(["call-hearing", session.orgSlug, callId], now),
   });
   const asking = useActionFeedback(ask, { errorDisplay: "inline" });
   // A mutation, because every opening is written to the audit log and hiding must drop the words.
   const words = useMutation({ mutationFn: () => apiRequest<Words>(session, `${path}/words`) });
+  const opening = useActionFeedback(words, { errorDisplay: "inline" });
   const held = hearing.data;
 
   return (
@@ -170,15 +170,16 @@ export function CallHearingCard({ session, callId }: { session: Session; callId:
       info="The recording is heard once more, so you can compare it with the transcript. We pay for it; the client never sees it."
       action={
         held?.state === "heard" ? (
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
+          <ActionButton
+            variant="secondary-sm"
+            status={opening.status}
+            pendingLabel="Opening…"
+            successLabel="Compare"
             aria-haspopup="dialog"
-            disabled={words.isPending}
-            onClick={() => words.mutate()}
+            onClick={() => opening.run()}
           >
-            {words.isPending ? "Opening…" : "Compare"}
-          </button>
+            Compare
+          </ActionButton>
         ) : undefined
       }
     >
@@ -192,7 +193,7 @@ export function CallHearingCard({ session, callId }: { session: Session; callId:
         </p>
       ) : held.state === "heard" ? (
         words.error ? (
-          <ProblemNotice error={words.error} onRetry={() => words.mutate()} />
+          <ProblemNotice error={words.error} onRetry={() => opening.run()} />
         ) : (
           <p className="text-body text-ink-muted">Heard. Shows the full words of the call.</p>
         )

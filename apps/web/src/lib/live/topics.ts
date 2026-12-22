@@ -68,6 +68,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // The calls one inbound line took (D-997), and the test calls rung through it.
     "inbound-line-calls",
     "inbound-line-test-calls",
+    // The second hearing of a call's recording, written as the speech service answers.
+    "call-hearing",
     "callback-check",
     "performance",
     // Charts over calls and leads (D-869).
