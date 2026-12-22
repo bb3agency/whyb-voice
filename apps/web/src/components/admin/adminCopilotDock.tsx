@@ -38,6 +38,7 @@ export function AdminCopilotDock() {
     <CopilotDock
       session={session}
       realm="admin"
+      placement="header"
       navigation={{ slug: "", href: (path) => path, resolve: resolveAdminDestination }}
     />
   );

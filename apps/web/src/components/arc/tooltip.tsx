@@ -13,7 +13,7 @@
  * what makes a toolbar of icons feel quick without tips flashing as the pointer crosses it.
  */
 
-import { createContext, useContext, type ReactElement, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 
 const Provided = createContext(false);
@@ -30,17 +30,44 @@ export function Tooltip({
   content,
   children,
   side = "top",
+  at = "rest",
+  off = false,
+  opensOnPress = false,
 }: {
   /** Short: the control's name, or its name and shortcut. */
   content: ReactNode;
   /** One focusable element, usually an icon `<button>` with its own `aria-label`. */
   children: ReactElement;
   side?: "top" | "bottom" | "left" | "right";
+  /** `once` for a column of bare icons, where the tip is the only name a mouse user gets. */
+  at?: "rest" | "once";
+  /** The name is on the screen just now, so there is no tip; the control stays mounted. */
+  off?: boolean;
+  /** Pressing opens it too, for a control that does nothing but say why: a phone cannot hover. */
+  opensOnPress?: boolean;
 }) {
   const provided = useContext(Provided);
+  const [open, setOpen] = useState(false);
   const tip = (
-    <TooltipPrimitive.Root>
-      <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+    <TooltipPrimitive.Root
+      open={open && !off}
+      onOpenChange={setOpen}
+      delayDuration={at === "once" ? 0 : undefined}
+    >
+      <TooltipPrimitive.Trigger
+        asChild
+        onClick={
+          opensOnPress
+            ? (event) => {
+                // Radix closes a tip when its control is pressed.
+                event.preventDefault();
+                setOpen(true);
+              }
+            : undefined
+        }
+      >
+        {children}
+      </TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           side={side}

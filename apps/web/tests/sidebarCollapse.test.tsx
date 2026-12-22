@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { act, render, screen } from "@testing-library/react";
-import type { ReactElement } from "react";
+import { useRef, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AdminLayout from "@/app/admin/layout";
@@ -14,6 +14,7 @@ import { KYC_REVIEWS_PATH } from "@/lib/api/kycReview";
 import {
   sidebarFadeClass,
   sidebarPanelClass,
+  useCurrentRowInView,
 } from "@/components/sidebarCollapse";
 
 import { renderAdminPage, type Routes } from "./harness";
@@ -349,5 +350,40 @@ describe("the admin title", () => {
     expect(title?.className).toContain("text-[length:min(17px,calc(100cqi/var(--title-ems)))]");
     expect(Number(title?.style.getPropertyValue("--title-ems"))).toBeGreaterThan(0);
     expect(title?.parentElement?.className).toContain("@container");
+  });
+});
+
+describe("the current page's row", () => {
+  const at = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
+
+  function List({ rowAt }: { rowAt: DOMRect }) {
+    const nav = useRef<HTMLElement>(null);
+    useCurrentRowInView(nav, "/here");
+    return (
+      <nav
+        ref={(node) => {
+          nav.current = node;
+          if (node) node.getBoundingClientRect = () => at(0, 400);
+        }}
+      >
+        <a
+          href="/here"
+          aria-current="page"
+          ref={(node) => {
+            if (node) node.getBoundingClientRect = () => rowAt;
+          }}
+        >
+          Here
+        </a>
+      </nav>
+    );
+  }
+
+  it("is brought to the middle of the menu when it is out of sight, and left alone when it is not", () => {
+    const { unmount } = render(<List rowAt={at(700, 730)} />);
+    expect(screen.getByRole("navigation").scrollTop).toBe(515);
+    unmount();
+    render(<List rowAt={at(100, 130)} />);
+    expect(screen.getByRole("navigation").scrollTop).toBe(0);
   });
 });

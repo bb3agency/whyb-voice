@@ -1,11 +1,12 @@
-import { act, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH } from "@/app/admin/access";
 import AdminLayout from "@/app/admin/layout";
 import { HOLDS_PATH } from "@/lib/api/holds";
 import { OPEN_CALL_LINE_REQUESTS_PATH } from "@/lib/api/callLines";
 import { KYC_REVIEWS_PATH } from "@/lib/api/kycReview";
+import { adminAuthn, ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
 
 import { problem, stubApi, type Routes } from "./harness";
 
@@ -62,7 +63,7 @@ describe("the operator console under an MFA refusal", () => {
     });
 
     expect(
-      await screen.findByText(/Two-step verification required/),
+      await screen.findByRole("heading", { name: "Two-step verification required" }),
     ).toBeTruthy();
     // The REMEDIATION, not just the refusal: a wall that does not say what to do next is
     // the state this component exists to replace.
@@ -74,6 +75,33 @@ describe("the operator console under an MFA refusal", () => {
     // it would answer its own 403 and the page would be a list of failures.
     expect(container.textContent).not.toContain("console body");
     expect(container.querySelector('[aria-label="Open navigation"]')).toBeNull();
+    // A way out, in the frame of the sign-in page: the logo, and one button that acts.
+    expect(screen.getByRole("link", { name: "WHYB Voice" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in again" })).toBeTruthy();
+  });
+
+  it("closes the refused session before it goes to sign-in, which would send it back here", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    const signOut = vi.spyOn(adminAuthn, "signOut").mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(1);
+    try {
+      renderShell({
+        [ADMIN_ME_PATH]: MFA_REFUSAL,
+        [HOLDS_PATH]: [],
+        [OPEN_CALL_LINE_REQUESTS_PATH]: [],
+        [KYC_REVIEWS_PATH]: [],
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "Sign in again" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("could not be closed");
+      expect(assign).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Sign in again" }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith(ADMIN_SIGN_IN_PATH));
+      expect(signOut).toHaveBeenCalledTimes(2);
+    } finally {
+      signOut.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("prints the API's own remediation rather than a sentence of its own", async () => {
@@ -124,7 +152,7 @@ describe("every other state of the console", () => {
     // The ROLE, which only renders once `/v1/admin/me` has answered — so this waits for
     // the query to settle rather than catching the shell in its loading state, where a
     // gate that blanks on every error would still look correct.
-    expect(await screen.findByText("superadmin")).toBeTruthy();
+    expect(await screen.findByText("Super admin")).toBeTruthy();
     expect(container.textContent).not.toContain(
       "Two-step verification required",
     );

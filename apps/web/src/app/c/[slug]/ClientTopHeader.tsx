@@ -10,6 +10,7 @@ import { NotificationCenter, type NotificationItem } from "@/components/arc/noti
 import { ClientCopilotDock } from "@/components/copilot/CopilotDock";
 import { BrandIcon } from "@/components/brand";
 import { LIVE_STATUS, LIVE_PAGE, LiveCallsPill } from "@/components/console/liveCalls";
+import { FrameGuard } from "@/components/frameGuard";
 import { PhoneViewButton } from "@/components/MobilePreview";
 import { BAR_STATUS } from "@/components/console/statusPill";
 import { HeaderBrand } from "@/components/sidebarCollapse";
@@ -57,21 +58,18 @@ const TONE: Record<Notification["tone"], NotificationItem["tone"]> = {
 
 export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuToggle: () => void }) {
   const pathname = usePathname();
-  const { session, href } = useClientRealm();
-  const attention = useAttention(session);
   const title = clientPageTitle(slug, pathname, useLeadNouns());
   // Under the WHYB look the page says its own name (`ClientPageTop`). Beside the live calls, the
   // trial and the bell the bar had about 90px left for it at 1440px.
   const look = useLook();
 
-  // New attention items also become desktop notifications, once turned on in Alerts, for
-  // the rows this person left on (D-1048).
-  usePersonDesktopAlerts(session, attention.data, href);
-
   return (
     // The header spans the window, over the sidebar too: the product's name stands over the
     // panel and the rest rides the same rail as the content below (`SHELL_RAIL_CLASS`).
     <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
+      <FrameGuard part="desktop alerts">
+        <DesktopAlerts />
+      </FrameGuard>
       <HeaderBrand title="WHYB Voice" subtitle="AI agents" />
       <div className="min-w-0 flex-1 px-3 sm:px-4 lg:px-8">
         <div className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-2 sm:gap-3`}>
@@ -106,28 +104,60 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
             {look ? null : <ClientFind slug={slug} compact />}
             {/* Calls in progress now, from the existing 20-second call poll. Renders
                 nothing unless at least one call is live. */}
-            <LiveCallsPill slug={slug} compact />
+            <FrameGuard part="live calls">
+              <LiveCallsPill slug={slug} compact />
+            </FrameGuard>
             {/* While a trial runs (or a test-calls trial has run out unpaid) the trial chip
                 stands in for the credit chip: the trial is what the balance means then. */}
-            <TrialChip slug={slug} />
-            <CreditChip slug={slug} />
+            <FrameGuard part="trial chip">
+              <TrialChip slug={slug} />
+            </FrameGuard>
+            <FrameGuard part="credit chip">
+              <CreditChip slug={slug} />
+            </FrameGuard>
             {/* The page as a phone shows it, from 1024px up only (global rule 13). */}
             <PhoneViewButton />
             {/* Help (W12.3): from `sm` up; on a phone the same help is a row in the menu. */}
             <span className="hidden sm:flex">
               <HelpMenu slug={slug} />
             </span>
-            <NotificationBell slug={slug} />
+            <FrameGuard
+              part="bell"
+              fallback={(retry) => (
+                <NotificationCenter
+                  heading="Notifications"
+                  label="Notifications: we couldn't check for new items. Open to try again."
+                  state="error"
+                  onRetry={retry}
+                  items={[]}
+                />
+              )}
+            >
+              <NotificationBell slug={slug} />
+            </FrameGuard>
             {/* The screen assistant, in the bar rather than floating over the page: a floating
                 button sat on top of whatever filled the bottom-right corner. Inside
                 \`ClientRealmProvider\` (it reads the realm session, view-as included); its panel opens
                 under this bar. */}
-            <ClientCopilotDock placement="header" />
+            <FrameGuard part="Pip">
+              <ClientCopilotDock placement="header" />
+            </FrameGuard>
           </div>
         </div>
       </div>
     </header>
   );
+}
+
+/**
+ * New attention items also become desktop notifications, once turned on in Alerts, for the rows this
+ * person left on (D-1048). Draws nothing.
+ */
+function DesktopAlerts() {
+  const { session, href } = useClientRealm();
+  const attention = useAttention(session);
+  usePersonDesktopAlerts(session, attention.data, href);
+  return null;
 }
 
 /**
@@ -205,13 +235,14 @@ function NotificationBell({ slug }: { slug: string }) {
 /**
  * The credit chip's phone twin: the bar has no room for the chip under `sm`, so on a phone
  * the same warning is a strip under the bar, one line and one button, on every screen but
- * the dashboard, whose "Next steps" already says it with the same button.
+ * the dashboard, whose "Next steps" already says it with the same button, and Billing, whose
+ * balance and own Add credit stand right under it.
  */
 export function CreditStrip({ slug }: { slug: string }) {
   const pathname = usePathname();
   const { session, href } = useClientRealm();
   const wallet = useWallet(session);
-  if (pathname === `/c/${slug}`) return null;
+  if (pathname === `/c/${slug}` || pathname === `/c/${slug}/billing`) return null;
   if (!wallet.data) return null;
   if (trialView(wallet.data) !== null) return null;
   const state = walletState(wallet.data);

@@ -94,7 +94,7 @@ function useOverlayWidth(): boolean {
 /** In a short window (a phone on its side) the head, the list and the foot scroll as one: held in
  *  place, the head and the foot left the list only a few rows. */
 const SHORT_WINDOW =
-  "[@media(max-height:500px)]:max-lg:overflow-y-auto [@media(max-height:500px)]:max-lg:[&>nav]:flex-none [@media(max-height:500px)]:max-lg:[&>nav]:overflow-visible";
+  "[@media(max-height:500px)]:max-lg:overflow-y-auto [@media(max-height:500px)]:max-lg:*:shrink-0 [@media(max-height:500px)]:max-lg:[&>nav]:flex-none [@media(max-height:500px)]:max-lg:[&>nav]:overflow-visible";
 
 export function NavDrawer({
   isOpen,

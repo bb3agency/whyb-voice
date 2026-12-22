@@ -73,8 +73,9 @@ export function OfflineBanner() {
     >
       <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT.warn}`} />
       <span>
-        <span className="font-emphasis">You are offline.</span> Saving waits until you
-        reconnect.
+        {/* True of a save and of signing in alike, and one line on a phone. */}
+        <span className="font-emphasis">You are offline.</span> Nothing is sent
+        <span className="max-sm:hidden"> until you reconnect</span>.
       </span>
     </div>
   );

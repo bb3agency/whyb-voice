@@ -451,7 +451,8 @@ describe("the two consoles do not look like each other", () => {
       identity,
       "the admin identity block is dressed like a client's",
     ).toBeTruthy();
-    expect(identity?.textContent).toContain("Admin console");
+    // The operator's own tier, which no client account has.
+    expect(identity?.textContent).toContain("Super admin");
     expect(
       identity?.className,
       "the marker carries no treatment, so the two shells look alike",

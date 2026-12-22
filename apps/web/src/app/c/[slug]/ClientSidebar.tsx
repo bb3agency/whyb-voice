@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, CircleHelp } from "lucide-react";
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
 import { NavDrawer } from "@/components/navDrawer";
 import {
+  HELD_OPEN,
   SIDEBAR_FOOTER_CLASS,
   SIDEBAR_IDENTITY_ROW_CLASS,
   SIDEBAR_ROW_CLASS,
@@ -19,6 +20,7 @@ import {
   sidebarFadeClass,
   sidebarNavClass,
   sidebarPanelClass,
+  useCurrentRowInView,
   useSidebarCollapse,
 } from "@/components/sidebarCollapse";
 import { Avatar } from "@/components/ui";
@@ -133,6 +135,8 @@ export function ClientSidebar({
   // The SAME entry the header names — see `currentItem`. Compared by `href`, because the
   // trial list relabels the agents entry into a copy of it.
   const current = currentItem(groups, pathname);
+  const navRef = useRef<HTMLElement>(null);
+  useCurrentRowInView(navRef, current?.href);
   const help = `/c/${slug}/help`;
   const onHelp = pathname === help || pathname.startsWith(`${help}/`);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
@@ -266,33 +270,35 @@ export function ClientSidebar({
     >
       <SidebarBrand onClose={onClose} title="WHYB Voice" subtitle="AI agents" />
 
-      <nav className={sidebarNavClass}>
-        {trialView ? (
-          <TrialNav
-            slug={slug}
-            groups={groups}
-            current={current}
-            agentsTo={firstRun.data?.due === true ? `/c/${slug}/agents/first` : undefined}
-            everything={everything}
-            isCollapsed={isCollapsed}
-            renderItem={renderItem}
-          />
-        ) : (
-          <GroupedNav
-            groups={groups}
-            current={current}
-            closed={isCollapsed ? NONE_CLOSED : closed}
-            onToggle={(heading) =>
-              setClosed((was) => {
-                const next = new Set(was);
-                if (!next.delete(heading)) next.add(heading);
-                return next;
-              })
-            }
-            isCollapsed={isCollapsed}
-            renderItem={renderItem}
-          />
-        )}
+      <nav ref={navRef} className={sidebarNavClass}>
+        <div>
+          {trialView ? (
+            <TrialNav
+              slug={slug}
+              groups={groups}
+              current={current}
+              agentsTo={firstRun.data?.due === true ? `/c/${slug}/agents/first` : undefined}
+              everything={everything}
+              isCollapsed={isCollapsed}
+              renderItem={renderItem}
+            />
+          ) : (
+            <GroupedNav
+              groups={groups}
+              current={current}
+              closed={isCollapsed ? NONE_CLOSED : closed}
+              onToggle={(heading) =>
+                setClosed((was) => {
+                  const next = new Set(was);
+                  if (!next.delete(heading)) next.add(heading);
+                  return next;
+                })
+              }
+              isCollapsed={isCollapsed}
+              renderItem={renderItem}
+            />
+          )}
+        </div>
       </nav>
 
       <div className={SIDEBAR_FOOTER_CLASS}>
@@ -399,8 +405,13 @@ function GroupedNav({
               <SidebarGroupHeading
                 isCollapsed={isCollapsed}
                 toggle={
-                  collapsible && onToggle && !holdsCurrent
-                    ? { open, onToggle: () => onToggle(heading), controls: bodyId }
+                  collapsible && onToggle
+                    ? {
+                        open,
+                        onToggle: () => onToggle(heading),
+                        controls: bodyId,
+                        held: holdsCurrent ? HELD_OPEN : undefined,
+                      }
                     : undefined
                 }
               >

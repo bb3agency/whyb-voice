@@ -16,7 +16,7 @@ export const BUILD: BuildInfo = {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** dd-mmm-yyyy in IST (global rule 1; D-709). */
+/** "22 Dec 2026" in IST (D-709), as every other date on screen. */
 export function buildDay(iso: string): string {
   if (!iso) return "";
   const at = new Date(iso);
@@ -28,10 +28,10 @@ export function buildDay(iso: string): string {
     year: "numeric",
   }).formatToParts(at);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${get("day")}-${MONTHS[Number(get("month")) - 1] ?? ""}-${get("year")}`;
+  return `${get("day")} ${MONTHS[Number(get("month")) - 1] ?? ""} ${get("year")}`;
 }
 
-/** "v0.2.0 · 1397d2711 · 15-Nov-2026". */
+/** "v0.2.0 · 1397d2711 · 15 Nov 2026". */
 export function buildLabel(build: BuildInfo = BUILD): string {
   return [`v${build.version}`, build.commit, buildDay(build.builtAt)].filter(Boolean).join(" · ");
 }

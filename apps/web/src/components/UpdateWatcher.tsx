@@ -343,7 +343,7 @@ export function UpdateWatcher() {
 /** The build this page runs, for the sidebar footer and the sign-in page. */
 export function BuildStamp({ className = "" }: { className?: string }) {
   return (
-    <p className={`text-[11px] text-ink-faint tabular-nums ${className}`} title={`Built ${BUILD.builtAt}`}>
+    <p className={`text-meta text-ink-faint tabular-nums ${className}`}>
       {`v${BUILD.version} · ${BUILD.commit}`}
       {BUILD.builtAt ? ` · ${buildDay(BUILD.builtAt)}` : ""}
     </p>

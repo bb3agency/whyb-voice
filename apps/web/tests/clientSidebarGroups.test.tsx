@@ -141,7 +141,11 @@ describe("the full sidebar", () => {
     nav.pathname = "/c/acme/calls";
     await renderShell({});
     const results = within(sidebar()).getByRole("group", { name: "Results" });
-    expect(within(results).queryByRole("button")).toBeNull();
+    // Its arrow is there, switched off: a press folds nothing.
+    const held = within(results).getByRole("button", { name: "Results" });
+    expect(held.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(held);
+    expect(within(results).getByRole("link", { name: "Call logs" }).closest("[inert]")).toBeNull();
     const account = within(sidebar()).getByRole("group", { name: "Account" });
     const fold = within(account).getByRole("button", { name: "Account" });
     expect(fold.getAttribute("aria-expanded")).toBe("true");

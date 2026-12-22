@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import AdminLayout from "@/app/admin/layout";
@@ -156,10 +156,10 @@ function operationsEntry(container: HTMLElement): HTMLElement | null {
   return navEntry(container, "Operations");
 }
 
-/** Any sidebar entry by its label — a link, a dead label, or null when it is not there. */
+/** Any sidebar entry by its label — a link, a dead button, or null when it is not there. */
 function navEntry(container: HTMLElement, label: string): HTMLElement | null {
   return (
-    Array.from(container.querySelectorAll<HTMLElement>("a, span")).find(
+    Array.from(container.querySelectorAll<HTMLElement>("a, button")).find(
       (node) => node.textContent?.trim() === label,
     ) ?? null
   );
@@ -191,17 +191,21 @@ describe("the admin nav, once the console knows who it is", () => {
     await waitFor(() =>
       expect(operationsEntry(container)?.getAttribute("aria-disabled")).toBe("true"),
     );
-    expect(operationsEntry(container)?.tagName).toBe("SPAN");
+    expect(operationsEntry(container)?.tagName).toBe("BUTTON");
     expect(operationsEntry(container)?.getAttribute("aria-disabled")).toBe(
       "true",
     );
     expect(container.querySelector('a[href="/admin/ops"]')).toBeNull();
 
-    // Dead AND explained, in the DOM rather than only in a `title` a mouse discovers:
-    // the permission is what the operator has to go and ask a superadmin for.
-    expect(container.textContent).toContain("open the operations console");
-    expect(container.textContent).toContain("open the operations console");
-    expect(container.textContent).toContain("Ask a superadmin");
+    // Dead AND explained: the sentence describes the entry to a screen reader at all times, is off
+    // the screen until it is asked for, and a press asks for it as hover and focus do.
+    const entry = operationsEntry(container)!;
+    const described = document.getElementById(entry.getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toMatch(/open the operations console\. Ask a superadmin/);
+    expect(described?.hidden).toBe(true);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.click(entry);
+    expect((await screen.findByRole("tooltip")).textContent).toMatch(/open the operations console\. Ask a superadmin/);
   });
 
   it("does NOT hide the entry it refuses", async () => {
@@ -218,7 +222,7 @@ describe("the admin nav, once the console knows who it is", () => {
     await waitFor(() =>
       expect(operationsEntry(container)?.getAttribute("aria-disabled")).toBe("true"),
     );
-    expect(operationsEntry(container)?.tagName).toBe("SPAN");
+    expect(operationsEntry(container)?.tagName).toBe("BUTTON");
     expect(container.textContent).toContain("Operations");
     // And the entries this session CAN use are untouched — one refusal, not a blanket.
     for (const label of [
@@ -268,7 +272,7 @@ describe("the admin nav, once the console knows who it is", () => {
     await waitFor(() =>
       expect(operationsEntry(container)?.getAttribute("aria-disabled")).toBe("true"),
     );
-    expect(operationsEntry(container)?.tagName).toBe("SPAN");
+    expect(operationsEntry(container)?.tagName).toBe("BUTTON");
     expect(navEntry(container, "Platform configuration")).toBeNull();
     expect(container.querySelector('a[href="/admin/ops/config"]')).toBeNull();
     // Not hidden AND explained — hidden means hidden. A leftover sentence naming the
@@ -334,11 +338,13 @@ describe("the admin nav, once the console knows who it is", () => {
       <AdminLayout>
         <p>screen</p>
       </AdminLayout>,
-      shell({ [ADMIN_ME_PATH]: SUPERADMIN }),
+      shell({ [ADMIN_ME_PATH]: { ...SUPERADMIN, email: "asha@example.com" } }),
     );
 
-    await waitFor(() => expect(container.textContent).toContain("superadmin"));
-    expect(screen.getByText("superadmin")).toBeTruthy();
+    // The console's own word for the tier, as on Admin accounts, never the code's.
+    expect(await screen.findByText("Super admin")).toBeTruthy();
+    expect(screen.getByText("asha@example.com")).toBeTruthy();
+    expect(container.querySelector("[data-realm-marker='admin']")?.textContent).toBe("Super adminasha@example.com");
   });
 
   /**
@@ -368,11 +374,11 @@ describe("the admin nav, once the console knows who it is", () => {
       </AdminLayout>,
       shell({ [ADMIN_ME_PATH]: SUPERADMIN }),
     );
-    await waitFor(() => expect(container.textContent).toContain("superadmin"));
+    await waitFor(() => expect(container.textContent).toContain("Super admin"));
 
-    const line = [...container.querySelectorAll("span")]
+    const line = [...container.querySelectorAll("span:not(:has(*))")]
       .map((el) => el.textContent ?? "")
-      .find((text) => text.startsWith("superadmin"));
+      .find((text) => text.startsWith("Super admin"));
     expect(
       line,
       "the identity line no longer names the role",
@@ -411,7 +417,7 @@ describe("the admin nav, once the console knows who it is", () => {
     await waitFor(() =>
       expect(operationsEntry(container)?.getAttribute("aria-disabled")).toBe("true"),
     );
-    expect(operationsEntry(container)?.tagName).toBe("SPAN");
+    expect(operationsEntry(container)?.tagName).toBe("BUTTON");
     const identity = calls.filter((call) => call.path === ADMIN_ME_PATH);
     // The sidebar and the identity footer both read it; one request answers both.
     expect(identity).toHaveLength(1);

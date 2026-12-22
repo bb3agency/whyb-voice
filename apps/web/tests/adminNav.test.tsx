@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { AdminCommandPalette } from "@/app/admin/AdminCommandPalette";
 import { ADMIN_NAV } from "@/app/admin/adminNav";
+import { ROLE_COPY } from "@/lib/api/adminOperators";
 import AdminLayout from "@/app/admin/layout";
 import { HOLDS_PATH } from "@/lib/api/holds";
 import { OPEN_CALL_LINE_REQUESTS_PATH } from "@/lib/api/callLines";
@@ -82,7 +83,7 @@ async function renderShell(me: AdminMe = SUPERADMIN) {
       { ...ROUTES, [ADMIN_ME_PATH]: me },
     );
   });
-  await screen.findByText(me.role);
+  await screen.findByText(ROLE_COPY[me.role]!.label);
   return result;
 }
 
@@ -183,7 +184,36 @@ describe("the admin sidebar's groups", () => {
     pathname = "/admin/ops/how-agents-speak";
     await renderShell();
     expect(reachable("Voices and words")).toContain("How agents speak");
-    expect(heading("Voices and words")).toBeNull();
+    // The heading looks like the others; its arrow is off, and pressing it folds nothing.
+    const button = heading("Voices and words")!;
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(button);
+    expect(reachable("Voices and words")).toContain("How agents speak");
+  });
+
+  it("mark the page a person is on, even one their account may not open", async () => {
+    pathname = "/admin/ops/engine";
+    const { container } = await renderShell({ ...SUPERADMIN, role: "operator", permissions: ["admin:tenants", "org:read"] });
+    const here = container.querySelectorAll('[aria-current="page"]');
+    expect(here).toHaveLength(1);
+    expect(here[0]!.textContent).toBe("Switch engine");
+    expect(here[0]!.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("give every screen a picture of its own", () => {
+    const icons = ADMIN_NAV.flatMap((group) => group.items).map((item) => item.icon);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+
+  it("name a bare icon at once on the collapsed rail, and not beside its words", async () => {
+    await renderShell();
+    const clients = screen.getByRole("link", { name: "Clients" });
+    fireEvent.focus(clients);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.blur(clients);
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    fireEvent.focus(clients);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Clients");
   });
 
   it("show every screen on the collapsed rail, which has no headings to press", async () => {

@@ -3,7 +3,8 @@
 import { BuildStamp } from "@/components/UpdateWatcher";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { Fragment, useId, useRef, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { ChevronRight, Lock, Menu, ShieldCheck } from "lucide-react";
 
 import { adminAccess, useAdminMe } from "@/app/admin/access";
@@ -12,33 +13,41 @@ import { AdminCommandPalette } from "@/app/admin/AdminCommandPalette";
 import { AdminShellFallback } from "@/app/admin/AdminShellFallback";
 import { useNavFolds } from "@/app/admin/navFolds";
 import { Providers } from "@/app/providers";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ToastProvider } from "@/components/arc/toast";
+import { Tooltip } from "@/components/arc/tooltip";
+import { AuthPageFrame } from "@/components/authPage";
 import { BrandIcon } from "@/components/brand";
 import { NavDrawer } from "@/components/navDrawer";
 import {
+  HELD_OPEN,
   SIDEBAR_FOOTER_CLASS,
   SIDEBAR_IDENTITY_ROW_CLASS,
   SIDEBAR_ROW_CLASS,
   HeaderBrand,
   SidebarBrand,
   SidebarCollapseRow,
-  SidebarCollapsibleBlock,
   SidebarGroupBody,
   SidebarGroupHeading,
   SidebarLabel,
   sidebarFadeClass,
   sidebarNavClass,
   sidebarPanelClass,
+  useCurrentRowInView,
   useSidebarCollapse,
 } from "@/components/sidebarCollapse";
+import { InfoTip } from "@/components/console/infoTip";
+import { FrameGuard } from "@/components/frameGuard";
 import { PageTopFrame } from "@/components/console/pageTop";
 import { LookMarker } from "@/components/lookMarker";
 import { AdminCopilotDock } from "@/components/admin/adminCopilotDock";
 import { OfflineBanner } from "@/components/offline";
 import { ADMIN_REALM_IDENTITY_CLASS } from "@/components/realmChrome";
 import {
+  Card,
   MAIN_CONTENT_ID,
   NoticeBox,
+  PRIMARY_BUTTON,
   SHELL_MAIN_CLASS,
   SHELL_RAIL_CLASS,
   SkipLink,
@@ -48,8 +57,11 @@ import { Why } from "@/components/why";
 import { MainFocus } from "@/lib/mainFocus";
 import { useHeldTenants, useTenant } from "@/lib/api/admin";
 import { callLinesPagePath, useOpenCallLineRequests } from "@/lib/api/callLines";
+import { ROLE_COPY } from "@/lib/api/adminOperators";
+import { waitBand } from "@/lib/api/holds";
 import { useKycReviewQueue } from "@/lib/api/kycReview";
-import { NotificationCenter } from "@/components/arc/notification-center";
+import { lookup } from "@/lib/lookup";
+import { NotificationCenter, type NotificationItem } from "@/components/arc/notification-center";
 import { ApiProblem } from "@/lib/api/client";
 import { useLook } from "@/lib/look";
 import { currentNavItem } from "@/lib/nav";
@@ -60,6 +72,8 @@ import { BalancesStrip } from "@/components/admin/balances";
 import { AdminLiveUpdates } from "@/components/admin/adminLiveUpdates";
 import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
 import { adminAuthn, ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
+import { isSessionGone } from "@/lib/authn/problems";
+import { SEND_NOW } from "@/lib/authn/sendNow";
 import {
   AdminSessionGate,
   AdminSessionProvider,
@@ -90,7 +104,7 @@ import {
  * 2. **A persistent cross-client marker sits in the header**, at every route, saying
  *    what this session can see. The client shell's header carries the client's own
  *    notification bell; this one carries the fact that nothing here is one client.
- * 3. **There is no identity block naming a person.** See `IdentityFooter`.
+ * 3. **The foot names the tier and the address, never a client.** See `IdentityFooter`.
  *
  * The previous shell was `min-h-full` inside a `body` that `globals.css` gives
  * `overflow: hidden` — so a long admin table could not be scrolled to the bottom at all.
@@ -210,68 +224,67 @@ function Sidebar({
     // asking.
     if (item.hideUnlessAllowed && !access.allowed) return null;
 
+    const row = active
+      ? "bg-brand-soft text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
+      : access.refused
+        ? "text-ink-faint hover:bg-ink/[0.04]"
+        : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink";
+
     // `refused`, not `!allowed`: while the identity read is in flight, and if it FAILED,
     // every entry stays a live link. Nothing appears or disappears under the pointer, and
     // an unreadable identity cannot lock an operator out of a console whose ops surface is
     // never load-shed for exactly that reason (BACKEND-PATTERNS §6).
     if (access.refused) {
+      const reasonId = `${navId}-why-${item.href}`;
       return (
-        <div key={item.href}>
-          <span
-            aria-disabled="true"
-            title={access.reason ?? item.label}
-            className={`${SIDEBAR_ROW_CLASS} cursor-not-allowed text-ink-faint`}
+        // The sentence is not under every row: an admin has a dozen of these, and the menu became a
+        // wall of text. It comes on hover, focus and a tap, and describes the button to a screen
+        // reader whether or not it is on screen.
+        <Fragment key={item.href}>
+          <Tooltip
+            content={isCollapsed ? `${item.label}. ${access.reason ?? ""}` : access.reason}
+            side="right"
+            at="once"
+            opensOnPress
           >
-            <Icon className="h-4 w-4 shrink-0 text-ink-faint" />
-            <SidebarLabel isCollapsed={isCollapsed}>{item.label}</SidebarLabel>
-            <Lock
-              aria-hidden
-              className={`h-3.5 w-3.5 shrink-0 ${sidebarFadeClass(isCollapsed)}`}
-            />
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-current={active ? "page" : undefined}
+              aria-describedby={reasonId}
+              className={`${SIDEBAR_ROW_CLASS} w-full cursor-default ${row}`}
+            >
+              <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-ink-faint"}`} />
+              <SidebarLabel isCollapsed={isCollapsed}>{item.label}</SidebarLabel>
+              <Lock aria-hidden className={`h-3.5 w-3.5 shrink-0 ${sidebarFadeClass(isCollapsed)}`} />
+            </button>
+          </Tooltip>
+          <span hidden id={reasonId}>
+            {access.reason}
           </span>
-          {/* Beside the dead entry, not only in a `title` a mouse has to discover: a
-              greyed-out label with no sentence is indistinguishable from a broken build.
-
-              Its height depends on how long the sentence is, so this is the one thing in
-              the panel that cannot collapse by clipping to a known width — see
-              `SidebarCollapsibleBlock`, which is where the grid `1fr -> 0fr` trick
-              legitimately belongs. Unmounting it, which is what this was, dropped the
-              sentence out of the accessibility tree AND changed the height of the whole
-              nav in the frame the panel started sliding. */}
-          {access.reason && (
-            <SidebarCollapsibleBlock isCollapsed={isCollapsed}>
-              <p className="px-4 pb-1 text-meta leading-snug text-ink-faint">
-                {access.reason}
-              </p>
-            </SidebarCollapsibleBlock>
-          )}
-        </div>
+        </Fragment>
       );
     }
 
     return (
-      <Link
-        key={item.href}
-        href={item.href}
-        onClick={onClose}
-        title={isCollapsed ? item.label : undefined}
-        aria-current={active ? "page" : undefined}
-        // Geometry (padding, the 44px finger target, the clip that keeps a collapsing row
-        // from pushing its icon off centre) is `SIDEBAR_ROW_CLASS`, shared with the client
-        // shell so the two consoles' rows cannot drift apart or animate differently.
-        className={`${SIDEBAR_ROW_CLASS} transition-colors ${
-          active
-            ? "bg-brand-soft text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
-            : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
-        }`}
-      >
-        <Icon
-          className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-ink-faint"}`}
-        />
-        {/* MOUNTED IN BOTH STATES, faded and clipped rather than removed — see
-            `components/sidebarCollapse.tsx`. */}
-        <SidebarLabel isCollapsed={isCollapsed}>{item.label}</SidebarLabel>
-      </Link>
+      <Tooltip key={item.href} content={item.label} side="right" at="once" off={!isCollapsed}>
+        <Link
+          href={item.href}
+          onClick={onClose}
+          aria-current={active ? "page" : undefined}
+          // Geometry (padding, the 44px finger target, the clip that keeps a collapsing row
+          // from pushing its icon off centre) is `SIDEBAR_ROW_CLASS`, shared with the client
+          // shell so the two consoles' rows cannot drift apart or animate differently.
+          className={`${SIDEBAR_ROW_CLASS} transition-colors ${row}`}
+        >
+          <Icon
+            className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-ink-faint"}`}
+          />
+          {/* MOUNTED IN BOTH STATES, faded and clipped rather than removed — see
+              `components/sidebarCollapse.tsx`. */}
+          <SidebarLabel isCollapsed={isCollapsed}>{item.label}</SidebarLabel>
+        </Link>
+      </Tooltip>
     );
   };
 
@@ -287,77 +300,58 @@ function Sidebar({
     >
       <SidebarBrand onClose={onClose} title="WHYB Voice admin" subtitle="Operator console" />
 
-      <nav ref={navRef} className={sidebarNavClass}>
-        {NAV.map((group, index) => {
-          const { heading } = group;
-          const holdsCurrent = current !== undefined && group.items.includes(current);
-          // The current page's group stays open, so its highlight is never folded away. The
-          // collapsed rail has no heading to press, so there every group's icons are shown.
-          // A group this account may use nothing in starts folded: its entries and their
-          // reasons are one press away rather than a column of refusals.
-          const allRefused = group.items.every(
-            (item) => adminAccess(me, item.permission, item.action).refused,
-          );
-          const open =
-            heading === null ||
-            holdsCurrent ||
-            isCollapsed ||
-            (folds.chosen(heading) ?? !(group.startsFolded || allRefused));
-          const bodyId = `${navId}-group-${index}`;
-          return (
-            <div
-              key={heading ?? "main"}
-              className={open ? "mb-3" : "mb-1"}
-              role={heading ? "group" : undefined}
-              aria-label={heading ?? undefined}
-            >
-              {heading && (
-                <SidebarGroupHeading
-                  isCollapsed={isCollapsed}
-                  toggle={
-                    holdsCurrent
-                      ? undefined
-                      : { open, onToggle: () => folds.set(heading, !open), controls: bodyId }
-                  }
-                >
-                  {heading}
-                </SidebarGroupHeading>
-              )}
-              <SidebarGroupBody id={bodyId} open={open}>
-                {group.items.map(renderItem)}
-              </SidebarGroupBody>
-            </div>
-          );
-        })}
+      <nav ref={navRef} className={`${sidebarNavClass} [--row-y:0.3125rem]`}>
+        <div>
+          {NAV.map((group, index) => {
+            const { heading } = group;
+            const holdsCurrent = current !== undefined && group.items.includes(current);
+            // The current page's group stays open, so its highlight is never folded away. The
+            // collapsed rail has no heading to press, so there every group's icons are shown.
+            // A group this account may use nothing in starts folded: its entries and their
+            // reasons are one press away rather than a column of refusals.
+            const allRefused = group.items.every(
+              (item) => adminAccess(me, item.permission, item.action).refused,
+            );
+            const open =
+              heading === null ||
+              holdsCurrent ||
+              isCollapsed ||
+              (folds.chosen(heading) ?? !(group.startsFolded || allRefused));
+            const bodyId = `${navId}-group-${index}`;
+            return (
+              <div
+                key={heading ?? "main"}
+                // Closed groups stand one under the other: with the space of an open one between them the
+                // last was cut in half at the foot of a 900px screen.
+                className={open ? "mb-3" : ""}
+                role={heading ? "group" : undefined}
+                aria-label={heading ?? undefined}
+              >
+                {heading && (
+                  <SidebarGroupHeading
+                    isCollapsed={isCollapsed}
+                    toggle={{
+                      open,
+                      onToggle: () => folds.set(heading, !open),
+                      controls: bodyId,
+                      held: holdsCurrent ? HELD_OPEN : undefined,
+                    }}
+                  >
+                    {heading}
+                  </SidebarGroupHeading>
+                )}
+                <SidebarGroupBody id={bodyId} open={open}>
+                  {group.items.map(renderItem)}
+                </SidebarGroupBody>
+              </div>
+            );
+          })}
+        </div>
       </nav>
 
       <IdentityFooter isCollapsed={isCollapsed} onToggle={toggle} />
     </NavDrawer>
   );
-}
-
-/**
- * Brings the current page's row into the list when a deep link or the palette lands on one
- * below its edge. Moves the list's own `scrollTop` rather than calling `scrollIntoView`, which
- * would also scroll the page sideways to reach a drawer that is closed. Asked again once a group
- * that had to open for it has finished opening (200ms).
- */
-function useCurrentRowInView(nav: RefObject<HTMLElement | null>, href: string | undefined) {
-  useEffect(() => {
-    const show = () => {
-      const list = nav.current;
-      const row = list?.querySelector('[aria-current="page"]');
-      if (!list || !row) return;
-      const box = list.getBoundingClientRect();
-      const at = row.getBoundingClientRect();
-      const margin = 8;
-      if (at.bottom > box.bottom - margin) list.scrollTop += at.bottom - box.bottom + margin;
-      else if (at.top < box.top) list.scrollTop -= box.top - at.top + margin;
-    };
-    show();
-    const timer = setTimeout(show, 250);
-    return () => clearTimeout(timer);
-  }, [nav, href]);
 }
 
 /**
@@ -370,56 +364,66 @@ function useCurrentRowInView(nav: RefObject<HTMLElement | null>, href: string | 
  * an admin token asking it was refused as a client token and there was no honest way to
  * print anything about the operator at all.
  *
- * Still no NAME, and that is not an omission: the identity document deliberately carries
- * none (`MeOut` carries none either), because a console that displays a plausible identity
- * it did not verify is worse than one that displays none — this is the exact surface where
- * "whose account am I in" must never be a guess. Until the answer lands, the line says the
- * one thing that is true regardless: this session is not inside any single client.
+ * Who it is stands as the server gives it: the tier in the console's own words (`ROLE_COPY`, as on
+ * Admin accounts) and the address the account signs in with. There is no name to print. Until the
+ * answer lands the line says the one thing that is true regardless: this session is not inside any
+ * single client.
  */
 function IdentityFooter({ isCollapsed, onToggle }: { isCollapsed: boolean; onToggle: () => void }) {
   // Same query key as the nav's, so this shares that request rather than adding one.
-  const role = useAdminMe().data?.role;
+  const me = useAdminMe().data;
+  const tier = me ? (lookup(ROLE_COPY, me.role)?.label ?? me.role) : "Admin console";
+  const reach = me?.email ?? "All clients";
 
   return (
     <div className={SIDEBAR_FOOTER_CLASS}>
-      {/* The way out is on the identity's own line, and NOT gated on the identity read: an operator
-          whose `/v1/admin/me` is failing is exactly the one who most needs it. */}
-      <SidebarSignOut authn={adminAuthn} signInPath={ADMIN_SIGN_IN_PATH} isCollapsed={isCollapsed}>
-        {/* The realm in the CHROME as well as in the words, and — since the rail across the
-            top of the window was removed (9 Sep 2026) — the shell's only realm marker that
-            is not a word. `components/realmChrome.tsx`. */}
-        <div
-          // NAMED, so the shell-distinguishability test keys on the MARKER rather than on
-          // whichever utility class sorts first in `ADMIN_REALM_IDENTITY_CLASS` — that was
-          // `border`, which every nav link also carries, so the assertion matched a link.
-          data-realm-marker="admin"
-          className={`${SIDEBAR_IDENTITY_ROW_CLASS} ${ADMIN_REALM_IDENTITY_CLASS}`}
+      {/* The realm in the CHROME as well as in the words, and the shell's only realm marker that
+          is not a word. `components/realmChrome.tsx`. */}
+      <div
+        // NAMED, so the shell-distinguishability test keys on the MARKER rather than on
+        // whichever utility class sorts first in `ADMIN_REALM_IDENTITY_CLASS`.
+        data-realm-marker="admin"
+        title={isCollapsed ? `${tier}, ${reach}` : reach}
+        className={`${SIDEBAR_IDENTITY_ROW_CLASS} ${ADMIN_REALM_IDENTITY_CLASS}`}
+      >
+        <span
+          aria-hidden
+          // The glyph rides the row's own tint rather than a white wash: `bg-white/15` would be a
+          // near-invisible smudge in light mode and `text-white` unreadable on it.
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
         >
+          <ShieldCheck className="h-4 w-4" />
+        </span>
+        {/* `<span className="block">` rather than `<p>`: `SidebarLabel` is a `<span>`, and
+            a `<p>` inside one is invalid markup the parser silently unnests. */}
+        <SidebarLabel isCollapsed={isCollapsed}>
+          <span className="block truncate text-body font-semibold">{tier}</span>
+          {/* Whole in the drawer, where no pointer can ask for the rest. */}
           <span
-            aria-hidden
-            // The glyph rides the row's own tint rather than a white wash: the row is no
-            // longer a dark slab (`ADMIN_REALM_IDENTITY_CLASS`), so `bg-white/15` would be a
-            // near-invisible smudge in light mode and `text-white` unreadable on it.
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
+            data-user-text
+            className="block text-meta text-ink-muted max-lg:whitespace-normal max-lg:[overflow-wrap:anywhere] lg:truncate"
           >
-            <ShieldCheck className="h-4 w-4" />
+            {reach}
           </span>
-          {/* `<span className="block">` rather than `<p>`: `SidebarLabel` is a `<span>`, and
-              a `<p>` inside one is invalid markup the parser silently unnests. */}
-          <SidebarLabel isCollapsed={isCollapsed}>
-            <span className="block truncate text-sm font-semibold">
-              Admin console
-            </span>
-            {/* One of the two, never both: the 171px there is cut "superadmin · all clients". */}
-            <span className="block truncate text-xs text-ink-muted">
-              {role ?? "All clients"}
-            </span>
-          </SidebarLabel>
+        </SidebarLabel>
+      </div>
+      {/* NOT gated on the identity read: an operator whose `/v1/admin/me` is failing is exactly the
+          one who most needs the way out. */}
+      <SidebarSignOut authn={adminAuthn} signInPath={ADMIN_SIGN_IN_PATH} isCollapsed={isCollapsed}>
+        <div className="flex items-center gap-1">
+          <div className="max-lg:hidden [&>div]:mt-0 [&>div]:pl-1.5">
+            <SidebarCollapseRow isCollapsed={isCollapsed} onToggle={onToggle}>
+              {null}
+            </SidebarCollapseRow>
+          </div>
+          <span className={`flex items-center pl-1.5 text-meta text-ink-faint ${isCollapsed ? "lg:hidden" : ""}`}>
+            Version
+            <InfoTip label="this version" align="start">
+              <BuildStamp />
+            </InfoTip>
+          </span>
         </div>
       </SidebarSignOut>
-      <SidebarCollapseRow isCollapsed={isCollapsed} onToggle={onToggle}>
-        <BuildStamp className="min-w-0 truncate" />
-      </SidebarCollapseRow>
     </div>
   );
 }
@@ -447,7 +451,13 @@ function AttentionBell() {
   const lineRequests = useOpenCallLineRequests();
 
   const queues: AttentionQueue[] = [
-    { label: "Held accounts", href: "/admin/holds", count: held.data?.length, failed: held.error != null },
+    {
+      label: "Held accounts",
+      href: "/admin/holds",
+      count: held.data?.length,
+      late: held.data?.some((account) => isLate(account.signed_up_at)),
+      failed: held.error != null,
+    },
     {
       label: "Requests for more call lines",
       href: null,
@@ -460,6 +470,7 @@ function AttentionBell() {
             label: "Identity checks to review",
             href: "/admin/kyc-reviews",
             count: reviews.data?.length,
+            late: reviews.data?.some((review) => isLate(review.submitted_at)),
             failed: reviews.error != null,
           },
         ]
@@ -492,16 +503,15 @@ function AttentionBell() {
       }}
       partial={failed && !allFailed}
       count={settled ? total : undefined}
-      items={queues.flatMap((queue) =>
+      items={queues.flatMap<NotificationItem>((queue) =>
         // A client asking for more lines is one row each, whose link opens that client's
         // control at the number asked for: the operator acts from the bell, not a list.
         queue.href === null && lineRequests.data && lineRequests.data.length > 0
           ? lineRequests.data.map((ask) => ({
               id: `call-lines:${ask.tenant_id}`,
-              title: `Raise ${ask.name}'s call lines`,
+              title: `${ask.name} wants ${ask.wanted_lines ?? "more"} call ${ask.wanted_lines === 1 ? "line" : "lines"} (has ${ask.lines_at_request})`,
               href: callLinesPagePath(ask.tenant_id),
-              tone: "danger" as const,
-              meta: `${ask.lines_at_request} → ${ask.wanted_lines ?? "more"}`,
+              tone: isLate(ask.created_at) ? "danger" : "warn",
               at: ask.created_at,
             }))
           : [
@@ -509,7 +519,11 @@ function AttentionBell() {
                 id: queue.href ?? queue.label,
                 title: queue.label,
                 href: queue.href,
-                tone: queue.failed ? ("warn" as const) : queue.count ? ("danger" as const) : ("default" as const),
+                tone: queue.late
+                  ? "danger"
+                  : queue.failed || queue.count
+                    ? "warn"
+                    : "default",
                 meta: queue.failed
                   ? "Could not read"
                   : queue.count === undefined
@@ -530,7 +544,14 @@ interface AttentionQueue {
   href: string | null;
   /** `undefined` until the queue answers. Never coalesced to 0: see `AttentionBell`. */
   count: number | undefined;
+  /** Somebody in it has waited past the point `lib/api/holds` calls a breach. */
+  late?: boolean;
   failed: boolean;
+}
+
+/** Red is kept for these: a red dot on everything that waits makes nothing stand out. */
+function isLate(since: string | null): boolean {
+  return since !== null && waitBand(since) === "stop";
 }
 
 /** `/admin/tenants/<id>/...` -> `<id>`, or null off a client's pages. */
@@ -630,7 +651,26 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
 
           <div className="flex shrink-0 items-center gap-2 lg:gap-4">
             {!findFirst && <AdminCommandPalette />}
-            <AttentionBell />
+            <FrameGuard
+              part="bell"
+              fallback={(retry) => (
+                <NotificationCenter
+                  heading="Waiting on us"
+                  label="Waiting on us: some lists did not load"
+                  state="error"
+                  errorText="These lists did not load."
+                  onRetry={retry}
+                  items={[]}
+                />
+              )}
+            >
+              <AttentionBell />
+            </FrameGuard>
+            {/* In the bar, as in the client console: a button floating over the page lay on the last
+                row's menu and switch, and stayed lit over the shade of an open phone menu. */}
+            <FrameGuard part="Pip">
+              <AdminCopilotDock />
+            </FrameGuard>
           </div>
         </div>
       </div>
@@ -725,21 +765,59 @@ function AdminMfaGate({ children }: { children: React.ReactNode }) {
   if (!refused || problem === null) return <>{children}</>;
 
   return (
-    <div className="mx-auto max-w-xl p-6">
-      <NoticeBox
-        tone="stop"
-        title="Two-step verification required"
+    <AuthPageFrame realmLabel="Operator console">
+      <h1 className="sr-only">Two-step verification required</h1>
+      <Card>
+        <div className="space-y-4">
+          <NoticeBox tone="stop" title="Two-step verification required">
+            <p className="mt-1">{problem.message}</p>
+            {problem.remediation && <p className="mt-2">{problem.remediation}</p>}
+          </NoticeBox>
+          <SignInAgain />
+          <Why>
+            <p className="text-meta">
+              The operator console holds cross-client data and the platform
+              controls, so this is required of every admin account. It is not
+              something this screen can waive.
+            </p>
+          </Why>
+        </div>
+      </Card>
+    </AuthPageFrame>
+  );
+}
+
+/**
+ * The way out of the refusal above. It signs this session out first: the sign-in page sends anybody
+ * who still holds one straight back here (`AdminGuestOnly`), which is also why there is no second
+ * button to sign out with.
+ */
+function SignInAgain() {
+  const leave = () => window.location.assign(ADMIN_SIGN_IN_PATH);
+  const signOut = useMutation({
+    ...SEND_NOW,
+    mutationFn: () => adminAuthn.signOut(),
+    onSuccess: leave,
+    onError: (error) => {
+      if (isSessionGone(error)) leave();
+    },
+  });
+  const feedback = useActionFeedback(signOut, { errorDisplay: "inline" });
+  return (
+    <div className="space-y-2">
+      <ActionButton
+        status={feedback.status}
+        className={`${PRIMARY_BUTTON} w-full`}
+        pendingLabel="Signing out…"
+        onClick={() => feedback.run()}
       >
-        <p className="mt-1">{problem.message}</p>
-        {problem.remediation && <p className="mt-2">{problem.remediation}</p>}
-        <Why className="mt-1">
-          <p className="text-meta">
-            The operator console holds cross-client data and the platform
-            controls, so this is required of every admin account. It is not
-            something this screen can waive.
-          </p>
-        </Why>
-      </NoticeBox>
+        Sign in again
+      </ActionButton>
+      {signOut.error != null && !isSessionGone(signOut.error) && (
+        <p role="alert" className="text-meta text-danger">
+          This session could not be closed. Check your connection and press again.
+        </p>
+      )}
     </div>
   );
 }
@@ -808,7 +886,9 @@ export default function AdminLayout({
                     the same position as the client shell's. Renders nothing while online. */}
                 <OfflineBanner />
                 {/* A service every call needs is out or nearly: said on every page (D-1169). */}
-                <BalancesStrip />
+                <FrameGuard part="balances strip">
+                  <BalancesStrip />
+                </FrameGuard>
                 <TopHeader onMenuToggle={() => setIsMobileOpen(true)} />
                 <div className="flex min-h-0 flex-1">
                   <Sidebar isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
@@ -826,12 +906,6 @@ export default function AdminLayout({
                   </main>
                 </div>
               </div>
-              {/* The screen assistant. OUTSIDE the shell `div` (which is `overflow:
-                  hidden`) so its `fixed` launcher and panel are not clipped by it, and
-                  inside `Providers` because the ceiling branch reads the AI allowance
-                  through React Query. It renders nothing at all until the screen on show
-                  declares itself — see `components/copilot/CopilotDock.tsx`. */}
-              <AdminCopilotDock />
             </ToastProvider>
           </AdminMfaGate>
         </Providers>

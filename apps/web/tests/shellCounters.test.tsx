@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import AdminLayout from "@/app/admin/layout";
 import ClientRealmLayout from "@/app/c/[slug]/layout";
@@ -172,9 +172,32 @@ describe("the admin shell's bell (held accounts and identity checks)", () => {
 
     const button = await screen.findByLabelText("Waiting on us: 1");
     act(() => button.click());
-    const row = await screen.findByText("Raise Sri Estates's call lines");
+    const row = await screen.findByText("Sri Estates wants 4 call lines (has 2)");
     expect(row.closest("a")?.getAttribute("href")).toBe("/admin/tenants/t7/numbers?focus=call-lines");
-    expect(screen.getByText("2 → 4")).toBeTruthy();
+  });
+
+  it("loses only the bell when a list is not in the shape it reads", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    renderAdminShell({ [HOLDS_PATH]: { rows: [] } });
+    expect(await screen.findByLabelText("Waiting on us: some lists did not load")).toBeTruthy();
+    expect(screen.getByText("screen")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Clients" })).toBeTruthy();
+  });
+
+  it("keeps the red dot for what has waited past a week", async () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 3600_000).toISOString();
+    renderAdminShell({
+      [OPEN_CALL_LINE_REQUESTS_PATH]: [
+        { tenant_id: "t7", name: "Sri Estates", lines_at_request: 2, wanted_lines: 4, created_at: daysAgo(1) },
+        { tenant_id: "t8", name: "Kiran Stores", lines_at_request: 1, wanted_lines: 3, created_at: daysAgo(9) },
+      ],
+    });
+    const button = await screen.findByLabelText("Waiting on us: 2");
+    act(() => button.click());
+    const dot = (text: string) => screen.getByText(text).closest("a")?.querySelector("[aria-hidden]")?.className ?? "";
+    await screen.findByText("Sri Estates wants 4 call lines (has 2)");
+    expect(dot("Sri Estates wants 4 call lines (has 2)")).toContain("bg-warn");
+    expect(dot("Kiran Stores wants 3 call lines (has 1)")).toContain("bg-danger");
   });
 
   it("never asks for identity checks an operator may not review", async () => {
@@ -417,6 +440,19 @@ describe("the client shell's live-calls pill", () => {
     const pill = await screen.findByRole("link", { name: "1 call in progress now" });
     expect(pill.getAttribute("href")).toBe("/c/acme/calls/c-live");
     expect(pill.textContent).toBe("Live: 1 call");
+  });
+
+  it("keeps the menu and the page when the bell's, the calls' and the agents' lists are malformed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await renderClientShell({
+      "/v1/attention": { total: 1, items: {} },
+      [LIVE_CALLS_PATH]: { rows: [] },
+      [NOTIFICATIONS_PATH]: { unread: 1, attention_total: 1, items: {} },
+      "/v1/agents": { rows: [] },
+    });
+    expect(await screen.findByLabelText(/^Notifications: we couldn't check/)).toBeTruthy();
+    expect(screen.getByText("screen")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Call logs" })).toBeTruthy();
   });
 
   it("renders nothing when no call is live", async () => {

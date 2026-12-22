@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
 import { BrandIcon } from "@/components/brand";
@@ -38,9 +38,7 @@ import { BrandIcon } from "@/components/brand";
  * `grid-template-columns: 1fr -> 0fr` exists to animate to a CONTENT-DERIVED size, which
  * `width` cannot do. Both of this panel's sizes are FIXED numbers, so plain `width` is the
  * correct tool and the grid trick would only add a wrapper element and an indirection.
- * (It IS used, once, where the size genuinely is content-derived — see
- * `SidebarCollapsibleBlock` below, which is the admin shell's per-entry refusal
- * sentence.)
+ * (It IS used, once, where the size genuinely is content-derived: `SidebarGroupBody` below.)
  *
  * ## What was taken from the sidebar-performance literature, and what was left
  *
@@ -181,15 +179,15 @@ export function SidebarLabel({
  *
  * `overflow-hidden` is load-bearing rather than defensive: see the gap note in the header.
  * `touch:min-h-11` keeps these at the 44px finger target — they are the console's
- * most-tapped controls. With a mouse they are 32px (`py-1.5`), so the whole list of
- * destinations fits a laptop screen without scrolling.
+ * most-tapped controls. With a mouse they are 32px, so the whole list of destinations fits a
+ * laptop screen without scrolling; a longer list tightens them with `--row-y`.
  */
 export const SIDEBAR_ROW_CLASS =
-  "mb-px flex items-center gap-3 overflow-hidden rounded-lg px-4 py-1.5 text-[14px] font-medium touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
+  "mb-px flex items-center gap-3 overflow-hidden rounded-lg px-4 py-(--row-y,0.375rem) text-[14px] leading-5 [:root:has([data-look=whyb])_&]:text-body touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
 
 /** An icon button at the end of the identity strip: switch business, sign out. */
 export const SIDEBAR_STRIP_BUTTON_CLASS =
-  "press flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted motion-safe:transition-colors hover:bg-ink/[0.04] hover:text-ink aria-disabled:cursor-progress focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:h-11 touch:w-11 dark:hover:bg-white/5";
+  "press flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted motion-safe:transition-colors hover:bg-ink/[0.04] hover:text-ink aria-disabled:cursor-progress focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:h-11 touch:w-11 dark:hover:bg-white/5";
 
 /**
  * The footer that holds the identity strip.
@@ -241,7 +239,7 @@ function BrandWords({ title, subtitle }: { title: string; subtitle: string }) {
           {title}
         </span>
       </span>
-      <span className="block text-[11px] font-medium text-ink-muted">{subtitle}</span>
+      <span className="block text-[11px] text-ink-muted [:root:has([data-look=whyb])_&]:text-meta">{subtitle}</span>
     </span>
   );
 }
@@ -334,6 +332,47 @@ export function SidebarBrand({
 }
 
 /**
+ * Brings the current page's row to the middle of the menu when a deep link or the palette lands on
+ * one that is out of sight. Moves the list's own `scrollTop` rather than calling `scrollIntoView`,
+ * which would also scroll the page sideways to reach a drawer that is closed.
+ *
+ * Asked again whenever the list or what it holds changes height: a group that had to open for the
+ * page, entries that wait for a read, a strip arriving over the bar. That ends when the reader
+ * touches the list, which is then theirs to place.
+ *
+ * `nav` is the scrolling `<nav>`; its one child holds the groups, so their height can be watched.
+ */
+export function useCurrentRowInView(nav: RefObject<HTMLElement | null>, href: string | undefined): void {
+  useEffect(() => {
+    const list = nav.current;
+    if (!list) return;
+    const show = () => {
+      const row = list.querySelector('[aria-current="page"]');
+      if (!row) return;
+      const box = list.getBoundingClientRect();
+      const at = row.getBoundingClientRect();
+      if (at.top >= box.top && at.bottom <= box.bottom - 8) return;
+      list.scrollTop += (at.top + at.bottom) / 2 - (box.top + box.bottom) / 2;
+    };
+    show();
+    if (typeof ResizeObserver === "undefined") return;
+    const sizes = new ResizeObserver(show);
+    sizes.observe(list);
+    if (list.firstElementChild) sizes.observe(list.firstElementChild);
+    const stop = () => sizes.disconnect();
+    const touches = ["pointerdown", "wheel", "keydown"] as const;
+    touches.forEach((name) => list.addEventListener(name, stop, { passive: true, once: true }));
+    return () => {
+      stop();
+      touches.forEach((name) => list.removeEventListener(name, stop));
+    };
+  }, [nav, href]);
+}
+
+/** Why the group of the page on screen cannot be closed (`toggle.held`). */
+export const HELD_OPEN = "Open while you are on one of its pages";
+
+/**
  * A nav group's heading, and the rule that replaces it on the rail.
  *
  * Both shells swapped the `<h3>` for a hairline divider when collapsed, which changed the
@@ -352,31 +391,38 @@ export function SidebarGroupHeading({
   /**
    * Makes the heading the button that opens and closes its group. Not offered on the
    * collapsed rail, where the heading is a hairline and every group's icons stay shown.
+   *
+   * `held`: the group cannot be closed just now, and why. The arrow stays, switched off, so one
+   * heading does not differ from the others for no reason a person can see.
    */
-  toggle?: { open: boolean; onToggle: () => void; controls: string };
+  toggle?: { open: boolean; onToggle: () => void; controls: string; held?: string };
 }) {
-  const label = `absolute inset-0 truncate px-4 text-[12px] font-medium leading-5 text-ink-faint ${sidebarFadeClass(
+  const label = `absolute inset-0 truncate px-4 text-[12px] text-ink-faint leading-7 [:root:has([data-look=whyb])_&]:text-meta ${sidebarFadeClass(
     isCollapsed,
   )}`;
   return (
-    <div className={`relative mb-1 h-5 ${toggle && !isCollapsed ? "touch:h-11" : ""}`}>
+    // One height for every group, folding or not and on the closed rail too, or the entries under it
+    // would move as the page changes.
+    <div className={`relative mb-1 h-7 ${toggle && !isCollapsed ? "touch:h-11" : ""}`}>
       {/* Sentence case, quiet weight: a group label orients, it does not shout. A label,
           not a heading: the sidebar comes before the page's h1, and the group it names
           carries it as its accessible name (`role="group"` at the call site). */}
       {toggle && !isCollapsed ? (
         <button
           type="button"
-          onClick={toggle.onToggle}
+          onClick={toggle.held ? undefined : toggle.onToggle}
+          aria-disabled={toggle.held ? true : undefined}
+          title={toggle.held}
           aria-expanded={toggle.open}
           aria-controls={toggle.controls}
-          className={`${label} flex items-center justify-between gap-2 rounded-md text-left hover:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand`}
+          className={`${label} flex items-center justify-between gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${toggle.held ? "cursor-default" : "hover:text-ink-muted"}`}
         >
           <span className="truncate">{children}</span>
           <ChevronDown
             aria-hidden
             className={`h-3.5 w-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-200 ${
               toggle.open ? "" : "-rotate-90"
-            }`}
+            } ${toggle.held ? "opacity-40" : ""}`}
           />
         </button>
       ) : (
@@ -397,44 +443,9 @@ export function SidebarGroupHeading({
 }
 
 /**
- * A block whose height is CONTENT-DERIVED and which must still collapse smoothly — the
- * admin shell's per-entry refusal sentence, which is one or two lines depending on the
- * permission.
- *
- * This is the one place the `grid-template-columns`/`grid-template-rows` `1fr -> 0fr`
- * trick belongs, and it is used here for exactly the reason it exists: `height` cannot
- * animate to or from `auto`, and a `max-height` guess either clips a long sentence or
- * spends most of the transition animating empty space. The panel's own width does NOT use
- * it — both of those sizes are fixed numbers (see the header).
- *
- * Technique: https://css-tricks.com/animating-css-grid-how-to-examples/ and
- * https://theadhocracy.co.uk/wrote/the-trick-to-animating-grid-columns (both supplied in
- * the brief; both EGRESS-BLOCKED from this container and therefore not read here — the
- * `1fr`/`0fr` + `overflow-hidden` shape below is written from the CSS Grid spec's own
- * definition of `<flex>` track sizes as an interpolatable numeric type, which is what
- * makes it animate at all).
- */
-export function SidebarCollapsibleBlock({
-  isCollapsed,
-  children,
-}: {
-  isCollapsed: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={`grid grid-rows-[1fr] lg:motion-safe:transition-[grid-template-rows] lg:motion-safe:duration-200 lg:motion-safe:ease-out ${
-        isCollapsed ? "lg:grid-rows-[0fr]" : "lg:grid-rows-[1fr]"
-      }`}
-    >
-      <div className={`overflow-hidden ${sidebarFadeClass(isCollapsed)}`}>{children}</div>
-    </div>
-  );
-}
-
-/**
- * A nav group's entries, closing VERTICALLY when its heading is pressed — the
- * `SidebarCollapsibleBlock` technique on rows, because a group's height is its entry count.
+ * A nav group's entries, closing VERTICALLY when its heading is pressed — a
+ * grid row from `1fr` to `0fr`, because `height` cannot animate to or from `auto` and a group is as
+ * tall as its entries.
  *
  * `inert` while closed, not `hidden`: `hidden` would end the transition on its first frame,
  * and `inert` still takes the clipped links out of the tab order and the accessibility tree.

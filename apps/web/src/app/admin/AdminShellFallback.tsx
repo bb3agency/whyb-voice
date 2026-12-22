@@ -62,7 +62,7 @@ export function AdminShellFallback() {
           aria-hidden
           className={`hidden shrink-0 flex-col border-r border-line bg-surface lg:flex ${sidebarPanelClass(false)}`}
         >
-          <div className={sidebarNavClass}>
+          <div className={`${sidebarNavClass} [--row-y:0.3125rem]`}>
             {ADMIN_NAV.map((group) => {
               const { heading } = group;
               const open =
@@ -70,7 +70,7 @@ export function AdminShellFallback() {
                 (current !== undefined && group.items.includes(current)) ||
                 (folds.chosen(heading) ?? !group.startsFolded);
               return (
-                <div key={heading ?? "main"} className={open ? "mb-3" : "mb-1"}>
+                <div key={heading ?? "main"} className={open ? "mb-3" : ""}>
                   {heading && <SidebarGroupHeading isCollapsed={false}>{heading}</SidebarGroupHeading>}
                   {open &&
                     group.items

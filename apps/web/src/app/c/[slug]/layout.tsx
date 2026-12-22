@@ -5,6 +5,7 @@ import { use, useState } from "react";
 import { Providers } from "@/app/providers";
 import { ToastProvider } from "@/components/arc/toast";
 import { ClientLiveUpdates } from "@/components/live/LiveUpdates";
+import { FrameGuard } from "@/components/frameGuard";
 import { LookMarker } from "@/components/lookMarker";
 import { MaintenanceBanner, MaintenanceGate } from "@/components/maintenance";
 import { OfflineBanner } from "@/components/offline";
@@ -101,7 +102,9 @@ export default function ClientRealmLayout({
             <ClientSidebar slug={slug} isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
               {/* Phones only: the bar has no room for the credit chip there. */}
-              <CreditStrip slug={slug} />
+              <FrameGuard part="credit strip">
+                <CreditStrip slug={slug} />
+              </FrameGuard>
               {/* `tabIndex={-1}` is what makes `SkipLink` actually skip: following a
                   fragment scrolls to the target but only MOVES FOCUS if the target is
                   focusable, so without it the next Tab resumes inside the navigation the
@@ -145,12 +148,20 @@ function Notices({ slug }: { slug: string }) {
   return (
     <>
       <OfflineBanner />
-      <PhoneServiceBanner />
-      <MaintenanceBanner />
-      <ClientAnnouncements slug={slug} />
+      <FrameGuard part="phone service notice">
+        <PhoneServiceBanner />
+      </FrameGuard>
+      <FrameGuard part="maintenance notice">
+        <MaintenanceBanner />
+      </FrameGuard>
+      <FrameGuard part="announcements">
+        <ClientAnnouncements slug={slug} />
+      </FrameGuard>
       {/* Only when the trial needs acting on (its last day, its free minutes nearly gone, or
           ended unpaid); on an ordinary trial day the chip in the bar has it. */}
-      <TrialBanner />
+      <FrameGuard part="trial notice">
+        <TrialBanner />
+      </FrameGuard>
     </>
   );
 }
