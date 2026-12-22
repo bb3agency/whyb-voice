@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { goLiveKey } from "@/lib/api/goLive";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { usePublishInboundLine, type InboundLine } from "@/lib/api/inboundLines";
@@ -19,13 +19,25 @@ import { lineState } from "./lineStatus";
  * finish). A line with no script yet opens on its page, where the script is written first.
  *
  * Used where an owner meets the line away from its own page: Go live, and a number just
- * bought. `onLive` refreshes whatever the caller shows about being live.
+ * bought. `onLive` refreshes whatever the caller shows about being live. `guide`: it is that
+ * page's own step, so its buttons are full size and the page's heading says it is live, no toast.
  */
-export function PutLineLive({ line, onLive }: { line: InboundLine; onLive?: () => void }) {
+export function PutLineLive({
+  line,
+  onLive,
+  guide = false,
+}: {
+  line: InboundLine;
+  onLive?: () => void;
+  guide?: boolean;
+}) {
   const { session, href } = useClientRealm();
   const write = useWriteAccess(session, "org:manage", "put a line live");
   const publish = usePublishInboundLine(session, line.id);
-  const feedback = useActionFeedback(publish, { errorDisplay: "inline", successToast: "The line is live" });
+  const feedback = useActionFeedback(publish, {
+    errorDisplay: "inline",
+    successToast: guide ? undefined : "The line is live",
+  });
   const client = useQueryClient();
   const state = lineState(line);
   const lineHref = href(`/c/${session.orgSlug}/inbound/${line.id}`);
@@ -39,7 +51,7 @@ export function PutLineLive({ line, onLive }: { line: InboundLine; onLive?: () =
       <div className="flex flex-wrap items-center gap-2">
         {state === "not_live" ? (
           <ActionButton
-            variant="primary-sm"
+            variant={guide ? "primary" : "primary-sm"}
             status={feedback.status}
             pendingLabel="Putting it live…"
             successLabel="Live"
@@ -57,7 +69,7 @@ export function PutLineLive({ line, onLive }: { line: InboundLine; onLive?: () =
             Put it live
           </ActionButton>
         ) : null}
-        <Link href={lineHref} className={SECONDARY_BUTTON_SM}>
+        <Link href={lineHref} className={guide ? SECONDARY_BUTTON : SECONDARY_BUTTON_SM}>
           {state === "draft" ? "Write what it says" : "Open the line"}
           <ArrowRight aria-hidden className="h-3.5 w-3.5" />
         </Link>
