@@ -466,8 +466,6 @@ export function BillingScreen({ slug }: { slug: string }) {
       {money ? <WalletNotice wallet={money} funded={funded} /> : null}
       <PageColumns
         mixed
-        // The balance is read before the views, by a keyboard and a screen reader too.
-        sideFirst
         side={
           <>
             <InOrder place={1}>{credit()}</InOrder>
