@@ -700,14 +700,16 @@ function PairCard({
   );
 }
 
-/** How many voices of each provider a round holds: "2 Cartesia and 1 Gnani voices". */
+/** How many voices of each provider a round holds: "2 Cartesia, 1 Sarvam and 1 Gnani voices". */
 function inRound(round: ComparisonRound): string {
   const held = [
     [round.cartesia_voices, "Cartesia"],
     [round.sarvam_voices, "Sarvam"],
     [round.gnani_voices, "Gnani"],
-  ].filter(([count]) => Number(count) > 0);
-  return `${held.map(([count, name]) => `${count} ${name}`).join(" and ")} voices`;
+  ]
+    .filter(([count]) => Number(count) > 0)
+    .map(([count, name]) => `${count} ${name}`);
+  return `${[held.slice(0, -1).join(", "), held.at(-1)].filter(Boolean).join(" and ")} voices`;
 }
 
 function RoundPanel({ roundId }: { roundId: string }) {
