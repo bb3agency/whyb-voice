@@ -233,7 +233,7 @@ _INBOUND_LINE = BoundedByConstruction(
     by=(
         "ONE line: its script and Pip's draft are `CallScript`s bounded by that model's "
         "`max_length` limits, `source_ids` at most 200 (the request model, replaced whole), "
-        "`actions_off` at most 100 (the request model), and its numbers the account's own "
+        "and its numbers the account's own "
         "numbers, which a client cannot mint (see `GET /v1/campaigns/numbers`)."
     )
 )
