@@ -74,7 +74,7 @@ export function SignedOutToast({ realm, realmLabel }: SignedOutToastProps) {
       />
       <div className="min-w-0 flex-1 text-body">
         <p className="font-semibold text-ink">Your {realmLabel} session ended</p>
-        <p className="mt-0.5 text-ink-muted">
+        <p className="mt-0.5 text-balance text-ink-muted">
           Sign in again to pick up where you left off.
         </p>
       </div>

@@ -134,7 +134,7 @@ function WithContactLink({ text }: { text: string }) {
   return (
     <>
       {before}
-      <a href={`mailto:${SIGNUP_CONTACT_EMAIL}`} className={INLINE_LINK}>
+      <a href={`mailto:${SIGNUP_CONTACT_EMAIL}`} className={`${INLINE_LINK} whitespace-nowrap`}>
         contact us
       </a>
       {after}

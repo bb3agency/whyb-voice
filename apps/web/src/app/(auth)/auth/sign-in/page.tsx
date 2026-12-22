@@ -52,7 +52,7 @@ export default function ClientSignInPage() {
                 window.location.assign(clientSignedInDestination());
               }}
               footer={
-                <p className="text-body text-ink-muted">
+                <p className="text-balance text-body text-ink-muted">
                   Invited by a colleague? Open the link in their email.
                 </p>
               }
