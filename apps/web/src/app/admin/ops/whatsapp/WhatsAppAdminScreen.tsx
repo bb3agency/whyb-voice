@@ -11,19 +11,36 @@
  * the audit log); WhatsApp Manager > Partner overview shows Meta's own.
  */
 
+import { Fragment } from "react";
+
+import { sentenceCase } from "@/components/admin/kit";
+import { WaitingTable } from "@/components/arc/waiting";
 import { ChecklistRows, type ChecklistRow } from "@/components/console/checklist";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { CopyButton } from "@/components/interior/copy-button";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { ProgressBar } from "@/components/interior/progress-bar";
-import { ProblemNotice, RestrictionNote, Skeleton, formatIST, formatISTDate } from "@/components/ui";
-import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
+import {
+  RestrictionNote,
+  Skeleton,
+  formatCount,
+  formatCountOf,
+  formatIST,
+  formatISTDate,
+  type NoticeTone,
+} from "@/components/ui";
+import { useAdminAccess } from "@/app/admin/access";
+import { useMayRead } from "@/app/admin/ops/useMayRead";
+import { configHref } from "@/app/admin/ops/config/configSections";
 import { limitLabel, qualityLabel, useAdminWhatsApp, type AdminWhatsApp } from "@/lib/api/whatsapp";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { API_BASE } from "@/lib/api/client";
+import { lookup } from "@/lib/lookup";
+
+import { ReadFailure } from "../ReadFailure";
 
 /** A webhook silence longer than this, with clients connected, is worth a look. */
 const QUIET_HOURS = 24;
@@ -36,39 +53,48 @@ function hoursSince(at: string | null | undefined): number | null {
 /** Days before Meta stops serving the pinned Graph version when the row asks for a move. */
 const VERSION_WARNING_DAYS = 180;
 
-function versionEnding(expires: string): boolean {
+/** Whether the Graph version we call has ended, is ending, or has long to go. */
+function versionState(expires: string): Pick<ChecklistRow, "status" | "statusText"> {
+  const on = formatISTDate(expires) ?? expires;
   const left = (new Date(expires).getTime() - Date.now()) / 86_400_000;
-  return Number.isFinite(left) && left < VERSION_WARNING_DAYS;
+  if (left < 0) return { status: "blocked", statusText: `Ended ${on}` };
+  // Amber, not the grey of "waiting": this one is ours to do.
+  if (left < VERSION_WARNING_DAYS) return { status: "not_started", statusText: `Ends ${on}` };
+  return { status: "done", statusText: `Served until ${on}` };
 }
 
+const APP_SETTINGS = configHref("integrations", { setting: "meta_app_id" });
+const KEYS = (credential: string) => configHref("credentials", { credential });
+
 function setupRows(data: AdminWhatsApp): ChecklistRow[] {
+  const saved = (done: boolean): Pick<ChecklistRow, "status" | "statusText"> =>
+    done ? { status: "done", statusText: "Saved" } : { status: "not_started", statusText: "Not saved" };
   return [
     {
       id: "app",
       label: "Meta app ID and Embedded Signup configuration",
-      status: data.configured ? "done" : "not_started",
-      statusText: data.configured ? "Saved" : "Not saved",
-      info: "Ops > Config > Integrations > Clients' WhatsApp. Steps 1 and 3 of runbooks/whatsapp-tech-provider.md.",
+      ...saved(data.configured),
+      info: "Which Meta app every client connects through. Steps 1 and 3 of runbooks/whatsapp-tech-provider.md.",
+      link: { href: APP_SETTINGS, label: "Open" },
     },
     {
       id: "secret",
       label: "Meta app secret",
-      status: data.app_secret_set ? "done" : "not_started",
-      statusText: data.app_secret_set ? "Saved" : "Not saved",
-      info: "Platform configuration > Credentials and keys. Signs every webhook and exchanges each client's signup code.",
+      ...saved(data.app_secret_set),
+      info: "Proves each message from Meta is really theirs, and finishes each client's sign-up.",
+      link: { href: KEYS("meta_app_secret"), label: "Open" },
     },
     {
       id: "token",
       label: "Webhook verify token",
-      status: data.verify_token_set ? "done" : "not_started",
-      statusText: data.verify_token_set ? "Saved" : "Not saved",
-      info: `Platform configuration > Credentials and keys, then the same string in Meta with the callback URL ${API_BASE}${data.callback_path}.`,
+      ...saved(data.verify_token_set),
+      info: "Meta asks for the same words when you give it the callback address under Webhooks.",
+      link: { href: KEYS("whatsapp_webhook_verify_token"), label: "Open" },
     },
     {
       id: "graph",
       label: `Meta Graph API ${data.graph_version}`,
-      status: versionEnding(data.graph_version_expires) ? "waiting" : "done",
-      statusText: `Served until ${formatISTDate(data.graph_version_expires) ?? data.graph_version_expires}`,
+      ...versionState(data.graph_version_expires),
       info: "Every WhatsApp call uses this version. Move to a newer one, with its tests, well before this date.",
     },
     {
@@ -76,17 +102,25 @@ function setupRows(data: AdminWhatsApp): ChecklistRow[] {
       label: "Coexistence for WhatsApp Business app users",
       status: data.coexistence ? "done" : "waiting",
       statusText: data.coexistence ? "On" : "Off until Meta confirms India",
-      info: "Off until Meta confirms coexistence is available for Indian numbers and app-sent messages can be shown.",
+      info: "Lets a client keep the WhatsApp Business app beside us. Off until Meta confirms it for Indian numbers and messages sent from the app can be shown.",
+      link: { href: configHref("integrations", { setting: "whatsapp_coexistence_enabled" }), label: "Open" },
     },
   ];
 }
 
+/** An address that may only break after a slash, never inside a word. */
+function Address({ url }: { url: string }) {
+  return url.split(/(?<=\/)/).map((part, index) => (
+    <Fragment key={index}>
+      {part}
+      <wbr />
+    </Fragment>
+  ));
+}
+
 export function WhatsAppAdminScreen() {
   const access = useAdminAccess("admin:tenants", "read clients' WhatsApp");
-  // Gated on the permission: the read carries the same one, so a refused admin would get a
-  // refusal box (and a pointless request) under the restriction that already says why.
-  const identityLoading = identityAnswerPending(useAdminMe());
-  const report = useAdminWhatsApp(!identityLoading && !access.refused);
+  const report = useAdminWhatsApp(useMayRead(access));
   const data = report.data;
   const accounts = data?.clients.flatMap((c) => c.accounts) ?? [];
   const quietFor = hoursSince(data?.last_event_at);
@@ -122,47 +156,62 @@ export function WhatsAppAdminScreen() {
           <>
             {data ? (
               <>
-                <b>
-                  {connected} {connected === 1 ? "number" : "numbers"} connected.
-                </b>{" "}
-                {data.week_count} of {data.weekly_limit} new clients used this week.{" "}
+                <b>{formatCountOf(connected, "number")}</b> connected.{" "}
               </>
             ) : null}
-            Each client&apos;s own WhatsApp, connected through Meta with WHYB Voice as the Tech Provider.
+            Each client&apos;s own WhatsApp, connected through WHYB Voice&apos;s Meta app.
           </>
         }
       />
-      <RestrictionNote reason={access.refused ? access.reason : null} />
-      {access.refused ? null : report.isPending ? (
+      {access.refused ? (
         <Panel>
-          <Skeleton rows={6} />
+          <RestrictionNote reason={access.reason} />
         </Panel>
+      ) : report.isPending ? (
+        <>
+          <Panel>
+            <WaitingTable rows={4} columns={6} label="Reading clients' WhatsApp numbers" />
+          </Panel>
+          <div aria-hidden>
+            <PageColumns side={<Panel><Skeleton rows={6} /></Panel>}>
+              <Panel><Skeleton rows={4} /></Panel>
+            </PageColumns>
+          </div>
+        </>
       ) : report.isError ? (
         <Panel>
-          <ProblemNotice error={report.error} what="Clients' WhatsApp could not be read." onRetry={() => void report.refetch()} />
+          <ReadFailure error={report.error} what="Clients' WhatsApp could not be read" onRetry={() => void report.refetch()} />
         </Panel>
       ) : data ? (
         <>
-          {/* Full width: six columns squeezed beside the set-up panel scrolled sideways. */}
-          <Section panel title="Clients" description="Every client with a WhatsApp number connected through Meta.">
+          {/* Full width: the table beside the set-up panel scrolled sideways. */}
+          <Section panel title="Clients">
             {rows.length === 0 ? (
-              <p className="text-body text-ink-muted">No client has connected WhatsApp through Meta yet.</p>
+              <EmptyState
+                align="start"
+                message="No client has connected WhatsApp yet"
+                hint="A client connects its own number on its Integrations page."
+              />
             ) : (
               <DataTable
                 label="Clients' WhatsApp numbers"
                 rows={rows}
                 getRowId={(row) => row.account.id}
                 columns={COLUMNS}
+                className="-mb-2"
               />
             )}
           </Section>
           <PageColumns
             side={
               <>
-                <Panel>
-                  <ChecklistRows heading="WHYB Voice's Meta set-up" headingLevel={2} rows={setupRows(data)} />
-                </Panel>
-
+                <Section
+                  panel
+                  title="New clients this week"
+                  description="Meta's limit on new businesses in any 7 days."
+                >
+                  <WeeklyLimit used={data.week_count} limit={data.weekly_limit} />
+                </Section>
                 <Section
                   panel
                   title="Webhooks"
@@ -183,41 +232,20 @@ export function WhatsAppAdminScreen() {
                       {data.last_event_at === null ? "Nothing received yet" : `Last heard ${formatIST(data.last_event_at)}`}
                     </StatusPill>
                     <div className="flex items-start gap-2">
-                      <span className="min-w-0 flex-1 text-meta text-ink-muted [overflow-wrap:anywhere]">
-                        Callback {callback}
-                      </span>
-                      <CopyButton value={callback} label="Copy callback URL" />
+                      <p className="min-w-0 flex-1 text-meta text-ink-muted [overflow-wrap:anywhere]">
+                        <span className="block">Callback address</span>
+                        <Address url={callback} />
+                      </p>
+                      <CopyButton value={callback} label="Copy the callback address" />
                     </div>
                   </div>
                 </Section>
               </>
             }
           >
-            <Section
-              panel
-              title="New clients this week"
-              description="Meta's limit on new businesses in any 7 days."
-            >
-              {/* The bar's own label is cut to one line; here it has room to wrap whole. */}
-            <div className="space-y-2 [&_.truncate]:whitespace-normal">
-                <ProgressBar
-                  value={data.week_count}
-                  max={data.weekly_limit}
-                  label="New WhatsApp connections in the last 7 days"
-                  completeLabel="Limit reached"
-                />
-                <p className="text-body text-ink">
-                  <span className="text-figure tabular-nums">{data.week_count}</span>
-                  <span className="text-ink-muted"> of {data.weekly_limit} used</span>
-                </p>
-                <p className="text-meta text-ink-muted">
-                  {data.weekly_limit <= 10
-                    ? "Rises to 200 after Meta's verifications and app review."
-                    : "Meta's raised limit is in use."}
-                </p>
-              </div>
-            </Section>
-
+            <Panel>
+              <ChecklistRows heading="WHYB Voice's Meta set-up" headingLevel={2} rows={setupRows(data)} />
+            </Panel>
           </PageColumns>
         </>
       ) : null}
@@ -225,7 +253,60 @@ export function WhatsAppAdminScreen() {
   );
 }
 
+function WeeklyLimit({ used, limit }: { used: number; limit: number }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-body text-ink">
+        <span className="text-figure tabular-nums">{formatCount(used)}</span>
+        <span className="text-ink-muted"> of {formatCount(limit)} used</span>
+      </p>
+      <div
+        role="progressbar"
+        aria-label="New WhatsApp connections in the last 7 days"
+        aria-valuemin={0}
+        aria-valuemax={limit}
+        aria-valuenow={Math.min(used, limit)}
+        aria-valuetext={`${formatCount(used)} of ${formatCount(limit)}`}
+        className="h-1.5 overflow-hidden rounded-full bg-ink/[0.07]"
+      >
+        <div
+          className={`h-full origin-left rounded-full ${used >= limit ? "bg-danger" : "bg-brand"}`}
+          style={{ transform: `scaleX(${limit > 0 ? Math.min(1, used / limit) : 0})` }}
+        />
+      </div>
+      <p className="text-meta text-ink-muted">
+        {used >= limit ? "Limit reached. " : ""}
+        {limit <= 10 ? "Rises to 200 after Meta's verifications and app review." : "Meta's raised limit is in use."}
+      </p>
+    </div>
+  );
+}
+
 type AccountRow = { client: string; account: AdminWhatsApp["clients"][number]["accounts"][number] };
+
+const STATUS: Record<string, { text: string; tone: NoticeTone }> = {
+  connected: { text: "Connected", tone: "ok" },
+  needs_attention: { text: "Needs attention", tone: "warn" },
+  connecting: { text: "Setting up", tone: "neutral" },
+};
+
+/** "14 approved" first, and the counts that ask for something only where there are any. */
+function templatesLine(a: AccountRow["account"]): string {
+  return [
+    `${formatCount(a.templates_approved)} approved`,
+    a.templates_pending > 0 ? `${formatCount(a.templates_pending)} waiting` : null,
+    a.templates_rejected > 0 ? `${formatCount(a.templates_rejected)} refused` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** How long the client's key to Meta lasts, in words that also fit inside a line. */
+function keyLine(a: AccountRow["account"]): string {
+  if (a.token_state === "invalid") return "reconnect needed";
+  if (a.token_state === "expiring") return `ends ${formatISTDate(a.token_expires_at) ?? "soon"}`;
+  return a.token_expires_at ? `until ${formatISTDate(a.token_expires_at)}` : "no end date from Meta";
+}
 
 const COLUMNS: DataColumn<AccountRow>[] = [
   {
@@ -237,8 +318,13 @@ const COLUMNS: DataColumn<AccountRow>[] = [
         {/* One fact per line: joined with a separator, the narrow column wrapped right
             after it. */}
         <p className="font-semibold text-ink [overflow-wrap:anywhere]">{client}</p>
-        <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{a.verified_name ?? "name pending"}</p>
-        <p className="text-meta text-ink-muted tabular-nums">{a.display_phone_number ?? "number pending"}</p>
+        <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{a.verified_name ?? "Name not approved yet"}</p>
+        <p className="text-meta text-ink-muted tabular-nums">{a.display_phone_number ?? "No number yet"}</p>
+        {/* The three columns that have no room in a narrow table; a phone's card lists them itself. */}
+        <p className="mt-0.5 hidden text-meta text-ink-muted sm:max-xl:block">
+          {limitLabel(a.messaging_limit) ?? a.messaging_limit ?? "No daily limit from Meta yet"}. Key:{" "}
+          {keyLine(a)}. Templates: {templatesLine(a)}.
+        </p>
         {(a.setup_error || a.account_alert || a.last_send_error) && (
           <p className="mt-0.5 text-meta text-ink">
             {[
@@ -253,19 +339,29 @@ const COLUMNS: DataColumn<AccountRow>[] = [
       </div>
     ),
   },
+  // Second, because whether the client is connected is what this page is opened for.
+  {
+    id: "status",
+    header: "Status",
+    width: "fit",
+    cell: ({ account: a }) => {
+      const status = lookup(STATUS, a.status) ?? { text: "Disconnected", tone: "neutral" as const };
+      return <StatusPill tone={status.tone}>{status.text}</StatusPill>;
+    },
+  },
   {
     id: "quality",
     header: "Quality",
     width: "fit",
     cell: ({ account: a }) => {
       const quality = qualityLabel(a.quality_rating);
-      return quality ? <StatusPill tone={quality.tone}>{quality.text}</StatusPill> : (a.quality_rating ?? "Not rated yet");
+      return quality ? <StatusPill tone={quality.tone}>{sentenceCase(quality.text.replace("Quality ", ""))}</StatusPill> : (a.quality_rating ?? "Not rated yet");
     },
   },
   {
     id: "limit",
     header: "Daily limit",
-    width: "fit",
+    hideBelow: "xl",
     // A tier Meta adds that `limitLabel` cannot read is shown as Meta sent it, not hidden.
     cell: ({ account: a }) => limitLabel(a.messaging_limit) ?? a.messaging_limit ?? "Not set by Meta yet",
   },
@@ -273,38 +369,18 @@ const COLUMNS: DataColumn<AccountRow>[] = [
     id: "key",
     header: "Meta key",
     width: "fit",
+    hideBelow: "xl",
     cell: ({ account: a }) =>
-      a.token_state === "invalid" ? (
-        <StatusPill tone="stop">Reconnect needed</StatusPill>
-      ) : a.token_state === "expiring" ? (
-        <StatusPill tone="warn">{`Ends ${formatISTDate(a.token_expires_at) ?? "soon"}`}</StatusPill>
-      ) : a.token_expires_at ? (
-        `Until ${formatISTDate(a.token_expires_at)}`
+      a.token_state === "invalid" || a.token_state === "expiring" ? (
+        <StatusPill tone={a.token_state === "invalid" ? "stop" : "warn"}>{sentenceCase(keyLine(a))}</StatusPill>
       ) : (
-        "No end date from Meta"
+        sentenceCase(keyLine(a))
       ),
   },
   {
     id: "templates",
     header: "Templates",
-    width: "fit",
-    cell: ({ account: a }) =>
-      `${a.templates_approved} approved, ${a.templates_pending} waiting, ${a.templates_rejected} refused`,
-  },
-  {
-    id: "status",
-    header: "Status",
-    width: "fit",
-    cell: ({ account: a }) => (
-      <StatusPill tone={a.status === "connected" ? "ok" : a.status === "needs_attention" ? "warn" : "neutral"}>
-        {a.status === "connected"
-          ? "Connected"
-          : a.status === "needs_attention"
-            ? "Needs attention"
-            : a.status === "connecting"
-              ? "Setting up"
-              : "Disconnected"}
-      </StatusPill>
-    ),
+    hideBelow: "xl",
+    cell: ({ account: a }) => templatesLine(a),
   },
 ];

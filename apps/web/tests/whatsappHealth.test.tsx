@@ -75,7 +75,7 @@ describe("Integrations > WhatsApp, connected", () => {
   it("shows the number's quality and limit as words", async () => {
     await renderClientPage(<IntegrationsPage />, withAccount({}));
     expect(await screen.findByText("Quality high")).toBeTruthy();
-    expect(screen.getByText("Up to 250 new chats a day")).toBeTruthy();
+    expect(screen.getAllByText(/Up to 250 new chats a day/)).toBeTruthy();
     expect(screen.queryByText(/TIER_/)).toBeNull();
   });
 
@@ -237,6 +237,32 @@ describe("Admin > Clients' WhatsApp", () => {
     expect(screen.getByText(/Served until 29 Jul 2028/)).toBeTruthy();
   });
 
+  it("says a Graph version that has ended has ended, and warns before one does", async () => {
+    const admin = {
+      user_id: "admin-1",
+      realm: "admin",
+      role: "superadmin",
+      permissions: ["admin:tenants"],
+      impersonating: false,
+    };
+    const near = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+    const { unmount } = renderAdminPage(<WhatsAppAdminPage />, {
+      "/v1/admin/whatsapp": { ...ADMIN_WHATSAPP, graph_version_expires: "2020-01-15" },
+      "/v1/admin/me": admin,
+    });
+    expect(await screen.findByText("Ended 15 Jan 2020")).toBeTruthy();
+    unmount();
+    renderAdminPage(<WhatsAppAdminPage />, {
+      "/v1/admin/whatsapp": { ...ADMIN_WHATSAPP, graph_version_expires: near },
+      "/v1/admin/me": admin,
+    });
+    expect(await screen.findByText(/^Ends /)).toBeTruthy();
+    // Each setting this page names opens where it is changed.
+    expect(screen.getAllByRole("link", { name: "Open" })[0]!.getAttribute("href")).toBe(
+      "/admin/ops/config?section=integrations&setting=meta_app_id",
+    );
+  });
+
   it("shows each number's quality and daily limit as words, not Meta's codes", async () => {
     renderAdminPage(<WhatsAppAdminPage />, {
       "/v1/admin/whatsapp": ADMIN_WHATSAPP,
@@ -248,8 +274,8 @@ describe("Admin > Clients' WhatsApp", () => {
         impersonating: false,
       },
     });
-    expect(await screen.findByText("Up to 250 new chats a day")).toBeTruthy();
-    expect(screen.getByText("Quality high")).toBeTruthy();
+    expect(await screen.findAllByText(/Up to 250 new chats a day/)).toBeTruthy();
+    expect(screen.getByText("High")).toBeTruthy();
     expect(screen.queryByText(/TIER_/)).toBeNull();
   });
 });
