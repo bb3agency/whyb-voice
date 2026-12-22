@@ -24,6 +24,7 @@ export function MetaDrawer({
   activity,
   canWrite,
   refusal,
+  onDeliveries,
 }: {
   source: LeadSource | null;
   onClose: () => void;
@@ -34,6 +35,8 @@ export function MetaDrawer({
   canWrite: boolean;
   /** Why this viewer cannot read the setup (it is an `org:manage` route), if they cannot. */
   refusal: string | null;
+  /** Closes this and shows Recent deliveries, where each refused lead says why. */
+  onDeliveries: () => void;
 }) {
   return (
     <Drawer
@@ -41,12 +44,11 @@ export function MetaDrawer({
       onClose={onClose}
       title="Meta setup"
       description={source ? rowName(source) : undefined}
-      width="lg"
       initialFocus="container"
     >
       <RestrictionNote reason={canWrite ? null : refusal} />
       {metaSetup.isPending && <Skeleton rows={4} />}
-      {metaSetup.error != null && <ProblemNotice error={metaSetup.error} />}
+      {metaSetup.error != null && <ProblemNotice what="The Meta setup did not load." error={metaSetup.error} onRetry={source ? () => metaSetup.mutate(source.id) : undefined} />}
       {metaSetup.data && <MetaSetupDetails setup={metaSetup.data} />}
       {source && (
         <MetaRecovery
@@ -55,6 +57,7 @@ export function MetaDrawer({
           redrive={redrive}
           redriveStatus={redriveStatus}
           canWrite={canWrite}
+          onDeliveries={onDeliveries}
         />
       )}
     </Drawer>

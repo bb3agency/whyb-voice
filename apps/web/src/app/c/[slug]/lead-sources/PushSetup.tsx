@@ -18,7 +18,7 @@ export function PushSetup({ source, address }: { source: string; address: string
         steps={[
           "In IndiaMART: Lead Manager → Import/Export Leads → Push API.",
           "Paste the address above and activate it.",
-          "Press Test there, then check the delivery log here.",
+          "Press Test there, then check Recent deliveries here.",
         ]}
       />
     );
@@ -47,7 +47,7 @@ export function PushSetup({ source, address }: { source: string; address: string
         <Steps
           steps={[
             `Send this address to your ${portal} account manager.`,
-            "Once it is on, send a test lead and check the log here.",
+            "Once it is on, send a test lead and check Recent deliveries here.",
           ]}
         />
         <CopyButton variant="text" value={message} label="Copy message for account manager" />

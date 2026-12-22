@@ -1,9 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { CopyButton } from "@/components/interior/copy-button";
-import { formatIST } from "@/components/ui";
+import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON, formatIST } from "@/components/ui";
 import { API_BASE } from "@/lib/api/client";
 
 import { PushSetup } from "./PushSetup";
@@ -19,8 +19,60 @@ export interface IssuedSecret {
   expiresAt: string | null;
   /** A pushed sender's address with its secret in it (D-942); null for every other kind. */
   pushPath?: string | null;
+  /** A Meta source just added: its set-up has more to paste than this address. */
+  metaId?: string;
   /** The source's kind, which picks the set-up steps for a pushed sender. */
   source?: string;
+}
+
+/**
+ * Closing the drawer that shows a value nothing can read again. Until something was copied or
+ * "I've saved it" pressed, the cross, Escape and the scrim ask first: `close` is the drawer's
+ * `onClose`, `footer` its buttons, `onCopied` goes on the notice.
+ */
+export function useIssuedClose(
+  issued: IssuedSecret | null,
+  onClose: () => void,
+  onFinishMeta?: (sourceId: string) => void,
+) {
+  const [copied, setCopied] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const onlyOnce = issued !== null && Boolean(issued.secret ?? issued.pushPath);
+  const finish = () => {
+    setCopied(false);
+    setAsking(false);
+    onClose();
+  };
+  return {
+    close: () => (onlyOnce && !copied && !asking ? setAsking(true) : finish()),
+    onCopied: () => setCopied(true),
+    footer: asking ? (
+      <>
+        <p role="alert" className="basis-full text-meta text-ink">
+          Nothing is copied yet, and we will not show it again.
+        </p>
+        <button type="button" onClick={() => setAsking(false)} className={SECONDARY_BUTTON}>
+          Keep open
+        </button>
+        <button type="button" onClick={finish} className={DANGER_BUTTON}>
+          Close without it
+        </button>
+      </>
+    ) : issued?.metaId && onFinishMeta ? (
+      <>
+        <button type="button" onClick={finish} className={SECONDARY_BUTTON}>
+          Later
+        </button>
+        <button type="button" onClick={() => onFinishMeta(issued.metaId as string)} className={PRIMARY_BUTTON}>
+          Finish Meta set-up
+        </button>
+      </>
+    ) : (
+      <button type="button" onClick={finish} className={PRIMARY_BUTTON}>
+        {onlyOnce ? "I\u2019ve saved it" : "Done"}
+      </button>
+    ),
+  };
 }
 
 /**
@@ -30,12 +82,26 @@ export interface IssuedSecret {
  * sentence that says so is the first thing on the panel and is not softened. A pushed
  * sender gets ONE thing to copy, the address with the secret in it, and where to paste it.
  */
-export function IssuedSecretNotice({ issued }: { issued: IssuedSecret }) {
+export function IssuedSecretNotice({ issued, onCopied }: { issued: IssuedSecret; onCopied: () => void }) {
+  return (
+    // A copy by hand (select, then Ctrl+C) counts as much as the button.
+    <div
+      onCopy={onCopied}
+      onClickCapture={(event) => {
+        if ((event.target as Element).closest("button")) onCopied();
+      }}
+    >
+      <Issued issued={issued} />
+    </div>
+  );
+}
+
+function Issued({ issued }: { issued: IssuedSecret }) {
   if (issued.pushPath) {
     const address = `${API_BASE}${issued.pushPath}`;
     return (
       <div className="space-y-4 text-body">
-        <p className="font-medium text-ink">Copy this address now — we will not show it again.</p>
+        <p className="font-semibold text-ink">Copy this address now. We will not show it again.</p>
         <CopyRow label="Address" value={address} copyLabel="Copy address" />
         {issued.source ? <PushSetup source={issued.source} address={address} /> : null}
         {issued.expiresAt && (
@@ -50,17 +116,19 @@ export function IssuedSecretNotice({ issued }: { issued: IssuedSecret }) {
     <div className="space-y-4 text-body">
       {issued.secret ? (
         <>
-          <p className="font-medium text-ink">Copy this secret now — we will not show it again.</p>
+          <p className="font-semibold text-ink">Copy this secret now. We will not show it again.</p>
           <CopyRow label="Secret" value={issued.secret} copyLabel="Copy secret" />
           <CopyRow
-            label="Header"
+            label="Name of the header"
             value={issued.header}
             copyLabel="Copy header name"
-            hint="Send the secret in this header on every submission."
+            hint="For whoever set up your form: send the secret in it, every time."
           />
         </>
       ) : (
-        <p className="font-medium text-ink">Saved. Nothing new to copy.</p>
+        <p className="font-semibold text-ink">
+          {issued.path ? "Copy this address into Meta." : "Saved. Nothing new to copy."}
+        </p>
       )}
       {issued.path && (
         <CopyRow
@@ -72,12 +140,11 @@ export function IssuedSecretNotice({ issued }: { issued: IssuedSecret }) {
       )}
       {issued.expiresAt && (
         <p className="text-ink-muted">
-          Your previous secret keeps working until {formatIST(issued.expiresAt)} — update your
-          form before then and no lead is lost.
+          The old secret works until {formatIST(issued.expiresAt)}. Update your form before then.
         </p>
       )}
       {issued.expiresAt === null && issued.path === null && (
-        <p className="text-ink-muted">The previous secret stopped working immediately.</p>
+        <p className="text-ink-muted">The old secret has stopped working.</p>
       )}
     </div>
   );
@@ -96,8 +163,8 @@ export function CopyRow({
 }) {
   return (
     <div>
-      <p className="text-meta font-medium text-ink-muted">{label}</p>
-      <div className="mt-1 flex items-start gap-1">
+      <p className="text-meta text-ink-muted">{label}</p>
+      <div className="mt-1 flex items-center gap-1 rounded bg-surface-muted pr-1">
         <code className={`${CODE} min-w-0 flex-1`}>{value}</code>
         <CopyButton value={value} label={copyLabel} />
       </div>

@@ -34,7 +34,7 @@ export const SPEED_COPY = {
     "From the moment a lead reached us to our first call to them. A lead that came in outside your calling hours is timed from when you released it, or from when your hours opened. India time.",
   period: "Period",
   loading: "Timing your leads",
-  error: "We could not load how fast your leads were called.",
+  error: "How fast your leads were called did not load.",
   empty: "No new leads from your sources in this period yet.",
   wait: "Typical wait",
   waitHint: "Half were called within this",
@@ -89,9 +89,9 @@ function sourceName(row: SpeedSource): string {
 
 const HEADERS = ["Source", "Leads", "Reached", "Interested", "Typical wait"] as const;
 
-function sourceCells(row: SpeedSource): string[] {
+function sourceCells(row: SpeedSource, added: string | null): string[] {
   return [
-    sourceName(row),
+    added ? `${sourceName(row)}, ${added}` : sourceName(row),
     String(row.leads),
     String(row.reached),
     String(row.interested),
@@ -125,13 +125,25 @@ export function SpeedSentence({ session }: { session: Session }) {
  * deliveries (`/v1/analytics/speed-to-lead`). Every figure is the server's; the comparison
  * of fast and later calls appears only from the server's floor, with its counts.
  */
-export function SpeedToLead({ session }: { session: Session }) {
+export function SpeedToLead({
+  session,
+  added = () => null,
+}: {
+  session: Session;
+  /** "added 12 Dec" for a source of a kind there are two of (`addedWords`). */
+  added?: (sourceId: string) => string | null;
+}) {
   const [period, setPeriod] = useState<SpeedPeriod>("7d");
   const speed = useSpeedToLead(session, period);
   const data = speed.data;
 
   const columns: DataColumn<SpeedSource>[] = [
-    { id: "source", header: HEADERS[0], cell: (row) => <span className="[overflow-wrap:anywhere]">{sourceName(row)}</span> },
+    { id: "source", header: HEADERS[0], cell: (row) => (
+        <div className="min-w-0">
+          <p className="[overflow-wrap:anywhere]">{sourceName(row)}</p>
+          {added(row.source_id) ? <p className="text-meta text-ink-muted">{added(row.source_id)}</p> : null}
+        </div>
+      ) },
     { id: "leads", header: HEADERS[1], align: "right", cell: (row) => formatCount(row.leads), sort: { value: (row) => row.leads, kind: "number", first: "desc" } },
     { id: "reached", header: HEADERS[2], align: "right", cell: (row) => formatCount(row.reached), sort: { value: (row) => row.reached, kind: "number", first: "desc" } },
     { id: "interested", header: HEADERS[3], align: "right", cell: (row) => <span className={row.interested > 0 ? "font-semibold text-info" : undefined}>{formatCount(row.interested)}</span>, sort: { value: (row) => row.interested, kind: "number", first: "desc" } },
@@ -173,7 +185,7 @@ export function SpeedToLead({ session }: { session: Session }) {
               <button
                 type="button"
                 className={SECONDARY_BUTTON_SM}
-                onClick={() => saveCsv(tableCsv(HEADERS, data.sources.map(sourceCells)), `lead-speed-${period}`)}
+                onClick={() => saveCsv(tableCsv(HEADERS, data.sources.map((row) => sourceCells(row, added(row.source_id)))), `lead-speed-${period}`)}
               >
                 <Download aria-hidden className="h-3.5 w-3.5" />
                 {SPEED_COPY.download}

@@ -6,13 +6,12 @@ import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { FieldMessage, useFormValidation } from "@/components/formValidation";
 import { PasswordInput } from "@/components/passwordInput";
-import { FIELD_LABEL, PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import type { LeadSource, useRotateLeadSourceSecret } from "@/lib/api/leadSources";
 
-import { IssuedSecretNotice, type IssuedSecret } from "./IssuedSecretNotice";
+import { IssuedSecretNotice, useIssuedClose, type IssuedSecret } from "./IssuedSecretNotice";
 import { rowName } from "./SourcesList";
-import { META_SOURCE } from "./sourceKinds";
-import { FIELD } from "./styles";
+import { META_SOURCE, isPushSource } from "./sourceKinds";
 
 /**
  * A NEW SECRET for one source, with a grace window for the old one.
@@ -42,6 +41,8 @@ export function RotateDrawer({
   const appSecretTrack = valid.track("appSecret", "Paste the new Meta App Secret.");
   const errorId = `${useId()}-new-app-secret-error`;
   const isMeta = source?.source === META_SOURCE;
+  // A pushed sender's secret is inside its address, so the address is what the person changes.
+  const what = source && isPushSource(source.source) ? "address" : "secret";
 
   const close = () => {
     setIssued(null);
@@ -50,33 +51,32 @@ export function RotateDrawer({
     rotate.reset();
     onClose();
   };
+  const issuedClose = useIssuedClose(issued, close);
 
   return (
     <Drawer
       formId={formId}
       open={source !== null}
-      onClose={close}
-      title={issued ? "New secret issued" : "Issue a new secret"}
+      onClose={issuedClose.close}
+      title={issued ? `New ${what} issued` : `Issue a new ${what}`}
       description={source ? rowName(source) : undefined}
       footer={
         issued ? (
-          <button type="button" onClick={close} className={PRIMARY_BUTTON}>
-            I&apos;ve saved it
-          </button>
+          issuedClose.footer
         ) : (
           <>
             <button type="button" onClick={close} className={SECONDARY_BUTTON}>
               Cancel
             </button>
             <ActionButton type="submit" form={formId} status={rotateStatus} successLabel="Issued">
-              Issue new secret
+              Issue new {what}
             </ActionButton>
           </>
         )
       }
     >
       {issued ? (
-        <IssuedSecretNotice issued={issued} />
+        <IssuedSecretNotice issued={issued} onCopied={issuedClose.onCopied} />
       ) : (
         source && (
           <form
@@ -121,7 +121,7 @@ export function RotateDrawer({
                   value={appSecret}
                   onChange={(e) => setAppSecret(e.target.value)}
                   wrapperClassName="mt-1 block w-full"
-                  className={`${FIELD} font-mono`}
+                  className={`${FIELD} mt-0 font-mono`}
                 />
                 {valid.message("appSecret") ? (
                   <FieldMessage id={errorId}>{valid.message("appSecret")}</FieldMessage>
@@ -129,17 +129,23 @@ export function RotateDrawer({
               </div>
             )}
             <label className="block">
-              <span className={FIELD_LABEL}>Keep the old secret working for</span>
+              <span className={FIELD_LABEL}>Keep the old {what} working for</span>
               <select
-                aria-label="How long the old secret keeps working"
+                aria-label={`How long the old ${what} keeps working`}
+                aria-describedby={`${formId}-grace`}
                 value={grace}
                 onChange={(e) => setGrace(e.target.value)}
-                className={`${FIELD} mt-1 block w-full`}
+                className={`${FIELD} block`}
               >
                 <option value="60">1 hour (recommended)</option>
                 <option value="1440">24 hours</option>
-                <option value="0">Stop it immediately — my secret leaked</option>
+                <option value="0">Stop it now, someone else has it</option>
               </select>
+              <span id={`${formId}-grace`} className={FIELD_HINT}>
+                {grace === "0"
+                  ? `Leads stop arriving until you paste the new ${what}.`
+                  : `Paste the new ${what} before then, or leads stop arriving.`}
+              </span>
             </label>
           </form>
         )

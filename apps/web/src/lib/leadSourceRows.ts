@@ -74,3 +74,13 @@ export function deliveryProblem(code: string | null | undefined): string | null 
   if (!code) return null;
   return lookup(DELIVERY_PROBLEM, code) ?? "We could not use this lead.";
 }
+
+/** Why a Meta source's answers cannot be read yet (`apps/api/ingest/meta.py`), in one sentence. */
+const RETRIEVAL_REASON: Record<string, string> = {
+  meta_lead_retrieval_unavailable: "Reading answers from Meta is not switched on for you yet.",
+  meta_page_token_not_configured: "Your Facebook Page is not connected yet.",
+};
+
+export function retrievalReason(code: string | null | undefined): string {
+  return lookup(RETRIEVAL_REASON, code ?? "") ?? "Your Facebook Page is not ready yet.";
+}

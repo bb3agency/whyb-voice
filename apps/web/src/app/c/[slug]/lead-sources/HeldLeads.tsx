@@ -1,15 +1,70 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { PhoneOutgoing } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { ActionRow, ActionRows } from "@/components/console/actionRow";
-import { AgentMark } from "@/components/console/agentMark";
+import { AgentName } from "@/components/console/agentMark";
+import { StatusPill } from "@/components/console/statusPill";
 import { Section } from "@/components/console/section";
-import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatCount, formatIST } from "@/components/ui";
 import type { HeldLeads as HeldLeadsData } from "@/lib/api/leadCalling";
 
 import { sourceLabel } from "./sourceKinds";
+
+type HeldItem = HeldLeadsData["items"][number];
+type Act = "release" | "drop";
+type Pressed = { item: HeldItem; index: number; act: Act; error?: unknown };
+
+/** How long an answered lead keeps its place, and one that was refused, whose reason is read. */
+const STAYS_MS = 3000;
+const REFUSED_STAYS_MS = 10_000;
+
+/**
+ * The list with the leads just answered still in their places for a moment. Taken away at once,
+ * the next lead slid under the pointer with its own Call now, and a second press called the
+ * wrong person.
+ */
+function useAnswered(items: HeldItem[], failure: { id: string; error: unknown } | null) {
+  const [pressed, setPressed] = useState<Record<string, Pressed>>({});
+  useEffect(() => {
+    if (!failure) return;
+    setPressed((prev) =>
+      Object.hasOwn(prev, failure.id)
+        ? { ...prev, [failure.id]: { ...prev[failure.id], error: failure.error } }
+        : prev,
+    );
+    // The error is a new object per refusal, so it alone says a new one came.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failure?.id, failure?.error]);
+
+  const waiting = new Set(items.map((item) => item.id));
+  const left = Object.values(pressed).filter((each) => !waiting.has(each.item.id));
+  const leaving = left.map((each) => `${each.item.id}${each.error == null ? "" : "!"}`).join(" ");
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(
+      () => setPressed((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !leaving.includes(id)))),
+      leaving.includes("!") ? REFUSED_STAYS_MS : STAYS_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
+
+  const rows: { item: HeldItem; gone: Act | null; error: unknown }[] = items.map((item) => ({
+    item,
+    gone: null,
+    error: Object.hasOwn(pressed, item.id) ? pressed[item.id].error : undefined,
+  }));
+  for (const each of [...left].sort((a, b) => a.index - b.index))
+    rows.splice(Math.min(each.index, rows.length), 0, { item: each.item, gone: each.act, error: each.error });
+
+  return {
+    rows,
+    press: (item: HeldItem, act: Act) =>
+      setPressed((prev) => ({ ...prev, [item.id]: { item, act, index: rows.findIndex((row) => row.item.id === item.id) } })),
+  };
+}
 
 /**
  * Leads that arrived after hours on a "Hold them for me" plan (D-716). "Call now" books the
@@ -21,7 +76,7 @@ export function HeldLeads({
   holding,
   canWrite,
   statusOf,
-  actionError,
+  failure,
   onRelease,
   onDrop,
 }: {
@@ -30,36 +85,63 @@ export function HeldLeads({
   canWrite: boolean;
   /** One row's state for one of its two actions, from the screen's `useActionFeedback`. */
   statusOf: (id: string, action: "release" | "drop") => FeedbackStatus;
-  actionError: unknown;
+  /** The last refused answer, and which lead it was for. */
+  failure: { id: string; error: unknown } | null;
   onRelease: (id: string) => void;
   onDrop: (id: string) => void;
 }) {
   const items = held.data?.items ?? [];
+  const answered = useAnswered(items, failure);
   // A failed read still shows: leads held before the plan changed would otherwise vanish.
-  if (!holding && !held.error && items.length === 0) return null;
+  if (!holding && !held.error && answered.rows.length === 0) return null;
   return (
-    <Section panel title="Waiting for you" info="Leads held after hours. Nobody is called until you choose.">
+    <Section
+      panel
+      title="Waiting for you"
+      info="Leads held after hours. Nobody is called until you choose."
+      action={
+        items.length > 0 ? (
+          <StatusPill tone="warn">{`${formatCount(items.length)} to decide`}</StatusPill>
+        ) : undefined
+      }
+    >
       <div className="space-y-3">
         {held.isLoading ? (
           <Skeleton rows={2} />
         ) : held.error ? (
           <ProblemNotice what="The leads waiting for you did not load." error={held.error} onRetry={() => void held.refetch()} />
-        ) : items.length === 0 ? (
+        ) : answered.rows.length === 0 ? (
           <p className="text-body text-ink-muted">No leads waiting.</p>
         ) : (
           <ActionRows>
-            {items.map((item) => (
+            {answered.rows.map(({ item, gone, error }) => (
               <ActionRow
                 key={item.id}
-                lead={<AgentMark id={item.agent_id} name={item.agent_name} size="lg" />}
                 title={item.lead_name ?? "No name given"}
                 detail={
                   <>
                     {sourceLabel(item.source)} · <span className="text-warn">arrived {formatIST(item.held_at)}</span>
-                    {item.agent_name ? ` · ${item.agent_name} will call` : ""}
+                    {item.agent_name ? (
+                      <>
+                        {" · "}
+                        <AgentName id={item.agent_id} name={item.agent_name} /> will call
+                      </>
+                    ) : null}
+                    {error != null ? (
+                      <span className="mt-2 block">
+                        <ProblemNotice error={error} />
+                      </span>
+                    ) : null}
                   </>
                 }
                 action={
+                  gone ? (
+                    error == null ? (
+                      <StatusPill tone={gone === "release" ? "ok" : "neutral"}>
+                        {gone === "release" ? "Booked" : "Not calling"}
+                      </StatusPill>
+                    ) : undefined
+                  ) : (
                   <>
                     {/* Bordered, not filled: one per row, and the page's filled button is Add source. */}
                     <ActionButton
@@ -67,7 +149,10 @@ export function HeldLeads({
                       status={statusOf(item.id, "release")}
                       successLabel="Booked"
                       disabled={!canWrite || statusOf(item.id, "drop") === "pending"}
-                      onClick={() => onRelease(item.id)}
+                      onClick={() => {
+                        answered.press(item, "release");
+                        onRelease(item.id);
+                      }}
                     >
                       <PhoneOutgoing aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
                       Call now
@@ -76,17 +161,20 @@ export function HeldLeads({
                       variant="secondary-sm"
                       status={statusOf(item.id, "drop")}
                       disabled={!canWrite || statusOf(item.id, "release") === "pending"}
-                      onClick={() => onDrop(item.id)}
+                      onClick={() => {
+                        answered.press(item, "drop");
+                        onDrop(item.id);
+                      }}
                     >
                       Don&apos;t call
                     </ActionButton>
                   </>
+                  )
                 }
               />
             ))}
           </ActionRows>
         )}
-        {actionError != null && <ProblemNotice error={actionError} />}
       </div>
     </Section>
   );

@@ -5,11 +5,13 @@ import { Eye, EyeOff, Inbox } from "lucide-react";
 
 import { InfoTip } from "@/components/console/infoTip";
 import { CopyButton } from "@/components/interior/copy-button";
-import { NOTICE_BAR, NOTICE_BASE } from "@/components/ui";
+import { NOTICE_BAR, NOTICE_BASE, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { API_BASE } from "@/lib/api/client";
 import type { MetaSetup } from "@/lib/api/leadSources";
 
-import { CODE, QUIET_BUTTON } from "./styles";
+import { retrievalReason } from "@/lib/leadSourceRows";
+
+import { CODE } from "./styles";
 
 /**
  * The setup card's result — capability first, credential last and hidden.
@@ -23,11 +25,8 @@ import { CODE, QUIET_BUTTON } from "./styles";
  * credentials rather than in a footnote (the same argument `payment_capability` makes
  * about rendering a pay button for a deployment that cannot take payments).
  *
- * The reason code is SHOWN rather than translated into prose per value. It is the exact
- * string the deliveries table below prints against the refusal and the one support will
- * ask for, and a client-side lookup table would be a second place for that vocabulary to
- * live — the first time the server added a reason, this screen would confidently render
- * the wrong sentence for it.
+ * The reason is worded by `retrievalReason`, which has a general sentence for a code it does
+ * not know, so a reason the server adds later never shows as a code.
  *
  * The verify token is treated as the credential the endpoint's own docstring says it
  * is: not fetched until asked for, never interpolated into a URL, and masked until
@@ -46,12 +45,12 @@ export function MetaSetupDetails({ setup }: { setup: MetaSetup }) {
     <div className="mt-4 space-y-4">
       {setup.lead_retrieval_available ? (
         <div className={`${NOTICE_BASE} ${NOTICE_BAR.ok}`}>
-          <p className="font-medium">Lead answers will be collected.</p>
+          <p className="font-semibold">Lead answers will be collected.</p>
           <p className="mt-1">Each verified delivery becomes a lead.</p>
         </div>
       ) : (
         <div className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
-          <p className="font-medium">
+          <p className="font-semibold">
             Lead answers are not collected yet.
           </p>
           <p className="mt-1 flex items-center gap-1">
@@ -64,12 +63,7 @@ export function MetaSetupDetails({ setup }: { setup: MetaSetup }) {
               </p>
             </InfoTip>
           </p>
-          <p className="mt-1 text-meta text-ink-muted">
-            Recorded as{" "}
-            <span className="font-mono text-meta">
-              {setup.lead_retrieval_reason ?? "unavailable"}
-            </span>
-          </p>
+          <p className="mt-1 text-meta text-ink-muted">{retrievalReason(setup.lead_retrieval_reason)}</p>
         </div>
       )}
 
@@ -82,12 +76,12 @@ export function MetaSetupDetails({ setup }: { setup: MetaSetup }) {
           label="Verify token"
           hint="Paste into “Verify token” only. Never in the URL."
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <code className={CODE}>{revealed ? setup.verify_token : "•".repeat(24)}</code>
+          <div className="flex items-center gap-1">
+            <code className={`${CODE} min-w-0 flex-1`}>{revealed ? setup.verify_token : "•".repeat(24)}</code>
             <button
               type="button"
               onClick={() => setRevealed((value) => !value)}
-              className={QUIET_BUTTON}
+              className={SECONDARY_BUTTON_SM}
             >
               {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               {revealed ? "Hide" : "Reveal"}
@@ -104,8 +98,8 @@ export function MetaSetupDetails({ setup }: { setup: MetaSetup }) {
         </SetupRow>
 
         <SetupRow
-          label="Signature header"
-          hint="We check every delivery with this."
+          label="Name of the header"
+          hint="For whoever set up your Meta app. We check every lead with it."
         >
           <code className={CODE}>{setup.signature_header}</code>
         </SetupRow>
@@ -136,7 +130,7 @@ function SetupRow({
 }) {
   return (
     <div>
-      <dt className="text-body font-medium text-ink">{label}</dt>
+      <dt className="text-body font-semibold text-ink">{label}</dt>
       <dd className="mt-1">{children}</dd>
       <p className="mt-1 text-meta text-ink-faint">{hint}</p>
     </div>
@@ -145,8 +139,8 @@ function SetupRow({
 
 function CopyableValue({ value }: { value: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      <code className={CODE}>{value}</code>
+    <div className="flex items-center gap-1">
+      <code className={`${CODE} min-w-0 flex-1`}>{value}</code>
       <CopyButton value={value} label="Copy callback URL" />
     </div>
   );

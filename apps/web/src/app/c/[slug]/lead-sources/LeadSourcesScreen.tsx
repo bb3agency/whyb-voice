@@ -4,9 +4,9 @@ import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
+import { PageStack } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/ui";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import {
@@ -33,7 +33,7 @@ import { useClientSession } from "@/lib/api/session";
 import { AddSourceDrawer } from "./AddSourceDrawer";
 import { FieldsDrawer } from "./FieldsDrawer";
 import { CallingPlan } from "./CallingPlan";
-import { DeliveryLog } from "./DeliveryLog";
+import { DELIVERIES_ID, DeliveryLog } from "./DeliveryLog";
 import { HeldLeads } from "./HeldLeads";
 import { MetaDrawer } from "./MetaDrawer";
 import { RotateDrawer } from "./RotateDrawer";
@@ -41,6 +41,7 @@ import { SpeedSentence, SpeedToLead } from "./SpeedToLead";
 import { SourcesList } from "./SourcesList";
 import { TestLeadDrawer } from "./TestLeadDrawer";
 import { useLeadSourcesCopilot } from "./copilot";
+import { addedWords } from "./sourceKinds";
 import { sampleText } from "./testSample";
 
 /**
@@ -87,8 +88,9 @@ export function LeadSourcesScreen() {
    */
   const createFeedback = useActionFeedback(create, { errorDisplay: "inline" });
   const rotateFeedback = useActionFeedback(rotate, { errorDisplay: "inline" });
+  // A refusal is toasted: the notice's place is far above the switch that was pressed.
   const setActiveFeedback = useActionFeedback(setActive, {
-    errorDisplay: "inline",
+    errorTitle: "Could not switch this source",
     successToast: (_out, vars) => (vars.active ? "Lead source switched on" : "Lead source switched off"),
     successDescription: (_out, vars) =>
       vars.active ? "New leads from it are taken in again." : "New leads from it are turned away for now.",
@@ -110,6 +112,8 @@ export function LeadSourcesScreen() {
     successDescription: "It is off the waiting list and stays in Leads.",
   });
 
+  const heldError = latestFailure(release, drop);
+
   const [adding, setAdding] = useState(false);
   const [rotating, setRotating] = useState<LeadSource | null>(null);
   const [editingFields, setEditingFields] = useState<LeadSource | null>(null);
@@ -120,6 +124,7 @@ export function LeadSourcesScreen() {
   const [result, setResult] = useState<LeadSourceDryRun | null>(null);
 
   const items = sources.data?.items ?? [];
+  const added = addedWords(items);
   const testSource = items.find((item) => item.id === testSourceId) ?? null;
   const metaSource = items.find((item) => item.id === metaSourceId) ?? null;
 
@@ -131,11 +136,11 @@ export function LeadSourcesScreen() {
     try {
       payload = JSON.parse(text);
     } catch {
-      setJsonError("That isn't valid JSON. Check quotes, commas and braces.");
+      setJsonError("This sample can’t be read. Check the quotes and commas.");
       return;
     }
     if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
-      setJsonError("Use a JSON object, like the example.");
+      setJsonError("Keep the { and } around the sample.");
       return;
     }
     test.mutate({ webhookId: sourceId, payload }, { onSuccess: setResult });
@@ -202,15 +207,11 @@ export function LeadSourcesScreen() {
           </button>
         }
       />
-      <Panel className="empty:hidden">
-        <RestrictionNote reason={write.reason} />
-      </Panel>
+      {write.reason ? <p className="text-meta text-ink-muted">{write.reason}</p> : null}
 
-      {/* The proof that leads are called at once, then what needs a decision, then the
+      {/* What needs a decision, then the proof that leads are called at once, then the
           sources, then the settings folded into rows: the five-part plan used to fill a
           phone screen before any source showed. */}
-      {readsCalls ? <SpeedToLead session={session} /> : null}
-
       <HeldLeads
         held={held}
         holding={plan.data?.after_hours === "hold"}
@@ -219,19 +220,23 @@ export function LeadSourcesScreen() {
           const [mutation, feedback] = action === "release" ? [release, releaseFeedback] : [drop, dropFeedback];
           return mutation.variables === id ? feedback.status : "idle";
         }}
-        actionError={latestFailure(release, drop)}
+        failure={
+          heldError == null
+            ? null
+            : { id: (heldError === release.error ? release.variables : drop.variables) ?? "", error: heldError }
+        }
         onRelease={releaseFeedback.run}
         onDrop={dropFeedback.run}
       />
 
+      {readsCalls ? <SpeedToLead session={session} added={added} /> : null}
+
       <Section panel title="Where leads come from">
-        <div className="space-y-3">
-          {setActive.error != null && <ProblemNotice error={setActive.error} />}
           <SourcesList
             sources={sources}
             activity={activity.data}
             canWrite={write.allowed}
-            busy={setActiveFeedback.status === "pending"}
+            switching={setActiveFeedback.status === "pending" ? (setActive.variables?.webhookId ?? null) : null}
             onToggle={(item) => setActiveFeedback.run({ webhookId: item.id, active: !item.active })}
             onTest={openTest}
             onRotate={setRotating}
@@ -239,7 +244,6 @@ export function LeadSourcesScreen() {
             onMeta={(item) => openMeta(item.id)}
             onAdd={write.allowed ? () => setAdding(true) : undefined}
           />
-        </div>
       </Section>
 
       <CallingPlan
@@ -252,7 +256,7 @@ export function LeadSourcesScreen() {
         onSave={(next) => savePlanFeedback.run(next)}
       />
 
-      <DeliveryLog activity={activity} />
+      <DeliveryLog activity={activity} added={added} />
 
       <AddSourceDrawer
         open={adding}
@@ -260,6 +264,7 @@ export function LeadSourcesScreen() {
         create={create}
         createStatus={createFeedback.status}
         canWrite={write.allowed}
+        onFinishMeta={openMeta}
       />
       {editingFields && (
         <FieldsDrawer source={editingFields} session={session} onClose={() => setEditingFields(null)} />
@@ -296,6 +301,11 @@ export function LeadSourcesScreen() {
         activity={activity}
         canWrite={write.allowed}
         refusal={write.reason}
+        onDeliveries={() => {
+          openMeta("");
+          // After the drawer has gone and given the page its scroll back.
+          window.setTimeout(() => document.getElementById(DELIVERIES_ID)?.scrollIntoView?.({ block: "start" }), 0);
+        }}
       />
     </PageStack>
   );

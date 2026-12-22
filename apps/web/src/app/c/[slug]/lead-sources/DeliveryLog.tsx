@@ -11,6 +11,7 @@ import type { IngestActivityItem, useIngestActivity } from "@/lib/api/leadSource
 import { deliveryProblem, deliveryRowKeys } from "@/lib/leadSourceRows";
 import { lookup } from "@/lib/lookup";
 
+import { RowFold } from "./SourcesList";
 import { sourceLabel } from "./sourceKinds";
 import { StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
@@ -28,6 +29,9 @@ const OUTCOME_TONE: Record<string, NoticeTone> = {
   processing: "neutral",
 };
 
+/** Where "See Recent deliveries" lands. */
+export const DELIVERIES_ID = "recent-deliveries";
+
 type Row = { item: IngestActivityItem; key: string };
 
 /**
@@ -39,7 +43,14 @@ type Row = { item: IngestActivityItem; key: string };
  * to change a working integration. Keys come from `deliveryRowKeys`, because two
  * deliveries can share an event key.
  */
-export function DeliveryLog({ activity }: { activity: ReturnType<typeof useIngestActivity> }) {
+export function DeliveryLog({
+  activity,
+  added = () => null,
+}: {
+  activity: ReturnType<typeof useIngestActivity>;
+  /** "added 12 Dec" for a source of a kind there are two of (`addedWords`). */
+  added?: (sourceId: string) => string | null;
+}) {
   const deliveries = activity.data?.items;
 
   const columns: DataColumn<Row>[] = [
@@ -50,9 +61,14 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
       cell: ({ item }) => (
         <div className="min-w-0">
           <p className="font-semibold text-ink">{sourceLabel(item.source)}</p>
+          {added(item.lead_source_id) ? (
+            <p className="text-meta text-ink-muted">{added(item.lead_source_id)}</p>
+          ) : null}
           {/* The sender's own id: a Meta `leadgen_id`, or our body digest for a form. It
               is what a client quotes when asking anyone about this lead. */}
-          <code className="break-all font-mono text-meta text-ink-muted">{item.event_key}</code>
+          <RowFold title="Reference">
+            <code className="break-all font-mono">{item.event_key}</code>
+          </RowFold>
         </div>
       ),
     },
@@ -65,7 +81,7 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
         <div className="max-w-xs space-y-1">
           <StatusPill
             tone={lookup(OUTCOME_TONE, item.outcome) ?? "neutral"}
-                      >
+          >
             {wordsFor(OUTCOME_WORDS, item.outcome)}
           </StatusPill>
           {item.error && <p className="text-meta text-danger">{deliveryProblem(item.error)}</p>}
@@ -81,7 +97,7 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
     },
     {
       id: "retries",
-      header: "Retries absorbed",
+      header: "Sent again",
       align: "right",
       hideBelow: "sm",
       sort: { value: ({ item }) => item.deduplicated, kind: "number" },
@@ -104,6 +120,7 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
   ];
 
   return (
+    <div id={DELIVERIES_ID} className="scroll-mt-4">
     <Section
       panel
       title="Recent deliveries"
@@ -119,8 +136,8 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
         <Skeleton rows={3} />
       ) : !deliveries ? (
         <ProblemNotice
-          what="Your recent deliveries could not be loaded."
-          error={activity.error ?? new Error("Your recent deliveries could not be loaded.")}
+          what="Your recent deliveries did not load."
+          error={activity.error ?? new Error("Your recent deliveries did not load.")}
           onRetry={() => activity.refetch()}
         />
       ) : deliveries.length ? (
@@ -134,5 +151,6 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
         <EmptyState illustration={<EmptySketch kind="deliveries" />} message="No deliveries yet. Every lead sent shows here." />
       )}
     </Section>
+    </div>
   );
 }

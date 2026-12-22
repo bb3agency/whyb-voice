@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Plus, X } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
-import { FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
+import { RadioGroup } from "@/components/arc/radio-group";
+import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { capturedDetails, useLeadFields, type LeadFields } from "@/lib/api/leadFields";
 import {
@@ -16,7 +17,6 @@ import {
 
 import { rowName } from "./SourcesList";
 import { hasFixedFields } from "./sourceKinds";
-import { FIELD, QUIET_BUTTON } from "./styles";
 
 /**
  * The example for "our name": one of this business's own lead details, so the example is a
@@ -33,6 +33,15 @@ export function ownDetailKey(fields: LeadFields | undefined): string | null {
 const NAMED = ["phone", "name", "consent_field"] as const;
 /** The server's cap on mapping entries (`ingest/service.MAX_MAPPING_ENTRIES`). */
 const MAX_ENTRIES = 50;
+
+const BASES = [
+  { value: "inquiry", label: "A question about you", hint: "We may call for 7 days after it." },
+  {
+    value: "application",
+    label: "An application (admission, loan, membership, job)",
+    hint: "We may call for 3 months after it.",
+  },
+];
 
 interface Extra {
   id: number;
@@ -65,8 +74,9 @@ export function FieldsDrawer({
   const exampleKey = ownDetailKey(useLeadFields(session).data);
   const save = useSetLeadSourceMapping(session);
   const saveBasis = useSetLeadSourceConsentBasis(session);
-  const basisFeedback = useActionFeedback(saveBasis, { errorDisplay: "inline" });
-  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved" });
+  // Each refusal is drawn above the buttons; the one "Saved" is the pair's (`both`).
+  useActionFeedback(save, { errorDisplay: "inline" });
+  useActionFeedback(saveBasis, { errorDisplay: "inline" });
   const savedBasis = source.consent_basis === "application" ? "application" : "inquiry";
   const [basis, setBasis] = useState<"inquiry" | "application">(savedBasis);
   const current = source.mapping ?? {};
@@ -94,18 +104,15 @@ export function FieldsDrawer({
   const named = Object.keys(mapping).length > 0;
   const missingPhone = !fixed && named && !mapping.phone;
   const half = !fixed && extras.some((e) => Boolean(e.ours.trim()) !== Boolean(e.theirs.trim()));
-  const saveBasisThenClose = () =>
-    basis === savedBasis
-      ? onClose()
-      : saveBasis.mutate({ webhookId: source.id, consentBasis: basis }, { onSuccess: onClose });
-  // The fields are saved through run, not a per-call onSuccess: run raises "Saved" from its
-  // own promise, which still settles after the drawer has closed. Their success then saves
-  // what these leads are (when it changed) and closes, once per save.
-  const afterFields = useRef(saveBasisThenClose);
-  afterFields.current = saveBasisThenClose;
-  useEffect(() => {
-    if (feedback.status === "success") afterFields.current();
-  }, [feedback.status]);
+  // Up to two writes, one answer: "Saved" is said once, when both are in.
+  const both = useAsyncAction(
+    async () => {
+      if (!fixed) await save.mutateAsync({ webhookId: source.id, mapping });
+      if (basis !== savedBasis) await saveBasis.mutateAsync({ webhookId: source.id, consentBasis: basis });
+      onClose();
+    },
+    { errorDisplay: "inline", successToast: "Saved" },
+  );
 
   const field = (label: string, value: string, onChange: (next: string) => void, hint: string, placeholder: string) => {
     const id = `${ids}-${label}`;
@@ -123,7 +130,7 @@ export function FieldsDrawer({
           autoComplete="off"
           spellCheck={false}
           aria-describedby={`${id}-hint`}
-          className={`${FIELD} mt-1 block w-full font-mono`}
+          className={`${FIELD} block font-mono`}
         />
         <span id={`${id}-hint`} className={FIELD_HINT}>
           {hint}
@@ -145,15 +152,12 @@ export function FieldsDrawer({
           </button>
           <ActionButton
             type="button"
-            status={fixed ? basisFeedback.status : feedback.status}
+            status={both.status}
+            retryable={both.retryable}
             disabled={missingPhone || half}
             pendingLabel="Saving…"
             successLabel="Saved"
-            onClick={() =>
-              fixed
-                ? saveBasisThenClose()
-                : feedback.run({ webhookId: source.id, mapping })
-            }
+            onClick={() => (fixed && basis === savedBasis ? onClose() : both.run())}
           >
             Save
           </ActionButton>
@@ -184,30 +188,13 @@ export function FieldsDrawer({
             )}
           </>
         )}
-        <fieldset className="space-y-1">
-          <legend className={FIELD_LABEL}>What this form is</legend>
-          {(
-            [
-              ["inquiry", "A question about you", "We may call for 7 days after it."],
-              ["application", "An application (admission, loan, membership, job)", "We may call for 3 months after it."],
-            ] as const
-          ).map(([value, label, hint]) => (
-            <label key={value} className="flex items-start gap-2 text-body text-ink">
-              <input
-                type="radio"
-                name={`${ids}-basis`}
-                value={value}
-                checked={basis === value}
-                onChange={() => setBasis(value)}
-                className="mt-1"
-              />
-              <span>
-                {label}
-                <span className={FIELD_HINT}>{hint}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <RadioGroup
+          label="What this form is"
+          name={`${ids}-basis`}
+          options={BASES}
+          value={basis}
+          onChange={(next) => setBasis(next === "application" ? "application" : "inquiry")}
+        />
 
         {fixed ? null : (
         <fieldset className="space-y-2">
@@ -224,44 +211,46 @@ export function FieldsDrawer({
           </datalist>
           <ul className="space-y-2">
             {extras.map((extra, index) => (
-              <li key={extra.id} className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
-                <label className="block min-w-0 flex-1">
-                  <span className="sr-only">Detail {index + 1}: our name</span>
+              <li key={extra.id} className="flex items-end gap-2 border-b border-line pb-3 last:border-0">
+                <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+                <label className="block min-w-0">
+                  <span className={FIELD_LABEL}>
+                    <span className="sr-only">Detail {index + 1}: </span>Our name
+                  </span>
                   <input
                     value={extra.ours}
                     onChange={(e) =>
                       setExtras(extras.map((x) => (x.id === extra.id ? { ...x, ours: e.target.value } : x)))
                     }
-                    placeholder={exampleKey ? `our name, e.g. ${exampleKey}` : "our name"}
+                    placeholder={exampleKey ? `e.g. ${exampleKey}` : undefined}
                     list={`${ids}-details`}
                     maxLength={128}
                     autoComplete="off"
                     spellCheck={false}
-                    className={`${FIELD} block w-full font-mono`}
+                    className={`${FIELD} block font-mono`}
                   />
                 </label>
-                <span aria-hidden className="pb-2 text-ink-faint">
-                  ←
-                </span>
-                <label className="block min-w-0 flex-1">
-                  <span className="sr-only">Detail {index + 1}: your form&apos;s name</span>
+                <label className="block min-w-0">
+                  <span className={FIELD_LABEL}>
+                    <span className="sr-only">Detail {index + 1}: </span>Your form&apos;s name
+                  </span>
                   <input
                     value={extra.theirs}
                     onChange={(e) =>
                       setExtras(extras.map((x) => (x.id === extra.id ? { ...x, theirs: e.target.value } : x)))
                     }
-                    placeholder="your form's name"
                     maxLength={128}
                     autoComplete="off"
                     spellCheck={false}
-                    className={`${FIELD} block w-full font-mono`}
+                    className={`${FIELD} block font-mono`}
                   />
                 </label>
+                </div>
                 <button
                   type="button"
                   onClick={() => setExtras(extras.filter((x) => x.id !== extra.id))}
                   aria-label={`Remove detail ${index + 1}`}
-                  className={QUIET_BUTTON}
+                  className={SECONDARY_BUTTON_SM}
                 >
                   <X aria-hidden className="h-3.5 w-3.5" />
                 </button>
@@ -280,7 +269,7 @@ export function FieldsDrawer({
                 setExtras([...extras, { id: nextId, ours: "", theirs: "" }]);
                 setNextId(nextId + 1);
               }}
-              className={QUIET_BUTTON}
+              className={SECONDARY_BUTTON_SM}
             >
               <Plus aria-hidden className="h-3.5 w-3.5" />
               Add a detail

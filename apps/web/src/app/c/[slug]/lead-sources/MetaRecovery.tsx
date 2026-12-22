@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { RotateCcw } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   NOTICE_BAR,
@@ -34,6 +36,7 @@ export function MetaRecovery({
   redrive,
   redriveStatus,
   canWrite,
+  onDeliveries,
 }: {
   sourceId: string;
   activity: ReturnType<typeof useIngestActivity>;
@@ -41,7 +44,15 @@ export function MetaRecovery({
   /** The recovery's state from the screen's `useActionFeedback`. */
   redriveStatus: FeedbackStatus;
   canWrite: boolean;
+  onDeliveries: () => void;
 }) {
+  const answer = useRef<HTMLDivElement>(null);
+  const answered = redrive.data;
+  // On a phone the answer lands under the foot of the drawer.
+  useEffect(() => {
+    if (answered) answer.current?.scrollIntoView?.({ block: "nearest" });
+  }, [answered]);
+
   // Nothing to say until a source is picked: the count and the button are both about ONE
   // lead source, and a total across an account would offer to recover leads belonging to
   // a Page the person is not looking at.
@@ -50,11 +61,12 @@ export function MetaRecovery({
   const waiting = activity.data?.items.filter(
     (item) => item.lead_source_id === sourceId && item.recoverable,
   );
-  const result = redrive.data;
+  const result = answered;
+  const all = result !== undefined && result.accepted > 0 && result.refused === 0 && result.deferred === 0;
 
   return (
     <div className="mt-4 border-t border-line pt-4">
-      <p className="text-body font-medium text-ink">Leads we recorded but could not read</p>
+      <p className="text-body font-semibold text-ink">Leads we recorded but could not read</p>
       <p className="mt-1 flex items-center gap-1 text-body text-ink-muted">
         <span>Fetch them now, before Meta stops resending.</span>
         <InfoTip label="recovering leads">
@@ -69,7 +81,7 @@ export function MetaRecovery({
 
       {activity.error != null ? (
         <div className="mt-3">
-          <ProblemNotice error={activity.error} onRetry={() => activity.refetch()} />
+          <ProblemNotice what="The leads waiting did not load." error={activity.error} onRetry={() => activity.refetch()} />
         </div>
       ) : activity.isLoading || !waiting ? (
         <div className="mt-3">
@@ -80,7 +92,9 @@ export function MetaRecovery({
           <ActionButton
             variant="secondary-sm"
             status={redriveStatus}
-            successLabel="Recovered"
+            successLabel={
+              result ? `${formatCount(result.accepted)} of ${formatCount(result.candidates)} recovered` : "Checked"
+            }
             disabled={!canWrite || waiting.length === 0}
             onClick={() => redrive.mutate(sourceId)}
           >
@@ -101,8 +115,8 @@ export function MetaRecovery({
         </div>
       )}
       {result && (
-        <div className={`mt-3 ${NOTICE_BASE} ${NOTICE_BAR.ok}`}>
-          <p className="font-medium">
+        <div ref={answer} role="status" className={`mt-3 scroll-mb-4 ${NOTICE_BASE} ${NOTICE_BAR[all ? "ok" : "warn"]}`}>
+          <p className="font-semibold">
             {formatCount(result.accepted)} of {formatCount(result.candidates)} recovered.
           </p>
           {/* Every non-accepted bucket is named, because a run that recovered 2 of 5 and
@@ -112,7 +126,10 @@ export function MetaRecovery({
             <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
               {result.refused > 0 && (
                 <li>
-                  <StatusPill tone="stop">{`${formatCount(result.refused)} refused, see each row`}</StatusPill>
+                  <StatusPill tone="stop">{`${formatCount(result.refused)} refused`}</StatusPill>{" "}
+                  <button type="button" className={TEXT_ACTION} onClick={onDeliveries}>
+                    See Recent deliveries
+                  </button>
                 </li>
               )}
               {result.duplicate > 0 && (
@@ -125,7 +142,9 @@ export function MetaRecovery({
           <p className="mt-1">
             {result.deferred > 0
               ? `${formatCount(result.deferred)} could not be fetched just now. Try again soon.`
-              : "Recovered leads are in Leads."}
+              : result.accepted > 0
+                ? "Recovered leads are in Leads."
+                : null}
           </p>
         </div>
       )}

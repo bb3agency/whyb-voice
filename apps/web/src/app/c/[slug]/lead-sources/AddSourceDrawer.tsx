@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Webhook } from "lucide-react";
+import Link from "next/link";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
@@ -11,26 +11,27 @@ import { FieldMessage, useFormValidation } from "@/components/formValidation";
 import { PasswordInput } from "@/components/passwordInput";
 import {
   Disclosure,
+  FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  PRIMARY_BUTTON,
   ProblemNotice,
   SECONDARY_BUTTON,
 } from "@/components/ui";
+import { useClientRealm } from "@/lib/api/session";
 import type { useCreateLeadSource } from "@/lib/api/leadSources";
 
 import { ChoiceCards } from "@/components/console/choiceCards";
-import { IssuedSecretNotice, type IssuedSecret } from "./IssuedSecretNotice";
+import { IssuedSecretNotice, useIssuedClose, type IssuedSecret } from "./IssuedSecretNotice";
 import {
   META_SOURCE,
   PUSH_SOURCES,
   WEBHOOK_KINDS,
+  sourceIcon,
   sourceLabel,
   sourceLogo,
   type PushSource,
   type WebhookKind,
 } from "./sourceKinds";
-import { FIELD } from "./styles";
 
 const KINDS = [
   { value: "webhook", label: "Website or app form", hint: "Your website, Zoho, Sheets or any app." },
@@ -59,6 +60,7 @@ export function AddSourceDrawer({
   create,
   createStatus,
   canWrite,
+  onFinishMeta,
 }: {
   open: boolean;
   onClose: () => void;
@@ -66,8 +68,11 @@ export function AddSourceDrawer({
   /** The add's state from the screen's `useActionFeedback`. */
   createStatus: FeedbackStatus;
   canWrite: boolean;
+  /** Opens the new Meta source's set-up: its address is only the first of the things to paste. */
+  onFinishMeta: (sourceId: string) => void;
 }) {
   const formId = useId();
+  const { session, href } = useClientRealm();
   const [kind, setKind] = useState<Kind>("webhook");
   const [webhookKind, setWebhookKind] = useState<WebhookKind>("website_form");
   const [pushKind, setPushKind] = useState<PushSource>("indiamart");
@@ -88,6 +93,10 @@ export function AddSourceDrawer({
     create.reset();
     onClose();
   };
+  const issuedClose = useIssuedClose(issued, close, (sourceId) => {
+    close();
+    onFinishMeta(sourceId);
+  });
 
   const submit = () => {
     // A pushed sender's body is not ours to shape: an empty mapping takes its preset.
@@ -112,6 +121,7 @@ export function AddSourceDrawer({
             expiresAt: null,
             pushPath: made.push_path ?? null,
             source: made.source,
+            metaId: made.source === META_SOURCE ? made.id : undefined,
           });
           setAppSecret("");
         },
@@ -123,15 +133,19 @@ export function AddSourceDrawer({
     <Drawer
       formId={formId}
       open={open}
-      onClose={close}
+      onClose={issuedClose.close}
       title={issued ? "Lead source added" : "Add a lead source"}
       footer={
         issued ? (
-          <button type="button" onClick={close} className={PRIMARY_BUTTON}>
-            I&apos;ve saved it
-          </button>
+          issuedClose.footer
         ) : (
           <>
+            {/* By the button just pressed: at the top of the drawer it was a screen away. */}
+            {create.error != null && (
+              <div className="basis-full">
+                <ProblemNotice error={create.error} />
+              </div>
+            )}
             <button type="button" onClick={close} className={SECONDARY_BUTTON}>
               Cancel
             </button>
@@ -149,11 +163,10 @@ export function AddSourceDrawer({
       }
     >
       {issued ? (
-        <IssuedSecretNotice issued={issued} />
+        <IssuedSecretNotice issued={issued} onCopied={issuedClose.onCopied} />
       ) : (
         <form id={formId} noValidate onSubmit={valid.onSubmit(submit)}>
           <fieldset disabled={!canWrite} className="m-0 space-y-5 border-0 p-0">
-            {create.error != null && <ProblemNotice error={create.error} />}
             <ChoiceCards
               legend="Where leads come from"
               legendClassName={FIELD_LABEL}
@@ -161,10 +174,14 @@ export function AddSourceDrawer({
               value={kind}
               options={KINDS.map((option) => ({
                 ...option,
-                icon: <IconTile service={sourceLogo(option.value)} icon={Webhook} />,
+                label: (
+                  <span className="flex items-center gap-3">
+                    <IconTile service={sourceLogo(option.value)} icon={sourceIcon(option.value)} />
+                    {option.label}
+                  </span>
+                ),
               }))}
               onChange={setKind}
-              columns="sm:grid-cols-3"
             />
 
             {isPush && (
@@ -174,7 +191,7 @@ export function AddSourceDrawer({
                   aria-label="Portal or CRM"
                   value={pushKind}
                   onChange={(e) => setPushKind(e.target.value as PushSource)}
-                  className={`${FIELD} mt-1 block w-full`}
+                  className={`${FIELD} block`}
                 >
                   {PUSH_SOURCES.map((option) => (
                     <option key={option} value={option}>
@@ -195,7 +212,7 @@ export function AddSourceDrawer({
                     aria-label="Lead source kind"
                     value={webhookKind}
                     onChange={(e) => setWebhookKind(e.target.value as WebhookKind)}
-                    className={`${FIELD} mt-0 block w-full`}
+                    className={`${FIELD} mt-0 block`}
                   >
                     {WEBHOOK_KINDS.map((option) => (
                       <option key={option} value={option}>
@@ -206,7 +223,6 @@ export function AddSourceDrawer({
                 </span>
               </label>
             )}
-
 
             {isMeta && (
               <div className="text-meta text-ink-muted">
@@ -222,7 +238,7 @@ export function AddSourceDrawer({
                   value={appSecret}
                   onChange={(e) => setAppSecret(e.target.value)}
                   wrapperClassName="mt-1 block w-full"
-                  className={`${FIELD} font-mono`}
+                  className={`${FIELD} mt-0 font-mono`}
                 />
                 {valid.message("appSecret") ? (
                   <FieldMessage id={appSecretErrorId}>{valid.message("appSecret")}</FieldMessage>
@@ -236,7 +252,13 @@ export function AddSourceDrawer({
             {/* Consent is not a formality on this path: a lead that does not affirm it is
                 saved and never dialled (FLOWS §4). The sentence stays visible. */}
             <div className="text-meta text-ink-muted">
-              <p>The agent in Call new leads calls them.</p>
+              <p>
+                Your{" "}
+                <Link href={href(`/c/${session.orgSlug}/follow-ups`)} className="font-emphasis text-brand-strong hover:underline">
+                  Call new leads
+                </Link>{" "}
+                Follow-up calls them.
+              </p>
               {isPush ? (
                 <>
                   <p>Enquiries sent to you are called within seven days.</p>
@@ -253,7 +275,7 @@ export function AddSourceDrawer({
               title="Your form's field names"
               subtitle={`Phone: ${phoneField || "as sent"} · Name: ${nameField || "as sent"} · Consent: ${consentField || "none"}`}
             >
-              <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <legend className="sr-only">What your form calls each field (leave blank to send ours)</legend>
                 <label className="block min-w-0">
                   <span className={FIELD_LABEL}>Phone</span>
@@ -262,7 +284,7 @@ export function AddSourceDrawer({
                     onChange={(e) => setPhoneField(e.target.value)}
                     aria-label="Your form's phone field name"
                     placeholder="phone_number"
-                    className={`${FIELD} w-full font-mono`}
+                    className={`${FIELD} font-mono`}
                   />
                 </label>
                 <label className="block min-w-0">
@@ -272,7 +294,7 @@ export function AddSourceDrawer({
                     onChange={(e) => setNameField(e.target.value)}
                     aria-label="Your form's name field name"
                     placeholder="full_name"
-                    className={`${FIELD} w-full font-mono`}
+                    className={`${FIELD} font-mono`}
                   />
                 </label>
                 <label className="block min-w-0">
@@ -281,8 +303,8 @@ export function AddSourceDrawer({
                     value={consentField}
                     onChange={(e) => setConsentField(e.target.value)}
                     aria-label="Your form's consent field name"
-                    placeholder="consent_to_call (optional)"
-                    className={`${FIELD} w-full font-mono`}
+                    placeholder="consent_to_call"
+                    className={`${FIELD} font-mono`}
                   />
                 </label>
               </fieldset>

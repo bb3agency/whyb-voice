@@ -1,7 +1,8 @@
 "use client";
 
-import { FlaskConical, Webhook } from "lucide-react";
+import { ChevronRight, FlaskConical } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
@@ -19,16 +20,29 @@ import {
   ToggleSwitch,
   formatIST,
 } from "@/components/ui";
-import { TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { API_BASE } from "@/lib/api/client";
 import type { IngestActivity, LeadSource, useLeadSources } from "@/lib/api/leadSources";
 import { useClientRealm } from "@/lib/api/session";
 
-import { META_SOURCE, fieldsMenuLabel, isPushSource, sourceLabel, sourceLogo } from "./sourceKinds";
+import { META_SOURCE, addedWords, fieldsMenuLabel, isPushSource, sourceIcon, sourceLabel, sourceLogo } from "./sourceKinds";
 
 /** One row's name, everywhere it is spoken: the kind plus when it was added (IST), which tells two of one kind apart without an id. */
 export function rowName(source: Pick<LeadSource, "source" | "created_at">): string {
   return source.created_at ? `${sourceLabel(source.source)} · added ${formatIST(source.created_at)}` : sourceLabel(source.source);
+}
+
+/** A fold inside a table row, for what only a technical person needs. */
+export function RowFold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group/fold text-meta text-ink-muted">
+      <summary className="flex w-fit cursor-pointer select-none list-none items-center gap-1 rounded-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden className="h-3 w-3 shrink-0 transition-transform duration-(--duration-fast) group-open/fold:rotate-90" />
+        {title}
+      </summary>
+      {children}
+    </details>
+  );
 }
 
 /**
@@ -42,11 +56,8 @@ function CalledBy({ source }: { source: LeadSource }) {
   const target = caller.follow_up_id
     ? `/c/${session.orgSlug}/follow-ups/${caller.follow_up_id}`
     : `/c/${session.orgSlug}/follow-ups`;
-  const [line, action] = !caller.called
-    ? [source.active ? "Leads arrive but nobody calls them" : "Saved, not called", "Turn on"]
-    : caller.agent_name
-      ? [caller.agent_name, "Change"]
-      : [source.active ? "Leads arrive but nobody calls them" : "Nobody yet", "Choose an agent"];
+  const line = source.active ? "Leads arrive but nobody calls them" : "Leads turned away";
+  const action = !caller.called ? "Turn on calling" : caller.agent_name ? "Change" : "Choose an agent";
   return (
     <div className="min-w-0">
       {caller.called && caller.agent_name ? (
@@ -62,7 +73,7 @@ function CalledBy({ source }: { source: LeadSource }) {
       )}
       <Link
         href={href(target)}
-        className={TEXT_ACTION}
+        className={`${TEXT_ACTION_SM} -mx-2`}
         aria-label={`${action}: who calls leads from ${rowName(source)}`}
       >
         {action}
@@ -87,7 +98,7 @@ export function SourcesList({
   sources,
   activity,
   canWrite,
-  busy,
+  switching,
   onToggle,
   onTest,
   onRotate,
@@ -98,7 +109,8 @@ export function SourcesList({
   sources: ReturnType<typeof useLeadSources>;
   activity: IngestActivity | undefined;
   canWrite: boolean;
-  busy: boolean;
+  /** The source whose switch is on its way to the server. */
+  switching: string | null;
   onToggle: (source: LeadSource) => void;
   onTest: (source: LeadSource) => void;
   onRotate: (source: LeadSource) => void;
@@ -138,6 +150,8 @@ export function SourcesList({
   const waiting = (id: string) =>
     activity?.items.filter((item) => item.lead_source_id === id && item.recoverable).length ?? 0;
 
+  const added = addedWords(items);
+
   const columns: DataColumn<LeadSource>[] = [
     {
       id: "source",
@@ -145,22 +159,23 @@ export function SourcesList({
       sort: { value: (row) => row.source },
       cell: (row) => (
         <div className="flex min-w-0 items-start gap-3">
-        <IconTile service={sourceLogo(row.source)} icon={Webhook} />
+        <IconTile service={sourceLogo(row.source)} icon={sourceIcon(row.source)} />
         <div className="min-w-0">
           <p className="text-body font-semibold text-ink">{sourceLabel(row.source)}</p>
+          {added(row.id) ? <p className="text-meta text-ink-muted">{added(row.id)}</p> : null}
           {/* L3-13: the source id and key fingerprint are for whoever wires the form or
               the CRM, so they wait behind "Details" rather than sit in every row. */}
-          <details className="text-meta text-ink-faint">
-            <summary className="w-fit cursor-pointer select-none hover:text-ink-muted touch:py-3">Details</summary>
+          <RowFold title="Details">
+            <p>For whoever set up your form.</p>
             <p>
               Source <MonoValue>{row.id.slice(-8)}</MonoValue>
               {/* The fingerprint, never the secret: enough to tell which key we hold. */}
-              {" · "}key ···{row.secret_fingerprint}
+              {" · "}secret no. <MonoValue>{row.secret_fingerprint}</MonoValue>
             </p>
-          </details>
+          </RowFold>
           {row.previous_secret_expires_at && (
             <p className="mt-0.5 text-meta text-warn">
-              Old secret works until {formatIST(row.previous_secret_expires_at)}
+              Old {isPushSource(row.source) ? "address" : "secret"} works until {formatIST(row.previous_secret_expires_at)}
             </p>
           )}
           {row.source === META_SOURCE && waiting(row.id) > 0 && (
@@ -195,7 +210,8 @@ export function SourcesList({
             </span>
           }
           checked={row.active}
-          disabled={!canWrite || busy}
+          disabled={!canWrite}
+          status={switching === row.id ? "pending" : "idle"}
           onChange={() => onToggle(row)}
         />
       ),
@@ -230,10 +246,10 @@ export function SourcesList({
               disabled={!canWrite}
               onClick={() => onTest(row)}
               aria-label={`Send test lead to ${rowName(row)}`}
-              className={SECONDARY_BUTTON_SM}
+              className={`${SECONDARY_BUTTON_SM} whitespace-nowrap`}
             >
-              <FlaskConical aria-hidden className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Send test lead</span>
+              <FlaskConical aria-hidden className="h-3.5 w-3.5 max-xl:hidden" />
+              Send test lead
             </button>
             {/* A pushed sender's address carries its secret and is shown once; the bare
                 path would be refused, so there is nothing to copy here. */}

@@ -1,3 +1,7 @@
+import { Globe, Inbox, Webhook, type LucideIcon } from "lucide-react";
+
+import { formatISTDay } from "@/components/ui";
+import type { LeadSource } from "@/lib/api/leadSources";
 import { wordsFor } from "@/lib/plainWords";
 
 /** What a client calls each `inbound_webhooks.source`. The API's enum is the contract;
@@ -7,7 +11,7 @@ const SOURCE_LABELS: Record<string, string> = {
   meta_lead_ads: "Meta Lead Ads (Facebook / Instagram)",
   zoho: "Zoho",
   sheets: "Google Sheets",
-  custom: "Something else (custom POST)",
+  custom: "Something else",
   indiamart: "IndiaMART",
   "99acres": "99acres",
   magicbricks: "MagicBricks",
@@ -79,4 +83,23 @@ export function sourceLogo(source: string): string | null {
     default:
       return null;
   }
+}
+
+/** The line icon for a source with no logo of its own, one per kind so the kinds tell apart. */
+export function sourceIcon(source: string): LucideIcon {
+  if (source === "website_form" || source === "webhook") return Globe;
+  return isPushSource(source) || source === "push" ? Inbox : Webhook;
+}
+
+/**
+ * "added 12 Dec" for a source whose kind the business has twice, by its id: three rows that
+ * all read "Website form" say nothing. Nothing for a kind there is one of.
+ */
+export function addedWords(sources: readonly LeadSource[] | undefined): (id: string) => string | null {
+  return (id) => {
+    const source = sources?.find((item) => item.id === id);
+    if (!source || !sources?.some((other) => other.id !== id && other.source === source.source)) return null;
+    const day = formatISTDay(source.created_at);
+    return day ? `added ${day}` : null;
+  };
 }

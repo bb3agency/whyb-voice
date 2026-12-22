@@ -102,8 +102,8 @@ function setup(over: Partial<MetaSetup> = {}): MetaSetup {
   };
 }
 
-/** The "Retries absorbed" cell of the row a source occupies, by column position.
- *  Source · Reference · Outcome · Retries absorbed · Last seen — the Reference column
+/** The "Sent again" cell of the row a source occupies, by column position.
+ *  Source · Reference · Outcome · Sent again · Last seen — the Reference column
  *  (the sender's own id for the delivery) is what shifted this from 2. */
 const RETRIES_COLUMN = 2;
 
@@ -587,14 +587,14 @@ describe("what the screen claims about a connection", () => {
     expect(document.body.textContent).toContain("Recent deliveries");
   });
 
-  it("states the retrieval gap BEFORE the credentials, and names the server's reason", async () => {
+  it("states the retrieval gap BEFORE the credentials, and says the server's reason in words", async () => {
     // `lead_retrieval_available: false` means a verified delivery is recorded and then
     // refused: we cannot read what the person typed. Someone about to point ad spend at
     // this has to read it first, not discover it from a column of rejections.
     await showSetup();
 
     await screen.findByText(/Lead answers are not collected yet/);
-    expect(document.body.textContent).toContain("meta_access_token_missing");
+    expect(document.body.textContent).toContain("Your Facebook Page is not ready yet.");
     expect(document.body.textContent).not.toContain(
       "Lead answers will be collected.",
     );
@@ -669,7 +669,7 @@ describe("the dry run", () => {
       ],
     });
 
-    await screen.findByText("A lead like this would get a call.");
+    await screen.findByText("This lead would be called right now.");
     const posted = calls.filter((c) => c.path === TEST_PATH);
     expect(posted).toHaveLength(1);
     expect(posted[0].method).toBe("POST");
@@ -696,35 +696,51 @@ describe("the dry run", () => {
     });
 
     await screen.findByText(
-      "A lead like this would not get a call.",
+      "This lead would not be called right now.",
     );
     expect(document.body.textContent).not.toContain("would get a call");
-    // Which rule refused is what tells the client where to look.
-    expect(document.body.textContent).toContain("rule: dnc");
+    // The sentence says what to fix; the rule's own name is ours.
+    expect(document.body.textContent).toContain("do-not-call list");
+    expect(document.body.textContent).not.toContain("dnc");
     // …and the verdict is scoped to now: the gate re-reads the list at the real dial.
-    expect(document.body.textContent).toContain("Right now. Real leads are checked again.");
+    expect(document.body.textContent).toContain("Real leads are checked again.");
   });
 
   it("does not send anything when the sample is not valid JSON", async () => {
     const { calls } = await runTest({ would_call: true, steps: [] });
-    await screen.findByText("A lead like this would get a call.");
+    await screen.findByText("This lead would be called right now.");
 
-    fireEvent.change(screen.getByLabelText("Sample lead payload (JSON)"), {
+    fireEvent.change(screen.getByLabelText("The whole sample"), {
       target: { value: "{ phone_number: " },
     });
     fireEvent.click(screen.getByRole("button", { name: "Run again" }));
 
-    await screen.findByText(/isn't valid JSON/);
+    await screen.findByText(/This sample can’t be read/);
     // Only the opening run went out; the broken sample never left the page.
     expect(calls.filter((c) => c.path === TEST_PATH)).toHaveLength(1);
   });
 
   it("shapes the sample from the source's own field names", async () => {
     const { calls } = await runTest({ would_call: true, steps: [] });
-    await screen.findByText("A lead like this would get a call.");
+    await screen.findByText("This lead would be called right now.");
     const body = JSON.parse(calls.find((c) => c.path === TEST_PATH)?.body ?? "{}");
     // The fixture maps phone to `phone_number`; an unmapped name falls back to `name`.
     expect(body.payload).toEqual({ phone_number: "9876543210", name: "Priya" });
+  });
+
+  it("lets the phone and the name be changed without touching the code", async () => {
+    const { calls } = await runTest({ would_call: true, steps: [] });
+    await screen.findByText("This lead would be called right now.");
+    const drawer = within(screen.getByRole("dialog"));
+
+    fireEvent.change(drawer.getByLabelText("Phone"), { target: { value: "9000000001" } });
+    // A verdict on the old number is no verdict on the new one.
+    expect(screen.queryByText("This lead would be called right now.")).toBeNull();
+    fireEvent.click(drawer.getByRole("button", { name: "Run again" }));
+
+    await screen.findByText("This lead would be called right now.");
+    const sent = calls.filter((c) => c.path === TEST_PATH).at(-1);
+    expect(JSON.parse(sent?.body ?? "{}").payload).toEqual({ phone_number: "9000000001", name: "Priya" });
   });
 
   it("renders a refusal, not a verdict, when the dry run itself fails", async () => {
@@ -762,9 +778,9 @@ describe("the dry run", () => {
         },
       ],
     });
-    await screen.findByText("A lead like this would get a call.");
+    await screen.findByText("This lead would be called right now.");
 
-    fireEvent.change(screen.getByLabelText("Sample lead payload (JSON)"), {
+    fireEvent.change(screen.getByLabelText("The whole sample"), {
       target: { value: '{"phone_number":"9000000000"}' },
     });
 
@@ -782,7 +798,7 @@ describe("the dry run", () => {
         },
       ],
     });
-    await screen.findByText("A lead like this would get a call.");
+    await screen.findByText("This lead would be called right now.");
 
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
 
@@ -793,7 +809,7 @@ describe("the dry run", () => {
     await runTest(problem(422, { title: "That sample has no phone number." }));
     expect(await screen.findByRole("alert")).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText("Sample lead payload (JSON)"), {
+    fireEvent.change(screen.getByLabelText("The whole sample"), {
       target: { value: '{"phone_number":"9000000000"}' },
     });
 
@@ -886,7 +902,7 @@ describe("provisioning a lead source", () => {
 
   it("shows a fingerprint in the list and never a secret", async () => {
     const { container } = await renderPage();
-    expect((await screen.findAllByText(/key ···a1b2c3d4/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("a1b2c3d4")).length).toBeGreaterThan(0);
     // The list response has no secret field at all; this pins the screen to that.
     expect(container.textContent).not.toContain("Copy this secret now");
   });
@@ -969,7 +985,7 @@ describe("provisioning a lead source", () => {
       "How long the old secret keeps working",
     );
     expect(options.textContent).toContain(
-      "Stop it immediately — my secret leaked",
+      "Stop it now, someone else has it",
     );
     expect(options.textContent).toContain("1 hour (recommended)");
   });
@@ -1017,7 +1033,7 @@ describe("provisioning a lead source", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add lead source" }));
 
     await screen.findByText(
-      "Copy this secret now — we will not show it again.",
+      "Copy this secret now. We will not show it again.",
     );
     const posted = calls.filter(
       (c) => c.path === SOURCES_PATH && c.method === "POST",
@@ -1039,15 +1055,47 @@ describe("provisioning a lead source", () => {
     const container = document.body;
 
     await screen.findByText(
-      "Copy this secret now — we will not show it again.",
+      "Copy this secret now. We will not show it again.",
     );
     expect(container.textContent).toContain(CREATED.secret);
     expect(container.textContent).toContain("X-Ingest-Secret");
     expect(container.textContent).toContain(CREATED.ingest_path);
 
     // Dismissed means gone: nothing on this screen can fetch it again.
-    fireEvent.click(screen.getByRole("button", { name: "I've saved it" }));
+    fireEvent.click(screen.getByRole("button", { name: "I\u2019ve saved it" }));
     expect(container.textContent).not.toContain(CREATED.secret);
+  });
+
+  it("goes on to the Meta steps from the secret, so the source is not left half set up", async () => {
+    // The list read again after the create holds the new source.
+    await renderPage({
+      [CREATE_PATH]: { ...CREATED, id: SOURCE_ID, source: "meta_lead_ads" },
+      [META_PATH]: setup(),
+    });
+    await openAdd();
+    fireEvent.click(screen.getByRole("radio", { name: /Meta Lead Ads/ }));
+    fireEvent.change(screen.getByLabelText("Meta App Secret"), { target: { value: "meta-app-secret-123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add lead source" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Finish Meta set-up" }));
+    expect(await screen.findByRole("dialog", { name: /Meta/ })).toBeTruthy();
+    expect(document.body.textContent).not.toContain(CREATED.secret);
+  });
+
+  it("asks before the secret is closed uncopied, and closes at once after a copy", async () => {
+    await renderPage({ [SOURCES_PATH]: sourceList(), [CREATE_PATH]: CREATED });
+    await openAdd();
+    fireEvent.click(screen.getByRole("button", { name: "Add lead source" }));
+    await screen.findByText("Copy this secret now. We will not show it again.");
+    const cross = () => within(screen.getByRole("dialog")).getByRole("button", { name: "Close" });
+
+    fireEvent.click(cross());
+    expect(screen.getByRole("alert").textContent).toContain("Nothing is copied yet");
+    expect(document.body.textContent).toContain(CREATED.secret);
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep open" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy secret" }));
+    fireEvent.click(cross());
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
@@ -1093,7 +1141,7 @@ describe("who calls a source's new leads", () => {
     });
     // A receiving source that nobody calls says so in words (L3-13).
     await screen.findAllByText("Leads arrive but nobody calls them");
-    const links = screen.getAllByRole("link", { name: /^Turn on: who calls leads from/ });
+    const links = screen.getAllByRole("link", { name: /^Turn on calling: who calls leads from/ });
     expect(links[0]?.getAttribute("href")).toContain(`/follow-ups/${FOLLOW_UP_ID}`);
   });
 
@@ -1124,10 +1172,10 @@ describe("the fields a lead source reads", () => {
 
     expect((screen.getByLabelText("Phone") as HTMLInputElement).value).toBe("mobile");
     expect(
-      (screen.getByLabelText("Detail 1: your form's name") as HTMLInputElement).value,
+      (screen.getByLabelText("Detail 1: Your form's name") as HTMLInputElement).value,
     ).toBe("Budget (Rs)");
     // Our name is suggested from the business's own lead details.
-    const ours = screen.getByLabelText("Detail 1: our name") as HTMLInputElement;
+    const ours = screen.getByLabelText("Detail 1: Our name") as HTMLInputElement;
     await vi.waitFor(() =>
       expect(ours.list?.querySelector('option[value="party_size"]')?.textContent).toBe("People"),
     );
@@ -1161,7 +1209,7 @@ describe("the fields a lead source reads", () => {
     });
     await chooseRowAction(FORM_SOURCE_ID, "Change field names");
     expect(
-      await screen.findByPlaceholderText("our name, e.g. preferred_time"),
+      await screen.findByPlaceholderText("e.g. preferred_time"),
     ).toBeTruthy();
   });
 
@@ -1233,7 +1281,7 @@ describe("a portal or CRM that pushes to an address", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Portal or CRM/ }));
     fireEvent.change(screen.getByLabelText("Portal or CRM"), { target: { value: kind } });
     fireEvent.click(screen.getByRole("button", { name: "Add lead source" }));
-    await screen.findByText("Copy this address now — we will not show it again.");
+    await screen.findByText("Copy this address now. We will not show it again.");
     return rendered;
   }
 

@@ -2,13 +2,13 @@
 
 import { Lock, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { todayIST } from "@/components/arc/ist-dates";
 import { RadioGroup } from "@/components/arc/radio-group";
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
   Disclosure,
   FIELD_HINT,
@@ -16,6 +16,7 @@ import {
   FIELD_LABEL,
   NoticeBox,
   ProblemNotice,
+  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
   ToggleSwitch,
@@ -128,8 +129,8 @@ function Group({
     <Disclosure variant="row" headingLevel={3} title={title} status={status} defaultOpen={startOpen}>
       <fieldset>
         <legend className="sr-only">{title}</legend>
-        {hint && <p className="text-xs text-ink-muted">{hint}</p>}
-        <div className="mt-3 space-y-3">{children}</div>
+        {hint && <p className="mb-3 text-meta text-ink-muted">{hint}</p>}
+        <div className="space-y-3">{children}</div>
       </fieldset>
     </Disclosure>
   );
@@ -164,6 +165,7 @@ export function CallingPlan({
   const { session, href } = useClientRealm();
   const [draft, setDraft] = useState<Plan | null>(null);
   const [holiday, setHoliday] = useState<string | null>(null);
+  const hoursBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (plan.data) setDraft(toInput(plan.data));
@@ -193,6 +195,15 @@ export function CallingPlan({
   const holidays = draft.holidays ?? [];
   const afterHoursLabel = AFTER_HOURS.find((o) => o.value === draft.after_hours)?.label ?? "";
   const newLeads = plan.data.new_leads_follow_up;
+
+  /** Opens the folded hours and puts the cursor in them. */
+  const showHours = () => {
+    const box = hoursBox.current;
+    const fold = box?.closest("details");
+    if (fold) fold.open = true;
+    box?.scrollIntoView?.({ block: "center" });
+    box?.focus({ preventScroll: true });
+  };
 
   const addHoliday = () => {
     if (!holiday || holidays.includes(holiday) || holidays.length >= 60) return;
@@ -245,6 +256,7 @@ export function CallingPlan({
             </span>
             <div className="mt-1 flex flex-wrap items-center gap-2" aria-labelledby="calling-hours-label">
               <input
+                ref={hoursBox}
                 type="time"
                 aria-label="Start calling at"
                 className={FIELD_INLINE}
@@ -257,7 +269,7 @@ export function CallingPlan({
                 aria-describedby="calling-hours-hint"
                 onChange={(event) => set({ hours_start: event.target.value })}
               />
-              <span className="text-sm text-ink-muted">to</span>
+              <span className="text-body text-ink-muted">to</span>
               <input
                 type="time"
                 aria-label="Stop calling at"
@@ -272,7 +284,7 @@ export function CallingPlan({
                 onChange={(event) => set({ hours_end: event.target.value })}
               />
             </div>
-            <span id="calling-hours-hint" className={problem ? "mt-1 block text-xs text-danger" : FIELD_HINT}>
+            <span id="calling-hours-hint" className={problem ? "mt-1 block text-meta text-danger" : FIELD_HINT}>
               {problem ?? `Between ${clockWords(windowStart)} and ${clockWords(windowEnd)} only.`}
             </span>
           </div>
@@ -320,11 +332,10 @@ export function CallingPlan({
                 min={todayIST()}
                 isDisabled={(day) => holidays.includes(day)}
                 disabled={!canWrite}
-                className="min-w-0 flex-1"
               />
               <button
                 type="button"
-                className={SECONDARY_BUTTON_SM}
+                className={SECONDARY_BUTTON}
                 disabled={!canWrite || !holiday}
                 onClick={addHoliday}
               >
@@ -336,7 +347,7 @@ export function CallingPlan({
                 {holidays.map((day) => (
                   <li
                     key={day}
-                    className="flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-xs text-ink"
+                    className="flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-meta text-ink"
                   >
                     {holidayLabel(day)}
                     <button
@@ -425,7 +436,7 @@ export function CallingPlan({
           title="Always applied"
           status={<Lock aria-label="Can't be changed" className="h-3.5 w-3.5" />}
         >
-          <ul className="list-disc space-y-0.5 pl-5 text-xs text-ink-muted">
+          <ul className="list-disc space-y-0.5 pl-5 text-meta text-ink-muted">
             {plan.data.always_applied.map((rule) => (
               <li key={rule}>{rule}</li>
             ))}
@@ -449,12 +460,16 @@ export function CallingPlan({
               Undo changes
             </button>
           ) : null}
-          {problem ? <span className="text-xs text-danger">Check the calling hours</span> : null}
-          <span role="status" className="text-xs text-ink-muted">
+          {problem ? (
+            <button type="button" className={`${TEXT_ACTION} text-danger!`} onClick={showHours}>
+              Check the calling hours
+            </button>
+          ) : null}
+          <span role="status" className="text-meta text-ink-muted">
             {!dirty && savedAgents !== null
               ? savedAgents > 0
-                ? `Saved. Updating ${savedAgents === 1 ? "1 live agent" : `${savedAgents} live agents`}.`
-                : "Saved."
+                ? `Updating ${savedAgents === 1 ? "1 live agent" : `${savedAgents} live agents`}.`
+                : ""
               : ""}
           </span>
         </div>
