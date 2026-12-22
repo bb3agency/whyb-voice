@@ -393,6 +393,8 @@ describe("reply length", () => {
 
     await screen.findByText("300 tokens");
     fireEvent.click(screen.getByRole("button", { name: "Change the longest reply" }));
+    // Save stands before the box is left: that is when a typed number is taken.
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
     const tokens = screen.getByLabelText("Longest reply");
     fireEvent.change(tokens, { target: { value: "500" } });
     // The kit's number box applies typing when it is left, as a person tabbing on does.

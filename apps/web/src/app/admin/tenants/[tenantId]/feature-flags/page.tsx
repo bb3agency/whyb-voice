@@ -432,7 +432,7 @@ function FlagRow({
         )}
         <div className={`${FIELD_HINT} flex items-center gap-1`}>
           <span>
-            Required in both directions. No phone numbers and no transcript text.
+            No phone numbers and no transcript text.
             {dirty && projected.enabled !== null && (
               <>
                 {" "}

@@ -86,7 +86,8 @@ export function CallCapRows({
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
-              if (!changed) return;
+              // The box takes a typed number as it is left, so Save stands from the start.
+              if (!changed) return setEditing(false);
               save.mutate({ max_call_duration_s: seconds }, { onSuccess: () => setEditing(false) });
             }}
           >
@@ -111,23 +112,19 @@ export function CallCapRows({
               largeStep={60}
               className="w-56"
             />
-            {changed || save.isPending ? (
-              <SaveBar
-                label="Save"
-                status={feedback.status}
-                error={save.error}
-                onCancel={() => setEditing(false)}
-                note={
-                  seconds === null
+            <SaveBar
+              label="Save"
+              status={feedback.status}
+              error={save.error}
+              onCancel={() => setEditing(false)}
+              note={
+                !changed
+                  ? undefined
+                  : seconds === null
                     ? "Back to the platform default. Applies at once."
                     : `${formatCallCap(seconds)} a call. Applies at once.`
-                }
-              />
-            ) : (
-              <button type="button" onClick={() => setEditing(false)} className={TEXT_ACTION}>
-                Close
-              </button>
-            )}
+              }
+            />
           </form>
         )}
         {save.data && !editing && (

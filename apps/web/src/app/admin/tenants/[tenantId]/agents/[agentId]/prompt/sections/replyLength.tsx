@@ -78,7 +78,8 @@ export function ReplyLengthRow({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (!changed) return;
+            // The box takes a typed number as it is left, so Save stands from the start.
+            if (!changed) return setEditing(false);
             save.mutate({ max_reply_tokens: draft }, { onSuccess: () => setEditing(false) });
           }}
         >
@@ -95,19 +96,13 @@ export function ReplyLengthRow({
             largeStep={10}
             className="w-56"
           />
-          {changed || save.isPending ? (
-            <SaveBar
-              label="Save"
-              status={feedback.status}
-              error={save.error}
-              onCancel={() => setEditing(false)}
-              note={draft === null ? "Back to the platform default." : undefined}
-            />
-          ) : (
-            <button type="button" onClick={() => setEditing(false)} className={TEXT_ACTION}>
-              Close
-            </button>
-          )}
+          <SaveBar
+            label="Save"
+            status={feedback.status}
+            error={save.error}
+            onCancel={() => setEditing(false)}
+            note={changed && draft === null ? "Back to the platform default." : undefined}
+          />
         </form>
       )}
       {save.isSuccess && !editing && (
