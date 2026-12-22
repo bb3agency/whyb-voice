@@ -31,7 +31,7 @@ from apps.api.engine.mayna_calls import MAYNA
 from apps.api.engine.pipecat import PipecatEngine, _billed_as, _heard_apart, call_ending
 from apps.api.engine.voice_parts import CallPart
 from apps.api.main import app
-from apps.api.ops import engine_setup_routes, service_hold
+from apps.api.ops import balance_reading, engine_setup_routes, service_hold
 from apps.api.ops.balance_registry import needed_for_calls, services
 from apps.api.reliability.call_claims import inbound_claim
 from apps.api.worker import hearing_rest, voice_measure, voice_places, voice_service
@@ -342,6 +342,23 @@ async def test_an_empty_plivo_speech_account_is_told_and_stops_no_call(
     assert ("plivo_speech", "credit") in spoken
 
 
+async def test_one_plivo_account_that_speaks_and_hears_is_not_said_to_serve_when_it_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    voice_refused = await _teaches(monkeypatch, spoken_by="plivo", **heard(stand_in_why="credit"))
+    hearing_refused = await _teaches(
+        monkeypatch,
+        spoken_by="plivo",
+        **heard(
+            hearing_stand_in_why="credit", spend=CallSpend(mayna_seconds=9, spoken_characters=90)
+        ),
+    )
+    for learned in (voice_refused, hearing_refused):
+        assert [why for key, why in learned if key == "plivo_speech"] == ["credit"]
+    both = await _teaches(monkeypatch, spoken_by="plivo", **heard())
+    assert ("plivo_speech", "serves") in both
+
+
 async def test_sarvam_is_not_said_to_serve_on_a_call_it_took_no_part_in(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -396,6 +413,13 @@ async def _costs(spend: CallSpend | None) -> tuple[UUID, UUID, Decimal]:
     return tenant_id, call_id, (qty * unit).quantize(Decimal("0.0001"))
 
 
+async def _sarvam_heard(tenant_id: UUID) -> Decimal:
+    span = {"since": datetime(2000, 1, 1, tzinfo=UTC), "until": datetime(2100, 1, 1, tzinfo=UTC)}
+    async with tenant_session(tenant_id) as session:
+        rows = (await session.execute(balance_reading._USAGE, span)).all()
+    return balance_reading._spent_of(rows).minutes
+
+
 async def test_hearing_is_paid_once_to_whoever_heard(clean_prices: None, attested: Any) -> None:
     await _attest("pipecat", "studio", "3.90")
     await attested(**{MAYNA_HEARING_SUBJECT: MAYNA_PRICE, SARVAM_HEARING_SUBJECT: SARVAM_PRICE})
@@ -409,6 +433,8 @@ async def test_hearing_is_paid_once_to_whoever_heard(clean_prices: None, atteste
     async with tenant_session(tenant_id) as session:
         month = await period_attribution(session, tenant_id=tenant_id)
     assert {u.unit_type: u.qty for u in month.by_unit}["plivo_hearing_min"] == Decimal("1.1")
+    assert await _sarvam_heard(plain) == Decimal("1.0833")
+    assert await _sarvam_heard(tenant_id) <= 0, "nothing comes off Sarvam's credit"
 
     tenant_id, call_id, same = await _costs(CallSpend(mayna_seconds=30, heard_seconds=36))
     assert same == minute
@@ -416,6 +442,7 @@ async def test_hearing_is_paid_once_to_whoever_heard(clean_prices: None, atteste
         ("plivo", "audio_min", Decimal("0.5"), MAYNA_PRICE),
         ("sarvam", "audio_min", Decimal("0.6"), SARVAM_PRICE),
     ]
+    assert await _sarvam_heard(tenant_id) == Decimal("1.0833") - Decimal("0.5")
 
 
 async def test_with_no_price_for_sarvams_hearing_a_call_is_never_costed_too_cheap(
