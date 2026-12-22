@@ -40,7 +40,7 @@
 import { StatusPill } from "@/components/admin/kit";
 import { Panel } from "@/components/console/panel";
 import clsx from "clsx";
-import { Eye, EyeOff, Lock } from "lucide-react";
+import { Eye, EyeOff, Lock, TriangleAlert } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { lookup } from "@/lib/lookup";
@@ -291,18 +291,20 @@ export function TestOutcome({
 
 export type LoadShedMode = "normal" | "reduced" | "emergency" | "maintenance";
 
-type ModeCopy = { label: string; tone: NoticeTone };
+/** `name` is the mode alone, for a chip or a button; `label` adds what it does. */
+type ModeCopy = { name: string; label: string; tone: NoticeTone };
 
 const LOAD_SHED_MODE: Record<LoadShedMode, ModeCopy> = {
-  normal: { label: "Running normally", tone: "ok" },
-  reduced: { label: "Reduced — new changes paused", tone: "warn" },
-  emergency: { label: "Emergency — new changes paused", tone: "stop" },
-  maintenance: { label: "Maintenance — client screens paused", tone: "stop" },
+  normal: { name: "Normal", label: "Normal", tone: "ok" },
+  reduced: { name: "Reduced", label: "Reduced: no new changes", tone: "warn" },
+  emergency: { name: "Emergency", label: "Emergency: no new changes", tone: "stop" },
+  maintenance: { name: "Maintenance", label: "Maintenance: screens off", tone: "stop" },
 };
 
 export function loadShedModeCopy(mode: string): ModeCopy {
   return (
     lookup(LOAD_SHED_MODE, mode) ?? {
+      name: `Unknown (${mode})`,
       label: `Unknown mode (${mode})`,
       tone: "neutral",
     }
@@ -374,12 +376,8 @@ const DNC_SOURCE: Record<DncSource, ProvenanceCopy> = {
 };
 
 export function dncSourceCopy(source: string): ProvenanceCopy {
-  return (
-    lookup(DNC_SOURCE, source) ?? {
-      label: source.replace(/_/g, " "),
-      help: "",
-    }
-  );
+  const words = source.replace(/_/g, " ");
+  return lookup(DNC_SOURCE, source) ?? { label: words.charAt(0).toUpperCase() + words.slice(1), help: "" };
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -555,13 +553,37 @@ export function DangerZone({
   children: ReactNode;
 }) {
   return (
-    <Panel as="section" className="border-t-2 border-t-danger">
+    <Panel as="section" className="border-danger/50">
       <h2 className="flex items-center gap-2 text-heading text-danger">
         <Lock className="h-4 w-4 shrink-0" aria-hidden />
         {title}
       </h2>
       <div className="mt-3">{children}</div>
     </Panel>
+  );
+}
+
+/** What a platform-wide act does, said above its button: the reach first, then what it leaves alone. */
+export function Consequence({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
+      <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
+      <div className="min-w-0 space-y-1">
+        <p className="font-semibold text-ink">{title}</p>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Why a control is closed to this admin, directly under it. */
+export function LockedReason({ reason }: { reason: string | null }) {
+  if (!reason) return null;
+  return (
+    <p className="flex items-start gap-2 text-meta text-ink-muted">
+      <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      {reason}
+    </p>
   );
 }
 

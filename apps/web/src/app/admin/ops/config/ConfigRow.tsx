@@ -1,19 +1,21 @@
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Lock } from "lucide-react";
+import { ChevronDown, Lock } from "lucide-react";
 
 import { MonoValue } from "@/app/admin/ops/opsLanguage";
 import { WriteFailure } from "@/app/admin/writeFailure";
+import { ExpandableText } from "@/components/arc/expandable-text";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Drawer } from "@/components/console/drawer";
+import { SavedTick } from "@/components/console/savedTick";
 import { TEXT_ACTION } from "@/components/console/section";
 import { CopyButton } from "@/components/interior/copy-button";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
-import { Disclosure, NoticeBox } from "@/components/ui";
+import { NoticeBox, QUIET_ICON_BUTTON } from "@/components/ui";
 import {
   OPS_CONFIG_QUERY_KEY,
   useRevertConfig,
@@ -22,34 +24,28 @@ import {
   type ConfigWrite,
 } from "@/lib/api/opsConfig";
 
+import { AppliesLine } from "./AppliesLine";
 import { ConfigForm } from "./ConfigForm";
-import {
-  appliesCopy,
-  confirmPhrase,
-  engineOnlyLabel,
-  lockedReason,
-  settingState,
-} from "./configControl";
-import { etagOf } from "./configField";
+import { appliesCopy, confirmPhrase, engineOnlyLabel, lockedReason, settingState } from "./configControl";
+import { canReset, etagOf, resetLabel } from "./configField";
 import { settingAnchor } from "./configSections";
 import { useDisplayValue } from "./useDisplayValue";
 
 type Access = { allowed: boolean; reason: string | null };
 
 /**
- * One setting as one label–value row: the name and the value in force on one line, with
- * "Change" (and "Reset to default" when the value is not the default) as text actions
- * after the value. Under it, one meta line says where the value came from. When a change
- * takes effect is a fixed property of the setting, not a state, so it lives in Details and
- * in the change drawer; on the row it read as a pending task that never cleared.
+ * One setting as one row: the name, the value in force and its actions on one line, the
+ * description under them, and a small arrow at the row's end that opens Details in place. Where
+ * the value came from is said on the row only when it is not simply the default; when a change
+ * takes effect is a fixed property of the setting, so it lives in Details and in the change
+ * drawer (on the row it read as a pending task that never cleared).
  *
- * The key, the environment variable and the full timing explanation sit in a closed
- * "Details" disclosure: an engineer reads them, the operator decides on the row. The form
- * is in a drawer and closed until asked for, because sixty open inputs is a screen where a
- * stray keystroke edits the platform.
+ * Details holds the key, the environment variable, the reason given and the timing: an engineer
+ * reads them, the operator decides on the row. The form is in a drawer and closed until asked
+ * for, because sixty open inputs is a screen where a stray keystroke edits the platform.
  *
- * A setting the current engine does not read is drawn quieter, with its meta line naming
- * the engine it is for. It stays editable: an operator prepares an engine switch here.
+ * A setting the current engine does not read is drawn quieter, naming the engine it is for. It
+ * stays editable: an operator prepares an engine switch here.
  */
 export function ConfigRow({
   field,
@@ -64,30 +60,51 @@ export function ConfigRow({
   const recessive = !field.used_by_current_engine;
   const [open, setOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
-  const [receipt, setReceipt] = useState<ConfigWrite | null>(null);
+  const [detailed, setDetailed] = useState(false);
+  const [receipt, setReceipt] = useState<{ write: ConfigWrite; at: number } | null>(null);
+  const detailsId = useId();
   const tag = etagOf(field);
-  const notSet = field.value === null;
   const shown = useDisplayValue(field);
+  const notSet = shown(field.value) === "Not set";
+  // Closing the drawer hands focus back to Change; dismissing a notice has no trap to do it.
+  const change = useRef<HTMLButtonElement>(null);
+  const write = open ? undefined : receipt?.write;
+  const settling = useSettling(write, field);
+  // A save the read behind the row has not caught up with is still the value that was stored.
+  const value = write && settling === "waiting" ? write.field.value : field.value;
+  const written = (saved: ConfigWrite) => {
+    setReceipt({ write: saved, at: Date.now() });
+    setOpen(false);
+    setResetting(false);
+  };
 
   return (
     // The id is what a `?setting=` deep link scrolls to and outlines (`settingAnchor`).
     <div id={settingAnchor(field.key)} className="scroll-mt-4 py-3.5 data-[search-hit]:rounded-md">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:gap-x-4">
         <p
-          className={`min-w-0 flex-1 basis-48 text-body font-medium [overflow-wrap:anywhere] ${recessive ? "text-ink-muted" : "text-ink"}`}
+          className={`col-start-1 row-start-1 min-w-0 text-body font-semibold [overflow-wrap:anywhere] ${recessive ? "text-ink-muted" : "text-ink"}`}
         >
           {field.label}
         </p>
-        <div className="flex w-full min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 sm:ml-auto sm:w-auto sm:max-w-[60%] sm:justify-end">
-          <p
-            className={`min-w-0 text-body tabular-nums sm:text-right [overflow-wrap:anywhere] ${notSet || recessive ? "text-ink-muted" : "text-ink"}`}
-          >
-            {shown(field.value)}
-          </p>
+        <div className="col-span-full row-start-2 flex min-w-0 items-baseline justify-between gap-x-4 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:justify-end">
+          <div className="min-w-0">
+            {/* The wrapper is a `div`: the text it clamps is one. */}
+            <ExpandableText
+              lines={3}
+              moreLabel="Show all"
+              textClassName={`text-body tabular-nums [overflow-wrap:anywhere] sm:text-right ${notSet || recessive ? "text-ink-muted" : "text-ink"}`}
+              className="sm:text-right"
+            >
+              {shown(value)}
+            </ExpandableText>
+            <SavedTick at={write && write.recorded !== false ? (receipt?.at ?? 0) : 0} />
+          </div>
           <RowAction
             field={field}
             tag={tag}
             access={access}
+            changeRef={change}
             onOpen={() => {
               // A receipt for the last write above the next form is how two changes
               // become one remembered change, so opening the form retires it.
@@ -100,36 +117,32 @@ export function ConfigRow({
             }}
           />
         </div>
-      </div>
-
-      <p className="mt-0.5 max-w-prose text-meta text-ink-muted [text-wrap:pretty]">{field.description}</p>
-      {/* Opened, the details take the whole row under the state. */}
-      <div className="flex flex-wrap items-baseline gap-x-4">
-        <MetaLine field={field} recessive={recessive} />
-        <Disclosure
-          variant="inline"
-          headingLevel={3}
-          title="Details"
-          className="border-b-0! [&>summary]:w-fit [&>summary]:gap-1.5 [&>summary]:py-0.5 [&>summary_h3]:text-meta [&>summary_h3]:text-ink-muted [&>div]:pb-1 [&[open]]:basis-full"
+        <button
+          type="button"
+          aria-expanded={detailed}
+          aria-controls={detailsId}
+          aria-label={`Details: ${field.label}`}
+          onClick={() => setDetailed((was) => !was)}
+          className={`${QUIET_ICON_BUTTON} col-start-2 row-start-1 -my-1.5 -mr-2 self-start sm:col-start-3 sm:my-0 touch:-my-3 touch:-mr-3.5 sm:touch:-my-1.5`}
         >
-          <TechnicalDetails field={field} recessive={recessive} />
-        </Disclosure>
+          <ChevronDown
+            aria-hidden
+            className={`h-4 w-4 transition-transform duration-(--duration-fast) motion-reduce:transition-none ${detailed ? "rotate-180" : ""}`}
+          />
+        </button>
       </div>
-      {field.source === "db" && field.note && (
-        <p className="mt-0.5 truncate text-meta text-ink-muted" title={field.note}>
-          &ldquo;{field.note}&rdquo;
-        </p>
-      )}
 
-      {!field.editable && (
-        <p className="mt-1 max-w-prose text-meta text-ink-muted">{lockedReason(field)}</p>
-      )}
+      <p className="mt-0.5 max-w-prose text-meta text-ink-muted">{field.description}</p>
+      <MetaLine field={field} recessive={recessive} />
       {field.editable && tag === null && (
         <p className="mt-1 max-w-prose text-meta text-ink-muted">
           Can&apos;t edit: this screen and the platform are on different versions. Reload once
           both are updated.
         </p>
       )}
+      <div id={detailsId} hidden={!detailed} className="mt-2">
+        <TechnicalDetails field={field} recessive={recessive} />
+      </div>
 
       {suggested !== undefined && suggested !== field.value && (
         <p className="mt-1 max-w-prose text-meta text-warn [overflow-wrap:anywhere]">
@@ -137,20 +150,20 @@ export function ConfigRow({
         </p>
       )}
 
-      {!open && receipt && (
-        <WriteReceipt write={receipt} field={field} onDismiss={() => setReceipt(null)} />
+      {write && (
+        <WriteReceipt
+          write={write}
+          field={field}
+          late={settling === "late"}
+          onDismiss={() => {
+            setReceipt(null);
+            change.current?.focus();
+          }}
+        />
       )}
 
       {resetting && tag !== null && (
-        <ResetDialog
-          field={field}
-          basis={tag}
-          onClose={() => setResetting(false)}
-          onWritten={(write) => {
-            setReceipt(write);
-            setResetting(false);
-          }}
-        />
+        <ResetDialog field={field} basis={tag} onClose={() => setResetting(false)} onWritten={written} />
       )}
 
       {/* Re-read on EVERY render: a refetch that turns the key env-pinned takes the form
@@ -158,7 +171,7 @@ export function ConfigRow({
       <Drawer
         open={open && field.editable && tag !== null}
         onClose={() => setOpen(false)}
-        title={`Change ${field.label}`}
+        title={field.label}
         description={field.description}
         width="md"
       >
@@ -168,10 +181,7 @@ export function ConfigRow({
             basis={tag}
             start={suggested}
             onDone={() => setOpen(false)}
-            onWritten={(write) => {
-              setReceipt(write);
-              setOpen(false);
-            }}
+            onWritten={written}
           />
         )}
       </Drawer>
@@ -180,58 +190,35 @@ export function ConfigRow({
 }
 
 /**
- * Where the value came from, as one line of plain text rather than a row of chips.
+ * Who last changed it, what locks it, or which engine it is for, as one line of plain text.
+ * Nothing for a setting on its default: that is most of them, and Details says it.
  */
 function MetaLine({ field, recessive }: { field: ConfigField; recessive: boolean }) {
-  const state = settingState(field);
-  const parts: ReactNode[] = [];
   const only = recessive ? engineOnlyLabel(field.engine_scope) : null;
-  if (only) parts.push(<span key="only">{only}</span>);
-  parts.push(
-    <span key="state" className="inline-flex items-center gap-1">
-      {state.tone === "locked" && <Lock aria-hidden className="h-3 w-3 shrink-0" />}
-      {state.label}
-    </span>,
-  );
+  const locked = !field.editable;
+  const state = field.source === "default" && !locked ? null : settingState(field).label;
+  if (only === null && state === null) return null;
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-meta text-ink-muted">
-      {/* The separator travels with the part after it, so a wrapped line never ends on a dot. */}
-      {parts.map((part, index) =>
-        index === 0 ? (
-          <Fragment key={index}>{part}</Fragment>
-        ) : (
-          <span key={index} className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="text-ink-faint">
-              ·
-            </span>
-            {part}
-          </span>
-        ),
-      )}
+    <p className="mt-0.5 max-w-prose text-meta text-ink-muted [overflow-wrap:anywhere]">
+      {/* In the line of text, so it moves the words along and never up or down. */}
+      {locked && <Lock aria-hidden className="mr-1 inline-block h-3 w-3 align-[-0.125em]" />}
+      {[only, locked ? lockedReason(field) : state].filter(Boolean).join(" · ")}
     </p>
   );
-}
-
-/** Whether a stored value can be taken away: there is a row, and a default to fall back to. */
-export function canReset(field: ConfigField): boolean {
-  return field.editable && field.source === "db" && field.has_default;
-}
-
-/** "Clear" when the default is no value at all, otherwise "Reset to default". */
-export function resetLabel(field: ConfigField): string {
-  return field.default === null ? "Clear" : "Reset to default";
 }
 
 function RowAction({
   field,
   tag,
   access,
+  changeRef,
   onOpen,
   onReset,
 }: {
   field: ConfigField;
   tag: string | null;
   access: Access;
+  changeRef: Ref<HTMLButtonElement>;
   onOpen: () => void;
   onReset: () => void;
 }) {
@@ -260,6 +247,7 @@ function RowAction({
         </button>
       )}
       <button
+        ref={changeRef}
         type="button"
         onClick={onOpen}
         disabled={!access.allowed}
@@ -303,6 +291,7 @@ function ResetDialog({
     <ConfirmDialog
       title={field.default === null ? `Clear ${field.label}?` : `Reset ${field.label} to its default?`}
       confirmLabel={label}
+      tone={high ? "danger" : "primary"}
       pendingLabel="Saving…"
       status={revertFeedback.status}
       successLabel="Reset"
@@ -314,13 +303,11 @@ function ResetDialog({
         revert.mutate({ key: field.key, ifMatch: basis }, { onSuccess: onWritten });
       }}
     >
-      <p className="text-ink">
-        {shown(field.value)} is removed and{" "}
-        <span className="font-semibold">{shown(field.default)}</span> applies.{" "}
-        {applies.sentence}
+      <p className="text-ink [overflow-wrap:anywhere]">
+        It goes from {shown(field.value)} to <span className="font-semibold">{shown(field.default)}</span>.
+        {applies.applies !== "live" && <> {applies.sentence}</>}
       </p>
       {high && field.control.risk_reason && <p>{field.control.risk_reason}</p>}
-      <p>This returns the setting to its default.</p>
       {revert.error && <WriteFailure error={revert.error} actionLabel={label} />}
       {high && (
         <TypedConfirmation
@@ -370,15 +357,15 @@ function TechnicalDetails({ field, recessive }: { field: ConfigField; recessive:
             : "No default: it must be set on the server."}
         </p>
       )}
-      {/* The row truncates the reason; a phone has no hover to read the rest. */}
+      {!offDefault && <p>On its default.</p>}
       {field.source === "db" && field.note && (
         <p className="max-w-prose break-words">Reason given: &ldquo;{field.note}&rdquo;</p>
       )}
-      {field.editable && <p className="max-w-prose">{appliesCopy(field).sentence}</p>}
+      {field.editable && <AppliesLine field={field} full />}
       {field.engine_scope && !recessive && <p>{field.engine_scope}</p>}
       {risky && (
         <p className="max-w-prose">
-          <span className="font-medium text-ink">Needs care: </span>
+          <span className="font-semibold text-ink">Needs care: </span>
           {field.control.risk_reason}
         </p>
       )}
@@ -400,90 +387,82 @@ function CodeWithCopy({ term, value }: { term: string; value: string }) {
 const LATE_AFTER_MS = 12_000;
 
 /**
- * What the SERVER stored, after it stored it — every value from `ConfigWriteOut`, never the
- * draft. The write went to the STORE; the row above is what the process serving this
- * screen has in force, and on a stale snapshot those disagree for a few seconds.
+ * Where a save stands on this screen. The write answers before it commits and this process
+ * refreshes its snapshot after, so the read that follows a save can still show the old value, and
+ * the list itself polls once a minute. It is read again every two seconds until the new value is
+ * in force, for at most half a minute; a wait longer than every save has is `late`.
  */
-function WriteReceipt({
-  write,
-  field,
-  onDismiss,
-}: {
-  write: ConfigWrite;
-  field: ConfigField;
-  onDismiss: () => void;
-}) {
-  const applies = appliesCopy(write.field);
-  const shown = useDisplayValue(field);
-  const inForceHere = JSON.stringify(field.value) === JSON.stringify(write.field.value);
-  // `recorded === false`: the submitted value was ALREADY stored, so nothing moved and no
-  // audit entry exists.
-  const recorded = write.recorded !== false;
+function useSettling(write: ConfigWrite | undefined, field: ConfigField): "settled" | "waiting" | "late" {
   const client = useQueryClient();
-
-  // The write answers before it commits and this process refreshes its snapshot after, so
-  // the read that follows a save can still show the old value, and the list itself polls
-  // once a minute. Read again every two seconds until the new value is in force, for at
-  // most half a minute; past that the notice below is the operator's answer.
-  const waiting = recorded && !inForceHere;
-  // Every save waits a few seconds, so only a wait longer than that is worth a warning.
-  const [slow, setSlow] = useState(false);
+  const waiting =
+    write !== undefined &&
+    write.recorded !== false &&
+    JSON.stringify(field.value) !== JSON.stringify(write.field.value);
+  const [late, setLate] = useState(false);
   useEffect(() => {
+    setLate(false);
     if (!waiting) return;
-    setSlow(false);
-    const late = window.setTimeout(() => setSlow(true), LATE_AFTER_MS);
+    const slow = window.setTimeout(() => setLate(true), LATE_AFTER_MS);
     const every = window.setInterval(() => void client.invalidateQueries({ queryKey: OPS_CONFIG_QUERY_KEY }), 2000);
     const stop = window.setTimeout(() => window.clearInterval(every), 30_000);
     return () => {
       window.clearInterval(every);
       window.clearTimeout(stop);
-      window.clearTimeout(late);
+      window.clearTimeout(slow);
     };
   }, [waiting, client]);
+  return waiting ? (late ? "late" : "waiting") : "settled";
+}
 
+/**
+ * What a save still needs, or why nothing was saved. The row above shows the new value with a
+ * short "Saved", and for most settings that is all there is to say, so this draws nothing.
+ * Every value is the server's own (`ConfigWriteOut`), never the draft.
+ */
+function WriteReceipt({
+  write,
+  field,
+  late,
+  onDismiss,
+}: {
+  write: ConfigWrite;
+  field: ConfigField;
+  late: boolean;
+  onDismiss: () => void;
+}) {
+  const applies = appliesCopy(write.field);
+  const shown = useDisplayValue(field);
+  // `recorded === false`: the submitted value was ALREADY stored, so nothing moved and no
+  // audit entry exists.
+  const already = write.recorded === false;
+  const owed = applies.tone !== "ok";
+  if (!already && !late && !owed) return null;
   return (
-    <div className="mt-2 space-y-2 border-l-2 border-brand/40 py-0.5 pl-3">
-      {/* Polite: the write already succeeded, so it must not interrupt. */}
-      <p role="status" className="flex items-start gap-2 text-body text-ink">
-        <CheckCircle2 aria-hidden className="mt-1 h-4 w-4 shrink-0 text-brand" />
-        {recorded ? (
-          <span className="min-w-0 break-words">
-            Saved. {field.label} changed from{" "}
-            {/* `previous` is null when no row existed, i.e. the default was in force. */}
-            <span className="font-semibold">
-              {write.previous === null && field.has_default
-                ? `${shown(write.field.default)} (the default)`
-                : shown(write.previous)}
-            </span>{" "}
-            to{" "}
-            <span className="font-semibold">{shown(write.field.value)}</span>.{" "}
-            {applies.applies === "live" ? "It applies within a few seconds." : applies.label + "."}
-          </span>
-        ) : (
-          <span className="min-w-0 break-words">
-            No change: {field.label} was already{" "}
-            <span className="font-semibold">{shown(write.field.value)}</span>,
-            so nothing was saved.
-          </span>
-        )}
-      </p>
-      {recorded && applies.applies !== "live" && (
-        <p className="text-meta text-ink-muted">{applies.sentence}</p>
+    <NoticeBox
+      // Polite: the write already succeeded, so it must not interrupt.
+      role="status"
+      className="mt-2"
+      tone={already ? "neutral" : "warn"}
+      title={
+        already
+          ? `No change: ${field.label} was already ${shown(write.field.value)}`
+          : late
+            ? "Saved, but this screen has not picked up the change yet"
+            : `${field.label} is now ${shown(write.field.value)}. ${applies.label}`
+      }
+      action={
+        <button type="button" onClick={onDismiss} className={TEXT_ACTION}>
+          Dismiss
+        </button>
+      }
+    >
+      {already ? null : late ? (
+        <p>
+          It still shows {shown(field.value)}. Reload; if it stays, the settings store is not reachable.
+        </p>
+      ) : (
+        <p>{applies.sentence}</p>
       )}
-      {waiting && slow && (
-        <NoticeBox
-          tone="warn"
-          title="This screen has not picked up the change yet"
-        >
-          <p className="mt-1">
-            It still shows {shown(field.value)}. Reload; if it stays, the settings store is
-            not reachable.
-          </p>
-        </NoticeBox>
-      )}
-      <button type="button" onClick={onDismiss} className={`${TEXT_ACTION} text-meta!`}>
-        Dismiss
-      </button>
-    </div>
+    </NoticeBox>
   );
 }

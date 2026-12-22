@@ -62,9 +62,10 @@ describe("the phone number price panel", () => {
       [`GET ${NUMBER_PRICING_PATH}`]: UNPRICED,
       [`POST ${NUMBER_PRICING_PATH}`]: PRICED,
     });
-    const open = await screen.findByRole("button", { name: "Record a price" });
+    const open = await screen.findByRole("button", { name: "Record: phone number price" });
     await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(open);
+    expect(screen.getByText(/Numbers\s+already bought keep their price/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Rupees per number/), { target: { value: "499.00" } });
     fireEvent.change(screen.getByLabelText(/Read from/), {
       target: { value: "Carrier order form, 1 Oct 2026" },
@@ -79,12 +80,14 @@ describe("the phone number price panel", () => {
     });
     // Step-up confirmed, like every price an operator attests (D-681).
     expect(sent?.headers["X-Confirm-Action"]).toBe("attest_number_price");
-    expect(await screen.findByText(/numbers already bought keep theirs/i)).toBeTruthy();
+    // The form closes on the panel, with focus back on the button that opened it.
+    await waitFor(() => expect(screen.queryByLabelText(/Rupees per number/)).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /phone number price$/ }));
   });
 
   it("refuses a figure above the server's ceiling before anything is sent", async () => {
     const calls = renderPanel({ [ADMIN_ME_PATH]: OPERATOR, [NUMBER_PRICING_PATH]: UNPRICED });
-    const open = await screen.findByRole("button", { name: "Record a price" });
+    const open = await screen.findByRole("button", { name: "Record: phone number price" });
     await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(open);
     fireEvent.change(screen.getByLabelText(/Rupees per number/), { target: { value: "250000" } });
@@ -97,7 +100,7 @@ describe("the phone number price panel", () => {
 
   it("keeps the control closed, with the reason, for an operator without the permission", async () => {
     renderPanel({ [ADMIN_ME_PATH]: READ_ONLY, [NUMBER_PRICING_PATH]: PRICED });
-    const open = await screen.findByRole("button", { name: "Record a new price" });
+    const open = await screen.findByRole("button", { name: "Change: phone number price" });
     await screen.findByText(/does not have permission to record what a phone number costs/);
     expect((open as HTMLButtonElement).disabled).toBe(true);
   });

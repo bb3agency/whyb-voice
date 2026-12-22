@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CarrierRecordingsPanel } from "@/app/admin/ops/CarrierRecordingsPanel";
@@ -38,10 +38,14 @@ describe("CarrierRecordingsPanel", () => {
     });
     expect(await screen.findByText("Showing 1 of 3.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Delete this recording" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Look at it" }));
-    expect(await screen.findByText("Deleting it at Plivo is permanent.")).toBeTruthy();
-    expect(screen.getByText("normal, mp3")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Look at the recording of/ }));
+    expect(await screen.findByText("normal, mp3")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Delete this recording" }));
+    // Asked first, and the question says it cannot be undone.
+    const asked = screen.getByRole("dialog", { name: "Delete this recording at Plivo?" });
+    expect(asked.textContent).toContain("It cannot be brought back");
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(within(asked).getByRole("button", { name: "Delete it" }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
     const sent = calls.find((c) => c.method === "DELETE");
     expect(sent?.headers["X-Confirm-Action"]).toBe(deleteCarrierRecordingConfirmation("rec-1"));

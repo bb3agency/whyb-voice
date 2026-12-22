@@ -68,6 +68,20 @@ const NUMBER_PRICE: NumberPrice = {
   attested_at: "2026-10-01T06:30:00Z",
 };
 
+/** The box a word is typed into before a control that acts on every client is armed. */
+const typed = () => screen.getByLabelText<HTMLInputElement>(/^Type .+ to confirm/);
+
+/** A form stands closed behind the button that opens it, and its own button has the same name. */
+async function openForm(name: RegExp, submit = name): Promise<HTMLButtonElement> {
+  const opener = await screen.findByRole<HTMLButtonElement>("button", { name });
+  await waitFor(() => expect(opener.disabled).toBe(false));
+  fireEvent.click(opener);
+  return screen.getByRole<HTMLButtonElement>("button", { name: submit });
+}
+
+const HALT = /Halt all outbound calling/;
+const openModes = () => openForm(/^Change the mode$/, /^Switch the mode$/);
+
 /** A tool with nothing to do stands folded under the switches. */
 async function openFold(title: string): Promise<void> {
   const fold = await screen.findByRole("button", { name: title });
@@ -756,25 +770,23 @@ describe("the big red switch", () => {
   it("will not fire on one click, and needs the reason the audit log will hold", async () => {
     renderAdminPage(<OpsPage />, routes(platform()));
 
-    const halt = await screen.findByRole("button", {
-      name: /Halt all outbound calling/,
-    });
-    expect((halt as HTMLButtonElement).disabled).toBe(true);
+    const halt = await openForm(HALT);
+    expect(halt.disabled).toBe(true);
 
     // A reason alone is not enough.
-    fireEvent.change(screen.getByPlaceholderText(/spike in complaints/), {
+    fireEvent.change(screen.getByLabelText(/^Reason/), {
       target: { value: "complaints spiking" },
     });
     expect((halt as HTMLButtonElement).disabled).toBe(true);
 
     // The wrong word is not enough either — this is the guard against a form submitted
     // by habit from the other direction.
-    fireEvent.change(screen.getByPlaceholderText("HALT"), {
+    fireEvent.change(typed(), {
       target: { value: "RESUME" },
     });
     expect((halt as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.change(screen.getByPlaceholderText("HALT"), {
+    fireEvent.change(typed(), {
       target: { value: "HALT" },
     });
     expect((halt as HTMLButtonElement).disabled).toBe(false);
@@ -787,12 +799,10 @@ describe("the big red switch", () => {
     // all — the rule is now on the control and answers in our own words.
     const { calls } = renderAdminPage(<OpsPage />, routes(platform()));
 
-    const halt = await screen.findByRole("button", {
-      name: /Halt all outbound calling/,
-    });
-    const reason = screen.getByPlaceholderText(/spike in complaints/);
+    const halt = await openForm(HALT);
+    const reason = screen.getByLabelText(/^Reason/);
     fireEvent.change(reason, { target: { value: "   " } });
-    fireEvent.change(screen.getByPlaceholderText("HALT"), {
+    fireEvent.change(typed(), {
       target: { value: "HALT" },
     });
     fireEvent.click(halt);
@@ -808,9 +818,7 @@ describe("the big red switch", () => {
       routes(platform()),
     );
 
-    const halt = await screen.findByRole("button", {
-      name: /Halt all outbound calling/,
-    });
+    const halt = await openForm(HALT);
     expect(container.textContent).toContain(
       "Halting stops every client's outbound dialling immediately",
     );
@@ -818,10 +826,10 @@ describe("the big red switch", () => {
     // inbound stops too will not use the switch when they should.
     expect(container.textContent).toContain("Inbound calls are unaffected");
 
-    fireEvent.change(screen.getByPlaceholderText(/spike in complaints/), {
+    fireEvent.change(screen.getByLabelText(/^Reason/), {
       target: { value: "  complaints spiking  " },
     });
-    fireEvent.change(screen.getByPlaceholderText("HALT"), {
+    fireEvent.change(typed(), {
       target: { value: "HALT" },
     });
     fireEvent.click(halt);
@@ -936,10 +944,9 @@ describe("the load-shed mode", () => {
       "We do not know whether outbound calling is halted",
     );
     expect(container.textContent).toContain(
-      "The load-shed mode is on that same row",
+      "The slowdown setting and our registration are read with it, so they are unknown too.",
     );
-    expect(screen.queryByRole("button", { name: /Switch to/ })).toBeNull();
-    expect(screen.queryByPlaceholderText("MAINTENANCE")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Change the mode/ })).toBeNull();
   });
 
   it("will not submit the mode the platform is already in", async () => {
@@ -948,23 +955,18 @@ describe("the load-shed mode", () => {
     // made — which is the same objection `platform_confirmation` makes to an empty one.
     const { container } = renderAdminPage(<OpsPage />, routes(platform()));
 
-    const button = await screen.findByRole("button", {
-      name: /Switch to.*Running normally/,
-    });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    expect(container.textContent).toContain(
-      "The platform is already in “Running normally”",
-    );
-    // And the confirmation box is dead too, so there is nothing to type past.
-    expect(
-      (screen.getByPlaceholderText("NORMAL") as HTMLInputElement).disabled,
-    ).toBe(true);
+    await openModes();
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Switch the mode" });
+    expect(button.disabled).toBe(true);
+    expect(container.textContent).toContain("Choose another mode.");
+    // And there is no confirmation to type past.
+    expect(screen.queryByLabelText(/^Type .+ to confirm/)).toBeNull();
   });
 
   it("needs the target typed back and a reason the server would not strip away", async () => {
     renderAdminPage(<OpsPage />, routes(platform()));
 
-    await screen.findByRole("button", { name: /Switch to.*Running normally/ });
+    await openModes();
     fireEvent.change(screen.getByLabelText("Change the mode to"), {
       target: { value: "maintenance" },
     });
@@ -978,10 +980,10 @@ describe("the load-shed mode", () => {
     // a mode change that went through on "   " teaches the operator that the API is
     // flaky. The rule lives on the CONTROL now, so the button is alive once the word is
     // typed and the press produces a sentence instead of silence.
-    fireEvent.change(screen.getByPlaceholderText(/database under heavy load/), {
+    fireEvent.change(screen.getByLabelText(/^Reason/), {
       target: { value: "   " },
     });
-    fireEvent.change(screen.getByPlaceholderText("MAINTENANCE"), {
+    fireEvent.change(typed(), {
       target: { value: "MAINTENANCE" },
     });
     fireEvent.click(button);
@@ -989,15 +991,15 @@ describe("the load-shed mode", () => {
 
     // The wrong mode's word is not enough either — this is the guard that keeps consent
     // to `reduced` from authorising `maintenance`.
-    fireEvent.change(screen.getByPlaceholderText(/database under heavy load/), {
+    fireEvent.change(screen.getByLabelText(/^Reason/), {
       target: { value: "index build" },
     });
-    fireEvent.change(screen.getByPlaceholderText("MAINTENANCE"), {
+    fireEvent.change(typed(), {
       target: { value: "REDUCED" },
     });
     expect((button as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.change(screen.getByPlaceholderText("MAINTENANCE"), {
+    fireEvent.change(typed(), {
       target: { value: "MAINTENANCE" },
     });
     expect((button as HTMLButtonElement).disabled).toBe(false);
@@ -1008,14 +1010,14 @@ describe("the load-shed mode", () => {
     // over and satisfy a control it was never meant for.
     renderAdminPage(<OpsPage />, routes(platform()));
 
-    await screen.findByRole("button", { name: /Switch to.*Running normally/ });
+    await openModes();
     fireEvent.change(screen.getByLabelText("Change the mode to"), {
       target: { value: "maintenance" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/database under heavy load/), {
+    fireEvent.change(screen.getByLabelText(/^Reason/), {
       target: { value: "index build" },
     });
-    fireEvent.change(screen.getByPlaceholderText("MAINTENANCE"), {
+    fireEvent.change(typed(), {
       target: { value: "MAINTENANCE" },
     });
     fireEvent.change(screen.getByLabelText("Change the mode to"), {
@@ -1023,7 +1025,7 @@ describe("the load-shed mode", () => {
     });
 
     expect(
-      (screen.getByPlaceholderText("REDUCED") as HTMLInputElement).value,
+      (typed() as HTMLInputElement).value,
     ).toBe("");
     expect(
       (
@@ -1040,7 +1042,7 @@ describe("the load-shed mode", () => {
       routes(platform()),
     );
 
-    await screen.findByRole("button", { name: /Switch to.*Running normally/ });
+    await openModes();
     fireEvent.change(screen.getByLabelText("Change the mode to"), {
       target: { value: "maintenance" },
     });
@@ -1052,10 +1054,10 @@ describe("the load-shed mode", () => {
       "this console keep working",
     );
 
-    fireEvent.change(screen.getByPlaceholderText(/database under heavy load/), {
+    fireEvent.change(screen.getByLabelText(/^Reason/), {
       target: { value: "  planned migration window  " },
     });
-    fireEvent.change(screen.getByPlaceholderText("MAINTENANCE"), {
+    fireEvent.change(typed(), {
       target: { value: "MAINTENANCE" },
     });
     fireEvent.click(
@@ -1083,7 +1085,7 @@ describe("the load-shed mode", () => {
     // escalation and bought nothing — the screen has to say so where they are choosing.
     const { container } = renderAdminPage(<OpsPage />, routes(platform()));
 
-    await screen.findByRole("button", { name: /Switch to.*Running normally/ });
+    await openModes();
     fireEvent.change(screen.getByLabelText("Change the mode to"), {
       target: { value: "emergency" },
     });
@@ -1134,11 +1136,9 @@ describe("the step-up strings", () => {
  * which is a state the operator sees for a few milliseconds and no test should assert on.
  */
 async function armReplay(scope = "*"): Promise<HTMLButtonElement> {
-  const button = (await screen.findByRole("button", {
-    name: /Resend stuck messages/,
-  })) as HTMLButtonElement;
-  // Identity settled, permission held — and still dead, because nothing is typed yet.
-  await waitFor(() => expect(button.disabled).toBe(true));
+  // Identity settled, permission held: the form opens, and its button is dead until a word is typed.
+  const button = await openForm(/Resend stuck messages/);
+  expect(button.disabled).toBe(true);
   // The scope has NO default: the form opens on "— choose —" so that clicking the obvious
   // button can never be a cross-tenant redelivery of everything, chosen by nobody. `"*"`
   // is the every-job option; a job name scopes the run to that job.
@@ -1159,7 +1159,7 @@ async function armReplay(scope = "*"): Promise<HTMLButtonElement> {
   // regex because the label carries its hint text as well as its name.
   const select = screen.queryByLabelText(/What to resend/);
   if (select) fireEvent.change(select, { target: { value: scope } });
-  fireEvent.change(screen.getByPlaceholderText("REPLAY"), {
+  fireEvent.change(typed(), {
     target: { value: "REPLAY" },
   });
   await waitFor(() => expect(button.disabled).toBe(false));
@@ -1186,10 +1186,9 @@ describe("the outbox dead-letter replay", () => {
       );
     });
     expect(container.textContent).toContain("Ask a superadmin");
-    // Typing the word must not revive it — the gate is the permission, not the form.
-    fireEvent.change(screen.getByPlaceholderText("REPLAY"), {
-      target: { value: "REPLAY" },
-    });
+    // The form does not open: the gate is the permission.
+    fireEvent.click(button);
+    expect(screen.queryByLabelText(/^Type .+ to confirm/)).toBeNull();
     expect((button as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -1225,9 +1224,7 @@ describe("the outbox dead-letter replay", () => {
       routes(platform(), SUPERADMIN, { [REPLAY]: replayed(7) }),
     );
 
-    const button = (await screen.findByRole("button", {
-      name: /Resend stuck messages/,
-    })) as HTMLButtonElement;
+    const button = await openForm(/Resend stuck messages/);
     expect(container.textContent).toContain(
       "This resends stuck messages for EVERY client, not one",
     );
@@ -1240,11 +1237,11 @@ describe("the outbox dead-letter replay", () => {
     fireEvent.change(await screen.findByLabelText(/What to resend/), {
       target: { value: "*" },
     });
-    fireEvent.change(screen.getByPlaceholderText("REPLAY"), {
+    fireEvent.change(typed(), {
       target: { value: "replay" },
     });
     await waitFor(() =>
-      expect(container.textContent).toContain("sent with the request"),
+      expect(container.textContent).toContain("Type REPLAY to go on."),
     );
     expect(button.disabled).toBe(true);
     fireEvent.click(button);
@@ -1252,7 +1249,7 @@ describe("the outbox dead-letter replay", () => {
       false,
     );
 
-    fireEvent.change(screen.getByPlaceholderText("REPLAY"), {
+    fireEvent.change(typed(), {
       target: { value: "REPLAY" },
     });
     await waitFor(() => expect(button.disabled).toBe(false));
@@ -1268,7 +1265,7 @@ describe("the outbox dead-letter replay", () => {
 
     fireEvent.click(await armReplay());
 
-    await screen.findByText("100 messages queued to resend");
+    await screen.findByText("100 messages queued again");
     expect(container.textContent).toContain("That is the per-run limit");
   });
 
@@ -1324,7 +1321,7 @@ describe("the outbox dead-letter replay", () => {
       "X-Confirm-Action: replay_dead_letters",
     );
     // And still no count: a refusal is not a result.
-    expect(screen.queryByText(/queued to resend/)).toBeNull();
+    expect(screen.queryByText(/queued again/)).toBeNull();
     expect(container.textContent).not.toContain("Nothing was dead-lettered");
   });
 
@@ -1342,7 +1339,7 @@ describe("the outbox dead-letter replay", () => {
     fireEvent.click(await armReplay());
 
     await screen.findByText("The outbox could not be claimed.");
-    expect(screen.queryByText(/queued to resend/)).toBeNull();
+    expect(screen.queryByText(/queued again/)).toBeNull();
     expect(container.textContent).not.toContain("Nothing was dead-lettered");
   });
 });
@@ -1384,9 +1381,11 @@ describe("the dead-letter depth, before the click", () => {
     expect(container.textContent).toContain("Deliver outbound webhook");
     expect(container.textContent).toContain("Send hot lead email");
 
+    await openForm(/Resend stuck messages/);
     // ORDER is the property, not mere presence: a count rendered under the button is a
     // measurement taken after the irreversible act.
     const body = container.textContent ?? "";
+    expect(body).toContain("Type REPLAY");
     expect(body.indexOf("9 messages are stuck")).toBeLessThan(
       body.indexOf("Type REPLAY"),
     );
@@ -1426,10 +1425,8 @@ describe("the dead-letter depth, before the click", () => {
     // Nothing to enumerate, so nothing to choose from: the run is unscoped and says so.
     expect(screen.queryByLabelText(/What to resend/)).toBeNull();
 
-    const button = (await screen.findByRole("button", {
-      name: /Resend stuck messages/,
-    })) as HTMLButtonElement;
-    fireEvent.change(screen.getByPlaceholderText("REPLAY"), {
+    const button = await openForm(/Resend stuck messages/);
+    fireEvent.change(typed(), {
       target: { value: "REPLAY" },
     });
     await waitFor(() => expect(button.disabled).toBe(false));
@@ -1455,9 +1452,6 @@ describe("the dead-letter depth, before the click", () => {
     const button = (await screen.findByRole("button", {
       name: /Resend stuck messages/,
     })) as HTMLButtonElement;
-    fireEvent.change(screen.getByPlaceholderText("REPLAY"), {
-      target: { value: "REPLAY" },
-    });
     await waitFor(() => {
       expect(container.textContent).toContain("so there is nothing to resend");
     });
@@ -1571,10 +1565,8 @@ describe("the dead-letter depth, before the click", () => {
       routes(platform(), SUPERADMIN, { [REPLAY]: replayed(9) }),
     );
 
-    const button = (await screen.findByRole("button", {
-      name: /Resend stuck messages/,
-    })) as HTMLButtonElement;
-    fireEvent.change(screen.getByPlaceholderText("REPLAY"), {
+    const button = await openForm(/Resend stuck messages/);
+    fireEvent.change(typed(), {
       target: { value: "REPLAY" },
     });
     await waitFor(() =>
@@ -1618,7 +1610,7 @@ describe("the dead-letter depth, before the click", () => {
     // The SERVER's scope in the result, not this form's memory of it: a `replayed: 0`
     // under a mistyped job is an operator's typo, and reading it back is what shows that.
     await waitFor(() =>
-      expect(container.textContent).toContain("6 messages queued to resend"),
+      expect(container.textContent).toContain("6 messages queued again"),
     );
   });
 
@@ -1631,13 +1623,11 @@ describe("the dead-letter depth, before the click", () => {
       routes(platform(), SUPERADMIN, { [REPLAY]: replayed(9) }),
     );
 
-    const button = (await screen.findByRole("button", {
-      name: /Resend stuck messages/,
-    })) as HTMLButtonElement;
+    const button = await openForm(/Resend stuck messages/);
     fireEvent.change(await screen.findByLabelText(/What to resend/), {
       target: { value: "deliver_outbound_webhook" },
     });
-    fireEvent.change(screen.getByPlaceholderText("REPLAY"), {
+    fireEvent.change(typed(), {
       target: { value: "REPLAY" },
     });
     await waitFor(() => expect(button.disabled).toBe(false));
@@ -1647,7 +1637,7 @@ describe("the dead-letter depth, before the click", () => {
     });
 
     expect(
-      (screen.getByPlaceholderText("REPLAY") as HTMLInputElement).value,
+      (typed() as HTMLInputElement).value,
     ).toBe("");
     expect(button.disabled).toBe(true);
   });
@@ -1753,7 +1743,7 @@ describe("what the voice platform is running", () => {
     // payload; pinned here because a11y would not say WHY it broke.
     const withoutDrift: Record<string, unknown> = { ...platform() };
     delete withoutDrift.engine_drift;
-    const { container } = renderAdminPage(
+    renderAdminPage(
       <OpsPage />,
       routes(withoutDrift, SUPERADMIN),
     );
@@ -1763,7 +1753,7 @@ describe("what the voice platform is running", () => {
     );
     // And the rest of the screen survived — this panel must never be able to blank the
     // incident levers beside it.
-    expect(container.textContent).toContain("Protective slowdown");
+    expect(screen.getByRole("heading", { name: "Slowdown" })).toBeTruthy();
   });
 
   it("reports an all-clear only when the sweep has actually run", async () => {
@@ -2136,7 +2126,8 @@ describe("our own telemarketer registration", () => {
 
     // D-692: the server's is_live wins over a reassuring status, and not live is no
     // longer a launch blocker.
-    await screen.findByText("Not required for outbound");
+    expect((await screen.findAllByText("Not live")).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Not required for outbound/)).toBeTruthy();
     expect(screen.queryByText("Live and on record")).toBeNull();
   });
 
@@ -2203,21 +2194,21 @@ describe("our own telemarketer registration", () => {
 
       // THE LABEL IS PART OF THE FIX: a field that quietly means a zone other than the
       // reader's is worse than the bug, because nobody can tell which they typed.
-      expect(screen.getByText("Registered on (IST)")).toBeTruthy();
+      expect(screen.getByText("Registered on (IST)", { selector: "legend" })).toBeTruthy();
 
       // WRITE. The operator retypes what the letter says — 14:45 IST on the 9th — and the
       // instant that leaves must be 09:15Z, never the 19:45Z a New York reading produces.
       fireEvent.click(screen.getByRole("button", { name: "Day" }));
       fireEvent.click(await screen.findByRole("button", { name: /, 9 January 2026/ }));
       fireEvent.change(screen.getByDisplayValue("12:00"), { target: { value: "14:45" } });
-      fireEvent.change(screen.getByPlaceholderText(/registrar grant letter/), {
+      fireEvent.change(screen.getByLabelText(/^Reason/), {
         target: { value: "registrar grant letter 2026-01-09" },
       });
-      fireEvent.change(screen.getByPlaceholderText("RECORD"), {
+      fireEvent.change(typed(), {
         target: { value: "RECORD" },
       });
       fireEvent.click(
-        screen.getByRole("button", { name: /Record registration as active/ }),
+        screen.getByRole("button", { name: "Record as Active" }),
       );
 
       await waitFor(() => {
@@ -2302,7 +2293,7 @@ describe("the platform configuration panel", () => {
       }),
     );
 
-    await screen.findByText("We could not read the platform configuration");
+    await screen.findByText("We could not load the platform configuration");
     // Not a table of defaults, and not an empty state that reads as "nothing is managed".
     expect(screen.queryByText("self_serve_inr_per_min")).toBeNull();
   });
@@ -2317,8 +2308,7 @@ describe("the platform configuration panel", () => {
     expect(screen.getByText("whyb-prod")).toBeTruthy();
     // …and the refusal names the variable, so they know where to go instead.
     expect(container.textContent).toContain("OBJECT_STORE_BUCKET");
-    expect(container.textContent).toContain("Locked by the server");
-    expect(container.textContent).toContain("in the server's environment");
+    expect(container.textContent).toContain("Set in the server's environment, which overrides the console.");
   });
 
   it("sends the confirmation bound to the key it is changing", async () => {
@@ -2340,7 +2330,8 @@ describe("the platform configuration panel", () => {
     fireEvent.click(screen.getAllByRole("button", { name: /Change/ })[0]);
 
     fireEvent.change(screen.getByLabelText(/New value/), { target: { value: "7.25" } });
-    fireEvent.change(screen.getByPlaceholderText(/Q3 price change/), {
+    fireEvent.click(screen.getByRole("button", { name: "Other" }));
+    fireEvent.change(screen.getByLabelText("Why are you changing it?"), {
       target: { value: "Q3 self-serve price change" },
     });
 
@@ -2348,7 +2339,7 @@ describe("the platform configuration panel", () => {
     // A price is high risk: dead until the new value itself has been typed back.
     expect((save as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.change(screen.getByPlaceholderText("7.25"), {
+    fireEvent.change(screen.getByLabelText(/Type 7\.25 to confirm/), {
       target: { value: "7.25" },
     });
     fireEvent.click(screen.getByRole("button", { name: /^Save change$/ }));
@@ -2397,10 +2388,10 @@ describe("the platform configuration panel", () => {
 
     await screen.findByText("self_serve_inr_per_min");
     fireEvent.click(screen.getByRole("button", { name: /Change/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Use the default" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
     // High risk: the default being put back is typed, like any other new value.
-    fireEvent.change(screen.getByPlaceholderText("6.00"), { target: { value: "6.00" } });
-    fireEvent.click(screen.getByRole("button", { name: /Revert to default/ }));
+    fireEvent.change(screen.getByLabelText(/Type 6\.00 to confirm/), { target: { value: "6.00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
 
     await waitFor(() => {
       expect(calls.some((c) => c.method === "DELETE")).toBe(true);
@@ -2653,9 +2644,12 @@ describe("the platform configuration panel", () => {
     expect(select.value).toBe("gemini-2.5-flash-lite");
     const texts = Array.from(select.options).map((o) => o.textContent ?? "");
     // Names, not ids: the operator reads "Gemini 2.5 Flash Lite", with its provider.
-    expect(texts).toContain("Gemini 2.5 Flash Lite · Google Gemini · default");
-    expect(texts.some((t) => t.startsWith("Gemini 2.5 Flash ·"))).toBe(true);
-    expect(texts).toContain("Gemini 3.8 Flash · Google Gemini · not available to clients yet");
+    expect(texts).toContain("Gemini 2.5 Flash Lite (default)");
+    expect(texts).toContain("Gemini 2.5 Flash");
+    // The chosen model's provider stands under the box, and models no client can have are apart.
+    expect(screen.getByText(/^By Google/)).toBeTruthy();
+    expect(select.querySelector("optgroup")?.label).toBe("Not available to clients yet");
+    expect(select.querySelector("optgroup")?.textContent).toContain("Gemini 3.8 Flash");
     expect(screen.queryByText("Clients cannot be given this model yet")).toBeNull();
 
     // Choosing an unavailable model is allowed and says what it means for clients.
@@ -2784,15 +2778,18 @@ describe("the platform configuration panel", () => {
     expect(screen.getByRole("heading", { name: "Infrastructure" })).toBeTruthy();
     expect(screen.getByText("object_store_bucket")).toBeTruthy();
     expect(screen.queryByText("self_serve_inr_per_min")).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("1 setting in 1 section");
+    expect(screen.getByRole("status").textContent).toContain("1 setting");
 
     fireEvent.change(search, { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Edited from default" }));
     expect(screen.getByText("self_serve_inr_per_min")).toBeTruthy();
     expect(screen.queryByText("object_store_bucket")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /Clear search/ }));
-    expect(screen.queryByRole("heading", { name: "Search results" })).toBeNull();
+    // The filter alone is not a search, so its own chip is what turns it off.
+    expect(screen.queryByRole("button", { name: /Clear search/ })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Edited from default" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edited from default" }));
+    expect(screen.queryByRole("heading", { name: "Edited from default" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Billing and pricing" })).toBeTruthy();
   });
 
@@ -2838,7 +2835,7 @@ describe("the platform configuration panel", () => {
     });
     fireEvent.change(search, { target: { value: "zzzz" } });
     expect(screen.getByRole("status").textContent).toContain('Nothing on this screen matches "zzzz"');
-    expect(screen.getByText(/Try browsing/)).toBeTruthy();
+    expect(screen.getByText(/clear the search to see every section/)).toBeTruthy();
   });
 });
 
@@ -2953,7 +2950,7 @@ describe("the credentials panel", () => {
       }),
     );
     await screen.findByText(
-      "We could not read which credentials are installed",
+      "We could not load the credentials",
     );
     expect(screen.queryByText("cartesia_api_key")).toBeNull();
   });
@@ -2967,7 +2964,7 @@ describe("the credentials panel", () => {
     act(() => {
       window.dispatchEvent(new Event("visibilitychange"));
     });
-    await screen.findByText("We could not read which credentials are installed");
+    await screen.findByText("We could not read the credentials again");
     expect(screen.getByLabelText("Reason")).toHaveProperty("value", "typed by hand");
   });
 
@@ -2976,7 +2973,7 @@ describe("the credentials panel", () => {
     await screen.findByText("sarvam_api_key");
     expect(container.textContent).toContain("SARVAM_API_KEY");
     expect(container.textContent).toContain(
-      "which overrides this screen",
+      "The key set on the server is the one in use",
     );
   });
 
@@ -2998,10 +2995,10 @@ describe("the credentials panel", () => {
     fireEvent.change(secretInput(), {
       target: { value: "bn-live-new-key-0001" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/rotating after/), {
+    fireEvent.change(screen.getByLabelText("Reason"), {
       target: { value: "vendor breach notice" },
     });
-    fireEvent.change(screen.getByPlaceholderText("CARTESIA_API_KEY"), {
+    fireEvent.change(typed(), {
       target: { value: "CARTESIA_API_KEY" },
     });
     fireEvent.click(screen.getByRole("button", { name: /^Rotate$/ }));
@@ -3063,7 +3060,7 @@ describe("the key-management panel", () => {
       }),
     );
     await screen.findByText(
-      "1 stored keys are still locked with a previous master key",
+      "1 stored key is still locked with a previous master key",
     );
     expect(container.textContent).toContain("4 of 5");
     expect(container.textContent).not.toContain(
@@ -3109,10 +3106,10 @@ describe("the key-management panel", () => {
     await screen.findByText(
       "Every stored key is locked with the current master key",
     );
-    fireEvent.change(screen.getByPlaceholderText("REWRAP"), {
-      target: { value: "REWRAP" },
-    });
     fireEvent.click(screen.getByRole("button", { name: /Re-lock every key/ }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(typed(), { target: { value: "REWRAP" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Re-lock every key/ }));
 
     await screen.findByText("3 of 4 stored keys re-locked");
     expect(container.textContent).toContain("t-1:c-1");
@@ -3133,10 +3130,10 @@ describe("the key-management panel", () => {
     await screen.findByText(
       "Every stored key is locked with the current master key",
     );
-    fireEvent.change(screen.getByPlaceholderText("REWRAP"), {
-      target: { value: "REWRAP" },
-    });
     fireEvent.click(screen.getByRole("button", { name: /Re-lock every key/ }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(typed(), { target: { value: "REWRAP" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Re-lock every key/ }));
 
     await screen.findByText("3 of 4 stored keys re-locked");
     // A row nobody can open is the one that will be LOST, so it is named.
@@ -3166,8 +3163,8 @@ describe("the key-management panel", () => {
     );
 
     await screen.findAllByText(/does not have permission to/);
-    expect(screen.getByText("Vendor credentials")).toBeTruthy();
-    expect(screen.getByText("Key management")).toBeTruthy();
+    expect(screen.getByText("Vendor credentials.")).toBeTruthy();
+    expect(screen.getByText("Key management.")).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: /Re-lock every key/ }),
     ).toBeNull();
@@ -3216,7 +3213,7 @@ describe("the key-management panel", () => {
       "This account does not have the platform:secrets permission.",
     );
     expect(container.textContent).not.toContain(
-      "We could not read which credentials",
+      "We could not load the credentials",
     );
     expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
   });
@@ -3461,7 +3458,7 @@ describe("removing a credential", () => {
     await screen.findByText("gemini_api_key");
     const remove = screen.getByRole("button", { name: "Remove Gemini API Key" });
     // Quiet: a text action, never a filled red button on the row.
-    expect(remove.className).not.toMatch(/bg-danger/);
+    expect(remove.className).not.toMatch(/(^|\s)bg-danger/);
     fireEvent.click(remove);
 
     const dialog = await screen.findByRole("dialog");
@@ -3470,7 +3467,7 @@ describe("removing a credential", () => {
     );
     const confirm = within(dialog).getByRole("button", { name: "Remove key" });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(within(dialog).getByPlaceholderText("GEMINI_API_KEY"), {
+    fireEvent.change(typed(), {
       target: { value: "GEMINI_API_KEY" },
     });
     expect((confirm as HTMLButtonElement).disabled).toBe(false);
@@ -3481,7 +3478,10 @@ describe("removing a credential", () => {
     // The literal the API owns (`secret_removal_confirmation`), not the install word.
     expect(write?.headers["X-Confirm-Action"]).toBe("remove_secret:gemini_api_key");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(container.textContent).toContain("is no longer set (version 3 of 3)");
+    // The row says it, and offers to install a new key.
+    expect(await screen.findByText("Removed")).toBeTruthy();
+    expect(container.textContent).toContain("3 (3 kept)");
+    expect(screen.getByRole("button", { name: "Install Gemini API Key" })).toBeTruthy();
   });
 
   it("closes on Cancel without sending anything", async () => {
@@ -3523,7 +3523,8 @@ describe("removing a credential", () => {
       }),
     );
     await screen.findByText("gemini_api_key");
-    expect(container.textContent).toMatch(/Removed .* by Ops \(version 3 of 3\)/);
+    expect(container.textContent).toMatch(/Removed .* by Ops/);
+    expect(container.textContent).toContain("3 (3 kept)");
     expect(container.textContent).not.toContain("never stored one here");
     expect(screen.getByRole("button", { name: "Install Gemini API Key" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
@@ -3555,7 +3556,7 @@ describe("resetting a setting from its row", () => {
     // High risk: the value going back is typed, as in the form.
     const confirm = within(dialog).getByRole("button", { name: "Reset to default" });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(within(dialog).getByPlaceholderText("6.00"), { target: { value: "6.00" } });
+    fireEvent.change(within(dialog).getByLabelText(/Type 6\.00 to confirm/), { target: { value: "6.00" } });
     fireEvent.click(confirm);
 
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));

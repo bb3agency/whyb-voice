@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
-import { Check, RefreshCw } from "lucide-react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { RefreshCw } from "lucide-react";
 
+import { DatePicker } from "@/components/arc/calendar";
 import { MoneyInput } from "@/components/arc/money-input";
 import { SearchField } from "@/components/arc/search-field";
 import { ActionButton } from "@/components/arc/feedback";
-import { CHOICE_CARD, CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
+import { ChoiceCard } from "@/components/console/choiceCards";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   FIELD,
@@ -16,25 +17,31 @@ import {
   ProblemNotice,
   Skeleton,
   formatCount,
-  formatINRExact,
-  formatCallCap,
   formatPhone,
 } from "@/components/ui";
 import { useTenantNames, useTenants } from "@/lib/api/admin";
+import { providerLabel } from "@/lib/api/llmModels";
 import type { ConfigField } from "@/lib/api/opsConfig";
 import { useTrialNumber } from "@/lib/api/opsTrialNumber";
 import { DefaultVoicePicker } from "./DefaultVoicePicker";
 
 import {
+  boundText,
   controlKind,
+  displayValue,
   draftOf,
+  isCalendarDay,
+  isPercentFigure,
+  isTypedList,
   listOf,
-  minutesText,
+  moneyUnit,
   optionFor,
   optionText,
+  takesDecimals,
   valueOf,
   type ControlKind,
 } from "./configControl";
+import { exampleFor } from "./settingExamples";
 
 /**
  * The input for ONE setting, chosen by the control the server derived for it: a switch is
@@ -61,9 +68,10 @@ export interface ConfigInputProps {
   disabled?: boolean;
 }
 
-/** Whether `ConfigInput` draws the field's error itself (the kit money field does). */
+/** Whether `ConfigInput` draws the field's error itself (the kit's money and date fields do). */
 export function drawsOwnError(field: ConfigField): boolean {
-  return controlKind(field) === "money_inr";
+  const kind = controlKind(field);
+  return (kind === "money_inr" && !isPercentFigure(field)) || kind === "date";
 }
 
 export function ConfigInput(props: ConfigInputProps) {
@@ -109,11 +117,8 @@ interface Card {
   detail?: ReactNode;
 }
 
-/**
- * A choice whose options deserve a line each, as cards with a native radio (or checkbox)
- * inside: arrow keys, the group's name and the checked state all come from the browser.
- */
-function ChoiceCards({
+/** A choice whose options deserve a line each: the kit's cards, one of them or any number. */
+function Cards({
   legend,
   cards,
   selected,
@@ -131,28 +136,18 @@ function ChoiceCards({
     <fieldset className="min-w-0">
       <legend className={FIELD_LABEL}>{legend}</legend>
       <div className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {cards.map((card) => {
-          const on = selected(card.value);
-          return (
-            <label key={card.value || "unset"} className={`${CHOICE_CARD} ${on ? CHOICE_ON : CHOICE_OFF} min-w-0`}>
-              <input
-                type={multiple ? "checkbox" : "radio"}
-                name={name}
-                value={card.value}
-                checked={on}
-                onChange={() => onToggle(card.value)}
-                className="sr-only"
-              />
-              <span className="flex items-start justify-between gap-2">
-                <span className="min-w-0 break-words text-body font-medium text-ink">{card.title}</span>
-                {on && <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand" />}
-              </span>
-              {card.detail && (
-                <span className="mt-0.5 block break-words text-meta text-ink-muted">{card.detail}</span>
-              )}
-            </label>
-          );
-        })}
+        {cards.map((card) => (
+          <ChoiceCard
+            key={card.value || "unset"}
+            type={multiple ? "checkbox" : "radio"}
+            name={name}
+            value={card.value}
+            checked={selected(card.value)}
+            onChange={() => onToggle(card.value)}
+            label={<span className="[overflow-wrap:anywhere]">{card.title}</span>}
+            hint={card.detail ? <span className="[overflow-wrap:anywhere]">{card.detail}</span> : undefined}
+          />
+        ))}
       </div>
     </fieldset>
   );
@@ -177,6 +172,8 @@ function ChoiceInput({
       : [];
 
   if (kind === "segmented") {
+    const words = [...stray, ...unset].reduce((sum, each) => sum + each.title.length, 0) +
+      field.options.reduce((sum, option) => sum + option.label.length, 0);
     const hinted = field.options.some((option) => option.hint);
     if (!hinted) {
       return (
@@ -185,6 +182,8 @@ function ChoiceInput({
           <SegmentedControl
             className="mt-1"
             label={field.label}
+            // Equal cells of one track cut the longest name at 375, so long names stand apart.
+            labels={words > 24}
             value={draft}
             onValueChange={onChange}
             options={[
@@ -197,7 +196,7 @@ function ChoiceInput({
       );
     }
     return (
-      <ChoiceCards
+      <Cards
         legend="New value"
         selected={(value) => value === draft}
         onToggle={onChange}
@@ -215,6 +214,11 @@ function ChoiceInput({
   }
 
   const chosen = optionFor(field, draft);
+  const offered = field.options.filter((option) => !option.unavailable_reason);
+  const withheld = field.options.filter((option) => option.unavailable_reason);
+  const under = [chosen?.provider ? `By ${providerLabel(chosen.provider)}.` : null, chosen?.hint]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div>
       <label htmlFor={inputId} className={FIELD_LABEL}>
@@ -233,13 +237,22 @@ function ChoiceInput({
             {choice.title}
           </option>
         ))}
-        {field.options.map((option) => (
+        {offered.map((option) => (
           <option key={option.value} value={option.value}>
             {optionText(field, option)}
           </option>
         ))}
+        {withheld.length > 0 && (
+          <optgroup label="Not available to clients yet">
+            {withheld.map((option) => (
+              <option key={option.value} value={option.value}>
+                {optionText(field, option)}
+              </option>
+            ))}
+          </optgroup>
+        )}
       </select>
-      {chosen?.hint && <span className={FIELD_HINT}>{chosen.hint}</span>}
+      {under && <span className={FIELD_HINT}>{under}</span>}
     </div>
   );
 }
@@ -252,7 +265,7 @@ function MultiChoiceInput({ field, draft, onChange }: ConfigInputProps) {
     );
   return (
     <div className="space-y-1">
-      <ChoiceCards
+      <Cards
         legend="Choose any"
         multiple
         selected={(value) => values.includes(value)}
@@ -273,31 +286,32 @@ function MultiChoiceInput({ field, draft, onChange }: ConfigInputProps) {
 // --- typed values ------------------------------------------------------------------------
 
 function rangeText(field: ConfigField): string | null {
-  const { minimum, maximum, unit } = field.control;
-  const kind = controlKind(field);
-  if (kind === "percent") return "From 0 to 100%.";
-  const shown = (bound: string) =>
-    kind === "money_inr" ? formatINRExact(bound) : formatCount(Number(bound));
-  const tail = unit && kind !== "money_inr" ? ` ${unit}` : "";
+  const { minimum, maximum, minimum_exclusive: exclusive, help } = field.control;
+  // Most settings are served with their range written out ("15 to 60."), and once is enough.
+  if (/\d.*\bto\b.*\d/.test(help ?? "")) return null;
+  if (controlKind(field) === "percent") return "From 0 to 100%.";
   if (minimum !== null && maximum !== null) {
-    const low = field.control.minimum_exclusive ? `more than ${shown(minimum)}` : shown(minimum);
-    return `Between ${low} and ${shown(maximum)}${tail}.`;
+    const high = boundText(field, maximum);
+    if (exclusive) return `More than ${boundText(field, minimum)}, up to ${high}.`;
+    // The unit is said once, at the end, unless it is a sign that belongs on both figures.
+    const low = /^[₹$]|%$/.test(high) ? boundText(field, minimum) : formatCount(Number(minimum));
+    return `Between ${low} and ${high}.`;
   }
-  if (minimum !== null) return `At least ${shown(minimum)}${tail}.`;
-  if (maximum !== null) return `At most ${shown(maximum)}${tail}.`;
-  return null;
+  if (minimum !== null) {
+    return `${exclusive ? "More than" : "At least"} ${boundText(field, minimum)}.`;
+  }
+  return maximum === null ? null : `At most ${boundText(field, maximum)}.`;
 }
 
-/** "= 3 minutes" under a duration, so 180 seconds is read the way a person counts it. */
-function durationEcho(field: ConfigField, draft: string): string | null {
-  if (controlKind(field) !== "duration" || !/^\d+$/.test(draft.trim())) return null;
+/** "That is 3 minutes." under 180 seconds; nothing when it would only repeat the figure typed. */
+function countEcho(field: ConfigField, draft: string): string | null {
+  const kind = controlKind(field);
+  if ((kind !== "duration" && kind !== "number") || !/^\d+$/.test(draft.trim())) return null;
+  const { unit } = field.control;
+  if (unit === "percent" || unit === "rupees" || unit === "dollars") return null;
   const amount = Number(draft.trim());
-  if (field.control.unit === "minutes") return amount >= 1 ? `That is ${minutesText(amount)}.` : null;
-  const seconds = field.control.unit === "milliseconds" ? amount / 1000 : amount;
-  if (seconds < 1) return null;
-  // Not rounded to a whole second: the filler delay's 3,500 ms would read "4 seconds".
-  if (!Number.isInteger(seconds)) return `That is ${seconds} seconds.`;
-  return `That is ${formatCallCap(seconds)}.`;
+  const reads = displayValue(field, amount);
+  return reads.replace(/s?$/, "") === boundText(field, draft.trim()).replace(/s?$/, "") ? null : `That is ${reads}.`;
 }
 
 const INPUT_TYPES: Partial<Record<ControlKind | "unknown", { type: string; inputMode?: "numeric" | "decimal" | "tel" | "email" | "url" }>> = {
@@ -310,8 +324,20 @@ const INPUT_TYPES: Partial<Record<ControlKind | "unknown", { type: string; input
   phone: { type: "tel", inputMode: "tel" },
   email: { type: "email", inputMode: "email" },
   url: { type: "url", inputMode: "url" },
-  date: { type: "date" },
 };
+
+/**
+ * The kit's field with its help under the box and the box as wide as the others here: the kit
+ * puts the help above and stops the box at 256px, which beside every other setting reads as a
+ * different kind of question.
+ */
+const LIKE_THE_REST =
+  "flex flex-col [&>[id$=-hint]]:order-last [&>[id$=-hint]]:mt-1! sm:[&_:has(>input)]:max-w-none [&>div]:max-w-none";
+
+/** A plain text value longer than this gets a box that grows, so all of it can be read. */
+const ONE_LINE = 60;
+
+const AFFIX = "pointer-events-none absolute top-[calc(50%+2px)] -translate-y-1/2 text-body text-ink-muted";
 
 function TypedInput({
   field,
@@ -323,82 +349,144 @@ function TypedInput({
   error,
   kind,
 }: ConfigInputProps & { kind: ControlKind | "unknown" }) {
-  const shape = INPUT_TYPES[kind] ?? { type: "text" };
-  const prefix = kind === "money_inr" ? "₹" : kind === "phone_in" ? "+91" : null;
-  const suffix = kind === "percent" ? "%" : null;
-  const range = rangeText(field);
-  const echo = durationEcho(field, draft);
-  const unit = field.control.unit && kind !== "money_inr" && kind !== "percent" ? field.control.unit : null;
+  const percentFigure = isPercentFigure(field);
+  const money = kind === "money_inr" && !percentFigure;
+  const { unit } = field.control;
+  // The sign goes in the box, never into the value: what is sent stays the figure typed.
+  const sign = percentFigure || kind === "percent" || unit === "percent" ? "%" : null;
+  const list = isTypedList(field);
+  const words = kind === "text" || kind === "url" || kind === "unknown";
+  const phone = (kind === "phone_in" || kind === "phone") && !draft.trim().startsWith("+");
+  const prefix = phone ? "+91" : unit === "rupees" && !money ? "₹" : unit === "dollars" ? "$" : null;
+  const unitText = money ? moneyUnit(field) : sign || prefix ? null : unit;
+  const help = list && /comma[ -]separated/i.test(field.control.help ?? "")
+    ? (field.control.help ?? "").replace(/,?\s*comma[ -]separated\.?/i, ".").replace(/^\.\s*/, "")
+    : field.control.help;
   const lines = [
-    kind === "money_inr" && field.control.unit ? `Rupees ${field.control.unit}.` : null,
-    unit && !range ? `In ${unit}.` : null,
-    range,
-    echo,
-    field.control.help,
+    money && unitText ? `Rupees ${unitText}.` : null,
+    list ? "One on each line." : null,
+    rangeText(field),
+    countEcho(field, draft),
+    kind === "phone" ? "For another country, start with + and its code." : null,
+    help,
   ].filter((line): line is string => Boolean(line));
-  const mono = kind === "text" || kind === "url" || kind === "unknown";
-  if (kind === "money_inr") {
+  const hint = lines.length > 0 ? lines.join(" ") : undefined;
+  const grows = list || (words && (field.control.max_length ?? Infinity) > ONE_LINE);
+
+  if (money) {
     // The kit's rupee field: the draft stays the decimal string the API takes, grouped
     // 1,25,000 while typed. The range is the form's own check (`validateDraft`), which
     // knows an exclusive minimum; the field only draws it.
     return (
       <MoneyInput
         label="New value"
-        hint={lines.length > 0 ? lines.join(" ") : undefined}
+        hint={hint}
         error={error ?? null}
         value={draft}
         onChange={onChange}
+        className={LIKE_THE_REST}
       />
     );
   }
+  if (kind === "date") {
+    return (
+      <DatePicker
+        label="New value"
+        hint={hint}
+        error={error ?? null}
+        value={isCalendarDay(draft) ? draft : null}
+        onChange={(day) => onChange(day ?? "")}
+        clearable={field.nullable}
+        className={LIKE_THE_REST}
+      />
+    );
+  }
+  const hintId = hint || kind === "unknown" ? `${inputId}-hint` : null;
+  const shared = {
+    id: inputId,
+    value: draft,
+    placeholder: exampleFor(field) ?? undefined,
+    maxLength: field.control.max_length ?? undefined,
+    "aria-invalid": invalid || undefined,
+    "aria-describedby": [describedBy, hintId].filter(Boolean).join(" ") || undefined,
+    autoComplete: "off",
+    autoCapitalize: "off",
+    autoCorrect: "off",
+    spellCheck: false,
+  } as const;
+  const shape = INPUT_TYPES[kind] ?? { type: "text" };
   return (
     <div>
       <label htmlFor={inputId} className={FIELD_LABEL}>
-        New value{unit ? ` (${unit})` : ""}
+        New value{unitText ? ` (${unitText})` : ""}
       </label>
-      <div className="relative">
-        {prefix && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute left-3 top-[calc(50%+2px)] -translate-y-1/2 text-body text-ink-muted"
-          >
-            {prefix}
-          </span>
-        )}
-        <input
-          id={inputId}
-          type={shape.type}
-          inputMode={shape.inputMode}
-          value={draft}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={field.control.placeholder ?? undefined}
-          maxLength={field.control.max_length ?? undefined}
-          aria-invalid={invalid || undefined}
-          aria-describedby={describedBy}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          className={`${FIELD} ${mono ? "font-mono" : "tabular-nums"} ${
-            prefix === "+91" ? "pl-12" : prefix ? "pl-7" : ""
-          } ${suffix ? "pr-8" : ""}`}
-        />
-        {suffix && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute right-3 top-[calc(50%+2px)] -translate-y-1/2 text-body text-ink-muted"
-          >
-            {suffix}
-          </span>
-        )}
-      </div>
-      {kind === "unknown" && (
-        <span className={FIELD_HINT}>
-          Shown as text. The platform still checks what you enter.
+      {grows ? (
+        <GrowingBox {...shared} inputMode={shape.inputMode} list={list} onText={onChange} />
+      ) : (
+        <div className="relative">
+          {prefix && (
+            <span aria-hidden className={`${AFFIX} left-3`}>
+              {prefix}
+            </span>
+          )}
+          <input
+            {...shared}
+            type={shape.type}
+            inputMode={takesDecimals(field) ? "decimal" : shape.inputMode}
+            onChange={(event) => onChange(event.target.value)}
+            className={`${FIELD} ${words ? "font-mono" : "tabular-nums"} ${
+              prefix === "+91" ? "pl-12" : prefix ? "pl-7" : ""
+            } ${sign ? "pr-8" : ""}`}
+          />
+          {sign && (
+            <span aria-hidden className={`${AFFIX} right-3`}>
+              {sign}
+            </span>
+          )}
+        </div>
+      )}
+      {hintId && (
+        <span id={hintId} className={`${FIELD_HINT} break-words`}>
+          {kind === "unknown" ? "Shown as text. The platform still checks what you enter. " : null}
+          {hint}
         </span>
       )}
-      {lines.length > 0 && <span className={FIELD_HINT}>{lines.join(" ")}</span>}
     </div>
+  );
+}
+
+/**
+ * A box as tall as what is in it, so a long address can be read while it is changed. It holds one
+ * value unless `list`: then Enter saves, as it does in a one-line box, and a pasted line break
+ * is dropped, because the setting has nowhere to keep one.
+ */
+function GrowingBox({
+  list,
+  onText,
+  value,
+  ...box
+}: {
+  list: boolean;
+  onText: (text: string) => void;
+  value: string;
+} & Omit<React.ComponentPropsWithoutRef<"textarea">, "value" | "onChange">) {
+  const area = useRef<HTMLTextAreaElement>(null);
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (list || event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    area.current?.form?.requestSubmit();
+  };
+  return (
+    <textarea
+      {...box}
+      ref={area}
+      // Where a browser cannot size a box to its words, a line for every 36 letters is near it.
+      rows={Math.min(8, Math.max(list ? 2 : 1, value.split("\n").length, Math.ceil(value.length / 36)))}
+      value={value}
+      onChange={(event) => onText(list ? event.target.value : event.target.value.replace(/\s*\n\s*/g, " "))}
+      onKeyDown={onKeyDown}
+      className={`${FIELD} block max-h-60 min-h-[calc(var(--text-sm)*var(--text-sm--line-height)+0.75rem+2px)] resize-none font-mono [field-sizing:content] [overflow-wrap:anywhere] touch:min-h-11 ${list ? "min-h-16 touch:min-h-16" : ""}`}
+    />
   );
 }
 
@@ -516,7 +604,7 @@ function TrialNumberPicker({ field, draft, onChange }: ConfigInputProps) {
           </p>
         </NoticeBox>
       )}
-      <ChoiceCards
+      <Cards
         legend={words.legend}
         selected={(value) => value === draft}
         onToggle={onChange}
@@ -569,7 +657,7 @@ function TenantPicker({ field, draft, onChange }: ConfigInputProps) {
       ) : tenants.isLoading ? (
         <Skeleton rows={2} label="Reading the client list…" />
       ) : (
-        <ChoiceCards
+        <Cards
           legend={`Clients (${formatCount(chosen.length)} chosen)`}
           multiple
           selected={(value) => chosen.includes(value)}
@@ -577,8 +665,13 @@ function TenantPicker({ field, draft, onChange }: ConfigInputProps) {
           cards={[
             ...chosen
               .filter((id) => !rows.some((row) => row.id === id))
-              .map((id) => ({ value: id, title: names[id] ?? named[id] ?? id, detail: "Chosen" })),
-            ...rows.map((row) => ({ value: row.id, title: row.name, detail: row.slug })),
+              .map((id) => ({ value: id, title: names[id] ?? named[id] ?? id })),
+            // The web name only tells two clients of one name apart.
+            ...rows.map((row) => ({
+              value: row.id,
+              title: row.name,
+              detail: rows.filter(({ name }) => name === row.name).length > 1 ? row.slug : undefined,
+            })),
           ]}
         />
       )}

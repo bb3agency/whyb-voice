@@ -39,7 +39,7 @@ export function OpsStatusStrip({
     : unknown;
   const slowdown = platform
     ? {
-        value: loadShedModeCopy(platform.load_shed_mode).label,
+        value: loadShedModeCopy(platform.load_shed_mode).name,
         tone: platform.load_shed_mode === "normal" ? ("ok" as const) : ("warn" as const),
       }
     : unknown;
@@ -57,8 +57,8 @@ export function OpsStatusStrip({
     <Panel>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
         <Fact id="outbound" label="Outbound calling" onJump={onJump} {...outbound} />
-        <Fact id="slowdown" label="Protective slowdown" onJump={onJump} {...slowdown} />
-        <Fact id="registration" label="Telemarketer registration" onJump={onJump} {...registration} />
+        <Fact id="slowdown" label="Slowdown" onJump={onJump} {...slowdown} />
+        <Fact id="registration" label="Our registration" onJump={onJump} {...registration} />
         <Fact id="stuck" label="Stuck messages" onJump={onJump} {...stuck} />
         <Fact id="drift" label="Engine agents" onJump={onJump} {...drift} />
       </dl>
@@ -69,7 +69,7 @@ export function OpsStatusStrip({
 type FactValue = { value: string; tone: Tone };
 
 /**
- * Stuck = failed, or pending longer than the retry loop can hold a message. A stopped
+ * Not delivered = failed, or pending longer than the retry loop can hold a message. A stopped
  * worker fails nothing, so counting only failed messages read "0" over a queue that had not
  * moved in weeks. An older server that does not send the pending count cannot vouch for
  * "nothing stuck", so its zero is not green.
@@ -80,8 +80,8 @@ export function stuckFact(
 ): FactValue {
   const stalled: number | undefined = queue.stalled_pending;
   const total = queue.depth + (stalled ?? 0);
-  if (total > 0) return { value: formatCount(total), tone: "warn" };
-  return { value: "0", tone: stalled === undefined ? "unknown" : "ok" };
+  if (total > 0) return { value: `${formatCount(total)} not delivered`, tone: "warn" };
+  return { value: "None", tone: stalled === undefined ? "unknown" : "ok" };
 }
 
 /** Drift is green only when every live agent was checked and none drifted. */
@@ -109,7 +109,7 @@ function Fact({
   tone: Tone;
 }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 last:col-span-2 lg:last:col-span-1">
       <dt className="text-meta text-ink-muted">{label}</dt>
       <dd className="mt-1">
         <a

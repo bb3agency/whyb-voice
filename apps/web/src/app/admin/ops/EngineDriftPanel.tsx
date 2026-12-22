@@ -1,7 +1,5 @@
 "use client";
 
-
-import { InfoTip } from "@/components/console/infoTip";
 import { NoticeBox, Skeleton, formatCount, formatIST } from "@/components/ui";
 
 import type { EngineDriftState } from "./opsSurfaceState";
@@ -50,20 +48,7 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
   const swept = read !== null && read.oldest_checked_at !== null;
 
   return (
-    <section aria-labelledby="engine-drift-heading" className="space-y-3">
-      <div className="flex items-center gap-1">
-        <h3 id="engine-drift-heading" className="text-body font-semibold text-ink">
-          Configuration
-        </h3>
-        <InfoTip label="Configuration drift">
-          <p>
-            Every half hour we read each live agent back from the voice platform and compare it
-            with what we published. The check only reads; it changes nothing.
-          </p>
-        </InfoTip>
-      </div>
-      <div className="space-y-3">
-
+    <div className="space-y-3">
         {drift.status === "loading" && <Skeleton rows={2} />}
 
         {/* The refusal. NOT "0 drifted": an operator who cannot see this number is the one
@@ -73,7 +58,7 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
             tone="warn"
             title="We do not know what the voice platform is running"
           >
-            <p>See the error above.</p>
+            <p>The platform&apos;s own state did not load, and this count comes with it. Reload to ask again.</p>
           </NoticeBox>
         )}
 
@@ -90,14 +75,12 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
           <NoticeBox
             tone="warn"
             title={`${formatCount(read.out_of_sync)} of ${formatCount(read.live_agents)} engine agents are running something else`}
+            infoLabel="a drifted agent"
+            info="Their script, greeting or voice differs from ours. Publishing again overwrites it, and it may be a deliberate emergency change."
           >
             <p className="mt-1">
               Oldest divergence: <span className="font-semibold">{formatIST(read.oldest_drift_at)}</span>.
-              Compare the agent with the voice platform.{" "}
-              <InfoTip label="a drifted agent">
-                Their script, greeting or voice differs from ours. Publishing again overwrites it,
-                and it may be a deliberate emergency change.
-              </InfoTip>
+              Compare the agent with the voice platform.
             </p>
           </NoticeBox>
         )}
@@ -156,7 +139,6 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
             </tbody>
           </table>
         )}
-      </div>
-    </section>
+    </div>
   );
 }

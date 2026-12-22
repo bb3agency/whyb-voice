@@ -8,7 +8,6 @@ import {
   formatPhone,
   type NoticeTone,
 } from "@/components/ui";
-import { providerLabel } from "@/lib/api/llmModels";
 import { lookup } from "@/lib/lookup";
 import type { ConfigControl, ConfigField, ConfigOption, ConfigValue } from "@/lib/api/opsConfig";
 
@@ -66,16 +65,27 @@ export function controlKind(field: ConfigField): ControlKind | "unknown" {
   return KINDS.has(field.control.kind) ? (field.control.kind as ControlKind) : "unknown";
 }
 
+/** A setting stored as a float (a chance of 0.05). Every other counted setting is whole. */
+export function takesDecimals(field: ConfigField): boolean {
+  return field.kind === "number" && controlKind(field) === "number";
+}
+
+/** A figure the server serves with its rupee settings that is a share, not rupees (a tax of 18%). */
+export function isPercentFigure(field: ConfigField): boolean {
+  return controlKind(field) === "money_inr" && field.control.unit === "percent";
+}
+
 const NUMERIC: ReadonlySet<string> = new Set(["number", "duration", "money_inr", "percent"]);
 const INDIA = "+91";
 
 /** The draft the form holds, from a value the server sent. `""` is "not set". */
 export function draftOf(field: ConfigField, value: ConfigValue): string {
+  if (isTypedList(field) && typeof value === "string") return listOf(value).join("\n");
   if (value === null) return "";
   if (typeof value === "boolean") return value ? "true" : "false";
   const kind = controlKind(field);
   if (kind === "percent" && typeof value === "number") return trimNumber(value * 100);
-  if (kind === "phone_in" && typeof value === "string" && value.startsWith(INDIA)) {
+  if ((kind === "phone_in" || kind === "phone") && typeof value === "string" && value.startsWith(INDIA)) {
     return value.slice(INDIA.length);
   }
   return String(value);
@@ -86,10 +96,20 @@ function trimNumber(value: number): string {
   return String(Math.round(value * 100) / 100);
 }
 
-/** The values a multi-choice draft holds, in order, without blanks or repeats. */
+/**
+ * A text setting that holds a comma separated list (addresses, application ids), so it is typed
+ * one to a line. Told from the served help, or from a pattern that lets a comma through.
+ */
+export function isTypedList(field: ConfigField): boolean {
+  const { help, pattern, multiple } = field.control;
+  if (multiple || controlKind(field) !== "text") return false;
+  return /comma[ -]separated/i.test(help ?? "") || (pattern ?? "").replace(/\{[^}]*\}/g, "").includes(",");
+}
+
+/** The values a list draft holds, in order, without blanks or repeats. */
 export function listOf(draft: string): string[] {
   const seen: string[] = [];
-  for (const part of draft.split(",")) {
+  for (const part of draft.split(/[,\n]/)) {
     const value = part.trim();
     if (value && !seen.includes(value)) seen.push(value);
   }
@@ -119,17 +139,27 @@ export function valueOf(field: ConfigField, draft: string): ConfigValue {
     const joined = listOf(trimmed).join(",");
     return joined === "" && field.nullable ? null : joined;
   }
+  if (isTypedList(field)) {
+    const values = listOf(draft);
+    // The same entries spaced another way are not a change to save.
+    if (typeof field.value === "string" && listOf(field.value).join() === values.join()) return field.value;
+    return values.length === 0 && field.nullable ? null : values.join(",");
+  }
   if (trimmed === "") return field.nullable ? null : NUMERIC.has(kind) ? null : "";
   if (kind === "number" || kind === "duration") {
     const parsed = Number(trimmed);
-    return Number.isInteger(parsed) ? parsed : trimmed;
+    const usable = takesDecimals(field) ? Number.isFinite(parsed) : Number.isInteger(parsed);
+    return usable ? parsed : trimmed;
   }
   if (kind === "percent") {
     const parsed = Number(trimmed);
     return Number.isFinite(parsed) ? Math.round(parsed * 100) / 10000 : trimmed;
   }
   if (kind === "phone_in") return `${INDIA}${trimmed.replace(/\D/g, "")}`;
-  if (kind === "phone") return trimmed.replace(/[\s-]/g, "");
+  if (kind === "phone") {
+    const full = trimmed.replace(/[\s-]/g, "");
+    return full.startsWith("+") ? full : `${INDIA}${full}`;
+  }
   return trimmed;
 }
 
@@ -138,13 +168,12 @@ export function optionFor(field: ConfigField, value: string): ConfigOption | und
   return field.options.find((option) => option.value === value);
 }
 
-/** One option as a person reads it: its label, its provider, and "default". */
+/**
+ * One option as the list names it. Its provider and whether clients can have it are said beside
+ * the box, because the closed box is as wide as a phone and would cut them.
+ */
 export function optionText(field: ConfigField, option: ConfigOption): string {
-  const notes: string[] = [];
-  if (option.provider) notes.push(providerLabel(option.provider));
-  if (field.has_default && option.value === field.default) notes.push("default");
-  if (option.unavailable_reason) notes.push("not available to clients yet");
-  return notes.length > 0 ? `${option.label} · ${notes.join(" · ")}` : option.label;
+  return field.has_default && option.value === field.default ? `${option.label} (default)` : option.label;
 }
 
 function withUnit(text: string, unit: string | null): string {
@@ -153,6 +182,16 @@ function withUnit(text: string, unit: string | null): string {
 
 function plural(amount: number, word: string): string {
   return `${formatCount(amount)} ${word}${amount === 1 ? "" : "s"}`;
+}
+
+/** "calls at once" beside a 1 is "call at once"; a unit with no plural in it stays as it is. */
+function singular(unit: string): string {
+  const [first, ...rest] = unit.split(" ");
+  const one =
+    first === "people"
+      ? "person"
+      : first.replace(/ies$/, "y").replace(/xes$/, "x").replace(/([^s])s$/, "$1");
+  return [one, ...rest].join(" ");
 }
 
 /** A count of MINUTES as a person reads it: "45 minutes", "2 hours 30 min", "7 days". */
@@ -164,16 +203,53 @@ export function minutesText(amount: number): string {
   return rest === 0 ? plural(hours, "hour") : `${plural(hours, "hour")} ${rest} min`;
 }
 
-// `formatCallCap` counts SECONDS, so a minutes setting must never reach it as-is: 120
-// minutes would read "2 minutes".
-function durationText(control: ConfigControl, amount: number): string {
-  if (control.unit === "milliseconds") {
-    return amount % 1000 === 0
-      ? formatCallCap(amount / 1000)
-      : `${formatCount(amount)} milliseconds`;
+/** "24 hours", "3 days", "2 days 6 hours". */
+function hoursText(amount: number): string {
+  if (amount <= 24) return plural(amount, "hour");
+  const days = plural(Math.floor(amount / 24), "day");
+  const rest = amount % 24;
+  return rest === 0 ? days : `${days} ${plural(rest, "hour")}`;
+}
+
+/** Under a second it stays in thousandths, which is how such a wait is set and compared. */
+function millisecondsText(amount: number): string {
+  if (amount > 0 && amount < 1000) return plural(amount, "millisecond");
+  return amount % 1000 === 0 ? formatCallCap(amount / 1000) : `${formatCount(amount / 1000)} seconds`;
+}
+
+/**
+ * A length of time, by the unit the setting counts in. `formatCallCap` counts SECONDS, so every
+ * other unit is named here: 72 hours handed to it reads "1 min 12 s". A unit this build does not
+ * know is printed beside its figure, never guessed at.
+ */
+export function durationText(control: ConfigControl, amount: number): string {
+  switch (control.unit) {
+    case "milliseconds":
+      return millisecondsText(amount);
+    case "minutes":
+      return minutesText(amount);
+    case "hours":
+      return hoursText(amount);
+    case "seconds":
+    case null:
+      return formatCallCap(amount);
+    default:
+      return withUnit(formatCount(amount), control.unit);
   }
-  if (control.unit === "minutes") return minutesText(amount);
-  return formatCallCap(amount);
+}
+
+/** A counted setting with its unit: "80%", "6 hours", "₹2,000", "1 call at once". */
+function countText(value: number, unit: string | null): string {
+  if (unit === "percent") return `${formatCount(value)}%`;
+  if (unit === "minutes") return minutesText(value);
+  if (unit === "rupees") return `₹${formatCount(value)}`;
+  if (unit === "dollars") return `$${formatCount(value)}`;
+  return withUnit(formatCount(value), unit && value === 1 ? singular(unit) : unit);
+}
+
+/** The words after a rupee figure: the ₹ already says "rupees". */
+export function moneyUnit(field: ConfigField): string | null {
+  return (field.control.unit ?? "").replace(/^rupees\s*/, "") || null;
 }
 
 /**
@@ -206,7 +282,7 @@ export function displayValue(
   if (typeof value === "boolean") return value ? "On" : "Off";
   if (field.control.multiple && typeof value === "string") {
     const values = listOf(value);
-    if (values.length === 0) return "None";
+    if (values.length === 0) return "Not set";
     if (kind === "entity_picker") {
       return values.length === 1 ? "1 selected" : `${values.length} selected`;
     }
@@ -215,11 +291,12 @@ export function displayValue(
   if (typeof value === "string" && (kind === "select" || kind === "segmented")) {
     return optionFor(field, value)?.label ?? value;
   }
-  if (kind === "money_inr") return withUnit(moneyText(String(value)), control.unit);
+  if (isPercentFigure(field)) return `${String(value).replace(/\.0+$/, "")}%`;
+  if (kind === "money_inr") return withUnit(moneyText(String(value)), moneyUnit(field));
   if (kind === "percent" && typeof value === "number") return `${trimNumber(value * 100)}%`;
   if (kind === "duration" && typeof value === "number") return durationText(control, value);
   if (kind === "number" && typeof value === "number") {
-    return withUnit(formatCount(value), control.unit);
+    return countText(value, control.unit);
   }
   if (kind === "entity_picker" && typeof value === "string" && value !== "") {
     const named = labelOf?.(value);
@@ -231,7 +308,7 @@ export function displayValue(
   if (kind === "date" && typeof value === "string" && isCalendarDay(value)) {
     return formatDateShort(value);
   }
-  if (value === "") return "Empty";
+  if (value === "") return "Not set";
   return String(value);
 }
 
@@ -251,6 +328,16 @@ export function compareDecimal(a: string, b: string): number {
     BigInt(`${part.negative ? "-" : ""}${part.whole}${part.fraction.padEnd(width, "0")}` || "0");
   const diff = scaled(x) - scaled(y);
   return diff === BigInt(0) ? 0 : diff < BigInt(0) ? -1 : 1;
+}
+
+/** One end of a setting's range, with its unit: "60 seconds", "80%", "₹2,000". */
+export function boundText(field: ConfigField, bound: string): string {
+  const { unit } = field.control;
+  if (isPercentFigure(field)) return `${bound}%`;
+  if (controlKind(field) === "money_inr") return formatINRExact(bound);
+  const amount = Number(bound);
+  if (unit === "percent" || unit === "rupees" || unit === "dollars") return countText(amount, unit);
+  return withUnit(formatCount(amount), unit && amount === 1 ? singular(unit) : unit);
 }
 
 function boundsError(field: ConfigField, typed: string, shown: (bound: string) => string): string | null {
@@ -295,12 +382,20 @@ export function validateDraft(field: ConfigField, draft: string): string | null 
       : null;
   }
   if (kind === "number" || kind === "duration") {
-    if (!/^-?\d+$/.test(trimmed)) return "Use a whole number.";
-    return boundsError(field, trimmed, (bound) => withUnit(formatCount(Number(bound)), control.unit));
+    if (takesDecimals(field)) {
+      if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return "Use a number, like 0.05.";
+    } else if (!/^-?\d+$/.test(trimmed)) {
+      return "Use a whole number.";
+    }
+    return boundsError(field, trimmed, (bound) => boundText(field, bound));
+  }
+  if (isPercentFigure(field)) {
+    if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return "Use a percentage, like 18.";
+    return boundsError(field, trimmed, (bound) => boundText(field, bound));
   }
   if (kind === "money_inr") {
     if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return "Use an amount in rupees, like 4.50.";
-    return boundsError(field, trimmed, (bound) => formatINRExact(bound));
+    return boundsError(field, trimmed, (bound) => boundText(field, bound));
   }
   if (kind === "percent") {
     if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return "Use a percentage, like 30.";
@@ -312,7 +407,13 @@ export function validateDraft(field: ConfigField, draft: string): string | null 
       : "Use the ten-digit Indian mobile number, without +91.";
   }
   if (kind === "phone") {
-    return /^\+[1-9]\d{7,14}$/.test(trimmed.replace(/[\s-]/g, ""))
+    const full = trimmed.replace(/[\s-]/g, "");
+    if (!full.startsWith("+")) {
+      return /^\d{10}$/.test(full)
+        ? null
+        : "Use the ten-digit Indian mobile number. For another country, start with + and its code.";
+    }
+    return /^\+[1-9]\d{7,14}$/.test(full)
       ? null
       : "Use the full number with its country code, like +91 98765 43210.";
   }
@@ -327,7 +428,7 @@ export function validateDraft(field: ConfigField, draft: string): string | null 
   if (kind === "url" && !/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(trimmed)) {
     return `Use a full address, starting ${control.placeholder ?? "https://"}`;
   }
-  if (!patternMatches(control.pattern, trimmed)) {
+  if (!patternMatches(control.pattern, isTypedList(field) ? listOf(draft).join(",") : trimmed)) {
     return wrongFormat(field);
   }
   return null;
@@ -376,9 +477,16 @@ export function confirmPhrase(field: ConfigField, value: ConfigValue): string {
   return shown.length <= 24 ? shown : field.label;
 }
 
+const FIRST_SET_UP = "First set-up";
+
 /** A setting given its first value has an obvious reason; a change to one has not. */
 export function firstReason(field: ConfigField): string {
-  return field.value === null && field.source !== "db" ? "First set-up" : "";
+  return field.value === null && field.source !== "db" ? FIRST_SET_UP : "";
+}
+
+/** The reasons offered with one tap for this setting; "Other" opens a box beside them. */
+export function reasonsFor(field: ConfigField): readonly string[] {
+  return firstReason(field) ? [FIRST_SET_UP, ...REASON_PRESETS] : REASON_PRESETS;
 }
 
 // --- what state a setting is in --------------------------------------------------------
@@ -410,6 +518,9 @@ export interface AppliesCopy {
   tone: NoticeTone;
   /** What the operator still has to do, in full; the server's own caveat follows. */
   sentence: string;
+  /** The generic half of `sentence`, and the setting's own half ("" when it has none). */
+  help: string;
+  caveat: string;
 }
 
 function sentenceCase(text: string): string {
@@ -432,6 +543,8 @@ export function appliesCopy(field: ConfigField): AppliesCopy {
     label: timing.label,
     tone: timing.tone,
     sentence: covered ? caveat : caveat ? `${timing.help} ${caveat}` : timing.help,
+    help: timing.help,
+    caveat,
   };
 }
 
@@ -468,8 +581,7 @@ export function lockedReason(field: ConfigField): string {
   return appliesCopy(field).sentence;
 }
 
-/** The reasons offered with one tap; the operator can always write their own. */
-export const REASON_PRESETS: readonly string[] = [
+const REASON_PRESETS: readonly string[] = [
   "Correcting a mistake",
   "New details from the vendor",
   "Planned change",

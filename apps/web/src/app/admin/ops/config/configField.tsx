@@ -45,3 +45,13 @@ export function configState(query: {
 export function etagOf(field: ConfigField): string | null {
   return typeof field.etag === "string" && field.etag.length > 0 ? field.etag : null;
 }
+
+/** Whether a stored value can be taken away: there is a row, and a default to fall back to. */
+export function canReset(field: ConfigField): boolean {
+  return field.editable && field.source === "db" && field.has_default;
+}
+
+/** "Clear" when the default is no value at all, otherwise "Reset to default". */
+export function resetLabel(field: ConfigField): string {
+  return field.default === null || field.default === "" ? "Clear" : "Reset to default";
+}

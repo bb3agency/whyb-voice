@@ -1,42 +1,30 @@
 "use client";
 
-import { TEXT_ACTION } from "@/components/console/section";
-import { Section } from "@/components/console/section";
-import { useEffect, useState } from "react";
+import type { UseMutationResult } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
 
-import {
-  WithheldPanel,
-  forbiddenReason,
-  isForbidden,
-} from "@/app/admin/withheld";
+import { WithheldPanel, forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { WriteFailure } from "@/app/admin/writeFailure";
-import { BadgeCheck, Save, TriangleAlert } from "lucide-react";
-
-import { lookup } from "@/lib/lookup";
-import { withoutPadding } from "@/lib/numberDisplay";
+import { StatusPill } from "@/components/admin/kit";
+import { DatePicker } from "@/components/arc/calendar";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { todayIST } from "@/components/arc/ist-dates";
+import { Section } from "@/components/console/section";
+import { useFormValidation } from "@/components/formValidation";
+import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
   NoticeBox,
   ProblemNotice,
-  SECONDARY_BUTTON_SM,
   Skeleton,
   formatIST,
+  formatISTDate,
   istDateToInstant,
 } from "@/components/ui";
-import { DatePicker } from "@/components/arc/calendar";
-import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { todayIST } from "@/components/arc/ist-dates";
-import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
-import { useFormValidation } from "@/components/formValidation";
-import {
-  MonoValue,
-} from "@/app/admin/ops/opsLanguage";
-import {
-  useAttestTtsPrice,
-  type TtsPrice,
-} from "@/lib/api/opsTtsPricing";
+import { Why } from "@/components/why";
+import { providerLabel } from "@/lib/api/llmModels";
 import {
   useAttestEmbeddingPrice,
   useAttestInrLlmPrice,
@@ -46,89 +34,43 @@ import {
   type EmbeddingPrice,
   type InrLlmPrice,
   type ModelPrice,
-  type ModelPrices,
 } from "@/lib/api/opsModelPricing";
-import { providerLabel } from "@/lib/api/llmModels";
+import { useAttestTtsPrice, type TtsPrice } from "@/lib/api/opsTtsPricing";
+import { withoutPadding } from "@/lib/numberDisplay";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
-/** Every price form closes on success, so the confirmation lands where the form was. */
-const PRICE_FEEDBACK = { errorDisplay: "inline", successToast: "Price confirmed" } as const;
+import { Facts } from "./Facts";
+import { FormFoot } from "./FormFoot";
+import { modelName } from "./modelNames";
+import { LockedReason, MonoValue } from "./opsLanguage";
+import { RecordRow, type InlineForm } from "./RecordRow";
 
-/**
- * Closes an attest form once its write succeeded. Not a per-call `onSuccess`: the form owns
- * the feedback, and only `run` raises the toast from its own promise, which still settles
- * after the form has unmounted.
- */
-function useCloseOnSuccess(status: FeedbackStatus, onDone: () => void): void {
-  useEffect(() => {
-    if (status === "success") onDone();
-  }, [status, onDone]);
-}
+type Access = { allowed: boolean; reason: string | null };
+type Verdict = { label: string; tone: "ok" | "warn" | "neutral" };
 
 /**
- * Model prices — PLATFORM-CONFIG §5: the founder types the AUTHORITATIVE billing price for
- * each model, read off their own vendor console or invoice.
+ * What each model costs us, as the operator reads it off the vendor's invoice or price page.
  *
- * ## Why this panel exists
+ * A model is sold, and a call is costed, only on a price somebody confirmed here or one the
+ * catalogue holds from the vendor itself (`reference_verified`): the vendors' price pages cannot
+ * be read from this server (hard rule 7). A figure nobody confirmed is always marked so.
  *
- * Hard rule 7 has no REPORTED tier: a price is the one vendor claim that reaches
- * `unit_cost_paid`, so the engine's catalogue refuses to make a model selectable on an
- * unverified price. Every OpenAI and Google pricing page is egress-blocked from this
- * deployment, so those two legs can never be VERIFIED in the tree — the only price true for
- * this account is the one the operator reads off their invoice and attests here. Azure is
- * the exception: D-410 read its price first-hand, so it is offerable with no attestation
- * (`reference_verified`), and this panel says so rather than demanding a redundant one.
+ * Every price is the server's decimal string, or the string the operator typed, from end to end.
+ * It is never a JavaScript number: rounding four decimals down would be in every minute billed.
  *
- * ## Money is a string, end to end
- *
- * Every price rendered here is the server's decimal STRING, printed verbatim — never
- * `Number()`d. A per-token price through a JS float is a rounding error four decimals deep
- * in every minute billed (hard rule 7). The reference figure is shown GREYED as a pre-fill
- * to confirm against the invoice, never as the value.
- *
- * ## The three states, and why there is no fourth (BUILD-LOG §52)
- *
- * loading is a skeleton, unreadable is a refusal with NO rows (a price table rendered from
- * a failed read would show invented figures an operator would act on), and read is the
- * server's own rows. forbidden is the fourth of the same family — the server answered "not
- * you" — rendered as a withheld panel.
+ * Four lists, because the vendors bill four ways: in dollars per million tokens, in rupees per
+ * million tokens, in rupees per 1,000 spoken characters, and input tokens alone for the models
+ * that index documents. The rupee list is its own read, so one failed read never hides the other.
  */
-
-type PricingState =
-  | { status: "loading" }
-  | { status: "unreadable" }
-  | { status: "forbidden"; said: string | null }
-  | { status: "read"; list: ModelPrices };
-
-export function modelPricingState(query: {
-  data: ModelPrices | undefined;
-  error: unknown;
-  isLoading: boolean;
-}): PricingState {
-  if (isForbidden(query.error)) {
-    return { status: "forbidden", said: forbiddenReason(query.error) };
-  }
-  if (query.error) return { status: "unreadable" };
-  if (query.isLoading || !query.data) return { status: "loading" };
-  return { status: "read", list: query.data };
-}
-
-export function ModelPricingPanel({
-  access,
-}: {
-  access: { allowed: boolean; reason: string | null };
-}) {
+export function ModelPricingPanel({ access }: { access: Access }) {
   const query = useModelPrices();
-  const state = modelPricingState(query);
 
-  if (state.status === "forbidden") {
+  if (isForbidden(query.error)) {
     return (
       <WithheldPanel
         title="Model prices"
-        reason={
-          state.said ??
-          "Your admin role cannot manage platform configuration."
-        }
-        subject="This panel would list every model, its provider and the per-million-token price billing uses."
+        reason={forbiddenReason(query.error) ?? "Your admin role cannot manage platform configuration."}
+        subject="Every model, its company and the price per million tokens that billing uses."
       />
     );
   }
@@ -136,70 +78,43 @@ export function ModelPricingPanel({
   return (
     <Section
       title="Model prices"
-      description="What billing charges per million tokens for each model."
+      description="What each model costs us for a million tokens."
       info={
         <>
           <p>
-            In US dollars, or in rupees where the vendor bills in rupees. A model becomes
-            available to customers only once its vendor key is installed and its price is
-            confirmed.
+            In US dollars, or in rupees where the company bills in rupees. A model becomes
+            available to customers only once its key is installed and its price is confirmed.
           </p>
           <p className="mt-2">
-            Enter what your own vendor invoice or dashboard says — that figure is the only one
-            that&apos;s true for your account.
+            Enter what your own invoice or the company&apos;s dashboard says: that figure is the
+            only one that is true for your account.
           </p>
         </>
       }
     >
-      <div className="space-y-4">
-
-        {query.error && (
-          <ProblemNotice error={query.error} onRetry={() => query.refetch()} />
+      <div className="space-y-6">
+        {/* No rows from a failed read: made-up prices would be acted on. */}
+        {query.error && !query.data && (
+          <ProblemNotice
+            error={query.error}
+            what="We could not load the model prices"
+            onRetry={() => query.refetch()}
+          />
         )}
-        {state.status === "loading" && <Skeleton rows={4} />}
-
-        {state.status === "unreadable" && (
-          <NoticeBox
-            tone="warn"
-            title="We could not read the model prices"
-          >
-            <p className="mt-1">
-              No figures shown. See the error above.
-            </p>
-          </NoticeBox>
-        )}
-
-        {state.status === "read" && (
-          <ul className="divide-y divide-line border-t border-line">
-            {needsPriceFirst(state.list.prices).map((price) => (
-              <li key={price.model}>
+        {!query.error && !query.data && <Skeleton rows={4} label="Reading the model prices" />}
+        {!access.allowed && <LockedReason reason={access.reason} />}
+        {query.data && (
+          <PriceList>
+            {needsPriceFirst(query.data.prices).map((price) => (
+              <li key={price.model} className={ROW}>
                 <ModelPriceRow price={price} access={access} />
               </li>
             ))}
-          </ul>
+          </PriceList>
         )}
-
-        {/* Rupee-billed models sit with the other language models, on their own read so
-            a failure there never hides the dollar list, nor the reverse: rendered whatever
-            state the dollar list is in. */}
         <InrLlmPricesSection access={access} />
-
-        {/* THE VOICE LEG, on the same panel and for the same reason (D-547): a price an
-            operator reads off their own invoice is one act whichever vendor sold it, and
-            splitting the two would leave the newer one somewhere nobody looks. It is read
-            from the SAME payload — an API that does not publish it yet renders a stated
-            absence, never an empty table that reads as "no voices are priced". */}
-        {state.status === "read" && (
-          <TtsPricesSection rows={state.list.tts_prices} access={access} />
-        )}
-
-        {/* THE ENCODER LEG, on the same panel for the voice leg's reason (D-608). It is
-            LAST because it is the one an operator is least likely to be looking for and the
-            one whose absence is silent: the other two rows describe options a client cannot
-            pick, this one describes a capability everybody assumes is on. */}
-        {state.status === "read" && (
-          <EmbeddingPricesSection rows={state.list.embedding_prices} access={access} />
-        )}
+        {query.data && <TtsPricesSection rows={query.data.tts_prices} access={access} />}
+        {query.data && <EmbeddingPricesSection rows={query.data.embedding_prices} access={access} />}
       </div>
     </Section>
   );
@@ -226,1273 +141,788 @@ export function needsPriceFirst(prices: readonly ModelPrice[]): ModelPrice[] {
   return [...waiting, ...prices.filter((price) => neededPriceLine(price) === null)];
 }
 
-/**
- * The price of the one model calls answer with, on an engine's set-up page (D-1097). Not a
- * `ModelPriceRow`: its verdict is about what clients may choose, and clients choose none of
- * the models that run on our own key.
- */
-export function ModelPriceForCalls({
-  model,
-  access,
-}: {
-  model: string;
-  access: { allowed: boolean; reason: string | null };
-}) {
-  const query = useModelPrices();
-  const [open, setOpen] = useState(false);
-  // Once read, a later failed read keeps the form: it may be open and half typed.
-  if (query.error !== null && !query.data) {
-    return <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />;
-  }
-  if (!query.data) return <Skeleton rows={2} label="Reading the price" />;
-  const price = query.data.prices.find((row) => row.model === model);
-  if (price === undefined) return null;
-  const known = price.price_attested || price.reference_verified;
-  const input = price.input_usd_per_mtok ?? price.reference_input_usd_per_mtok;
-  const output = price.output_usd_per_mtok ?? price.reference_output_usd_per_mtok;
+const ROW = "py-3 last:pb-0";
+
+function PriceList({ children }: { children: ReactNode }) {
+  return <ul className="divide-y divide-line border-t border-line">{children}</ul>;
+}
+
+/** One headed list of prices inside the panel. */
+function PriceGroup({ title, note, children }: { title: string; note: ReactNode; children: ReactNode }) {
   return (
-    <section aria-labelledby="calls-model-price" className="space-y-3">
+    <section className="space-y-3">
       <div>
-        <h3 id="calls-model-price" className="text-body font-semibold text-ink">
-          What it costs us
-        </h3>
-        <p className="mt-0.5 max-w-prose text-body text-ink-muted">
-          {known
-            ? `US$${withoutPadding(input)} in and US$${withoutPadding(output)} out for a million tokens.`
-            : "Not recorded. Type what your Google invoice or Google's price page says."}
-        </p>
+        <h3 className="text-body font-semibold text-ink">{title}</h3>
+        <p className="max-w-prose text-meta text-ink-muted">{note}</p>
       </div>
-      {open ? (
-        <AttestForm price={price} onDone={() => setOpen(false)} />
-      ) : (
-        <button
-          type="button"
-          className={SECONDARY_BUTTON_SM}
-          disabled={!access.allowed}
-          title={access.reason ?? undefined}
-          onClick={() => setOpen(true)}
-        >
-          {known ? "Change the price" : "Enter the price"}
-        </button>
-      )}
+      {children}
     </section>
   );
 }
 
-/** The encoder's price on its own, for the set-up step that needs it (D-1142). */
-export function EmbeddingPrices({
-  access,
-}: {
-  access: { allowed: boolean; reason: string | null };
-}) {
-  const query = useModelPrices();
-  if (query.error !== null && !query.data) {
-    return <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />;
-  }
-  if (!query.data) return <Skeleton rows={2} label="Reading the price" />;
-  return <EmbeddingPricesSection rows={query.data.embedding_prices} access={access} />;
-}
-
-/** The one-line "can customers use this?" verdict, and the tone it renders in. */
-function verdict(price: ModelPrice): {
-  label: string;
-  tone: "ok" | "warn" | "neutral";
-} {
-  if (price.offerable) return { label: "Available to customers", tone: "ok" };
-  // Refused on calls; Pip, photo reading and the dashboard assists use it once it has a key
-  // and a price (D-786).
-  if (price.off_call_only) {
-    if (price.credential_installed && (price.price_attested || price.reference_verified))
-      return { label: "Not for calls: key and price in place", tone: "ok" };
-    return {
-      label: price.credential_installed
-        ? "Not for calls: needs a price"
-        : "Not for calls: needs a vendor key",
-      tone: "warn",
-    };
-  }
-  // MERIT FIRST. "Needs a vendor key and a price" is a to-do list, and printing one for a
-  // model this repository refuses on merit reads as three steps from available when it is
-  // not reachable at all. `neutral`, not `warn`: nothing here is wrong or waiting on
-  // anybody — the decision was taken, and the row below carries its ground.
-  if (price.withheld_reason != null)
-    return { label: "Not offered", tone: "neutral" };
-  const missing: string[] = [];
-  if (!price.credential_installed) missing.push("a vendor key");
-  // Billable == confirmed OR the catalogue figure is a first-hand vendor reading. So a model
-  // that is not available and not confirmed needs a price ONLY when its recorded price is
-  // not verified; when the recorded price IS verified the sole gap is the vendor key.
-  if (!price.price_attested && !price.reference_verified)
-    missing.push("a price");
-  return { label: `Needs ${missing.join(" and ")}`, tone: "warn" };
-}
-
-function ModelPriceRow({
+/** What every price row says: the name, one verdict under it, the price, what follows from it. */
+function PriceFacts({
+  name,
+  verdict,
   price,
-  access,
+  confirmed,
+  notes = [],
+  details,
 }: {
-  price: ModelPrice;
-  access: { allowed: boolean; reason: string | null };
+  name: string;
+  verdict: Verdict;
+  price: string;
+  /** False marks the figure as one nobody has checked against an invoice. */
+  confirmed: boolean;
+  notes?: readonly (string | null)[];
+  details: readonly (readonly [string, ReactNode])[];
 }) {
-  const [open, setOpen] = useState(false);
-  const v = verdict(price);
-  const needed = neededPriceLine(price);
-  const toneClass =
-    v.tone === "ok"
-      ? "text-brand"
-      : v.tone === "warn"
-        ? "text-warn"
-        : "text-ink-faint";
-
   return (
-    <div className="py-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-body text-ink">
-            <MonoValue>{price.model}</MonoValue>
-          </p>
-          <p className="mt-0.5 text-meta text-ink-muted">
-            {providerLabel(price.provider)}
-          </p>
-        </div>
-        <span
-          className={`inline-flex items-center gap-1 text-meta font-medium ${toneClass}`}
-        >
-          {price.offerable ? (
-            <BadgeCheck aria-hidden className="h-3.5 w-3.5" />
-          ) : (
-            <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-          )}
-          {v.label}
-        </span>
-      </div>
-      {needed !== null && (
-        <p className="mt-1 inline-flex items-center gap-1 text-meta font-medium text-warn">
-          <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-          {needed}
-        </p>
+    <div className="space-y-1">
+      <p className="text-body font-emphasis text-ink">{name}</p>
+      <StatusPill tone={verdict.tone}>{verdict.label}</StatusPill>
+      <p className="text-meta break-words text-ink">
+        {price}
+        {!confirmed && <span className="text-ink-muted">, not confirmed</span>}
+      </p>
+      {notes.map(
+        (note) =>
+          note && (
+            <p key={note} className="max-w-prose text-meta break-words text-ink-muted">
+              {note}
+            </p>
+          ),
       )}
-
-      <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-0.5 text-meta max-sm:[&>dd]:mb-1.5 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]">
-        <dt className="text-ink-muted">Input price (US$ per million tokens)</dt>
-        <dd className="text-ink">
-          {/* The confirmed figure as an exact string; the recorded price greyed when
-              there is no confirmed one yet. Never Number()d. */}
-          {price.input_usd_per_mtok ? (
-            <MonoValue>{price.input_usd_per_mtok}</MonoValue>
-          ) : (
-            <span className="text-ink-muted">
-              <MonoValue>{price.reference_input_usd_per_mtok}</MonoValue>{" "}
-              (recorded)
-            </span>
-          )}
-        </dd>
-        <dt className="text-ink-muted">
-          Output price (US$ per million tokens)
-        </dt>
-        <dd className="text-ink">
-          {price.output_usd_per_mtok ? (
-            <MonoValue>{price.output_usd_per_mtok}</MonoValue>
-          ) : (
-            <span className="text-ink-muted">
-              <MonoValue>{price.reference_output_usd_per_mtok}</MonoValue>{" "}
-              (recorded)
-            </span>
-          )}
-        </dd>
-        {price.price_attested && (
-          <>
-            <dt className="text-ink-muted">Cached input price (US$ per million tokens)</dt>
-            <dd className="text-ink">
-              {price.cached_input_usd_per_mtok ? (
-                <MonoValue>{price.cached_input_usd_per_mtok}</MonoValue>
-              ) : (
-                <span className="text-ink-muted">Not confirmed — cached input is billed at the input price</span>
-              )}
-            </dd>
-          </>
-        )}
-        {price.attested_at && (
-          <>
-            <dt className="text-ink-muted">Confirmed</dt>
-            <dd className="text-ink">
-              {formatIST(price.attested_at)}
-              {price.attested_by ? ` · ${price.attested_by}` : ""}
-            </dd>
-          </>
-        )}
-        {price.source_note && (
-          <>
-            <dt className="text-ink-muted">Source</dt>
-            <dd className="text-ink">{price.source_note}</dd>
-          </>
-        )}
-      </dl>
-
-      {/* WITHHELD ON MERIT replaces the price sentence rather than joining it: a model
-          refused on calls never becomes "available to customers" however its price is
-          attested. The sentence is the API's plain operator line
-          (`ops/model_price_routes._withheld_line`); the engineering ground stays in the
-          catalogue (`LlmModelSpec.withdrawn_reason`). */}
-      {price.withheld_reason != null ? (
-        <p className="mt-2 border-l-2 border-line py-1 pl-3 text-meta text-ink-muted">
-          {price.withheld_reason}
-          {price.off_call_only ? "" : " A price will not change that."}
-        </p>
-      ) : (
-        !price.price_attested && (
-          <p className="mt-2 text-meta text-ink-muted">
-            {price.reference_verified
-              ? "Vendor price on record. Confirming is optional."
-              : "Not offered to customers until you confirm a price. Check your invoice first."}
-          </p>
-        )
-      )}
-
-      {access.allowed ? (
-        <div className="mt-3">
-          {open ? (
-            <AttestForm price={price} onDone={() => setOpen(false)} />
-          ) : (
-            <button
-              type="button"
-              className={TEXT_ACTION}
-              aria-expanded={false}
-              onClick={() => setOpen(true)}
-            >
-              {price.price_attested ? "Update price" : "Confirm price"}
-            </button>
-          )}
-        </div>
-      ) : (
-        <p className="mt-3 text-meta text-ink-muted">
-          {access.reason ??
-            "Your admin account cannot change platform configuration."}
-        </p>
-      )}
+      <Why label="Details">
+        <Facts rows={details} />
+      </Why>
     </div>
   );
 }
 
-function AttestForm({
-  price,
-  onDone,
+const confirmedBy = (row: { attested_at: string | null; attested_by: string | null }): string | null =>
+  row.attested_at === null ? null : [formatIST(row.attested_at), row.attested_by].filter(Boolean).join(", ");
+
+const usd = (figure: string): string => `US$${withoutPadding(figure)}`;
+const inr = (figure: string): string => `₹${withoutPadding(figure)}`;
+
+/**
+ * The parts every price form ends with: where the figure was read, the word typed to confirm, and
+ * the buttons, with a refusal directly over them. The boxes above are each form's own.
+ */
+function PriceForm<Input>({
+  id,
+  inline,
+  save,
+  dirty,
+  sourceHint = "The invoice or price page, and its date.",
+  onSend,
+  children,
 }: {
-  price: ModelPrice;
-  onDone: () => void;
+  id: string;
+  inline: InlineForm;
+  save: UseMutationResult<unknown, Error, Input>;
+  /** Something is typed in the form's own boxes. */
+  dirty: boolean;
+  sourceHint?: string;
+  onSend: (sourceNote: string) => void;
+  children: (valid: ReturnType<typeof useFormValidation>) => ReactNode;
 }) {
-  const [inputUsd, setInputUsd] = useState("");
-  const [outputUsd, setOutputUsd] = useState("");
-  const [cachedUsd, setCachedUsd] = useState("");
-  const [sourceNote, setSourceNote] = useState("");
-  const [confirm, setConfirm] = useState("");
-
-  const save = useAttestModelPrice();
-  const saveFeedback = useActionFeedback(save, PRICE_FEEDBACK);
-  useCloseOnSuccess(saveFeedback.status, onDone);
-  // The word the operator TYPES to arm the save — a clean, short word rather than the raw
-  // step-up string the API checks. The real confirmation (`attest_model_price:<model>`)
-  // still goes on the wire, set inside `useAttestModelPrice`; conflating the two is how a
-  // copy change would quietly become an API change.
-  const word = "CONFIRM";
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const valid = useFormValidation();
-  // The three answers moved OUT of `ready` and onto the controls, where a press can say
-  // which one is missing. A button that goes dead because a box three rows up is empty is
-  // a refusal with no words in it. What stays is the typed confirmation — a gate, not an
-  // answer on the form.
-  const ready = confirmationMatches(confirm, word, "exact");
-
+  const [source, setSource] = useState("");
+  const [confirm, setConfirm] = useState("");
+  useUnsavedGuard(dirty || source.trim() !== "" || confirm !== "");
+  // A short word for the hand. The confirmation string the API checks is set inside each save
+  // hook, so changing this word can never change what is sent.
+  const ready = confirmationMatches(confirm, "CONFIRM", "exact");
   return (
     <form
-      className="space-y-3"
+      ref={inline.form}
+      className="space-y-4"
       noValidate
       onSubmit={valid.onSubmit(() => {
-        if (!ready || save.isPending) return;
-        saveFeedback.run(
-          {
-            model: price.model,
-            // The exact strings the operator typed — no Number(), no rounding (hard rule 7).
-            inputUsdPerMtok: inputUsd.trim(),
-            outputUsdPerMtok: outputUsd.trim(),
-            cachedInputUsdPerMtok: cachedUsd.trim() || undefined,
-            sourceNote: sourceNote.trim(),
-          },
-        );
+        if (ready && !save.isPending) onSend(source.trim());
       })}
     >
-      {save.error && <WriteFailure error={save.error} actionLabel="Confirm price" />}
-
+      {children(valid)}
       <label className="block">
-        <span className={FIELD_LABEL}>
-          Input price (US$ per million tokens)
-        </span>
+        <span className={FIELD_LABEL}>Read from</span>
         <input
-          {...valid.field("inputUsd", "Enter the input price you were billed.")}
-          required
-          value={inputUsd}
-          onChange={(e) => setInputUsd(e.target.value)}
-          // `text`, not `number`: a number input hands JS a float, and money must reach the
-          // server as the exact string that was typed.
-          inputMode="decimal"
-          placeholder={`${price.reference_input_usd_per_mtok} (recorded — check against your invoice)`}
-          className={`${FIELD} font-mono`}
-        />
-        {valid.error("inputUsd")}
-        <span className={FIELD_HINT}>
-          {price.reference_verified
-            ? "Recorded price is from the vendor."
-            : "Recorded price is unverified."}
-        </span>
-      </label>
-
-      <label className="block">
-        <span className={FIELD_LABEL}>
-          Output price (US$ per million tokens)
-        </span>
-        <input
-          {...valid.field("outputUsd", "Enter the output price you were billed.")}
-          required
-          value={outputUsd}
-          onChange={(e) => setOutputUsd(e.target.value)}
-          inputMode="decimal"
-          placeholder={`${price.reference_output_usd_per_mtok} (recorded — check against your invoice)`}
-          className={`${FIELD} font-mono`}
-        />
-        {valid.error("outputUsd")}
-      </label>
-
-      <label className="block">
-        <span className={FIELD_LABEL}>
-          Cached input price (US$ per million tokens, optional)
-        </span>
-        <input
-          value={cachedUsd}
-          onChange={(e) => setCachedUsd(e.target.value)}
-          inputMode="decimal"
-          className={`${FIELD} font-mono`}
-        />
-        <span className={FIELD_HINT}>
-          From the invoice&apos;s cached input line. Empty: billed at the input price.
-        </span>
-      </label>
-
-      <label className="block">
-        <span className={FIELD_LABEL}>Source</span>
-        <input
-          {...valid.field("sourceNote", "Say where you read this figure.")}
+          {...valid.field(`${id}-source`, "Say where you read this figure (at least 3 characters).")}
           required
           minLength={3}
-          value={sourceNote}
-          onChange={(e) => setSourceNote(e.target.value)}
-          placeholder="e.g. Azure invoice 2026-08, or openai.com/api/pricing read today"
+          maxLength={500}
+          value={source}
+          onChange={(e) => setSource(e.target.value)}
           className={FIELD}
         />
-        {valid.error("sourceNote")}
-        <span className={FIELD_HINT}>
-          Saved with the price, so others can check it.
-        </span>
+        {valid.error(`${id}-source`)}
+        <span className={FIELD_HINT}>{sourceHint}</span>
       </label>
-
       <TypedConfirmation
         match="exact"
-        id={`confirm-price-${price.model}`}
-        phrase={word}
+        id={`confirm-${id}`}
+        phrase="CONFIRM"
         value={confirm}
         onChange={setConfirm}
         hint="A correction is a new entry. Nothing is overwritten."
       />
-
-      <div className="flex gap-2">
+      <FormFoot
+        problem={save.error ? <WriteFailure error={save.error} actionLabel="Record the price" /> : null}
+        note={ready ? null : "Type CONFIRM to go on."}
+        onCancel={inline.cancel}
+      >
         <ActionButton
           type="submit"
-          variant="primary-sm"
           disabled={!ready}
-          status={saveFeedback.status}
-          successLabel="Confirmed"
+          status={feedback.status}
+          pendingLabel="Recording…"
+          successLabel="Recorded"
         >
-          <Save aria-hidden className="h-3.5 w-3.5" />
-          Confirm price
+          Record the price
         </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
-          Cancel
-        </button>
-      </div>
+      </FormFoot>
     </form>
   );
 }
 
-/**
- * ENCODERS — the price that decides whether a client's uploaded knowledge is INDEXED AT
- * ALL (D-608).
- *
- * ## Why this section says something different again from the two above it
- *
- * An unpriced language model is one model a client cannot choose; an unpriced voice is a
- * tier that cannot be sold. An unpriced ENCODER is a silent loss of capability on a
- * product everybody thinks is working: uploads still succeed, the knowledge base still
- * fills, the agent still answers — but only by word-matching, which on a question typed in
- * Telugu script answers 8 times in 100. Nothing errors and no screen turns red. So this
- * section leads with what is switched off, in the catalogue's own words, rather than with
- * a status token.
- *
- * ## There is no output price, and the form has no box for one
- *
- * An embedding request returns a vector: the vendor bills input tokens and nothing else.
- * The absence is in the type (`AttestEmbeddingPriceInput`), in the request model, in the
- * audit row and in the stored column — because a greyed "0.00" box is a box somebody
- * eventually types a number into, and that number would be a vendor price nobody published.
- */
-function EmbeddingPricesSection({
-  rows,
-  access,
+const AMOUNTS = "grid grid-cols-1 items-start gap-4 sm:grid-cols-3";
+
+/** One amount. A text box, not a number box: that would hand the server a rounded figure. */
+function Amount({
+  label,
+  name,
+  ask,
+  value,
+  onChange,
+  hint,
+  valid,
+  optional = false,
 }: {
-  rows: readonly EmbeddingPrice[];
-  access: { allowed: boolean; reason: string | null };
+  label: string;
+  name: string;
+  ask: string;
+  value: string;
+  onChange: (value: string) => void;
+  hint?: ReactNode;
+  valid: ReturnType<typeof useFormValidation>;
+  optional?: boolean;
 }) {
   return (
-    <section className="space-y-2 border-t border-line pt-4">
-      <div>
-        <h3 className="text-body font-semibold text-ink">Knowledge indexing prices</h3>
-        <p className="text-meta text-ink-muted">
-          What indexing client documents costs us, in US$ per million tokens.
-        </p>
-      </div>
+    <label className="block">
+      <span className={FIELD_LABEL}>{label}</span>
+      <input
+        {...(optional ? {} : valid.field(name, ask))}
+        required={!optional}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        inputMode="decimal"
+        className={`${FIELD} font-mono`}
+      />
+      {optional ? null : valid.error(name)}
+      {hint && <span className={FIELD_HINT}>{hint}</span>}
+    </label>
+  );
+}
 
-      {rows.length === 0 ? (
-        // NOT a zero. `ModelPricesOut.embedding_prices` is required, so a well-behaved
-        // server always sends both encoders and this is unreachable through it — but the
-        // thing an empty table would claim ("nothing here costs anything") is the opposite
-        // of the truth, and it is the claim that gets an upload indexed for free on paper.
-        <NoticeBox
-          tone="warn"
-          title="This deployment did not send any indexing prices"
-        >
-          <p className="mt-1">
-            Treat this as unknown, not free.
-          </p>
-        </NoticeBox>
-      ) : (
-        <ul className="divide-y divide-line border-t border-line [&>li:last-child>div]:pb-0">
-          {rows.map((row) => (
-            <li key={row.model}>
-              <EmbeddingPriceRow price={row} access={access} />
-            </li>
-          ))}
-        </ul>
-      )}
+/* -- models billed in dollars ------------------------------------------------------- */
+
+const priceKnown = (price: ModelPrice): boolean => price.price_attested || price.reference_verified;
+
+function dollarLine(price: ModelPrice): string {
+  const input = price.input_usd_per_mtok ?? price.reference_input_usd_per_mtok;
+  const output = price.output_usd_per_mtok ?? price.reference_output_usd_per_mtok;
+  return `${usd(input)} in and ${usd(output)} out for a million tokens`;
+}
+
+/** Whether customers can use a model, and what is missing when they cannot. */
+function verdict(price: ModelPrice): Verdict {
+  if (price.offerable) return { label: "Available to customers", tone: "ok" };
+  // Refused on calls; Pip, photo reading and the dashboard assists use it once it has a key
+  // and a price (D-786).
+  if (price.off_call_only) {
+    if (price.credential_installed && priceKnown(price))
+      return { label: "Not for calls: key and price in place", tone: "ok" };
+    return {
+      label: price.credential_installed ? "Not for calls: needs a price" : "Not for calls: needs a vendor key",
+      tone: "warn",
+    };
+  }
+  // Before the list of what is missing: a model we refuse on merit is not two steps from being
+  // sold, and nothing about it is waiting on anybody.
+  if (price.withheld_reason != null) return { label: "Not offered", tone: "neutral" };
+  const missing: string[] = [];
+  if (!price.credential_installed) missing.push("a vendor key");
+  if (!priceKnown(price)) missing.push("a price");
+  return { label: `Needs ${missing.join(" and ")}`, tone: "warn" };
+}
+
+/** Why a model is not sold, or what confirming its price would do. */
+function modelNote(price: ModelPrice): string | null {
+  // The API's own plain line (`ops/model_price_routes._withheld_line`).
+  if (price.withheld_reason != null)
+    return price.withheld_reason + (price.off_call_only ? "" : " A price will not change that.");
+  if (price.price_attested) return null;
+  return price.reference_verified
+    ? "The price is the company's own published one. Confirming it is optional."
+    : "Not offered to customers until you confirm a price. Check your invoice first.";
+}
+
+function modelDetails(price: ModelPrice): readonly (readonly [string, ReactNode])[] {
+  return [
+    ["Company", providerLabel(price.provider)],
+    ["Model id", <MonoValue key="id">{price.model}</MonoValue>],
+    ["Input price", usd(price.input_usd_per_mtok ?? price.reference_input_usd_per_mtok)],
+    ["Output price", usd(price.output_usd_per_mtok ?? price.reference_output_usd_per_mtok)],
+    [
+      "Cached input price",
+      price.cached_input_usd_per_mtok
+        ? usd(price.cached_input_usd_per_mtok)
+        : price.price_attested
+          ? "Not confirmed, so billed at the input price"
+          : null,
+    ],
+    ["Confirmed", confirmedBy(price)],
+    ["Read from", price.source_note],
+  ];
+}
+
+function ModelPriceRow({ price, access }: { price: ModelPrice; access: Access }) {
+  const name = modelName(price.model);
+  return (
+    <RecordRow
+      name={`${name} price`}
+      recorded={price.price_attested}
+      access={access}
+      form={(inline) => <ModelPriceForm price={price} inline={inline} />}
+    >
+      <PriceFacts
+        name={name}
+        verdict={verdict(price)}
+        price={dollarLine(price)}
+        confirmed={priceKnown(price)}
+        notes={[neededPriceLine(price), modelNote(price)]}
+        details={modelDetails(price)}
+      />
+    </RecordRow>
+  );
+}
+
+/**
+ * The price of the one model calls answer with, on an engine's set-up page (D-1097). Without the
+ * list's verdict: that is about what clients may choose, and clients choose none of the models
+ * that run on our own key.
+ */
+export function ModelPriceForCalls({ model, access }: { model: string; access: Access }) {
+  const query = useModelPrices();
+  // Once read, a later failed read keeps the row: its form may be open and half typed.
+  if (!query.data) {
+    return query.error === null ? (
+      <Skeleton rows={2} label="Reading the price" />
+    ) : (
+      <ProblemNotice
+        error={query.error}
+        what="We could not load the model's price"
+        onRetry={() => void query.refetch()}
+      />
+    );
+  }
+  const price = query.data.prices.find((row) => row.model === model);
+  if (price === undefined) return null;
+  return (
+    <section aria-labelledby="calls-model-price">
+      <RecordRow
+        name={`${modelName(price.model)} price`}
+        recorded={priceKnown(price)}
+        access={access}
+        form={(inline) => <ModelPriceForm price={price} inline={inline} />}
+      >
+        <h3 id="calls-model-price" className="text-body font-semibold text-ink">
+          What it costs us
+        </h3>
+        <p className="mt-0.5 max-w-prose text-body text-ink-muted">
+          {priceKnown(price)
+            ? `${dollarLine(price)}.`
+            : "Not recorded. Type what your Google invoice or Google's price page says."}
+        </p>
+      </RecordRow>
     </section>
   );
 }
 
-/** The one-line verdict for an encoder. Not the model row's verdict and not the voice's:
- *  nothing is "offered" here, so the question is whether uploads are being indexed. */
-export function embeddingVerdict(price: EmbeddingPrice): {
-  label: string;
-  tone: "ok" | "warn";
-} {
-  if (price.usable) return { label: "Indexing uploads", tone: "ok" };
-  const missing: string[] = [];
-  if (!price.credential_installed) missing.push("a vendor key");
-  if (!price.price_attested && !price.reference_verified) missing.push("a confirmed price");
-  if (missing.length === 0) return { label: "Not indexing", tone: "warn" };
-  return { label: `Off — needs ${missing.join(" and ")}`, tone: "warn" };
-}
-
-function EmbeddingPriceRow({
-  price,
-  access,
-}: {
-  price: EmbeddingPrice;
-  access: { allowed: boolean; reason: string | null };
-}) {
-  const [open, setOpen] = useState(false);
-  const v = embeddingVerdict(price);
-
+function ModelPriceForm({ price, inline }: { price: ModelPrice; inline: InlineForm }) {
+  const save = useAttestModelPrice();
+  const [input, setInput] = useState("");
+  const [output, setOutput] = useState("");
+  const [cached, setCached] = useState("");
+  const from = price.reference_verified ? "The company publishes" : "We noted, unchecked,";
   return (
-    <div className="py-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-body text-ink">
-            <MonoValue>{price.model}</MonoValue>
-          </p>
-          <p className="mt-0.5 text-meta text-ink-muted">
-            {providerLabel(price.provider)} · {price.dimensions}-number vectors
-          </p>
-        </div>
-        <span
-          className={`inline-flex items-center gap-1 text-meta font-medium ${
-            v.tone === "ok" ? "text-brand" : "text-warn"
-          }`}
-        >
-          {price.usable ? (
-            <BadgeCheck aria-hidden className="h-3.5 w-3.5" />
-          ) : (
-            <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-          )}
-          {v.label}
-        </span>
-      </div>
-
-      <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-0.5 text-meta max-sm:[&>dd]:mb-1.5 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]">
-        <dt className="text-ink-muted">Used for</dt>
-        <dd className="text-ink">{price.used_for}</dd>
-        <dt className="text-ink-muted">Input price (US$ per million tokens)</dt>
-        <dd className="text-ink">
-          {price.input_usd_per_mtok ? (
-            <MonoValue>{price.input_usd_per_mtok}</MonoValue>
-          ) : (
-            <span className="text-ink-muted">
-              <MonoValue>{price.reference_input_usd_per_mtok}</MonoValue> (recorded)
-            </span>
-          )}
-        </dd>
-        {price.attested_at && (
-          <>
-            <dt className="text-ink-muted">Confirmed</dt>
-            <dd className="text-ink">
-              {formatIST(price.attested_at)}
-              {price.attested_by ? ` · ${price.attested_by}` : ""}
-            </dd>
-          </>
-        )}
-        {price.source_note && (
-          <>
-            <dt className="text-ink-muted">Source</dt>
-            <dd className="text-ink">{price.source_note}</dd>
-          </>
-        )}
-      </dl>
-
-      {/* THE GROUND, not a status. An operator who reads "needs a price" does not know
-          that in the meantime their clients' documents are being found by word-matching
-          alone — which is the whole cost of leaving this row alone, and the sentence they
-          need in order to decide whether to go and find the invoice. */}
-      {!price.usable && (
-        <div className="mt-2 border-l-2 border-line py-1 pl-3">
-          <p className="text-meta font-medium text-ink">
-            Uploads are being indexed by word-matching only
-          </p>
-          <p className="mt-1 text-meta leading-relaxed text-ink-muted">
-            Until confirmed, {price.used_for} stays off. Searches in another script
-            usually miss.
-            {!price.reference_verified &&
-              " The recorded price is unverified; check your invoice."}
-          </p>
-        </div>
-      )}
-
-      {access.allowed ? (
-        <div className="mt-3">
-          {open ? (
-            <EmbeddingAttestForm price={price} onDone={() => setOpen(false)} />
-          ) : (
-            <button
-              type="button"
-              className={TEXT_ACTION}
-              aria-expanded={false}
-              onClick={() => setOpen(true)}
-            >
-              {price.price_attested ? "Update price" : "Confirm price"}
-            </button>
-          )}
-        </div>
-      ) : (
-        <p className="mt-3 text-meta text-ink-muted">
-          {access.reason ?? "Your admin account cannot change platform configuration."}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function EmbeddingAttestForm({
-  price,
-  onDone,
-}: {
-  price: EmbeddingPrice;
-  onDone: () => void;
-}) {
-  const [inputUsd, setInputUsd] = useState("");
-  const [sourceNote, setSourceNote] = useState("");
-  const [confirm, setConfirm] = useState("");
-
-  const save = useAttestEmbeddingPrice();
-  const saveFeedback = useActionFeedback(save, PRICE_FEEDBACK);
-  useCloseOnSuccess(saveFeedback.status, onDone);
-  const word = "CONFIRM";
-  const valid = useFormValidation();
-  const ready = confirmationMatches(confirm, word, "exact");
-
-  return (
-    <form
-      className="space-y-3"
-      noValidate
-      onSubmit={valid.onSubmit(() => {
-        if (!ready || save.isPending) return;
-        saveFeedback.run(
+    <PriceForm
+      id={`price-${price.model}`}
+      inline={inline}
+      save={save}
+      dirty={[input, output, cached].some((text) => text.trim() !== "")}
+      onSend={(sourceNote) =>
+        save.mutate(
           {
             model: price.model,
-            // The exact string the operator typed — no Number(), no rounding (hard rule 7).
-            inputUsdPerMtok: inputUsd.trim(),
-            sourceNote: sourceNote.trim(),
+            // The strings as typed: no Number(), no rounding (hard rule 7).
+            inputUsdPerMtok: input.trim(),
+            outputUsdPerMtok: output.trim(),
+            cachedInputUsdPerMtok: cached.trim() || undefined,
+            sourceNote,
           },
-        );
-      })}
+          { onSuccess: inline.saved },
+        )
+      }
     >
-      {save.error && <WriteFailure error={save.error} actionLabel="Confirm price" />}
-
-      <label className="block">
-        <span className={FIELD_LABEL}>Input price (US$ per million tokens)</span>
-        <input
-          {...valid.field("embeddingInputUsd", "Enter the input price you were billed.")}
-          required
-          value={inputUsd}
-          onChange={(e) => setInputUsd(e.target.value)}
-          // `text`, not `number`: a number input hands JS a float, and money must reach the
-          // server as the exact string that was typed.
-          inputMode="decimal"
-          placeholder={`${price.reference_input_usd_per_mtok} (recorded — check against your invoice)`}
-          className={`${FIELD} font-mono`}
-        />
-        {valid.error("embeddingInputUsd")}
-        {/* NO OUTPUT FIELD, and the sentence says why rather than leaving a gap that reads
-            as an unfinished form. */}
-        <span className={FIELD_HINT}>
-          No output price: this model returns numbers, not words.
-        </span>
-      </label>
-
-      <label className="block">
-        <span className={FIELD_LABEL}>Source</span>
-        <input
-          {...valid.field("embeddingSourceNote", "Say where you read this figure.")}
-          required
-          minLength={3}
-          value={sourceNote}
-          onChange={(e) => setSourceNote(e.target.value)}
-          placeholder="e.g. Azure billing export 2026-09, embedding input tokens"
-          className={FIELD}
-        />
-        {valid.error("embeddingSourceNote")}
-        <span className={FIELD_HINT}>
-          Saved with the price, so others can check it.
-        </span>
-      </label>
-
-      <TypedConfirmation
-        match="exact"
-        id={`confirm-embedding-price-${price.model}`}
-        phrase={word}
-        value={confirm}
-        onChange={setConfirm}
-        hint="A correction is added as a new entry — nothing is overwritten."
-      />
-
-      <div className="flex gap-2">
-        <ActionButton
-          type="submit"
-          variant="primary-sm"
-          disabled={!ready}
-          status={saveFeedback.status}
-          successLabel="Confirmed"
-        >
-          <Save aria-hidden className="h-3.5 w-3.5" />
-          Confirm price
-        </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
-          Cancel
-        </button>
-      </div>
-    </form>
+      {(valid) => (
+        <fieldset>
+          <legend className="mb-2 text-meta text-ink-muted">US dollars for a million tokens</legend>
+          <div className={AMOUNTS}>
+            <Amount
+              label="Input price"
+              name="inputUsd"
+              ask="Enter the input price you were billed."
+              value={input}
+              onChange={setInput}
+              hint={`${from} ${withoutPadding(price.reference_input_usd_per_mtok)}. Check your invoice.`}
+              valid={valid}
+            />
+            <Amount
+              label="Output price"
+              name="outputUsd"
+              ask="Enter the output price you were billed."
+              value={output}
+              onChange={setOutput}
+              hint={`${from} ${withoutPadding(price.reference_output_usd_per_mtok)}.`}
+              valid={valid}
+            />
+            <Amount
+              label="Cached input price (optional)"
+              name="cachedUsd"
+              ask=""
+              value={cached}
+              onChange={setCached}
+              hint="The invoice's cached input line. Empty: billed at the input price."
+              valid={valid}
+              optional
+            />
+          </div>
+        </fieldset>
+      )}
+    </PriceForm>
   );
 }
+
+/* -- models billed in rupees --------------------------------------------------------- */
 
 /**
- * VOICE (TTS) PRICES — the leg where an unattested price BLOCKS A TIER rather than merely
- * looking empty.
- *
- * ## Why this section says something stronger than the model rows above it
- *
- * A language model with no attested price is one model a client cannot choose. A VOICE with
- * no attested price is a whole product tier that cannot be sold — and the failure mode if
- * we shipped it anyway is worse than an unavailable option, because the vendor bills us
- * directly under BYOK and the engine reports the synthesizer leg as ₹0. Every Cartesia
- * minute would then meter as free and the margin board would show a profit that does not
- * exist (`ops/model_pricing.tts_price_is_billable` is the one door; hard rule 7).
- *
- * ## The vendor is named, deliberately
- *
- * No client-facing surface names a vendor as a product tier — they read "Clear" and
- * "Studio". THIS SCREEN IS THE EXCEPTION and it must be: an operator typing a figure off a
- * Cartesia invoice, or installing a Cartesia key next door, needs to know which of the two
- * names on the row is the one their invoice is headed with. Both are printed, and the tier
- * label crosses the wire rather than being spelled again here.
+ * Sarvam 105B, the assistant's standby and the first reading of a call after it ends. Until its
+ * price is confirmed those calls are recorded at no cost (hard rule 7). The cost is ours: it is
+ * never charged to a client's AI allowance.
  */
-function TtsPricesSection({
-  rows,
-  access,
-}: {
-  rows: readonly TtsPrice[];
-  access: { allowed: boolean; reason: string | null };
-}) {
-  return (
-    <section className="space-y-2 border-t border-line pt-4">
-      <div>
-        <h3 className="text-body font-semibold text-ink">Voice prices</h3>
-        <p className="text-meta text-ink-muted">
-          What 1,000 spoken characters cost us per voice, in rupees. On a monthly plan,
-          divide the plan price by the characters it buys.
-        </p>
-      </div>
-
-      {rows.length === 0 ? (
-        // NOT a zero, and this branch is KEPT rather than deleted with the validator it
-        // used to serve. `ModelPricesOut.tts_prices` is required now, so a well-behaved
-        // server always sends both voices and this is unreachable through it — but an
-        // empty list is a cheap net against a server regression, and the thing it prevents
-        // is a section that renders as a confident nothing. "We do not know" and "no voice
-        // costs anything" are opposite claims (§52, hard rule 11), and the second is the
-        // one that gets a Cartesia minute metered as free.
-        <NoticeBox
-          tone="warn"
-          title="This deployment did not send any voice prices"
-        >
-          <p className="mt-1">
-            A voice with no confirmed price cannot be sold. Treat it as unknown, not free.
-          </p>
-        </NoticeBox>
-      ) : (
-        <ul className="divide-y divide-line border-t border-line">
-          {rows.map((row) => (
-            <li key={row.provider}>
-              <TtsPriceRow price={row} access={access} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-/** The one-line verdict for a voice, and why it is not the model row's verdict. */
-export function ttsVerdict(price: TtsPrice): { label: string; tone: "ok" | "warn" } {
-  if (price.offerable) return { label: "On sale to customers", tone: "ok" };
-  const missing: string[] = [];
-  if (!price.credential_installed) missing.push("a vendor key");
-  if (!price.price_billable) missing.push("a confirmed price");
-  if (missing.length === 0) return { label: "Not on sale", tone: "warn" };
-  return { label: `Blocked — needs ${missing.join(" and ")}`, tone: "warn" };
-}
-
-function TtsPriceRow({
-  price,
-  access,
-}: {
-  price: TtsPrice;
-  access: { allowed: boolean; reason: string | null };
-}) {
-  const [open, setOpen] = useState(false);
-  const v = ttsVerdict(price);
-
-  return (
-    <div className="py-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          {/* VENDOR, then the tier the client reads, then the synthesizer model. Three
-              facts an operator needs together: whose invoice, which product, which model
-              id the engine is actually asked for. */}
-          <p className="text-body text-ink">
-            {providerLabel(price.provider)} · {price.tier_label}
-          </p>
-          <p className="mt-0.5 text-meta text-ink-muted">
-            <MonoValue>{price.tts_model}</MonoValue>
-          </p>
-        </div>
-        <span
-          className={`inline-flex items-center gap-1 text-meta font-medium ${
-            v.tone === "ok" ? "text-brand" : "text-warn"
-          }`}
-        >
-          {v.tone === "ok" ? (
-            <BadgeCheck aria-hidden className="h-3.5 w-3.5" />
-          ) : (
-            <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-          )}
-          {v.label}
-        </span>
-      </div>
-
-      <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-0.5 text-meta max-sm:[&>dd]:mb-1.5 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]">
-        <dt className="text-ink-muted">Price (₹ per 1,000 characters)</dt>
-        <dd className="text-ink">
-          {price.inr_per_1k_chars ? (
-            <MonoValue>{price.inr_per_1k_chars}</MonoValue>
-          ) : (
-            <span className="text-ink-muted">not confirmed</span>
-          )}
-        </dd>
-        {price.attested_at && (
-          <>
-            <dt className="text-ink-muted">Confirmed</dt>
-            <dd className="text-ink">
-              {formatIST(price.attested_at)}
-              {price.attested_by ? ` · ${price.attested_by}` : ""}
-            </dd>
-          </>
-        )}
-        {price.source_note && (
-          <>
-            <dt className="text-ink-muted">Source</dt>
-            <dd className="text-ink">{price.source_note}</dd>
-          </>
-        )}
-      </dl>
-
-      {/* THE CONSEQUENCE, NOT THE GAP. "No price yet" is a blank; this is what the blank
-          does — the voice cannot be offered, and if it somehow were, its minutes would
-          meter at nothing. A leg that needs no attestation says WHY in the server's words
-          rather than looking like an oversight. */}
-      {price.billable_without_attestation_reason ? (
-        <p className="mt-2 text-meta text-ink-muted">
-          {price.billable_without_attestation_reason}
-        </p>
-      ) : !price.price_attested ? (
-        <div className="mt-2 border-l-2 border-line py-1 pl-3">
-          <p className="text-meta font-medium text-ink">
-            This voice cannot be sold until its price is confirmed
-          </p>
-          <p className="mt-1 text-meta leading-relaxed text-ink-muted">
-            We pay {providerLabel(price.provider)} directly, so the platform reports ₹0.
-            Without your figure, its minutes would meter as free.
-          </p>
-        </div>
-      ) : null}
-
-      {access.allowed ? (
-        <div className="mt-3">
-          {open ? (
-            <AttestTtsForm price={price} onDone={() => setOpen(false)} />
-          ) : (
-            <button
-              type="button"
-              className={TEXT_ACTION}
-              aria-expanded={false}
-              onClick={() => setOpen(true)}
-            >
-              {price.price_attested ? "Update price" : "Confirm price"}
-            </button>
-          )}
-        </div>
-      ) : (
-        <p className="mt-3 text-meta text-ink-muted">
-          {access.reason ?? "Your admin account cannot change platform configuration."}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function AttestTtsForm({ price, onDone }: { price: TtsPrice; onDone: () => void }) {
-  const [inr, setInr] = useState("");
-  const [sourceNote, setSourceNote] = useState("");
-  const [confirm, setConfirm] = useState("");
-
-  const save = useAttestTtsPrice();
-  const saveFeedback = useActionFeedback(save, PRICE_FEEDBACK);
-  useCloseOnSuccess(saveFeedback.status, onDone);
-  const word = "CONFIRM";
-  const valid = useFormValidation();
-  const ready = confirmationMatches(confirm, word, "exact");
-
-  return (
-    <form
-      className="space-y-3"
-      noValidate
-      onSubmit={valid.onSubmit(() => {
-        if (!ready || save.isPending) return;
-        saveFeedback.run(
-          {
-            provider: price.provider,
-            // The exact string typed — no Number(), no rounding (hard rule 7). ₹3.4496 is
-            // four decimals of a division somebody did against an invoice.
-            inrPer1kChars: inr.trim(),
-            sourceNote: sourceNote.trim(),
-          },
-        );
-      })}
-    >
-      {save.error && <WriteFailure error={save.error} actionLabel="Confirm price" />}
-
-      <label className="block">
-        <span className={FIELD_LABEL}>Price (₹ per 1,000 characters)</span>
-        <input
-          {...valid.field("inrPer1k", "Enter the rate your plan works out to.")}
-          required
-          value={inr}
-          onChange={(e) => setInr(e.target.value)}
-          inputMode="decimal"
-          className={`${FIELD} font-mono`}
-        />
-        {valid.error("inrPer1k")}
-        <span className={FIELD_HINT}>
-          On a monthly plan: the committed spend divided by the characters it buys. Characters
-          beyond the allotment cost whatever the vendor&apos;s overage rate is, which we have
-          not read anywhere — so name the plan and the period below.
-        </span>
-      </label>
-
-      <label className="block">
-        <span className={FIELD_LABEL}>Source</span>
-        <input
-          {...valid.field("ttsSourceNote", "Say where this figure came from.")}
-          required
-          minLength={3}
-          value={sourceNote}
-          onChange={(e) => setSourceNote(e.target.value)}
-          placeholder="e.g. Cartesia Startup plan, Sep 2026 invoice: ₹4,312 ÷ 1.25M chars"
-          className={FIELD}
-        />
-        {valid.error("ttsSourceNote")}
-      </label>
-
-      <TypedConfirmation
-        match="exact"
-        id={`confirm-tts-price-${price.provider}`}
-        phrase={word}
-        value={confirm}
-        onChange={setConfirm}
-        hint="A correction is added as a new entry — nothing is overwritten — so a past month still resolves the price that was live in it."
-      />
-
-      <div className="flex gap-2">
-        <ActionButton
-          type="submit"
-          variant="primary-sm"
-          disabled={!ready}
-          status={saveFeedback.status}
-          successLabel="Confirmed"
-        >
-          <Save aria-hidden className="h-3.5 w-3.5" />
-          Confirm price
-        </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
-}
-
-/**
- * RUPEE-BILLED MODELS (Sarvam 105B): the assistant's standby and the first post-call
- * extraction pass. The vendor invoices in rupees with three rungs, so these rows have their
- * own read and their own form rather than a dollar row with an invented exchange.
- *
- * Until a row is confirmed, that model's calls are recorded with no cost: the reference is
- * printed beside its source and date as the pre-fill to check, never as the figure billed
- * (hard rule 7). The cost is ours either way; it is never charged to a client's AI quota.
- */
-function InrLlmPricesSection({
-  access,
-}: {
-  access: { allowed: boolean; reason: string | null };
-}) {
+function InrLlmPricesSection({ access }: { access: Access }) {
   const query = useInrLlmPrices();
-
   return (
-    <section className="space-y-2 border-t border-line pt-4">
-      <div>
-        <h3 className="text-body font-semibold text-ink">Billed in rupees</h3>
-        <p className="text-meta text-ink-muted">
-          Models whose vendor bills us in rupees per million tokens. We absorb this cost;
-          it is never charged to a client&apos;s AI allowance.
-        </p>
-      </div>
-
-      {isForbidden(query.error) ? (
-        <p className="text-meta text-ink-muted">
-          {forbiddenReason(query.error) ??
-            "Your admin role cannot manage platform configuration."}
-        </p>
+    <PriceGroup
+      title="Billed in rupees"
+      note="Models whose company bills us in rupees. We pay this; it is never taken from a client's AI allowance."
+    >
+      {query.data ? (
+        query.data.prices.length === 0 ? (
+          <p className="text-meta text-ink-muted">No model is billed in rupees here.</p>
+        ) : (
+          <PriceList>
+            {query.data.prices.map((row) => (
+              <li key={row.model} className={ROW}>
+                <InrLlmPriceRow price={row} access={access} />
+              </li>
+            ))}
+          </PriceList>
+        )
+      ) : isForbidden(query.error) ? (
+        <LockedReason reason={forbiddenReason(query.error) ?? "Your admin role cannot see these prices."} />
       ) : query.error ? (
-        <ProblemNotice error={query.error} onRetry={() => query.refetch()} />
-      ) : query.isLoading || !query.data ? (
-        <Skeleton rows={2} />
-      ) : query.data.prices.length === 0 ? (
-        <p className="text-meta text-ink-muted">
-          No platform model is billed in rupees on this deployment.
-        </p>
+        <ProblemNotice
+          error={query.error}
+          what="We could not load the rupee prices"
+          onRetry={() => query.refetch()}
+        />
       ) : (
-        <ul className="divide-y divide-line border-t border-line">
-          {query.data.prices.map((row) => (
-            <li key={row.model}>
-              <InrLlmPriceRow price={row} access={access} />
-            </li>
-          ))}
-        </ul>
+        <Skeleton rows={2} label="Reading the rupee prices" />
       )}
-    </section>
+    </PriceGroup>
   );
 }
 
-/** Model ids as a person says them; an unknown id prints as itself. */
-export const INR_MODEL_LABELS: Record<string, string> = {
-  "sarvam-105b": "Sarvam 105B",
-};
-
-export function inrLlmVerdict(price: InrLlmPrice): { label: string; tone: "ok" | "warn" } {
+export function inrLlmVerdict(price: InrLlmPrice): Verdict {
   return price.billable
     ? { label: "Price confirmed", tone: "ok" }
     : { label: "Recorded at no cost until confirmed", tone: "warn" };
 }
 
-function InrFigure({
-  attested,
-  reference,
-}: {
-  attested: string | null;
-  reference: string;
-}) {
-  // Strings verbatim, never Number()d (hard rule 7).
-  return attested ? (
-    <MonoValue>{attested}</MonoValue>
-  ) : (
-    <span className="text-ink-muted">
-      <MonoValue>{reference}</MonoValue> (reference)
-    </span>
-  );
-}
-
-function InrLlmPriceRow({
-  price,
-  access,
-}: {
-  price: InrLlmPrice;
-  access: { allowed: boolean; reason: string | null };
-}) {
-  const [open, setOpen] = useState(false);
-  const v = inrLlmVerdict(price);
-  const label = lookup(INR_MODEL_LABELS, price.model);
-
+function InrLlmPriceRow({ price, access }: { price: InrLlmPrice; access: Access }) {
+  const name = modelName(price.model);
+  const input = price.in_inr_per_mtok ?? price.reference_in_inr_per_mtok;
+  const output = price.out_inr_per_mtok ?? price.reference_out_inr_per_mtok;
+  // A confirmed price without a cached figure is a real answer: the company has none.
+  const cached = price.billable ? price.cached_in_inr_per_mtok : price.reference_cached_in_inr_per_mtok;
   return (
-    <div className="py-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-body text-ink">{label ?? <MonoValue>{price.model}</MonoValue>}</p>
-          {label && (
-            <p className="mt-0.5 text-meta text-ink-muted">
-              <MonoValue>{price.model}</MonoValue>
-            </p>
-          )}
-        </div>
-        <span
-          className={`inline-flex items-center gap-1 text-meta font-medium ${
-            v.tone === "ok" ? "text-brand" : "text-warn"
-          }`}
-        >
-          {v.tone === "ok" ? (
-            <BadgeCheck aria-hidden className="h-3.5 w-3.5" />
-          ) : (
-            <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-          )}
-          {v.label}
-        </span>
-      </div>
-
-      <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-0.5 text-meta max-sm:[&>dd]:mb-1.5 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]">
-        <dt className="text-ink-muted">Input (₹ per million tokens)</dt>
-        <dd className="text-ink">
-          <InrFigure attested={price.in_inr_per_mtok} reference={price.reference_in_inr_per_mtok} />
-        </dd>
-        <dt className="text-ink-muted">Cached input (₹ per million tokens)</dt>
-        <dd className="text-ink">
-          {price.billable && price.cached_in_inr_per_mtok === null ? (
-            <span className="text-ink-muted">billed as input</span>
-          ) : (
-            <InrFigure
-              attested={price.cached_in_inr_per_mtok}
-              reference={price.reference_cached_in_inr_per_mtok}
-            />
-          )}
-        </dd>
-        <dt className="text-ink-muted">Output (₹ per million tokens)</dt>
-        <dd className="text-ink">
-          <InrFigure attested={price.out_inr_per_mtok} reference={price.reference_out_inr_per_mtok} />
-        </dd>
-        <dt className="text-ink-muted">Reference</dt>
-        <dd className="min-w-0 break-words text-ink">
-          {price.reference_source}, read {price.reference_read_on}
-        </dd>
-        {price.source_note && (
-          <>
-            <dt className="text-ink-muted">Confirmed from</dt>
-            <dd className="min-w-0 break-words text-ink">{price.source_note}</dd>
-          </>
-        )}
-      </dl>
-
-      {!price.billable && (
-        <p className="mt-2 text-meta text-ink-muted">
-          Until you confirm a price, every standby answer and post-call extraction on this
-          model is recorded at ₹0, so the spend board understates what we pay.
-        </p>
-      )}
-
-      {access.allowed ? (
-        <div className="mt-3">
-          {open ? (
-            <InrLlmAttestForm price={price} onDone={() => setOpen(false)} />
-          ) : (
-            <button
-              type="button"
-              className={TEXT_ACTION}
-              aria-expanded={false}
-              onClick={() => setOpen(true)}
-            >
-              {price.billable ? "Update price" : "Confirm price"}
-            </button>
-          )}
-        </div>
-      ) : (
-        <p className="mt-3 text-meta text-ink-muted">
-          {access.reason ?? "Your admin account cannot change platform configuration."}
-        </p>
-      )}
-    </div>
+    <RecordRow
+      name={`${name} price`}
+      recorded={price.billable}
+      access={access}
+      form={(inline) => <InrLlmPriceForm price={price} inline={inline} />}
+    >
+      <PriceFacts
+        name={name}
+        verdict={inrLlmVerdict(price)}
+        price={`${inr(input)} in and ${inr(output)} out for a million tokens`}
+        confirmed={price.billable}
+        notes={[
+          price.billable
+            ? null
+            : "Until then every standby answer and every first reading of a call counts as ₹0, so the spend board shows less than we pay.",
+        ]}
+        details={[
+          ["Model id", <MonoValue key="id">{price.model}</MonoValue>],
+          ["Input price", inr(input)],
+          ["Cached input price", cached ? inr(cached) : "Billed at the input price"],
+          ["Output price", inr(output)],
+          [
+            "Published at",
+            `${price.reference_source}, read ${formatISTDate(price.reference_read_on)}`,
+          ],
+          ["Read from", price.source_note],
+        ]}
+      />
+    </RecordRow>
   );
 }
 
-function InrLlmAttestForm({ price, onDone }: { price: InrLlmPrice; onDone: () => void }) {
-  // Prefilled from what is in force, else the vendor reference: the operator checks each
-  // figure against the invoice rather than retyping three numbers.
-  const [inInr, setInInr] = useState(price.in_inr_per_mtok ?? price.reference_in_inr_per_mtok);
-  const [cachedInr, setCachedInr] = useState(
-    price.billable ? (price.cached_in_inr_per_mtok ?? "") : price.reference_cached_in_inr_per_mtok,
-  );
-  const [outInr, setOutInr] = useState(price.out_inr_per_mtok ?? price.reference_out_inr_per_mtok);
-  const [sourceNote, setSourceNote] = useState("");
-  const [startsOn, setStartsOn] = useState("");
-  const [confirm, setConfirm] = useState("");
-
+function InrLlmPriceForm({ price, inline }: { price: InrLlmPrice; inline: InlineForm }) {
   const save = useAttestInrLlmPrice();
-  const saveFeedback = useActionFeedback(save, PRICE_FEEDBACK);
-  useCloseOnSuccess(saveFeedback.status, onDone);
-  const word = "CONFIRM";
-  const valid = useFormValidation();
-  const ready = confirmationMatches(confirm, word, "exact");
+  // Filled from what is in force, or the published price: three figures to check against the
+  // invoice rather than to type again.
+  const was = {
+    input: price.in_inr_per_mtok ?? price.reference_in_inr_per_mtok,
+    cached: price.billable ? (price.cached_in_inr_per_mtok ?? "") : price.reference_cached_in_inr_per_mtok,
+    output: price.out_inr_per_mtok ?? price.reference_out_inr_per_mtok,
+  };
+  const [input, setInput] = useState(was.input);
+  const [cached, setCached] = useState(was.cached);
+  const [output, setOutput] = useState(was.output);
+  const [startsOn, setStartsOn] = useState("");
   const id = `inr-${price.model}`;
-
   return (
-    <form
-      className="space-y-3"
-      noValidate
-      onSubmit={valid.onSubmit(() => {
-        if (!ready || save.isPending) return;
-        const effectiveFrom = startsOn ? istDateToInstant(startsOn) : null;
-        saveFeedback.run(
+    <PriceForm
+      id={id}
+      inline={inline}
+      save={save}
+      dirty={input !== was.input || cached !== was.cached || output !== was.output || startsOn !== ""}
+      onSend={(sourceNote) =>
+        save.mutate(
           {
             model: price.model,
-            inInrPerMtok: inInr.trim(),
-            cachedInInrPerMtok: cachedInr.trim() || undefined,
-            outInrPerMtok: outInr.trim(),
-            sourceNote: sourceNote.trim(),
-            effectiveFrom: effectiveFrom ?? undefined,
+            inInrPerMtok: input.trim(),
+            cachedInInrPerMtok: cached.trim() || undefined,
+            outInrPerMtok: output.trim(),
+            sourceNote,
+            effectiveFrom: (startsOn ? istDateToInstant(startsOn) : null) ?? undefined,
           },
-        );
-      })}
+          { onSuccess: inline.saved },
+        )
+      }
     >
-      {save.error && <WriteFailure error={save.error} actionLabel="Confirm price" />}
+      {(valid) => (
+        <>
+          <fieldset>
+            <legend className="mb-2 max-w-prose text-meta text-ink-muted">
+              Rupees for a million tokens, filled from{" "}
+              {price.billable ? "the price in force" : price.reference_source}. Check each figure
+              against your invoice.
+            </legend>
+            <div className={AMOUNTS}>
+              <Amount
+                label="Input price"
+                name={`${id}-in`}
+                ask="Enter the input price you were billed."
+                value={input}
+                onChange={setInput}
+                valid={valid}
+              />
+              <Amount
+                label="Cached input price"
+                name={`${id}-cached`}
+                ask=""
+                value={cached}
+                onChange={setCached}
+                hint="Empty if the company has none."
+                valid={valid}
+                optional
+              />
+              <Amount
+                label="Output price"
+                name={`${id}-out`}
+                ask="Enter the output price you were billed."
+                value={output}
+                onChange={setOutput}
+                valid={valid}
+              />
+            </div>
+          </fieldset>
+          <DatePicker
+            label="Starts on (India time, optional)"
+            hint="Empty means from now. A later date starts at midnight that day."
+            value={startsOn || null}
+            min={todayIST()}
+            clearable
+            onChange={(day) => setStartsOn(day ?? "")}
+          />
+        </>
+      )}
+    </PriceForm>
+  );
+}
 
-      <label className="block">
-        <span className={FIELD_LABEL}>Input (₹ per million tokens)</span>
-        <input
-          {...valid.field(`${id}-in`, "Enter the input price you were billed.")}
-          required
-          value={inInr}
-          onChange={(e) => setInInr(e.target.value)}
-          // `text`, not `number`: money reaches the server as the exact string typed.
-          inputMode="decimal"
-          className={`${FIELD} font-mono`}
-        />
-        {valid.error(`${id}-in`)}
-      </label>
+/* -- voices -------------------------------------------------------------------------- */
 
-      <label className="block">
-        <span className={FIELD_LABEL}>Cached input (₹ per million tokens)</span>
-        <input
-          value={cachedInr}
-          onChange={(e) => setCachedInr(e.target.value)}
-          inputMode="decimal"
-          className={`${FIELD} font-mono`}
-        />
-        <span className={FIELD_HINT}>Leave empty if the vendor has no cached-input price.</span>
-      </label>
+/**
+ * A voice with no confirmed price is a whole product a client cannot buy, and its minutes would
+ * count as free: the company bills us directly, so no engine reports a cost for it.
+ *
+ * Both names stand on the row. Clients read only "Clear" and "Studio", but the operator types a
+ * figure off an invoice headed with the company's name.
+ */
+function TtsPricesSection({ rows, access }: { rows: readonly TtsPrice[]; access: Access }) {
+  return (
+    <PriceGroup
+      title="Voice prices"
+      note="What 1,000 spoken characters cost us, in rupees. On a monthly plan: the plan's price divided by the thousands of characters it buys."
+    >
+      {rows.length === 0 ? (
+        // An empty list is not "voices cost nothing"; it is a server that did not say.
+        <NoticeBox tone="warn" title="The server did not send any voice prices">
+          <p className="mt-1">Treat it as unknown, not free: a voice with no confirmed price cannot be sold.</p>
+        </NoticeBox>
+      ) : (
+        <PriceList>
+          {rows.map((row) => (
+            <li key={row.provider} className={ROW}>
+              <TtsPriceRow price={row} access={access} />
+            </li>
+          ))}
+        </PriceList>
+      )}
+    </PriceGroup>
+  );
+}
 
-      <label className="block">
-        <span className={FIELD_LABEL}>Output (₹ per million tokens)</span>
-        <input
-          {...valid.field(`${id}-out`, "Enter the output price you were billed.")}
-          required
-          value={outInr}
-          onChange={(e) => setOutInr(e.target.value)}
-          inputMode="decimal"
-          className={`${FIELD} font-mono`}
-        />
-        {valid.error(`${id}-out`)}
-        <span className={FIELD_HINT}>
-          Prefilled from {price.reference_source} (read {price.reference_read_on}). Check each
-          figure against your invoice.
-        </span>
-      </label>
+export function ttsVerdict(price: TtsPrice): Verdict {
+  if (price.offerable) return { label: "On sale to customers", tone: "ok" };
+  const missing: string[] = [];
+  if (!price.credential_installed) missing.push("a vendor key");
+  if (!price.price_billable) missing.push("a confirmed price");
+  if (missing.length === 0) return { label: "Not on sale", tone: "warn" };
+  return { label: `Not on sale: needs ${missing.join(" and ")}`, tone: "warn" };
+}
 
-      <label className="block">
-        <span className={FIELD_LABEL}>Source</span>
-        <input
-          {...valid.field(`${id}-source`, "Say where you read this figure.")}
-          required
-          minLength={3}
-          maxLength={500}
-          value={sourceNote}
-          onChange={(e) => setSourceNote(e.target.value)}
-          placeholder="e.g. Sarvam invoice Oct 2026, or sarvam.ai/api-pricing read today"
-          className={FIELD}
-        />
-        {valid.error(`${id}-source`)}
-      </label>
-
-      <DatePicker
-        label="Starts on (IST, optional)"
-        hint="Empty means from now. A later date applies from midnight India time that day."
-        value={startsOn || null}
-        min={todayIST()}
-        clearable
-        onChange={(day) => setStartsOn(day ?? "")}
+function TtsPriceRow({ price, access }: { price: TtsPrice; access: Access }) {
+  const name = `${price.tier_label} (${providerLabel(price.provider)})`;
+  return (
+    <RecordRow
+      name={`${name} voice price`}
+      recorded={price.price_attested}
+      access={access}
+      form={(inline) => <TtsPriceForm price={price} inline={inline} />}
+    >
+      <PriceFacts
+        name={name}
+        verdict={ttsVerdict(price)}
+        price={price.inr_per_1k_chars ? `${inr(price.inr_per_1k_chars)} for 1,000 characters` : "No price"}
+        confirmed={price.inr_per_1k_chars === null || price.price_attested || price.price_billable}
+        notes={[
+          price.billable_without_attestation_reason ??
+            (price.price_attested
+              ? null
+              : "This voice cannot be sold until its price is confirmed: its minutes would count as free."),
+        ]}
+        details={[
+          ["Company", providerLabel(price.provider)],
+          ["Model id", <MonoValue key="id">{price.tts_model}</MonoValue>],
+          ["Confirmed", confirmedBy(price)],
+          ["Read from", price.source_note],
+        ]}
       />
+    </RecordRow>
+  );
+}
 
-      <TypedConfirmation
-        match="exact"
-        id={`confirm-inr-price-${price.model}`}
-        phrase={word}
-        value={confirm}
-        onChange={setConfirm}
-        hint="A correction is added as a new entry, nothing is overwritten, so a past month still resolves the price that was live in it."
+function TtsPriceForm({ price, inline }: { price: TtsPrice; inline: InlineForm }) {
+  const save = useAttestTtsPrice();
+  const [amount, setAmount] = useState("");
+  return (
+    <PriceForm
+      id={`tts-price-${price.provider}`}
+      inline={inline}
+      save={save}
+      dirty={amount.trim() !== ""}
+      sourceHint="The plan, the month and the invoice, like: Startup plan, Sep 2026 invoice."
+      onSend={(sourceNote) =>
+        save.mutate(
+          { provider: price.provider, inrPer1kChars: amount.trim(), sourceNote },
+          { onSuccess: inline.saved },
+        )
+      }
+    >
+      {(valid) => (
+        <Amount
+          label="Rupees for 1,000 characters"
+          name="inrPer1k"
+          ask="Enter the rate your plan works out to."
+          value={amount}
+          onChange={setAmount}
+          hint="On a monthly plan: what you pay divided by the thousands of characters it buys. Characters past the plan cost the company's extra rate, which we have not read anywhere, so name the plan and the month below."
+          valid={valid}
+        />
+      )}
+    </PriceForm>
+  );
+}
+
+/* -- models that index documents ------------------------------------------------------ */
+
+/**
+ * An unpriced indexing model fails in silence: uploads still work and agents still answer, but
+ * only by matching words, which mostly misses a question typed in another script. So the row says
+ * what is off, not only that a price is missing (D-608).
+ *
+ * There is no output price, here or in the request: these models return numbers, not words.
+ */
+function EmbeddingPricesSection({ rows, access }: { rows: readonly EmbeddingPrice[]; access: Access }) {
+  return (
+    <PriceGroup
+      title="Knowledge indexing prices"
+      note="What it costs us to index clients' documents, in US dollars for a million tokens."
+    >
+      {rows.length === 0 ? (
+        <NoticeBox tone="warn" title="The server did not send any indexing prices">
+          <p className="mt-1">Treat this as unknown, not free.</p>
+        </NoticeBox>
+      ) : (
+        <PriceList>
+          {rows.map((row) => (
+            <li key={row.model} className={ROW}>
+              <EmbeddingPriceRow price={row} access={access} />
+            </li>
+          ))}
+        </PriceList>
+      )}
+    </PriceGroup>
+  );
+}
+
+/**
+ * The same prices on their own, for the set-up step that needs them (D-1142). There, `missingOnly`
+ * keeps to the ones still to be recorded, and stays with a row recorded while it is on screen.
+ */
+export function EmbeddingPrices({ access, missingOnly = false }: { access: Access; missingOnly?: boolean }) {
+  const query = useModelPrices();
+  const [wanted, setWanted] = useState<readonly string[] | null>(null);
+  if (query.data) {
+    const all = query.data.embedding_prices;
+    if (missingOnly && wanted === null) {
+      setWanted(all.filter((row) => !row.usable).map((row) => row.model));
+    }
+    const rows = missingOnly ? all.filter((row) => wanted?.includes(row.model)) : all;
+    if (missingOnly && all.length > 0 && rows.length === 0) {
+      return <p className="text-body text-ink-muted">Its price is recorded.</p>;
+    }
+    return <EmbeddingPricesSection rows={rows} access={access} />;
+  }
+  return query.error === null ? (
+    <Skeleton rows={2} label="Reading the price" />
+  ) : (
+    <ProblemNotice
+      error={query.error}
+      what="We could not load the indexing prices"
+      onRetry={() => void query.refetch()}
+    />
+  );
+}
+
+export function embeddingVerdict(price: EmbeddingPrice): Verdict {
+  if (price.usable) return { label: "Indexing uploads", tone: "ok" };
+  const missing: string[] = [];
+  if (!price.credential_installed) missing.push("a vendor key");
+  if (!price.price_attested && !price.reference_verified) missing.push("a confirmed price");
+  if (missing.length === 0) return { label: "Not indexing", tone: "warn" };
+  return { label: `Off: needs ${missing.join(" and ")}`, tone: "warn" };
+}
+
+function EmbeddingPriceRow({ price, access }: { price: EmbeddingPrice; access: Access }) {
+  const name = modelName(price.model);
+  return (
+    <RecordRow
+      name={`${name} price`}
+      recorded={price.price_attested}
+      access={access}
+      form={(inline) => <EmbeddingPriceForm price={price} inline={inline} />}
+    >
+      <PriceFacts
+        name={name}
+        verdict={embeddingVerdict(price)}
+        price={`${usd(price.input_usd_per_mtok ?? price.reference_input_usd_per_mtok)} for a million tokens`}
+        confirmed={price.price_attested || price.reference_verified}
+        notes={[
+          price.usable
+            ? null
+            : `Off until then: ${price.used_for}. Uploads are found only by matching words, so a search in another script usually misses.`,
+        ]}
+        details={[
+          ["Company", providerLabel(price.provider)],
+          ["Model id", <MonoValue key="id">{price.model}</MonoValue>],
+          ["Used for", price.used_for],
+          ["Vector size", `${price.dimensions} numbers`],
+          ["Confirmed", confirmedBy(price)],
+          ["Read from", price.source_note],
+        ]}
       />
+    </RecordRow>
+  );
+}
 
-      <div className="flex gap-2">
-        <ActionButton
-          type="submit"
-          variant="primary-sm"
-          disabled={!ready}
-          status={saveFeedback.status}
-          successLabel="Confirmed"
-        >
-          <Save aria-hidden className="h-3.5 w-3.5" />
-          Confirm price
-        </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
-          Cancel
-        </button>
-      </div>
-    </form>
+function EmbeddingPriceForm({ price, inline }: { price: EmbeddingPrice; inline: InlineForm }) {
+  const save = useAttestEmbeddingPrice();
+  const [input, setInput] = useState("");
+  return (
+    <PriceForm
+      id={`embedding-price-${price.model}`}
+      inline={inline}
+      save={save}
+      dirty={input.trim() !== ""}
+      onSend={(sourceNote) =>
+        save.mutate(
+          { model: price.model, inputUsdPerMtok: input.trim(), sourceNote },
+          { onSuccess: inline.saved },
+        )
+      }
+    >
+      {(valid) => (
+        <Amount
+          label="US dollars for a million tokens"
+          name="embeddingInputUsd"
+          ask="Enter the input price you were billed."
+          value={input}
+          onChange={setInput}
+          hint={`${
+            price.reference_verified ? "The company publishes" : "We noted, unchecked,"
+          } ${withoutPadding(price.reference_input_usd_per_mtok)}. There is no output price: this model returns numbers, not words.`}
+          valid={valid}
+        />
+      )}
+    </PriceForm>
   );
 }

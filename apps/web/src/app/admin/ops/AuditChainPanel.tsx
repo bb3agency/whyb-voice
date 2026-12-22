@@ -3,7 +3,7 @@
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
 import { StatusPill } from "@/components/console/statusPill";
-import { FileSearch, Lock } from "lucide-react";
+import { FileSearch } from "lucide-react";
 
 import {
   NoticeBox,
@@ -13,7 +13,9 @@ import {
 } from "@/components/ui";
 import { useVerifyAuditChain } from "@/lib/api/admin";
 
+import { Answer } from "./Answer";
 import type { OpsAccess } from "./opsAccess";
+import { LockedReason } from "./opsLanguage";
 import { ToolFold } from "./ToolFold";
 
 /**
@@ -94,94 +96,8 @@ export function AuditChainPanel({ access }: { access: OpsAccess }) {
       }
     >
       <div className="space-y-4">
-        {verify.error && <ProblemNotice error={verify.error} />}
-
-        {/* `ok === false` is not a failed REQUEST — the request succeeded and the answer
-            is bad. Rendering it as an error notice would file it under "try again". */}
-        {verify.data && !verify.data.ok && (
-          <NoticeBox
-            tone="stop"
-            title="Tamper check failed"
-            info="The check does not stop at the first break. It runs to the end, so the list covers the whole log, not just the part before the earliest break."
-            infoLabel="the tamper check"
-          >
-            <p>
-              {verify.data.breaks_found === 1
-                ? "The seal is broken in one place."
-                : `The seal is broken in ${formatCount(verify.data.breaks_found)} places.`}
-            </p>
-            {/* Every break, dated and typed. A single line naming only the first is how a
-                historical break — which an append-only ledger can never repair — hides
-                tonight's, and how an attacker buys silence on the recent past by damaging
-                something old. `at` is what lets an operator tell those two apart. */}
-            {verify.data.breaks.length > 0 ? (
-              <ul className="mt-2 space-y-1">
-                {verify.data.breaks.map((entry) => (
-                  <li key={entry.entry_id} className="text-body">
-                    <span className="font-mono font-semibold">{entry.entry_id}</span>
-                    {". "}
-                    {entry.kind === "content"
-                      ? "its own fields no longer hash to its recorded hash (edited)"
-                      : "it names the wrong predecessor (deleted or reordered)"}
-                    {", "}
-                    {formatIST(entry.at)}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2">
-                The server reported a break at{" "}
-                <span className="font-mono font-semibold">
-                  {verify.data.first_bad_entry_id ?? "an entry it did not name"}
-                </span>{" "}
-                without listing it.
-              </p>
-            )}
-            {verify.data.breaks_found > verify.data.breaks.length && (
-              <p className="mt-2">
-                Only the first {formatCount(verify.data.breaks.length)} are listed;{" "}
-                {formatCount(verify.data.breaks_found - verify.data.breaks.length)} more
-                were found. Query the activity log for the rest.
-              </p>
-            )}
-            <p>
-              <span className="font-semibold text-ink">Treat this as an incident.</span> Note the
-              entry IDs above and let nobody &quot;repair&quot; the rows: the break is the evidence.{" "}
-              <InfoTip label="a broken seal">
-                The activity log is add-only, so a broken seal means an entry was edited, deleted
-                or reordered in the database. Do not re-run and move on.
-              </InfoTip>
-            </p>
-            <WeaklyAttestedNote count={verify.data.entries_under_retired_key} />
-            <p className="mt-2 text-meta">
-              {verify.data.complete
-                ? `Whole log checked. ${formatCount(verify.data.entries_checked)} entries. Checked at ${asOf}.`
-                : `Covers ${formatCount(verify.data.entries_checked)} entries only, so there may be more beyond them. Checked at ${asOf}.`}
-            </p>
-          </NoticeBox>
-        )}
-
-        {verify.data?.ok && (
-          <NoticeBox
-            tone="ok"
-            title="No tampering found in the entries checked"
-          >
-            <p>Nothing in that range was edited, deleted or reordered.</p>
-            {/* The scope, beside the green box rather than in a tooltip: this is what
-                stops "verified" being read as "the whole log is verified". It is the
-                server's own count and range — an incomplete walk must never be allowed
-                to read like a full audit. */}
-            <p className="mt-2">
-              {verify.data.complete
-                ? `Whole log checked. ${formatCount(verify.data.entries_checked)} entries, from the first row to the last.`
-                : `This covers ${formatCount(verify.data.entries_checked)} entries only, so it says nothing about the rest of the log.`}
-            </p>
-            <WeaklyAttestedNote count={verify.data.entries_under_retired_key} />
-            <p className="mt-2 text-meta">Checked at {asOf}.</p>
-          </NoticeBox>
-        )}
-
-        <div>
+        {/* The button stands over its answer: under it, each new answer would push it away. */}
+        <div className="space-y-2">
           <ActionButton
             variant="secondary"
             title={access.reason ?? undefined}
@@ -194,16 +110,100 @@ export function AuditChainPanel({ access }: { access: OpsAccess }) {
             <FileSearch aria-hidden className="h-4 w-4" />
             Run the tamper check
           </ActionButton>
-          <p className="mt-2 text-meta text-ink-muted">
-            Read only. Changes nothing.
-          </p>
-          {!access.allowed && access.reason && (
-            <p className="mt-2 flex items-start gap-2 text-meta text-ink-muted">
-              <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {access.reason}
-            </p>
-          )}
+          <p className="text-meta text-ink-muted">Read only. Changes nothing.</p>
+          {!access.allowed && <LockedReason reason={access.reason} />}
         </div>
+
+        {verify.error && <ProblemNotice error={verify.error} />}
+
+        {verify.data && (
+          <Answer at={verify.submittedAt}>
+            {/* `ok === false` is not a failed REQUEST — the request succeeded and the answer
+                is bad. Rendering it as an error notice would file it under "try again". */}
+            {verify.data && !verify.data.ok && (
+              <NoticeBox
+                tone="stop"
+                title="Tamper check failed"
+                info="The check does not stop at the first break. It runs to the end, so the list covers the whole log, not just the part before the earliest break."
+                infoLabel="the tamper check"
+              >
+                <p>
+                  {verify.data.breaks_found === 1
+                    ? "The seal is broken in one place."
+                    : `The seal is broken in ${formatCount(verify.data.breaks_found)} places.`}
+                </p>
+                {/* Every break, dated and typed. A single line naming only the first is how a
+                    historical break — which an append-only ledger can never repair — hides
+                    tonight's, and how an attacker buys silence on the recent past by damaging
+                    something old. `at` is what lets an operator tell those two apart. */}
+                {verify.data.breaks.length > 0 ? (
+                  <ul className="mt-2 space-y-1">
+                    {verify.data.breaks.map((entry) => (
+                      <li key={entry.entry_id} className="text-body">
+                        <span className="font-mono font-semibold">{entry.entry_id}</span>
+                        {". "}
+                        {entry.kind === "content"
+                          ? "its own fields no longer hash to its recorded hash (edited)"
+                          : "it names the wrong predecessor (deleted or reordered)"}
+                        {", "}
+                        {formatIST(entry.at)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2">
+                    The server reported a break at{" "}
+                    <span className="font-mono font-semibold">
+                      {verify.data.first_bad_entry_id ?? "an entry it did not name"}
+                    </span>{" "}
+                    without listing it.
+                  </p>
+                )}
+                {verify.data.breaks_found > verify.data.breaks.length && (
+                  <p className="mt-2">
+                    Only the first {formatCount(verify.data.breaks.length)} are listed;{" "}
+                    {formatCount(verify.data.breaks_found - verify.data.breaks.length)} more
+                    were found. Query the activity log for the rest.
+                  </p>
+                )}
+                <p>
+                  <span className="font-semibold text-ink">Treat this as an incident.</span> Note the
+                  entry IDs above and let nobody &quot;repair&quot; the rows: the break is the evidence.{" "}
+                  <InfoTip label="a broken seal">
+                    The activity log is add-only, so a broken seal means an entry was edited, deleted
+                    or reordered in the database. Do not re-run and move on.
+                  </InfoTip>
+                </p>
+                <WeaklyAttestedNote count={verify.data.entries_under_retired_key} />
+                <p className="mt-2 text-meta">
+                  {verify.data.complete
+                    ? `Whole log checked. ${formatCount(verify.data.entries_checked)} entries. Checked at ${asOf}.`
+                    : `Covers ${formatCount(verify.data.entries_checked)} entries only, so there may be more beyond them. Checked at ${asOf}.`}
+                </p>
+              </NoticeBox>
+            )}
+
+            {verify.data?.ok && (
+              <NoticeBox
+                tone="ok"
+                title="No tampering found in the entries checked"
+              >
+                <p>Nothing in that range was edited, deleted or reordered.</p>
+                {/* The scope, beside the green box rather than in a tooltip: this is what
+                    stops "verified" being read as "the whole log is verified". It is the
+                    server's own count and range — an incomplete walk must never be allowed
+                    to read like a full audit. */}
+                <p className="mt-2">
+                  {verify.data.complete
+                    ? `Whole log checked. ${formatCount(verify.data.entries_checked)} entries, from the first row to the last.`
+                    : `This covers ${formatCount(verify.data.entries_checked)} entries only, so it says nothing about the rest of the log.`}
+                </p>
+                <WeaklyAttestedNote count={verify.data.entries_under_retired_key} />
+                <p className="mt-2 text-meta">Checked at {asOf}.</p>
+              </NoticeBox>
+            )}
+          </Answer>
+        )}
       </div>
     </ToolFold>
   );

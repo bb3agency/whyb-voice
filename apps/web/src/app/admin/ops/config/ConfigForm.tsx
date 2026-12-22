@@ -1,19 +1,14 @@
 "use client";
 
-import { useId, useState } from "react";
-import { ArrowRight, Check, CheckCircle2, Clock, RotateCcw } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowRight, Check, CheckCircle2, RotateCcw } from "lucide-react";
 
+import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "@/app/admin/ops/FormFoot";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { TEXT_ACTION } from "@/components/console/section";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
-import {
-  FIELD,
-  FIELD_HINT,
-  FIELD_LABEL,
-  NoticeBox,
-  SECONDARY_BUTTON,
-  SECONDARY_BUTTON_SM,
-} from "@/components/ui";
+import { FIELD, FIELD_LABEL, NoticeBox, SECONDARY_BUTTON } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { cardRefusalSentences } from "@/lib/api/opsRateCard";
 import {
@@ -26,24 +21,28 @@ import {
 } from "@/lib/api/opsConfig";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { AppliesLine } from "./AppliesLine";
 import { ConfigInput, drawsOwnError } from "./ConfigInput";
 import {
-  REASON_PRESETS,
-  appliesCopy,
   confirmPhrase,
+  controlKind,
   draftOf,
   firstReason,
   optionFor,
+  reasonsFor,
   serverFieldMessage,
   settingState,
   validateDraft,
   valueOf,
 } from "./configControl";
-import { etagOf } from "./configField";
+import { canReset, etagOf, resetLabel } from "./configField";
 import { useDisplayValue } from "./useDisplayValue";
 
 /** The server's minimum for a reason (`ConfigSetIn.reason`). */
 const REASON_MIN = 3;
+
+/** The pill that opens a box for a reason of the operator's own. */
+const OTHER = "Other";
 
 /**
  * A one-tap reason as a quiet pill. Not `FilterChip`, whose `capitalize` would turn
@@ -51,7 +50,7 @@ const REASON_MIN = 3;
  */
 const REASON_PILL =
   "press inline-flex items-center gap-1 rounded-full border px-3 py-1 text-meta touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
-const REASON_PILL_ON = "border-ink/60 bg-ink/[0.06] font-medium text-ink";
+const REASON_PILL_ON = "border-ink/60 bg-ink/[0.06] font-semibold text-ink";
 const REASON_PILL_OFF = "border-line text-ink-muted hover:bg-ink/[0.04] hover:text-ink";
 
 /**
@@ -91,10 +90,16 @@ export function ConfigForm({
   const inputId = `${ids}-value`;
   const errorId = `${ids}-error`;
   const reasonId = `${ids}-reason`;
+  const confirmId = `confirm-config-${field.key}`;
 
   const [mode, setMode] = useState<"set" | "revert">("set");
-  const [draft, setDraft] = useState(draftOf(field, start ?? field.value));
+  // A switch opens on the other side of where it stands: that is the only change it has.
+  const [opened] = useState(() =>
+    draftOf(field, start ?? (controlKind(field) === "switch" ? field.value !== true : field.value)),
+  );
+  const [draft, setDraft] = useState(opened);
   const [reason, setReason] = useState(() => firstReason(field));
+  const [writesOwn, setWritesOwn] = useState(false);
   const [confirm, setConfirm] = useState("");
   const [triedSave, setTriedSave] = useState(false);
   /** The draft the server last refused, so its words are shown only beside that draft. */
@@ -112,7 +117,7 @@ export function ConfigForm({
   const next: ConfigValue = reverting ? field.default : valueOf(field, draft);
   // A revert always has something to do: it removes the stored row, even one equal to the default.
   const changed = reverting || JSON.stringify(next) !== JSON.stringify(field.value);
-  useUnsavedGuard((!reverting && changed) || reason.trim() !== firstReason(field) || confirm !== "");
+  useUnsavedGuard((!reverting && draft !== opened) || reason.trim() !== firstReason(field) || confirm !== "");
 
   const conflicted = (etagOf(field) ?? "") !== basisTag || refused;
   const high = field.control.risk === "high";
@@ -138,15 +143,28 @@ export function ConfigForm({
   const cardRefusals = cardRefusalSentences(save.error);
   const unavailable =
     !reverting && typeof next === "string" ? (optionFor(field, next)?.unavailable_reason ?? null) : null;
-  const applies = appliesCopy(field);
-  const canRevert = field.source === "db" && field.has_default;
+  const canRevert = canReset(field) && JSON.stringify(field.value) !== JSON.stringify(field.default);
 
-  /** Continue from a stated current value: re-base the precondition, re-arm the confirm. */
-  const rebase = (nextDraft: string) => {
-    setDraft(nextDraft);
+  const button = useRef<HTMLButtonElement>(null);
+  const ownReason = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (writesOwn) ownReason.current?.focus();
+  }, [writesOwn]);
+  /** Counts the steps that took the pressed control away, so focus goes on to what is next. */
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (step === 0) return;
+    (document.getElementById(confirmId) ?? button.current)?.focus();
+  }, [step, confirmId]);
+
+  /** Keep this edit over the value just shown: re-base the precondition, re-arm the confirm. */
+  const keepMine = () => {
     setBasisTag(etagOf(field) ?? "");
     setRefused(false);
     setConfirm("");
+    save.reset();
+    revert.reset();
+    setStep((count) => count + 1);
   };
   const onFailure = (error: Error) => {
     if (isLostUpdate(error)) setRefused(true);
@@ -165,297 +183,254 @@ export function ConfigForm({
     }
     save.mutate(
       { key: field.key, value: next, reason: reason.trim(), ifMatch: basisTag },
-      {
-        onSuccess: (write) => {
-          setReason("");
-          setConfirm("");
-          onWritten(write);
-        },
-        onError: onFailure,
-      },
+      { onSuccess: (write) => onWritten(write), onError: onFailure },
     );
   };
 
-  const showValueProblem = valueProblem !== null && (triedSave || draft !== draftOf(field, field.value) || serverProblem !== null);
+  // A stored value outside its own limits is said at once: nothing typed, and still refused.
+  const unfit = field.value !== null && validateDraft(field, draftOf(field, field.value)) !== null;
+  const showValueProblem =
+    valueProblem !== null && (triedSave || draft !== opened || unfit || serverProblem !== null);
+  const presets = reasonsFor(field);
+  const main = reverting ? resetLabel(field) : "Save change";
+  const sureOfValue = reverting || typedProblem === null;
+
+  const failure = conflicted ? null : cardRefusals !== null ? (
+    // Nothing was written when this appears: the card check runs before the row lands.
+    <NoticeBox tone="stop" role="alert" title="The rate card was refused. Nothing was saved">
+      <p>A minute can&apos;t sell below cost, and bigger packs must cost less a minute.</p>
+      <ul className="mt-2 list-disc space-y-1 pl-5">
+        {cardRefusals.map((sentence) => (
+          <li key={sentence}>{sentence}</li>
+        ))}
+      </ul>
+    </NoticeBox>
+  ) : revert.error ? (
+    <WriteFailure error={revert.error} actionLabel={main} />
+  ) : save.error && serverProblem === null ? (
+    <WriteFailure error={save.error} actionLabel={main} />
+  ) : null;
+
+  const missing = conflicted
+    ? "Choose above first."
+    : !changed
+      ? showValueProblem
+        ? "Fix the value above to save."
+        : "Nothing to save yet."
+      : !sureOfValue
+        ? "Fix the value above to save."
+        : !reverting && reasonProblem !== null
+          ? "Add a reason to save."
+          : !confirmed
+            ? "Type the words above to confirm."
+            : null;
 
   return (
     <form
-      className="space-y-5"
+      className={DRAWER_FORM}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      {/* The conflict comes FIRST: it decides whether anything below may be sent. */}
-      {conflicted && (
-        <ValueMoved
-          field={field}
-          refused={refused}
-          serverSaid={save.error?.message ?? revert.error?.message ?? null}
-          onTakeTheirs={() => rebase(draftOf(field, field.value))}
-          onKeepMine={() => rebase(draft)}
-          onDiscard={onDone}
-        />
-      )}
-
-      {/* Nothing was written when this appears: the card check runs before the row lands. */}
-      {!refused && cardRefusals !== null && (
-        <NoticeBox
-          tone="stop"
-          title="The rate card was refused. Nothing was saved"
-        >
-          <p className="mt-1">
-            A minute can&apos;t sell below cost, and bigger packs must cost less a minute.
-          </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            {cardRefusals.map((sentence) => (
-              <li key={sentence}>{sentence}</li>
-            ))}
-          </ul>
-        </NoticeBox>
-      )}
-      {!refused && cardRefusals === null && save.error && serverProblem === null && (
-        <WriteFailure error={save.error} actionLabel="Save" />
-      )}
-      {!refused && revert.error && <WriteFailure error={revert.error} actionLabel="Revert to default" />}
-
-      {/* 1 · the value: what it is, what it becomes. */}
-      <div className="space-y-4">
-      <p className="text-body text-ink-muted">
-        Now: <span className="font-medium text-ink tabular-nums">{shown(field.value)}</span>{" "}
-        <span className="text-meta">({settingState(field).label})</span>
-      </p>
-
-      {reverting ? (
-        <div className="space-y-2 text-body">
-          <p className="text-ink">
-            Going back to the default:{" "}
-            <span className="font-semibold">{shown(field.default)}</span>.
-          </p>
-          <button type="button" onClick={() => setMode("set")} className={SECONDARY_BUTTON_SM}>
-            Choose a value instead
-          </button>
-        </div>
-      ) : (
-        <div>
-          <ConfigInput
+      <div className={DRAWER_FIELDS}>
+        {/* The conflict comes FIRST: it decides whether anything below may be sent. */}
+        {conflicted ? (
+          <ValueMoved
             field={field}
-            draft={draft}
-            onChange={setDraft}
-            inputId={inputId}
-            describedBy={showValueProblem ? errorId : undefined}
-            invalid={showValueProblem}
-            error={showValueProblem ? valueProblem : null}
+            known={(etagOf(field) ?? "") !== basisTag}
+            onTakeTheirs={onDone}
+            onKeepMine={keepMine}
           />
-          {showValueProblem && !drawsOwnError(field) && (
-            <p id={errorId} role="alert" className="mt-1.5 text-meta font-medium text-danger">
-              {valueProblem}
-            </p>
-          )}
-        </div>
-      )}
+        ) : (
+          <p className="text-body text-ink-muted [overflow-wrap:anywhere]">
+            Now: <span className="font-semibold text-ink tabular-nums">{shown(field.value)}</span>{" "}
+            <span className="text-meta">({settingState(field).label})</span>
+            {(canRevert || reverting) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(reverting ? "set" : "revert");
+                  setConfirm("");
+                  setStep((count) => count + 1);
+                }}
+                className={`${TEXT_ACTION} ml-3`}
+              >
+                {reverting ? "Choose a value instead" : resetLabel(field)}
+              </button>
+            )}
+          </p>
+        )}
 
-      {/* Saving is allowed: a tier may be pointed at a model before its key or price lands. */}
-      {unavailable && (
-        <NoticeBox
-          tone="warn"
-          title="Clients cannot be given this model yet"
-        >
-          <p className="mt-1">{unavailable}</p>
-        </NoticeBox>
-      )}
-
-      {changed && (
-        <div aria-live="polite">
-          <p className={FIELD_LABEL}>{reverting ? "What reverting does" : "What changes"}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-body tabular-nums">
-            <span className="min-w-0 break-words text-ink-muted line-through decoration-ink-faint [overflow-wrap:anywhere]">
-              {shown(field.value)}
-            </span>
-            <ArrowRight aria-label="becomes" className="h-4 w-4 shrink-0 text-ink-muted" />
-            <span className="min-w-0 break-words font-medium text-ink [overflow-wrap:anywhere]">
-              {shown(next)}
-            </span>
-          </div>
-        </div>
-      )}
-      </div>
-
-      {/* 2 · WHAT SAVING WILL AND WILL NOT DO, in the same form as the button that does
-          it. A sentence, not a box: every restart-bound setting would otherwise carry one. */}
-      <div className="space-y-4 border-t border-line pt-5">
-        <p className="flex items-start gap-2 text-meta text-ink-muted">
-          {applies.applies === "live" && !field.caveat ? (
-            <CheckCircle2 aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
-          ) : (
-            <Clock
-              aria-hidden
-              className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${applies.tone === "warn" ? "text-warn" : ""}`}
+        {/* 1 · the value: what it becomes. */}
+        {!reverting && (
+          <div>
+            <ConfigInput
+              field={field}
+              draft={draft}
+              onChange={setDraft}
+              inputId={inputId}
+              describedBy={showValueProblem ? errorId : undefined}
+              invalid={showValueProblem}
+              error={showValueProblem ? valueProblem : null}
             />
-          )}
-          <span className="max-w-prose">
-            <span className={`font-medium ${applies.tone === "warn" ? "text-warn" : "text-ink"}`}>
-              {applies.label}.
-            </span>{" "}
-            {applies.sentence}
-          </span>
-        </p>
+            {showValueProblem && !drawsOwnError(field) && (
+              <p id={errorId} role="alert" className="mt-1.5 text-meta font-semibold text-danger">
+                {valueProblem}
+              </p>
+            )}
+          </div>
+        )}
 
-        {high && field.control.risk_reason && (
-          <NoticeBox
-            tone="warn"
-            title="This setting needs care"
-          >
-            <p className="mt-1">{field.control.risk_reason}</p>
+        {/* Saving is allowed: a tier may be pointed at a model before its key or price lands. */}
+        {unavailable && (
+          <NoticeBox tone="warn" title="Clients cannot be given this model yet">
+            <p>{unavailable}</p>
           </NoticeBox>
         )}
-      </div>
 
-      {/* 3 · the reason, which is the audit log, and the typed confirmation. */}
-      <div className="space-y-4 border-t border-line pt-5">
-      {reverting ? (
-        <p className={FIELD_HINT}>This returns the setting to its default.</p>
-      ) : (
-        <div>
-          <label htmlFor={reasonId} className={FIELD_LABEL}>
-            Why are you changing it?
-          </label>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {REASON_PRESETS.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                aria-pressed={reason === preset}
-                onClick={() => setReason(preset)}
-                className={`${REASON_PILL} ${reason === preset ? REASON_PILL_ON : REASON_PILL_OFF}`}
-              >
-                {reason === preset && <Check aria-hidden className="h-3 w-3" />}
-                {preset}
-              </button>
-            ))}
+        {changed && sureOfValue && !conflicted && (
+          <div aria-live="polite">
+            <p className={FIELD_LABEL}>What changes</p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-body tabular-nums">
+              <span className="min-w-0 text-ink-muted line-through decoration-ink-faint [overflow-wrap:anywhere]">
+                {shown(field.value)}
+              </span>
+              <ArrowRight aria-label="becomes" className="h-4 w-4 shrink-0 text-ink-muted" />
+              <span className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{shown(next)}</span>
+            </div>
           </div>
-          <input
-            id={reasonId}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            maxLength={500}
-            placeholder="Or write your own, e.g. Q3 price change approved by the founder"
-            aria-invalid={(triedSave && reasonProblem !== null) || undefined}
-            aria-describedby={`${reasonId}-hint`}
-            className={`${FIELD} mt-2`}
-          />
-          <span id={`${reasonId}-hint`} className={FIELD_HINT}>
-            {triedSave && reasonProblem ? reasonProblem : "Saved with the change."}
-          </span>
-        </div>
-      )}
+        )}
 
-      {high && changed && (
-        <TypedConfirmation
-          id={`confirm-config-${field.key}`}
-          phrase={phrase}
-          value={confirm}
-          onChange={setConfirm}
-          hint="A second look at what will apply."
-        />
-      )}
+        {/* 2 · what saving will and will not do, in the same form as the button that does it. */}
+        <div className="space-y-4 border-t border-line pt-5">
+          <AppliesLine field={field} />
+          {high && field.control.risk_reason && (
+            <NoticeBox tone="warn" title="This setting needs care">
+              <p>{field.control.risk_reason}</p>
+            </NoticeBox>
+          )}
+        </div>
+
+        {/* 3 · the reason, which is the audit log, and the typed confirmation. */}
+        {!reverting && (
+          <fieldset className="min-w-0 border-t border-line pt-5">
+            <legend className="sr-only">Why are you changing it?</legend>
+            <p aria-hidden className={FIELD_LABEL}>
+              Why are you changing it?
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {[...presets, OTHER].map((preset) => {
+                const on = preset === OTHER ? writesOwn : !writesOwn && reason === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setWritesOwn(preset === OTHER);
+                      setReason(preset === OTHER ? "" : preset);
+                    }}
+                    className={`${REASON_PILL} ${on ? REASON_PILL_ON : REASON_PILL_OFF}`}
+                  >
+                    {on && <Check aria-hidden className="h-3 w-3" />}
+                    {preset}
+                  </button>
+                );
+              })}
+            </div>
+            {writesOwn && (
+              <input
+                id={reasonId}
+                aria-label="Why are you changing it?"
+                ref={ownReason}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                maxLength={500}
+                placeholder="Write your own reason"
+                aria-invalid={(triedSave && reasonProblem !== null) || undefined}
+                className={`${FIELD} mt-2`}
+              />
+            )}
+          </fieldset>
+        )}
+
+        {high && changed && sureOfValue && !conflicted && (
+          <TypedConfirmation
+            id={confirmId}
+            phrase={phrase}
+            // The label says the words; the same words waiting in the box read as already typed.
+            value={confirm}
+            onChange={setConfirm}
+          />
+        )}
       </div>
 
-      <div className="sticky -bottom-4 z-sticky -mx-4 -mb-4 flex flex-wrap items-center gap-2 border-t border-line bg-surface px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:-mx-5 sm:px-5 sm:pb-3 lg:-bottom-8">
+      <FormFoot problem={failure} note={missing} onCancel={onDone}>
         <ActionButton
+          ref={button}
           type="submit"
           disabled={!armed}
-          status={status}
+          status={conflicted ? "idle" : status}
           pendingLabel="Saving…"
-          successLabel={reverting ? "Reverted" : "Saved"}
+          successLabel="Saved"
         >
           {reverting ? <RotateCcw aria-hidden className="h-4 w-4" /> : <CheckCircle2 aria-hidden className="h-4 w-4" />}
-          {reverting ? "Revert to default" : "Save change"}
+          {main}
         </ActionButton>
-        {canRevert && !reverting && (
-          <button
-            type="button"
-            onClick={() => {
-              setMode("revert");
-              setConfirm("");
-            }}
-            className={SECONDARY_BUTTON}
-          >
-            Use the default
-          </button>
-        )}
-        <p className="w-full text-meta text-ink-muted sm:ml-auto sm:w-auto">
-          {conflicted
-            ? "Held until you choose above."
-            : !changed
-              ? "Nothing to save yet."
-              : !reverting && typedProblem !== null
-                ? "Fix the value above to save."
-                : !reverting && reasonProblem !== null
-                  ? "Add a reason to save."
-                  : high && !confirmed
-                    ? "Type the words above to confirm."
-                    : null}
-        </p>
-      </div>
+      </FormFoot>
     </form>
   );
 }
 
 /**
- * The value moved underneath this edit — the two-operators case, stated and stopped. Three
- * choices and no "retry": these are scalars with no merge, and a re-send against a changed
- * value is last-write-wins. Either continuing choice re-bases the precondition and clears
- * the confirmation, so the next save is still conditional and still deliberate.
+ * The value moved underneath this edit: the two-operators case, stated and stopped. Two choices
+ * and no "retry": these are scalars with no merge, and a re-send against a changed value is
+ * last-write-wins. Keeping mine re-bases the precondition and clears the confirmation, so the
+ * next save is still conditional and still deliberate; taking theirs leaves nothing to save.
  */
 function ValueMoved({
   field,
-  refused,
-  serverSaid,
+  known,
   onTakeTheirs,
   onKeepMine,
-  onDiscard,
 }: {
   field: ConfigField;
-  refused: boolean;
-  serverSaid: string | null;
+  /** False until the value is read again, so the old one is never called theirs. */
+  known: boolean;
   onTakeTheirs: () => void;
   onKeepMine: () => void;
-  onDiscard: () => void;
 }) {
   const shown = useDisplayValue(field);
+  const box = useRef<HTMLDivElement>(null);
+  // After a refused save the pressed button has nothing left to do, so the reader is brought to
+  // the choice. When the value moves while someone is typing, their box keeps the focus.
+  useEffect(() => {
+    const at = document.activeElement;
+    if (at === null || at === document.body || at.matches("button")) box.current?.focus();
+  }, []);
   return (
-    <NoticeBox
-      tone="stop"
-      title={
-        refused
-          ? "Someone changed this setting first. Nothing was saved"
-          : "Someone changed this setting while you had it open"
-      }
-    >
-      <p className="mt-1">
-        {refused
-          ? "It changed after you opened it."
-          : "Nothing you chose has been sent."}
-      </p>
-      {refused && serverSaid && <p className="mt-1">The server said: {serverSaid}</p>}
-      <p className="mt-2">
-        It is now <span className="font-semibold">{shown(field.value)}</span> (
-        {settingState(field).label}).
-        {field.note && <> Their reason: &ldquo;{field.note}&rdquo;</>}
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={onTakeTheirs} className={SECONDARY_BUTTON}>
-          Use their value
-        </button>
-        <button type="button" onClick={onKeepMine} className={SECONDARY_BUTTON}>
-          Keep mine and replace theirs
-        </button>
-        <button type="button" onClick={onDiscard} className={SECONDARY_BUTTON}>
-          Discard my change
-        </button>
-      </div>
-    </NoticeBox>
+    <div ref={box} tabIndex={-1} className="scroll-mt-4 outline-none">
+      <NoticeBox
+        tone="stop"
+        role="alert"
+        title={known ? `Someone changed this to ${shown(field.value)} first` : "Someone changed this setting first"}
+      >
+        <p className="break-words">
+          Nothing was saved.
+          {known && <> {settingState(field).label}.</>}
+          {known && field.note && <> Their reason: &ldquo;{field.note}&rdquo;</>}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={onKeepMine} className={SECONDARY_BUTTON}>
+            Keep mine
+          </button>
+          <button type="button" onClick={onTakeTheirs} className={SECONDARY_BUTTON}>
+            Use theirs
+          </button>
+        </div>
+      </NoticeBox>
+    </div>
   );
 }

@@ -29,10 +29,13 @@ type Access = { allowed: boolean; reason: string | null };
  * preparing an engine switch sets them before the switch.
  */
 export function ConfigSectionBody({
+  lead,
   section,
   config,
   access,
 }: {
+  /** The section's one line; the buttons that fold everything stand on it. */
+  lead: ReactNode;
   section: ConfigSection;
   config: ConfigList;
   access: Access;
@@ -41,13 +44,13 @@ export function ConfigSectionBody({
   const { groups, unused } = groupFields(section, fields);
   const engine = config.fields.find((field) => field.key === "engine");
 
-  return (
+  const body = (
     <>
       {section.panels_before.map((id) => (
         <ConfigPanel key={id} id={id} access={access} config={config} />
       ))}
       {fields.length > 0 && (
-        <Folds many={groups.length + (unused.length > 0 ? 1 : 0) > 1}>
+        <div className="flex min-w-0 flex-col gap-3">
           {groups.map((group, index) => (
             <FoldPanel
               key={group.id}
@@ -74,7 +77,7 @@ export function ConfigSectionBody({
               <SettingsList fields={unused} access={access} label="Settings not used by the current engine" />
             </FoldPanel>
           )}
-        </Folds>
+        </div>
       )}
       {fields.length === 0 && section.panels_before.length + section.panels_after.length === 0 && (
         // A statement from a read that ARRIVED.
@@ -89,15 +92,24 @@ export function ConfigSectionBody({
       ))}
     </>
   );
+  // "Collapse all" and "Expand all" only where there is more than one group to fold.
+  if (groups.length + (unused.length > 0 ? 1 : 0) <= 1) {
+    return (
+      <>
+        {lead}
+        {body}
+      </>
+    );
+  }
+  return (
+    <FoldPanels header={lead}>
+      <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">{body}</div>
+    </FoldPanels>
+  );
 }
 
 /** With this many settings or fewer, a section's groups all open. */
 const SHORT_SECTION = 12;
-
-/** "Collapse all" and "Expand all" only where there is more than one group to fold. */
-function Folds({ many, children }: { many: boolean; children: ReactNode }) {
-  return many ? <FoldPanels>{children}</FoldPanels> : <>{children}</>;
-}
 
 function counted(fields: readonly ConfigField[]): string {
   const unset = fields.filter(isUnset).length;

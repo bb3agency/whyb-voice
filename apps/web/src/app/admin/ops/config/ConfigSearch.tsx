@@ -2,15 +2,15 @@
 
 import { ArrowRight, X } from "lucide-react";
 
-import { INR_MODEL_LABELS } from "@/app/admin/ops/ModelPricingPanel";
+import { modelName } from "@/app/admin/ops/modelNames";
 import { MonoValue } from "@/app/admin/ops/opsLanguage";
 import { SearchField } from "@/components/arc/search-field";
 import { Panel } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
 import { FilterChip, SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { ConfigList } from "@/lib/api/opsConfig";
 import { useInrLlmPrices, useModelPrices } from "@/lib/api/opsModelPricing";
 import { useSecrets } from "@/lib/api/opsSecrets";
-import { lookup } from "@/lib/lookup";
 
 import { SettingsList } from "./ConfigSection";
 import {
@@ -83,15 +83,11 @@ function useModelNames(): { names: string[]; failed: boolean } {
   const rupees = useInrLlmPrices();
   const names: string[] = [];
   if (dollars.data) {
-    for (const price of dollars.data.prices) names.push(price.model);
+    for (const price of dollars.data.prices) names.push(price.model, modelName(price.model));
     for (const row of dollars.data.tts_prices) names.push(row.provider, row.tts_model, row.tier_label);
   }
   if (rupees.data) {
-    for (const row of rupees.data.prices) {
-      names.push(row.model);
-      const label = lookup(INR_MODEL_LABELS, row.model);
-      if (label) names.push(label);
-    }
+    for (const row of rupees.data.prices) names.push(row.model, modelName(row.model));
   }
   return { names: names.filter(Boolean), failed: dollars.isError || rupees.isError };
 }
@@ -130,40 +126,51 @@ export function ConfigSearchResults({
     : matchTargets(searchTargets(config, credentialKeys, { model_pricing: models.names }), filter.query);
   const labels = new Map(screenSections(servedSections(config)).map((s) => [s.id, s.label]));
   const nothing = settings === 0 && targets.length === 0;
-  const suggestion = nothing ? suggestedSection(config, filter.query) : null;
+  const suggestion = nothing && filter.query.trim() ? suggestedSection(config, filter.query) : null;
+
+  const typed = filter.query.trim();
+  // A filter on its own is not a search: its own chip turns it off, and is still in view.
+  const chosen = [
+    filter.unsetOnly ? "Not set" : null,
+    filter.changedOnly ? "Edited from default" : null,
+  ].filter((name): name is string => name !== null);
 
   return (
     <section aria-labelledby="config-search-heading" className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
       <Panel className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="config-search-heading" className="text-heading text-ink">
-            Search results
+            {typed || chosen.length === 0 ? "Search results" : chosen.join(", ")}
           </h2>
-          <button type="button" onClick={onClear} className={SECONDARY_BUTTON_SM}>
-            <X aria-hidden className="h-3.5 w-3.5" />
-            Clear search
-          </button>
+          {typed && (
+            <button type="button" onClick={onClear} className={SECONDARY_BUTTON_SM}>
+              <X aria-hidden className="h-3.5 w-3.5" />
+              Clear search
+            </button>
+          )}
         </div>
         {/* Polite: the count follows typing and must not interrupt it. */}
         <p role="status" className="text-body text-ink-muted">
           {nothing
-            ? `Nothing on this screen matches${filter.query.trim() ? ` "${filter.query.trim()}"` : ""}.`
-            : resultSummary(settings, groups.length, targets.length)}
+            ? typed
+              ? `Nothing on this screen matches "${typed}".`
+              : "No setting here."
+            : resultSummary(settings, targets.length)}
         </p>
         {unsearched.length > 0 && (
           <p className="text-meta text-ink-muted">Not searched: {unsearched.join("; ")}.</p>
         )}
         {suggestion && (
           <p className="text-body text-ink-muted">
-            Try browsing{" "}
+            Try{" "}
             <button
               type="button"
-              className="font-medium text-brand underline underline-offset-2"
+              className={`${TEXT_ACTION} mx-0!`}
               onClick={() => onJump(suggestion.id, sectionAnchor(suggestion.id))}
             >
               {suggestion.label}
-            </button>
-            , or clear the search to see every section.
+            </button>{" "}
+            or clear the search to see every section.
           </p>
         )}
       </Panel>
@@ -211,15 +218,11 @@ export function ConfigSearchResults({
   );
 }
 
-function resultSummary(settings: number, sections: number, places: number): string {
+function resultSummary(settings: number, places: number): string {
   const parts: string[] = [];
-  if (settings > 0) {
-    parts.push(
-      `${settings === 1 ? "1 setting" : `${settings} settings`} in ${sections === 1 ? "1 section" : `${sections} sections`}`,
-    );
-  }
-  if (places > 0) parts.push(places === 1 ? "1 section, panel or credential" : `${places} sections, panels or credentials`);
-  return `${parts.join(" and ")}.`;
+  if (settings > 0) parts.push(settings === 1 ? "1 setting" : `${settings} settings`);
+  if (places > 0) parts.push(places === 1 ? "1 place" : `${places} places`);
+  return parts.join(" and ");
 }
 
 const KIND_LABEL: Record<SearchTarget["kind"], string> = {

@@ -2,11 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import {
-  FxRatePanel,
-  fxHeadline,
-  fxReason,
-} from "@/app/admin/ops/FxRatePanel";
+import { FxRatePanel, fxHeadline } from "@/app/admin/ops/FxRatePanel";
 import { fxSourceCopy } from "@/app/admin/ops/opsLanguage";
 import { OPS_FX_RATE_PATH, type FxRate } from "@/lib/api/opsFxRate";
 
@@ -106,13 +102,7 @@ describe("the exchange rate panel", () => {
     // Not "88.43", not "88.4275", not "₹88.43" — the digits the server sent. A browser
     // that reformatted this would be a second place the multiplier can be wrong.
     expect(screen.queryAllByText("88.43")).toHaveLength(0);
-    expect(
-      screen.queryAllByText(/converting at the published rate/i).length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.queryAllByText(/Published rate for 2026-08-27, in force now/)
-        .length,
-    ).toBeGreaterThan(0);
+    expect(screen.getByText("The published rate for 27 Aug 2026, in force now.")).toBeTruthy();
     // The manual rate is shown, and said to be unused.
     expect(screen.queryAllByText(/\(not in use\)/).length).toBeGreaterThan(0);
   });
@@ -125,7 +115,8 @@ describe("the exchange rate panel", () => {
       expect(screen.queryAllByText("Last checked").length).toBeGreaterThan(0),
     );
     expect(screen.queryAllByText(/\(3 minutes ago\)/).length).toBeGreaterThan(0);
-    expect(screen.queryAllByText("Published for").length).toBeGreaterThan(0);
+    // The day it was published for is in the sentence under the figure, and not said twice.
+    expect(screen.getByText(/for 27 Aug 2026/)).toBeTruthy();
   });
 
   it("says the last published rate is still in force, and stale, when every source is behind", async () => {
@@ -134,7 +125,7 @@ describe("the exchange rate panel", () => {
       expect(screen.queryAllByText(/out of date/i).length).toBeGreaterThan(0),
     );
     expect(
-      screen.queryAllByText(/Last published rate, for 2026-08-01\. Stale/)
+      screen.queryAllByText(/Still using the last one for 1 Aug 2026/)
         .length,
     ).toBeGreaterThan(0);
     // The ceiling the SERVER sent, so the screen cannot disagree with the metering path.
@@ -150,7 +141,10 @@ describe("the exchange rate panel", () => {
         screen.queryAllByText(/converting at your manual rate/i).length,
       ).toBeGreaterThan(0),
     );
-    expect(fxReason(OVERRIDE)).toMatch(/override is on/);
+    expect(fxHeadline(OVERRIDE).body).toMatch(/override is on/);
+    // The published one is still named, with its day, while another figure is at the top.
+    expect(screen.getByText("Last published rate")).toBeTruthy();
+    expect(screen.getByText("27 Aug 2026")).toBeTruthy();
     expect(screen.queryAllByText(/\(in use\)/).length).toBeGreaterThan(0);
   });
 
@@ -161,8 +155,7 @@ describe("the exchange rate panel", () => {
         screen.queryAllByText(/No rate has been published yet/i).length,
       ).toBeGreaterThan(0),
     );
-    expect(screen.queryAllByText("none yet").length).toBeGreaterThan(0);
-    expect(screen.queryAllByText("not recorded yet").length).toBeGreaterThan(0);
+    expect(screen.getByText("Not yet")).toBeTruthy();
     unmount();
 
     renderPanel({
@@ -170,7 +163,7 @@ describe("the exchange rate panel", () => {
     });
     await waitFor(() =>
       expect(
-        screen.queryAllByText(/could not read the exchange rate/i).length,
+        screen.queryAllByText(/could not load the exchange rate/i).length,
       ).toBeGreaterThan(0),
     );
     // The two must not be confusable: a failed read must NOT claim the pull never ran.

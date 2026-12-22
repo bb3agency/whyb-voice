@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PipecatCloudPanel } from "@/app/admin/ops/PipecatCloudPanel";
@@ -85,10 +85,10 @@ describe("PipecatCloudPanel", () => {
     expect(screen.queryByRole("button", { name: "Sync secret" })).toBeNull();
   });
 
-  it("shows the calls against the most instances, and says an unattested warm price is one", async () => {
+  it("shows the calls against the most instances, and says when the warm price is not confirmed", async () => {
     renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, { [PIPECAT_CLOUD_PATH]: HOSTED });
     expect(await screen.findByText("1 of 10")).toBeTruthy();
-    expect(screen.getByText(/warm-minute price not attested/)).toBeTruthy();
+    expect(screen.getByText(/price of a warm minute not confirmed yet/)).toBeTruthy();
     // No restarts reported: the ready count stands alone.
     expect(screen.getByText("2")).toBeTruthy();
     expect(screen.queryByText(/restarted/)).toBeNull();
@@ -106,7 +106,7 @@ describe("PipecatCloudPanel", () => {
         },
       },
     });
-    expect(await screen.findByText("2 · restarted 4 times")).toBeTruthy();
+    expect(await screen.findByText("2, restarted 4 times")).toBeTruthy();
     expect(screen.getByText("whyb-voice-worker:0.12.0")).toBeTruthy();
   });
 
@@ -124,11 +124,11 @@ describe("PipecatCloudPanel", () => {
   it.each([
     [
       { verdict: "ready", awake_in_s: 14.2, was_resting: true, our_api: "ok", said: "Ring within four minutes." },
-      ["Ready for a call", "14.2 s · it was resting", "Let it in"],
+      ["Ready for a call", "14.2 seconds, from rest", "Let it in"],
     ],
     [
       { verdict: "problem", awake_in_s: 0.4, was_resting: false, our_api: "refused", said: "Press Sync secret." },
-      ["Would not take a call", "0.4 s · it was ready", "Refused it", "Press Sync secret."],
+      ["Would not take a call", "0.4 seconds, already running", "Refused it", "Press Sync secret."],
     ],
     [
       { verdict: "starting", awake_in_s: null, was_resting: true, our_api: null, said: "Press again in a minute." },
@@ -155,6 +155,16 @@ describe("PipecatCloudPanel", () => {
     expect(screen.queryByRole("button", { name: "Test the call service" })).toBeNull();
   });
 
+  it("asks for the build id before it sends anything", async () => {
+    const { calls } = renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+      [PIPECAT_CLOUD_PATH]: { ...HOSTED, agent: null },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Create the agent" }));
+    expect(screen.getByText("Enter the build id.")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: /Build id/ }).getAttribute("aria-invalid")).toBe("true");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
   it("saves the instances, stops a session and syncs the secret, each under its step-up", async () => {
     const { calls } = renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
       [PIPECAT_CLOUD_PATH]: HOSTED,
@@ -169,14 +179,18 @@ describe("PipecatCloudPanel", () => {
     // Taking calls, so it stands folded with that on its row.
     expect(await screen.findByText("Takes calls", { selector: "span" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Call loop on Pipecat Cloud" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Save instances" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save copies" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")?.headers["X-Confirm-Action"]).toBe(
       SCALING_CONFIRMATION,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Look at it" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Look at the session/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop this session" }));
+    // A call may be on it, so it is asked first.
+    const asked = screen.getByRole("dialog", { name: "Stop this session?" });
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(within(asked).getByRole("button", { name: "Stop it" }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
     expect(calls.find((c) => c.method === "DELETE")?.headers["X-Confirm-Action"]).toBe(
       stopSessionConfirmation(SESSION),

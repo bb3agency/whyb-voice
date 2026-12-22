@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -25,7 +25,9 @@ import {
   type VendorAnswer,
   type VendorDeletion,
 } from "@/lib/api/vendorDeletions";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "./FormFoot";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
 
@@ -65,7 +67,7 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
       }
     >
       {board.error ? (
-        <ProblemNotice error={board.error} onRetry={() => void board.refetch()} />
+        <ProblemNotice error={board.error} what="We could not load the deletions to ask for" onRetry={() => void board.refetch()} />
       ) : !board.data ? (
         <Skeleton rows={2} />
       ) : (
@@ -98,6 +100,8 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
           {board.data.answered.length > 0 && (
             <Disclosure
               variant="inline"
+              // The panel's own foot follows, so the fold adds none.
+              className="[&>div]:pb-0!"
               headingLevel={3}
               title={`Answered in the last ${board.data.answered_shown_days} days (${board.data.answered.length})`}
             >
@@ -145,6 +149,8 @@ function messageOf(row: VendorDeletion): string {
 
 function DeletionDrawer({ row, onClose }: { row: VendorDeletion; onClose: () => void }) {
   const holder = row.holder.replace(/^The /, "the ");
+  // Recording that it was sent turns this same drawer into the next step.
+  const [openedOn] = useState(row.status);
   return (
     <Drawer
       open
@@ -152,69 +158,90 @@ function DeletionDrawer({ row, onClose }: { row: VendorDeletion; onClose: () => 
       title={row.status === "open" ? `Ask ${holder}` : `The answer from ${holder}`}
       description={`About ${scopeWords(row)}.`}
     >
-      <div className="space-y-8">
-        <section aria-labelledby="deletion-message" className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h3 id="deletion-message" className="text-body font-semibold text-ink">
-              {row.status === "open" ? "What to send" : "What was asked"}
-            </h3>
-            <CopyButton value={messageOf(row)} label="Copy the message" variant="text" />
-          </div>
-          <p className="text-body text-ink">{row.ask}</p>
-          {row.vendor_refs.length > 0 && (
-            <ul
-              aria-label="Ids to quote"
-              className="max-h-40 space-y-0.5 overflow-y-auto border-l-2 border-line pl-3 font-mono text-meta text-ink-muted [overflow-wrap:anywhere]"
-            >
-              {row.vendor_refs.map((ref) => (
-                <li key={ref}>{ref}</li>
-              ))}
-            </ul>
-          )}
-        </section>
-        {row.status === "open" ? <SentStep row={row} /> : <AnswerStep row={row} onDone={onClose} />}
-      </div>
+      {row.status === "open" ? (
+        <SentStep row={row} onClose={onClose} />
+      ) : (
+        <AnswerStep row={row} onClose={onClose} arrived={openedOn === "open"} />
+      )}
     </Drawer>
   );
 }
 
-function SentStep({ row }: { row: VendorDeletion }) {
+function AskedMessage({ row }: { row: VendorDeletion }) {
+  return (
+    <section aria-labelledby="deletion-message" className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <h3 id="deletion-message" className="text-body font-semibold text-ink">
+          {row.status === "open" ? "What to send" : "What was asked"}
+        </h3>
+        <CopyButton value={messageOf(row)} label="Copy the message" variant="text" />
+      </div>
+      <p className="text-body text-ink">{row.ask}</p>
+      {row.vendor_refs.length > 0 && (
+        <ul
+          aria-label="Ids to quote"
+          className="max-h-40 space-y-0.5 overflow-y-auto border-l-2 border-line pl-3 font-mono text-meta text-ink-muted [overflow-wrap:anywhere]"
+        >
+          {row.vendor_refs.map((ref) => (
+            <li key={ref}>{ref}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function SentStep({ row, onClose }: { row: VendorDeletion; onClose: () => void }) {
   const sent = useMarkDeletionSent(row);
   const feedback = useActionFeedback(sent, { errorDisplay: "inline" });
   const [reference, setReference] = useState("");
+  useUnsavedGuard(reference.trim() !== "");
   return (
     <form
-      className="space-y-4"
+      className={DRAWER_FORM}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         if (!sent.isPending) sent.mutate(reference);
       }}
     >
-      {row.email_unconfirmed && (
-        <p className="text-meta text-ink-muted">
-          Not sure this email went. Check sent mail for {row.task_id}; if missing, send it
-          yourself. It is not emailed again by itself.
-        </p>
-      )}
-      <label className="block">
-        <span className={FIELD_LABEL}>Their ticket number (optional)</span>
-        <input
-          className={FIELD}
-          value={reference}
-          maxLength={200}
-          onChange={(event) => setReference(event.target.value)}
-        />
-      </label>
-      {sent.error && <ProblemNotice error={sent.error} />}
-      <ActionButton type="submit" status={feedback.status} successLabel="Saved" className="max-sm:w-full max-sm:justify-center">
-        I have sent it
-      </ActionButton>
+      <div className={DRAWER_FIELDS}>
+        <AskedMessage row={row} />
+        {row.email_unconfirmed && (
+          <p className="text-meta text-ink-muted">
+            Not sure this email went. Check sent mail for {row.task_id}; if missing, send it
+            yourself. It is not emailed again by itself.
+          </p>
+        )}
+        <label className="block">
+          <span className={FIELD_LABEL}>Their ticket number (optional)</span>
+          <input
+            className={FIELD}
+            value={reference}
+            maxLength={200}
+            onChange={(event) => setReference(event.target.value)}
+          />
+        </label>
+      </div>
+      <FormFoot problem={sent.error ? <ProblemNotice error={sent.error} /> : null} onCancel={onClose}>
+        <ActionButton type="submit" status={feedback.status} pendingLabel="Saving…" successLabel="Saved">
+          I have sent it
+        </ActionButton>
+      </FormFoot>
     </form>
   );
 }
 
-function AnswerStep({ row, onDone }: { row: VendorDeletion; onDone: () => void }) {
+function AnswerStep({
+  row,
+  onClose,
+  arrived,
+}: {
+  row: VendorDeletion;
+  onClose: () => void;
+  /** True when this step took the place of the one before it, under the reader's finger. */
+  arrived: boolean;
+}) {
   const answer = useRecordDeletionAnswer(row);
   const feedback = useActionFeedback(answer, {
     errorDisplay: "inline",
@@ -222,51 +249,66 @@ function AnswerStep({ row, onDone }: { row: VendorDeletion; onDone: () => void }
   });
   const [outcome, setOutcome] = useState<VendorAnswer["outcome"] | null>(null);
   const [note, setNote] = useState("");
+  useUnsavedGuard(outcome !== null || note.trim() !== "");
+  const sentLine = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (arrived) sentLine.current?.focus();
+  }, [arrived]);
+  const missing =
+    outcome === null ? "Choose what they answered." : note.trim().length < 3 ? "Add the proof." : null;
   return (
     <form
-      className="space-y-4"
+      className={DRAWER_FORM}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (outcome === null || answer.isPending) return;
-        answer.mutate({ outcome, note: note.trim() }, { onSuccess: onDone });
+        if (outcome === null || missing !== null || answer.isPending) return;
+        answer.mutate({ outcome, note: note.trim() }, { onSuccess: onClose });
       }}
     >
-      <p className="text-meta text-ink-muted">
-        Sent {formatISTDate(row.requested_at)}
-        {row.emailed_to ? ` by email to ${row.emailed_to}` : ""}
-        {row.vendor_reference ? `, ticket ${row.vendor_reference}` : ""}.
-      </p>
-      <RadioGroup
-        label="What they answered"
-        options={[
-          { value: "confirmed", label: "Deleted", hint: "They wrote that it is gone." },
-          { value: "refused", label: "Refused", hint: "They said they cannot. Tell the client." },
-        ]}
-        value={outcome}
-        onChange={(value) => setOutcome(value === "confirmed" ? "confirmed" : "refused")}
-      />
-      <label className="block">
-        <span className={FIELD_LABEL}>Proof</span>
-        <textarea
-          className={FIELD}
-          rows={3}
-          maxLength={2000}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
+      <div className={DRAWER_FIELDS}>
+        <p ref={sentLine} tabIndex={-1} className="text-meta text-ink-muted outline-none">
+          Sent {formatISTDate(row.requested_at)}
+          {row.emailed_to ? ` by email to ${row.emailed_to}` : ""}
+          {row.vendor_reference ? `, ticket ${row.vendor_reference}` : ""}.
+        </p>
+        <AskedMessage row={row} />
+        <RadioGroup
+          label="What they answered"
+          options={[
+            { value: "confirmed", label: "Deleted", hint: "They wrote that it is gone." },
+            { value: "refused", label: "Refused", hint: "They said they cannot. Tell the client." },
+          ]}
+          value={outcome}
+          onChange={(value) => setOutcome(value === "confirmed" ? "confirmed" : "refused")}
         />
-        <span className={FIELD_HINT}>What they wrote, the date, and where the message is kept. Cannot be changed later.</span>
-      </label>
-      {answer.error && <ProblemNotice error={answer.error} />}
-      <ActionButton
-        type="submit"
-        status={feedback.status}
-        successLabel="Saved"
-        className="max-sm:w-full max-sm:justify-center"
-        disabled={outcome === null || note.trim().length < 3}
+        <label className="block">
+          <span className={FIELD_LABEL}>Proof</span>
+          <textarea
+            className={FIELD}
+            rows={3}
+            maxLength={2000}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+          <span className={FIELD_HINT}>What they wrote, the date, and where the message is kept. Cannot be changed later.</span>
+        </label>
+      </div>
+      <FormFoot
+        problem={answer.error ? <ProblemNotice error={answer.error} /> : null}
+        note={missing}
+        onCancel={onClose}
       >
-        Save the answer
-      </ActionButton>
+        <ActionButton
+          type="submit"
+          status={feedback.status}
+          pendingLabel="Saving…"
+          successLabel="Saved"
+          disabled={missing !== null}
+        >
+          Save the answer
+        </ActionButton>
+      </FormFoot>
     </form>
   );
 }

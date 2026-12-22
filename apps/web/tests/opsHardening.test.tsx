@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -129,7 +130,7 @@ function visibleStatuses(): HTMLElement[] {
 async function findReceipt(): Promise<HTMLElement> {
   return waitFor(() => {
     // Not a loading skeleton, which is also a status.
-    const receipt = visibleStatuses().find((node) => !/^Loading/.test(node.textContent ?? ""));
+    const receipt = visibleStatuses().find((node) => !/^(Loading|Reading)/.test(node.textContent ?? ""));
     expect(receipt).toBeTruthy();
     return receipt as HTMLElement;
   });
@@ -420,12 +421,15 @@ function fillConfigForm(over: {
 }): void {
   const box = screen.getByLabelText(/New value/) as HTMLInputElement;
   fireEvent.change(box, { target: { value: over.value } });
-  fireEvent.change(screen.getByPlaceholderText(/Q3 price change/), {
+  fireEvent.click(screen.getByRole("button", { name: "Other" }));
+  fireEvent.change(screen.getByLabelText("Why are you changing it?"), {
     target: { value: over.reason },
   });
-  fireEvent.change(screen.getByPlaceholderText(over.confirm), {
-    target: { value: over.confirm },
-  });
+  fireEvent.change(confirmBox(), { target: { value: over.confirm } });
+}
+
+function confirmBox(): HTMLInputElement {
+  return screen.getByLabelText(/^Type .* to confirm$/) as HTMLInputElement;
 }
 
 function saveButton(): HTMLButtonElement {
@@ -485,7 +489,7 @@ describe("two operators, one key", () => {
       },
       [`PUT ${OPS_CONFIG_PATH}/self_serve_inr_per_min`]: stalePrecondition(),
     });
-    const { calls, container } = renderOps(routes);
+    const { calls } = renderOps(routes);
 
     await screen.findByText("self_serve_inr_per_min");
     fireEvent.click(screen.getAllByRole("button", { name: /Change/ })[0]);
@@ -496,21 +500,19 @@ describe("two operators, one key", () => {
     });
     fireEvent.click(saveButton());
 
-    await screen.findByText(
-      "Someone changed this setting first. Nothing was saved",
-    );
+    await screen.findByText(/^Someone changed this/);
 
     // WHAT IT IS NOW, WHO, WHEN — all three, from the server's own re-read rather than
     // from anything the console remembered, inside the box that stops the write.
-    const box = screen
-      .getByText("Someone changed this setting first. Nothing was saved")
-      .closest("[data-notice]") as HTMLElement;
-    expect(box.textContent).toContain("₹7.25 per minute");
+    const box = (await screen.findByText("Someone changed this to ₹7.25 per minute first")).closest(
+      "[data-notice]",
+    ) as HTMLElement;
+    expect(box.textContent).toContain("Nothing was saved.");
     expect(box.textContent).toContain("Changed by Priya");
     expect(box.textContent).toContain("board approved the Q3 rate");
     // The literal, in IST at the edge — not `formatIST(...)`, which would compare the
     // function under test against itself and pass on any format at all.
-    expect(container.textContent).toContain("15 Aug, 10:00 am");
+    expect(box.textContent).toContain("15 Aug, 10:00\u00a0am");
 
     // EXACTLY ONE write was attempted. A silent retry is the defect this whole case
     // exists to prevent, so the count is the assertion — not the presence of a sentence.
@@ -519,7 +521,7 @@ describe("two operators, one key", () => {
     expect(saveButton().disabled).toBe(true);
   });
 
-  it("offers three choices and NO retry, each of them a real button", async () => {
+  it("offers two choices and NO retry, each of them a real button", async () => {
     const routes = opsRoutes({
       [`PUT ${OPS_CONFIG_PATH}/self_serve_inr_per_min`]: stalePrecondition(),
     });
@@ -532,31 +534,30 @@ describe("two operators, one key", () => {
       reason: "raising the self-serve rate",
       confirm: "8.00",
     });
+    // A pointer press focuses the button; `fireEvent.click` alone does not.
+    saveButton().focus();
     fireEvent.click(saveButton());
 
-    await screen.findByText(
-      "Someone changed this setting first. Nothing was saved",
-    );
+    await screen.findByText(/^Someone changed this/);
     // Roles and names, so a `<div onClick>` that no keyboard can reach would fail here.
     expect(
-      screen.getByRole("button", { name: "Use their value" }),
+      screen.getByRole("button", { name: "Use theirs" }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Keep mine and replace theirs" }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "Discard my change" }),
+      screen.getByRole("button", { name: "Keep mine" }),
     ).toBeTruthy();
     // The word this screen must not contain, in any control: a retry is the merge's
     // cheaper cousin and just as wrong.
     expect(
       screen.queryByRole("button", { name: /retry|try again/i }),
     ).toBeNull();
-    // ONE account of one refusal. `ProblemNotice` is a `role="alert"`, and leaving it up
-    // beside this box would give an operator two things to answer — the red one with no
-    // choices, and this one with three.
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText(/The server said:/)).toBeTruthy();
+    // ONE account of one refusal: the notice with the two choices, and no red box beside it.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    // The pressed button has nothing left to do, so the reader is taken to the choice.
+    expect(document.activeElement?.textContent).toContain("Keep mine");
+
+    fireEvent.click(screen.getByRole("button", { name: "Use theirs" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("re-bases the override onto the value it just showed, and re-arms the confirmation", async () => {
@@ -604,22 +605,19 @@ describe("two operators, one key", () => {
       confirm: "8.00",
     });
     fireEvent.click(saveButton());
-    await screen.findByText(
-      "Someone changed this setting first. Nothing was saved",
-    );
+    await screen.findByText(/^Someone changed this/);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Keep mine and replace theirs" }),
+      screen.getByRole("button", { name: "Keep mine" }),
     );
 
     // THE CONFIRMATION IS GONE. Overriding a peer is a fresh decision, so the typed word
     // that authorised the first attempt does not carry over to the second.
-    const confirmBox = screen.getByPlaceholderText("8.00") as HTMLInputElement;
-    expect(confirmBox.value).toBe("");
+    expect(confirmBox().value).toBe("");
     expect(saveButton().disabled).toBe(true);
     expect(writeCount(calls, "PUT")).toBe(1);
 
-    fireEvent.change(confirmBox, { target: { value: "8.00" } });
+    fireEvent.change(confirmBox(), { target: { value: "8.00" } });
     fireEvent.click(saveButton());
     await waitFor(() => expect(writeCount(calls, "PUT")).toBe(2));
 
@@ -662,13 +660,11 @@ describe("two operators, one key", () => {
       );
     });
 
-    await screen.findByText(
-      "Someone changed this setting while you had it open",
-    );
+    await screen.findByText("Someone changed this to ₹7.25 per minute first");
     expect(saveButton().disabled).toBe(true);
     // Nothing was attempted, so nothing has to be undone.
     expect(writeCount(calls, "PUT")).toBe(0);
-    expect(container.textContent).toContain("Nothing you chose has been sent");
+    expect(container.textContent).toContain("Nothing was saved.");
 
     // AND CONTINUING IS A FRESH DECISION. This half is asserted HERE rather than only on
     // the server-refused path, and that is not duplication: on this path nothing failed,
@@ -676,10 +672,9 @@ describe("two operators, one key", () => {
     // it left the refused-path test green, because the mutation's own error handler was
     // clearing the box as well — two mechanisms, one assertion, nothing pinned.
     fireEvent.click(
-      screen.getByRole("button", { name: "Keep mine and replace theirs" }),
+      screen.getByRole("button", { name: "Keep mine" }),
     );
-    const confirmBox = screen.getByPlaceholderText("8.00") as HTMLInputElement;
-    expect(confirmBox.value).toBe("");
+    expect(confirmBox().value).toBe("");
     expect(saveButton().disabled).toBe(true);
     expect(writeCount(calls, "PUT")).toBe(0);
   });
@@ -687,8 +682,7 @@ describe("two operators, one key", () => {
   it("does not dress an env-pinned refusal up as a concurrent edit", async () => {
     const routes = opsRoutes({
       // ALSO `kind: conflict`, and not a lost update: `_refuse_env_shadowed` raises it
-      // for a key the environment pins, at 409 rather than 412. Offering "keep mine and
-      // replace theirs" here would be a control with no possible outcome.
+      // for a key the environment pins, at 409 rather than 412. Offering "keep mine" here would be a control with no possible outcome.
       [`PUT ${OPS_CONFIG_PATH}/self_serve_inr_per_min`]: problem(409, {
         kind: "conflict",
         type: "urn:whyb:conflict/config_key_set_in_environment",
@@ -711,15 +705,13 @@ describe("two operators, one key", () => {
     fireEvent.click(saveButton());
 
     // The server's own refusal, with its remediation — and NOT the three-way choice,
-    // whose "keep mine and replace theirs" would be a control with no possible outcome.
+    // whose "keep mine" would be a control with no possible outcome.
     await screen.findByText(/Change SELF_SERVE_INR_PER_MIN in the environment/);
     expect(
-      screen.queryByRole("button", { name: "Keep mine and replace theirs" }),
+      screen.queryByRole("button", { name: "Keep mine" }),
     ).toBeNull();
     expect(
-      screen.queryByText(
-        "Someone changed this setting first. Nothing was saved",
-      ),
+      screen.queryByText(/^Someone changed this/),
     ).toBeNull();
   });
 
@@ -773,9 +765,9 @@ describe("two operators, one key", () => {
 
     await screen.findByText("self_serve_inr_per_min");
     fireEvent.click(screen.getAllByRole("button", { name: /Change/ })[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Use the default" }));
-    fireEvent.change(screen.getByPlaceholderText("6.00"), { target: { value: "6.00" } });
-    fireEvent.click(screen.getByRole("button", { name: /Revert to default/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
+    fireEvent.change(confirmBox(), { target: { value: "6.00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
 
     await waitFor(() => expect(writeCount(calls, "DELETE")).toBe(1));
     // REVERTING IS CONDITIONAL TOO, and this is the half most easily forgotten: DELETE
@@ -877,7 +869,7 @@ describe("what saving will actually do, said before the save", () => {
     const form = saveButton().closest("form");
 
     expect(form?.textContent).toContain("Applies to live agents now");
-    expect(form?.textContent).toContain("in progress finishes");
+    expect(form?.textContent).toContain("Calls in progress finish first");
     // The sentence a plain live field gets, which this one must NOT get: it is the
     // difference between a change that worked and one that half did.
     expect(form?.textContent).not.toContain("Applies immediately");
@@ -1029,38 +1021,12 @@ describe("the receipt is the server's answer", () => {
     });
     fireEvent.click(saveButton());
 
-    const receipt = await findReceipt();
-    expect(receipt.textContent).toContain(
-      "changed from ₹6.00 per minute to ₹7.25 per minute",
-    );
-    // The typed string appears NOWHERE — not in the receipt and not left in a form.
+    // The row says it: the stored value, with "Saved" beside it, and nothing left to dismiss.
+    await screen.findByText("₹7.25 per minute");
+    expect(await findReceipt()).toHaveProperty("textContent", "Saved");
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+    // The typed string appears NOWHERE — not on the row and not left in a form.
     expectTextCount(container, "07.25", 0);
-  });
-
-  it("names the default as the old value when nothing had been set over it", async () => {
-    // `previous` is null when no row existed: the setting was running on its default, which
-    // the form had just shown as "Now", so the receipt must not say it was "Not set".
-    renderOps(
-      opsRoutes({
-        [`PUT ${OPS_CONFIG_PATH}/self_serve_inr_per_min`]: {
-          key: "self_serve_inr_per_min",
-          previous: null,
-          field: configField({ value: "7.25", source: "db", updated_by: "Ops" }),
-          config_version: 43,
-          recorded: true,
-          etag: '"8"',
-        } satisfies ConfigWrite,
-      }),
-    );
-
-    await screen.findByText("self_serve_inr_per_min");
-    fireEvent.click(screen.getAllByRole("button", { name: /Change/ })[0]);
-    fillConfigForm({ value: "7.25", reason: "Q3 self-serve price change", confirm: "7.25" });
-    fireEvent.click(saveButton());
-
-    const receipt = await findReceipt();
-    expect(receipt.textContent).toContain("changed from ₹6.00 per minute (the default) to ₹7.25 per minute");
-    expect(receipt.textContent).not.toContain("Not set");
   });
 
   it("reads the list again until the saved value is in force, without a reload", async () => {
@@ -1095,7 +1061,7 @@ describe("the receipt is the server's answer", () => {
     fillConfigForm({ value: "7.25", reason: "Q3 self-serve price change", confirm: "7.25" });
     fireEvent.click(saveButton());
 
-    await waitFor(() => expect(screen.getByText("₹7.25 per minute", { selector: "p" })).toBeTruthy(), {
+    await waitFor(() => expect(screen.getByText("₹7.25 per minute")).toBeTruthy(), {
       timeout: 6000,
     });
     // The wait every save has is not a warning.
@@ -1133,7 +1099,7 @@ describe("the receipt is the server's answer", () => {
     });
     fireEvent.click(saveButton());
 
-    await screen.findByText("This screen has not picked up the change yet", undefined, { timeout: 15_000 });
+    await screen.findByText("Saved, but this screen has not picked up the change yet", undefined, { timeout: 15_000 });
     expect(container.textContent).toContain("It still shows ₹6.00 per minute");
   }, 25_000);
 
@@ -1204,7 +1170,7 @@ describe("a write the server did not perform", () => {
 
     const receipt = await findReceipt();
     expect(receipt.textContent).toContain("No change");
-    expect(receipt.textContent).toContain("so nothing was saved");
+    expect(receipt.textContent).toContain("was already ₹6.50 per minute");
     // The word that would be a lie: nothing was stored by this request.
     expect(receipt.textContent).not.toContain("Saved.");
   });
@@ -1242,7 +1208,7 @@ describe("the keys this console can never change", () => {
     expect(container.textContent).toContain("APP_ENV");
     expect(container.textContent).toContain("RESEND_API_KEY");
     expect(container.textContent).toContain(
-      "it decides whether dev tokens are accepted.",
+      "It decides whether dev tokens are accepted.",
     );
     // No form, ever: the API refuses the write and a box here would be the field that
     // silently does nothing.
@@ -1254,8 +1220,8 @@ describe("the keys this console can never change", () => {
 
     await screen.findByText("Set outside this console");
     // `APP_ENV` belongs here and is missing — a real fault, said once.
-    expectTextCount(container, "Not set in this deployment's environment", 1);
-    expectTextCount(container, "Set in this deployment's environment", 1);
+    expectTextCount(container, "Not set on the server", 1);
+    expectTextCount(container, "Set on the server", 1);
   });
 });
 
@@ -1551,17 +1517,22 @@ describe("installing a credential", () => {
     fireEvent.change(secretInput(), {
       target: { value: "bn-live-new-key-0001" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/rotating after/), {
+    fireEvent.change(screen.getByLabelText("Reason"), {
       target: { value: "vendor breach notice" },
     });
-    fireEvent.change(screen.getByPlaceholderText("CARTESIA_API_KEY"), {
+    fireEvent.change(screen.getByLabelText("Type CARTESIA_API_KEY to confirm"), {
       target: { value: "CARTESIA_API_KEY" },
     });
     fireEvent.click(screen.getByRole("button", { name: /^Rotate$/ }));
 
-    const receipt = await findReceipt();
-    expect(receipt.textContent).toContain("…0001");
-    expect(receipt.textContent).toContain("version 3");
+    // The row itself is the receipt: a tick, the server's own four characters and its version.
+    expect(await screen.findByText("Stored")).toBeTruthy();
+    expect(screen.getByText("…0001")).toBeTruthy();
+    expect(screen.getByText("3 (3 kept)")).toBeTruthy();
+    // The form went with the save, so focus goes back to the button that opened it.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Rotate Cartesia API Key" })),
+    );
   });
 
   it("says an install is INERT when the environment shadows the key", async () => {
@@ -1588,19 +1559,20 @@ describe("installing a credential", () => {
     fireEvent.change(secretInput(), {
       target: { value: "bn-live-new-key-0001" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/rotating after/), {
+    fireEvent.change(screen.getByLabelText("Reason"), {
       target: { value: "vendor breach notice" },
     });
-    fireEvent.change(screen.getByPlaceholderText("CARTESIA_API_KEY"), {
+    fireEvent.change(screen.getByLabelText("Type CARTESIA_API_KEY to confirm"), {
       target: { value: "CARTESIA_API_KEY" },
     });
     fireEvent.click(screen.getByRole("button", { name: /^Rotate$/ }));
 
     // The write SUCCEEDED and the credential is still not in force. A receipt that only
     // said "stored" would be true and useless.
-    const receipt = await findReceipt();
-    expect(receipt.textContent).toContain("It is not in force");
-    expect(receipt.textContent).toContain("CARTESIA_API_KEY");
+    expect(await screen.findByText("Stored")).toBeTruthy();
+    expect(screen.getByText(/The key set on the server is the one in use, as/).textContent).toContain(
+      "CARTESIA_API_KEY",
+    );
   });
 });
 
@@ -1623,28 +1595,25 @@ describe("the rewrap", () => {
     await screen.findByText(
       "Every stored key is locked with the current master key",
     );
-    const box = screen.getByPlaceholderText("REWRAP");
-    fireEvent.change(box, { target: { value: "REWRAP" } });
+    fireEvent.click(screen.getByRole("button", { name: "Re-lock every key" }));
+    const dialog = screen.getByRole("dialog", { name: "Re-lock every stored key?" });
+    fireEvent.change(within(dialog).getByLabelText("Type REWRAP to confirm"), {
+      target: { value: "REWRAP" },
+    });
+    const press = within(dialog).getByRole("button", { name: "Re-lock every key" });
 
-    const form = box.closest("form");
-    if (!form) throw new Error("the rewrap form is not on screen");
-
-    // BOTH SUBMITS IN ONE TASK, dispatched raw rather than through `fireEvent`.
+    // BOTH PRESSES IN ONE TASK, dispatched raw rather than through `fireEvent`.
     // This is the difference between an experiment and a demonstration: `fireEvent` wraps
-    // every call in `act`, which flushes React in between — so two `fireEvent.submit`
+    // every call in `act`, which flushes React in between — so two `fireEvent.click`
     // calls see a component that has already re-rendered with the confirmation cleared
     // and `isPending` true, and the test passes with NO guard at all. It did, and the
     // sabotage run proved it. Two events inside one `act` are what a double-click or a
     // held Return actually produces: the second handler runs against the render that
     // armed the first, where `confirm` is still "REWRAP" and `isPending` is still false,
     // and only a ref has changed in time.
-    const submit = () =>
-      form.dispatchEvent(
-        new Event("submit", { bubbles: true, cancelable: true }),
-      );
     act(() => {
-      submit();
-      submit();
+      press.click();
+      press.click();
     });
 
     await waitFor(() =>
@@ -1674,12 +1643,12 @@ describe("the rewrap", () => {
       "Every stored key is locked with the current master key",
     );
     const fire = async () => {
-      fireEvent.change(screen.getByPlaceholderText("REWRAP"), {
+      fireEvent.click(await screen.findByRole("button", { name: "Re-lock every key" }));
+      const dialog = screen.getByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText("Type REWRAP to confirm"), {
         target: { value: "REWRAP" },
       });
-      fireEvent.click(
-        screen.getByRole("button", { name: /Re-lock every key/ }),
-      );
+      fireEvent.click(within(dialog).getByRole("button", { name: "Re-lock every key" }));
     };
     await fire();
     await waitFor(() =>
@@ -1695,6 +1664,29 @@ describe("the rewrap", () => {
     );
   });
 
+  it("keeps the typed word and the reason when the re-lock was refused", async () => {
+    const { calls } = renderOps(
+      opsRoutes({
+        [`POST ${OPS_SECRETS_PATH}/kek/rewrap`]: problem(503, {
+          title: "Service unavailable",
+          detail: "The key store is busy.",
+          retryable: true,
+        }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Re-lock every key" }));
+    const dialog = screen.getByRole("dialog");
+    const word = within(dialog).getByLabelText("Type REWRAP to confirm") as HTMLInputElement;
+    fireEvent.change(word, { target: { value: "REWRAP" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Re-lock every key" }));
+    expect(await within(dialog).findByText(/The key store is busy/)).toBeTruthy();
+    expect(word.value).toBe("REWRAP");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Re-lock every key|Try again/ }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === `${OPS_SECRETS_PATH}/kek/rewrap`)).toHaveLength(2),
+    );
+  });
+
   it("refuses to say a rotation is complete from a read that failed", async () => {
     const { container } = renderOps(
       opsRoutes({
@@ -1705,14 +1697,14 @@ describe("the rewrap", () => {
       }),
     );
 
-    await screen.findByText("We could not read the key-management state");
+    await screen.findByText("We could not load the key-management state");
     // The sentence that would license destroying data.
     expect(
       screen.queryByText(
         "Every stored key is locked with the current master key",
       ),
     ).toBeNull();
-    expect(container.textContent).toContain("Do not remove");
+    expect(container.textContent).toContain("do not remove PLATFORM_KEK_RETIRED yet");
     // The rewrap stays offered: it is the recovery action and it reports its own counts.
     expect(
       screen.getByRole("button", { name: /Re-lock every key/ }),
@@ -1756,9 +1748,7 @@ describe("the states that only exist after a click are still operable", () => {
       confirm: "8.00",
     });
     fireEvent.click(saveButton());
-    await screen.findByText(
-      "Someone changed this setting first. Nothing was saved",
-    );
+    await screen.findByText(/^Someone changed this/);
 
     // The form under test is in a drawer, portalled outside the page root.
     await expectNoA11yViolations(screen.getByRole("dialog"), "admin/ops — config conflict");
@@ -1798,7 +1788,7 @@ describe("the states that only exist after a click are still operable", () => {
       confirm: "7.25",
     });
     fireEvent.click(saveButton());
-    await screen.findByRole("status");
+    await findReceipt();
 
     await expectNoA11yViolations(document.body.firstElementChild as Element, "admin/ops — write receipt");
   });

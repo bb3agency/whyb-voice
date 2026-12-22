@@ -1,19 +1,19 @@
 "use client";
 
-import { Section } from "@/components/console/section";
-import { ArrowRightLeft } from "lucide-react";
-
 import {
   WithheldPanel,
   forbiddenReason,
   isForbidden,
 } from "@/app/admin/withheld";
+import { Facts } from "@/app/admin/ops/Facts";
 import { MonoValue, fxSourceCopy } from "@/app/admin/ops/opsLanguage";
+import { Section } from "@/components/console/section";
 import {
   NoticeBox,
   ProblemNotice,
   Skeleton,
   formatIST,
+  formatISTDate,
 } from "@/components/ui";
 import { useFxRate, type FxRate } from "@/lib/api/opsFxRate";
 
@@ -52,64 +52,28 @@ import { useFxRate, type FxRate } from "@/lib/api/opsFxRate";
  * wrong.
  */
 
-type FxState =
-  | { status: "loading" }
-  | { status: "unreadable" }
-  | { status: "forbidden"; said: string | null }
-  | { status: "read"; rate: FxRate };
+const CONFIG_ROLE = "Your admin role cannot manage platform configuration.";
 
-export function fxRateState(query: {
-  data: FxRate | undefined;
-  error: unknown;
-  isLoading: boolean;
-}): FxState {
-  if (isForbidden(query.error)) {
-    return { status: "forbidden", said: forbiddenReason(query.error) };
-  }
-  if (query.error) return { status: "unreadable" };
-  if (query.isLoading || !query.data) return { status: "loading" };
-  return { status: "read", rate: query.data };
-}
-
-/** The one line under the rate: which rung it came from. From the SERVER's `basis`. */
-export function fxReason(rate: FxRate): string {
-  const date = rate.published_as_of ?? "an unknown date";
+/**
+ * One thing to say about the rate in force, chosen from the SERVER's `basis` and never worked
+ * out again here. `warn` is drawn as a notice; the healthy case is one plain line.
+ */
+export function fxHeadline(rate: FxRate): { tone: "ok" | "warn"; title: string; body: string } {
+  const day = rate.published_as_of ? ` for ${formatISTDate(rate.published_as_of)}` : "";
   switch (rate.basis) {
     case "published":
-      return `Published rate for ${date}, in force now.`;
-    case "stale_published":
-      return `Last published rate, for ${date}. Stale: over ${rate.max_age_days} days old.`;
-    case "manual_override":
-      return "Your manual rate. The override is on.";
-    case "manual_no_quote":
-      return "Your manual rate. No rate has been published yet.";
-  }
-}
-
-/** The headline notice, chosen from the SERVER's `basis` and never re-derived. */
-export function fxHeadline(rate: FxRate): {
-  title: string;
-  body: string;
-  tone: "ok" | "warn";
-} {
-  switch (rate.basis) {
-    case "published":
-      return {
-        tone: "ok",
-        title: "Vendor costs are converting at the published rate",
-        body: `Published by ${rate.published_source ?? "the rate source"} for ${rate.published_as_of ?? "an unknown date"}.`,
-      };
+      return { tone: "ok", title: `The published rate${day}, in force now.`, body: "" };
     case "stale_published":
       return {
         tone: "warn",
         title: "The published rate is out of date",
-        body: `Still using the rate from ${rate.published_as_of ?? "an unknown date"}. If the last check below is old, the rate pull is not running.`,
+        body: `Still using the last one${day}, over ${rate.max_age_days} days old. If the last check below is old, the rate pull is not running.`,
       };
     case "manual_override":
       return {
         tone: "warn",
         title: "Costs are converting at your manual rate",
-        body: "Switch the override off in Platform configuration to use the published rate.",
+        body: "The override is on. Switch it off in the settings of this section to use the published rate.",
       };
     case "manual_no_quote":
       return {
@@ -122,17 +86,13 @@ export function fxHeadline(rate: FxRate): {
 
 export function FxRatePanel() {
   const query = useFxRate();
-  const state = fxRateState(query);
 
-  if (state.status === "forbidden") {
+  if (isForbidden(query.error)) {
     return (
       <WithheldPanel
         title="Exchange rate"
-        reason={
-          state.said ??
-          "Your admin role cannot manage platform configuration."
-        }
-        subject="This panel would show the US dollar to rupee rate vendor costs are converted at, and how fresh it is."
+        reason={forbiddenReason(query.error) ?? CONFIG_ROLE}
+        subject="The US dollar to rupee rate vendor costs are converted at, and how fresh it is."
       />
     );
   }
@@ -153,146 +113,103 @@ export function FxRatePanel() {
         </p>
       }
     >
-      <div className="space-y-4">
-
-        {query.error && (
-          <ProblemNotice error={query.error} onRetry={() => query.refetch()} />
-        )}
-        {state.status === "loading" && <Skeleton rows={3} />}
-
-        {state.status === "unreadable" && (
-          <NoticeBox
-            tone="warn"
-            title="We could not read the exchange rate"
-          >
-            <p className="mt-1">
-              Billing keeps the last rate it had.
-            </p>
-          </NoticeBox>
-        )}
-
-        {state.status === "read" && <FxRateBody rate={state.rate} />}
-      </div>
+      {query.data ? (
+        <FxRateBody rate={query.data} />
+      ) : query.error ? (
+        <ProblemNotice
+          error={query.error}
+          what="We could not load the exchange rate"
+          note="Billing keeps the last rate it had."
+          onRetry={() => query.refetch()}
+        />
+      ) : (
+        <Skeleton rows={3} label="Reading the exchange rate" />
+      )}
     </Section>
   );
 }
 
 /**
- * One source string, as the operator reads it and as the ledger holds it.
- *
- * Both, always: the gloss is what tells them whether this is the benchmark, and the raw
- * string is what they will be matching against a `usage_events` row six months from now.
- * An unrecognised source glosses to itself, so the pair collapses to the string alone
- * rather than to a label this bundle invented.
+ * One source, in words and as the ledger holds it. The words say whether this is the Indian
+ * benchmark; the string is what is matched against a `usage_events` row later. A source this
+ * build does not know prints as itself.
  */
 function FxSource({ source }: { source: string }) {
   const copy = fxSourceCopy(source);
   return (
-    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-      <span className="text-ink">{copy.label}</span>
+    <span className="flex flex-wrap items-baseline gap-x-2">
+      <span>{copy.label}</span>
       {copy.label !== source && <MonoValue>{source}</MonoValue>}
     </span>
   );
 }
 
 function FxRateBody({ rate }: { rate: FxRate }) {
-  const headline = fxHeadline(rate);
-  const manualInUse =
-    rate.basis === "manual_override" || rate.basis === "manual_no_quote";
+  const said = fxHeadline(rate);
+  const manualInUse = rate.basis === "manual_override" || rate.basis === "manual_no_quote";
   return (
     <div className="space-y-4">
-      <div className="border-y border-line py-3">
-        <div className="flex items-baseline gap-2">
-          <ArrowRightLeft aria-hidden className="h-4 w-4 text-ink-muted" />
-          <span className="text-body text-ink-muted">
-            1 {rate.base_currency} =
-          </span>
-          <MonoValue>{rate.effective_rate}</MonoValue>
-          <span className="text-body text-ink-muted">{rate.quote_currency}</span>
-        </div>
-        <p className="mt-1 text-body text-ink-muted">{fxReason(rate)}</p>
+      <div>
+        <p className="text-heading text-ink tabular-nums">
+          1 {rate.base_currency} = <span>{rate.effective_rate}</span> {rate.quote_currency}
+        </p>
+        {said.tone === "ok" && <p className="mt-1 text-body text-ink-muted">{said.title}</p>}
       </div>
 
-      <NoticeBox
-        tone={headline.tone === "ok" ? "ok" : "warn"}
-        title={headline.title}
-      >
-        <p className="mt-1">{headline.body}</p>
-      </NoticeBox>
+      {said.tone === "warn" && (
+        <NoticeBox tone="warn" title={said.title}>
+          <p className="mt-1">{said.body}</p>
+        </NoticeBox>
+      )}
 
-      <dl className="grid grid-cols-2 gap-2 text-body">
-        <dt className="text-ink-muted">Last checked</dt>
-        <dd>
-          {rate.last_checked_at ? (
-            <span>
-              {formatIST(rate.last_checked_at)}
-              {rate.last_checked_label && (
-                <span className="text-ink-muted">
-                  {" "}
-                  ({rate.last_checked_label})
-                </span>
-              )}
-            </span>
-          ) : (
-            <span className="text-ink-muted">not recorded yet</span>
-          )}
-        </dd>
-        <dt className="text-ink-muted">Published for</dt>
-        <dd>
-          {rate.published_as_of ?? (
-            <span className="text-ink-muted">none yet</span>
-          )}
-        </dd>
-        <dt className="text-ink-muted">Last published rate</dt>
-        <dd>
-          {rate.published_rate ? (
-            <MonoValue>{rate.published_rate}</MonoValue>
-          ) : (
-            <span className="text-ink-muted">none yet</span>
-          )}
-        </dd>
-        <dt className="text-ink-muted">Source</dt>
-        <dd>
-          {rate.published_source ? (
-            <FxSource source={rate.published_source} />
-          ) : (
-            <span className="text-ink-muted">none yet</span>
-          )}
-        </dd>
-        <dt className="text-ink-muted">Manual rate</dt>
-        <dd>
-          <MonoValue>{rate.manual_rate}</MonoValue>
-          <span className="text-ink-muted">
-            {manualInUse ? " (in use)" : " (not in use)"}
-          </span>
-        </dd>
-      </dl>
+      <Facts
+        rows={[
+          [
+            "Last checked",
+            rate.last_checked_at
+              ? formatIST(rate.last_checked_at) + (rate.last_checked_label ? ` (${rate.last_checked_label})` : "")
+              : "Not yet",
+          ],
+          // Only while the figure at the top is another one.
+          ["Last published rate", manualInUse ? rate.published_rate : null],
+          [
+            "Published for",
+            manualInUse && rate.published_as_of ? formatISTDate(rate.published_as_of) : null,
+          ],
+          ["Source", rate.published_source ? <FxSource key="source" source={rate.published_source} /> : null],
+          ["Manual rate", `${rate.manual_rate} (${manualInUse ? "in use" : "not in use"})`],
+        ]}
+      />
 
       {rate.history.length > 0 && (
-        <div>
-          <p className="text-body font-medium text-ink">Recent publications</p>
-          <p className="mt-1 text-body text-ink-muted">
-            When each rate was first seen, not when it was last checked.
-          </p>
-          <ul className="mt-2 space-y-2 text-body">
-            {rate.history.map((observation) => (
-              <li
-                key={`${observation.source}-${observation.as_of}-${observation.rate}`}
-                className="border-b border-line pb-2 last:border-0 last:pb-0"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                  <span className="text-ink-muted">{observation.as_of}</span>
-                  <MonoValue>{observation.rate}</MonoValue>
-                  <span className="text-ink-muted">
-                    {formatIST(observation.observed_at)}
-                  </span>
-                </div>
-                <div className="mt-1">
-                  <FxSource source={observation.source} />
-                </div>
-              </li>
-            ))}
-          </ul>
+        <div className="space-y-2">
+          <div>
+            <h3 className="text-body font-semibold text-ink">Recent publications</h3>
+            <p className="text-meta text-ink-muted">First seen is when the rate first reached us, not when it was last checked.</p>
+          </div>
+          <table className="w-full text-left text-meta text-ink">
+            <thead className="text-ink-muted">
+              <tr className="border-b border-line">
+                <th scope="col" className="py-1.5 pr-3 font-normal">Rate for</th>
+                <th scope="col" className="py-1.5 pr-3 text-right font-normal">Rupees</th>
+                <th scope="col" className="py-1.5 text-right font-normal">First seen</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line align-top tabular-nums">
+              {rate.history.map((row) => (
+                <tr key={`${row.source}-${row.as_of}-${row.rate}`}>
+                  <td className="py-2 pr-3 break-words">
+                    {formatISTDate(row.as_of)}
+                    <span className="block text-ink-muted">
+                      <FxSource source={row.source} />
+                    </span>
+                  </td>
+                  <td className="py-2 pr-3 text-right">{row.rate}</td>
+                  <td className="py-2 text-right text-ink-muted">{formatIST(row.observed_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

@@ -100,7 +100,7 @@ export function DefaultVoicePicker({ field, draft, onChange }: ConfigInputProps)
                     className="sr-only"
                   />
                   <span className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 break-words text-body font-medium text-ink">{option.title}</span>
+                    <span className="min-w-0 break-words text-body font-emphasis text-ink">{option.title}</span>
                     {on && <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand" />}
                   </span>
                   {option.detail && (

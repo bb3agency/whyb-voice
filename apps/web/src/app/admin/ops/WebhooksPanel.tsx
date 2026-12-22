@@ -25,6 +25,7 @@ import {
   type VendorWebhook,
 } from "@/lib/api/vendorWebhooks";
 
+import { Answer } from "./Answer";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
 
@@ -67,7 +68,7 @@ export function WebhooksPanel({ access }: { access: OpsAccess }) {
       }
     >
       {list.error ? (
-        <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
+        <ProblemNotice error={list.error} what="We could not load the webhooks" onRetry={() => void list.refetch()} />
       ) : !list.data ? (
         <Skeleton rows={4} />
       ) : (
@@ -78,7 +79,7 @@ export function WebhooksPanel({ access }: { access: OpsAccess }) {
               <li key={row.key} className="py-3 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <div className="min-w-0 basis-full sm:flex-1 sm:basis-56">
-                    <p className="text-body font-medium text-ink">{row.name}</p>
+                    <p className="text-body font-emphasis text-ink">{row.name}</p>
                     <p className="text-meta text-ink-muted">{heard(row)}</p>
                   </div>
                   {/* On a phone the state and the button share the line under the name, on every row. */}
@@ -187,20 +188,23 @@ function SelfTest({ row }: { row: VendorWebhook }) {
     <div className="space-y-2">
       <ActionButton
         variant="secondary-sm"
-        status={feedback.status}
+        // A tick only for a good answer; any other is said in words under the button.
+        status={feedback.status === "success" && test.data?.outcome !== "ok" ? "idle" : feedback.status}
         pendingLabel="Testing"
-        successLabel="Tested"
+        successLabel="It answered"
         onClick={() => feedback.run(row.key)}
       >
         Test the address
       </ActionButton>
-      <p role="status" className="text-meta text-ink">
-        {test.data?.detail}
-      </p>
-      {test.data?.outcome === "ok" && (
-        <p className="text-meta text-ink-muted">
-          This tests our side. Send the vendor&apos;s own test to check theirs.
-        </p>
+      {test.data && !test.isPending && (
+        <Answer at={test.submittedAt}>
+          <p className="text-meta text-ink">{test.data.detail}</p>
+          {test.data.outcome === "ok" && (
+            <p className="text-meta text-ink-muted">
+              This tests our side. Send the vendor&apos;s own test to check theirs.
+            </p>
+          )}
+        </Answer>
       )}
       {test.error != null && <ProblemNotice error={test.error} />}
     </div>
@@ -218,9 +222,9 @@ function ConnectResend({ again }: { again: boolean }) {
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
-        feedback.run(fullAccessKey.trim() || null);
-        // The key has done its work once it is sent.
-        setFullAccessKey("");
+        if (connect.isPending) return;
+        // A refused key stays in its box, to be put right or tried again.
+        connect.mutate(fullAccessKey.trim() || null, { onSuccess: () => setFullAccessKey("") });
       }}
     >
       <label className="block space-y-1">
@@ -237,12 +241,6 @@ function ConnectResend({ again }: { again: boolean }) {
         </span>
       </label>
       {connect.error != null && <ProblemNotice error={connect.error} />}
-      {connect.data && (
-        <p role="status" className="text-meta text-ink">
-          {connect.data.result === "created" ? "Made in Resend" : "Put right in Resend"}, and its secret is
-          saved here.
-        </p>
-      )}
       <ActionButton
         type="submit"
         variant="secondary-sm"
@@ -252,6 +250,14 @@ function ConnectResend({ again }: { again: boolean }) {
       >
         {again ? "Connect again" : "Connect Resend"}
       </ActionButton>
+      {connect.data && !connect.isPending && (
+        <Answer at={connect.submittedAt}>
+          <p className="text-meta text-ink">
+            {connect.data.result === "created" ? "Made in Resend" : "Put right in Resend"}, and its secret is
+            saved here.
+          </p>
+        </Answer>
+      )}
     </form>
   );
 }

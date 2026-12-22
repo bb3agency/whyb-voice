@@ -1,16 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, type ActionFeedback } from "@/components/arc/feedback";
 import { SearchField } from "@/components/arc/search-field";
 import { StatusPill } from "@/components/console/statusPill";
+import { ConfirmDialog } from "@/components/confirmDialog";
+import { FieldMessage, useFormValidation } from "@/components/formValidation";
 import {
   FIELD,
+  FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCountOf,
   formatIST,
 } from "@/components/ui";
 import {
@@ -23,11 +27,14 @@ import {
   useSetPipecatCloudScaling,
   useStopPipecatCloudSession,
   useSyncPipecatCloudSecret,
+  type PipecatCloudAccount,
   type PipecatCloudAgent,
   type PipecatCloudOverview,
 } from "@/lib/api/pipecatCloud";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
 import { CallServiceTest } from "./CallServiceTest";
+import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
 
@@ -71,7 +78,7 @@ export function PipecatCloudPanel({
       }
     >
       {overview.error ? (
-        <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />
+        <ProblemNotice error={overview.error} what="We could not read our call loop on Pipecat Cloud" onRetry={() => void overview.refetch()} />
       ) : !overview.data ? (
         <Skeleton rows={3} />
       ) : !hostedHere ? (
@@ -83,114 +90,161 @@ export function PipecatCloudPanel({
           Save Pipecat Cloud&apos;s private key in Credentials and keys to read the loop here.
         </p>
       ) : (
-        <Hosted data={overview.data} />
+        <Hosted data={overview.data} headingLevel={headingLevel} />
       )}
     </ToolFold>
   );
 }
 
-function Hosted({ data }: { data: PipecatCloudOverview }) {
+const FACTS = "grid grid-cols-[7.5rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5 text-meta";
+
+function Hosted({ data, headingLevel }: { data: PipecatCloudOverview; headingLevel: 2 | 3 }) {
+  // Creating the agent takes its own form away; the reader goes on at the facts that replace it.
+  const made = useArrivalFocus<HTMLDivElement>();
   return (
-    <div className="space-y-6">
-      {data.agent ? <Agent agent={data.agent} data={data} /> : <CreateAgent />}
-      {data.agent && <CallServiceTest />}
-      <SecretSet data={data} />
-      {/* Two buttons side by side until one is opened; then it takes a line of its own. */}
-      <div className="flex flex-wrap gap-3 [&>:not(button)]:basis-full">
-        <Account />
-        <Logs />
-      </div>
+    <div className="space-y-5 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-5">
+      <Group title="The loop" level={headingLevel}>
+        {data.agent ? (
+          <div ref={made.ref} tabIndex={-1} className="space-y-4 outline-none">
+            <AgentFacts agent={data.agent} data={data} />
+            <Scaling agent={data.agent} />
+            <CallServiceTest />
+          </div>
+        ) : (
+          <CreateAgent onCreated={made.arrive} />
+        )}
+      </Group>
+      {data.agent && (
+        <Group title="Calls" level={headingLevel}>
+          <ActiveSessions data={data} />
+          <EndedSessions data={data} />
+        </Group>
+      )}
+      <Group title="Secret, account and log" level={headingLevel}>
+        <SecretSet data={data} />
+        {/* Two buttons side by side until one is opened; then it takes a line of its own. */}
+        <div className="flex flex-wrap gap-3 [&>:not(button)]:basis-full">
+          <Account />
+          <Logs />
+        </div>
+      </Group>
     </div>
   );
 }
 
-function Agent({ agent, data }: { agent: PipecatCloudAgent; data: PipecatCloudOverview }) {
-  const warm = data.warm_cost;
+function Group({ title, level, children }: { title: string; level: 2 | 3; children: ReactNode }) {
+  const Heading = level === 2 ? "h3" : "h4";
   return (
-    <div className="space-y-4">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
-        <dt className="text-ink-muted">Agent</dt>
-        <dd className="font-mono [overflow-wrap:anywhere]">
-          {agent.name} · {agent.region ?? data.region}
-        </dd>
-        <dt className="text-ink-muted">Takes calls</dt>
-        <dd>{agent.available ? "Yes" : "No"}</dd>
-        <dt className="text-ink-muted">Deployment</dt>
-        <dd>
-          {[agent.phase, agent.health?.state, agent.health?.message].filter(Boolean).join(" · ") ||
-            "—"}
-        </dd>
-        <dt className="text-ink-muted">Ready instances</dt>
-        <dd>
-          {agent.ready_replicas ?? "—"}
-          {agent.health?.restart_count ? ` · restarted ${agent.health.restart_count} times` : ""}
-        </dd>
-        <dt className="text-ink-muted">Image</dt>
-        <dd className="font-mono [overflow-wrap:anywhere]">{agent.image ?? "—"}</dd>
-        <dt className="text-ink-muted">Calls now</dt>
-        <dd>
-          {data.active_total ?? 0} of {agent.max_agents ?? "?"}
-        </dd>
-        <dt className="text-ink-muted">Warm instances</dt>
-        <dd>
-          {agent.min_agents ?? 0}
-          {warm
-            ? warm.usd_per_day !== null
-              ? ` · $${warm.usd_per_day} a day (${warm.reserved_minutes_per_day} reserved minutes)`
-              : " · warm-minute price not attested"
-            : ""}
-        </dd>
-      </dl>
-      <Scaling agent={agent} />
-      <ActiveSessions data={data} />
-      <EndedSessions data={data} />
-    </div>
+    <section className="space-y-4">
+      <Heading className="text-body font-semibold text-ink">{title}</Heading>
+      {children}
+    </section>
+  );
+}
+
+function AgentFacts({ agent, data }: { agent: PipecatCloudAgent; data: PipecatCloudOverview }) {
+  const warm = data.warm_cost;
+  const deployment = [agent.phase, agent.health?.state, agent.health?.message].filter(Boolean).join(", ");
+  return (
+    <dl className={FACTS}>
+      <dt className="text-ink-muted">Takes calls</dt>
+      <dd>{agent.available ? "Yes" : "No"}</dd>
+      <dt className="text-ink-muted">Calls now</dt>
+      <dd>
+        {data.active_total ?? 0} of {agent.max_agents ?? "?"}
+      </dd>
+      <dt className="text-ink-muted">Ready copies</dt>
+      <dd>
+        {agent.ready_replicas ?? "Not known"}
+        {agent.health?.restart_count
+          ? `, restarted ${formatCountOf(agent.health.restart_count, "time")}`
+          : ""}
+      </dd>
+      <dt className="text-ink-muted">Kept warm</dt>
+      <dd>
+        {agent.min_agents ?? 0}
+        {warm
+          ? warm.usd_per_day !== null
+            ? `, $${warm.usd_per_day} a day (${warm.reserved_minutes_per_day} reserved minutes)`
+            : ", price of a warm minute not confirmed yet"
+          : ""}
+      </dd>
+      <dt className="text-ink-muted">Deployment</dt>
+      <dd className="[overflow-wrap:anywhere]">{deployment || "Not known"}</dd>
+      <dt className="text-ink-muted">Agent</dt>
+      <dd className="[overflow-wrap:anywhere]">
+        {agent.name}, {agent.region ?? data.region}
+      </dd>
+      <dt className="text-ink-muted">Image</dt>
+      <dd>{agent.image ? <CopyId id={agent.image} label="Copy the image" /> : "Not known"}</dd>
+    </dl>
   );
 }
 
 function Scaling({ agent }: { agent: PipecatCloudAgent }) {
   const [least, setLeast] = useState(String(agent.min_agents ?? 0));
   const [most, setMost] = useState(String(agent.max_agents ?? 1));
+  const [problem, setProblem] = useState<string | null>(null);
+  const mostBox = useRef<HTMLInputElement>(null);
+  const leastBox = useRef<HTMLInputElement>(null);
+  const problemId = useId();
   const save = useSetPipecatCloudScaling();
-  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved" });
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   return (
     <form
       noValidate
-      className="flex flex-wrap items-end gap-3"
+      className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
+        const bad = [
+          { value: least, box: leastBox },
+          { value: most, box: mostBox },
+        ].find(({ value }) => !/^\d+$/.test(value.trim()));
+        const over = !bad && Number(least) > Number(most);
+        setProblem(bad ? "Use whole numbers." : over ? "Kept warm cannot be more than the most at once." : null);
+        if (bad || over) {
+          (bad?.box ?? leastBox).current?.focus();
+          return;
+        }
         feedback.run({ min_agents: Number(least), max_agents: Number(most) });
       }}
     >
-      <label className="space-y-1">
-        <span className={FIELD_LABEL}>Kept warm</span>
-        <input
-          className={FIELD}
-          inputMode="numeric"
-          pattern="[0-9]*"
-          value={least}
-          onChange={(event) => setLeast(event.target.value)}
-        />
-      </label>
-      <label className="space-y-1">
-        <span className={FIELD_LABEL}>Most at once</span>
-        <input
-          className={FIELD}
-          inputMode="numeric"
-          pattern="[0-9]*"
-          value={most}
-          onChange={(event) => setMost(event.target.value)}
-        />
-      </label>
-      <ActionButton
-        type="submit"
-        variant="secondary-sm"
-        status={feedback.status}
-        pendingLabel="Saving"
-        successLabel="Saved"
-      >
-        Save instances
-      </ActionButton>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="w-28 max-sm:min-w-28 max-sm:flex-1">
+          <span className={FIELD_LABEL}>Kept warm</span>
+          <input
+            ref={leastBox}
+            className={FIELD}
+            inputMode="numeric"
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem ? problemId : undefined}
+            value={least}
+            onChange={(event) => setLeast(event.target.value)}
+          />
+        </label>
+        <label className="w-28 max-sm:min-w-28 max-sm:flex-1">
+          <span className={FIELD_LABEL}>Most at once</span>
+          <input
+            ref={mostBox}
+            className={FIELD}
+            inputMode="numeric"
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem ? problemId : undefined}
+            value={most}
+            onChange={(event) => setMost(event.target.value)}
+          />
+        </label>
+        <ActionButton
+          type="submit"
+          variant="secondary"
+          status={feedback.status}
+          pendingLabel="Saving…"
+          successLabel="Saved"
+        >
+          Save copies
+        </ActionButton>
+      </div>
+      {problem && <FieldMessage id={problemId}>{problem}</FieldMessage>}
       {save.error != null && <ProblemNotice error={save.error} />}
     </form>
   );
@@ -198,29 +252,51 @@ function Scaling({ agent }: { agent: PipecatCloudAgent }) {
 
 function ActiveSessions({ data }: { data: PipecatCloudOverview }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  // After a stop the reader goes on from the next session, or from the line that says none is on.
+  const [nextId, setNextId] = useState<string | null>(null);
+  const next = useArrivalFocus<HTMLElement>();
   const active = data.active ?? [];
-  if (active.length === 0) return <p className="text-meta text-ink-muted">No call is on.</p>;
+  if (active.length === 0) {
+    return (
+      <p ref={(at) => void (next.ref.current = at)} tabIndex={-1} className="text-meta text-ink-muted outline-none">
+        No call is on.
+      </p>
+    );
+  }
   return (
     <ul className="divide-y divide-line" aria-label="Pipecat Cloud sessions">
-      {active.map((row) => (
-        <li key={row.session_id} className="py-3 first:pt-0 last:pb-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="min-w-0 flex-1 font-mono text-meta [overflow-wrap:anywhere]">
-              {row.session_id}
-              {row.created_at ? ` · since ${formatIST(row.created_at)}` : ""}
-            </p>
-            <button
-              type="button"
-              className={SECONDARY_BUTTON_SM}
-              aria-expanded={openId === row.session_id}
-              onClick={() => setOpenId(openId === row.session_id ? null : row.session_id)}
-            >
-              {openId === row.session_id ? "Close" : "Look at it"}
-            </button>
-          </div>
-          {openId === row.session_id && <SessionDetail sessionId={row.session_id} />}
-        </li>
-      ))}
+      {active.map((row, index) => {
+        const open = openId === row.session_id;
+        const since = row.created_at ? `On since ${formatIST(row.created_at)}` : "On, start not known";
+        return (
+          <li key={row.session_id} className="py-3 first:pt-0 last:pb-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="min-w-0 flex-1 text-body text-ink">{since}</p>
+              <button
+                type="button"
+                ref={row.session_id === nextId ? (at) => void (next.ref.current = at) : undefined}
+                className={SECONDARY_BUTTON_SM}
+                aria-expanded={open}
+                aria-label={`${open ? "Close" : "Look at"} the session: ${since}`}
+                onClick={() => setOpenId(open ? null : row.session_id)}
+              >
+                {open ? "Close" : "Look at it"}
+              </button>
+            </div>
+            {open && (
+              <SessionDetail
+                sessionId={row.session_id}
+                since={since}
+                onStopped={() => {
+                  setNextId((active[index + 1] ?? active[index - 1])?.session_id ?? null);
+                  setOpenId(null);
+                  next.arrive();
+                }}
+              />
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -231,15 +307,17 @@ function EndedSessions({ data }: { data: PipecatCloudOverview }) {
   if (ended.length === 0) return null;
   return (
     <div>
-      <p className={FIELD_LABEL}>Last finished</p>
+      <p className="text-meta text-ink-muted">Last finished</p>
       <ul className="mt-1 divide-y divide-line" aria-label="Finished sessions">
         {ended.map((row) => (
           <li key={row.session_id} className="py-2 text-meta">
             <p className="text-ink">
-              {row.created_at ? formatIST(row.created_at) : "Time not known"} · {startWords(row)}
-              {row.completion_status ? ` · ${row.completion_status}` : ""}
+              {row.created_at ? formatIST(row.created_at) : "Time not known"}. {startWords(row)}
+              {row.completion_status ? `. ${row.completion_status}` : ""}
             </p>
-            <p className="font-mono text-ink-muted [overflow-wrap:anywhere]">{row.session_id}</p>
+            <span className="text-ink-muted">
+              <CopyId id={row.session_id} label="Copy the session id" />
+            </span>
           </li>
         ))}
       </ul>
@@ -249,71 +327,112 @@ function EndedSessions({ data }: { data: PipecatCloudOverview }) {
 
 function startWords(row: { cold_start: boolean | null; bot_start_seconds: number | null }): string {
   const kind = row.cold_start === null ? "Start not known" : row.cold_start ? "Cold start" : "Warm start";
-  return row.bot_start_seconds === null ? kind : `${kind}, ${row.bot_start_seconds} s`;
+  return row.bot_start_seconds === null
+    ? kind
+    : `${kind}, ${row.bot_start_seconds} ${row.bot_start_seconds === 1 ? "second" : "seconds"}`;
 }
 
-function SessionDetail({ sessionId }: { sessionId: string }) {
+function SessionDetail({
+  sessionId,
+  since,
+  onStopped,
+}: {
+  sessionId: string;
+  since: string;
+  onStopped: () => void;
+}) {
   const seen = usePipecatCloudSession(sessionId);
   const stop = useStopPipecatCloudSession();
-  const feedback = useActionFeedback(stop, { errorDisplay: "inline", successToast: "Stopped" });
-  if (seen.error) return <ProblemNotice error={seen.error} onRetry={() => void seen.refetch()} />;
+  const [asking, setAsking] = useState(false);
+  const feedback = useActionFeedback(stop, { errorDisplay: "inline", successToast: "Session stopped" });
+  if (seen.error)
+    return (
+      <ProblemNotice
+        error={seen.error}
+        what="We could not read this session"
+        onRetry={() => void seen.refetch()}
+      />
+    );
   if (!seen.data) return <Skeleton rows={1} />;
   const row = seen.data;
   return (
     <div className="mt-3 space-y-3 border-l-2 border-line pl-3">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
+      <dl className={FACTS}>
         <dt className="text-ink-muted">Start</dt>
-        <dd>
-          {row.cold_start === null ? "—" : row.cold_start ? "Cold" : "Warm"}
-          {row.bot_start_seconds === null ? "" : ` · ${row.bot_start_seconds} s`}
-        </dd>
+        <dd>{startWords(row)}</dd>
         <dt className="text-ink-muted">Ended</dt>
         <dd>
           {row.ended_at ? formatIST(row.ended_at) : "Still on"}
-          {row.completion_status ? ` · ${row.completion_status}` : ""}
+          {row.completion_status ? `. ${row.completion_status}` : ""}
+        </dd>
+        <dt className="text-ink-muted">Session</dt>
+        <dd>
+          <CopyId id={row.session_id} label="Copy the session id" />
         </dd>
       </dl>
-      <p className="text-meta text-ink-muted">Stopping it ends any call on it with no goodbye.</p>
-      {stop.error != null && <ProblemNotice error={stop.error} />}
-      <ActionButton
-        variant="secondary-sm"
-        status={feedback.status}
-        pendingLabel="Stopping"
-        successLabel="Stopped"
-        onClick={() => feedback.run(row.session_id)}
-      >
+      <ActionButton variant="secondary-sm" onClick={() => setAsking(true)}>
         Stop this session
       </ActionButton>
+      {asking && (
+        <ConfirmDialog
+          title="Stop this session?"
+          confirmLabel="Stop it"
+          pendingLabel="Stopping…"
+          successLabel="Stopped"
+          status={feedback.status}
+          error={stop.error}
+          onCancel={() => setAsking(false)}
+          onConfirm={() =>
+            stop.mutate(row.session_id, {
+              onSuccess: () => {
+                setAsking(false);
+                onStopped();
+              },
+            })
+          }
+        >
+          {since}. Any call on it ends at once, with no goodbye.
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
 
-function CreateAgent() {
+function CreateAgent({ onCreated }: { onCreated: () => void }) {
   const [build, setBuild] = useState("");
   const create = useCreatePipecatCloudAgent();
-  const feedback = useActionFeedback(create, { errorDisplay: "inline", successToast: "Created" });
+  const feedback = useActionFeedback(create, { errorDisplay: "inline", successToast: "Agent created" });
+  const valid = useFormValidation();
   return (
     <form
       noValidate
       className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        feedback.run({ build_id: build.trim(), min_agents: 1, max_agents: 10 });
-      }}
+      onSubmit={valid.onSubmit(() => {
+        if (create.isPending) return;
+        create.mutate(
+          { build_id: build.trim(), min_agents: 1, max_agents: 10 },
+          { onSuccess: onCreated },
+        );
+      })}
     >
-      <p className="text-body text-ink-muted">
-        No agent yet. Enter a successful build id.
-      </p>
-      <label className="block space-y-1">
+      <label className="block">
         <span className={FIELD_LABEL}>Build id</span>
-        <input className={FIELD} value={build} onChange={(event) => setBuild(event.target.value)} />
+        <input
+          {...valid.field("build", "Enter the build id.")}
+          required
+          className={FIELD}
+          value={build}
+          onChange={(event) => setBuild(event.target.value)}
+        />
+        {valid.error("build")}
+        <span className={FIELD_HINT}>No agent yet. Use the id of a build that succeeded.</span>
       </label>
       {create.error != null && <ProblemNotice error={create.error} />}
       <ActionButton
         type="submit"
-        variant="secondary-sm"
+        variant="secondary"
         status={feedback.status}
-        pendingLabel="Creating"
+        pendingLabel="Creating…"
         successLabel="Created"
       >
         Create the agent
@@ -324,14 +443,14 @@ function CreateAgent() {
 
 function SecretSet({ data }: { data: PipecatCloudOverview }) {
   const sync = useSyncPipecatCloudSecret();
-  const feedback = useActionFeedback(sync, { errorDisplay: "inline", successToast: "Queued" });
+  const feedback = useActionFeedback(sync, { errorDisplay: "inline" });
   const held = data.secret_set;
   return (
     <div className="space-y-2">
-      <p className="text-body text-ink">
+      <p className="text-body text-ink [overflow-wrap:anywhere]">
         Secret set:{" "}
         {held
-          ? `${held.name} · ${held.status}${held.keys.length ? ` · ${held.keys.join(", ")}` : ""}`
+          ? `${held.name}, ${held.status}${held.keys.length ? `. Holds ${held.keys.join(", ")}` : ""}`
           : "not made yet"}
       </p>
       {held?.error && <p className="text-meta text-ink-muted">{held.error}</p>}
@@ -346,8 +465,8 @@ function SecretSet({ data }: { data: PipecatCloudOverview }) {
       <ActionButton
         variant="secondary-sm"
         status={feedback.status}
-        pendingLabel="Queuing"
-        successLabel="Queued"
+        pendingLabel="Queuing…"
+        successLabel="Secret queued"
         onClick={() => feedback.run()}
       >
         Sync secret
@@ -360,10 +479,12 @@ function Account() {
   const [open, setOpen] = useState(false);
   const account = usePipecatCloudAccount(open);
   const setDefault = useSetPipecatCloudDefaultRegion();
-  const feedback = useActionFeedback(setDefault, {
-    errorDisplay: "inline",
-    successToast: "Saved",
-  });
+  const feedback = useActionFeedback(setDefault, { errorDisplay: "inline" });
+  const opened = useRef<HTMLDivElement>(null);
+  // The pressed button gives way to what it opened.
+  useEffect(() => {
+    if (open) opened.current?.focus();
+  }, [open]);
   if (!open) {
     return (
       <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen(true)}>
@@ -371,20 +492,41 @@ function Account() {
       </button>
     );
   }
-  if (account.error) {
-    return <ProblemNotice error={account.error} onRetry={() => void account.refetch()} />;
-  }
-  if (!account.data) return <Skeleton rows={2} />;
-  const found = account.data;
+  return (
+    <div ref={opened} tabIndex={-1} aria-label="The Pipecat Cloud account" className="outline-none">
+      {account.error ? (
+        <ProblemNotice
+          error={account.error}
+          what="We could not read the Pipecat Cloud account"
+          onRetry={() => void account.refetch()}
+        />
+      ) : !account.data ? (
+        <Skeleton rows={2} />
+      ) : (
+        <AccountFacts found={account.data} setDefault={setDefault} feedback={feedback} />
+      )}
+    </div>
+  );
+}
+
+function AccountFacts({
+  found,
+  setDefault,
+  feedback,
+}: {
+  found: PipecatCloudAccount;
+  setDefault: ReturnType<typeof useSetPipecatCloudDefaultRegion>;
+  feedback: ActionFeedback<void>;
+}) {
   return (
     <div className="space-y-3">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
+      <dl className={FACTS}>
         <dt className="text-ink-muted">Our region</dt>
         <dd>
-          {found.our_region} · {found.our_region_offered ? "offered, arm64" : "not offered"}
+          {found.our_region}, {found.our_region_offered ? "offered, arm64" : "not offered"}
         </dd>
         <dt className="text-ink-muted">Default region</dt>
-        <dd>{found.default_region ?? "—"}</dd>
+        <dd>{found.default_region ?? "Not set"}</dd>
         <dt className="text-ink-muted">Agents</dt>
         <dd className="[overflow-wrap:anywhere]">{found.agents.join(", ") || "None"}</dd>
         <dt className="text-ink-muted">Secret sets</dt>
@@ -399,7 +541,7 @@ function Account() {
           <ActionButton
             variant="secondary-sm"
             status={feedback.status}
-            pendingLabel="Saving"
+            pendingLabel="Saving…"
             successLabel="Saved"
             onClick={() => feedback.run()}
           >
@@ -434,7 +576,7 @@ function Logs() {
         className="max-w-xl"
       />
       {logs.error ? (
-        <ProblemNotice error={logs.error} onRetry={() => void logs.refetch()} />
+        <ProblemNotice error={logs.error} what="We could not load the log" onRetry={() => void logs.refetch()} />
       ) : !logs.data ? (
         <Skeleton rows={2} />
       ) : logs.data.lines.length === 0 ? (

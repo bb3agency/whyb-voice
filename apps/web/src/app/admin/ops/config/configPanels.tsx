@@ -11,10 +11,10 @@ import { NumberPricePanel } from "@/app/admin/ops/NumberPricePanel";
 import { PublicLookupsPanel } from "@/app/admin/ops/PublicLookupsPanel";
 import { RateCardPanel } from "@/app/admin/ops/RateCardPanel";
 import { TtsPlanFeePanel } from "@/app/admin/ops/TtsPlanFeePanel";
-import { WithheldPanel } from "@/app/admin/withheld";
 import { MonoValue } from "@/app/admin/ops/opsLanguage";
 import { Panel } from "@/components/console/panel";
 import { NoticeBox } from "@/components/ui";
+import { Why } from "@/components/why";
 import { lookup } from "@/lib/lookup";
 import type { ConfigList } from "@/lib/api/opsConfig";
 
@@ -73,38 +73,38 @@ export function ConfigPanel({ id, access, config }: { id: string; access: Access
 }
 
 /**
- * What a session without `platform:config` is told the settings section would hold — its
- * subjects, never a value. One list, because without the read there is no section layout.
+ * What a session without the permission is told: why, once, and what the section would hold.
+ * Its subjects, never a value, and nothing about what is or is not set.
  */
-export function WithheldSettings({ reason }: { reason: string | null }) {
-  const why = reason ?? "Your admin account cannot change platform configuration.";
+export function Withheld({ reason, holds }: { reason: string; holds: readonly (readonly [string, string])[] }) {
   return (
-    <>
-      <WithheldPanel
-        title="Platform configuration"
-        reason={why}
-        subject="Every setting you can change here, with its current value."
-      />
-      <WithheldPanel
-        title="Model prices"
-        reason={why}
-        subject="Each model, its provider and its price per million tokens."
-      />
-      <WithheldPanel
-        title="In-call data use"
-        reason={why}
-        subject="Whether call speech may use our own model key, and its data-use record."
-      />
-      <WithheldPanel
-        title="Dashboard AI data-use"
-        reason={why}
-        subject="The models Pip may run on, and each one's data-use record."
-      />
-      <WithheldPanel
-        title="Exchange rate"
-        reason={why}
-        subject="The dollar-to-rupee rate for vendor costs, and its age."
-      />
-    </>
+    <Panel>
+      <NoticeBox tone="neutral" title={reason}>
+        <Why label="What is hidden?" className="mt-1">
+          <ul className="space-y-1.5">
+            {holds.map(([name, what]) => (
+              <li key={name}>
+                <span className="font-semibold text-ink">{name}.</span> {what}
+              </li>
+            ))}
+          </ul>
+        </Why>
+      </NoticeBox>
+    </Panel>
+  );
+}
+
+export function WithheldSettings({ reason }: { reason: string | null }) {
+  return (
+    <Withheld
+      reason={reason ?? "Your admin account cannot change platform configuration."}
+      holds={[
+        ["Platform configuration", "Every setting you can change here, with its current value."],
+        ["Model prices", "Each model, its company and its price per million tokens."],
+        ["In-call data use", "Whether call speech may use our own model key, and its data-use record."],
+        ["Dashboard AI data-use", "The models Pip may run on, and each one's data-use record."],
+        ["Exchange rate", "The dollar-to-rupee rate for vendor costs, and its age."],
+      ]}
+    />
   );
 }

@@ -7,8 +7,8 @@ import { FoldPanels } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { ProblemNotice, Skeleton, formatCountOf } from "@/components/ui";
-import { usePlatformState, type PlatformState } from "@/lib/api/admin";
+import { ProblemNotice, Skeleton } from "@/components/ui";
+import { usePlatformState } from "@/lib/api/admin";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
@@ -18,7 +18,7 @@ import { EngineDriftPanel } from "./EngineDriftPanel";
 import { EngineHealthPanel } from "./EngineHealthPanel";
 import { LoadShedPanel } from "./LoadShedPanel";
 import { OutboundHaltPanel } from "./OutboundHaltPanel";
-import { OpsStatusStrip, stuckFact } from "./OpsStatusStrip";
+import { OpsStatusStrip } from "./OpsStatusStrip";
 import { PipecatCloudPanel } from "./PipecatCloudPanel";
 import { OutboxReplayPanel } from "./OutboxReplayPanel";
 import { TmRegistrationPanel } from "./TmRegistrationPanel";
@@ -26,12 +26,7 @@ import { UnknownStatePanel } from "./UnknownStatePanel";
 import { VendorDeletionsPanel } from "./VendorDeletionsPanel";
 import { WebhooksPanel } from "./WebhooksPanel";
 import { opsAccess } from "./opsAccess";
-import {
-  deadLetterState,
-  engineDriftState,
-  type DeadLetterState,
-  type EngineDriftState,
-} from "./opsSurfaceState";
+import { deadLetterState, engineDriftState } from "./opsSurfaceState";
 import { OpsJumps } from "./ToolFold";
 
 /**
@@ -277,28 +272,26 @@ export function OpsSurface() {
   return (
     <PageStack>
       <PageTop
-        summaryPending={state.isLoading}
-        summary={
-          <>
-            {platform ? <NowSentence platform={platform} deadLetters={deadLetters} engineDrift={engineDrift} /> : null}
-            Platform-wide switches. Each affects every client and needs a reason.
-          </>
-        }
+        summary="Each switch here affects every client and needs a reason."
       />
       {state.error && (
         <Panel>
-          <ProblemNotice error={state.error} onRetry={() => state.refetch()} />
+          <ProblemNotice
+            error={state.error}
+            what="We could not load the platform's switches"
+            onRetry={() => state.refetch()}
+          />
         </Panel>
       )}
       <OpsStatusStrip platform={platform} deadLetters={deadLetters} engineDrift={engineDrift} onJump={jump} />
 
       {/* The switches are never folded: in an incident they must be one glance away. On a phone
-          whether the platform answers is read first, and what it is running last. */}
+          they come before what the platform says of itself. */}
       <PageColumns
         mixed
         side={
           <>
-            <InOrder place={1}>
+            <InOrder place={3}>
               <div id="engine-health" className="scroll-mt-4">
                 <EngineHealthPanel />
               </div>
@@ -312,8 +305,9 @@ export function OpsSurface() {
                   title="What the voice platform is running"
                   info={
                     <p>
-                      Each engine agent (per live line, running campaign, test copy and script test) is
-                      read back from the voice platform and compared with what we published. Read only.
+                      Every half hour we read each agent back from the voice platform (one for each live
+                      line, running campaign, test copy and script test) and compare it with what we
+                      published. The check only reads; it changes nothing.
                     </p>
                   }
                 >
@@ -325,26 +319,26 @@ export function OpsSurface() {
         }
       >
         {state.isLoading ? (
-          <InOrder place={2}>
+          <InOrder place={1}>
             <Panel>
               <Skeleton rows={4} />
             </Panel>
           </InOrder>
         ) : platform ? (
           <>
-            <InOrder place={2}>
+            <InOrder place={1}>
               <div id="outbound" className="scroll-mt-4">
                 <OutboundHaltPanel state={platform} access={access} />
               </div>
             </InOrder>
-            <InOrder place={3}>
+            <InOrder place={2}>
               <div id="slowdown" className="scroll-mt-4">
                 <LoadShedPanel state={platform} access={access} />
               </div>
             </InOrder>
           </>
         ) : (
-          <InOrder place={2}>
+          <InOrder place={1}>
             <UnknownStatePanel reason={access.reason} />
           </InOrder>
         )}
@@ -368,34 +362,5 @@ export function OpsSurface() {
         </FoldPanels>
       </OpsJumps.Provider>
     </PageStack>
-  );
-}
-
-/** What needs somebody now, from the same facts as the strip, so the two cannot disagree. */
-function NowSentence({
-  platform,
-  deadLetters,
-  engineDrift,
-}: {
-  platform: PlatformState;
-  deadLetters: DeadLetterState;
-  engineDrift: EngineDriftState;
-}) {
-  const stuck = deadLetters.status === "read" ? stuckFact(deadLetters.queue) : null;
-  const drifted = engineDrift.status === "read" ? engineDrift.drift.out_of_sync : 0;
-  const owed = [
-    stuck?.tone === "warn" ? <b key="stuck">{stuck.value} stuck messages</b> : null,
-    drifted > 0 ? <b key="drift">{formatCountOf(drifted, "drifted agent")}</b> : null,
-  ].filter((part) => part !== null);
-  return (
-    <>
-      Outbound calling is <b>{platform.outbound_halted ? "halted" : "running"}</b>.{" "}
-      {owed.length > 0 ? (
-        <>
-          To look at: {owed[0]}
-          {owed.length > 1 ? <> and {owed[1]}</> : null}.{" "}
-        </>
-      ) : null}
-    </>
   );
 }

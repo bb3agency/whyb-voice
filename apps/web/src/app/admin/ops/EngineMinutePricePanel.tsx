@@ -1,8 +1,7 @@
 "use client";
 
 import { PanelFrame } from "@/app/admin/ops/PanelFrame";
-import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Lock } from "lucide-react";
+import { useState } from "react";
 
 import { WithheldPanel, forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { WriteFailure } from "@/app/admin/writeFailure";
@@ -30,6 +29,11 @@ import { providerLabel } from "@/lib/api/llmModels";
 import { stepPhrase } from "@/lib/billingStep";
 import { lookup } from "@/lib/lookup";
 import { withoutPadding } from "@/lib/numberDisplay";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+import { FormFoot } from "./FormFoot";
+import { RecordRow, type InlineForm } from "./RecordRow";
+import { LockedReason } from "./opsLanguage";
 
 type Access = { allowed: boolean; reason: string | null };
 
@@ -61,7 +65,7 @@ export function byEngine(
 /** What a client is sold on this rate, from the server's `sold_as` (D-681). */
 export function saleNote(row: EngineMinutePrice): string {
   if (row.sold_as) return `Sold to clients as ${row.sold_as}.`;
-  return "Not sold to clients — recorded for cost only.";
+  return "Not sold to clients: recorded for cost only.";
 }
 
 /**
@@ -109,15 +113,6 @@ export function EngineMinutePricePanel({
   engine?: string;
 }) {
   const prices = useEngineMinutePrices();
-  const attest = useAttestEngineMinutePrice();
-  const attestFeedback = useActionFeedback(attest, { errorDisplay: "inline" });
-  const valid = useFormValidation();
-  const [editing, setEditing] = useState<EngineMinutePrice | null>(null);
-  const [amount, setAmount] = useState("");
-  const [source, setSource] = useState("");
-  const amountBox = useRef<HTMLInputElement>(null);
-  useEffect(() => amountBox.current?.focus(), [editing]);
-
   if (isForbidden(prices.error)) {
     return (
       <WithheldPanel
@@ -137,103 +132,17 @@ export function EngineMinutePricePanel({
   const inUse = prices.data?.engine_in_use ?? "";
   const groups = rows ? byEngine(rows, inUse) : [];
 
-  // Opened under the rate it is for.
-  const form = editing && (
-          <form
-            className="mt-3 space-y-3 border-t border-line pt-3"
-            noValidate
-            onSubmit={valid.onSubmit(() => {
-              if (attest.isPending) return;
-              attest.mutate(
-                {
-                  engine: editing.engine,
-                  rateKey: editing.rate_key,
-                  inrPerMin: amount.trim(),
-                  sourceNote: source.trim(),
-                },
-                { onSuccess: () => setEditing(null) },
-              );
-            })}
-          >
-            <p className="text-body font-medium text-ink">
-              {providerLabel(editing.engine)} · {rateLabel(editing)}
-            </p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="block">
-                <span className={FIELD_LABEL}>Rupees per billed minute</span>
-                <input
-                  {...valid.field("inr_per_min", "Enter rupees per minute, like 1.00 or 2.50.")}
-                  required
-                  inputMode="decimal"
-                  pattern={RUPEES_PER_MIN}
-                  ref={amountBox}
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  disabled={!access.allowed}
-                  className={`${FIELD} font-mono`}
-                />
-                {valid.error("inr_per_min")}
-                <span className={FIELD_HINT}>
-                  {editing.hosting_apart ? "Leave Pipecat Cloud out. " : ""}
-                  {editing.published_total_inr
-                    ? `The published parts add up to ${formatRupeeRateExact(withoutPadding(editing.published_total_inr))}. Type what your invoices say.`
-                    : "What your invoices say one minute costs."}
-                </span>
-              </label>
-              <label className="block sm:col-span-2">
-                <span className={FIELD_LABEL}>Read from</span>
-                <input
-                  {...valid.field("source_note", "Name the invoice or plan page (at least 3 characters).")}
-                  required
-                  minLength={3}
-                  maxLength={500}
-                  value={source}
-                  onChange={(e) => setSource(e.target.value)}
-                  disabled={!access.allowed}
-                  placeholder="e.g. 'Plivo and Sarvam invoices, Dec 2026'"
-                  className={FIELD}
-                />
-                {valid.error("source_note")}
-                <span className={FIELD_HINT}>The invoice or plan page, and its date.</span>
-              </label>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <ActionButton
-                type="submit"
-                disabled={!access.allowed}
-                status={attestFeedback.status}
-                pendingLabel="Recording…"
-                successLabel="Recorded"
-              >
-                Record the rate
-              </ActionButton>
-              <ActionButton
-                variant="secondary"
-                disabled={attest.isPending}
-                onClick={() => {
-                  setEditing(null);
-                  valid.reset();
-                }}
-              >
-                Cancel
-              </ActionButton>
-            </div>
-          </form>
-  );
-
   return (
-    <PanelFrame title={engine === undefined ? "Per-minute rates" : null}>
-        {engine === undefined && (
-        <p className="text-body text-ink-muted">
-          What a minute costs us on each engine. Record them before you switch.
-        </p>
-        )}
-
+    <PanelFrame
+      title={engine === undefined ? "Per-minute rates" : null}
+      description="What a minute costs us on each engine. Record them before you switch."
+    >
         {prices.isLoading ? (
           <Skeleton rows={3} />
         ) : prices.error || !rows ? (
           <ProblemNotice
-            error={prices.error ?? new Error("The per-minute rates did not load.")}
+            error={prices.error}
+            what="We could not load the per-minute rates"
             onRetry={() => prices.refetch()}
           />
         ) : null}
@@ -244,85 +153,140 @@ export function EngineMinutePricePanel({
             {engine === undefined && (
               <h3 className="text-body font-semibold text-ink">
                 {providerLabel(group.engine)}
-                {group.engine === inUse ? " · in use" : ""}
+                {group.engine === inUse ? " (in use)" : ""}
               </h3>
             )}
             <p className="text-meta text-ink-muted">{stepSentence(group.rows)}</p>
             <ul className="divide-y divide-line">
-            {group.rows.map((row) => (
-              <li key={rowId(row)} className="py-2.5 text-body">
-                <div className="flex flex-col items-start gap-3 sm:flex-row">
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-ink">{rateLabel(row)}</p>
-                  <p className="text-meta text-ink-muted">{saleNote(row)}</p>
-                  {row.inr_per_min ? (
-                    <p className="text-meta text-ink-muted">
-                      {formatRupeeRateExact(withoutPadding(row.inr_per_min))} per minute posted
-                      {" · "}
-                      {row.source_note ?? "—"}
-                      {row.attested_at ? ` · recorded ${formatIST(row.attested_at)}` : ""}
-                    </p>
-                  ) : (
-                    <p className="text-meta font-medium text-warn">
-                      {row.sold_as ? "Not recorded, so not sold" : "Not recorded"}
-                    </p>
-                  )}
-                  {row.includes_hosting ? (
-                    <p className="text-meta font-medium text-warn">
-                      Still holds Pipecat Cloud&apos;s minute. Record it again without.
-                    </p>
-                  ) : (
-                    row.hosting_apart && (
-                      <p className="text-meta text-ink-muted">
-                        Without hosting: Pipecat Cloud&apos;s minute is added to calls that run there.
+              {group.rows.map((row) => (
+                <li key={rowId(row)} className="py-3 text-body">
+                  <RecordRow
+                    name={`${providerLabel(row.engine)}, ${rateLabel(row)}`}
+                    recorded={Boolean(row.inr_per_min)}
+                    access={access}
+                    form={(inline) => <RateForm row={row} inline={inline} />}
+                  >
+                    <p className="font-emphasis text-ink">{rateLabel(row)}</p>
+                    <p className="text-meta text-ink-muted">{saleNote(row)}</p>
+                    {row.inr_per_min ? (
+                      <p className="break-words text-meta text-ink-muted">
+                        <span className="text-ink">
+                          {formatRupeeRateExact(withoutPadding(row.inr_per_min))} a minute
+                        </span>
+                        {row.source_note ? `, from ${row.source_note}` : ""}
+                        {row.attested_at ? `, recorded ${formatIST(row.attested_at)}` : ""}
                       </p>
-                    )
-                  )}
-                  <PublishedParts row={row} readOn={prices.data?.parts_read_on ?? ""} />
-                  {row.rate_key === "carrier" && row.engine === "pipecat" && (
-                    <ListPrice reading={prices.data?.carrier_list_price ?? null} kind="minute" />
-                  )}
-                </div>
-                <ActionButton
-                  variant="secondary-sm"
-                  disabled={!access.allowed || attest.isPending}
-                  title={access.reason ?? undefined}
-                  onClick={() => {
-                    setEditing(row);
-                    setAmount("");
-                    setSource("");
-                    valid.reset();
-                  }}
-                >
-                  {row.inr_per_min ? "Record a new rate" : "Record a rate"}
-                </ActionButton>
-                </div>
-                {editing && rowId(editing) === rowId(row) && form}
-              </li>
-            ))}
-          </ul>
+                    ) : (
+                      <p className="text-meta font-semibold text-warn">
+                        {row.sold_as ? "Not recorded, so not sold" : "Not recorded"}
+                      </p>
+                    )}
+                    {row.includes_hosting ? (
+                      <p className="text-meta font-semibold text-warn">
+                        Still holds Pipecat Cloud&apos;s minute. Record it again without.
+                      </p>
+                    ) : (
+                      row.hosting_apart && (
+                        <p className="text-meta text-ink-muted">
+                          Without hosting: Pipecat Cloud&apos;s minute is added to calls that run there.
+                        </p>
+                      )
+                    )}
+                    <PublishedParts row={row} readOn={prices.data?.parts_read_on ?? ""} />
+                    {row.rate_key === "carrier" && row.engine === "pipecat" && (
+                      <ListPrice reading={prices.data?.carrier_list_price ?? null} kind="minute" />
+                    )}
+                  </RecordRow>
+                </li>
+              ))}
+            </ul>
           </section>
         ))}
 
-        {attest.error && <WriteFailure error={attest.error} actionLabel="Record the rate" />}
-        {attest.isSuccess && !editing && (
-          <p className="flex items-start gap-2 text-body text-ink-muted">
-            <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-            <span>Recorded. Minutes from now on are metered at this rate.</span>
-          </p>
-        )}
-
-        {!access.allowed && access.reason && (
-          <p className="flex items-start gap-2 text-meta text-ink-muted">
-            <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {access.reason}
-          </p>
-        )}
+        {!access.allowed && <LockedReason reason={access.reason} />}
 
         {prices.data && engine === undefined && (
           <CostInputs costs={prices.data.costs} access={access} listPrice={prices.data.carrier_list_price ?? null} />
         )}
     </PanelFrame>
+  );
+}
+
+function RateForm({ row, inline }: { row: EngineMinutePrice; inline: InlineForm }) {
+  const attest = useAttestEngineMinutePrice();
+  const feedback = useActionFeedback(attest, { errorDisplay: "inline" });
+  const valid = useFormValidation();
+  const [amount, setAmount] = useState("");
+  const [source, setSource] = useState("");
+  useUnsavedGuard(amount.trim() !== "" || source.trim() !== "");
+  return (
+    <form
+      ref={inline.form}
+      className="space-y-4"
+      noValidate
+      onSubmit={valid.onSubmit(() => {
+        if (attest.isPending) return;
+        attest.mutate(
+          {
+            engine: row.engine,
+            rateKey: row.rate_key,
+            inrPerMin: amount.trim(),
+            sourceNote: source.trim(),
+          },
+          { onSuccess: inline.saved },
+        );
+      })}
+    >
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
+        <label className="block">
+          <span className={FIELD_LABEL}>Rupees per billed minute</span>
+          <input
+            {...valid.field("inr_per_min", "Enter rupees per minute, like 1.00 or 2.50.")}
+            required
+            inputMode="decimal"
+            pattern={RUPEES_PER_MIN}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className={`${FIELD} font-mono`}
+          />
+          {valid.error("inr_per_min")}
+          <span className={FIELD_HINT}>
+            {row.hosting_apart ? "Leave Pipecat Cloud out. " : ""}
+            {row.published_total_inr
+              ? `The published parts add up to ${formatRupeeRateExact(withoutPadding(row.published_total_inr))}. Type what your invoices say.`
+              : "What your invoices say one minute costs."}
+          </span>
+        </label>
+        <label className="block sm:col-span-2">
+          <span className={FIELD_LABEL}>Read from</span>
+          <input
+            {...valid.field("source_note", "Name the invoice or plan page (at least 3 characters).")}
+            required
+            minLength={3}
+            maxLength={500}
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+            className={FIELD}
+          />
+          {valid.error("source_note")}
+          <span className={FIELD_HINT}>The invoice or plan page, and its date.</span>
+        </label>
+      </div>
+      <FormFoot
+        problem={attest.error ? <WriteFailure error={attest.error} actionLabel="Record the rate" /> : null}
+        note="Minutes from now on are metered at this rate."
+        onCancel={inline.cancel}
+      >
+        <ActionButton
+          type="submit"
+          status={feedback.status}
+          pendingLabel="Recording…"
+          successLabel="Recorded"
+        >
+          Record the rate
+        </ActionButton>
+      </FormFoot>
+    </form>
   );
 }
 
@@ -346,7 +310,7 @@ function PublishedParts({ row, readOn }: { row: EngineMinutePrice; readOn: strin
           </li>
         ))}
       </ul>
-      <p className="mt-1.5">Read on {readOn}. Our language model is charged separately.</p>
+      <p className="mt-1.5">Read on {formatISTDate(readOn) ?? readOn}. Our language model is charged separately.</p>
     </details>
   );
 }
@@ -415,31 +379,27 @@ function CostInputs({
   access: Access;
   listPrice: CarrierListPrice | null;
 }) {
-  const attest = useAttestCost();
-  const attestFeedback = useActionFeedback(attest, {
-    errorDisplay: "inline",
-    successToast: "Figure recorded",
-  });
-  const valid = useFormValidation();
-  const [editing, setEditing] = useState<CostAttestation | null>(null);
-  const [value, setValue] = useState("");
-  const [source, setSource] = useState("");
-
   return (
-    <div className="space-y-3 border-t border-line pt-4">
-      <p className="text-body font-medium text-ink">Fees and number rent</p>
+    <div className="space-y-1 border-t border-line pt-4">
+      <h3 className="text-body font-semibold text-ink">Fees and number rent</h3>
       <ul className="divide-y divide-line">
         {costs.map((cost) => (
-          <li key={cost.subject} className="flex flex-col items-start gap-3 py-2.5 text-body sm:flex-row">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-ink">{cost.label}</p>
+          <li key={cost.subject} className="py-3 text-body">
+            <RecordRow
+              name={cost.label}
+              recorded={Boolean(cost.value)}
+              access={access}
+              form={(inline) => <CostForm cost={cost} inline={inline} />}
+            >
+              <p className="font-emphasis text-ink">{cost.label}</p>
               {cost.value ? (
-                <p className="text-meta text-ink-muted">
-                  {costValue(cost)} · {cost.source_note ?? "—"}
-                  {cost.effective_from ? ` · from ${formatIST(cost.effective_from)}` : ""}
+                <p className="break-words text-meta text-ink-muted">
+                  <span className="text-ink">{costValue(cost)}</span>
+                  {cost.source_note ? `, from ${cost.source_note}` : ""}
+                  {cost.effective_from ? `, since ${formatIST(cost.effective_from)}` : ""}
                 </p>
               ) : (
-                <p className="text-meta font-medium text-warn">Not recorded — left out of costs</p>
+                <p className="text-meta font-semibold text-warn">Not recorded, so left out of costs</p>
               )}
               {cost.subject === "carrier_number_month" && <ListPrice reading={listPrice} kind="rent" />}
               {cost.published && cost.published_read_on ? (
@@ -452,93 +412,77 @@ function CostInputs({
                   ) : null}
                 </p>
               ) : null}
-            </div>
-            <ActionButton
-              variant="secondary-sm"
-              disabled={!access.allowed || attest.isPending}
-              title={access.reason ?? undefined}
-              onClick={() => {
-                setEditing(cost);
-                setValue("");
-                setSource("");
-                valid.reset();
-              }}
-            >
-              {cost.value ? "Record a new figure" : "Record a figure"}
-            </ActionButton>
+            </RecordRow>
           </li>
         ))}
       </ul>
-
-      {attest.error && <WriteFailure error={attest.error} actionLabel="Record the figure" />}
-
-      {editing && (
-        <form
-          className="space-y-3"
-          noValidate
-          onSubmit={valid.onSubmit(() => {
-            if (attest.isPending) return;
-            attest.mutate(
-              { subject: editing.subject, value: value.trim(), sourceNote: source.trim() },
-              { onSuccess: () => setEditing(null) },
-            );
-          })}
-        >
-          <p className="text-body font-medium text-ink">{editing.label}</p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="block">
-              <span className={FIELD_LABEL}>{unitWords(editing.unit).label}</span>
-              <input
-                {...valid.field("cost_value", unitWords(editing.unit).hint)}
-                required
-                inputMode="decimal"
-                pattern={unitWords(editing.unit).pattern}
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                disabled={!access.allowed}
-                className={`${FIELD} font-mono`}
-              />
-              {valid.error("cost_value")}
-            </label>
-            <label className="block sm:col-span-2">
-              <span className={FIELD_LABEL}>Read from</span>
-              <input
-                {...valid.field("cost_source", "Name the invoice or statement (at least 3 characters).")}
-                required
-                minLength={3}
-                maxLength={500}
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-                disabled={!access.allowed}
-                className={FIELD}
-              />
-              {valid.error("cost_source")}
-              <span className={FIELD_HINT}>The invoice or statement, and its date.</span>
-            </label>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <ActionButton
-              type="submit"
-              disabled={!access.allowed}
-              status={attestFeedback.status}
-              pendingLabel="Recording…"
-              successLabel="Recorded"
-            >
-              Record the figure
-            </ActionButton>
-            <ActionButton
-              variant="secondary"
-              disabled={attest.isPending}
-              onClick={() => {
-                setEditing(null);
-                valid.reset();
-              }}
-            >
-              Cancel
-            </ActionButton>
-          </div>
-        </form>
-      )}
     </div>
+  );
+}
+
+function CostForm({ cost, inline }: { cost: CostAttestation; inline: InlineForm }) {
+  const attest = useAttestCost();
+  const feedback = useActionFeedback(attest, { errorDisplay: "inline" });
+  const valid = useFormValidation();
+  const [value, setValue] = useState("");
+  const [source, setSource] = useState("");
+  useUnsavedGuard(value.trim() !== "" || source.trim() !== "");
+  const words = unitWords(cost.unit);
+  return (
+    <form
+      ref={inline.form}
+      className="space-y-4"
+      noValidate
+      onSubmit={valid.onSubmit(() => {
+        if (attest.isPending) return;
+        attest.mutate(
+          { subject: cost.subject, value: value.trim(), sourceNote: source.trim() },
+          { onSuccess: inline.saved },
+        );
+      })}
+    >
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
+        <label className="block">
+          <span className={FIELD_LABEL}>{words.label}</span>
+          <input
+            {...valid.field("cost_value", words.hint)}
+            required
+            inputMode="decimal"
+            pattern={words.pattern}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className={`${FIELD} font-mono`}
+          />
+          {valid.error("cost_value")}
+        </label>
+        <label className="block sm:col-span-2">
+          <span className={FIELD_LABEL}>Read from</span>
+          <input
+            {...valid.field("cost_source", "Name the invoice or statement (at least 3 characters).")}
+            required
+            minLength={3}
+            maxLength={500}
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+            className={FIELD}
+          />
+          {valid.error("cost_source")}
+          <span className={FIELD_HINT}>The invoice or statement, and its date.</span>
+        </label>
+      </div>
+      <FormFoot
+        problem={attest.error ? <WriteFailure error={attest.error} actionLabel="Record the figure" /> : null}
+        onCancel={inline.cancel}
+      >
+        <ActionButton
+          type="submit"
+          status={feedback.status}
+          pendingLabel="Recording…"
+          successLabel="Recorded"
+        >
+          Record the figure
+        </ActionButton>
+      </FormFoot>
+    </form>
   );
 }

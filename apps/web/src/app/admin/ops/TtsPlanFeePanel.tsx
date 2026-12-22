@@ -3,7 +3,6 @@
 import { formatBillingMonth } from "@/lib/billingMonth";
 import { Section } from "@/components/console/section";
 import { useState } from "react";
-import { CheckCircle2, Lock } from "lucide-react";
 
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import {
@@ -19,13 +18,16 @@ import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  NoticeBox,
   ProblemNotice,
-  SECONDARY_BUTTON_SM,
   Skeleton,
   formatINRExact,
   formatIST,
 } from "@/components/ui";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+import { FormFoot } from "./FormFoot";
+import { RecordRow, type InlineForm } from "./RecordRow";
+import { LockedReason } from "./opsLanguage";
 
 type Access = { allowed: boolean; reason: string | null };
 
@@ -80,15 +82,10 @@ export function TtsPlanFeePanel({ access }: { access: Access }) {
           />
         </label>
 
-        {fees.error && <ProblemNotice error={fees.error} onRetry={() => fees.refetch()} />}
+        {fees.error && <ProblemNotice error={fees.error} what="We could not load the plan fees" onRetry={() => fees.refetch()} />}
         {fees.isLoading && <Skeleton rows={2} />}
 
-        {!access.allowed && access.reason && (
-          <p className="flex items-start gap-2 text-meta text-ink-muted">
-            <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {access.reason}
-          </p>
-        )}
+        {!access.allowed && <LockedReason reason={access.reason} />}
 
         {fees.data &&
           fees.data.fees.map((slot) => (
@@ -108,160 +105,138 @@ function PlanFeeSlot({
   month: string;
   access: Access;
 }) {
+  const current = slot.attested;
+  const vendor = `${slot.tier_label} voice (${slot.provider})`;
+  return (
+    <section className="border-t border-line pt-4" aria-label={vendor}>
+      <RecordRow
+        // A form belongs to the month it was opened for.
+        key={month}
+        name={`${vendor}, ${formatBillingMonth(month)}`}
+        recorded={current !== null}
+        access={access}
+        form={(inline) => <PlanFeeForm slot={slot} month={month} inline={inline} />}
+      >
+        <h3 className="text-body font-semibold text-ink">{vendor}</h3>
+        {current ? (
+          <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <dt className="text-meta text-ink-muted">Billed for {formatBillingMonth(current.month)}</dt>
+              <dd className="mt-0.5 text-body font-semibold text-ink">{formatINRExact(current.plan_inr)}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-meta text-ink-muted">Read from</dt>
+              <dd className="mt-0.5 text-body break-words text-ink">{current.source_note}</dd>
+            </div>
+            <div>
+              <dt className="text-meta text-ink-muted">Recorded</dt>
+              <dd className="mt-0.5 text-body text-ink">{formatIST(current.attested_at)}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="mt-0.5 text-meta font-semibold text-warn">
+            No fee recorded for {formatBillingMonth(month)}, so the spend board has no plan row for it.
+          </p>
+        )}
+      </RecordRow>
+    </section>
+  );
+}
+
+function PlanFeeForm({
+  slot,
+  month,
+  inline,
+}: {
+  slot: TtsPlanFeeSlot;
+  month: string;
+  inline: InlineForm;
+}) {
   const attest = useAttestTtsPlanFee();
-  const attestFeedback = useActionFeedback(attest, { errorDisplay: "inline" });
+  const feedback = useActionFeedback(attest, { errorDisplay: "inline" });
   const valid = useFormValidation();
-  const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState("");
   const [source, setSource] = useState("");
   const [confirm, setConfirm] = useState("");
-  const current = slot.attested;
-  const vendor = `${slot.tier_label} voice (${slot.provider})`;
-  const actionLabel = current ? "Record the corrected fee" : "Record the fee";
-
+  useUnsavedGuard(amount.trim() !== "" || source.trim() !== "" || confirm !== "");
+  const ready = confirmationMatches(confirm, month);
   return (
-    <section className="space-y-3 border-t border-line pt-4" aria-label={vendor}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-body font-semibold text-ink">{vendor}</h3>
-        {!editing && (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            disabled={!access.allowed}
-            title={access.reason ?? undefined}
-            className={SECONDARY_BUTTON_SM}
-          >
-            {current ? "Correct this month's fee" : "Record this month's fee"}
-          </button>
-        )}
+    <form
+      ref={inline.form}
+      className="space-y-4"
+      noValidate
+      onSubmit={valid.onSubmit(() => {
+        if (!ready || attest.isPending) return;
+        attest.mutate(
+          {
+            provider: slot.provider,
+            month,
+            // The exact string typed: no Number(), no rounding (hard rule 7).
+            planInr: amount.trim(),
+            sourceNote: source.trim(),
+          },
+          { onSuccess: inline.saved },
+        );
+      })}
+    >
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
+        <label className="block">
+          <span className={FIELD_LABEL}>Rupees for the whole month</span>
+          <input
+            {...valid.field("plan_inr", "Enter the invoice total in rupees, like 440.00.")}
+            required
+            inputMode="decimal"
+            pattern={RUPEES}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className={`${FIELD} font-mono`}
+          />
+          {valid.error("plan_inr")}
+          <span className={FIELD_HINT}>
+            We estimated {formatINRExact(slot.reference_plan_inr)}. Type what the invoice says.
+          </span>
+        </label>
+        <label className="block sm:col-span-2">
+          <span className={FIELD_LABEL}>Read from</span>
+          <input
+            {...valid.field("source_note", "Name the plan and the invoice (at least 3 characters).")}
+            required
+            minLength={3}
+            maxLength={500}
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+            className={FIELD}
+          />
+          {valid.error("source_note")}
+          <span className={FIELD_HINT}>The plan, the invoice number and its date.</span>
+        </label>
       </div>
 
-      {!current && (
-        <NoticeBox
-          tone="warn"
-          title={`No fee recorded for ${formatBillingMonth(month)}`}
+      {/* The month, because it is what the fee is filed under and what the step-up
+          header binds; a fixed word would be typed by reflex. */}
+      <TypedConfirmation
+        id={`confirm-plan-fee-${slot.provider}`}
+        phrase={month}
+        value={confirm}
+        onChange={setConfirm}
+        hint="A correction is a new entry. Nothing is overwritten."
+      />
+
+      <FormFoot
+        problem={attest.error ? <WriteFailure error={attest.error} actionLabel="Record the fee" /> : null}
+        note={ready ? null : `Type ${month} to go on.`}
+        onCancel={inline.cancel}
+      >
+        <ActionButton
+          type="submit"
+          disabled={!ready}
+          status={feedback.status}
+          pendingLabel="Recording…"
+          successLabel="Recorded"
         >
-          <p className="mt-1">The spend board shows no plan row for this month until one is.</p>
-        </NoticeBox>
-      )}
-
-      {current && (
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div>
-            <dt className="text-meta font-medium text-ink-muted">Billed for {formatBillingMonth(current.month)}</dt>
-            <dd className="mt-0.5 text-body font-semibold text-ink">{formatINRExact(current.plan_inr)}</dd>
-          </div>
-          <div>
-            <dt className="text-meta font-medium text-ink-muted">Read from</dt>
-            <dd className="mt-0.5 text-body break-words text-ink">{current.source_note}</dd>
-          </div>
-          <div>
-            <dt className="text-meta font-medium text-ink-muted">Recorded</dt>
-            <dd className="mt-0.5 text-body text-ink">{formatIST(current.attested_at)}</dd>
-          </div>
-        </dl>
-      )}
-
-      {attest.error && <WriteFailure error={attest.error} actionLabel={actionLabel} />}
-      {attest.isSuccess && !editing && (
-        <p className="flex items-start gap-2 text-body text-ink-muted">
-          <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-          <span>Recorded. The spend board now compares this fee with the month&apos;s usage.</span>
-        </p>
-      )}
-
-      {editing && (
-        <form
-          className="space-y-3"
-          noValidate
-          onSubmit={valid.onSubmit(() => {
-            if (!confirmationMatches(confirm, month) || attest.isPending) return;
-            attest.mutate(
-              {
-                provider: slot.provider,
-                month,
-                // The exact string typed: no Number(), no rounding (hard rule 7).
-                planInr: amount.trim(),
-                sourceNote: source.trim(),
-              },
-              {
-                onSuccess: () => {
-                  setEditing(false);
-                  setAmount("");
-                  setSource("");
-                  setConfirm("");
-                },
-              },
-            );
-          })}
-        >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="block">
-              <span className={FIELD_LABEL}>Rupees for the whole month</span>
-              <input
-                {...valid.field("plan_inr", "Enter the invoice total in rupees, like 440.00.")}
-                required
-                inputMode="decimal"
-                pattern={RUPEES}
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder={`${slot.reference_plan_inr} (our estimate — check the invoice)`}
-                className={`${FIELD} font-mono`}
-              />
-              {valid.error("plan_inr")}
-            </label>
-            <label className="block sm:col-span-2">
-              <span className={FIELD_LABEL}>Read from</span>
-              <input
-                {...valid.field("source_note", "Name the plan and the invoice (at least 3 characters).")}
-                required
-                minLength={3}
-                maxLength={500}
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-                placeholder="e.g. Cartesia Pro plan, invoice INV-2026-09-014"
-                className={FIELD}
-              />
-              {valid.error("source_note")}
-              <span className={FIELD_HINT}>The plan, the invoice number and its date.</span>
-            </label>
-          </div>
-
-          {/* The month, because it is what the fee is filed under and what the step-up
-              header binds; a fixed word would be typed by reflex. */}
-          <TypedConfirmation
-            id={`confirm-plan-fee-${slot.provider}`}
-            phrase={month}
-            value={confirm}
-            onChange={setConfirm}
-            hint="A correction is added as a new entry; nothing is overwritten."
-          />
-
-          <div className="flex flex-wrap gap-2">
-            <ActionButton
-              type="submit"
-              title={access.reason ?? undefined}
-              disabled={!access.allowed || !confirmationMatches(confirm, month)}
-              status={attestFeedback.status}
-              pendingLabel="Recording…"
-              successLabel="Recorded"
-            >
-              {actionLabel}
-            </ActionButton>
-            <ActionButton
-              variant="secondary"
-              disabled={attest.isPending}
-              onClick={() => {
-                setEditing(false);
-                setConfirm("");
-                valid.reset();
-              }}
-            >
-              Cancel
-            </ActionButton>
-          </div>
-        </form>
-      )}
-    </section>
+          Record the fee
+        </ActionButton>
+      </FormFoot>
+    </form>
   );
 }

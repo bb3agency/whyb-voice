@@ -243,7 +243,30 @@ describe("the drawer checks what is typed", () => {
     );
   });
 
+  it("says a refusal over the buttons, and keeps what was typed for another try", async () => {
+    renderForm(secondsField, {
+      [`PUT ${OPS_CONFIG_PATH}/trial_call_max_seconds`]: problem(503, {
+        title: "Service unavailable",
+        detail: "The settings store is busy.",
+        retryable: true,
+      }),
+    });
+    const box = screen.getByRole("textbox", { name: /New value/ }) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "240" } });
+    giveReason();
+    const save = screen.getByRole("button", { name: "Save change" });
+    fireEvent.click(save);
+    const said = await screen.findByText(/The settings store is busy/);
+    // After every field and before the pressed button, where the reader is looking.
+    expect(box.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const pressed = screen.getByRole("button", { name: "Cancel" });
+    expect(said.compareDocumentPosition(pressed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(box.value).toBe("240");
+    expect(screen.getByRole("button", { name: "Planned change" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("edits a switch as On or Off, never as true or false", async () => {
+    // The one change a switch has is already chosen, so nothing is typed or picked twice.
     const healer = field({
       key: "healer_enabled",
       env_var: "HEALER_ENABLED",
@@ -255,9 +278,120 @@ describe("the drawer checks what is typed", () => {
     });
     renderForm(healer, {});
 
-    fireEvent.click(screen.getByRole("radio", { name: "Off" }));
+    expect(screen.getByRole("radio", { name: "Off" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText("What changes")).toBeTruthy();
     expect(screen.getByLabelText(/Type .*Off.* to confirm/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("false");
+  });
+
+  it("takes a fraction for a chance, and sends the figure typed", async () => {
+    const chance = field({
+      key: "campaign_best_false_chance",
+      env_var: "CAMPAIGN_BEST_FALSE_CHANCE",
+      kind: "number",
+      value: 0.05,
+      default: 0.05,
+      control: control("number", { minimum: "0.0", minimum_exclusive: true, maximum: "0.5" }),
+      ...placed("calling-limits", "trial", "Chance of naming the wrong best campaign"),
+    });
+    const { calls, onWritten } = renderForm(chance, {
+      [`PUT ${OPS_CONFIG_PATH}/campaign_best_false_chance`]: {
+        key: "campaign_best_false_chance",
+        previous: null,
+        field: { ...chance, value: 0.04, source: "db" },
+        config_version: 2,
+        recorded: true,
+        etag: '"4"',
+      },
+    });
+
+    // Opening it is not a change, and the value in force is not refused.
+    expect(screen.getByText("Nothing to save yet.")).toBeTruthy();
+    expect(screen.queryByText("What changes")).toBeNull();
+    expect(screen.getByText("More than 0, up to 0.5.")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "New value" }), { target: { value: "0.04" } });
+    giveReason();
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() => expect(onWritten).toHaveBeenCalled());
+    expect(putBody(calls)).toEqual({ value: 0.04, reason: "Planned change" });
+  });
+
+  it("asks for the word only once the value is one that can be saved", () => {
+    const address = field({
+      key: "webhook_base_url",
+      env_var: "WEBHOOK_BASE_URL",
+      kind: "string",
+      value: "https://hooks.example.com",
+      default: null,
+      control: control("url", { risk: "high", risk_reason: "Call events stop arriving.", max_length: 255 }),
+      ...placed("voice-engine", "engine", "Webhook base URL"),
+    });
+    renderForm(address, {});
+    const box = screen.getByRole("textbox", { name: "New value" });
+    fireEvent.change(box, { target: { value: "notaurl" } });
+    expect(screen.getByRole("alert").textContent).toMatch(/full address/);
+    expect(screen.queryByLabelText(/to confirm$/)).toBeNull();
+    fireEvent.change(box, { target: { value: "https://a.example.com" } });
+    expect(screen.getByLabelText(/to confirm$/)).toBeTruthy();
+  });
+
+  it("types a comma separated list one to a line, and sends it as the platform stores it", async () => {
+    const addresses = field({
+      key: "bolna_webhook_source_ips",
+      env_var: "BOLNA_WEBHOOK_SOURCE_IPS",
+      kind: "string",
+      value: "203.0.113.1,203.0.113.2",
+      default: "",
+      control: control("text", { help: "Comma separated.", max_length: 512 }),
+      ...placed("voice-engine", "engine", "Where Bolna's call events come from"),
+    });
+    const { calls, onWritten } = renderForm(addresses, {
+      [`PUT ${OPS_CONFIG_PATH}/bolna_webhook_source_ips`]: {
+        key: "bolna_webhook_source_ips",
+        previous: null,
+        field: { ...addresses, source: "db" },
+        config_version: 2,
+        recorded: true,
+        etag: '"4"',
+      },
+    });
+    const box = screen.getByRole("textbox", { name: "New value" }) as HTMLTextAreaElement;
+    expect(box.value).toBe("203.0.113.1\n203.0.113.2");
+    expect(screen.getByText("Nothing to save yet.")).toBeTruthy();
+    fireEvent.change(box, { target: { value: "203.0.113.1\n203.0.113.3\n" } });
+    giveReason();
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() => expect(onWritten).toHaveBeenCalled());
+    expect(putBody(calls)).toEqual({ value: "203.0.113.1,203.0.113.3", reason: "Planned change" });
+  });
+
+  it("picks clients with a tick box, and shows a web name only where two names match", () => {
+    const accounts = field({
+      key: "voice_test_accounts",
+      env_var: "VOICE_TEST_ACCOUNTS",
+      kind: "string",
+      value: "",
+      default: "",
+      control: control("entity_picker", { source: "tenants", multiple: true }),
+      ...placed("voice-engine", "engine", "Test accounts"),
+    });
+    renderForm(accounts, {
+      "/v1/admin/tenants?sort=name": {
+        rows: [
+          { id: "t1", name: "Asha Stores", slug: "asha-guntur" },
+          { id: "t2", name: "Asha Stores", slug: "asha-nellore" },
+          { id: "t3", name: "Sri Clinic", slug: "sri-clinic" },
+        ],
+        total: 3,
+        limit: 25,
+        offset: 0,
+      },
+    });
+    return waitFor(() => {
+      const box = screen.getByRole("checkbox", { name: "Sri Clinic" });
+      expect(box).toHaveProperty("checked", false);
+      expect(screen.getByRole("checkbox", { name: /asha-nellore/ })).toBeTruthy();
+      expect(screen.queryByText("sri-clinic")).toBeNull();
+    });
   });
 });

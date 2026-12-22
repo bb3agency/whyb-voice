@@ -119,7 +119,7 @@ describe("showing a value", () => {
     expect(displayValue(playbooks, "kb_drift,engine_drift")).toBe(
       "Knowledge drift check, Agent settings drift repair",
     );
-    expect(displayValue(playbooks, "")).toBe("None");
+    expect(displayValue(playbooks, "")).toBe("Not set");
   });
 
   it("shows a rupee setting to every place it is stored at, never cut to the paisa", () => {
@@ -150,6 +150,30 @@ describe("showing a value", () => {
     expect(displayValue(minutes, 10080)).toBe("7 days");
   });
 
+  it("reads each unit the server counts in the way a person says it", () => {
+    const counted = (kind: string, unit: string | null, over: Partial<ConfigField> = {}) =>
+      field({ kind: "integer", control: control(kind, { unit }), ...over });
+    const hours = counted("duration", "hours");
+    expect(displayValue(hours, 72)).toBe("3 days");
+    expect(displayValue(hours, 24)).toBe("24 hours");
+    expect(displayValue(hours, 30)).toBe("1 day 6 hours");
+    expect(displayValue(counted("duration", "milliseconds"), 1500)).toBe("1.5 seconds");
+    expect(displayValue(counted("duration", "milliseconds"), 300)).toBe("300 milliseconds");
+    expect(displayValue(counted("number", "percent"), 80)).toBe("80%");
+    expect(displayValue(counted("number", "minutes"), 360)).toBe("6 hours");
+    expect(displayValue(counted("number", "rupees"), 2000)).toBe("₹2,000");
+    expect(displayValue(counted("number", "calls at once"), 1)).toBe("1 call at once");
+    expect(displayValue(counted("number", "calls at once"), 5)).toBe("5 calls at once");
+    // A tax is served among the rupee settings with its unit saying what it really is.
+    const tax = field({ value: "0", control: control("money_inr", { unit: "percent", minimum: "0", maximum: "100" }) });
+    expect(displayValue(tax, "18")).toBe("18%");
+    expect(valueOf(tax, "18")).toBe("18");
+    expect(validateDraft(tax, "120")).toBe("Must be at most 100%.");
+    expect(displayValue(field({ control: control("money_inr", { unit: "rupees per dollar" }) }), "88.5")).toBe(
+      "₹88.50 per dollar",
+    );
+  });
+
   it("names a picked voice by its label, and shows the id only when the list does not hold it", () => {
     const voice = field({
       key: "default_agent_voice_id",
@@ -166,14 +190,14 @@ describe("showing a value", () => {
     expect(displayValue(voice, null, labelOf)).toBe("Not set");
   });
 
-  it("labels an option with its provider and the default, never the raw id alone", () => {
-    expect(optionText(carrier, carrier.options[0])).toBe("Plivo · default");
+  it("names an option and marks the default, short enough for the closed box on a phone", () => {
+    expect(optionText(carrier, carrier.options[0])).toBe("Plivo (default)");
     const model = option("gemini-2.5-flash-lite", "Gemini 2.5 Flash Lite", {
       provider: "google",
       unavailable_reason: "no key",
     });
     expect(optionText(field({ options: [model], default: model.value }), model)).toBe(
-      "Gemini 2.5 Flash Lite · Google Gemini · default · not available to clients yet",
+      "Gemini 2.5 Flash Lite (default)",
     );
   });
 
@@ -224,6 +248,27 @@ describe("checking while typing", () => {
     expect(validateDraft(share, "120")).toBe("Must be at most 100%.");
     expect(compareDecimal("10.10", "10.1")).toBe(0);
     expect(compareDecimal("9.99", "10")).toBe(-1);
+  });
+
+  it("takes a decimal only where the setting is stored as one", () => {
+    const chance = field({
+      kind: "number",
+      value: 0.05,
+      control: control("number", { minimum: "0.0", minimum_exclusive: true, maximum: "0.5" }),
+    });
+    expect(validateDraft(chance, draftOf(chance, 0.05))).toBeNull();
+    expect(valueOf(chance, "0.05")).toBe(0.05);
+    expect(validateDraft(chance, "0")).toBe("Must be more than 0.");
+    expect(validateDraft(chance, "half")).toBe("Use a number, like 0.05.");
+  });
+
+  it("takes an Indian number without its +91, and any other country's in full", () => {
+    const pages = field({ kind: "string", nullable: true, control: control("phone") });
+    expect(draftOf(pages, "+919000000001")).toBe("9000000001");
+    expect(valueOf(pages, "90000 00001")).toBe("+919000000001");
+    expect(valueOf(pages, "+44 20 7946 0000")).toBe("+442079460000");
+    expect(validateDraft(pages, "+44 20 7946 0000")).toBeNull();
+    expect(validateDraft(pages, "90000")).toMatch(/ten-digit/);
   });
 
   it("checks the server's own pattern and the shape of an address", () => {

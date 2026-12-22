@@ -1,11 +1,11 @@
 "use client";
 
-import { Section } from "@/components/console/section";
-import { useState } from "react";
-import { Gauge, Lock, TriangleAlert } from "lucide-react";
+import { useState, type Ref } from "react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { SavedTick } from "@/components/console/savedTick";
+import { Section } from "@/components/console/section";
 import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox } from "@/components/ui";
 import { TypedConfirmation } from "@/components/typedConfirmation";
 import { useFormValidation } from "@/components/formValidation";
@@ -15,9 +15,12 @@ import {
   type PlatformState,
 } from "@/lib/api/admin";
 import { hasKey, lookup } from "@/lib/lookup";
-import { loadShedModeCopy } from "@/app/admin/ops/opsLanguage";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { FormFoot } from "./FormFoot";
+import { Consequence, LockedReason, loadShedModeCopy } from "./opsLanguage";
 import type { OpsAccess } from "./opsAccess";
+import { useInlineForm } from "./useInlineForm";
 
 /** Two sentences per mode: what it is doing now, and what choosing it would do. */
 interface LoadShedNote {
@@ -98,35 +101,14 @@ const LOAD_SHED_MODES = Object.keys(LOAD_SHED) as LoadShedMode[];
  * has no copy for it — see `LOAD_SHED` on why that fails visible rather than silent.
  */
 export function LoadShedPanel({ state, access }: { state: PlatformState; access: OpsAccess }) {
-  const setState = useSetPlatformState();
-  const setStateFeedback = useActionFeedback(setState, { errorDisplay: "inline" });
+  const form = useInlineForm();
   const current = state.load_shed_mode;
-  // A mode this build cannot name seeds `normal`: it is the only direction that is
-  // meaningful to offer out of a state this console cannot describe, and it is still a
-  // deliberate choice the operator has to type a word for.
-  const [target, setTarget] = useState<LoadShedMode>(
-    hasKey(LOAD_SHED, current) ? current : "normal",
-  );
-  const [reason, setReason] = useState("");
-  const [confirm, setConfirm] = useState("");
-
   const note = lookup(LOAD_SHED, current);
-  const confirmWord = target.toUpperCase();
-  // The server would accept a request that re-asserts the current mode and would write an
-  // audit row for it — a recorded platform change nobody made. `platform_confirmation`
-  // refuses the empty transition for that exact reason; this is the same objection one
-  // step earlier, where the operator can still see it.
-  const unchanged = target === current;
-  const valid = useFormValidation();
-  // The reason is answered at its own control now — pressing the button with an
-  // empty reason says so rather than doing nothing. The typed word stays in `ready`:
-  // it is a gate on the act, not an answer on the form.
-  const ready = !unchanged && confirm === confirmWord;
 
   return (
     <Section
       panel
-      title="Protective slowdown"
+      title="Slowdown"
       info={
         <p>
           Never shed, in any mode: health checks, engine webhooks (a dropped callback is a
@@ -136,140 +118,143 @@ export function LoadShedPanel({ state, access }: { state: PlatformState; access:
       }
     >
       <div className="space-y-4">
-        <NoticeBox
-          tone={current === "normal" ? "ok" : "warn"}
-          title={loadShedModeCopy(current).label}
-        >
+        <NoticeBox tone={current === "normal" ? "ok" : "warn"} title={loadShedModeCopy(current).label}>
           <p className="mt-1">
-            {note?.now ?? (
-              <>
-                This console has no description for that mode. Treat it as unknown.
-              </>
-            )}
+            {note?.now ?? "This console has no description for that mode. Treat it as unknown."}
           </p>
           {current !== "normal" && (
             <p className="mt-1">
-              <span className="font-medium text-ink">Reason on the record:</span>{" "}
+              <span className="font-semibold text-ink">Reason on the record:</span>{" "}
               {state.load_shed_reason ?? "none was recorded with this change."}
             </p>
           )}
         </NoticeBox>
 
-        {setState.error && (
-          <WriteFailure
-            error={setState.error}
-            actionLabel={`Switch to “${loadShedModeCopy(target).label}”`}
-          />
-        )}
-
-        <form
-          className="space-y-3"
-          noValidate
-          onSubmit={valid.onSubmit(() => {
-            if (setState.isPending) return;
-            setState.mutate(
-              { loadShedMode: target, reason: reason.trim() },
-              {
-                onSuccess: () => {
-                  setReason("");
-                  setConfirm("");
-                },
-              },
-            );
-          })}
-        >
-          <label className="block">
-            <span className={FIELD_LABEL}>Change the mode to</span>
-            <select
-              value={target}
-              onChange={(e) => {
-                setTarget(e.target.value as LoadShedMode);
-                // The confirmation word IS the target mode, so a word typed for a
-                // different target must not survive the change and submit silently.
-                setConfirm("");
-              }}
+        {form.open ? (
+          <SlowdownForm current={current} form={form.form} onCancel={form.cancel} onSaved={form.saved} />
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <ActionButton
+              ref={form.opener}
+              variant="secondary"
+              title={access.reason ?? undefined}
               disabled={!access.allowed}
-              className={FIELD}
+              onClick={form.show}
             >
-              {LOAD_SHED_MODES.map((mode) => (
-                <option key={mode} value={mode}>
-                  {loadShedModeCopy(mode).label}
-                  {mode === current ? " — in force now" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {/* WHAT THE BUTTON DOES, ABOVE THE BUTTON — for the mode being chosen, not for
-              the one in force. Every mode here refuses requests for every client at once. */}
-          <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
-            <TriangleAlert
-              aria-hidden
-              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                target === "normal" ? "text-ink-faint" : "text-danger"
-              }`}
-            />
-            <div className="min-w-0">
-              <p className="font-semibold text-ink">
-                {unchanged
-                  ? `The platform is already in “${loadShedModeCopy(current).label}”`
-                  : `Switching to “${loadShedModeCopy(target).label}” applies to every client at once`}
-              </p>
-              <p className="mt-1 text-ink-muted">{LOAD_SHED[target].blast}</p>
-              <p className="mt-1 text-meta text-ink-muted">
-                Running campaigns and inbound calls are not affected.
-              </p>
-            </div>
+              Change the mode
+            </ActionButton>
+            <SavedTick at={form.savedAt} label="Switched" />
           </div>
-
-          <label className="block">
-            <span className={FIELD_LABEL}>Reason</span>
-            <input
-              {...valid.field("reason", "Say why you are making this change.")}
-              required
-              minLength={3}
-              maxLength={500}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              disabled={!access.allowed}
-              placeholder="e.g. 'database under heavy load — pausing changes until it recovers'"
-              className={FIELD}
-            />
-            {valid.error("reason")}
-            <span className={FIELD_HINT}>
-              Helps the next person decide if it still applies.
-            </span>
-          </label>
-
-          <TypedConfirmation
-            match="exact"
-            phrase={confirmWord}
-            value={confirm}
-            onChange={setConfirm}
-            disabled={!access.allowed || unchanged}
-          />
-
-          <ActionButton
-            type="submit"
-            title={access.reason ?? undefined}
-            disabled={!access.allowed || !ready}
-            variant={target === "normal" ? "primary" : "danger"}
-            status={setStateFeedback.status}
-            pendingLabel="Sending…"
-            successLabel="Switched"
-          >
-            <Gauge aria-hidden className="h-4 w-4" />
-            {`Switch to “${loadShedModeCopy(target).label}”`}
-          </ActionButton>
-
-          {!access.allowed && access.reason && (
-            <p className="flex items-start gap-2 text-meta text-ink-muted">
-              <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {access.reason}
-            </p>
-          )}
-        </form>
+        )}
+        {!access.allowed && <LockedReason reason={access.reason} />}
       </div>
     </Section>
+  );
+}
+
+function SlowdownForm({
+  current,
+  form,
+  onCancel,
+  onSaved,
+}: {
+  current: string;
+  form: Ref<HTMLFormElement>;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const setState = useSetPlatformState();
+  const feedback = useActionFeedback(setState, { errorDisplay: "inline" });
+  // The mode this form was opened in: the one behind it changes the moment the server says yes.
+  const [from] = useState(current);
+  // A mode this build cannot name seeds `normal`: it is the only direction that is
+  // meaningful to offer out of a state this console cannot describe, and it is still a
+  // deliberate choice the operator has to type a word for.
+  const [target, setTarget] = useState<LoadShedMode>(hasKey(LOAD_SHED, from) ? from : "normal");
+  const [reason, setReason] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const confirmWord = target.toUpperCase();
+  // The server would accept a request that re-asserts the current mode and would write an
+  // audit row for it: a recorded platform change nobody made. `platform_confirmation`
+  // refuses the empty transition for that exact reason; this is the same objection one
+  // step earlier, where the operator can still see it.
+  const unchanged = target === from;
+  const valid = useFormValidation();
+  useUnsavedGuard(!unchanged || reason.trim() !== "");
+  const action = unchanged ? "Switch the mode" : `Switch to ${loadShedModeCopy(target).name}`;
+  return (
+    <form
+      ref={form}
+      className="space-y-4"
+      noValidate
+      onSubmit={valid.onSubmit(() => {
+        if (setState.isPending) return;
+        setState.mutate({ loadShedMode: target, reason: reason.trim() }, { onSuccess: onSaved });
+      })}
+    >
+      <label className="block">
+        <span className={FIELD_LABEL}>Change the mode to</span>
+        <select
+          value={target}
+          onChange={(e) => {
+            setTarget(e.target.value as LoadShedMode);
+            // The confirmation word IS the target mode, so a word typed for a
+            // different target must not survive the change and submit silently.
+            setConfirm("");
+          }}
+          className={FIELD}
+        >
+          {LOAD_SHED_MODES.map((mode) => (
+            <option key={mode} value={mode}>
+              {mode === from ? `${loadShedModeCopy(mode).name} (now)` : loadShedModeCopy(mode).label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {!unchanged && (
+        <Consequence title={`${loadShedModeCopy(target).name} applies to every client at once`}>
+          <p className="text-ink-muted">{LOAD_SHED[target].blast}</p>
+          <p className="text-meta text-ink-muted">Running campaigns and inbound calls are not affected.</p>
+        </Consequence>
+      )}
+
+      <label className="block">
+        <span className={FIELD_LABEL}>Reason</span>
+        <input
+          {...valid.field("reason", "Say why you are making this change.")}
+          required
+          minLength={3}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="Database under heavy load"
+          className={FIELD}
+        />
+        {valid.error("reason")}
+        <span className={FIELD_HINT}>Shown here, so others can tell whether it still holds.</span>
+      </label>
+      {!unchanged && (
+        <TypedConfirmation match="exact" phrase={confirmWord} value={confirm} onChange={setConfirm} />
+      )}
+      <FormFoot
+        problem={setState.error ? <WriteFailure error={setState.error} actionLabel={action} /> : null}
+        note={
+          unchanged ? "Choose another mode." : confirm === confirmWord ? null : `Type ${confirmWord} to go on.`
+        }
+        onCancel={onCancel}
+      >
+        <ActionButton
+          type="submit"
+          disabled={unchanged || confirm !== confirmWord}
+          variant={target === "normal" ? "primary" : "danger"}
+          status={feedback.status}
+          pendingLabel="Sending…"
+          successLabel="Switched"
+        >
+          {action}
+        </ActionButton>
+      </FormFoot>
+    </form>
   );
 }

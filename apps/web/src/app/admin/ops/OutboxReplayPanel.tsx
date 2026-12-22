@@ -2,8 +2,8 @@
 
 import { InfoTip } from "@/components/console/infoTip";
 import { StatusPill } from "@/components/console/statusPill";
-import { useState } from "react";
-import { Lock, RefreshCw, TriangleAlert } from "lucide-react";
+import { useState, type Ref } from "react";
+import { RefreshCw } from "lucide-react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -15,19 +15,26 @@ import {
   ScrollRegion,
   Skeleton,
   formatCount,
+  formatCountOf,
   formatIST,
 } from "@/components/ui";
 import { TypedConfirmation } from "@/components/typedConfirmation";
 import { useReplayOutbox, type DeadLetterQueue } from "@/lib/api/admin";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { FormFoot } from "./FormFoot";
 import type { OpsAccess } from "./opsAccess";
+import { Consequence, LockedReason } from "./opsLanguage";
 import { stuckFact } from "./OpsStatusStrip";
 import type { DeadLetterState } from "./opsSurfaceState";
 import { ToolFold } from "./ToolFold";
+import { useInlineForm } from "./useInlineForm";
 
 /** `""` = the operator has not chosen yet; `"*"` = every job. Neither can collide with a
  *  real job name, which the API bounds to `^[a-z][a-z0-9_]*$`. */
 const EVERY_JOB = "*";
+
+const CONFIRM_WORD = "REPLAY";
 
 /** Why a dead letter never did its work (`ops/outbox_view.dead_letter_cause`). */
 const CAUSE_COPY: Record<NonNullable<DeadLetterQueue["by_job"][number]["cause"]>, string> = {
@@ -87,56 +94,30 @@ export function OutboxReplayPanel({
   queue: DeadLetterState;
 }) {
   const replay = useReplayOutbox();
-  const replayFeedback = useActionFeedback(replay, { errorDisplay: "inline" });
-  const [confirm, setConfirm] = useState("");
-  // Opens on NO CHOICE, for the load-shed panel's reason applied to a bigger blast
-  // radius: a select preloaded with "every job" would make "click the obvious button" a
-  // cross-tenant redelivery of everything, chosen by nobody.
-  const [scope, setScope] = useState("");
+  const form = useInlineForm();
+  // The server answers with the job's own name; its plain one leaves the list with the messages.
+  const [sentLabel, setSentLabel] = useState<string | null>(null);
 
   const sized = queue.status === "read" ? queue.queue : null;
   // An older server omits the count: no box here, and the status strip marks its zero unknown.
   const stalled = sized !== null && (sized.stalled_pending ?? 0) > 0;
-  const job = scope === "" || scope === EVERY_JOB ? null : scope;
-  // Nothing to choose FROM when the queue could not be read, and nothing to choose
-  // BETWEEN when it is empty — so in both cases the choice is not withheld and this term
-  // stands aside. That is not tidiness: while it also covered the empty queue, two
-  // independent guards produced one dead button, `replayable` was doing no work, and a
-  // test asserting the empty-queue rule passed with that rule deleted (it was really
-  // asserting the scope rule). One condition, one reason, one sentence under the button.
-  const scopeChosen = sized === null || sized.depth === 0 || scope !== "";
   const replayable = queue.status === "unreadable" || (sized !== null && sized.depth > 0);
-  // The permission is part of `ready` here rather than a second term at the button,
-  // because the sentence under the button explains whichever condition is unmet and
-  // "ready" must therefore mean the same thing as "the button is alive".
-  const ready = access.allowed && replayable && scopeChosen && confirm === "REPLAY";
-
-  const scopedDepth =
-    job === null ? sized?.depth : sized?.by_job.find((entry) => entry.job === job)?.depth;
-
   // WHY the control is dead, in the order the operator can act on: their permission, then
-  // ours to answer, then the queue's own answer. Rendered BESIDE the button — a reason a
-  // screenful away from the control it explains is the defect §52 found on three screens.
+  // ours to answer, then the queue's own answer. Rendered beside the button it explains.
   const deadReason = !access.allowed
     ? access.reason
     : queue.status === "loading"
       ? "Counting stuck messages first."
       : sized !== null && sized.depth === 0
-        ? // THE ALL-CLEAR LIVES IN TWO PLACES, and only one of them was fixed first: the
-          // green box above became conditional on `deferred` while this sentence — the one
-          // physically next to the button, which is where an operator actually reads — went
-          // on saying "nothing is stuck" during an outage. Caught by
-          // `apps/web/tests/ops.test.tsx`, and worth the note: a panel with two voices needs
-          // both of them changed, and the one beside the control is the one that counts.
+        ? // During an outage nothing has failed yet and everything waits, so "nothing is stuck"
+          // beside the button would be the all-clear the box above refuses to give.
           sized.deferred > 0
           ? `Nothing failed, so there is nothing to resend. ${formatCount(sized.deferred)} ` +
             "are retrying on their own."
           : stalled
             ? "Nothing failed, so there is nothing to resend. Waiting ones are above."
             : "Nothing is stuck, so there is nothing to resend."
-        : !scopeChosen
-          ? "Choose what to resend first. There is no default."
-          : null;
+        : null;
 
   const stuck = sized === null ? null : stuckFact(sized);
 
@@ -153,7 +134,7 @@ export function OutboxReplayPanel({
       state={
         stuck === null ? null : (
           <StatusPill tone={stuck.tone === "warn" ? "warn" : stuck.tone === "ok" ? "ok" : "neutral"}>
-            {stuck.value} stuck
+            {stuck.value === "None" ? "None stuck" : stuck.value}
           </StatusPill>
         )
       }
@@ -175,7 +156,7 @@ export function OutboxReplayPanel({
           <NoticeBox
             tone="warn"
             title="We do not know how many messages are stuck"
-            info="The count is read with the platform state, and that read failed. The error above says why."
+            info="The count is read with the platform's switches, and that read failed."
             infoLabel="the unknown count"
           >
             The button below still works and resends <span className="font-semibold">every type</span>,
@@ -192,7 +173,7 @@ export function OutboxReplayPanel({
             mid-incident read a green box. `deferred` is the same aggregate's answer to
             "and how many are waiting", so the tone follows the queue's actual health
             rather than the one state this panel happens to act on. */}
-        {sized !== null && sized.depth === 0 && sized.deferred === 0 && !stalled && (
+        {sized !== null && sized.depth === 0 && sized.deferred === 0 && !stalled && !(replay.data?.replayed ?? 0) && (
           <NoticeBox
             tone="ok"
             title="Nothing is stuck"
@@ -282,9 +263,9 @@ export function OutboxReplayPanel({
             <table className="w-full text-left text-meta">
               <thead className="text-ink-muted">
                 <tr>
-                  <th className="pb-1 font-medium">Type</th>
-                  <th className="pb-1 text-right font-medium">Stuck</th>
-                  <th className="pb-1 text-right font-medium">Oldest</th>
+                  <th className="pb-1 font-semibold">Type</th>
+                  <th className="pb-1 text-right font-semibold">Stuck</th>
+                  <th className="pb-1 text-right font-semibold">Oldest</th>
                 </tr>
               </thead>
               <tbody>
@@ -293,7 +274,7 @@ export function OutboxReplayPanel({
                     <td className="py-0.5 pr-2">
                       <span className="block text-ink">{entry.label ?? entry.job}</span>
                       {entry.cause && (
-                        <span className="block font-medium text-warn">{CAUSE_COPY[entry.cause]}</span>
+                        <span className="block font-semibold text-warn">{CAUSE_COPY[entry.cause]}</span>
                       )}
                       {/* Already redacted when it was stored; the payload is never sent. */}
                       {entry.last_error ? (
@@ -305,7 +286,7 @@ export function OutboxReplayPanel({
                     <td className="py-0.5 text-right tabular-nums">
                       {formatCount(entry.depth)}
                     </td>
-                    <td className="py-0.5 pl-2 text-right">{formatIST(entry.oldest_at)}</td>
+                    <td className="whitespace-nowrap py-0.5 pl-2 text-right">{formatIST(entry.oldest_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -314,148 +295,189 @@ export function OutboxReplayPanel({
           </NoticeBox>
         )}
 
-        {replay.error && <WriteFailure error={replay.error} actionLabel="Resend stuck messages" />}
-
         {/* The SERVER's count, rendered as the result it is. A toast would put the one
             number this control produces on a timer. */}
-        {replay.data && (
-          <NoticeBox
-            tone={replay.data.replayed > 0 ? "ok" : "neutral"}
-            title={
-              replay.data.replayed > 0
-                ? `${formatCount(replay.data.replayed)} messages queued to resend`
-                : "Nothing was stuck"
-            }
-          >
-            <p>
-              {replay.data.replayed > 0
-                ? "Each gets a fresh set of attempts. Watch the count above; the webhook-delivery runbook covers the follow-up."
-                : "No message had failed, so nothing was resent."}
-            </p>
-            {/* The scope the SERVER applied, not the one this form thinks it sent: a
-                `replayed: 0` under a mistyped job is an operator's typo, and reading it
-                back is what makes that visible rather than "the queue was empty". */}
-            <p className="mt-2 text-meta">
-              Resent: <span className="font-mono">{replay.data.job ?? "every type"}</span>
-            </p>
-            {/* The run is capped at 100 (`replay_dead_letters`), so a full batch is the
-                one result that does NOT mean the queue is now empty. */}
-            {replay.data.replayed === 100 && (
-              <p className="mt-2 font-semibold">
-                That is the per-run limit, so there may be more waiting. Run it again.
+        {replay.data && !form.open && (
+          <div ref={(at) => void (form.landing.current = at)} tabIndex={-1} className="scroll-mt-16 outline-none">
+            <NoticeBox
+              tone={replay.data.replayed > 0 ? "ok" : "neutral"}
+              title={
+                replay.data.replayed > 0
+                  ? `${formatCountOf(replay.data.replayed, "message")} queued again`
+                  : "Nothing was stuck"
+              }
+            >
+              {/* The scope the SERVER applied, not the one this form thinks it sent. */}
+              <p>
+                {replay.data.job === null ? "Every type" : `Only ${sentLabel ?? replay.data.job}`}.{" "}
+                {replay.data.replayed > 0
+                  ? "Each gets a fresh set of attempts."
+                  : "No message had failed, so nothing was resent."}
               </p>
-            )}
-          </NoticeBox>
-        )}
-
-        <form
-          className="space-y-3"
-          // No constraint attributes here: the scope select and the typed word are gates,
-          // not answers a rule can be read off. `noValidate` all the same, so no later
-          // edit hands this form back to the browser.
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (replay.isPending) return;
-            replay.mutate(job, { onSuccess: () => setConfirm("") });
-          }}
-        >
-          {/* THE SCOPE, offered only when we can enumerate it.
-              `outbox_messages` has no `tenant_id` (infra table — the ids live inside the
-              JSONB payload), so per-client scoping is impossible without a migration and
-              `job` is the only bound available. It is not a consolation prize: the run
-              takes the 100 OLDEST rows, so an operator recovering a client's webhooks out
-              of a queue full of dead-lettered emails replays 100 emails, reads "100 moved"
-              as success, and leaves every webhook parked. */}
-          {sized !== null && sized.depth > 0 && (
-            <label className="block">
-              <span className={FIELD_LABEL}>What to resend</span>
-              <select
-                value={scope}
-                onChange={(e) => {
-                  setScope(e.target.value);
-                  // The confirmation authorises THIS scope — the header carries it
-                  // (`outboxReplayConfirmation`) — so a word typed for one selection must
-                  // not survive a change of selection and submit against another.
-                  setConfirm("");
-                }}
-                disabled={!access.allowed}
-                className={FIELD}
-              >
-                <option value="">— choose —</option>
-                <option value={EVERY_JOB}>
-                  Every type — all {formatCount(sized.depth)} stuck messages
-                </option>
-                {sized.by_job.map((entry) => (
-                  <option key={entry.job} value={entry.job}>
-                    {entry.label ?? entry.job} — {formatCount(entry.depth)} stuck
-                  </option>
-                ))}
-              </select>
-              <span className={FIELD_HINT}>
-                A type still covers every client.
-              </span>
-            </label>
-          )}
-
-          <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
-            <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-            <div className="min-w-0">
-              <p className="font-semibold text-ink">
-                This resends stuck messages for EVERY client, not one
-              </p>
-              <p className="mt-1 text-ink-muted">
-                Some may arrive twice, such as a WhatsApp alert or a delivery to a client&apos;s own system. This can&apos;t
-                be undone.
-              </p>
-              {/* What THIS submission will send, in numbers, immediately above the
-                  confirmation it is asking for. */}
-              {scopedDepth !== undefined && scopeChosen && (
-                <p className="mt-1 font-semibold text-ink">
-                  About to resend up to {formatCount(Math.min(scopedDepth, 100))} of the{" "}
-                  {formatCount(scopedDepth)} stuck{" "}
-                  {job !== null && (
-                    <>
-                      <span className="font-mono">{job}</span>{" "}
-                    </>
-                  )}
-                  messages, oldest first.
+              {/* The run is capped at 100 (`replay_dead_letters`), so a full batch is the
+                  one result that does NOT mean the queue is now empty. */}
+              {replay.data.replayed === 100 && (
+                <p className="mt-2 font-semibold">
+                  That is the per-run limit, so there may be more waiting. Run it again.
                 </p>
               )}
-              <p className="mt-1 text-meta text-ink-muted">
-                The word you type is sent with the request.
-              </p>
-            </div>
+            </NoticeBox>
           </div>
+        )}
 
-          <TypedConfirmation
-            match="exact"
-            phrase="REPLAY"
-            value={confirm}
-            onChange={setConfirm}
-            disabled={!access.allowed}
+        {form.open ? (
+          <ReplayForm
+            sized={sized}
+            replay={replay}
+            form={form.form}
+            onCancel={form.cancel}
+            onSend={setSentLabel}
+            onSaved={form.saved}
           />
-
-          <ActionButton
-            type="submit"
-            title={deadReason ?? undefined}
-            disabled={!ready}
-            status={replayFeedback.status}
-            pendingLabel="Resending…"
-            successLabel="Queued"
-          >
-            <RefreshCw aria-hidden className="h-4 w-4" />
-            Resend stuck messages
-          </ActionButton>
-
-          {deadReason && !ready && (
-            <p className="flex items-start gap-2 text-meta text-ink-muted">
-              <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {deadReason}
-            </p>
-          )}
-        </form>
+        ) : (
+          <div className="space-y-2">
+            <ActionButton
+              ref={form.opener}
+              variant="secondary"
+              title={deadReason ?? undefined}
+              disabled={!access.allowed || !replayable}
+              onClick={() => {
+                // An earlier answer, or an earlier refusal, is not about this run.
+                replay.reset();
+                form.show();
+              }}
+            >
+              <RefreshCw aria-hidden className="h-4 w-4" />
+              Resend stuck messages
+            </ActionButton>
+            <LockedReason reason={deadReason} />
+          </div>
+        )}
       </div>
     </ToolFold>
+  );
+}
+
+function ReplayForm({
+  sized,
+  replay,
+  form,
+  onCancel,
+  onSend,
+  onSaved,
+}: {
+  /** Null when the queue could not be read: the run is then unsized and covers every type. */
+  sized: DeadLetterQueue | null;
+  replay: ReturnType<typeof useReplayOutbox>;
+  form: Ref<HTMLFormElement>;
+  onCancel: () => void;
+  onSend: (label: string | null) => void;
+  onSaved: () => void;
+}) {
+  const feedback = useActionFeedback(replay, { errorDisplay: "inline" });
+  const [confirm, setConfirm] = useState("");
+  // Opens on NO CHOICE, for the load-shed panel's reason applied to a bigger blast
+  // radius: a select preloaded with "every job" would make "click the obvious button" a
+  // cross-tenant redelivery of everything, chosen by nobody.
+  const [scope, setScope] = useState("");
+  const job = scope === "" || scope === EVERY_JOB ? null : scope;
+  // Nothing to choose FROM when the queue could not be read.
+  const scopeChosen = sized === null || scope !== "";
+  const chosen = sized?.by_job.find((entry) => entry.job === job);
+  const depth = job === null ? sized?.depth : chosen?.depth;
+  useUnsavedGuard(confirm !== "");
+  return (
+    <form
+      ref={form}
+      className="space-y-4"
+      // No constraint attributes here: the scope select and the typed word are gates,
+      // not answers a rule can be read off. `noValidate` all the same, so no later
+      // edit hands this form back to the browser.
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (replay.isPending || !scopeChosen || confirm !== CONFIRM_WORD) return;
+        onSend(job === null ? null : (chosen?.label ?? job));
+        replay.mutate(job, { onSuccess: onSaved });
+      }}
+    >
+      {/* THE SCOPE, offered only when we can enumerate it.
+          `outbox_messages` has no `tenant_id` (infra table: the ids live inside the
+          JSONB payload), so per-client scoping is impossible without a migration and
+          `job` is the only bound available. It is not a consolation prize: the run
+          takes the 100 OLDEST rows, so an operator recovering a client's webhooks out
+          of a queue full of dead-lettered emails replays 100 emails, reads "100 moved"
+          as success, and leaves every webhook parked. */}
+      {sized !== null && (
+        <label className="block">
+          <span className={FIELD_LABEL}>What to resend</span>
+          <select
+            value={scope}
+            onChange={(e) => {
+              setScope(e.target.value);
+              // The confirmation authorises THIS scope — the header carries it
+              // (`outboxReplayConfirmation`) — so a word typed for one selection must
+              // not survive a change of selection and submit against another.
+              setConfirm("");
+            }}
+            className={FIELD}
+          >
+            <option value="">Choose</option>
+            <option value={EVERY_JOB}>Every type ({formatCount(sized.depth)} stuck)</option>
+            {sized.by_job.map((entry) => (
+              <option key={entry.job} value={entry.job}>
+                {entry.label ?? entry.job} ({formatCount(entry.depth)} stuck)
+              </option>
+            ))}
+          </select>
+          <span className={FIELD_HINT}>A type still covers every client.</span>
+        </label>
+      )}
+
+      <Consequence title="This resends stuck messages for EVERY client, not one">
+        <p className="text-ink-muted">
+          Some may arrive twice, such as a WhatsApp alert or a delivery to a client&apos;s own system. This
+          can&apos;t be undone.
+        </p>
+        {/* What THIS submission will send, in numbers, immediately above the
+            confirmation it is asking for. */}
+        {depth !== undefined && scopeChosen && (
+          <p className="font-semibold text-ink">
+            About to resend up to {formatCount(Math.min(depth, 100))} of the {formatCount(depth)} stuck{" "}
+            {job !== null ? `“${chosen?.label ?? job}” ` : ""}messages, oldest first.
+          </p>
+        )}
+      </Consequence>
+
+      <TypedConfirmation
+        match="exact"
+        phrase={CONFIRM_WORD}
+        value={confirm}
+        onChange={setConfirm}
+      />
+
+      <FormFoot
+        problem={replay.error ? <WriteFailure error={replay.error} actionLabel="Resend stuck messages" /> : null}
+        note={
+          !scopeChosen
+            ? "Choose what to resend first. There is no default."
+            : confirm === CONFIRM_WORD
+              ? null
+              : `Type ${CONFIRM_WORD} to go on.`
+        }
+        onCancel={onCancel}
+      >
+        <ActionButton
+          type="submit"
+          variant="danger"
+          disabled={!scopeChosen || confirm !== CONFIRM_WORD}
+          status={feedback.status}
+          pendingLabel="Resending…"
+          successLabel="Queued"
+        >
+          Resend stuck messages
+        </ActionButton>
+      </FormFoot>
+    </form>
   );
 }

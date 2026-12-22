@@ -1,6 +1,6 @@
 "use client";
 
-
+import { Panel } from "@/components/console/panel";
 import { NoticeBox } from "@/components/ui";
 
 /**
@@ -14,17 +14,24 @@ import { NoticeBox } from "@/components/ui";
  */
 export function UnknownStatePanel({ reason }: { reason: string | null }) {
   return (
-    <NoticeBox
-      tone="warn"
-      title="We do not know whether outbound calling is halted"
-    >
-      <p>Treat the switch as unknown until this loads. The error above says why.</p>
-      {/* The load-shed mode lives on the same row and failed with it. Its control is
-          absent for the same reason the halt's is: a mode selected against a current mode
-          nobody read is a change whose direction is a guess. */}
-      <p>The load-shed mode is on that same row, so it is unknown too. Neither switch is offered.</p>
-      {reason && <p className="mt-2">{reason}</p>}
-      <p className="text-meta">Need the switch now? The “calls stopped” runbook sends it by hand.</p>
-    </NoticeBox>
+    // The strip above links to all three panels this one stands in for.
+    <div id="outbound" className="scroll-mt-4">
+      <span id="slowdown" />
+      <span id="registration" />
+      <Panel>
+        <NoticeBox tone="warn" title="We do not know whether outbound calling is halted">
+          <p>Treat the switch as unknown until this loads.</p>
+          {/* The load-shed mode lives on the same row and failed with it. Its control is
+              absent for the same reason the halt's is: a mode selected against a current mode
+              nobody read is a change whose direction is a guess. */}
+          <p className="mt-1">
+            The slowdown setting and our registration are read with it, so they are unknown too.
+            Neither switch is offered.
+          </p>
+          {reason && <p className="mt-2">{reason}</p>}
+          <p className="mt-2 text-meta">Need the switch now? The “calls stopped” runbook sends it by hand.</p>
+        </NoticeBox>
+      </Panel>
+    </div>
   );
 }

@@ -74,7 +74,7 @@ describe("ops plain-language maps", () => {
   });
 
   it("maps load-shed modes onto status-page vocabulary", () => {
-    expect(loadShedModeCopy("normal").label).toBe("Running normally");
+    expect(loadShedModeCopy("normal").label).toBe("Normal");
     expect(loadShedModeCopy("maintenance").tone).toBe("stop");
     expect(loadShedModeCopy("nonsense").label).toContain("nonsense");
   });
@@ -154,10 +154,10 @@ describe("TypedConfirmation", () => {
 
   it("labels the field with the exact word to type", () => {
     render(<Harness />);
-    // The word appears both in the label and as the placeholder.
+    // In the label only: the word in the empty box would look like a box already filled in.
     expect(screen.getAllByText("STOP").length).toBeGreaterThan(0);
     const input = screen.getByLabelText(/Type/) as HTMLInputElement;
-    expect(input.placeholder).toBe("STOP");
+    expect(input.placeholder).toBe("");
     expect(input.className).toContain("font-mono");
   });
 

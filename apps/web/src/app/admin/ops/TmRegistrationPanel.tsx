@@ -1,17 +1,15 @@
 "use client";
 
-import { StatusPill } from "@/components/console/statusPill";
-import { useState } from "react";
-import { CheckCircle2, Lock, TriangleAlert } from "lucide-react";
+import { useState, type Ref } from "react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { IstDateTimeField } from "@/components/admin/istDateTimeField";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { SavedTick } from "@/components/console/savedTick";
+import { StatusPill } from "@/components/console/statusPill";
 import {
   FIELD,
   FIELD_LABEL,
-  NoticeBox,
-  SECONDARY_BUTTON_SM,
   formatIST,
   formatISTInput,
   istInputToInstant,
@@ -24,14 +22,17 @@ import {
   type TmStatus,
 } from "@/lib/api/admin";
 import { Term } from "@/lib/glossary";
-import { tmStatusCopy } from "@/app/admin/ops/opsLanguage";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { FormFoot } from "./FormFoot";
 import type { OpsAccess } from "./opsAccess";
+import { LockedReason, tmStatusCopy } from "./opsLanguage";
 import { ToolFold } from "./ToolFold";
+import { useInlineForm } from "./useInlineForm";
 
 // The five statuses in the order they are offered. The human label and one-line
-// explanation for each come from `tmStatusCopy` (opsLanguage), so the select, the status
-// banner and the facts grid all read the registration in one voice.
+// explanation for each come from `tmStatusCopy` (opsLanguage), so the select and the fold's
+// mark read the registration in one voice.
 const TM_STATUSES: TmStatus[] = [
   "not_registered",
   "submitted",
@@ -58,9 +59,8 @@ const TM_STATUSES: TmStatus[] = [
  * while the ops console reported a healthy platform — outbound not halted, load-shed
  * normal, and nothing anywhere saying that WHYB Voice itself may not lawfully dial.
  *
- * `is_live` comes from the server and is rendered as-is. The status is shown BESIDE it
- * rather than instead of it, because the two answer different questions: `submitted`
- * is real progress to report to a colleague, and it is still not live.
+ * `is_live` comes from the server and is rendered as-is. While it is false the mark says the
+ * status instead: `submitted` is real progress to report to a colleague, and still not live.
  */
 export function TmRegistrationPanel({
   registration,
@@ -69,10 +69,83 @@ export function TmRegistrationPanel({
   registration: TmRegistration;
   access: OpsAccess;
 }) {
+  const form = useInlineForm();
+  const live = registration.is_live;
+
+  return (
+    // No gate reads it, so it is a record to look up rather than something to watch.
+    <ToolFold
+      id="registration"
+      title="Our telemarketer registration"
+      state={
+        <StatusPill tone={live ? "ok" : "neutral"}>
+          {live
+            ? "Live"
+            : registration.status === "active"
+              ? "Not live"
+              : tmStatusCopy(registration.status).label}
+        </StatusPill>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-body text-ink-muted">
+          WHYB Voice is the registered{" "}
+          <Term id="tm" term="telemarketer (TM)" audience="operator" />
+          ; each client is its own{" "}
+          <Term id="pe" term="principal entity (PE)" audience="operator" />.{" "}
+          {live
+            ? "Kept on record: no outbound call waits on it."
+            : "Not required for outbound: each client's verified KYC and no-cold-calls pledge are."}
+        </p>
+
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Fact label="TM ID" value={registration.tm_id ?? "Not set"} mono={registration.tm_id !== null} />
+          <Fact label="Registered" value={formatIST(registration.registered_at)} />
+          <Fact label="Last verified" value={formatIST(registration.verified_at)} />
+        </dl>
+
+        {form.open ? (
+          <RegistrationForm
+            registration={registration}
+            form={form.form}
+            onCancel={form.cancel}
+            onSaved={form.saved}
+          />
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <ActionButton
+              ref={form.opener}
+              variant="secondary"
+              onClick={form.show}
+              disabled={!access.allowed}
+              title={access.reason ?? undefined}
+            >
+              Record a change
+            </ActionButton>
+            <SavedTick at={form.savedAt} label={`Recorded as ${tmStatusCopy(registration.status).label}`} />
+          </div>
+        )}
+        {!access.allowed && <LockedReason reason={access.reason} />}
+      </div>
+    </ToolFold>
+  );
+}
+
+function RegistrationForm({
+  registration,
+  form,
+  onCancel,
+  onSaved,
+}: {
+  registration: TmRegistration;
+  form: Ref<HTMLFormElement>;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
   const record = useSetTmRegistration();
-  const recordFeedback = useActionFeedback(record, { errorDisplay: "inline" });
+  const feedback = useActionFeedback(record, { errorDisplay: "inline" });
   // Seeded from the current registration so re-recording after a re-verification is an
-  // edit, not a retype — a blank `tm_id` posted by habit would erase the one we hold.
+  // edit, not a retype: a blank `tm_id` posted by habit would erase the one we hold.
   // Deliberately NOT re-synced on the 30s refetch: clobbering a half-typed form with a
   // poll result is worse than a stale default an operator can see and change.
   const [status, setStatus] = useState<TmStatus>(
@@ -84,239 +157,121 @@ export function TmRegistrationPanel({
   const [registeredAt, setRegisteredAt] = useState(formatISTInput(registration.registered_at));
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState("");
-  // The form is rare and the verdict is not: LIVE / NOT LIVE and the facts stay on screen,
-  // and the fields open on request. The consequence still sits above the button once open.
-  const [editing, setEditing] = useState(false);
-
   // Which write this is, in the operator's words and in the API's. Both derive from the
-  // status being ACTIVE — the direction of this request — and neither is a claim about
+  // status being ACTIVE, the direction of this request, and neither is a claim about
   // what counts as live; `ops/routes.py` computes the same thing from the same field and
   // refuses a header that does not match.
   const makingLive = status === "active";
   const confirmWord = makingLive ? "RECORD" : "WITHDRAW";
-  const live = registration.is_live;
+  const action = `Record as ${tmStatusCopy(status).label}`;
   const valid = useFormValidation();
-  // The reason is answered at its own control now — pressing the button with an
-  // empty reason says so rather than doing nothing. The typed word stays in `ready`:
-  // it is a gate on the act, not an answer on the form.
-  const ready = confirm === confirmWord;
+  useUnsavedGuard(reason.trim() !== "" || confirm !== "" || tmId !== (registration.tm_id ?? ""));
 
   return (
-    // No gate reads it, so it is a record to look up rather than something to watch.
-    <ToolFold
-      id="registration"
-      title="Our telemarketer registration"
-      state={<StatusPill tone={live ? "ok" : "neutral"}>{live ? "Live" : "Not required"}</StatusPill>}
+    <form
+      ref={form}
+      className="space-y-4 border-t border-line pt-4"
+      noValidate
+      onSubmit={valid.onSubmit(() => {
+        if (record.isPending) return;
+        record.mutate(
+          {
+            status,
+            tm_id: tmId.trim() || null,
+            registered_at: istInputToInstant(registeredAt),
+            reason: reason.trim(),
+          },
+          { onSuccess: onSaved },
+        );
+      })}
     >
-      <div className="space-y-4">
-        <p className="text-body text-ink-muted">
-          WHYB Voice is the registered{" "}
-          <Term id="tm" term="telemarketer (TM)" audience="operator" />
-          ; each client is its own{" "}
-          <Term id="pe" term="principal entity (PE)" audience="operator" />.
-        </p>
-
-        {/* The consequence, stated before the fields. An operator reading `submitted`
-            and no consequence has to remember the rule; reading it here, they do not. */}
-        <NoticeBox
-          tone={live ? "ok" : "warn"}
-          title={live ? "Live and on record" : "Not required for outbound"}
-        >
-          <p className="mt-1">
-            {live
-              ? "Kept on record. No outbound gate asks for this registration."
-              : "Outbound needs each client's verified KYC and no-cold-calls pledge instead."}
-          </p>
-        </NoticeBox>
-
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Fact label="Status" value={tmStatusCopy(registration.status).label} />
-          <Fact label="TM ID" value={registration.tm_id ?? "—"} mono />
-          <Fact label="Registered" value={formatIST(registration.registered_at)} />
-          <Fact label="Last verified" value={formatIST(registration.verified_at)} />
-        </dl>
-
-        {record.error && (
-          <WriteFailure
-            error={record.error}
-            actionLabel={
-              makingLive
-                ? "Record registration as active"
-                : `Record as “${tmStatusCopy(status).label}”`
-            }
-          />
-        )}
-        {/* The SERVER's `is_live` after the write, never this form's opinion of it. */}
-        {record.data && (
-          <p className="flex items-start gap-2 text-body text-ink-muted">
-            <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-            {/* One span around the whole sentence: a flex container lays out EVERY child
-                as its own item, so leaving the text loose beside the <span> below made
-                the verdict a column of its own with a `gap-2` either side of it. */}
-            <span>
-              Recorded as{" "}
-              <span className="font-semibold text-ink">
-                {record.data.is_live ? "live" : "not live"}
-              </span>
-              . No outbound gate reads it.
-            </span>
-          </p>
-        )}
-
-        {!editing && (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            disabled={!access.allowed}
-            title={access.reason ?? undefined}
-            className={SECONDARY_BUTTON_SM}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className={FIELD_LABEL}>Registration status</span>
+          <select
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value as TmStatus);
+              // The confirmation word changes with the direction, so a word typed for
+              // the other direction must not survive the switch and submit silently.
+              setConfirm("");
+            }}
+            className={FIELD}
           >
-            Record a change
-          </button>
-        )}
-
-        {!editing && !access.allowed && access.reason && (
-          <p className="flex items-start gap-2 text-meta text-ink-muted">
-            <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {access.reason}
-          </p>
-        )}
-
-        {editing && (
-        <form
-          className="space-y-3 border-t border-line pt-4"
-          noValidate
-          onSubmit={valid.onSubmit(() => {
-            if (record.isPending) return;
-            record.mutate(
-              {
-                status,
-                tm_id: tmId.trim() || null,
-                registered_at: istInputToInstant(registeredAt),
-                reason: reason.trim(),
-              },
-              { onSuccess: () => setConfirm("") },
-            );
-          })}
-        >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className={FIELD_LABEL}>Registration status</span>
-              <select
-                value={status}
-                onChange={(e) => {
-                  setStatus(e.target.value as TmStatus);
-                  // The confirmation word changes with the direction, so a word typed for
-                  // the other direction must not survive the switch and submit silently.
-                  setConfirm("");
-                }}
-                disabled={!access.allowed}
-                className={FIELD}
-              >
-                {TM_STATUSES.map((value) => (
-                  <option key={value} value={value}>
-                    {tmStatusCopy(value).label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className={FIELD_LABEL}>TM id from the registrar</span>
-              <input
-                value={tmId}
-                onChange={(e) => setTmId(e.target.value)}
-                disabled={!access.allowed}
-                className={`${FIELD} font-mono`}
-              />
-            </label>
-          </div>
-
-          {/* The moment printed on the registrar's letter, which is IST wherever the
-              operator is sitting; the field says so, so nobody converts the digits. */}
-          <IstDateTimeField
-            label="Registered on"
-            hint="The date and time on the registrar's letter, as printed, wherever you are."
-            value={registeredAt}
-            onChange={setRegisteredAt}
-            clearable
-            disabled={!access.allowed}
+            {TM_STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {tmStatusCopy(value).label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className={FIELD_LABEL}>TM id from the registrar</span>
+          {/* Smaller than other boxes: the registrar's 19 digits must fit a phone whole. */}
+          <input
+            value={tmId}
+            onChange={(e) => setTmId(e.target.value)}
+            className={`${FIELD} px-2.5! font-mono text-meta! tracking-tight`}
           />
-
-          <label className="block">
-            <span className={FIELD_LABEL}>Reason</span>
-            <input
-              {...valid.field("reason", "Say why you are making this change.")}
-              required
-              minLength={3}
-              maxLength={500}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              disabled={!access.allowed}
-              placeholder="e.g. 'registrar grant letter 2026-08-04'"
-              className={FIELD}
-            />
-            {valid.error("reason")}
-          </label>
-
-          <TypedConfirmation
-            match="exact"
-            phrase={confirmWord}
-            value={confirm}
-            onChange={setConfirm}
-            disabled={!access.allowed}
-          />
-
-          {/* What this write does to every tenant, before it is sent. */}
-          <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
-            <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
-            <p className="text-ink-muted">
-              Recording this changes no outbound gate; it is kept for the record.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <ActionButton
-              type="submit"
-              title={access.reason ?? undefined}
-              disabled={!access.allowed || !ready}
-              variant={makingLive ? "primary" : "danger"}
-              status={recordFeedback.status}
-              pendingLabel="Recording…"
-              successLabel="Recorded"
-            >
-              {makingLive
-                ? "Record registration as active"
-                : `Record as “${tmStatusCopy(status).label}”`}
-            </ActionButton>
-            <ActionButton
-              variant="secondary"
-              disabled={record.isPending}
-              onClick={() => {
-                setEditing(false);
-                setConfirm("");
-              }}
-            >
-              Cancel
-            </ActionButton>
-          </div>
-
-          {!access.allowed && access.reason && (
-            <p className="flex items-start gap-2 text-meta text-ink-muted">
-              <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {access.reason}
-            </p>
-          )}
-        </form>
-        )}
+        </label>
       </div>
-    </ToolFold>
+
+      {/* The moment printed on the registrar's letter, which is IST wherever the
+          operator is sitting; the field says so, so nobody converts the digits. */}
+      <IstDateTimeField
+        label="Registered on"
+        hint="The date and time on the registrar's letter, as printed, wherever you are."
+        value={registeredAt}
+        onChange={setRegisteredAt}
+        clearable
+      />
+
+      <label className="block">
+        <span className={FIELD_LABEL}>Reason</span>
+        <input
+          {...valid.field("reason", "Say why you are making this change.")}
+          required
+          minLength={3}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="The registrar's letter of 4 August"
+          className={FIELD}
+        />
+        {valid.error("reason")}
+      </label>
+
+      <TypedConfirmation
+        match="exact"
+        phrase={confirmWord}
+        value={confirm}
+        onChange={setConfirm}
+        hint="Kept for the record. It starts and stops no call."
+      />
+
+      <FormFoot
+        problem={record.error ? <WriteFailure error={record.error} actionLabel={action} /> : null}
+        note={confirm === confirmWord ? null : `Type ${confirmWord} to go on.`}
+        onCancel={onCancel}
+      >
+        <ActionButton
+          type="submit"
+          disabled={confirm !== confirmWord}
+          status={feedback.status}
+          pendingLabel="Recording…"
+          successLabel="Recorded"
+        >
+          {action}
+        </ActionButton>
+      </FormFoot>
+    </form>
   );
 }
 
 function Fact({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-meta font-medium text-ink-muted">{label}</dt>
+      <dt className="text-meta text-ink-muted">{label}</dt>
       <dd className={`mt-0.5 text-body text-ink [overflow-wrap:anywhere] ${mono ? "font-mono" : ""}`}>
         {value}
       </dd>

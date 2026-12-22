@@ -90,6 +90,23 @@ describe("deletions to ask a vendor for", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("asks before a typed proof is thrown away", async () => {
+    await renderAdminPage(<VendorDeletionsPanel access={ALLOWED} />, {
+      [VENDOR_DELETIONS_PATH]: board([
+        deletion({ status: "requested", requested_at: "2026-12-02T06:00:00Z", vendor_reference: "T-9" }),
+      ]),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Record the answer of Bolna/ }));
+    const drawer = await screen.findByRole("dialog", { name: "The answer from Bolna" });
+    fireEvent.click(within(drawer).getByRole("radio", { name: /Deleted/ }));
+    const proof = within(drawer).getByRole("textbox", { name: /^Proof/ });
+    fireEvent.change(proof, { target: { value: "Email of 3 Dec" } });
+    fireEvent.keyDown(proof, { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "The answer from Bolna" })).toBeTruthy();
+    expect(proof).toHaveProperty("value", "Email of 3 Dec");
+    expect(within(drawer).getByRole("button", { name: /keep/i })).toBeTruthy();
+  });
+
   it("asks for nothing and shows nothing to an operator who may not see it", async () => {
     const { calls } = await renderAdminPage(
       <VendorDeletionsPanel access={{ allowed: false, reason: "Not yours." }} />,

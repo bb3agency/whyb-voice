@@ -1,17 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import { Lock, PhoneCall, PhoneOff, TriangleAlert } from "lucide-react";
+import { useState, type Ref } from "react";
+import { PhoneCall, PhoneOff } from "lucide-react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { SavedTick } from "@/components/console/savedTick";
 import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox } from "@/components/ui";
 import { TypedConfirmation } from "@/components/typedConfirmation";
 import { useFormValidation } from "@/components/formValidation";
 import { useSetPlatformState, type PlatformState } from "@/lib/api/admin";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
-import { DangerZone } from "./opsLanguage";
+import { FormFoot } from "./FormFoot";
+import { Consequence, DangerZone, LockedReason } from "./opsLanguage";
 import type { OpsAccess } from "./opsAccess";
+import { useInlineForm } from "./useInlineForm";
 
 /**
  * The big red switch, with its current position and its reason.
@@ -38,150 +42,132 @@ import type { OpsAccess } from "./opsAccess";
  * zone's, under the `<h1>` the admin shell prints (`admin/layout.tsx`).
  */
 export function OutboundHaltPanel({ state, access }: { state: PlatformState; access: OpsAccess }) {
-  const setState = useSetPlatformState();
-  const setStateFeedback = useActionFeedback(setState, { errorDisplay: "inline" });
-  const [reason, setReason] = useState("");
-  const [confirm, setConfirm] = useState("");
-
+  const form = useInlineForm();
   const halted = state.outbound_halted;
-  const confirmWord = halted ? "RESUME" : "HALT";
-  const valid = useFormValidation();
-  // The reason is answered at its own control now — pressing the button with an
-  // empty reason says so rather than doing nothing. The typed word stays in `ready`:
-  // it is a gate on the act, not an answer on the form.
-  const ready = confirm === confirmWord;
 
   return (
-    <DangerZone title="Outbound calling — every client at once">
+    <DangerZone title="Outbound calling: every client at once">
       <div className="space-y-4">
         <NoticeBox
           tone={halted ? "stop" : "ok"}
-          title={
-            halted
-              ? "Outbound calling is halted for every client"
-              : "Outbound calling is running"
-          }
+          title={halted ? "Outbound calling is halted for every client" : "Outbound calling is running"}
         >
           {halted ? (
             <>
               <p>No outbound call is placed for any client. Inbound calls are unaffected.</p>
-              {/* The one question whoever finds the platform halted asks first. It is on
-                  the wire and was on no screen until this pass. */}
+              {/* The one question whoever finds the platform halted asks first. */}
               <p>
-                <span className="font-medium text-ink">Reason on the record:</span>{" "}
+                <span className="font-semibold text-ink">Reason on the record:</span>{" "}
                 {state.halt_reason ?? "none was recorded with this halt."}
               </p>
             </>
           ) : (
-            <p className="mt-1">
-              Campaigns dial normally, subject to each one&apos;s own compliance gate.
-            </p>
+            <p className="mt-1">Campaigns dial normally, each within its own compliance gate.</p>
           )}
         </NoticeBox>
 
-        <form
-          className="space-y-3"
-          noValidate
-          onSubmit={valid.onSubmit(() => {
-            if (setState.isPending) return;
-            setState.mutate(
-              { outboundHalted: !halted, reason: reason.trim() },
-              {
-                onSuccess: () => {
-                  setReason("");
-                  setConfirm("");
-                },
-              },
-            );
-          })}
-        >
-          {/* WHAT THE BUTTON DOES, ABOVE THE BUTTON. Blast radius first, then what is
-              NOT affected — in that order, because an operator who reads only the first
-              line has read the part that matters. */}
-          <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
-            <TriangleAlert
-              aria-hidden
-              className={`mt-0.5 h-4 w-4 shrink-0 ${halted ? "text-ink-faint" : "text-danger"}`}
-            />
-            <div className="min-w-0">
-              <p className="font-semibold text-ink">
-                {halted
-                  ? "Resuming lets every client's outbound dialling start again"
-                  : "Halting stops every client's outbound dialling immediately"}
-              </p>
-              <p className="mt-1 text-ink-muted">
-                {halted
-                  ? "Paused campaigns restart within a minute. Each campaign's compliance gate still applies."
-                  : "Running campaigns stop within a minute. Inbound calls are unaffected."}
-              </p>
-            </div>
-          </div>
-
-          {setState.error && (
-            <WriteFailure
-              error={setState.error}
-              actionLabel={halted ? "Resume outbound calling" : "Halt all outbound calling"}
-            />
-          )}
-
-          <label className="block">
-            <span className={FIELD_LABEL}>Reason</span>
-            <input
-              {...valid.field("reason", "Say why you are making this change.")}
-              required
-              minLength={3}
-              maxLength={500}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
+        {form.open ? (
+          <HaltForm halted={halted} form={form.form} onCancel={form.cancel} onSaved={form.saved} />
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <ActionButton
+              ref={form.opener}
+              variant={halted ? "primary" : "danger"}
+              title={access.reason ?? undefined}
               disabled={!access.allowed}
-              placeholder={
-                halted
-                  ? "e.g. 'registrar confirmed the suspension was lifted'"
-                  : "e.g. 'spike in complaints — stopping until we've read the logs'"
-              }
-              className={FIELD}
-            />
-            {valid.error("reason")}
-            <span className={FIELD_HINT}>
-              Shown here so others can tell if it still holds.
-            </span>
-          </label>
-
-          <TypedConfirmation
-            match="exact"
-            phrase={confirmWord}
-            value={confirm}
-            onChange={setConfirm}
-            disabled={!access.allowed}
-          />
-
-          <ActionButton
-            type="submit"
-            title={access.reason ?? undefined}
-            disabled={!access.allowed || !ready}
-            variant={halted ? "primary" : "danger"}
-            status={setStateFeedback.status}
-            pendingLabel="Sending…"
-            successLabel={setState.variables?.outboundHalted ? "Halted" : "Resumed"}
-          >
-            {halted ? (
-              <PhoneCall aria-hidden className="h-4 w-4" />
-            ) : (
-              <PhoneOff aria-hidden className="h-4 w-4" />
-            )}
-            {halted ? "Resume outbound calling" : "Halt all outbound calling"}
-          </ActionButton>
-
-          {/* A dead switch with no explanation is worse than a refusal after the click:
-              the operator cannot tell it apart from a broken page. */}
-          {!access.allowed && access.reason && (
-            <p className="flex items-start gap-2 text-meta text-ink-muted">
-              <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {access.reason}
-            </p>
-          )}
-        </form>
+              onClick={form.show}
+            >
+              {halted ? <PhoneCall aria-hidden className="h-4 w-4" /> : <PhoneOff aria-hidden className="h-4 w-4" />}
+              {actionOf(halted)}
+            </ActionButton>
+            <SavedTick at={form.savedAt} label={halted ? "Halted" : "Resumed"} />
+          </div>
+        )}
+        {!access.allowed && <LockedReason reason={access.reason} />}
       </div>
     </DangerZone>
+  );
+}
+
+function actionOf(halted: boolean): string {
+  return halted ? "Resume outbound calling" : "Halt all outbound calling";
+}
+
+function HaltForm({
+  halted,
+  form,
+  onCancel,
+  onSaved,
+}: {
+  halted: boolean;
+  form: Ref<HTMLFormElement>;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const setState = useSetPlatformState();
+  const feedback = useActionFeedback(setState, { errorDisplay: "inline" });
+  // The act this form was opened for: the state behind it turns the moment the server says yes.
+  const [resuming] = useState(halted);
+  const [reason, setReason] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const valid = useFormValidation();
+  useUnsavedGuard(reason.trim() !== "" || confirm !== "");
+  const confirmWord = resuming ? "RESUME" : "HALT";
+  return (
+    <form
+      ref={form}
+      className="space-y-4"
+      noValidate
+      onSubmit={valid.onSubmit(() => {
+        if (setState.isPending) return;
+        setState.mutate({ outboundHalted: !resuming, reason: reason.trim() }, { onSuccess: onSaved });
+      })}
+    >
+      <Consequence
+        title={
+          resuming
+            ? "Resuming lets every client's outbound dialling start again"
+            : "Halting stops every client's outbound dialling immediately"
+        }
+      >
+        <p className="text-ink-muted">
+          {resuming
+            ? "Paused campaigns restart within a minute. Each campaign's compliance gate still applies."
+            : "Running campaigns stop within a minute. Inbound calls are unaffected."}
+        </p>
+      </Consequence>
+      <label className="block">
+        <span className={FIELD_LABEL}>Reason</span>
+        <input
+          {...valid.field("reason", "Say why you are making this change.")}
+          required
+          minLength={3}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder={resuming ? "The suspension was lifted" : "A spike in complaints"}
+          className={FIELD}
+        />
+        {valid.error("reason")}
+        <span className={FIELD_HINT}>Shown here, so others can tell whether it still holds.</span>
+      </label>
+      <TypedConfirmation match="exact" phrase={confirmWord} value={confirm} onChange={setConfirm} />
+      <FormFoot
+        problem={setState.error ? <WriteFailure error={setState.error} actionLabel={actionOf(resuming)} /> : null}
+        note={confirm === confirmWord ? null : `Type ${confirmWord} to go on.`}
+        onCancel={onCancel}
+      >
+        <ActionButton
+          type="submit"
+          disabled={confirm !== confirmWord}
+          variant={resuming ? "primary" : "danger"}
+          status={feedback.status}
+          pendingLabel="Sending…"
+          successLabel={resuming ? "Resumed" : "Halted"}
+        >
+          {actionOf(resuming)}
+        </ActionButton>
+      </FormFoot>
+    </form>
   );
 }

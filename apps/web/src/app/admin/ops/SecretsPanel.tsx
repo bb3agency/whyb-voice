@@ -1,18 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
-
-import { ConfirmDialog } from "@/components/confirmDialog";
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useEffect, useRef, useState } from "react";
 
 import { StatusPill } from "@/components/admin/kit";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { FoldPanel, FoldPanels } from "@/components/console/foldPanel";
+import { Panel } from "@/components/console/panel";
+import { SavedTick } from "@/components/console/savedTick";
+import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { WithheldPanel, forbiddenReason, isForbidden } from "@/app/admin/withheld";
-import { CheckCircle2, KeyRound, Lock, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 
 import {
   FIELD,
@@ -22,16 +23,19 @@ import {
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
+  formatCountOf,
   formatIST,
 } from "@/components/ui";
+import { Why } from "@/components/why";
 import { CopyButton } from "@/components/interior/copy-button";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import { useFormValidation } from "@/components/formValidation";
-import {
-  KeyField,
-  MonoValue,
-  TestOutcome,
-} from "@/app/admin/ops/opsLanguage";
+import { Answer } from "@/app/admin/ops/Answer";
+import { Facts } from "@/app/admin/ops/Facts";
+import { FormFoot } from "@/app/admin/ops/FormFoot";
+import { KeyField, LockedReason, MonoValue, TestOutcome } from "@/app/admin/ops/opsLanguage";
+import type { InlineForm } from "@/app/admin/ops/RecordRow";
+import { useInlineForm } from "@/app/admin/ops/useInlineForm";
 import { groupCredentials } from "@/app/admin/ops/credentialGroups";
 import { credentialAnchor } from "@/app/admin/ops/config/configSections";
 import {
@@ -44,8 +48,8 @@ import {
   type KekState,
   type PlatformSecret,
   type RewrapResult,
-  type SecretsList,
 } from "@/lib/api/opsSecrets";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /**
  * Credentials (§8 panel 3) and key management (§8 panel 4).
@@ -76,57 +80,11 @@ import {
  * A green result also states its own limits: it proves the credential authenticates for
  * one read, not that it has every scope this platform uses.
  *
- * ## §52, on a screen where an invented value is worse than usual
+ * ## A failed read shows no rows
  *
- * Loading is a skeleton, failure is a refusal. A credential list rendered from a failed
- * read would show every key as "not installed", which reads as "this platform has no
- * Sarvam key" — an operator would then install one over a working credential.
- *
- * ## What the hardening pass changed
- *
- * 1. **A verdict belongs to ONE candidate, and dies with it.** The test mutation used to
- *    live on the ROW, so its green box outlived the value it was about: type key A, test
- *    it, accept, then edit the box to key B — the tick stayed on screen, above a
- *    different credential, and Install stored B. Worse, closing the form and reopening it
- *    left the same tick over an EMPTY box. The mutations now live in the form, which
- *    unmounts, and any edit to the candidate clears the verdict outright.
- * 2. **An unverified probe is not a tick.** Most probes report `verified=false`
- *    (apps/api/ops/secret_probes.PROBES). Only a verified acceptance gets the green tick;
- *    the rest say what they are in the title.
- * 3. **The install says what the SERVER stored**, from the returned `SecretOut` — the
- *    last four characters and the version it landed at. Before, a successful install
- *    closed the form and produced nothing at all, so an operator's only evidence was a
- *    list refetch that looks identical whether their key or the previous one is in it.
- * 4. **The rewrap cannot double-fire**, and the plaintext does not outlive the form —
- *    see `CREDENTIAL_MUTATION_GC_MS` in `lib/api/opsSecrets.ts`.
+ * A credential list drawn from a failed read would show every key as "Not set", and somebody
+ * would then install one over a working key.
  */
-
-type SecretsState =
-  | { status: "loading" }
-  | { status: "unreadable" }
-  /** The server ANSWERED, and the answer was "not you". See `withheld.tsx`. */
-  | { status: "forbidden"; said: string | null }
-  | { status: "read"; list: SecretsList };
-
-export function secretsState(query: {
-  data: SecretsList | undefined;
-  error: unknown;
-  isLoading: boolean;
-}): SecretsState {
-  // BEFORE `unreadable`, because a 403 is not a failure to read — it is a read that
-  // succeeded in refusing. The two need opposite sentences: "we could not find out"
-  // invites a retry (and `ProblemNotice` offers one), while this refusal is settled and
-  // pressing the button again can only produce it a second time. The window where an
-  // operator meets this at all is narrow — `/admin/ops` withholds the panel outright once
-  // `/v1/admin/me` has answered — and it is exactly the window where the identity read is
-  // slow or dead, i.e. when the console is least able to explain itself.
-  if (isForbidden(query.error)) {
-    return { status: "forbidden", said: forbiddenReason(query.error) };
-  }
-  if (query.error) return { status: "unreadable" };
-  if (query.isLoading || !query.data) return { status: "loading" };
-  return { status: "read", list: query.data };
-}
 
 export function SecretsPanel({
   access,
@@ -134,76 +92,86 @@ export function SecretsPanel({
   access: { allowed: boolean; reason: string | null };
 }) {
   const query = useSecrets();
-  const state = secretsState(query);
-  // The list is read again every minute: one failed read says so above the rows and leaves them,
-  // because one may be open with a pasted key that nobody can show again.
-  const listed = state.status === "unreadable" || state.status === "read" ? query.data?.secrets : undefined;
 
-  if (state.status === "forbidden") {
+  // Before the failed read: a 403 is an answer, and asking again can only get it a second time.
+  if (isForbidden(query.error)) {
     return (
-      <WithheldPanel
-        title="Vendor credentials"
-        reason={state.said ?? "Your admin role cannot see installed credentials."}
-        subject="This panel would list the key names this deployment holds and the last four characters of each."
-      />
+      <Panel>
+        <WithheldPanel
+          title="Vendor credentials"
+          reason={forbiddenReason(query.error) ?? "Your admin role cannot see installed credentials."}
+          subject="The key names this platform holds and the last four characters of each."
+        />
+      </Panel>
     );
   }
 
+  const listed = query.data?.secrets;
+  const heading = (
+    <Section
+      title="Vendor credentials"
+      description="The vendor keys this platform holds, shown only by their last four characters."
+      info="You can install a key here and test it with the vendor, but this screen can never show you a stored key. If you need the value itself, get it from your vendor's dashboard: it is never kept anywhere you can read it back."
+      action={
+        listed && (
+          <span className="text-meta tabular-nums text-ink-muted">
+            {listed.filter(inForce).length} of {listed.length} set
+          </span>
+        )
+      }
+    />
+  );
+  // The list is read again every minute: one failed read says so above the rows and leaves them,
+  // because one may be open with a pasted key that nobody can show again. With no list at all,
+  // no rows: a made-up "Not set" gets a key installed over a working one.
+  const problem = query.error && (
+    <Panel>
+      <ProblemNotice
+        error={query.error}
+        what={listed ? "We could not read the credentials again" : "We could not load the credentials"}
+        note={listed ? "The list below is from before." : "Do not install a key over one that may be working."}
+        onRetry={() => query.refetch()}
+      />
+    </Panel>
+  );
+  if (!listed) {
+    return (
+      <>
+        {heading}
+        {problem || (
+          <Panel>
+            <Skeleton rows={3} label="Reading the credentials" />
+          </Panel>
+        )}
+      </>
+    );
+  }
   return (
     <>
-      <Section
-        panel
-        title="Vendor credentials"
-        action={
-          listed && (
-            <span className="text-meta tabular-nums text-ink-muted">
-              {listed.filter(inForce).length} of {listed.length} set
-            </span>
-          )
-        }
-        description="The vendor keys this platform holds, shown only by their last four characters."
-        info="You can install a key here and test it with the vendor, but this screen can never show you a stored key. If you need the value itself, get it from your vendor's dashboard — it is never kept anywhere you can read it back."
-      >
-        <div className="space-y-4 empty:hidden">
-          {query.error && <ProblemNotice error={query.error} onRetry={() => query.refetch()} />}
-          {state.status === "loading" && <Skeleton rows={3} />}
-
-          {state.status === "unreadable" && (
-            <NoticeBox
-              tone="warn"
-              title="We could not read which credentials are installed"
-            >
-              <p>Do not install a key over one that may be working. The error above says why.</p>
-            </NoticeBox>
-          )}
-
-        </div>
-      </Section>
-      {listed && (
-        <FoldPanels>
-          {groupCredentials(listed).map(({ title, held }) => (
-            <FoldPanel
-              key={title}
-              title={title}
-              aside={`${held.filter(inForce).length} of ${held.length} set`}
-              hint={missing(held)}
-              defaultOpen={listed.length <= SHORT_LIST}
-            >
-              <ul className="divide-y divide-line [&>li:first-child>div]:pt-0 [&>li:last-child>div]:pb-0">
-                {held.map((secret) => (
-                  <li
-                    key={secret.key}
-                    id={credentialAnchor(secret.key)}
-                    className="scroll-mt-4 data-[search-hit]:rounded-md"
-                  >
-                    <SecretRow secret={secret} access={access} />
-                  </li>
-                ))}
-              </ul>
-            </FoldPanel>
-          ))}
-        </FoldPanels>
-      )}
+      {problem}
+      <FoldPanels header={heading}>
+        {groupCredentials(listed).map(({ title, held }) => (
+          <FoldPanel
+            key={title}
+            title={title}
+            aside={`${held.filter(inForce).length} of ${held.length} set`}
+            hint={missing(held)}
+            defaultOpen={listed.length <= SHORT_LIST}
+          >
+            <ul className="divide-y divide-line [&>li:first-child>div]:pt-0 [&>li:last-child>div]:pb-0">
+              {held.map((secret) => (
+                <li
+                  key={secret.key}
+                  id={credentialAnchor(secret.key)}
+                  className="scroll-mt-4 data-[search-hit]:rounded-md"
+                >
+                  <SecretRow secret={secret} access={access} />
+                </li>
+              ))}
+            </ul>
+          </FoldPanel>
+        ))}
+      </FoldPanels>
     </>
   );
 }
@@ -226,11 +194,9 @@ function missing(held: readonly PlatformSecret[]): string | undefined {
 }
 
 /**
- * A plain name for a credential, shown above its machine key.
+ * A plain name for a credential. Its machine key is in the row's Details.
  *
- * The key IS fairly self-describing (`cartesia_api_key`), but a person reads "Cartesia API key"
- * faster than the snake_case, and the machine key is always printed beneath it so nothing
- * is hidden. This only reshapes the key's own words — it makes no claim about the vendor —
+ * It only reshapes the key's own words, and makes no claim about the vendor,
  * so a new credential the console has never seen still gets a readable title.
  */
 function credentialLabel(key: string): string {
@@ -246,123 +212,122 @@ function credentialLabel(key: string): string {
 }
 
 export function SecretRow({
-  secret,
+  secret: listed,
   access,
 }: {
   secret: PlatformSecret;
   access: { allowed: boolean; reason: string | null };
 }) {
-  const [open, setOpen] = useState(false);
-  // The SERVER's row for what was just stored. Held here rather than in the form, which
-  // unmounts — deliberately, because unmounting is what drops the plaintext.
-  const [stored, setStored] = useState<PlatformSecret | null>(null);
+  const inline = useInlineForm();
+  // The server's own row for what was just stored or removed, until the list has it too: its
+  // four characters are the proof that it holds the key the operator meant.
+  const [written, setWritten] = useState<PlatformSecret | null>(null);
+  const secret = written && written.version > listed.version ? written : listed;
   const [removing, setRemoving] = useState(false);
-  const [removedRow, setRemovedRow] = useState<PlatformSecret | null>(null);
+  const [removedAt, setRemovedAt] = useState(0);
+  const name = credentialLabel(secret.key);
+  const act = secret.installed ? "Rotate" : "Install";
 
   return (
     <div className="py-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          {/* The plain vendor name first, then the machine key. `break-all` on the key:
-              these are unbroken snake_case identifiers with no space for a browser to wrap
-              at, so at 320px they painted 15px outside the card. */}
-          <p className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
-            {credentialLabel(secret.key)}
+      <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-4">
+        <div className="min-w-0 space-y-1">
+          <p className="flex flex-wrap items-center gap-2 text-body font-emphasis text-ink">
+            {name}
             {/* The server's own value is the one in force, whether or not one is saved here. */}
-            <StatusPill tone={secret.installed || secret.shadowed_by_env ? "ok" : "neutral"}>
+            <StatusPill tone={inForce(secret) ? "ok" : "neutral"}>
               {secret.shadowed_by_env ? "Set on the server" : secret.installed ? "Set" : "Not set"}
             </StatusPill>
           </p>
-          <p className="mt-0.5 break-all text-meta text-ink-muted">
-            <MonoValue>{secret.key}</MonoValue>
-          </p>
           {secret.installed ? (
-            <p className="mt-1 text-meta text-ink-muted">
-              Ends <MonoValue className="font-semibold text-ink">…{secret.last_four}</MonoValue>{" "}
-              (version <MonoValue>{secret.version}</MonoValue>
-              {secret.versions > 1 && <> of {formatCount(secret.versions)}</>}) · last set{" "}
-              {formatIST(secret.created_at)} by {secret.created_by ?? "unknown"}
+            <p className="text-meta text-ink-muted">
+              Ends{" "}
+              <MonoValue className="whitespace-nowrap font-semibold text-ink">…{secret.last_four}</MonoValue>,
+              set {formatIST(secret.created_at)} by {secret.created_by ?? "unknown"}
             </p>
           ) : secret.version > 0 ? (
-            // A removal is itself a version, so who removed it and when are on the row.
-            <p className="mt-1 text-meta text-ink-muted">
-              Removed {formatIST(secret.created_at)} by {secret.created_by ?? "unknown"} (version{" "}
-              <MonoValue>{secret.version}</MonoValue> of {formatCount(secret.versions)})
+            <p className="text-meta text-ink-muted">
+              Removed {formatIST(secret.created_at)} by {secret.created_by ?? "unknown"}
             </p>
           ) : null}
           {secret.shadowed_by_env && (
-            // The escape hatch that would otherwise make a rotation on this screen silently
-            // do nothing: the same key is set on the server itself, and that always wins.
-            <p className="mt-1 flex items-start gap-1.5 text-meta text-warn">
-              <TriangleAlert aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
+            // Without this a rotation here would do nothing, in silence.
+            <p className="flex items-start gap-1.5 text-meta text-warn">
+              <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
               <span>
-                Set in the server environment as <MonoValue>{secret.env_var}</MonoValue>,
-                which overrides this screen. Change or remove it there.
+                The key set on the server is the one in use, as <MonoValue>{secret.env_var}</MonoValue>.
+                Change or remove it there.
               </span>
             </p>
           )}
+          <Why label="Details">
+            <Facts
+              rows={[
+                ["Code name", <MonoValue key="key" className="break-all">{secret.key}</MonoValue>],
+                [
+                  "Version",
+                  secret.version > 0 ? `${secret.version} (${formatCount(secret.versions)} kept)` : "None yet",
+                ],
+              ]}
+            />
+          </Why>
         </div>
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() => {
-              // A receipt for the previous install must not sit above the next one.
-              setStored(null);
-              setRemovedRow(null);
-              setOpen((was) => !was);
-            }}
-            disabled={!access.allowed}
-            title={access.reason ?? undefined}
-            aria-expanded={open}
-            aria-label={
-              open
-                ? undefined
-                : `${secret.installed ? "Rotate" : "Install"} ${credentialLabel(secret.key)}`
-            }
-            className={TEXT_ACTION}
-          >
-            {open ? "Cancel" : secret.installed ? "Rotate" : "Install"}
-          </button>
-          {/* No Remove on an environment-set key: the server's own value would stay in force. */}
-          {secret.installed && !secret.shadowed_by_env && !open && (
+        {!inline.open && (
+          <div className="flex shrink-0 items-center gap-4 sm:-my-1.5 sm:touch:-my-3">
+            <SavedTick at={inline.savedAt} label="Stored" />
+            <SavedTick at={removedAt} label="Removed" />
             <button
+              ref={inline.opener}
               type="button"
               onClick={() => {
-                setStored(null);
-                setRemovedRow(null);
-                setRemoving(true);
+                setRemovedAt(0);
+                inline.show();
               }}
               disabled={!access.allowed}
               title={access.reason ?? undefined}
-              aria-label={`Remove ${credentialLabel(secret.key)}`}
+              aria-label={`${act} ${name}`}
               className={TEXT_ACTION}
             >
-              Remove
+              {act}
             </button>
-          )}
-        </div>
+            {/* No Remove on a key set on the server: its own value would stay in force. */}
+            {secret.installed && !secret.shadowed_by_env && (
+              <button
+                type="button"
+                onClick={() => setRemoving(true)}
+                disabled={!access.allowed}
+                title={access.reason ?? undefined}
+                aria-label={`Remove ${name}`}
+                className={TEXT_ACTION_DANGER}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {open && (
+      {inline.open && (
         <SecretForm
           secret={secret}
+          inline={inline}
           onStored={(row) => {
-            setStored(row);
-            setOpen(false);
+            setWritten(row);
+            inline.saved();
           }}
         />
       )}
-
-      {!open && stored && <StoredReceipt stored={stored} />}
-      {!open && removedRow && <RemovedReceipt removed={removedRow} />}
 
       {removing && (
         <RemoveSecretDialog
           secret={secret}
           onClose={() => setRemoving(false)}
           onRemoved={(row) => {
-            setRemovedRow(row);
+            setWritten(row);
+            setRemovedAt(Date.now());
             setRemoving(false);
+            // The Remove button went with the key; the dialog hands focus back a frame later.
+            requestAnimationFrame(() => requestAnimationFrame(() => inline.opener.current?.focus()));
           }}
         />
       )}
@@ -426,7 +391,6 @@ function RemoveSecretDialog({
         The key ending <MonoValue>…{secret.last_four}</MonoValue> stops being used here. Revoke
         it in the vendor&apos;s dashboard too.
       </p>
-      {remove.error && <WriteFailure error={remove.error} actionLabel="Remove" />}
       <TypedConfirmation
         match="exact"
         id={`secret-remove-${secret.key}`}
@@ -434,55 +398,8 @@ function RemoveSecretDialog({
         value={confirm}
         onChange={setConfirm}
       />
+      {remove.error && <WriteFailure error={remove.error} actionLabel="Remove" />}
     </ConfirmDialog>
-  );
-}
-
-function RemovedReceipt({ removed }: { removed: PlatformSecret }) {
-  return (
-    <div className="mt-3 border-t border-line pt-3">
-      <p role="status" className="flex items-start gap-2 text-body text-ink">
-        <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-        <span>
-          Removed. <MonoValue>{removed.key}</MonoValue> is no longer set (version{" "}
-          <MonoValue>{removed.version}</MonoValue> of {formatCount(removed.versions)}).
-        </span>
-      </p>
-    </div>
-  );
-}
-
-/**
- * What the SERVER stored, after it stored it.
- *
- * The four characters here come from the response, not from the candidate in the box —
- * which is the point: they are the server's proof it holds the value the operator meant,
- * and the only fragment anyone may ever see again. Before this existed, a successful
- * install closed the form and said nothing, so "did that work?" was answered by a list
- * that looks the same whether the new key or the old one is in it.
- */
-function StoredReceipt({ stored }: { stored: PlatformSecret }) {
-  return (
-    <div className="mt-3 border-t border-line pt-3">
-      <p role="status" className="flex items-start gap-2 text-body text-ink">
-        <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-        <span>
-          Stored. <MonoValue>{stored.key}</MonoValue> now ends{" "}
-          <MonoValue className="font-semibold">…{stored.last_four}</MonoValue> at version{" "}
-          <MonoValue>{stored.version}</MonoValue>
-          {stored.versions > 1 && <> of {formatCount(stored.versions)} kept</>}.
-          {stored.shadowed_by_env && (
-            <>
-              {" "}
-              <span className="font-semibold">
-                It is not in force: the same key is set on the server itself (as{" "}
-                {stored.env_var}), and the server&apos;s own setting wins.
-              </span>
-            </>
-          )}
-        </span>
-      </p>
-    </div>
   );
 }
 
@@ -504,17 +421,21 @@ function newSharedSecret(): string {
  */
 function SecretForm({
   secret,
+  inline,
   onStored,
 }: {
   secret: PlatformSecret;
+  inline: InlineForm;
   onStored: (row: PlatformSecret) => void;
 }) {
   const [value, setValue] = useState("");
   // Nothing is replaced by a first key, so its reason is known and there is nothing to
   // confirm by typing: that is kept for a key calls are running on.
   const first = !secret.installed;
-  const [reason, setReason] = useState(first ? "First set-up" : "");
+  const firstReason = first ? "First set-up" : "";
+  const [reason, setReason] = useState(firstReason);
   const [made, setMade] = useState<string | null>(null);
+  const copyMade = useRef<HTMLDivElement>(null);
   const ours = secret.ours_also_goes;
   const [confirm, setConfirm] = useState("");
   const test = useTestSecret();
@@ -523,18 +444,25 @@ function SecretForm({
   // key in its closure after this form has unmounted.
   const testFeedback = useActionFeedback(test, { errorDisplay: "inline" });
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
+  useUnsavedGuard(value !== "" || reason !== firstReason || confirm !== "");
+  // "Make one" leaves the page as it is pressed; the next step, copying it, takes its place.
+  useEffect(() => {
+    if (made !== null) copyMade.current?.querySelector("button")?.focus();
+  }, [made]);
 
+  const act = secret.installed ? "Rotate" : "Install";
   const word = secret.key.toUpperCase();
   const valid = useFormValidation();
-  // The key and the reason are answered AT their controls now, so an operator who presses
-  // Install with an empty box is told which box. The typed confirmation stays here: it is
-  // a gate on the act, not an answer on the form.
   const ready = first || confirmationMatches(confirm, word, "exact");
-  const whereFrom = ours ? "Paste the value, or make one." : "Paste the key from your vendor's dashboard.";
+  // A tick only for a key the vendor is confirmed to have taken. Refused, out of reach and
+  // "no check for this kind" are answers too, and the notice over the buttons gives them.
+  const works = test.data?.outcome === "accepted" && test.data.verified;
+  const answered = test.isSuccess && !works;
 
   return (
     <form
-      className="mt-3 space-y-3 border-t border-line pt-3"
+      ref={inline.form}
+      className="mt-3 space-y-4 border-t border-line pt-4"
       noValidate
       onSubmit={valid.onSubmit(() => {
         if (!ready || save.isPending) return;
@@ -542,8 +470,8 @@ function SecretForm({
           { key: secret.key, value, reason: reason.trim() },
           {
             onSuccess: (row) => {
-              // Cleared before the unmount rather than relying on it: this is the one
-              // string on the screen worth being explicit about.
+              // Cleared before the form goes rather than by it going: this is the one string
+              // on the screen worth being explicit about.
               setValue("");
               setReason("");
               setConfirm("");
@@ -553,48 +481,24 @@ function SecretForm({
         );
       })}
     >
-      {save.error && (
-        <WriteFailure
-          error={save.error}
-          actionLabel={secret.installed ? "Rotate" : "Install"}
-        />
-      )}
-      {test.error && <ProblemNotice error={test.error} />}
-
-      {/* THE TEST RESULT, before the key is stored. `TestOutcome` renders the four honest
-          outcomes and keeps the "unconfirmed acceptance is not a green tick" guarantee: an
-          acceptance by a probe that reports `verified: false` shows as "looks right"
-          (neutral). Only a rejection means "find a different key". */}
-      {test.data && (
-        <TestOutcome
-          outcome={test.data.outcome}
-          detail={test.data.detail}
-          verified={test.data.verified}
-          lastFour={test.data.candidate_last_four}
-        />
-      )}
-
       <KeyField
         id={`secret-value-${secret.key}`}
         label={secret.installed ? "New key" : "Key"}
         required
-        control={valid.track("value", whereFrom)}
+        control={valid.track("value", ours ? "Paste the value, or make one." : "Paste the key from the vendor's dashboard.")}
         error={valid.message("value")}
         value={value}
         onChange={(next) => {
           setValue(next);
           setMade(null);
-          // THE RESULT DIES WITH ITS CANDIDATE. A result is about the exact string that
-          // was sent; one keystroke later it is about a string nobody checked, and a stale
-          // result box beside a changed value is this panel's version of the lie §52 is
-          // named for.
+          // An answer is about the exact string that was sent, never the one typed after it.
           test.reset();
         }}
-        placeholder={whereFrom.replace(/\.$/, "")}
+        placeholder={ours ? "Paste the value" : "Paste the key"}
         hint={
           ours
             ? "Only its last four characters are shown after it is saved."
-            : "Only its last four characters are shown after it is saved. Your vendor's dashboard keeps the rest."
+            : "From the vendor's dashboard. Only its last four characters are shown after it is saved."
         }
       />
 
@@ -613,7 +517,7 @@ function SecretForm({
         </button>
       )}
       {ours && (
-        <div className="space-y-2">
+        <div ref={copyMade} className="space-y-2">
           {made !== null && <CopyButton variant="text" value={made} label="Copy new value" />}
           <p className="text-meta text-ink-muted">
             {made !== null && "Copy it before saving. "}
@@ -631,7 +535,6 @@ function SecretForm({
           maxLength={500}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="e.g. 'rotating after the vendor's breach notice'"
           className={FIELD}
         />
         {valid.error("reason")}
@@ -647,84 +550,77 @@ function SecretForm({
         />
       )}
 
-      {/* THE CONTROL THAT PREVENTS THE OUTAGE, said where the decision is made. A wrong key
-          stored here is silent until a call drops, so the test is the thing that catches it
-          at the screen. It does NOT block installing — "we couldn't reach the vendor" and
-          "we can't test this one" are real answers you must be able to store past — so the
-          nudge is a sentence, not a disabled button. */}
-      {secret.testable && value.length > 0 && !test.data && !test.isPending && (
-        <p className="flex items-start gap-1.5 text-meta text-warn">
-          <TriangleAlert aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          Not tested yet. A wrong key shows up only when a call drops.
-        </p>
-      )}
-      {!secret.testable && !ours && (
-        // Was a `title` on the button: invisible to a keyboard and to a screen reader,
-        // which is where this panel's operators most need it.
-        <p className="text-meta text-ink-muted">
-          There is no automatic check for this vendor, so the test will say it wasn&apos;t
-          checked rather than pass or fail. It is still safe to store — it just won&apos;t be
-          verified until the platform first uses it.
-        </p>
-      )}
+      {/* A wrong key stored here is silent until a call drops, so the reader is told it was not
+          tested. It does not stop the save: "we could not reach the vendor" and "there is no
+          check for this one" are answers a key must be able to be stored past. */}
+      <div className="space-y-1.5 text-meta text-ink-muted">
+        {secret.testable && value.length > 0 && !test.data && !test.isPending && (
+          <p className="flex items-start gap-1.5 text-warn">
+            <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            Not tested yet. A wrong key shows up only when a call drops.
+          </p>
+        )}
+        {!secret.testable && !ours && (
+          <p>
+            There is no automatic check for this vendor. The key is safe to store, and is first
+            tried when the platform uses it.
+          </p>
+        )}
+        <p>Saving sends a security alert.</p>
+      </div>
 
-      <div className="flex flex-wrap gap-2">
-        {/* TEST FIRST, and it needs no typed confirmation: it stores nothing, and a
-            confirmation on a check only teaches operators to type past them. */}
+      <FormFoot
+        problem={
+          save.error ? (
+            <WriteFailure error={save.error} actionLabel={act} />
+          ) : test.error ? (
+            <ProblemNotice error={test.error} />
+          ) : test.data ? (
+            <TestOutcome
+              outcome={test.data.outcome}
+              detail={test.data.detail}
+              verified={test.data.verified}
+              lastFour={test.data.candidate_last_four}
+            />
+          ) : null
+        }
+        onCancel={inline.cancel}
+      >
+        {/* No typed word for the test: it stores nothing, and a confirmation on a check only
+            teaches people to type past them. */}
         {!ours && (
           <ActionButton
-            variant="secondary-sm"
+            variant="secondary"
             disabled={value.length === 0}
-            status={testFeedback.status}
+            status={answered ? "idle" : testFeedback.status}
             pendingLabel="Testing…"
-            successLabel="Checked"
-            onClick={() => testFeedback.run({ key: secret.key, value })}
+            successLabel="It works"
+            onClick={() => {
+              save.reset();
+              testFeedback.run({ key: secret.key, value });
+            }}
           >
-            <ShieldCheck aria-hidden className="h-3.5 w-3.5" />
             Test with the vendor
           </ActionButton>
         )}
         <ActionButton
           type="submit"
-          variant="primary-sm"
           disabled={!ready}
           status={saveFeedback.status}
           pendingLabel="Storing…"
           successLabel="Stored"
         >
-          <KeyRound aria-hidden className="h-3.5 w-3.5" />
-          {secret.installed ? "Rotate" : "Install"}
+          {act}
         </ActionButton>
-      </div>
-
-      <p className="text-meta text-ink-muted">
-        Saving sends a security alert.
-      </p>
+      </FormFoot>
     </form>
   );
 }
 
 /**
- * Key management (§8 panel 4): which KEK is live, how many DEKs are wrapped under it,
- * and the rewrap action.
- *
- * THE NUMBER THAT MATTERS IS `pending`. While it is above zero, some stored credential
- * is still wrapped under a key other than the current one, and removing
- * `PLATFORM_KEK_RETIRED` from the environment would make those rows permanently
- * unreadable. So the panel says that in those words rather than showing a progress bar:
- * the operator's next action (clean up the environment, or run the rewrap again) depends
- * entirely on this one count.
- */
-/**
- * The word an operator types to arm the rewrap.
- *
- * A constant rather than two string literals, because it was two: the input's placeholder
- * and the button's `disabled` compared against separate copies of `"REWRAP"`, and the
- * form's submit handler compared against neither. One name, one place to change.
- *
- * It is NOT `REWRAP_CONFIRMATION` — that is the `X-Confirm-Action` string the API checks
- * (`rewrap_platform_keks`), and conflating the word a person types with the header a
- * request carries is how a UI change quietly becomes an API change.
+ * The word an operator types before the re-lock. It is NOT `REWRAP_CONFIRMATION`, the
+ * `X-Confirm-Action` string the API checks (`rewrap_platform_keks`), so changing the word here
+ * never changes the request.
  */
 const REWRAP_WORD = "REWRAP";
 
@@ -756,6 +652,14 @@ function rewrapTotals(result: RewrapResult) {
   };
 }
 
+/**
+ * Key management (§8 panel 4): which master key is live, how many stored keys it locks, and the
+ * re-lock.
+ *
+ * The number that matters is `pending`. While it is above zero, taking `PLATFORM_KEK_RETIRED` off
+ * the server would make those keys unreadable for good, so the panel says that in words: what the
+ * operator does next (clean up the server, or run the re-lock again) hangs on this one count.
+ */
 export function KeyManagementPanel({
   access,
 }: {
@@ -763,30 +667,20 @@ export function KeyManagementPanel({
 }) {
   const query = useKekState();
   const rewrap = useRewrapKeks();
-  const rewrapFeedback = useActionFeedback(rewrap, { errorDisplay: "inline" });
-  const [confirm, setConfirm] = useState("");
-  /** One rewrap in flight at a time — see the submit handler for why state cannot do it. */
-  const firing = useRef(false);
+  const [asking, setAsking] = useState(false);
   const kek: KekState | null = query.error ? null : (query.data ?? null);
   const totals = kek ? kekTotals(kek) : null;
   const relocked = rewrap.data ? rewrapTotals(rewrap.data) : null;
 
-  // `/v1/ops/secrets/kek` carries `platform:secrets` like every other route on that
-  // router, so the refusal reaches this panel through the same door as the credential
-  // list — and here the generic notice would be actively wrong, because it says the
-  // rewrap "is still offered ... it is the recovery action". Offering a recovery action
-  // to a session the API will refuse is precisely the 403-shaped control this pass
-  // removes.
   if (isForbidden(query.error)) {
     return (
-      <WithheldPanel
-        title="Key management"
-        reason={
-          forbiddenReason(query.error) ??
-          "Your admin role cannot see key-management state."
-        }
-        subject="This panel would show which master key is active and how many stored keys are still locked with an older one."
-      />
+      <Panel>
+        <WithheldPanel
+          title="Key management"
+          reason={forbiddenReason(query.error) ?? "Your admin role cannot see key-management state."}
+          subject="Which master key is active and how many stored keys are still locked with an older one."
+        />
+      </Panel>
     );
   }
 
@@ -798,7 +692,7 @@ export function KeyManagementPanel({
       info={
         <p>
           Each stored key is encrypted with its own key, and those keys are locked by this
-          platform&apos;s master key — the one key that locks all the others. The master key
+          platform&apos;s master key, the one key that locks all the others. The master key
           lives on the server (as <MonoValue>PLATFORM_KEK</MonoValue>), never in the
           database. Re-locking updates every stored key to the current master key; your
           vendor keys are never unlocked or read to do it.
@@ -807,24 +701,17 @@ export function KeyManagementPanel({
     >
       <div className="space-y-4">
 
-        {query.error && <ProblemNotice error={query.error} onRetry={() => query.refetch()} />}
-        {query.isLoading && <Skeleton rows={2} />}
-
-        {/* THE REFUSAL. Without it a failed read left the two verdict boxes absent and the
-            rewrap form sitting there alone, which reads as "nothing to report" — and the
-            fact that went missing is `pending`, the one number that decides whether
-            removing PLATFORM_KEK_RETIRED destroys data. */}
-        {query.error !== null && !query.isLoading && (
-          <NoticeBox
-            tone="warn"
-            title="We could not read the key-management state"
-          >
-            <p>
-              Count unknown. Do not remove <MonoValue>PLATFORM_KEK_RETIRED</MonoValue> yet. The
-              re-lock below still works.
-            </p>
-          </NoticeBox>
+        {/* Never only a gap where the count was: the count decides whether removing
+            PLATFORM_KEK_RETIRED destroys data. */}
+        {query.error && (
+          <ProblemNotice
+            error={query.error}
+            what="We could not load the key-management state"
+            note="The count is unknown, so do not remove PLATFORM_KEK_RETIRED yet. The re-lock below still works."
+            onRetry={() => query.refetch()}
+          />
         )}
+        {query.isLoading && <Skeleton rows={2} label="Reading the key-management state" />}
 
         {kek && totals && (
           <>
@@ -858,7 +745,7 @@ export function KeyManagementPanel({
             ) : totals.pending > 0 ? (
               <NoticeBox
                 tone="warn"
-                title={`${formatCount(totals.pending)} stored keys are still locked with a previous master key`}
+                title={`${formatCountOf(totals.pending, "stored key")} ${totals.pending === 1 ? "is" : "are"} still locked with a previous master key`}
               >
                 <p className="mt-1">
                   <span className="font-semibold">
@@ -882,107 +769,107 @@ export function KeyManagementPanel({
           </>
         )}
 
-        {rewrap.error && <WriteFailure error={rewrap.error} actionLabel="Re-lock every key" />}
-        {rewrap.data && relocked && (
-          <NoticeBox
-            tone={relocked.unreadable.length > 0 ? "stop" : "ok"}
-            title={`${formatCount(relocked.rewrapped)} of ${formatCount(relocked.examined)} stored keys re-locked`}
-          >
-            {relocked.unreadable.length > 0 ? (
-              <>
-                <p className="mt-1 font-semibold">
-                  {formatCount(relocked.unreadable.length)} could NOT be unlocked by any
-                  master key the server has.
-                </p>
-                <p className="mt-1">
-                  Find the master key they were locked with and set it as{" "}
-                  <MonoValue>PLATFORM_KEK_RETIRED</MonoValue> before anything else, or they
-                  are lost.
-                </p>
-                <ul className="mt-2 space-y-0.5 text-meta">
-                  {relocked.unreadable.map((entry) => (
-                    <li key={entry}>
-                      <MonoValue>{entry}</MonoValue>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="mt-1">
-                Every stored key the server can unlock is now locked with the master key
-                whose ID is <MonoValue>{rewrap.data.active_kek_id}</MonoValue>. No vendor key
-                was unlocked to do it.
-              </p>
-            )}
-            {!relocked.complete && (
-              <p className="mt-1 font-semibold">
-                Not finished. Run it again until this line goes.
-              </p>
-            )}
-          </NoticeBox>
-        )}
-
-        <form
-          className="space-y-3"
-          // No constraint attributes on this one — the only gate is the typed word, which
-          // is not a rule about an answer — but `noValidate` all the same, so no later
-          // edit can quietly hand this form back to the browser.
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            // THE DOUBLE-FIRE GUARD, and it is a REF rather than either the button's
-            // `disabled` or the typed word. Enter inside the text input submits the form,
-            // and neither of those closes the window between two fast submits: `isPending`
-            // flips a microtask after `mutate`, and `setConfirm("")` does not change the
-            // `confirm` this closure already captured — both handlers run against the
-            // render that armed the first one. The first draft of this guard did exactly
-            // that and fired twice; a ref is the only value that mutates in time.
-            if (firing.current || !access.allowed || confirm !== REWRAP_WORD || rewrap.isPending)
-              return;
-            firing.current = true;
-            setConfirm("");
-            rewrap.mutate(undefined, {
-              // Released on success AND on failure: a rewrap that 500s must be runnable
-              // again, and a latch that only opened on success would need a page reload.
-              onSettled: () => {
-                firing.current = false;
-              },
-            });
-          }}
-        >
-          {/* REWRAP is a local gate, NOT the API confirmation string
-              (`rewrap_platform_keks`, in opsSecrets.ts). */}
-          <TypedConfirmation
-            match="exact"
-            phrase={REWRAP_WORD}
-            value={confirm}
-            onChange={setConfirm}
-            disabled={!access.allowed || rewrap.isPending}
-            hint="Re-locks every stored key, including old versions. It never unlocks or reads a vendor key — it only changes which master key protects them."
-          />
-          {/* The typed word is cleared on submit, so it gates only an idle button: the
-              pending, success and failure faces stay readable rather than greyed out. */}
+        <div className="space-y-3">
           <ActionButton
-            type="submit"
+            variant="secondary"
             title={access.reason ?? undefined}
-            disabled={
-              !access.allowed || (confirm !== REWRAP_WORD && rewrapFeedback.status === "idle")
-            }
-            status={rewrapFeedback.status}
-            pendingLabel="Re-locking…"
-            successLabel="Re-locked"
+            disabled={!access.allowed}
+            onClick={() => {
+              rewrap.reset();
+              setAsking(true);
+            }}
           >
-            <RefreshCw aria-hidden className="h-4 w-4" />
             Re-lock every key
           </ActionButton>
-          {!access.allowed && access.reason && (
-            <p className="flex items-start gap-2 text-meta text-ink-muted">
-              <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {access.reason}
-            </p>
+          {!access.allowed && <LockedReason reason={access.reason} />}
+          {rewrap.data && relocked && !asking && (
+            <Answer at={rewrap.data}>
+              <NoticeBox
+                tone={relocked.unreadable.length > 0 ? "stop" : "ok"}
+                title={`${formatCount(relocked.rewrapped)} of ${formatCount(relocked.examined)} stored keys re-locked`}
+              >
+                {relocked.unreadable.length > 0 ? (
+                  <>
+                    <p className="mt-1 font-semibold">
+                      {formatCount(relocked.unreadable.length)} could NOT be unlocked by any
+                      master key the server has.
+                    </p>
+                    <p className="mt-1">
+                      Find the master key they were locked with and set it as{" "}
+                      <MonoValue>PLATFORM_KEK_RETIRED</MonoValue> before anything else, or they
+                      are lost.
+                    </p>
+                    <ul className="mt-2 space-y-0.5 text-meta break-words">
+                      {relocked.unreadable.map((entry) => (
+                        <li key={entry}>
+                          <MonoValue>{entry}</MonoValue>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="mt-1">
+                    Every stored key the server can unlock is now locked with the master key
+                    whose ID is <MonoValue>{rewrap.data.active_kek_id}</MonoValue>. No vendor key
+                    was unlocked to do it.
+                  </p>
+                )}
+                {!relocked.complete && (
+                  <p className="mt-1 font-semibold">Not finished. Run it again until this line goes.</p>
+                )}
+              </NoticeBox>
+            </Answer>
           )}
-        </form>
+        </div>
+        {asking && <RelockDialog rewrap={rewrap} onClose={() => setAsking(false)} />}
       </div>
     </Section>
+  );
+}
+
+function RelockDialog({ rewrap, onClose }: { rewrap: ReturnType<typeof useRewrapKeks>; onClose: () => void }) {
+  const feedback = useActionFeedback(rewrap, { errorDisplay: "inline" });
+  const [confirm, setConfirm] = useState("");
+  // A ref, because neither the disabled button nor `isPending` closes the gap between two fast
+  // presses: both run against the render that armed the first one.
+  const firing = useRef(false);
+  const ready = confirmationMatches(confirm, REWRAP_WORD, "exact");
+  return (
+    <ConfirmDialog
+      title="Re-lock every stored key?"
+      confirmLabel="Re-lock every key"
+      pendingLabel="Re-locking…"
+      tone="primary"
+      status={feedback.status}
+      successLabel="Done"
+      confirmDisabled={!ready}
+      // WriteFailure in the body instead: a step-up refusal needs its own way to confirm again.
+      error={null}
+      onCancel={onClose}
+      onConfirm={() => {
+        if (firing.current || !ready || rewrap.isPending) return;
+        firing.current = true;
+        rewrap.mutate(undefined, {
+          onSuccess: onClose,
+          // On a failure too: a re-lock that failed must be able to run again.
+          onSettled: () => {
+            firing.current = false;
+          },
+        });
+      }}
+    >
+      <p>
+        Every stored key, older versions included, is locked again with the current master key. No
+        vendor key is unlocked or read to do it.
+      </p>
+      <TypedConfirmation
+        match="exact"
+        phrase={REWRAP_WORD}
+        value={confirm}
+        onChange={setConfirm}
+        disabled={rewrap.isPending}
+      />
+      {rewrap.error && <WriteFailure error={rewrap.error} actionLabel="Re-lock every key" />}
+    </ConfirmDialog>
   );
 }

@@ -5,7 +5,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
 import { KeyManagementPanel, SecretsPanel } from "@/app/admin/ops/SecretsPanel";
-import { WithheldPanel } from "@/app/admin/withheld";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -17,10 +16,9 @@ import { noFill } from "@/lib/copilot/types";
 
 import { ConfigSectionBody } from "./ConfigSection";
 import { ConfigSearchBar, ConfigSearchResults } from "./ConfigSearch";
-import { ConfigStatus, ConfigUnreadable } from "./ConfigStatus";
-import { LiveApplyStatus } from "./LiveApplyStatus";
+import { ConfigStatus } from "./ConfigStatus";
 import { configState, type ConfigState } from "./configField";
-import { WithheldSettings } from "./configPanels";
+import { Withheld, WithheldSettings } from "./configPanels";
 import {
   CREDENTIALS_SECTION,
   CONFIG_ROUTE,
@@ -82,7 +80,16 @@ function ReadableConfigScreen({ mayConfigure, maySecrets }: { mayConfigure: Acce
       identityLoading={false}
       mayConfigure={mayConfigure}
       maySecrets={maySecrets}
-      problem={query.error ? <ProblemNotice error={query.error} onRetry={() => query.refetch()} /> : null}
+      problem={
+        query.error ? (
+          <ProblemNotice
+            error={query.error}
+            what="We could not load the platform configuration"
+            note="The settings in force are unaffected."
+            onRetry={() => query.refetch()}
+          />
+        ) : null
+      }
     />
   );
 }
@@ -166,10 +173,7 @@ function ConfigFrame({
             unset={config.fields.filter((field) => field.used_by_current_engine && isUnset(field)).length}
             onChange={setFilter}
           />
-          <div className="space-y-1.5">
-            <ConfigStatus config={config} />
-            <LiveApplyStatus />
-          </div>
+          <ConfigStatus config={config} />
         </Panel>
       )}
 
@@ -234,18 +238,13 @@ function SectionContent({
       <div id={sectionAnchor(id)} className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
         {lead}
         {maySecrets.refused ? (
-          <>
-            <WithheldPanel
-              title="Vendor credentials"
-              reason={why}
-              subject="Key names and their last four characters."
-            />
-            <WithheldPanel
-              title="Key management"
-              reason={why}
-              subject="The active master key and how many keys still use an older one."
-            />
-          </>
+          <Withheld
+            reason={why}
+            holds={[
+              ["Vendor credentials", "Key names and their last four characters."],
+              ["Key management", "The active master key and how many keys still use an older one."],
+            ]}
+          />
         ) : (
           <>
             <SecretsPanel access={maySecrets} />
@@ -259,25 +258,15 @@ function SectionContent({
   const section = config ? servedSections(config).find((served) => served.id === id) : undefined;
   return (
     <div id={sectionAnchor(id)} className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
-      {lead}
+      {config && section ? null : lead}
       {mayConfigure.refused || state === null ? (
         <WithheldSettings reason={mayConfigure.reason} />
       ) : state.status === "forbidden" ? (
-        <WithheldPanel
-          title="Platform configuration"
-          reason={
-            state.said ??
-            "Your admin role cannot see platform configuration."
-          }
-          subject="Every setting you can change here, with its current value."
-        />
+        <WithheldSettings reason={state.said ?? "Your admin role cannot see platform configuration."} />
       ) : state.status === "unreadable" ? (
-        <>
-          {problem}
-          <ConfigUnreadable />
-        </>
+        <Panel>{problem}</Panel>
       ) : config && section ? (
-        <ConfigSectionBody section={section} config={config} access={mayConfigure} />
+        <ConfigSectionBody lead={lead} section={section} config={config} access={mayConfigure} />
       ) : (
         // Unreachable while the menu is built from the same read; said rather than blank.
         <p className="text-body text-ink-muted">

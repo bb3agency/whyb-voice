@@ -3,7 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { Section } from "@/components/console/section";
-import { NoticeBox, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
+import { StatusPill } from "@/components/console/statusPill";
+import { NoticeBox, ProblemNotice, Skeleton, formatCount, formatCountOf, formatIST } from "@/components/ui";
 import { adminSession } from "@/lib/api/admin";
 import { apiRequest } from "@/lib/api/client";
 import { untilRefused } from "@/lib/api/queryRetry";
@@ -48,7 +49,7 @@ export function EngineHealthPanel() {
   if (health.error || !health.data) {
     return (
       <Section panel title={title}>
-        <ProblemNotice error={health.error} onRetry={() => void health.refetch()} />
+        <ProblemNotice error={health.error} what="We could not ask whether the voice platform answers" onRetry={() => void health.refetch()} />
       </Section>
     );
   }
@@ -75,8 +76,8 @@ export function EngineHealthPanel() {
           {data.consecutive_failures} in a row. Dials are not held yet.
         </NoticeBox>
       ) : (
-        <p role="status" className="text-body font-medium text-ink">
-          Answering
+        <p role="status">
+          <StatusPill tone="ok">Answering</StatusPill>
         </p>
       )}
       <dl className="mt-3 grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-4 gap-y-2 text-body">
@@ -108,16 +109,18 @@ export function EngineHealthPanel() {
         </dd>
         <dt className="text-ink-muted">Last {data.window_minutes} minutes</dt>
         <dd className="text-ink tabular-nums">
-          {data.window_unreachable} no answer, {data.window_server_errors} server errors (spike page
-          at {data.spike_threshold})
+          {data.window_unreachable + data.window_server_errors === 0
+            ? "No failures."
+            : `${formatCountOf(data.window_unreachable, "request")} with no answer, ${formatCountOf(data.window_server_errors, "server error")}.`}{" "}
+          We are paged at {formatCount(data.spike_threshold)}.
         </dd>
-        <dt className="text-ink-muted">Hold page</dt>
+        <dt className="text-ink-muted">Page about paused calls</dt>
         <dd className="text-ink">
-          {data.alarm_open_since ? `Open since ${formatIST(data.alarm_open_since)}` : "Not open"}
+          {data.alarm_open_since ? `Open since ${formatIST(data.alarm_open_since)}` : "None open"}
         </dd>
         {data.recovered_at && (
           <>
-            <dt className="text-ink-muted">Last outage run ended</dt>
+            <dt className="text-ink-muted">Last outage ended</dt>
             <dd className="text-ink">{formatIST(data.recovered_at)}</dd>
           </>
         )}

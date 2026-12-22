@@ -1,28 +1,30 @@
 "use client";
 
-import { CheckCircle2, Lock, TriangleAlert } from "lucide-react";
-
 import { MonoValue } from "@/app/admin/ops/opsLanguage";
+import { StatusPill } from "@/components/admin/kit";
 import { NoticeBox, formatIST } from "@/components/ui";
 import type { ConfigList } from "@/lib/api/opsConfig";
 
+import { LiveApplyStatus } from "./LiveApplyStatus";
+
 /**
- * The facts that qualify EVERY section of the configuration screen, so they sit above the
- * section menu rather than inside one section: whether this process can still reach the
- * store, and which configuration version it is serving.
+ * What qualifies every section, so it stands above the section menu: whether this process can
+ * still reach the store, how far the last change has got to live agents, and the version served.
  */
 export function ConfigStatus({ config }: { config: ConfigList }) {
   return (
     <div className="space-y-3">
       <StoreHealth config={config} />
-      {/* Read from the sentinel, not from any row's `updated_at`: a revert deletes the row
-          and takes that timestamp with it. */}
-      <p className="text-meta text-ink-muted">
-        Configuration version <MonoValue>{config.config_version}</MonoValue>
-        {config.config_changed_at
-          ? `, last changed ${formatIST(config.config_changed_at)}.`
-          : ", never changed on this deployment."}
-      </p>
+      {/* From the store's own marker, not from any row's `updated_at`: a reset deletes the row
+          and takes that time with it. */}
+      <LiveApplyStatus
+        version={
+          <>
+            Version <MonoValue>{config.config_version}</MonoValue>
+            {config.config_changed_at ? `, last changed ${formatIST(config.config_changed_at)}` : ", never changed here"}
+          </>
+        }
+      />
     </div>
   );
 }
@@ -59,20 +61,6 @@ function StoreHealth({ config }: { config: ConfigList }) {
   return null;
 }
 
-/** The refusal for a read that failed: no field list, because a list of defaults is a lie. */
-export function ConfigUnreadable() {
-  return (
-    <NoticeBox
-      tone="warn"
-      title="We could not read the platform configuration"
-    >
-      <p className="mt-1">
-        The settings in force are unaffected.
-      </p>
-    </NoticeBox>
-  );
-}
-
 /**
  * The keys this console can NEVER change, with the reason (`GET /v1/ops/config`'s
  * `bootstrap` list). An operator looking for `APP_ENV` and finding nothing would read that
@@ -92,23 +80,16 @@ export function EnvOnlyKeys({ keys }: { keys: ConfigList["bootstrap"] }) {
       <ul className="divide-y divide-line">
         {keys.map((entry) => (
           <li key={entry.key} className="py-2.5 last:pb-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Lock aria-hidden className="h-4 w-4 text-ink-muted" />
-              <span className="text-body font-medium text-ink">{entry.label}</span>
+            <p className="text-body font-emphasis text-ink">{entry.label}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <StatusPill tone={entry.configured ? "ok" : "warn"}>
+                {entry.configured ? "Set on the server" : "Not set on the server"}
+              </StatusPill>
               <MonoValue>{entry.env_var}</MonoValue>
-              {entry.configured ? (
-                <span className="inline-flex items-center gap-1 text-meta text-ink-muted">
-                  <CheckCircle2 aria-hidden className="h-3.5 w-3.5" />
-                  Set in this deployment&apos;s environment
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-meta text-warn">
-                  <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-                  Not set in this deployment&apos;s environment
-                </span>
-              )}
-            </div>
-            <p className="mt-1 text-meta text-ink-muted">Cannot be set here because {entry.reason}</p>
+            </p>
+            <p className="mt-1 max-w-prose text-meta break-words text-ink-muted">
+              Cannot be set here. {asSentence(entry.reason)}
+            </p>
           </li>
         ))}
       </ul>
@@ -116,3 +97,9 @@ export function EnvOnlyKeys({ keys }: { keys: ConfigList["bootstrap"] }) {
   );
 }
 
+/** The server's reason starts in the middle of a sentence ("it picks the database…"). */
+function asSentence(reason: string): string {
+  const said = reason.trim().replace(/^(because|same)\b[\s:,\u2014-]*/i, "");
+  const full = said.charAt(0).toUpperCase() + said.slice(1);
+  return /[.!?]$/.test(full) ? full : `${full}.`;
+}
