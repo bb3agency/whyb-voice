@@ -219,6 +219,7 @@ export function Tabs({
           per tests/responsive.test.ts), so many tabs never widen the page at 360px. */}
       <ScrollRegion
         label={label}
+        edgeCue="fade"
         className="border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <div

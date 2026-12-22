@@ -256,7 +256,8 @@ function Sidebar({
             >
               <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-ink-faint"}`} />
               <SidebarLabel isCollapsed={isCollapsed}>{item.label}</SidebarLabel>
-              <Lock aria-hidden className={`h-3.5 w-3.5 shrink-0 ${sidebarFadeClass(isCollapsed)}`} />
+              {/* Pulled out on both sides, or "Planned maintenance" would be cut. */}
+              <Lock aria-hidden className={`-mx-2 h-3.5 w-3.5 shrink-0 ${sidebarFadeClass(isCollapsed)}`} />
             </button>
           </Tooltip>
           <span hidden id={reasonId}>

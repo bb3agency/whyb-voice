@@ -7,7 +7,7 @@
  * so there is no period switch and no "save N%".
  *
  * Every figure and word comes from props. A rate is a decimal STRING from the server
- * (hard rule 7) printed through `formatINR`, never a constant here and never a
+ * (hard rule 7) printed through `formatINRExact`, never a constant here and never a
  * number, so the comparison cannot drift from what the wallet is debited. Client-facing
  * text names no provider (D-679): pass what each rung does for the caller, not whose
  * technology it uses.
@@ -20,7 +20,7 @@ import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import clsx from "clsx";
 
-import { formatINR } from "@/components/ui";
+import { formatINRExact } from "@/lib/numberDisplay";
 
 import { ActionButton, type FeedbackStatus } from "./feedback";
 
@@ -29,11 +29,6 @@ export type Tier = {
   name: string;
   /** Decimal string from the server, e.g. "4.50". */
   ratePerMinute: string;
-  /**
-   * When the rate is not one figure yet (it depends on the pack bought), the top of the
-   * range: the card then reads "₹A – ₹B". A decimal string from the server, like the rate.
-   */
-  rateTo?: string;
   /** One line under the rate: whose rate it is, or what fixes it. */
   rateNote?: ReactNode;
   /** One line under the name: what it sounds like to a caller. */
@@ -114,10 +109,7 @@ export function TierComparison({
               <div>
                 <p className="flex flex-wrap items-baseline gap-x-1.5">
                   <span className="text-figure tabular-nums text-ink">
-                    {formatINR(tier.ratePerMinute)}
-                    {tier.rateTo !== undefined && tier.rateTo !== tier.ratePerMinute
-                      ? ` – ${formatINR(tier.rateTo)}`
-                      : null}
+                    {formatINRExact(tier.ratePerMinute)}
                   </span>
                   <span className="text-meta text-ink-muted">{strings.perMinute}</span>
                 </p>
