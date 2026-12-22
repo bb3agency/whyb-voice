@@ -157,4 +157,10 @@ export const GROUP_LABELS: Readonly<Record<string, string>> = {
   copilot_owner_words: "Companies Pip never names",
   teach_questions: "Setup questions",
   test_conversations: "Practice runs",
+  mailbox: "Recordings and mailboxes",
+  call_moments: "Talk about the call itself",
+  asked_questions: "Offers an agent makes",
+  ends_call: "Asking to end the call",
+  repair_map: "What a repair rule may never do",
+  call_clock: "Talk about the time",
 };

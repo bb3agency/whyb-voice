@@ -10,7 +10,9 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import {
-  FIELD_INLINE,
+  FIELD,
+  FIELD_HINT,
+  FIELD_LABEL,
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
@@ -131,13 +133,15 @@ export function HowAgentsSpeakScreen() {
   const readingWords = useIsFetching({ queryKey: callWordsKeys.all }) > 0;
   useLandOnFold([view.data, lines.data, listening && !readingWords].filter(Boolean).length);
   const inUse = list.data?.languages.filter((row) => row.in_use) ?? [];
+  const later = list.data?.languages.filter((row) => !row.in_use) ?? [];
+  const waits = later.some((row) => row.language === language);
   const next = inUse.find((row) => row.review_left > 0 || row.unpublished_changes > 0);
 
   const entries = (kinds: readonly EntryKind[]) =>
     view.data ? (
       <StyleEntries key={view.data.language} view={view.data} kinds={kinds} />
     ) : view.error != null ? (
-      <ProblemNotice error={view.error} onRetry={() => void view.refetch()} />
+      <ProblemNotice error={view.error} what="The words could not be read." onRetry={() => void view.refetch()} />
     ) : (
       <Skeleton rows={4} label="Loading the words" />
     );
@@ -153,7 +157,7 @@ export function HowAgentsSpeakScreen() {
         <RestrictionNote reason={access.reason} />
       ) : list.error != null && !list.data ? (
         <Panel>
-          <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
+          <ProblemNotice error={list.error} what="The languages could not be read." onRetry={() => void list.refetch()} />
         </Panel>
       ) : !list.data ? (
         <Panel>
@@ -162,37 +166,57 @@ export function HowAgentsSpeakScreen() {
       ) : (
         <>
           <Panel>
-            <ul className="divide-y divide-line">
-              {inUse.map((row) => (
-                <LanguageRow key={row.language} row={row} first={row.language === next?.language} />
-              ))}
-            </ul>
+            {inUse.length > 0 ? (
+              <ul className="divide-y divide-line">
+                {inUse.map((row) => (
+                  <LanguageRow key={row.language} row={row} first={row.language === next?.language} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-body text-ink-muted">Clients cannot choose a language yet.</p>
+            )}
           </Panel>
 
           <div className="flex min-w-0 flex-col gap-3">
-            <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-ink-muted" htmlFor="speak-language">
-              Show the words in
-              <select
-                id="speak-language"
-                value={language ?? ""}
-                onChange={(e) => setPicked(e.target.value)}
-                className={FIELD_INLINE}
-              >
-                {list.data.languages.map((row) => (
-                  <option key={row.language} value={row.language}>
-                    {row.in_use ? row.name : `${row.name} (clients cannot choose it yet)`}
-                  </option>
-                ))}
-              </select>
-              {view.data && !view.data.in_use && view.data.review_left > 0 ? (
-                <Link
-                  href={reviewHref(view.data.language)}
-                  className="font-medium text-brand-strong underline-offset-2 hover:underline dark:text-brand-bright"
-                >
-                  Review {view.data.name}
-                </Link>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                <label className="block w-full sm:w-72" htmlFor="speak-language">
+                  <span className={FIELD_LABEL}>Show the words in</span>
+                  <select
+                    id="speak-language"
+                    value={language ?? ""}
+                    onChange={(e) => setPicked(e.target.value)}
+                    aria-describedby={waits ? "speak-language-waits" : undefined}
+                    className={FIELD}
+                  >
+                    {inUse.map((row) => (
+                      <option key={row.language} value={row.language}>
+                        {row.name}
+                      </option>
+                    ))}
+                    {later.length > 0 ? (
+                      <optgroup label="Clients cannot choose yet">
+                        {later.map((row) => (
+                          <option key={row.language} value={row.language}>
+                            {row.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : null}
+                  </select>
+                </label>
+                {view.data && !view.data.in_use && view.data.review_left > 0 ? (
+                  <Link href={reviewHref(view.data.language)} className={SECONDARY_BUTTON}>
+                    Review {view.data.name}
+                  </Link>
+                ) : null}
+              </div>
+              {waits ? (
+                <p id="speak-language-waits" className={FIELD_HINT}>
+                  Clients cannot choose {view.data?.name ?? "it"} yet.
+                </p>
               ) : null}
-            </label>
+            </div>
             <FoldPanel
               id="words"
               title="Words agents use"

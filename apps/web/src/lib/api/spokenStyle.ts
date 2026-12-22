@@ -15,7 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest } from "./client";
 import type { components } from "./schema";
-import { speakingKeys } from "./speaking";
+import { itemId, sendDecision, speakingKeys, speakingPath, type Review } from "./speaking";
 import { voiceLinesKey } from "./voiceLines";
 
 type Schemas = components["schemas"];
@@ -84,6 +84,26 @@ export function useChangeEntry(tag: string) {
   );
 }
 
+/**
+ * Puts a removed entry back as it was. A removal is always an entry's newest change, so the
+ * review's own undo takes it back once it is told which revision that is.
+ */
+export function useBringBack(tag: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (entry: { kind: EntryKind; key: string }) => {
+      const review = await apiRequest<Review>(adminSession(), `${speakingPath(tag)}/review`);
+      const revision = review.items.find((item) => itemId(item) === itemId(entry))?.revision ?? null;
+      return sendDecision(tag, { ...entry, action: "undo", revision });
+    },
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: spokenStyleKeys.all }),
+        client.invalidateQueries({ queryKey: speakingKeys.review(tag) }),
+      ]),
+  });
+}
+
 export interface PublishInput {
   reviewerName: string;
   note: string;
@@ -106,7 +126,7 @@ export function usePublishSpokenStyle(tag: string) {
 }
 
 /** What each kind of entry is, in the reviewer's words. */
-export const KIND_LABELS: Record<EntryKind, { title: string; hint: string }> = {
+export const KIND_LABELS: Record<EntryKind, { title: string; hint?: string }> = {
   register: {
     title: "How the language is spoken",
     hint: "The one line every agent in this language carries.",
@@ -116,24 +136,21 @@ export const KIND_LABELS: Record<EntryKind, { title: string; hint: string }> = {
     hint: "Ticked ones go into every agent's instructions; all of them guide the script writer and the tests.",
   },
   filler: {
-    title: "Tags and fillers",
-    hint: "Spoken tags and light fillers, used where they help.",
+    title: "Short words",
   },
   number_rule: {
     title: "Numbers, prices and times",
-    hint: "How a number is written so the voice says it the way people do.",
   },
   punctuation: {
     title: "Writing for a voice",
-    hint: "Sentence and punctuation rules the voice depends on.",
   },
   example: {
     title: "Example exchanges",
-    hint: "How a call sounds for each business type. Style only, never facts.",
+    hint: "Style only, never facts.",
   },
   opening: {
     title: "Opening lines",
-    hint: "A new agent's greeting. {business} becomes the business's name.",
+    hint: "{business} becomes the business's name.",
   },
 };
 
@@ -146,7 +163,7 @@ export const ADDABLE_KINDS: ReadonlySet<EntryKind> = new Set<EntryKind>([
   "example",
 ]);
 
-/** "Reviewed by Sri on 11 Oct 2026", or null before anything was published. */
+/** "Checked by Sri on 11 Oct 2026", or null before anything was published. */
 export function reviewStamp(view: Pick<LanguageSummary, "reviewed_by" | "reviewed_on">): string | null {
   if (!view.reviewed_by || !view.reviewed_on) return null;
   const date = new Date(`${view.reviewed_on}T00:00:00+05:30`);
@@ -158,7 +175,7 @@ export function reviewStamp(view: Pick<LanguageSummary, "reviewed_by" | "reviewe
         year: "numeric",
         timeZone: "Asia/Kolkata",
       });
-  return `Reviewed by ${view.reviewed_by} on ${shown}`;
+  return `Checked by ${view.reviewed_by} on ${shown}`;
 }
 
 /** The entry's value as one line of text, for the list. */

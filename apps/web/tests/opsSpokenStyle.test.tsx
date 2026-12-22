@@ -1,11 +1,13 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { StyleEntries, textToTurns, turnsToText } from "@/app/admin/ops/how-agents-speak/StyleEntries";
+import { ToastProvider } from "@/components/arc/toast";
+import { speakingPath } from "@/lib/api/speaking";
 import { SPOKEN_STYLE_PATH, reviewStamp } from "@/lib/api/spokenStyle";
 
 import { TELUGU_STYLE } from "./fixtures/spokenStyle";
-import { renderAdminPage } from "./harness";
+import { problem, renderAdminPage } from "./harness";
 
 /**
  * How agents speak, the words (D-744). What the screen must get right, worst failure first:
@@ -110,6 +112,46 @@ describe("How agents speak, the words", () => {
     );
     const edit = page.calls.find((c) => c.method === "POST" && c.path.endsWith("/entries"));
     expect(JSON.parse(edit?.body ?? "{}").value).toMatchObject({ text: "సరే అండి", thinking: true });
+  });
+
+  it("keeps a refused form open with its words, and says the refusal in that form", async () => {
+    renderAdminPage(
+      <StyleEntries view={TELUGU_STYLE} kinds={EVERY} />,
+      routes({ [`POST ${LANGUAGE_PATH}/entries`]: problem(409, { detail: "Another word already uses it." }) }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Edit: సరే అండి/ }));
+    // A second form open beside it keeps its own words.
+    fireEvent.click(screen.getByRole("button", { name: /^Edit: ధన్యవాదాలు/ }));
+    fireEvent.change(screen.getByLabelText(/^What people say/), { target: { value: "kept words" } });
+    const use = screen.getByLabelText(/^When it is used/);
+    fireEvent.change(use, { target: { value: "after a pause" } });
+    const form = use.closest("form") as HTMLElement;
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    expect(await within(form).findByText(/Another word already uses it/)).toBeTruthy();
+    expect(use).toHaveProperty("value", "after a pause");
+    expect(screen.getByLabelText(/^What people say/)).toHaveProperty("value", "kept words");
+  });
+
+  it("brings a removed entry back through the review's undo", async () => {
+    const reviewPath = speakingPath("te-IN") + "/review";
+    const page = renderAdminPage(
+      <StyleEntries view={TELUGU_STYLE} kinds={EVERY} />,
+      routes({ [reviewPath]: { items: [] }, [`POST ${reviewPath}`]: { items: [] } }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Bring back/ }));
+    await waitFor(() => expect(page.calls.some((c) => c.method === "POST")).toBe(true));
+    expect(JSON.parse(page.calls.find((c) => c.method === "POST")?.body ?? "{}")).toMatchObject({ action: "undo" });
+  });
+
+  it("offers Undo when an entry is removed", async () => {
+    renderAdminPage(
+      <ToastProvider>
+        <StyleEntries view={TELUGU_STYLE} kinds={EVERY} />
+      </ToastProvider>,
+      routes(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Remove: సరే అండి/ }));
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
   });
 
   it("round-trips an example's lines", () => {

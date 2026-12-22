@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import clsx from "clsx";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
+import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
@@ -124,31 +126,32 @@ function LineEditor({
       {unwritten && row.draft ? (
         <p className="text-meta text-ink-muted">This starts from a draft written by a machine. No caller has heard it.</p>
       ) : null}
-      {change.error ? <WriteFailure error={change.error} actionLabel="Save" /> : null}
-      <div className="flex flex-wrap gap-2">
-        <ActionButton
-          type="submit"
-          status={pressedReset ? "idle" : feedback.status}
-          disabled={!text.trim() || (change.isPending && pressedReset)}
-          pendingLabel="Saving…"
-        >
-          Save
-        </ActionButton>
-        {row.source === "written" ? (
+      <FormEnd error={change.error} failure={<WriteFailure error={change.error} actionLabel="Save" />}>
+        <div className="flex flex-wrap gap-2">
           <ActionButton
-            variant="secondary"
-            status={pressedReset ? feedback.status : "idle"}
-            disabled={change.isPending && !pressedReset}
-            pendingLabel="Putting back…"
-            onClick={() => send(null)}
+            type="submit"
+            status={pressedReset ? "idle" : feedback.status}
+            disabled={!text.trim() || (change.isPending && pressedReset)}
+            pendingLabel="Saving…"
           >
-            Use the shipped line
+            Save
           </ActionButton>
-        ) : null}
-        <ActionButton variant="secondary" disabled={change.isPending} onClick={onClose}>
-          Cancel
-        </ActionButton>
-      </div>
+          {row.source === "written" ? (
+            <ActionButton
+              variant="secondary"
+              status={pressedReset ? feedback.status : "idle"}
+              disabled={change.isPending && !pressedReset}
+              pendingLabel="Putting back…"
+              onClick={() => send(null)}
+            >
+              Use the shipped line
+            </ActionButton>
+          ) : null}
+          <ActionButton variant="secondary" disabled={change.isPending} onClick={onClose}>
+            Cancel
+          </ActionButton>
+        </div>
+      </FormEnd>
     </form>
   );
 }
@@ -172,7 +175,12 @@ function LineRow({
   const note = meanwhile(row);
   return (
     <li className="space-y-2 py-3 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
+      <div
+        className={clsx(
+          "flex flex-wrap items-start gap-3 sm:grid",
+          editing ? "sm:grid-cols-[minmax(0,1fr)_10rem]" : "sm:grid-cols-[minmax(0,1fr)_10rem_auto]",
+        )}
+      >
         {/* Full width on a phone, so the pill wraps under the words instead of squeezing them. */}
         <div className="min-w-0 basis-full space-y-1 sm:basis-0 sm:flex-1">
           <p className="text-body font-semibold text-ink">{LINE_NAMES[group.line]}</p>
@@ -192,7 +200,7 @@ function LineRow({
             </p>
           ) : null}
         </div>
-        <div className="flex sm:justify-end">
+        <div className="flex max-sm:flex-1 sm:justify-end">
         {!row.offered && row.source === "missing" ? (
           <StatusPill tone="neutral">English is said</StatusPill>
         ) : !row.offered && row.source === "draft" ? (

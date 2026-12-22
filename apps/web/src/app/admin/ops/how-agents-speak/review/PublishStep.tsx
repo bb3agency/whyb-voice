@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { Panel } from "@/components/console/panel";
@@ -26,6 +26,16 @@ export function PublishStep({
   const { left } = review.progress;
   const waiting = waitingSummary(review.progress);
   const goOn = left > 0 ? `Carry on, ${left} left` : null;
+  // The pressed Publish leaves with its form.
+  const next = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (published) next.current?.querySelector<HTMLElement>("button, a")?.focus();
+  }, [published]);
+  const done = (
+    <Link href="/admin/ops/how-agents-speak" className={goOn ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
+      Done
+    </Link>
+  );
   return (
     <Panel className="max-w-3xl">
       {published ? (
@@ -34,18 +44,17 @@ export function PublishStep({
             <h2 className="text-title text-ink">{view.name} is published</h2>
             <p className="text-body text-ink-muted">Live agents use the new words within a few minutes.</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div ref={next} className="flex flex-wrap gap-2">
             {goOn ? <ActionButton onClick={onBack}>{goOn}</ActionButton> : null}
-            <Link href="/admin/ops/how-agents-speak" className={goOn ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
-              Done
-            </Link>
+            {done}
           </div>
         </div>
       ) : (
         <div className="space-y-5">
           <div className="space-y-1">
-            <h2 className="text-title text-ink">{waiting || "Nothing new to publish"}</h2>
+            <h2 className="text-title text-ink">{waiting ? `Publish ${view.name}` : "Nothing new to publish"}</h2>
             <p className="max-w-prose text-body text-ink-muted">
+              {waiting ? <b className="font-semibold text-ink">{waiting}. </b> : null}
               {!waiting
                 ? "Callers already hear everything you decided."
                 : left > 0
@@ -53,14 +62,20 @@ export function PublishStep({
                   : `Publishing sends them to every live ${view.name} agent within a few minutes.`}
             </p>
           </div>
-          {waiting ? <PublishForm view={view} onPublished={() => setPublished(true)} /> : null}
-          <div className="flex flex-wrap items-center gap-2">
-            {goOn ? (
-              <ActionButton variant="secondary" onClick={onBack}>
-                {goOn}
-              </ActionButton>
-            ) : null}
-          </div>
+          {waiting ? (
+            <PublishForm view={view} onPublished={() => setPublished(true)}>
+              {goOn ? (
+                <ActionButton variant="secondary" onClick={onBack}>
+                  {goOn}
+                </ActionButton>
+              ) : null}
+            </PublishForm>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {goOn ? <ActionButton onClick={onBack}>{goOn}</ActionButton> : null}
+              {done}
+            </div>
+          )}
           <PublishedBefore view={view} />
         </div>
       )}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
+import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/ui";
 import { reviewStamp, usePublishSpokenStyle, type LanguageStyle } from "@/lib/api/spokenStyle";
@@ -12,7 +13,16 @@ import { Why } from "@/components/why";
  * Publishes a language: everything decided so far, whether or not anything is left to check. It
  * is the one step here that reaches callers, so it sends the server's own confirmation.
  */
-export function PublishForm({ view, onPublished }: { view: LanguageStyle; onPublished: () => void }) {
+export function PublishForm({
+  view,
+  onPublished,
+  children,
+}: {
+  view: LanguageStyle;
+  onPublished: () => void;
+  /** The way out beside Publish. */
+  children?: ReactNode;
+}) {
   const publish = usePublishSpokenStyle(view.language);
   const feedback = useActionFeedback(publish, { errorDisplay: "inline", successToast: "Published" });
   // Whoever published last time, so the same person does not type it again.
@@ -55,16 +65,20 @@ export function PublishForm({ view, onPublished }: { view: LanguageStyle; onPubl
           className={FIELD}
         />
       </label>
-      {publish.error ? <WriteFailure error={publish.error} actionLabel="Publish" /> : null}
-      <ActionButton
-        type="submit"
-        status={feedback.status}
-        disabled={view.unpublished_changes === 0 || !named}
-        pendingLabel="Publishing…"
-        successLabel="Published"
-      >
-        Publish to live agents
-      </ActionButton>
+      <FormEnd error={publish.error} failure={<WriteFailure error={publish.error} actionLabel="Publish" />}>
+        <div className="flex flex-wrap items-center gap-2">
+          <ActionButton
+            type="submit"
+            status={feedback.status}
+            disabled={view.unpublished_changes === 0 || !named}
+            pendingLabel="Publishing…"
+            successLabel="Published"
+          >
+            Publish to live agents
+          </ActionButton>
+          {children}
+        </div>
+      </FormEnd>
     </form>
   );
 }
@@ -78,7 +92,7 @@ export function PublishedBefore({ view }: { view: LanguageStyle }) {
         {view.history.map((item) => (
           <li key={item.published_at}>
             {reviewStamp({ reviewed_by: item.reviewer_name, reviewed_on: item.reviewed_on })}
-            {item.note ? `. ${item.note}` : ""}
+            {item.note ? `: “${item.note}”` : ""}
           </li>
         ))}
       </ul>

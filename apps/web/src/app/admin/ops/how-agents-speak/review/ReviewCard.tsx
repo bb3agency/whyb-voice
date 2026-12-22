@@ -2,20 +2,21 @@
 
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import clsx from "clsx";
+import Link from "next/link";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, retryCanCure, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { Panel } from "@/components/console/panel";
 import { ProgressBar } from "@/components/interior/progress-bar";
-import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
 import { Why } from "@/components/why";
 import { itemId, useSaveWords, type Review, type ReviewItem } from "@/lib/api/speaking";
 import type { StyleValue } from "@/lib/api/spokenStyle";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
-import { describeItem, heardOn, waitingSummary } from "../describe";
+import { INSTRUCTIONS, describeItem, heardOn, waitingSummary } from "../describe";
 import { textToTurns } from "../StyleEntries";
-import { Helps } from "./Helps";
+import { Helps, Offers } from "./Helps";
 import { ItemWords, editText, longestEdit } from "./ItemWords";
 import { useReviewQueue, type QuickAction } from "./useReviewQueue";
 
@@ -24,7 +25,7 @@ function KeyHint({ children }: { children: string }) {
   return (
     <kbd
       aria-hidden
-      className="rounded border border-current/25 px-1.5 font-sans text-[0.6875rem] font-medium leading-4 opacity-70 touch:hidden"
+      className="rounded border border-current/25 px-1.5 font-sans text-xs font-semibold leading-4 opacity-70 max-sm:hidden touch:hidden"
     >
       {children}
     </kbd>
@@ -91,6 +92,7 @@ export function ReviewCard({
   const undo = useAsyncAction(queue.undo, { errorTitle: "Could not undo" });
   const retry = useAsyncAction(queue.retry, { errorDisplay: "inline" });
   const [edit, setEdit] = useState<{ id: string; text: string; from: string } | null>(null);
+  const [offers, setOffers] = useState<{ id: string; list: readonly string[] } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const main = useRef<HTMLButtonElement>(null);
@@ -174,29 +176,8 @@ export function ReviewCard({
 
   return (
     <div ref={box} className="flex min-w-0 max-w-3xl flex-col gap-4">
-      <ProgressBar value={checked} max={total} label={`${checked} of ${total} checked`} completeLabel="All checked" />
-
-      {unsaved ? (
-        <NoticeBox tone="warn" title={queue.unsaved.length === 1 ? "One answer is not saved" : `${queue.unsaved.length} answers are not saved`}>
-          <div className="space-y-2">
-            <p>
-              {retryCanCure(unsaved.error)
-                ? "Keep going. Send them again when you are back online."
-                : unsaved.error instanceof Error
-                  ? unsaved.error.message
-                  : "The server did not take it."}
-            </p>
-            {retryCanCure(unsaved.error) ? (
-              <ActionButton variant="secondary-sm" status={retry.status} pendingLabel="Saving…" onClick={() => retry.run()}>
-                Save now
-              </ActionButton>
-            ) : (
-              <ActionButton variant="secondary-sm" onClick={() => queue.putBack(unsaved.id)}>
-                Show it again
-              </ActionButton>
-            )}
-          </div>
-        </NoticeBox>
+      {total > 0 ? (
+        <ProgressBar value={checked} max={total} label={`${checked} of ${total} checked`} completeLabel="All checked" />
       ) : null}
 
       <Panel>
@@ -211,8 +192,12 @@ export function ReviewCard({
                 <ActionButton waitingFor={queue.saving ? "Saving your last answer." : null} onClick={onPublish}>
                   Publish
                 </ActionButton>
-              ) : null}
-              {undoButton()}
+              ) : (
+                <Link href={HOME_HREF} className={PRIMARY_BUTTON}>
+                  Done
+                </Link>
+              )}
+              {queue.canUndo ? undoButton() : null}
             </div>
           </div>
         ) : (
@@ -263,7 +248,7 @@ export function ReviewCard({
                         }
                       }}
                       aria-invalid={save.error ? true : undefined}
-                      className={clsx(FIELD, "font-medium", typedSize(item, words))}
+                      className={clsx(FIELD, typedSize(item, words))}
                     />
                   </label>
                   {item.kind === "line" ? (
@@ -271,7 +256,6 @@ export function ReviewCard({
                       {review.language.startsWith("en-") ? "One plain line." : `Every word in ${review.name} letters, English words too.`}
                     </span>
                   ) : null}
-                  {save.error ? <WriteFailure error={save.error} actionLabel="Save" /> : null}
                 </div>
               ) : (
                 <div aria-live="polite">
@@ -287,14 +271,15 @@ export function ReviewCard({
                   review={review}
                   item={item}
                   words={editing ? words : null}
-                  onPick={openEdit}
+                  onOffers={(list) => setOffers({ id, list })}
                 />
               </div>
             </div>
 
             <Actions>
               {editing ? (
-                <div className={clsx(MAIN_ROW, "max-sm:pr-12")}>
+                <>
+                  <div className={clsx(MAIN_ROW, "max-sm:pr-12")}>
                   <ActionButton
                     type="submit"
                     status={saved.status}
@@ -309,7 +294,14 @@ export function ReviewCard({
                   <ActionButton variant="secondary" disabled={save.isPending} onClick={() => setEdit(null)} className="touch:min-h-12">
                     Cancel
                   </ActionButton>
-                </div>
+                  </div>
+                  {/* On the side away from the edge the buttons rest on, so they do not move. */}
+                  {save.error ? (
+                    <div className="max-sm:order-first sm:basis-full">
+                      <WriteFailure error={save.error} actionLabel="Save" />
+                    </div>
+                  ) : null}
+                </>
               ) : (
                 <>
                   <div className={MAIN_ROW}>
@@ -350,9 +342,36 @@ export function ReviewCard({
           </form>
         )}
       </Panel>
+      {offers && offers.id === id ? (
+        <Offers offers={offers.list} language={review.language} onPick={openEdit} />
+      ) : null}
+      {/* Under the card, so its buttons stay where the hand is. */}
+      {unsaved ? (
+        <NoticeBox tone="warn" title={queue.unsaved.length === 1 ? "One answer is not saved" : `${queue.unsaved.length} answers are not saved`}>
+          <div className="space-y-2">
+            {unsaved.item ? <UnsavedItem item={unsaved.item} language={review.language} /> : null}
+            <p>
+              {retryCanCure(unsaved.error)
+                ? "Keep going. Send them again when you are back online."
+                : unsaved.error instanceof Error
+                  ? unsaved.error.message
+                  : "The server did not take it."}
+            </p>
+            {retryCanCure(unsaved.error) ? (
+              <ActionButton variant="secondary-sm" status={retry.status} pendingLabel="Saving…" onClick={() => retry.run()}>
+                Save now
+              </ActionButton>
+            ) : (
+              <ActionButton variant="secondary-sm" onClick={() => queue.putBack(unsaved.id)}>
+                Show it again
+              </ActionButton>
+            )}
+          </div>
+        </NoticeBox>
+      ) : null}
       {/* Under the words, not over them: it appears after the first answer, and nothing above moves. */}
       {waiting && item ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:pr-14">
           <ActionButton variant="secondary" onClick={onPublish}>
             Publish what is done
           </ActionButton>
@@ -372,6 +391,24 @@ export function ReviewCard({
     </div>
   );
 }
+
+/** Which answer did not go through: what it is, and the start of its words. */
+function UnsavedItem({ item, language }: { item: ReviewItem; language: string }) {
+  const value = item.value ?? item.before;
+  const words = value?.formal ?? value?.text ?? "";
+  return (
+    <p className="text-ink">
+      {describeItem(item).title}
+      {words ? (
+        <>
+          : <span lang={INSTRUCTIONS.has(item.kind) ? undefined : language}>{words.length > 60 ? `${words.slice(0, 60)}…` : words}</span>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+const HOME_HREF = "/admin/ops/how-agents-speak";
 
 /** On a phone Keep takes two thirds, so the thumb finds it without looking. */
 const MAIN_ROW = "grid grid-cols-3 gap-2 sm:flex";
@@ -409,7 +446,7 @@ function Key({
  */
 function Actions({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky -bottom-4 z-sticky -mx-4 -mb-4 mt-6 flex flex-col gap-2 rounded-b-card border-t border-line bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-3 sm:static sm:mx-0 sm:mb-0 sm:flex-row sm:items-center sm:px-0 sm:pb-0">
+    <div className="sticky -bottom-4 z-sticky -mx-4 -mb-4 mt-6 flex flex-col gap-2 rounded-b-card border-t border-line bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-3 sm:static sm:mx-0 sm:mb-0 sm:flex-row sm:flex-wrap sm:items-center sm:px-0 sm:pb-0">
       {children}
     </div>
   );

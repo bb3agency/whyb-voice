@@ -288,7 +288,8 @@ describe("The language review", () => {
     expect(screen.queryByRole("button", { name: "Publish what is done" })).toBeNull();
     press("k");
     fireEvent.click(await screen.findByRole("button", { name: "Publish what is done" }));
-    expect(screen.getByRole("heading", { name: "1 kept" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Publish Telugu" })).toBeTruthy();
+    expect(screen.getAllByText(/1 kept/).length).toBeGreaterThan(0);
     expect(screen.getByText(/The 5 you have not checked stay as they are/)).toBeTruthy();
     expect((screen.getByLabelText(/^Checked by/) as HTMLInputElement).value).toBe("Sri");
     fireEvent.change(screen.getByLabelText(/^Checked by/), { target: { value: "Umesh" } });
@@ -315,7 +316,7 @@ describe("The language review", () => {
       routes({ [`POST ${speakingPath("te-IN")}/suggest`]: { suggestions: ["rate"], cost_inr: "0.04" } }),
     );
     await screen.findByText("price", { selector: "p" });
-    expect(screen.getByText(/Suggest: 5 paise/)).toBeTruthy();
+    expect(screen.getByText(/5 paise to suggest/)).toBeTruthy();
     expect(calls.some((c) => c.path.endsWith("/suggest"))).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
     fireEvent.click(await screen.findByRole("button", { name: "rate" }));

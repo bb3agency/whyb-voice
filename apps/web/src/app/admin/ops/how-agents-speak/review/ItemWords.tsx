@@ -2,10 +2,7 @@ import clsx from "clsx";
 
 import type { Review, ReviewItem } from "@/lib/api/speaking";
 
-import { isInstruction } from "../describe";
-
-/** The kinds written as English instructions to the agents; the rest are in the language itself. */
-const INSTRUCTIONS: ReadonlySet<ReviewItem["kind"]> = new Set(["register", "number_rule", "punctuation"]);
+import { INSTRUCTIONS, isInstruction } from "../describe";
 
 /**
  * The size the words are read at: a word is a poster, a sentence a headline, a rule a paragraph.
@@ -18,7 +15,7 @@ function sizeOf(words: string): string {
   return "text-[1.25rem] leading-[1.65]";
 }
 
-const WORDS = "text-ink font-medium [overflow-wrap:anywhere] [text-wrap:pretty]";
+const WORDS = "text-ink [overflow-wrap:anywhere] [text-wrap:pretty]";
 
 /** A sentence with the everyday word marked where it stands. */
 function Marked({ sentence, word }: { sentence: string; word: string }) {
@@ -66,7 +63,7 @@ export function ItemWords({ item, language, name }: { item: ReviewItem; language
             <dt className="text-meta text-ink-muted sm:pt-1">{turn.speaker === "agent" ? "Agent" : "Caller"}</dt>
             <dd
               lang={language}
-              className={clsx("[overflow-wrap:anywhere]", turn.speaker === "agent" ? "font-medium text-ink" : "text-ink-muted")}
+              className={clsx("[overflow-wrap:anywhere]", turn.speaker === "agent" ? "text-ink" : "text-ink-muted")}
             >
               {turn.text}
             </dd>

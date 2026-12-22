@@ -1,6 +1,7 @@
 import type { ReviewItem } from "@/lib/api/speaking";
 import type { VoiceLineGroup } from "@/lib/api/voiceLines";
 import { lookup } from "@/lib/lookup";
+import { formatINRExact } from "@/lib/numberDisplay";
 
 /** The fixed lines callers hear, by what happens on the call. */
 export const LINE_NAMES: Record<VoiceLineGroup["line"], string> = {
@@ -13,6 +14,9 @@ export const LINE_NAMES: Record<VoiceLineGroup["line"], string> = {
   time_up: "The call ran out of time",
   cannot_share: "Asked for its instructions",
 };
+
+/** The kinds written as English instructions to the agents; the rest are in the language itself. */
+export const INSTRUCTIONS: ReadonlySet<ReviewItem["kind"]> = new Set(["register", "number_rule", "punctuation"]);
 
 /** Which call an opening starts (`whyb_shared.spoken_style.OPENING_KEYS`). */
 export const OPENING_LABELS: Readonly<Record<string, string>> = {
@@ -46,7 +50,7 @@ export function describeItem(item: ReviewItem): Described {
     case "opening":
       return { title: "Opening line", when: `${lookup(OPENING_LABELS, item.key) ?? item.key}.` };
     case "filler":
-      return { title: "Short word agents say", when: item.said_when ?? "Between sentences." };
+      return { title: "Short word", when: item.said_when ?? "Between sentences." };
     case "swap":
       return { title: "Everyday word for a formal one", when: "" };
     case "register":
@@ -100,9 +104,10 @@ export function wordsToHear(item: ReviewItem): string | null {
   return item.kind === "line" || item.kind === "opening" || item.kind === "filler" ? (value.text ?? null) : null;
 }
 
-/** A price too small for rupees: "6 paise", "under 1 paisa". */
+/** A small price in words: "6 paise", "under 1 paisa", and rupees from a hundred paise up. */
 export function smallPrice(inr: number): string {
   const paise = Math.ceil(inr * 100);
+  if (paise >= 100) return formatINRExact((paise / 100).toFixed(2));
   if (inr * 100 < 1) return "under 1 paisa";
   return paise === 1 ? "1 paisa" : `${paise} paise`;
 }
