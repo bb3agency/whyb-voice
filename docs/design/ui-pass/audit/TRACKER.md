@@ -3,12 +3,13 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**190 faults: 6 A (broken or unreadable), 52 B (clearly wrong), 132 C (polish).** 3 of 21 areas are in.
+**321 faults: 6 A (broken or unreadable), 76 B (clearly wrong), 239 C (polish).** 4 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
 | [02-kit](02-kit.md) | The shared kit (key 02-kit) | 1 | 11 | 22 |
 | [03-dashboard-results](03-dashboard-results.md) | Dashboard and results: /c/sri-clinic, /attention, /improve, /performance, /quality; components/improve, compon | 3 | 18 | 35 |
+| [06-script-knowledge](06-script-knowledge.md) | Script, test and knowledge (06-script-knowledge) | 0 | 24 | 107 |
 | [16-admin-client-a](16-admin-client-a.md) | 16 Admin, one client (A): shared header and menu, overview, agents, agent script, numbers, KYC, before-first-c | 2 | 23 | 75 |
 
 | # | Severity | Where | What is wrong | Status |
@@ -48,6 +49,30 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-19 | B | /improve and campaign / line Improve, phone and side column | When a card's small line wraps, its i jumps to the far right edge and hangs between the two lines, away from the words (4 of 9 cards at 375, two at 14 | open |
 | 03-20 | B | Fields in a row: What it knows chat, performance filters, answer forms | A field meant to have no top margin keeps 4px: | open |
 | 03-53 | B | What it knows and /knowledge, answering a question | One row of three buttons at three heights and two word sizes: | open |
+| 06-1 | B | /knowledge, any, all widths: a fact, a pinned fact, a service, a commo | Remove deletes at once: | open |
+| 06-2 | B | /knowledge, pinned facts, 1440 | Five equal buttons (up, down, Edit, Unpin, Remove, 102 to 105px each) take 537px, so the fact gets 134px: | open |
+| 06-3 | B | /knowledge, facts, 375 | Edit and Pin on one line, Remove alone under them (103+6+105+6+104 = 324 in 309). | open |
+| 06-4 | B | /knowledge, reads failed, all widths | Four identical red notices that do not say what failed. | open |
+| 06-5 | B | /knowledge, all tabs, 375 | The Teach card is 720px tall and comes before the tabs, so a link to `?tab=questions` or `?tab=training` opens about 990px above what it points to | open |
+| 06-6 | B | /knowledge, staff who cannot add, 375 | The same card comes first, all of it dead | open |
+| 06-7 | B | /knowledge, tabs, 375 | "Company training" is cut to "Cc". | open |
+| 06-8 | B | /inbound/<line>, save refused, all widths | The refusal is drawn above the whole editor, not at the part being saved: | open |
+| 06-9 | B | /inbound/<line>, Pip failed, all widths | Two filled "Try again" buttons for one thing in one section | open |
+| 06-10 | B | /inbound/<line>, "A line needs fixing", all widths | Three filled buttons at once: | open |
+| 06-11 | B | /inbound/<line>, a step with examples, all widths | Shows a code to the owner: | open |
+| 06-12 | B | /inbound/<line>, Quick facts open, 375 | The bin has a column of its own, so every box is 192px in a 375 screen; "How much is a root canal?" is cut at "ca" | open |
+| 06-13 | B | /agents/<id>, What it knows, test results, 375 | "Add answer" and "See the chat" fill their buttons: | open |
+| 06-14 | B | "Fix N with Pip", all widths | Pip's mark is lost on the filled button: | open |
+| 06-15 | B | /knowledge, Teach pills, 1024 and 1440 | The five ways fall into four ragged rows in the 372px column (one, one, one, two) | open |
+| 06-16 | B | /knowledge, an upload "Could not be added", a link "Agents couldn't re | The reason is printed twice, one under the other | open |
+| 06-17 | B | /knowledge, failed read, first use, loading, no search match | Words, buttons and skeletons sit on the bare page, not in a panel, unlike every other section; the no-match block has 60px of nothing under it | open |
+| 06-18 | B | /knowledge, five ways to add, empty submit | Three behaviours. | open |
+| 06-19 | B | /knowledge, Website link, empty address | The message appears under Save link, not under the address | open |
+| 06-20 | B | /agents/<id>, header, changes waiting | The "Changes waiting to go live" notice comes from one read, the Put it live button from another. | open |
+| 06-21 | B | /inbound/<line>, "Stick to the steps", all widths | The chosen radio is the browser's own blue (by eye, not measured); every other ticked control is green | open |
+| 06-22 | B | /inbound/<line>, a script exists, all widths | "Let Pip write it" stays the only filled button and the loudest thing in the section when the owner most likely came to edit | open |
+| 06-23 | B | Every row where a box sits beside a button | The box is 4px lower and the row is out of line: | open |
+| 06-24 | B | /knowledge, saving a "staff may add" change that failed, 375 | The notice opens under the switch behind the bottom bar | open |
 | 16-3 | B | prompt, every part except Live and Script | The line under the agent's name says "Each save waits for Apply to live calls." on Voice, Call handling and Reply length, where a save works at once ( | open |
 | 16-4 | B | prompt `?section=test`, running test | "Promote A", "Promote B" and "Stop, keep the control" change what callers hear on one press, though "Roll back to this", which does the same thing, as | open |
 | 16-5 | B | KYC, submitted | Approve and Reject act on one press. | open |
@@ -128,6 +153,113 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-54 | C | /c, trial, test call | Half a number (98765) is answered with "Tick that this number is your own.", not "Finish the number". | open |
 | 03-55 | C | /improve, Past weeks | "Past weeks" is offered with none to show; pressed, it says "No earlier weeks yet." 4px under the button. | open |
 | 03-56 | C | An Inbound line's Improve fold, 1440 | Cards side by side end at different heights: | open |
+| 06-25 | C | The rest of row 4 | Notices that never say what failed | open |
+| 06-26 | C | Small filled button beside a small outlined one | 28 beside 30px (37 beside 35 in the large size). | open |
+| 06-27 | C | Questions to answer, answer form, all widths | "Save answer" 28 beside "Say it" 35 and "Cancel" 30: | open |
+| 06-28 | C | Try it, the call test number, 1440 | Number box 35 beside "Call me" 30 | open |
+| 06-29 | C | /knowledge, file and link rows, 375 | The name is pushed down 11px (44px tall) while the icon stays at the top, so icon and name are out of line | open |
+| 06-30 | C | /knowledge, rows in general | Three patterns for the same act on one page: | open |
+| 06-31 | C | /knowledge, a photo or file waiting for the owner | A spinner turns on "Checked by you", as if we were working, while we wait for them | open |
+| 06-32 | C | /knowledge, moving files | The step list adds about 110px to each moving row, and three files fill a phone screen | open |
+| 06-33 | C | /knowledge, a file's drawer | The same fact twice: | open |
+| 06-34 | C | /knowledge, a file's drawer with call instructions | A box repeats the whole file name already in the title, and holds another ruled block with "See them" and "Show" | open |
+| 06-35 | C | /knowledge, a file's drawer, 375 | Four foot buttons wrap; Remove is alone on a second row and the foot is about 120px | open |
+| 06-36 | C | /knowledge, editing a pinned fact | Placeholders only ("What callers ask (optional)"), gone once you type; the Add form has labels above | open |
+| 06-37 | C | /knowledge, section links, 375 | "Business details" sits under the title in About your business and Common questions, and to the right in What you offer | open |
+| 06-38 | C | Folds in Company training, all widths | The title starts 24px in, the body and the hint on the chevron's edge, against "words begin on the heading's left edge" | open |
+| 06-39 | C | Fold rows "Facts and answers", "Test your agent" | The title is 28px in, the body below starts at 0 | open |
+| 06-40 | C | Folds in Company training, 375 | The ⓘ is at a different place on each fold (x 330, 264, 310), pushed by "Version 1" or "3" | open |
+| 06-41 | C | Folds in Company training, 1440 | The hint sits about 4px lower than its title (239 beside 243). | open |
+| 06-42 | C | Three fold styles on two screens | Chevron left (FoldPanel, Disclosure row), "Show" and chevron right (Removed notes, Looks up 30 facts), bare chevron ("OK 1 test") | open |
+| 06-43 | C | /knowledge, Removed notes | A bordered box inside a panel | open |
+| 06-44 | C | /knowledge?tab=questions | The count is said three times: | open |
+| 06-45 | C | /knowledge, staff | The same refusal up to three times, and "No approval needed. | open |
+| 06-46 | C | /knowledge?tab=training | "your first agent, knowledge changed, business details changed": | open |
+| 06-47 | C | /knowledge, first panel, 375 | The small links ("3 from business details", "1 web page") are 44px tall with a gap, so two rows of 13px words stand 48px apart | open |
+| 06-48 | C | Every search box, 375 | "Search" is 12px, the smallest words on the screen, in a box whose typed words are 16px, so the text jumps | open |
+| 06-49 | C | /knowledge, Pinned facts with nothing pinned | "Nothing pinned yet." is 4px under the last orange sentence and reads as part of it | open |
+| 06-50 | C | /knowledge, Pinned facts, 375 | The orange sentences are 48px apart, so three short lines take 140px | open |
+| 06-51 | C | /knowledge, search | "Nothing matches your search." is followed by the whole Pinned facts section, so it looks as if something matched | open |
+| 06-52 | C | /knowledge, Links | The only section of its kind with no ⓘ | open |
+| 06-53 | C | /knowledge, Links | A web page wears the file icon | open |
+| 06-54 | C | /knowledge, Photo or file | A server refusal is above the drop box and does not name the file; too big or empty is under it | open |
+| 06-55 | C | /knowledge, sending a file | "Sending ok.txt — 0%" uses a long dash | open |
+| 06-56 | C | /knowledge, a file, "Check what we read" | The grey box starts at the icon, 28px left of everything else in the row | open |
+| 06-57 | C | /knowledge, Show what it learned | "Hide" in place of "Show what it learned": | open |
+| 06-58 | C | /knowledge, a file, opened contents | The rules stop 41px short of the panel's right edge, under the ⋯ | open |
+| 06-59 | C | /knowledge, a service or question row | "Edit" and "Remove" are 103px wide for four to six letters, and the 15px name sits 5px higher than the button's words | open |
+| 06-60 | C | /knowledge, first pill | Icon gap 10px in "Type or say it", 6px in the other four | open |
+| 06-61 | C | /knowledge, Teach box, all | "Say it" and "Teach this" are 35 and 37px | open |
+| 06-62 | C | /knowledge, Say it as, 375 | The bin is centred on the second box only, at the edge of a 40px empty column | open |
+| 06-63 | C | /knowledge?tab=training, 375 | "Collapse all" and "Expand all" are both always shown, whatever is open | open |
+| 06-64 | C | /knowledge, staff switch, 375 | The switch is centred on the first of two lines; the words under it repeat the switch's state | open |
+| 06-65 | C | Questions to answer, 375 | "Latest call" is 12px further in when no count comes before it | open |
+| 06-66 | C | Questions to answer, answer open, 375 | "Not something we answer" is 12px further in than the buttons above | open |
+| 06-67 | C | Questions to answer, "Not something we answer" | The answer box and its three buttons stay above the "Why not?" form: | open |
+| 06-68 | C | Questions to answer, a drafted answer | The draft is cut in a three-line box that does not grow, so the owner approves words they cannot see | open |
+| 06-69 | C | Mistakes on real calls, /agents and /inbound | The panel's foot is 38 to 44px, its top 20 to 22 | open |
+| 06-70 | C | Mistakes on real calls, 1440 | "Undo" is 106px wide for four letters | open |
+| 06-71 | C | Test your agent, running | Two headings one above the other: | open |
+| 06-72 | C | Test your agent, result | The result is said three times: | open |
+| 06-73 | C | Test your agent, result | A large red cross beside "2 fixed, 1 broke", most of which is good news | open |
+| 06-74 | C | Test your agent, result, all widths | Uneven gaps: | open |
+| 06-75 | C | Test your agent, 1440 | Name at the far left, its pill 890px away at the far right, the buttons on a second row | open |
+| 06-76 | C | "OK 1 test" | A 17px heading "OK" that does not say what is OK; heavier than the failed ones above it | open |
+| 06-77 | C | Test your agent, 375 | Buttons under one result stretch, under the next do not, so each row has other widths (121, 78, 250px) | open |
+| 06-78 | C | Test your agent, no prices yet | "Add prices" is underlined black; other links here are green with no line | open |
+| 06-79 | C | Test your agent, no script yet | "Tests open once your agent has a script." gives no way to a script | open |
+| 06-80 | C | Your own tests, 1440 | The row's name is 15px semibold, exactly like the group heading "Your own tests" 66px above | open |
+| 06-81 | C | Your own tests | Every test shows all its caller lines, about 129px each; twenty tests is 2,600px | open |
+| 06-82 | C | Write a test, open | "Save a test from a call" sits 4px under Save test and looks like part of the form | open |
+| 06-83 | C | Write a test, 1440 | Boxes 1,079px wide for a short sentence | open |
+| 06-84 | C | Write a test | "Enough to walk through a whole guided call." is our words, not the owner's | open |
+| 06-85 | C | Facts and answers on an agent | The panel repeats the whole Teach form, so two "Teach" forms exist, and the fold is a page long | open |
+| 06-86 | C | Facts and answers, facts with no pin | Words start at 22px with nothing before them | open |
+| 06-87 | C | Try it, Ring my phone | The button is grey above the tick it waits for; the reason is only on tap or hover | open |
+| 06-88 | C | Try it, 1440 | The number box is 224px and Ring my phone sits under it; chat's box and Send share a line | open |
+| 06-89 | C | Try it and the training panel | "Nothing here reaches a real caller." is a line at 1440 and hidden behind ⓘ at 375 | open |
+| 06-90 | C | /agents/<id>, changes waiting | A bar drawn inside a panel, so its words are 34px in where others are 20 | open |
+| 06-91 | C | Put it live, failed | "Try again" keeps a red edge on a green button | open |
+| 06-92 | C | Put it live, success | "Saved; callers hear it once it is on" joins two thoughts with a semicolon | open |
+| 06-93 | C | /inbound/<line>, script summary | A step with no name shows as a bare "4."; the editor calls it "Step 4" | open |
+| 06-94 | C | /inbound/<line>, script summary | Quick facts and answers show only a count ("2 facts") while the goal is shown in full | open |
+| 06-95 | C | /inbound/<line>, summary buttons, 375 | Five or six controls wrap to three or four ragged rows | open |
+| 06-96 | C | /inbound/<line>, "Put back the script from before Pip" | Shown grey with "This is already your version." when there is nothing to put back | open |
+| 06-97 | C | /inbound/<line>, staff | Let Pip write it and Edit script are grey; the reason is only a hover title | open |
+| 06-98 | C | /inbound/<line>, Edit your script | A bordered box inside the section's panel; so is the Pip band above it | open |
+| 06-99 | C | /inbound/<line>, Edit your script | Ten general parts and then the steps, all alike, with no "Steps" heading or numbers | open |
+| 06-100 | C | /inbound/<line>, Edit your script, 375 | Each part's line is cut and no title gives the rest (six of fourteen). | open |
+| 06-101 | C | /inbound/<line>, Edit your script | "Close" is alone at the foot, 1,000px from the title | open |
+| 06-102 | C | /inbound/<line>, Stick to the steps | The same words as row title and as the label under it | open |
+| 06-103 | C | /inbound/<line>, a step | The label "Then go to… 1: | open |
+| 06-104 | C | /inbound/<line>, Quick facts | "In your callers' language, as callers should hear it." is repeated under every answer | open |
+| 06-105 | C | /inbound/<line>, editor labels and hints | Label and hint are the same 12px and look like one label in two lines | open |
+| 06-106 | C | /inbound/<line>, a step, 375 | "If they're confused" and "If they're busy" boxes are 244 by 40; 44 is the rule for touch | open |
+| 06-107 | C | /inbound/<line>, 375 | "Why?" is 32 by 16 to touch, in Suggested changes under What it notes | open |
+| 06-108 | C | /inbound/<line>, Let Pip write this part | The language list and box are squeezed (`px-1.5 py-0.5`, `px-2 py-1`), unlike every other field | open |
+| 06-109 | C | /inbound/<line>, 4 suggested changes | Three rules round one row of buttons: | open |
+| 06-110 | C | /inbound/<line>, 4 suggested changes | The count is said four times: | open |
+| 06-111 | C | /inbound/<line>, a change open to edit | The row turns wholly green with its own edge and sticks out 12px on both sides; the "added" colour then no longer means added | open |
+| 06-112 | C | /inbound/<line>, 4 suggested changes | Two names for one act: | open |
+| 06-113 | C | /inbound/<line>, "Pip could not fix everything" | "Edit it after you keep this, or keep your lines." has no button and "it" has no name | open |
+| 06-114 | C | /inbound/<line>, Pip band while a draft waits | "Let Pip write it" grey beside "Review Pip's script below first." | open |
+| 06-115 | C | /inbound/<line>, Pip's draft, 375 | "thousand rupees…." has four dots, and Show all hides one last line | open |
+| 06-116 | C | Checkboxes in the review and the teach list, 1440 | 16px, 24px on a phone by the shared rule, and set 1px low against the title | open |
+| 06-117 | C | Versions, all widths | "Put back" is beside a short reason but under a long one | open |
+| 06-118 | C | "The script changed" | The button is made by hand and sits outside the notice's bar, 14px left of its words | open |
+| 06-119 | C | "The script changed" | "Reload it and make your change again." The typed words are lost and it does not say so | open |
+| 06-120 | C | "The script changed" beside "A line needs fixing" | Two designs for the same kind of notice: | open |
+| 06-121 | C | Checks could not be read, /inbound/<line> | The retry is a small text button with no touch height | open |
+| 06-122 | C | Rehearse | "NOT RUN" is 11px in capitals, the smallest words in the app and our jargon | open |
+| 06-123 | C | Rehearse | Two lines say one thing: | open |
+| 06-124 | C | Rehearse, 1440 | "Fix this in the script" ends 46px short of the edge; "Start over" 12px short | open |
+| 06-125 | C | Rehearse, 375 | "Fix this in the script" is 8px further in than the words above it | open |
+| 06-126 | C | Rehearse | The typing box follows the chat instead of staying at the foot, so it moves with each answer; "Start over" is larger than its neighbour | open |
+| 06-127 | C | What it is told | A box that scrolls inside a drawer that scrolls. | open |
+| 06-128 | C | Need more? Ask us. | While loading, or if the read fails, the words show as plain text that looks like a dead link | open |
+| 06-129 | C | "Add a detail" empty box under What it notes, /inbound/<line> | "No details yet." has 48px on the left and 24 on the right | open |
+| 06-130 | C | This area's code, 35 uses in 20 files | `font-medium` asks for a weight the Nilo face does not have, so it looks like regular text | open |
+| 06-131 | C | Code comments | Two say what is no longer so: | open |
 | 16-24 | C | numbers rows | "Answered by" is said three ways in a row (sentence, label, select). | open |
 | 16-25 | C | numbers, 1440 | The side column runs about 580px past the list, leaving the left empty; more so with no numbers. | open |
 | 16-26 | C | numbers, limited permission | "Answered by" selects look exactly like live ones though they are off. | open |
