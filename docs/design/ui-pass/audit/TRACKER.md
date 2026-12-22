@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**2517 faults: 51 A (broken or unreadable), 648 B (clearly wrong), 1818 C (polish).** 22 of 21 areas are in.
+**2592 faults: 53 A (broken or unreadable), 671 B (clearly wrong), 1868 C (polish).** 23 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -29,6 +29,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [20-auth](20-auth.md) | Sign in, sign up, invitations, account and security, error pages | 1 | 17 | 59 |
 | [21-public](21-public.md) | Public website | 3 | 40 | 47 |
 | [31-after-save-first-run](31-after-save-first-run.md) | First run and sign-in, after the save (areas 04-first-run and 20-auth, second round) | 1 | 13 | 18 |
+| [39-keyboard-widths](39-keyboard-widths.md) | Keyboard, focus, odd widths, short windows, loading and print | 2 | 23 | 50 |
 
 | # | Severity | Where | What is wrong | Status |
 |---|---|---|---|---|
@@ -83,6 +84,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 21-2 | A | /developers, first sample and all endpoint tables, all widths | The white (or tinted) ground asked for never paints. | fixed 816bb40 |
 | 21-3 | A | /developers endpoint tables, 375 | Only the Request column shows; What it does and Permission are off screen. | open |
 | 31-6 | A | Account, mobile number: save, then Change and "Remove number" within 2 | The red button in "Remove your mobile number?" reads "✓ Done" before anything is removed, and stays so: | fixed 2c40b33 |
+| 39-1 | A | Every console page, client and operator, 1440 and 375 | Page Down, Space and End do nothing after a page opens. | open |
+| 39-2 | A | /credits, /invoice, /spend, /usage, /setup, /setup/existing-number, /v | An old address opens an empty cream page in the old look with the wrong title ('Agents', 'Dashboard', 'Operations'), then the whole frame turns white  | open |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | fixed 9973f1a |
 | 01-5 | B | Pip panel open, any screen, 1440 and 1024 | The 416px panel lies over the page and nothing moves aside: | open |
 | 01-6 | B | Pip panel header, 375 (and /assistant) | The title is not level with its buttons: | open |
@@ -731,6 +734,29 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 31-19 | B | A list the frame itself reads comes back malformed: /c/…, /c/…/agents, | The whole console goes, menu and logo too, for a bare "Something went wrong on this page." The operator is offered "Open your console" and "Go to the  | open |
 | 31-22 | B | /agents/new longer flow, name taken (409) | The reason shows on "Check and build", where the name cannot be changed: | open |
 | 31-30 | B | First run, from "Call me now" to the end of the call | No way to stop or go back if the number is wrong; only "Skip for now" is there. | open |
+| 39-3 | B | Every dialog that opens with focus on its panel: campaign Delete draft | Shift+Tab as the first key leaves the dialog and lands on the page behind it. | open |
+| 39-4 | B | Add credit drawer (from Add credit and from Try again), 1440 | Tab goes amount, method, 'Details', then out of the drawer to nothing, on every round. | open |
+| 39-5 | B | T/numbers, 'Add a number' drawer, 1440 | After 8 Tabs focus leaves the drawer. | open |
+| 39-6 | B | Pip's panel opened by a page button: 'Let Pip do this' (/calls, /leads | Escape puts focus on 'Ask Pip' in the top bar, not on the button that was pressed. | open |
+| 39-7 | B | /admin/ops/how-agents-speak/review, 320 | Change, Remove and Skip are about 63px wide and their words run over each other's key letters: | open |
+| 39-8 | B | /calls and /leads lists, 320 | The name column is about 100px, so badges break onto two lines, 'am' / 'pm' stands alone and each row is 210px tall. | open |
+| 39-9 | B | /settings/business opening hours, /setup, 320 | '09:00 AM' is cut to '09:00 A' under the clock icon in both boxes. | open |
+| 39-10 | B | /account 'Every device', and other settings rows with a wide button, 3 | The explanation is squeezed to about 60px: | open |
+| 39-11 | B | /leads table, 768 | 'Added' is cut and the row menu is off the screen; the 'Not coming' chip stands alone on a second line. | open |
+| 39-12 | B | /leads table, 1280 | The table is 1,618px in a 943px frame: | open |
+| 39-13 | B | Lists and settings, 1920 (measured on every console page) | The control stands over 1,000px of empty row from the words it belongs to on 50 addresses. | open |
+| 39-14 | B | Every client page while an announcement or maintenance notice is live, | The notice arrives last and pushes the whole console down 41px (top bar 0 to 41, title 88 to 129) after the page can be read and pressed. | open |
+| 39-15 | B | Every operator page, loading | The red 'Calls have stopped' strip arrives last and pushes the whole console down 38px (56 to 94), on about 35 pages. | open |
+| 39-16 | B | Every operator page, loading | First a bare grey outline in the middle of an empty window ('Checking your operator console'), no logo, bar or sidebar. | open |
+| 39-17 | B | /admin/ops, loading | Outbound calling, Protective slowdown, Telemarketer registration, Stuck messages and Engine agents all say 'Unknown' while loading, the same word as a | open |
+| 39-18 | B | /billing, loading | The page moves four times (.031, .102, .034, .317). | open |
+| 39-19 | B | Ctrl+P on any console page, client and operator | Prints one page only, with the sidebar and bar: | open |
+| 39-20 | B | Transcript, /calls/<id> | There is no way to print or save a transcript: | open |
+| 39-21 | B | Client top bar, 640px wide, with a live call (clear again at 767) | The magnifier and the green live dot are drawn on top of each other. | open |
+| 39-22 | B | Main client screens at 200% zoom on a laptop (720x450 seen) | The notice, the top bar and the phone's bottom bar together take about 155 of 450px, a third of the window, on every screen. | open |
+| 39-23 | B | Any drawer, Pip's panel or a menu near the right edge, with a failure  | The notice stands over what the person needs next: | open |
+| 39-24 | B | Add credit drawer, phone on its side (812x375) | The title and the pinned foot leave about 135px for the amounts: | open |
+| 39-25 | B | Folded two-column pages, 375 and 768: / , /data-rights, /make-a-call,  | Tab runs through one column to the end, then jumps back up the page: | open |
 | 01-26 | C | Sidebar, bell, dashboard, 1440 | One idea, three numbers: | open |
 | 01-27 | C | Sidebar collapsed, 1440 and 1024 | The same badge is red when open and a brown dot when collapsed. | open |
 | 01-28 | C | Sidebar, collapsed most of all | Inbound, Make a call, Phone numbers, Call logs and Call-backs are five nearly identical phone outlines; Agents and Call notices share one robot. | open |
@@ -2549,3 +2575,53 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 31-29 | C | First run, "Choose its voice", 375 | The page goes to the top when the voices arrive: | open |
 | 31-31 | C | Sent from /go-live to /agreements or /verify-business, finished there | No way back to the guide; the owner must know to open it again | open |
 | 31-32 | C | Account, email not verified, 375 | The address and "Not verified" stand at the right; once verified they stand at the left, so the line jumps | open |
+| 39-26 | C | About 147 routes walked: the Wide / Mobile switch (62 pages), every sc | Tab draws the browser's own hard black line, tight against the letters, where the next control has our green ring. | open |
+| 39-27 | C | Kit and pages, focus rings | Eight ring recipes in use: | open |
+| 39-28 | C | 128 places: every table or strip that could scroll | Tab stops on an empty frame even when nothing scrolls. | open |
+| 39-29 | C | /inbound/[id], /calls, /settings/business, /leads, /integrations, /cam | 171, 168, 161, 149, 145, 139, 135, 113, 101 and 100 Tab stops on one page. | open |
+| 39-30 | C | T/campaign-setup, 'Template wording', 1440 | Focus lands on it with 3/5 of the box below the window. | open |
+| 39-31 | C | /admin/ops/kit, 1440 | With rows chosen, Tab reaches rows hidden under the pinned selection bar. | open |
+| 39-32 | C | Drawers, Notifications, 'Waiting on us' | Open with focus on the close cross, so Enter shuts what was just opened. | open |
+| 39-33 | C | /leads, /make-a-call 'Booked for later', /settings/phone-numbers, 320 | Phone numbers break in two: | open |
+| 39-34 | C | /settings/alerts, 'I agree, send me WhatsApp alerts', 320 | The words sit 12px from the left edge and 4px from the right. | open |
+| 39-35 | C | Lead details, campaign screens, inbound line, 320 | Fold titles take 3 lines ('Lead / fields / job 1'); the suggested change text is about 45px wide. | open |
+| 39-36 | C | /inbound/[id]/callers, 320 | The badge touches the date: | open |
+| 39-37 | C | Campaign page head, 320 | The buttons wrap to rows that end at the right with a ragged left edge. | open |
+| 39-38 | C | T/* section strip, 320 (20+ pages) | The strip scrolls 302px sideways and nothing says so but an edge shade; the open section can be out of view. | open |
+| 39-39 | C | Billing tabs, lead-sources period, /admin/ops/alerts, reply-times, 320 | Switches are cut at the right by 24, 55 ('90…'), 7 and 123px. | open |
+| 39-40 | C | /admin/ops/maintenance 'Recent windows', 320 | Times cut at the right; scrolls 45px. | open |
+| 39-41 | C | T/spend 'By agent', 320 | A row's words are cut 13px ('trial coven'). | open |
+| 39-42 | C | Operator sidebar, every width | 'superadmin · all clients' ends in dots, 5px short. | open |
+| 39-43 | C | /admin/operators, 320 | The email address breaks in the middle of a word. | open |
+| 39-44 | C | /admin/ops/how-agents-speak, voice list, 320 | The choice is cut: | open |
+| 39-45 | C | /admin/ops/engine/bolna, all widths | An empty white box stands under the title. | open |
+| 39-46 | C | /roi, the calculator, 320 | The card ends 9px past its column (309 against 300) and labels are about 70px wide: | open |
+| 39-47 | C | /pricing, 320 | 'Clear voice' and 'Studio voice' pills touch (0px), the best-price row's words are flush with its fill, and the drawing's tabs are cut 10px. | open |
+| 39-48 | C | /solutions, drawing of the lead search, 320 | Its words end 12px past the window. | open |
+| 39-49 | C | Operator tables, 768 and 1280 | Sideways by: | open |
+| 39-50 | C | /performance, 768 | The 'Both ways' filter stands alone on the second row. | open |
+| 39-51 | C | /jobs/* and /partners, 768 | Three cards of about 200px, 14 letters to a line. | open |
+| 39-52 | C | Rows that mix kinds of control, all widths | Heights differ side by side: | open |
+| 39-53 | C | Title line under page names, loading: announcements, new-numbers, oper | One grey line becomes two lines of words and the page drops 22px (shift .10 to .66 on operator pages). | open |
+| 39-54 | C | /calls/<id>, /leads/<id>, /inbound/<id>, /follow-ups/<id>, /agents/<id | Three pages in a row: | open |
+| 39-55 | C | Most client pages, loading | Two grey shapes one after the other: | open |
+| 39-56 | C | new-numbers, whatsapp, voices, reply-times, pip-quality, balances, qa- | Grey shape unlike the page: | open |
+| 39-57 | C | /settings/alerts, /lead-sources, /improve, /knowledge, /inbound/<id>,  | Panels arrive one by one and push the rest down: | open |
+| 39-58 | C | /performance, /settings/alerts, /knowledge, loading | General words show first and are replaced: | open |
+| 39-59 | C | Client sidebar and bar, loading | The footer shows '?' and two dashes; the credit and live-call chips, 'New agent' and 'Add credit' arrive later and push the bar's other buttons left. | open |
+| 39-60 | C | /auth/accept-invitation and /auth/admin/bootstrap without a code, load | The whole form shows for a moment (Accept with Google, password boxes), then is swapped for 'This invitation link is missing its code'; the card jumps | open |
+| 39-61 | C | /auth/account, loading | After 'Checking your session' it goes on to /c/<business>/account by way of three different frames. | open |
+| 39-62 | C | Privacy notice, printed | The tilted red 'Draft for your advocate's review' stamp has its top and right edges cut off by the paper margin. | open |
+| 39-63 | C | Legal pages, printed | 28 sheets. | open |
+| 39-64 | C | /roi, printed | The calculator and result cards are split over pages 1 to 3; Sign in, Get started, the menu and the footer's links print. | open |
+| 39-65 | C | Both consoles, 639px and under | The logo leaves the bar, so no phone page carries our name until the drawer opens. | open |
+| 39-66 | C | Client and operator top bars, all widths | The same search stands at the left as 'Find' in one console and at the right as 'Search' in the other; it folds to an icon at 1279 in one and at 639 i | open |
+| 39-67 | C | /leads, 720px (also 200% zoom) | 'Name or last digits' sits 18px lower than the box beside it, 'Columns' stands alone at the right, 'Not coming' alone on a second line: | open |
+| 39-68 | C | / (dashboard), 720px | Four figures in a row of three: | open |
+| 39-69 | C | /integrations, 320 (seen with our own set of answers, as the sample da | Email addresses break as 'gmail.c / om'; Test, Disconnect and Connect another stack in three rows per account while Keys puts Test and Disconnect in o | open |
+| 39-70 | C | /data-rights, 'Why?' beside the title, 1366 | Two bubbles open at once: | open |
+| 39-71 | C | Client console, phone on its side (812x375) | The notice and bar hold the top 97px and one failure notice the bottom 110px, so 168px of the page is left. | open |
+| 39-72 | C | T/* section strips and /admin/ops/config groups, 375 and 768 | The focused link stays half out of view: | open |
+| 39-73 | C | /settings/business 'Your rules', /settings/lead-details 'Outcome meani | A box reached by Tab stops half under the phone's bottom bar (2/5 and 3/5 hidden). | open |
+| 39-74 | C | /admin, T overview, T/credits, 375 and 768 | Focus lands under Pip's round button: | open |
+| 39-75 | C | Some links and folds give no sign under the mouse: the lead's name and | Hovering changes nothing, or a 2% grey nobody can see, while the same kind of link beside it underlines or turns grey. | open |
