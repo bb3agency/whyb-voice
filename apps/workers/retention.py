@@ -103,6 +103,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.actions.grants import held_grants, withdraw
 from apps.api.callbacks import on_call
 from apps.api.compliance.dnc_recall import enqueue_erasure_recall
 from apps.api.compliance.processor_erasure import (
@@ -4126,6 +4127,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         if status != REQUIRED_STATUS:
             await withdraw_open_erasure(session, tenant_id=tenant_id)
             return "account_open"
+        grants = await held_grants(session, tenant_id=tenant_id)
 
         counts, held_until = await _erase_tenant_calls(
             session, tenant_id=tenant_id, request_id=request_id
@@ -4757,6 +4759,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             {"rid": request_id, "proof": json.dumps(proof)},
         )
 
+    await withdraw(grants)
     log.info(
         "tenant_erased",
         extra={

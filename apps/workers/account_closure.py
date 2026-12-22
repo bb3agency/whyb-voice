@@ -54,6 +54,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
+from apps.api.actions.grants import held_grants, withdraw
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.tenant_erasure import request_tenant_erasure
 from apps.api.core.alerting import alert
@@ -721,7 +722,9 @@ async def _clear_erased_accounts() -> tuple[int, int]:
     for tenant_id in await rotating_page(ERASED_WALK, _erased_accounts, limit=SWEEP_BUDGET):
         try:
             async with tenant_session(tenant_id) as scoped:
+                grants = await held_grants(scoped, tenant_id=tenant_id)
                 ended = await clear_erased_account(scoped, tenant_id=tenant_id)
+            await withdraw(grants)
         except Exception:
             failed += 1
             log.exception("erased_account_clear_failed", extra={"tenant_id": str(tenant_id)})
