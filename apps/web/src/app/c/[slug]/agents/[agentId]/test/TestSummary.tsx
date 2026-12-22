@@ -25,7 +25,7 @@ import { Popover } from "@/components/arc/popover";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { PipMark } from "@/components/illustration/pip";
 import { ProgressBar } from "@/components/interior/progress-bar";
-import { NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
+import { NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON, formatIST } from "@/components/ui";
 import type { TestConversations, TestRun } from "@/lib/api/script";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
@@ -63,11 +63,11 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 /**
  * Full width on a phone, where it is the one thing a thumb should find; its own size above
- * that. The primary uses the regular size, not `_SM`: a primary call to action deserves the
- * larger target (research row 7).
+ * that. Both use the regular size, not `_SM`: a primary call to action deserves the larger
+ * target (research row 7), and buttons of one row are one height.
  */
 const PRIMARY_WIDE = `${PRIMARY_BUTTON} w-full justify-center sm:w-auto`;
-const SECONDARY_WIDE = `${SECONDARY_BUTTON_SM} flex-auto justify-center whitespace-nowrap sm:flex-none`;
+const SECONDARY_WIDE = `${SECONDARY_BUTTON} flex-auto justify-center whitespace-nowrap sm:flex-none`;
 
 /**
  * "How this works": the explanation the screen no longer prints, one short line each, behind a
@@ -348,7 +348,7 @@ export function Verdict(props: NextStepProps) {
       ) : (
         <>
           {line && <p className="text-body font-semibold text-ink">{line}</p>}
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
             {step === "review" && !props.showingReview && (
               <button type="button" className={PRIMARY_WIDE} onClick={props.onReopen}>
                 See the fixes
@@ -380,7 +380,7 @@ export function Verdict(props: NextStepProps) {
             <div className="flex flex-wrap gap-2">
               {!retestLeads && (
                 <ActionButton
-                  variant="secondary-sm"
+                  variant="secondary"
                   className="flex-auto sm:flex-none"
                   status={props.runStatus ?? "idle"}
                   pendingLabel="Starting…"

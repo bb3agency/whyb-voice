@@ -245,7 +245,7 @@ export function WhatItKnows({
       ) : null}
 
       {filtered && shownPinned.length === 0 ? null : (
-        <div id={ANCHORS.pinned} className="scroll-mt-24">
+        <div id={ANCHORS.pinned} className="scroll-mt-24 empty:hidden">
           <PinnedFacts
             facts={shownPinned}
             all={pinned}
@@ -257,12 +257,12 @@ export function WhatItKnows({
       )}
 
       {/* Everything the business details tell every agent, together (D-968). */}
-      <div id={ANCHORS.business} className={`scroll-mt-24 ${STACK}`}>
+      <div id={ANCHORS.business} className={`scroll-mt-24 empty:hidden ${STACK}`}>
         {profile.data ? <BusinessBasics profile={profile.data} query={query} /> : null}
         <ProfileKnowledge query={query} />
       </div>
 
-      <div id={ANCHORS.facts} className="scroll-mt-24">
+      <div id={ANCHORS.facts} className="scroll-mt-24 empty:hidden">
         <Group
           title="Facts and answers"
           count={other.length}
@@ -296,7 +296,7 @@ export function WhatItKnows({
         </Panel>
       ) : (
         <>
-          <div id={ANCHORS.files} className="scroll-mt-24">
+          <div id={ANCHORS.files} className="scroll-mt-24 empty:hidden">
             <Group
               title="Files"
               count={files.length}
@@ -318,7 +318,7 @@ export function WhatItKnows({
           {/* Links only once there is one: an empty "Links" group would invite a kind of
               item whose words do not reach the agents yet (D-868). */}
           {links.length > 0 ? (
-            <div id={ANCHORS.links} className="scroll-mt-24">
+            <div id={ANCHORS.links} className="scroll-mt-24 empty:hidden">
               <Group
                 title="Links"
                 count={links.length}
@@ -341,7 +341,7 @@ export function WhatItKnows({
           <Skeleton rows={2} label="Loading your notes" />
         </Panel>
       ) : allNotes.length > 0 ? (
-        <div id={ANCHORS.notes} className="scroll-mt-24">
+        <div id={ANCHORS.notes} className="scroll-mt-24 empty:hidden">
           <Group
             title="Notes you wrote earlier"
             count={notes.length}
@@ -464,7 +464,7 @@ function PinnedFacts({
       action={
         canWrite && !adding ? (
           <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setAdding(true)}>
-            Add a pinned fact
+            Pin a fact
           </button>
         ) : undefined
       }

@@ -458,7 +458,9 @@ function PutLiveButton({
     );
   }
   const out = script.data;
-  if (!out.has_pending) {
+  // Either read is enough to offer it: the notice on the first tab reads the other one, and the
+  // server checks the version again before anything goes live.
+  if (!out.has_pending && (done || !waiting)) {
     return done ? (
       <span role="status" className="flex items-center gap-1.5 text-meta text-ink-muted max-sm:w-full">
         <Check aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />

@@ -90,7 +90,7 @@ export function TryIt({
         {panel.isError ? (
           <ProblemNotice what="Your test calls did not load." error={panel.error} onRetry={() => void panel.refetch()} />
         ) : (
-          <Skeleton rows={1} label="Checking your test calls" />
+          <Skeleton rows={5} label="Checking your test calls" />
         )}
       </PracticeFrame>
     );
@@ -243,7 +243,7 @@ function TrialTestCall({
 
   let body;
   if (panel.isPending)
-    body = <Skeleton rows={1} label="Checking your test calls" />;
+    body = <Skeleton rows={5} label="Checking your test calls" />;
   else if (panel.isError)
     body = (
       <ProblemNotice what="Your test calls did not load." error={panel.error} onRetry={() => void panel.refetch()} />

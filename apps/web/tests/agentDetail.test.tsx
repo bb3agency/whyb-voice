@@ -1179,6 +1179,24 @@ describe("putting a waiting script live from the header", () => {
     expect(JSON.parse(posted?.body ?? "{}")).toEqual({ expected_version: 9 });
   });
 
+  it("still offers Put it live when only one of the two reads says a change is waiting", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/agents/agent-1/pending": STAGED,
+        "/v1/agents/agent-1/script": {
+          script: { ...EMPTY_SCRIPT, opening_line: "Namaskaram." },
+          version: 9,
+          is_freeform: false,
+          has_pending: false,
+          standard_variables: [],
+        },
+      }),
+    );
+    await screen.findByText("Changes waiting to go live");
+    expect(await screen.findByRole("button", { name: "Put it live" })).toBeTruthy();
+  });
+
   it("offers no Put it live when nothing is waiting", async () => {
     await renderClientPage(page, routes());
     await screen.findByText("Reception");

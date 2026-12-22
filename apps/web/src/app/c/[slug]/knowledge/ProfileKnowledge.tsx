@@ -127,8 +127,9 @@ export function ProfileKnowledge({ query }: { query: string }) {
     <Link
       href={href(`/c/${session.orgSlug}/settings/business`)}
       className="text-meta text-brand-strong underline-offset-2 hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
+      aria-label="Edit in Business details"
     >
-      Business details
+      Edit
     </Link>
   );
   const info = <p>Saved in your business details. Change it here or there.</p>;
@@ -303,10 +304,10 @@ function ServiceRow({
       }}
       view={
         <>
-          <p className="text-body text-ink [overflow-wrap:anywhere]">
-            {item.name}
+          <p className="flex flex-wrap items-baseline gap-x-2 text-body text-ink">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
             {item.price_inr ? (
-              <span className="ml-2 tabular-nums text-ink-muted">{formatPayableINR(item.price_inr)}</span>
+              <span className="tabular-nums text-ink-muted">{formatPayableINR(item.price_inr)}</span>
             ) : null}
           </p>
           {item.notes ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{item.notes}</p> : null}

@@ -139,7 +139,7 @@ export function StepExamplesEditor({
   const blockWarnings = warningsAt(warnings, stageId, tag, null);
   const written = held.turns.filter((t) => t.trim()).length;
   return (
-    <div className="space-y-4" data-testid="examples">
+    <div className="max-w-prose space-y-4 text-body" data-testid="examples">
       <fieldset className="min-w-0">
         <legend className="flex w-full flex-wrap items-baseline justify-between gap-x-2">
           <span className={FIELD_LABEL}>Ways the agent says it</span>

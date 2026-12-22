@@ -47,6 +47,7 @@ import { useActAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 
 import { problemCode } from "./openingLineFix";
+import { Tick } from "./teamAlerts";
 
 /** The refusal code the API uses when this account has not confirmed what its calls hold. */
 const NEEDS_ATTESTATION = "caller_memory_attestation_required";
@@ -189,16 +190,11 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
           <div className="mt-3">
             <RestrictionNote reason={attest.reason} />
           </div>
-          <label className="mt-3 flex items-start gap-2 text-body text-ink">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              disabled={!attest.allowed}
-              checked={readStatement}
-              onChange={(event) => setReadStatement(event.target.checked)}
-            />
-            <span>I have read this and confirm it is true of my business.</span>
-          </label>
+          <div className="mt-3">
+            <Tick disabled={!attest.allowed} checked={readStatement} onChange={setReadStatement}>
+              I have read this and confirm it is true of my business.
+            </Tick>
+          </div>
           <ActionButton
             className="mt-4"
             status={confirming ? memoryFeedback.status : "idle"}

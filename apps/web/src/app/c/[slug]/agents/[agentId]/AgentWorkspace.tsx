@@ -180,7 +180,10 @@ export function AgentWorkspace({ slug, agentId }: { slug: string; agentId: strin
         <PageTop
           title="Loading…"
           back={{ href: href(`/c/${slug}/agents`), label: "All agents" }}
+          mark={<span aria-hidden className="block size-9" />}
           summaryPending
+          // The switch and Try it, which on a phone take a row of their own under the name.
+          actions={<span aria-hidden className="block h-9 w-full touch:h-11 sm:w-48" />}
         />
         <PageColumns
           side={

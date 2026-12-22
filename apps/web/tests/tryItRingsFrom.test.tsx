@@ -1,11 +1,11 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { TryIt } from "@/app/c/[slug]/agents/[agentId]/sections/tryIt";
 import type { TrialPanel } from "@/lib/api/trialCalls";
 
 import { agentRow } from "./fixtures/sharedReads";
-import { renderClientPage } from "./harness";
+import { noReply, renderClientPage } from "./harness";
 
 /**
  * WHERE AN AGENT'S TEST CALL RINGS FROM (D-1020): a paying account with a number of its own
@@ -96,5 +96,36 @@ describe("an agent's test call on a paying account", () => {
     });
     await waitFor(() => expect(screen.getByText(why)).toBeTruthy());
     expect(screen.queryByText(/rings you from your number/)).toBeNull();
+  });
+
+  it("holds Ring my phone while the call it placed is still on", async () => {
+    const { calls } = await tryIt("+919000000001", {
+      "POST /v1/trial/calls": { status: "queued", call_id: "call-9", caller_number: null, blocked_reason: null },
+      "/v1/trial/calls/call-9": {
+        id: "call-9",
+        agent_id: "agent-out",
+        agent_name: "Varsha",
+        status: "in_progress",
+        status_source: "call",
+        placed_at: new Date().toISOString(),
+        started_at: null,
+        duration_s: null,
+        outcome_tag: null,
+        business_outcome_label: null,
+        headline: null,
+        caller_number: null,
+      },
+      "/v1/calls/call-9": noReply(),
+      "/v1/me": noReply(),
+    });
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Ring my phone" }));
+    await screen.findByText("This test call");
+    const placed = () => calls.filter((call) => call.method === "POST" && call.path === "/v1/trial/calls").length;
+    expect(placed()).toBe(1);
+    // Long enough for the button's own "Calling" to pass: what holds it after that is the call.
+    expect(await screen.findByText("One call at a time.", undefined, { timeout: 4000 })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Ring my phone/ }));
+    expect(placed()).toBe(1);
   });
 });

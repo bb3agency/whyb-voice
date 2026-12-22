@@ -105,7 +105,11 @@ export function AddFile({ allowed, onShowList }: { allowed: boolean; onShowList:
         label="Your file or photo"
         hint={`One file, up to ${MAX_UPLOAD_MB} MB.`}
         accept={ACCEPT_ATTRIBUTE}
-        validate={sizeProblem}
+        // Named, as the server's own refusal under the same box is.
+        validate={(file) => {
+          const why = sizeProblem(file);
+          return why && `${file.name}: ${why}`;
+        }}
         disabled={disabled}
         onFiles={([file]) => send(file)}
         sending={sending ? { file: sending, percent } : null}

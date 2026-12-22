@@ -73,7 +73,7 @@ export function TeamAlertsPanel({ agent }: { agent: AlertAgent }) {
     }
   }, [loaded]);
 
-  if (rule.isLoading) return <Skeleton rows={3} />;
+  if (rule.isLoading) return <Skeleton rows={9} label="Loading its alerts" />;
   if (rule.error || !rule.data) {
     return (
       <ProblemNotice

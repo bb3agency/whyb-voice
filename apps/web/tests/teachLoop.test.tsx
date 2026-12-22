@@ -10,6 +10,7 @@ import { TryChat } from "@/components/improvement/TryChat";
 import { STAYED_QUIET } from "@/components/rehearse/rehearseModel";
 import type { Me } from "@/lib/api/client";
 import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launcher";
+import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { noContent, problem, renderClientPage, stillLoading, type Routes } from "./harness";
@@ -508,6 +509,16 @@ describe("saved tests and the chat", () => {
     await waitFor(() => expect(calls.filter((c) => c.path === "/v1/agents/agent-1/try-chat")).toHaveLength(2));
     const second = JSON.parse(calls.filter((c) => c.path === "/v1/agents/agent-1/try-chat")[1]?.body ?? "{}");
     expect(second).toEqual({ message: "delivery?", session: "vr_1" });
+  });
+
+  it("counts a typed line as unsaved until it is sent", async () => {
+    await renderClientPage(<TryChat agentId="agent-1" />, { "/v1/me": ME, ...chatReadiness(null) });
+    const box = await screen.findByLabelText("What the caller says");
+    expect(hasOpenDrafts()).toBe(false);
+    fireEvent.change(box, { target: { value: "chilli undha?" } });
+    expect(hasOpenDrafts()).toBe(true);
+    fireEvent.change(box, { target: { value: "" } });
+    expect(hasOpenDrafts()).toBe(false);
   });
 
   it("says that the agent stayed quiet where it would on a call", async () => {

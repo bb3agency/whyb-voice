@@ -135,7 +135,13 @@ function Training({ agent, slug }: { agent: Agent; slug: string }) {
         side={
           <InOrder place={3}>
             <div id={TRY_PANEL_ANCHOR} className="scroll-mt-4">
-              <Section panel headingLevel={3} title="Try it" description="Nothing here reaches a real caller.">
+              <Section
+                panel
+                headingLevel={3}
+                title="Try it"
+                description="Nothing here reaches a real caller."
+                descriptionOnPhone
+              >
                 <PanelSections>
                   <TryItOn agentId={agent.id} slug={slug} value={tryOn} onChange={setTryOn} />
                   {tryOn === BUSINESS ? (

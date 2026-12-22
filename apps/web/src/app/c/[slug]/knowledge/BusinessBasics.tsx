@@ -68,8 +68,9 @@ export function BusinessBasics({ profile, query }: { profile: BusinessProfile; q
         <Link
           href={href(`/c/${session.orgSlug}/settings/business`)}
           className="text-meta text-brand-strong underline-offset-2 hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
+          aria-label="Edit in Business details"
         >
-          Business details
+          Edit
         </Link>
       }
     >

@@ -373,7 +373,7 @@ function ReviewRow({
           type="checkbox"
           checked={item.keep}
           onChange={(event) => onChange({ keep: event.target.checked })}
-          className="mt-1 h-4 w-4 shrink-0 accent-brand-strong"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-brand-strong"
           aria-label={`Keep: ${item.text}`}
         />
         <div className="min-w-0 flex-1 space-y-2">

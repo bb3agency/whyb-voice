@@ -351,4 +351,4 @@ function MarkWrongButton({
 }
 
 const MARK_WRONG =
-  "press inline-flex min-h-8 touch:min-h-11 items-center rounded-md px-2 text-meta font-emphasis text-ink-muted hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+  "press -ml-2 inline-flex min-h-8 touch:min-h-11 items-center rounded-md px-2 text-meta font-emphasis text-ink-muted hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
