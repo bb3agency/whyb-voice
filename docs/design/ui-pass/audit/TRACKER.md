@@ -3,13 +3,14 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**1041 faults: 24 A (broken or unreadable), 287 B (clearly wrong), 730 C (polish).** 10 of 21 areas are in.
+**1152 faults: 26 A (broken or unreadable), 319 B (clearly wrong), 807 C (polish).** 11 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
 | [01-client-shell](01-client-shell.md) | Client shell | 3 | 22 | 64 |
 | [02-kit](02-kit.md) | The shared kit (key 02-kit) | 1 | 11 | 22 |
 | [03-dashboard-results](03-dashboard-results.md) | Dashboard and results: /c/sri-clinic, /attention, /improve, /performance, /quality; components/improve, compon | 3 | 18 | 35 |
+| [05-agent-page](05-agent-page.md) | Agents list and one agent's page (05-agent-page) | 2 | 32 | 77 |
 | [06-script-knowledge](06-script-knowledge.md) | Script, test and knowledge (06-script-knowledge) | 0 | 24 | 107 |
 | [08-leads](08-leads.md) | Leads, lead page, lead sources, lead details | 3 | 46 | 79 |
 | [11-integrations](11-integrations.md) | 11 Integrations, API keys, Google/Zoho/HubSpot return page, WhatsApp, and the Integrations section on campaign | 5 | 51 | 61 |
@@ -27,6 +28,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-1 | A | /c, staff, all widths | "Add credit" in Credit and spend is offered to staff, and leads to a page that only says "Only the account owner can see spending." The page head hide | open |
 | 03-2 | A | /performance, phone | Three tables lose a fact on a phone with nothing in its place: | open |
 | 03-5 | A | /c, pinned card, renaming | On a phone the name field is left 73px wide (28 high): | open |
+| 05-1 | A | Actions tab, 375, every row with its own settings (Tool 1, 2, 3), payi | "Has its own settings. | open |
+| 05-2 | A | Voice tab, How it sounds, Speed and Loudness, all widths, keyboard and | Arrow keys cannot move the slider off Normal. | open |
 | 08-1 | A | /leads table, a person whose name is one long unbroken word (an email) | The name runs over Phone, Stage and Owner; four columns print on top of each other and cannot be read | open |
 | 08-2 | A | /leads table and phone cards, any choice or many-part detail, all widt | A choice prints in its stored form ("site_visit"), several answers run together ("Braces,Cleaning"), a detail in parts prints "[object Object]". | open |
 | 08-3 | A | /settings/lead-details, How calls end, all widths | The bin deletes an outcome at once: | open |
@@ -95,6 +98,38 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-19 | B | /improve and campaign / line Improve, phone and side column | When a card's small line wraps, its i jumps to the far right edge and hangs between the two lines, away from the words (4 of 9 cards at 375, two at 14 | open |
 | 03-20 | B | Fields in a row: What it knows chat, performance filters, answer forms | A field meant to have no top margin keeps 4px: | open |
 | 03-53 | B | What it knows and /knowledge, answering a question | One row of three buttons at three heights and two word sizes: | open |
+| 05-3 | B | Agent header, "Taking calls" switch, 1440 and 375 | One tap stops all calls and frees the agent's numbers with no question asked. | open |
+| 05-4 | B | Try it in the header and in every list row, 375 | Lands on What it knows showing Questions to answer; the Try it panel is about 1,500px further down the page. | open |
+| 05-5 | B | Tour, last step "Try it before callers do", 375 | The ring is drawn round the announcement banner at the top, not round Try it, which is scrolled away under the top bar | open |
+| 05-6 | B | Voice tab, 1440 and 375 | A voice picked but not saved is lost without a word when another tab is pressed. | open |
+| 05-7 | B | Voice tab: How it sounds sliders and emotion, the "Teach" box; What it | Same loss. | open |
+| 05-8 | B | Settings, What it is, Name, 1440 (375 shares the code) | Clear the name and nothing happens: | open |
+| 05-9 | B | Voice tab: Use this voice refused; Settings: Save model refused; 1440  | The reason appears at the top of the list, the button at the bottom turns to "Try again" with no reason beside it. | open |
+| 05-10 | B | Voice tab, staff, 1440 | Staff can pick a voice, move sliders, press Hear it and Save, though the server lets only the owner do it; nothing says so. | open |
+| 05-12 | B | Settings, staff | The same sentence "Only an account owner can change…" up to six times on one page (header, call handling, transfer, model, what it is, delete) | open |
+| 05-13 | B | "Review and put live" and "Put it live", 1440 and 375 | The dialog shows nothing to review: | open |
+| 05-14 | B | Voice tab, Voice callers hear, all widths | The value reads "Chosen"; the voice's name is only in the small line under the label ("Callers hear Anika.") | open |
+| 05-15 | B | Voice tab, saved voice | No card carries "In use" when the voice heard (Anika) is not in the list; the owner sees two voices, neither marked, and cannot tell what is chosen | open |
+| 05-16 | B | Voice tab, 1440 | Two panels in one column called "How it sounds" and "How it should sound" | open |
+| 05-17 | B | Voice tab, How it should sound | 25 words of explanation in the panel, over three lines | open |
+| 05-18 | B | Voice tab, notes, 1440 and 375 | The ✕ stands 44px in from the edge the rest of the column uses (1088 against 1132; 298 against 342), so at 375 "am" and "pm" drop to a line of their o | open |
+| 05-19 | B | Everywhere on these routes that uses ActionButton | Buttons far wider than their words, uneven beside a neighbour: | open |
+| 05-20 | B | What it knows chat (Send 39 beside a 35 field), Voice notes (Teach 39  | Button taller than its field and 4px higher, so the pair does not line up | open |
+| 05-21 | B | Settings, Transfer to a person, 1440 | Three heights on one line: | open |
+| 05-22 | B | Settings, Longest one call may run, all widths | The row says "10 minutes", the editor asks for seconds and, while the standard limit applies, opens empty | open |
+| 05-23 | B | Settings, seven call rows and Background sound, "Change" | Change opens no value to change: | open |
+| 05-24 | B | What it knows, answer form, 1440 and 375 | Three buttons in a row, three sizes: | open |
+| 05-25 | B | What it knows, answer form | The big box has no label and no example; 34px of empty space above it. | open |
+| 05-26 | B | What it knows, "Not something we answer", 375 | Opens a second form under the first: | open |
+| 05-27 | B | Settings, It also replies in, all widths | Tick boxes are browser blue (13px at 1440) where every other tick box is deep green 16px | open |
+| 05-28 | B | Settings, Remembering callers, statement to confirm | Same bare tick box | open |
+| 05-29 | B | Agent page broken or not found, all tabs, all widths | The page is headed "Agents" on one agent's page, under a link that says "All agents"; the not-found text is "Not found / No such agent." | open |
+| 05-30 | B | Agent page loading | Also headed "Agents", with eight grey bars like a list, so the wrong page seems to open | open |
+| 05-31 | B | List, broken | Two identical red boxes, "We could not load this.", that do not say what each one is | open |
+| 05-32 | B | List and agent page, broken | "Try again in a minute." but no button to do it | open |
+| 05-33 | B | Actions tab, "Has its own settings. Use the shared ones" | One tap throws away this agent's own settings; no question, no undo | open |
+| 05-34 | B | Settings, 1440 and 375 | Too much on one tab: | open |
+| 05-35 | B | Settings, What it is, direction and purpose, 1440 | Five tall cards (90px each) stacked one under another in the narrow column to answer two short questions | open |
 | 06-1 | B | /knowledge, any, all widths: a fact, a pinned fact, a service, a commo | Remove deletes at once: | open |
 | 06-2 | B | /knowledge, pinned facts, 1440 | Five equal buttons (up, down, Edit, Unpin, Remove, 102 to 105px each) take 537px, so the fact gets 134px: | open |
 | 06-3 | B | /knowledge, facts, 375 | Edit and Pin on one line, Remove alone under them (103+6+105+6+104 = 324 in 309). | open |
@@ -452,6 +487,83 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-54 | C | /c, trial, test call | Half a number (98765) is answered with "Tick that this number is your own.", not "Finish the number". | open |
 | 03-55 | C | /improve, Past weeks | "Past weeks" is offered with none to show; pressed, it says "No earlier weeks yet." 4px under the button. | open |
 | 03-56 | C | An Inbound line's Improve fold, 1440 | Cards side by side end at different heights: | open |
+| 05-11 | C | Settings, How it handles calls, staff | "Only an account owner can change how this agent ends its turn and its calls." sits in the middle of the list, after two rows, one of which staff may  | open |
+| 05-36 | C | Voice, Settings, header | One rate written several ways: | open |
+| 05-37 | C | Settings, Model cards Plus and Pro | The same amount twice, one line under the other | open |
+| 05-38 | C | Voice cards | The price under the heading is repeated on every card below it; on trial the heading says "From" and the card "from" | open |
+| 05-39 | C | Voice tab | "2 of 2 voices can be chosen today." tells the owner nothing | open |
+| 05-40 | C | Voice tab, first panel | No heading, though every panel beside it has one | open |
+| 05-41 | C | Voice tab | "Platform default. | open |
+| 05-42 | C | Voice tab, cards | One card per row takes half the width and leaves the other half empty when a group has one voice | open |
+| 05-43 | C | Voice (First language, Also speaks), Settings (Main language, It also  | Two names each for the same two settings | open |
+| 05-44 | C | Settings, Model | Jargon and repeats: | open |
+| 05-45 | C | Settings, Model | Chip "the model running now" starts with a small letter; every other chip starts with a capital, and Voice says "In use" | open |
+| 05-46 | C | Settings, call rows (8 of 10) and Background sound | "WHYB Voice default" under almost every row | open |
+| 05-47 | C | Settings, Wait for them to say hello, open | Label and hint appear twice, one above the other, and the way out is "Close" while the first row's is "Cancel" | open |
+| 05-48 | C | Settings, Longest one call, open, 1440 | Field 35, Set limit 28, Cancel 30 on one line | open |
+| 05-49 | C | Settings, transfer rows | Note box starts at x 70 in row 1 and 72 in rows 2 and 3; the Available switch starts at 77, in line with neither | open |
+| 05-50 | C | Settings, transfer rows | "Note for this agent (optional)" repeated for each person; three lines per person before a note exists | open |
+| 05-51 | C | Voice cards, model cards, direction and purpose cards | Three designs for one chosen card: | open |
+| 05-52 | C | Settings, under the direction cards | "On a live agent, this changes…" sits about 2px under the green border of the last card | open |
+| 05-53 | C | Settings, Delete this agent, Lakshmi | Three times the same word: | open |
+| 05-54 | C | Delete from the list and from Settings | One act, two designs: | open |
+| 05-55 | C | Header ⋯ menu | Holds a single item, "Delete…", most of the time, and it does not delete: | open |
+| 05-56 | C | Delete dialog, working agent | "Asha is taking calls / Switch it off first. | open |
+| 05-57 | C | Header line, 1440, 1024, 375 | "Switched on to answer and make calls. | open |
+| 05-58 | C | Header | Being live is said three times: | open |
+| 05-59 | C | Header, 1440, 1024 | Buttons line up with "All agents" (y 48) instead of the name (y 71) | open |
+| 05-60 | C | Header and list | Neighbouring buttons of two heights: | open |
+| 05-61 | C | "Taking calls" switch, Available, Let callers reach your team, Remembe | The words sit about 3px higher than the switch's middle (147 against 150) | open |
+| 05-62 | C | Header, 375, long name | Letter tile floats at the middle of a five-line name and "Live" drops to a line of its own at the far left, under the tile | open |
+| 05-63 | C | Tabs, all widths | The "15" badge is beige while the same number inside is an amber chip; it stands outside the green tint of the open tab, 4px from it, but about 16px f | open |
+| 05-64 | C | Tabs, 375 | Three of six tabs show; a grey smudge at the edge is the only sign of more | open |
+| 05-65 | C | Header, 375 | Six stacked rows (link, name, two or three detail lines, switch, Try it, two links, tabs) before any content: | open |
+| 05-66 | C | Deleted agent, 375 and 1440 | "Model it thinks with", "Follows the standard default", "Change it for every agent" and "Bring it back to change…" twice, for an agent nobody can use | open |
+| 05-67 | C | List, 375 | Facts break in the middle: | open |
+| 05-68 | C | List, 375 | Try it and ⋯ take a row of their own, so each agent is about 200px tall and only two fit on a screen | open |
+| 05-69 | C | List, agent with no calls | "Today: | open |
+| 05-70 | C | List, long name, 1440 | The name wraps and its chip drops below it, making the row 127px against 79 | open |
+| 05-71 | C | List, chips against badges | Chips "Working / Off / Not live yet", badges "Live / Ready, not taking calls / Being set up", heading "2 of 3 live": | open |
+| 05-72 | C | List, search box (shown from 6 agents), 375 | The hint "Find an agent" is 12px at 375, well under the 15 to 16px of other fields on phone | open |
+| 05-73 | C | List, "Deleted (3)" at 1440 | Title and the words beside it are not on one line: | open |
+| 05-74 | C | Folds here against folds on What it knows | On the list the hint sits beside the title; in Facts and answers and Test your agent it sits below, and the arrow is higher | open |
+| 05-75 | C | List, When changes reach callers | Two bold lines and a loose "Script decides content." do not explain; "Always on." hangs with no subject | open |
+| 05-76 | C | List, both folds | 12px between these two panels, 20px between all others | open |
+| 05-77 | C | What it knows, Mistakes on real calls | 40px empty under the last row at 1440 (44 at 375) against 22 (20) above | open |
+| 05-78 | C | What it says, Ready for calls, 375 | 40px under against 20 over when closed | open |
+| 05-79 | C | What it says, How ready it is, score fold open | 42px under against 22 over (375: | open |
+| 05-80 | C | Settings, How it handles calls, last editor open; Actions, 375 | 39px under against 20 over; 41 against 20 | open |
+| 05-81 | C | Voice, Background sound panel | More space above and below the single row (about 30px) than in any other panel | open |
+| 05-82 | C | What it says and Settings at 1440, rows with "Its jobs" | The icon stands left of the job name but the second line starts under the icon, not under the name | open |
+| 05-83 | C | What it says, two panels "Ready for calls" and "How ready it is" | Two answers to one question, one above the other; with no job they disagree: | open |
+| 05-84 | C | How ready it is | Buttons under "Fix these to raise it" have "Why?" folds but no sentence saying what each fixes; three buttons in a pile with uneven right edges | open |
+| 05-85 | C | What it says, start-of-call panel, 375 | "Change for all calls" falls between the heading and its text, pushing the text away | open |
+| 05-86 | C | Section headings with an action, 375 (Add or change, Change in Lead de | Same: | open |
+| 05-87 | C | What it knows, Test your agent, running | Said four ways in one panel: | open |
+| 05-88 | C | What it knows, Facts and answers, open | First list starts 22px in with an empty space where a pin would be, straight under "54 things", without a heading; then a second and third list of fac | open |
+| 05-89 | C | What it knows, Knows by heart | Heading "Knows by heart", next line "Knows 3 facts by heart" | open |
+| 05-90 | C | What it knows, "Not something we answer" | Starts 12px in from the words above and below | open |
+| 05-91 | C | What it knows, Try it, Call | The tick "This number is my own" comes after the button it unlocks, so Ring my phone looks broken | open |
+| 05-92 | C | What it knows, Call, after a refusal, 375 | The reason is under the tick and the count, about 130px below the button | open |
+| 05-93 | C | What it knows, Try it | "Try it", "Try it on", "Just the business. | open |
+| 05-94 | C | Voice, notes | "Retire one to add another", "Could not retire the note"; "website" and "Telugu" beside each note without meaning | open |
+| 05-95 | C | Voice, notes box, 1440, 1024, 375 | The example is cut: | open |
+| 05-96 | C | Settings rows, 375 | When a label wraps, its ⓘ jumps to x 258, away from the words, and Change sits about 10px lower than the label's first line (all rows with a two-line  | open |
+| 05-97 | C | Details drawer, 375 and 1440 | Set up row: | open |
+| 05-98 | C | Details drawer | A filled Run test that "Runs for real: | open |
+| 05-99 | C | Details drawer | Links in the On in row are black and underlined; links everywhere else on the page are green without a line | open |
+| 05-100 | C | Actions tab, staff | Details is dimmed for staff, so they cannot even read what an action does | open |
+| 05-101 | C | Actions tab | A switch can be on beside an amber "Not connected", so it reads on and not working at once | open |
+| 05-102 | C | Actions, Live information | "No extra charge. | open |
+| 05-103 | C | Settings, Alerts | The tick needs a Save below it (101 wide, grey) while the switches on the same page save at once | open |
+| 05-104 | C | Settings, Alerts, 1440 | About 60px of empty space between the Save button and "After the call", against 20 elsewhere in the panel | open |
+| 05-105 | C | Settings, 1440 | Descriptions break early: | open |
+| 05-106 | C | Tour, first step, 1440 | The card opens 88px over the side menu | open |
+| 05-107 | C | Settings panels | Raw `text-sm`, `text-xs`, `font-medium` instead of the kit's `text-body`, `text-meta` (small lines come out 12px, others 13.5) | open |
+| 05-108 | C | Settings, Longest one call, 375 | Minus and plus are 42px high, under the 44 a finger needs | open |
+| 05-109 | C | Empty agent page | "Nothing spent this month" and "₹2.5 / min" shown before any call; with no credit the rate vanishes with no word | open |
+| 05-110 | C | Settings, Leads and calling hours | A whole panel for one link | open |
+| 05-111 | C | Delete dialog on the list against "Switch off Tool 1 for Asha?" on Act | Bullets start at the words' edge in one dialog and 20px in, with other dots, in the other | open |
 | 06-25 | C | The rest of row 4 | Notices that never say what failed | open |
 | 06-26 | C | Small filled button beside a small outlined one | 28 beside 30px (37 beside 35 in the large size). | open |
 | 06-27 | C | Questions to answer, answer form, all widths | "Save answer" 28 beside "Say it" 35 and "Cancel" 30: | open |
