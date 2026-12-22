@@ -173,9 +173,9 @@ describe("D1-05/06 the new-client success box says the status in words and the n
       },
       "/v1/admin/onboarding/unfinished": [],
     });
-    fireEvent.change(screen.getByPlaceholderText("Sri Traders"), { target: { value: "Sunrise Clinic" } });
+    fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "Sunrise Clinic" } });
     fireEvent.click(await screen.findByRole("radio", { name: /^Clinic/ }));
-    fireEvent.change(screen.getByPlaceholderText("owner@business.com"), {
+    fireEvent.change(screen.getByLabelText(/^Email/), {
       target: { value: "owner@sunrise.example" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Create and invite" }));
@@ -184,7 +184,7 @@ describe("D1-05/06 the new-client success box says the status in words and the n
     expect(text).toContain("status Onboarding.");
     expect(text).not.toContain("status onboarding");
     expect(text).not.toMatch(/registering with/);
-    expect(text).toContain("Owner gets a number from Go live");
+    expect(text).toContain("The owner gets a number from Go live");
   });
 });
 
@@ -193,7 +193,7 @@ describe("D1-07 a failed holds queue says so once", () => {
     const { container } = renderAdminPage(<HeldAccountsPage />, {
       [HOLDS_PATH]: problem(503, { title: "Unavailable", status: 503, retryable: true }),
     });
-    await screen.findByText(/Hold queue did not load/);
+    await screen.findByText(/Held accounts did not load/);
     expect(container.querySelectorAll("[data-notice]").length).toBe(1);
     expect(screen.getByRole("button", { name: /try again/i })).toBeTruthy();
   });
@@ -344,7 +344,7 @@ describe("D1-09 a view-as operator is not offered the owner's acts on do-not-cal
     });
     const add = (await screen.findByRole("button", { name: "Add a key" })) as HTMLButtonElement;
     await waitFor(() => expect(add.disabled).toBe(true));
-    expect((screen.getByRole("button", { name: "Disconnect AiSensy key" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Disconnect AiSensy key" })).toBeNull();
     expect((screen.getByRole("button", { name: "Test AiSensy key" }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByText(/cannot connect or remove an account from a view-as session/)).toBeTruthy();
   });

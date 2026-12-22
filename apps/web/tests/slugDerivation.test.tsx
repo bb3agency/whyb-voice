@@ -27,18 +27,25 @@ import { renderAdminPage } from "./harness";
 
 const TENANTS = "/v1/admin/tenants";
 const UNFINISHED = "/v1/admin/onboarding/unfinished";
+const ADMIN_ME = "/v1/admin/me";
+const OPERATOR = {
+  realm: "admin",
+  user_id: "0192f0aa-7777-7000-8000-0000000000f2",
+  role: "operator",
+  permissions: ["org:read", "agents:read", "agents:write", "admin:tenants"],
+};
 
 const TELUGU = "మా క్లినిక్";
 const HINDI = "नमस्ते क्लिनिक";
 
 function fillName(value: string) {
-  fireEvent.change(screen.getByPlaceholderText("Sri Traders"), {
+  fireEvent.change(screen.getByLabelText("Business name"), {
     target: { value },
   });
 }
 
 function slugInput(): HTMLInputElement {
-  return screen.getByPlaceholderText("sri-traders") as HTMLInputElement;
+  return screen.getByLabelText(/^Web address/) as HTMLInputElement;
 }
 
 describe("the preview both signup surfaces share", () => {
@@ -74,12 +81,13 @@ describe("the new-client wizard", () => {
     const { container } = renderAdminPage(<NewClientPage />, {
       [TENANTS]: { detail: "never reached" },
       [UNFINISHED]: [],
+      [ADMIN_ME]: OPERATOR,
     });
 
     fillName(TELUGU);
 
     expect(container.textContent).toContain(
-      "We cannot build a web address out of that business name",
+      "Type an address in English letters",
     );
     // Required, so the browser stops the submit that the server would refuse anyway.
     expect(slugInput().required).toBe(true);
@@ -90,15 +98,16 @@ describe("the new-client wizard", () => {
     const { container } = renderAdminPage(<NewClientPage />, {
       [TENANTS]: { detail: "never reached" },
       [UNFINISHED]: [],
+      [ADMIN_ME]: OPERATOR,
     });
 
     fillName(TELUGU);
     fireEvent.change(slugInput(), { target: { value: "ma-clinic" } });
 
     expect(container.textContent).not.toContain(
-      "We cannot build a web address",
+      "Type an address in English letters",
     );
-    expect(container.textContent).toContain("ma-clinic");
+    expect(slugInput().value).toBe("ma-clinic");
     expect(slugInput().required).toBe(false);
   });
 
@@ -106,12 +115,13 @@ describe("the new-client wizard", () => {
     const { container } = renderAdminPage(<NewClientPage />, {
       [TENANTS]: { detail: "never reached" },
       [UNFINISHED]: [],
+      [ADMIN_ME]: OPERATOR,
     });
 
     // An empty form is not a form with a problem — the sentence appears when the operator
     // has typed a name we cannot use, not on arrival.
     expect(container.textContent).not.toContain(
-      "We cannot build a web address",
+      "Type an address in English letters",
     );
     expect(slugInput().required).toBe(false);
   });
