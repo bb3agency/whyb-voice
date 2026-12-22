@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { ToastProvider } from "@/components/arc/toast";
 import { BestHoursCard } from "@/components/improve/BestHoursCard";
 import { OpeningTestCard, listSizeWords } from "@/components/improve/OpeningTestCard";
 import { RetrySpreadCard } from "@/components/improve/RetrySpreadCard";
@@ -155,6 +156,14 @@ describe("the best time to call card", () => {
       const sent = view.calls.find((c) => c.path === `${BASE}/best-hours/auto`);
       expect(sent?.body).toBe(JSON.stringify({ on: true }));
     });
+  });
+
+  it("says what the switch saved, as the switches beside it do (34-36)", async () => {
+    await renderClientPage(<ToastProvider>{card(bestHours(MEASURED))}</ToastProvider>, {
+      [`PUT ${BASE}/best-hours/auto`]: insights(),
+    });
+    fireEvent.click(screen.getByRole("switch", { name: /Let Pip do this/ }));
+    expect(await screen.findByText("Pip narrows the hours once it is clear")).toBeTruthy();
   });
 });
 

@@ -41,7 +41,10 @@ export function BestHoursCard({
     successToast: (_, vars) => (vars === "apply" ? "Calling hours narrowed" : "Calling hours put back"),
   });
   const auto = useBestHoursAuto(session, campaignId);
-  useActionFeedback(auto, { errorDisplay: "inline" });
+  useActionFeedback(auto, {
+    errorDisplay: "inline",
+    successToast: (_, on) => (on ? "Pip narrows the hours once it is clear" : "Pip leaves your hours alone"),
+  });
   const best = data.best;
   const applied = data.applied;
   const busy = move.isPending || auto.isPending;

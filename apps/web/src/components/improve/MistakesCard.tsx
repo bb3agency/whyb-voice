@@ -45,7 +45,7 @@ export function MistakesCard({ slug, holder }: Pick<ImproveCardProps, "slug" | "
                       <StatusPill tone={fix.tone}>{fix.words}</StatusPill>
                       <Link
                         href={href(`/c/${slug}/calls/${m.last_call_id}`)}
-                        className={`${TEXT_ACTION_SM} -mx-2`}
+                        className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}
                         aria-label={`Open the latest call: ${m.label}`}
                       >
                         Latest call

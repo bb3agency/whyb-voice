@@ -99,7 +99,7 @@ function Review({ slug, callId, placedAt }: { slug: string; callId: string; plac
           )}
         </>
       )}
-      <Link href={href(`/c/${slug}/calls/${callId}`)} className={TEXT_ACTION}>
+      <Link href={href(`/c/${slug}/calls/${callId}`)} className={`${TEXT_ACTION} -mb-1.5 touch:-mb-3`}>
         Open the test call
       </Link>
     </div>

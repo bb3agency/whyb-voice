@@ -92,9 +92,9 @@ function StepBars({
       {steps.map((s) => {
         const isWorst = s.step === worst;
         return (
-          <li key={s.step} className={isWorst ? "rounded-sm bg-warn-soft -mx-1.5 px-1.5 py-1" : ""}>
+          <li key={s.step}>
             <div className="flex items-baseline justify-between gap-3 text-meta">
-              <span className="min-w-0 text-ink [overflow-wrap:anywhere]">
+              <span className={`min-w-0 text-ink [overflow-wrap:anywhere] ${isWorst ? "font-semibold" : ""}`}>
                 <span className="text-ink-muted tabular-nums">{s.step}.</span> {s.name}
                 {isWorst && <span className="sr-only"> (most people stop here)</span>}
                 <span className="sr-only">

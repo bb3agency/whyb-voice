@@ -40,22 +40,27 @@ export function ImproveCard({
   children: ReactNode;
 }) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
-  // Beside the title: at the end of the hint it was pushed to the far edge wherever that wrapped.
-  const tip = info ? (
-    <InfoTip label={title.toLowerCase()} align="start">
-      {info}
-    </InfoTip>
-  ) : null;
+  // In the title's own line, as `Section`'s: held to its last word, and no taller than it.
+  const heading = (size: string) => (
+    <div className={`${size} [overflow-wrap:anywhere]`}>
+      <Heading className={`inline ${size} text-ink`}>{title}</Heading>
+      {info ? (
+        <>
+          {"\u2060"}
+          <InfoTip label={title.toLowerCase()} align="start" className="-my-1 ml-1">
+            {info}
+          </InfoTip>
+        </>
+      ) : null}
+    </div>
+  );
   // Campaigns draw this card too and keep the frame below.
   if (useLook()) {
     return (
       // The panel fills the section, so two cards side by side in a grid end on one line.
       <section aria-label={title} className="flex flex-col *:flex-1">
         <Panel>
-          <div className="flex items-center gap-1">
-            <Heading className={headingLevel === 2 ? "text-heading text-ink" : "text-body font-semibold text-ink"}>{title}</Heading>
-            {tip}
-          </div>
+          {heading(headingLevel === 2 ? "text-heading" : "text-body font-semibold")}
           <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>
           <div className="mt-3">{children}</div>
         </Panel>
@@ -64,10 +69,7 @@ export function ImproveCard({
   }
   return (
     <section className="rounded-card border border-line p-4 sm:p-5" aria-label={title}>
-      <div className="flex items-center gap-1">
-        <Heading className="text-body font-semibold text-ink">{title}</Heading>
-        {tip}
-      </div>
+      {heading("text-body font-semibold")}
       <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>
       <div className="mt-3">{children}</div>
     </section>

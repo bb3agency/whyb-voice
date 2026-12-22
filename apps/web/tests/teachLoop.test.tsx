@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { READ_FILE_REQUEST } from "@/app/c/[slug]/knowledge/TeachBox";
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
+import { ToastProvider } from "@/components/arc/toast";
 import { MAKE_TEST_REQUEST, MakeCallTest } from "@/components/improvement/MakeCallTest";
 import { SavedTests } from "@/components/improvement/SavedTests";
 import { TryChat } from "@/components/improvement/TryChat";
@@ -419,6 +420,33 @@ describe("make this call a test", () => {
       ).toBe(true),
     );
     expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("says a discarded test is gone, and Undo brings the form back with its lines (33-63)", async () => {
+    let pending: unknown = { expected: "Gives the chilli price.", title: null };
+    await renderClientPage(
+      <ToastProvider>
+        <MakeCallTest callId="call-9" />
+      </ToastProvider>,
+      {
+        "/v1/me": ME,
+        "/v1/calls/call-9/test-case-draft": () => ({ ...DRAFT, pending }),
+        "DELETE /v1/calls/call-9/test-case-draft/pending": () => {
+          pending = null;
+          return noContent();
+        },
+      },
+    );
+    fireEvent.change(await screen.findByLabelText("What should the agent do?"), {
+      target: { value: "Looks up chilli." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(await screen.findByText("Test discarded")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByLabelText("What should the agent do?")).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    const back = (await screen.findByLabelText("What should the agent do?")) as HTMLTextAreaElement;
+    expect(back.value).toBe("Looks up chilli.");
+    expect((screen.getByLabelText("Caller line 1") as HTMLInputElement).value).toContain("chilli undha?");
   });
 });
 

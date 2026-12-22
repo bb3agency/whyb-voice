@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { X } from "lucide-react";
 
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
-  SECONDARY_BUTTON_SM,
+  QUIET_ICON_BUTTON,
   Skeleton,
 } from "@/components/ui";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
@@ -39,6 +40,7 @@ export function MakeCallTest({ callId, canWrite = true }: { callId: string; canW
   const make = useMakeCallATest(session, callId);
   const discard = useDiscardPreparedTest(session, callId);
   // Saving closes this form, so the confirmation is a toast; failures stay beside the form.
+  const pending = draft.data?.pending ?? null;
   const makeFeedback = useActionFeedback(make, {
     errorDisplay: "inline",
     successToast: "Test saved",
@@ -47,13 +49,19 @@ export function MakeCallTest({ callId, canWrite = true }: { callId: string; canW
         ? `It runs with ${draft.data.agent_name}'s other tests.`
         : "It runs with the agent's other tests.",
   });
-  const discardFeedback = useActionFeedback(discard, { errorDisplay: "inline" });
+  // What was discarded, brought back by Undo: this form still holds it, and saving needs nothing
+  // of what Pip had left.
+  const [reopened, setReopened] = useState(false);
+  const discardFeedback = useActionFeedback(discard, {
+    errorDisplay: "inline",
+    successToast: "Test discarded",
+    undo: () => setReopened(true),
+  });
+  const close = () => (pending ? discardFeedback.run() : setReopened(false));
   const [lines, setLines] = useState<string[]>([]);
   const [expected, setExpected] = useState("");
   const [title, setTitle] = useState("");
   const expectedId = useId();
-  const pending = draft.data?.pending ?? null;
-
   useEffect(() => {
     if (!draft.data?.pending) return;
     setLines(draft.data.caller_lines.length ? draft.data.caller_lines : [""]);
@@ -63,8 +71,8 @@ export function MakeCallTest({ callId, canWrite = true }: { callId: string; canW
 
   if (!canWrite) return null;
   if (draft.isLoading) return <Skeleton rows={1} label="Loading the test form" />;
-  if (draft.error) return <ProblemNotice error={draft.error} onRetry={() => void draft.refetch()} />;
-  if (!pending) {
+  if (draft.error) return <ProblemNotice what="The test form did not load." error={draft.error} onRetry={() => void draft.refetch()} />;
+  if (!pending && (!reopened || make.isSuccess)) {
     return (
       <AskAssistant label={`Let ${ASSISTANT_NAME} make this call a test`} prompt={MAKE_TEST_REQUEST} />
     );
@@ -75,7 +83,7 @@ export function MakeCallTest({ callId, canWrite = true }: { callId: string; canW
 
   return (
     <section aria-label="Make this call a test" className="space-y-3 border-t border-line pt-4">
-      <h3 className="text-sm font-semibold text-ink">Make this call a test</h3>
+      <h3 className="text-heading text-ink">Make this call a test</h3>
       <p className="text-meta text-ink-muted">
         {ASSISTANT_NAME} filled this in. Check it, change anything, and save it.
       </p>
@@ -91,7 +99,7 @@ export function MakeCallTest({ callId, canWrite = true }: { callId: string; canW
         <fieldset className="space-y-2">
           <legend className={FIELD_LABEL}>What the caller says</legend>
           {lines.map((line, index) => (
-            <div key={index} className="flex gap-2">
+            <div key={index} className="flex items-center gap-2">
               <input
                 aria-label={`Caller line ${index + 1}`}
                 value={line}
@@ -103,11 +111,11 @@ export function MakeCallTest({ callId, canWrite = true }: { callId: string; canW
               {lines.length > 1 ? (
                 <button
                   type="button"
-                  className={SECONDARY_BUTTON_SM}
+                  className={`${QUIET_ICON_BUTTON} -mr-2`}
                   aria-label={`Remove caller line ${index + 1}`}
                   onClick={() => setLines((all) => all.filter((_, i) => i !== index))}
                 >
-                  Remove
+                  <X aria-hidden className="h-4 w-4" />
                 </button>
               ) : null}
             </div>
@@ -129,12 +137,13 @@ export function MakeCallTest({ callId, canWrite = true }: { callId: string; canW
             className={FIELD}
           />
         </div>
-        {make.error ? <ProblemNotice error={make.error} /> : null}
-        {discard.error ? <ProblemNotice error={discard.error} /> : null}
+        {make.error ? <ProblemNotice what="The test did not save." error={make.error} /> : null}
+        {discard.error ? <ProblemNotice what="The test was not discarded." error={discard.error} /> : null}
         <div className="flex gap-2">
           <ActionButton
             type="submit"
-            variant="primary-sm"
+            // The call's page has a filled button of its own.
+            variant="secondary-sm"
             status={makeFeedback.status}
             successLabel="Saved"
             disabled={!kept.length || !expected.trim() || discardFeedback.status === "pending"}
@@ -146,7 +155,7 @@ export function MakeCallTest({ callId, canWrite = true }: { callId: string; canW
             status={discardFeedback.status}
             successLabel="Discarded"
             disabled={makeFeedback.status === "pending"}
-            onClick={() => discardFeedback.run()}
+            onClick={close}
           >
             Discard
           </ActionButton>

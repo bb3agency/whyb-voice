@@ -10,6 +10,7 @@ import Link from "next/link";
 
 import { ActionButton, problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION_SM } from "@/components/console/section";
+import { holderVersionsHref } from "@/lib/api/accountImprove";
 import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
 import type { Session } from "@/lib/api/client";
 import { useAskPipToRewrite, type Holder } from "@/lib/api/improve";
@@ -53,7 +54,7 @@ export function AskPipFix({
   /** Bordered where several stand on one page. */
   variant?: "primary-sm" | "secondary-sm";
 }) {
-  const { session } = useClientRealm();
+  const { session, href } = useClientRealm();
   const ask = useAskPipToRewrite(session, holder);
   const feedback = useActionFeedback(ask, { errorDisplay: "inline" });
   const writing = usePipIsWriting(session, holder, ask.isSuccess ? ask.submittedAt : null);
@@ -82,7 +83,11 @@ export function AskPipFix({
               Review it in Script
             </a>
           ) : (
-            "Review it in Set up, under Script."
+            // A page load rather than `Link`: this is already the campaign's page, whose open tab
+            // is kept over a changed `?tab=`.
+            <a href={href(holderVersionsHref(session.orgSlug, holder))} className={TEXT_ACTION_SM}>
+              Review it in Script
+            </a>
           )}
         </p>
       )}

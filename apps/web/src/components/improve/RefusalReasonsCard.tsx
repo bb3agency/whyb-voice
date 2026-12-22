@@ -82,14 +82,14 @@ function ReasonRow({ slug, reason, calls }: { slug: string; reason: RefusalReaso
         {knows.isPending ? null : knows.isError ? (
           <span className="flex items-center gap-x-2 text-meta text-ink-muted">
             We could not check whether it is taught.
-            <button type="button" className={`${TEXT_ACTION_SM} -mx-2`} onClick={() => void knows.refetch()}>
+            <button type="button" className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`} onClick={() => void knows.refetch()}>
               Try again
             </button>
           </span>
         ) : taught ? (
           <span className="flex items-center gap-x-2">
             <StatusPill tone="ok">Answer taught</StatusPill>
-            <Link href={href(`/c/${slug}/knowledge`)} className={`${TEXT_ACTION_SM} -mx-2`}>
+            <Link href={href(`/c/${slug}/knowledge`)} className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}>
               See it
             </Link>
           </span>
@@ -117,7 +117,7 @@ function ReasonRow({ slug, reason, calls }: { slug: string; reason: RefusalReaso
             feedback.run({ text: answer.trim(), question, pinned: true });
           }}
         >
-          <label htmlFor={fieldId} className="block text-meta font-medium text-ink">
+          <label htmlFor={fieldId} className="block text-body text-ink">
             {question}
           </label>
           <textarea

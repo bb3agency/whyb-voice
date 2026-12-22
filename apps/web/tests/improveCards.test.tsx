@@ -101,6 +101,17 @@ describe("Where people drop off", () => {
     expect(body?.instruction).toContain('step 2, "Installs it"');
   });
 
+  it("links to the campaign's Script tab to review what Pip writes (34-18)", async () => {
+    await render(<DropOffCard slug="acme" holder={CAMPAIGN} canWrite />, CAMPAIGN, diagnosis({ drop_off: STEPS }), {
+      "POST /v1/campaigns/camp-1/script/proposal": { id: "p1", status: "drafting" },
+      "/v1/campaigns/camp-1/workspace": stillLoading(),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Fix this step" }));
+    expect((await screen.findByRole("link", { name: "Review it in Script" })).getAttribute("href")).toBe(
+      "/c/acme/campaigns/camp-1?tab=script",
+    );
+  });
+
   it("asks the line's own route on a line, and says where to review it", async () => {
     const { calls } = await render(<DropOffCard slug="acme" holder={LINE} canWrite />, LINE, diagnosis({ drop_off: STEPS }), {
       "POST /v1/inbound-lines/line-1/proposal": { id: "p1", status: "drafting" },
