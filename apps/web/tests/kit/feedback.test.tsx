@@ -189,6 +189,8 @@ describe("useActionFeedback", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const failed = await screen.findByRole("group", { name: "Error: The voice service did not answer" });
     expect(failed.textContent).not.toContain("engine_unavailable");
+    expect(failed.textContent).not.toContain("abc123");
+    fireEvent.click(within(failed).getByRole("button", { name: "Details" }));
     expect(failed.textContent).toContain("Error code abc123");
     fail = false;
     // Pressed again on the button itself, so the failure toast is still up to be replaced.
@@ -377,6 +379,14 @@ describe("problemToast", () => {
       title: "Could not save",
       description: "Try again in a moment.",
       code: undefined,
+    });
+  });
+
+  it("says one sentence once when the title and the detail are the same", () => {
+    const same = new ApiProblem(409, { title: "That name is taken", detail: "That name is taken." });
+    expect(problemToast(same, "Could not save")).toMatchObject({
+      title: "Could not save",
+      description: "That name is taken.",
     });
   });
 });

@@ -30,6 +30,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -39,6 +40,8 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "motion/react";
 import { CircleCheck, CircleX, Info, LoaderCircle, TriangleAlert, X } from "lucide-react";
 import clsx from "clsx";
+
+import { sameSentence } from "@/components/ui";
 
 import { MOTION } from "./motion";
 
@@ -257,11 +260,20 @@ function ToastViewport({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
+  // A strip over a console's bar (an announcement, an outage) pushes the bar down, so the stack's
+  // place on a phone is read from the page each time a toast comes, never a fixed distance.
+  const newestId = toasts[0]?.id;
+  useLayoutEffect(() => {
+    const bar = document.querySelector("[data-app-shell] header");
+    if (newestId === undefined || bar === null) return;
+    region.current?.style.setProperty("--bar-end", `${Math.round(bar.getBoundingClientRect().bottom)}px`);
+  }, [newestId]);
+
   // Two live regions, filled with the newest toast's words: errors interrupt (assertive),
   // everything else waits its turn (polite). The cards themselves are not live regions,
   // because a region that re-renders on every timer tick re-announces.
   const newest = toasts[0];
-  const spoken = newest ? `${KIND_LABEL[newest.kind]}: ${newest.title}${newest.description ? `. ${newest.description}` : ""}` : "";
+  const spoken = newest ? `${KIND_LABEL[newest.kind]}: ${newest.title}${saysMore(newest) ? `. ${newest.description}` : ""}` : "";
   const assertive = newest?.kind === "error" ? spoken : "";
   const polite = newest && newest.kind !== "error" ? spoken : "";
 
@@ -278,11 +290,11 @@ function ToastViewport({
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
-      // Phones: a full-width strip under the status bar, newest on top. From `sm`: the
+      // Phones: a full-width strip just under the console's bar, newest on top. From `sm`: the
       // bottom-right corner, newest nearest the edge. `pointer-events-none` lets clicks fall
       // through the gaps; each card takes its own pointer events back. An open drawer has its actions
       // in that corner and Pip its ask box, so beside those the stack stands clear of them.
-      className="pointer-events-none fixed inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top,0px))] in-[:root:has([data-app-shell])]:max-sm:top-[calc(4.25rem+env(safe-area-inset-top,0px))] z-toast flex flex-col gap-2 sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:w-[22.5rem] sm:flex-col-reverse sm:in-[:root:has([data-drawer])]:right-auto! sm:in-[:root:has([data-drawer])]:left-4 lg:in-[:root:has([data-copilot-side])]:right-[27rem]"
+      className="pointer-events-none fixed inset-x-3 top-[calc(var(--bar-end,env(safe-area-inset-top,0px))+0.75rem)] z-toast flex flex-col gap-2 sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:w-[22.5rem] sm:flex-col-reverse sm:in-[:root:has([data-drawer])]:right-auto! sm:in-[:root:has([data-drawer])]:left-4 lg:in-[:root:has([data-copilot-side])]:right-[27rem]"
     >
       <span role="status" aria-live="polite" className="sr-only">
         {polite}
@@ -304,6 +316,11 @@ function ToastViewport({
     </section>,
     document.body,
   );
+}
+
+/** The second line, unless it is the title over again. */
+function saysMore({ title, description }: ToastRecord): string | undefined {
+  return description && !sameSentence(title, description) ? description : undefined;
 }
 
 function ToastCard({
@@ -347,7 +364,11 @@ function ToastCard({
     [onDismiss],
   );
 
+  /** The code is for our support to look up: asked for, not read by everyone. */
+  const [codeShown, setCodeShown] = useState(false);
   const Icon = ICON[toast.kind];
+  const description = saysMore(toast);
+  const oneLine = !description && !toast.code && !toast.action;
   const enterFrom = reduced ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 };
 
   return (
@@ -369,18 +390,24 @@ function ToastCard({
       }}
       className="pointer-events-auto touch-pan-y rounded-card border border-line bg-surface shadow-overlay"
     >
-      <div className="flex items-start gap-3 p-3">
-        <Icon aria-hidden className={clsx("mt-0.5 h-4 w-4 shrink-0", ICON_TONE[toast.kind])} />
+      <div className={clsx("flex gap-3 p-3", oneLine ? "items-center" : "items-start")}>
+        <Icon aria-hidden className={clsx("h-4 w-4 shrink-0", !oneLine && "mt-0.5", ICON_TONE[toast.kind])} />
         <div className="min-w-0 flex-1">
-          <p className="break-words text-body font-emphasis text-ink">{toast.title}</p>
-          {toast.description ? (
-            <p className="mt-0.5 break-words text-meta text-ink-muted">{toast.description}</p>
+          <p className="break-words text-body font-semibold text-ink">{toast.title}</p>
+          {description ? (
+            <p className="mt-0.5 break-words text-meta text-ink-muted">{description}</p>
           ) : null}
-          {toast.code ? (
-            <p className="mt-1 font-mono text-[11px] leading-4 text-ink-faint">
-              <span className="font-sans">Error code </span>
-              {toast.code}
-            </p>
+          {toast.code && codeShown ? (
+            <p className="mt-0.5 break-all text-meta text-ink-muted">Error code {toast.code}</p>
+          ) : null}
+          {toast.code && !codeShown ? (
+            <button
+              type="button"
+              onClick={() => setCodeShown(true)}
+              className="press -mx-1.5 mt-1 inline-flex min-h-7 items-center rounded-md px-1.5 text-meta font-emphasis text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+            >
+              Details
+            </button>
           ) : null}
           {toast.action ? (
             <button
