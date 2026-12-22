@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { AnnouncementBar, platformAnnouncementProps } from "@/components/arc/announcement-bar";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
-import { useAnnouncements, useDismissAnnouncement, type AnnouncementList } from "@/lib/api/announcements";
+import { useAnnouncements, useDismissAnnouncement } from "@/lib/api/announcements";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { useLastAnswer } from "@/lib/lastAnswer";
 
 /**
  * A feed link: an https address as it is, or a console path ("/billing") inside
@@ -23,32 +22,6 @@ export function consoleHref(
   // view-as session's parameter would land inside the fragment and be lost.
   const [path, fragment] = link.split("#", 2);
   return `${href(`/c/${slug}${path}`)}${fragment ? `#${fragment}` : ""}`;
-}
-
-const LAST_KEY = "whyb.announcements.";
-
-/**
- * What this account was shown last time, until this visit's own answer comes. The strip stands
- * above everything, so one that arrives after the page pushes the whole console down.
- */
-function useLastAnswer(slug: string, now: AnnouncementList | undefined): AnnouncementList | undefined {
-  const [last] = useState<AnnouncementList | undefined>(() => {
-    try {
-      const kept = JSON.parse(window.localStorage.getItem(LAST_KEY + slug) ?? "null") as AnnouncementList | null;
-      return Array.isArray(kept?.items) ? kept : undefined;
-    } catch {
-      return undefined;
-    }
-  });
-  useEffect(() => {
-    if (!now) return;
-    try {
-      window.localStorage.setItem(LAST_KEY + slug, JSON.stringify(now));
-    } catch {
-      // Storage full or refused: the strip only arrives a moment later.
-    }
-  }, [slug, now]);
-  return last;
 }
 
 /**
@@ -69,12 +42,14 @@ export function ClientAnnouncements({ slug }: { slug: string }) {
   const feedback = useActionFeedback(dismiss, { errorTitle: "Could not dismiss the announcement" });
   const toasts = useToast();
   const access = useWriteAccess(session, "org:manage", "put announcements away");
-  const remembered = useLastAnswer(slug, announcements.data);
+  const shown = useLastAnswer(
+    `announcements.${slug}`,
+    announcements.isPending ? undefined : (announcements.data ?? null),
+  );
   // One being dismissed goes at once, and comes back if the server refuses.
   const away = dismiss.isPending || dismiss.isSuccess ? dismiss.variables : null;
-  const current = (announcements.isPending ? remembered : announcements.data)?.items.find(
-    (item) => item.id !== away,
-  );
+  // What the browser kept can have an older shape.
+  const current = Array.isArray(shown?.items) ? shown.items.find((item) => item.id !== away) : undefined;
   if (!current) return null;
   const viewingAs = Boolean(session.impersonateOrg);
   const bar = platformAnnouncementProps(current);

@@ -15,7 +15,7 @@ import { NeverAnswers, NoReply, renderClientPage } from "./harness";
 /** The frame round every client page: what stands over the bar, and an address with no page. */
 
 describe("several notices at once", () => {
-  it("shows two in full, and folds a third behind one button", async () => {
+  it("folds a second on a phone and a third everywhere behind one button", async () => {
     const strips = (n: number) => (
       <ShellNotices place="frame">
         {Array.from({ length: n }, (_, i) => (
@@ -23,10 +23,15 @@ describe("several notices at once", () => {
         ))}
       </ShellNotices>
     );
-    const view = render(strips(2));
+    const view = render(strips(1));
     expect(screen.queryByRole("button")).toBeNull();
+    view.rerender(strips(2));
+    const second = await screen.findByRole("button", { name: "1 more notice" });
+    // From `sm` up both stand in full, so the button is a phone's only.
+    expect(second.parentElement?.className).toContain("sm:hidden");
     view.rerender(strips(3));
     const more = await screen.findByRole("button", { name: "2 more notices" });
+    expect(more.parentElement?.className).not.toContain("sm:hidden");
     expect(more.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(more);
     expect(screen.getByRole("button", { name: "Show fewer notices" }).getAttribute("aria-expanded")).toBe("true");
@@ -86,7 +91,7 @@ describe("the announcement strip", () => {
   });
 
   it("goes when this visit's answer has nothing", async () => {
-    window.localStorage.setItem("whyb.announcements.acme", JSON.stringify(FEED));
+    window.localStorage.setItem("whyb.last.announcements.acme", JSON.stringify(FEED));
     await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": { items: [] } });
     await waitFor(() => expect(screen.queryByText(/New hours for support/)).toBeNull());
   });

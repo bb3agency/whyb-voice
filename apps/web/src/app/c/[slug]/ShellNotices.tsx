@@ -4,13 +4,14 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 
 import { TEXT_ACTION_SM } from "@/components/console/section";
 
-/** Strips that stand in full; from the next one on, only the first does. */
+/** Strips that stand in full on a wide screen, where each is one line; from the next one on, only the
+ *  first does. A phone, where one takes three lines, shows one from the start. */
 const SHOWN_IN_FULL = 2;
 
 /**
  * THE STRIPS OVER THE BAR, most urgent first. Each decides for itself whether it has anything to
- * say, and several at once left a phone hardly any page, so past two the first stays and the
- * rest wait behind one button.
+ * say, and several at once left a phone hardly any page, so the first stays and the rest
+ * wait behind one button: past two of them, and on a phone past one.
  *
  * It counts what was drawn rather than asking each strip: their reasons live in five different
  * reads, and a second copy of those conditions here would drift from the strips themselves.
@@ -49,18 +50,19 @@ function Strips({ page, children }: { page: boolean; children: ReactNode }) {
     watch.observe(strips, { childList: true });
     return () => watch.disconnect();
   }, []);
-  const many = count > SHOWN_IN_FULL;
+  const many = count > 1;
+  const phoneOnly = count <= SHOWN_IN_FULL;
   const rest = count - 1;
   return (
     // On the page they go edge to edge, over the page's own padding.
     <div className={!page ? "contents" : count > 0 ? "-mx-4 -mt-4 mb-4 lg:-mx-8 lg:-mt-8 lg:mb-8" : undefined}>
-      <div ref={box} className={`shrink-0 ${many && !open ? "[&>*:nth-child(n+2)]:hidden" : ""}`}>
+      <div ref={box} className={`shrink-0 ${!many || open ? "" : phoneOnly ? "max-sm:[&>*:nth-child(n+2)]:hidden" : "[&>*:nth-child(n+2)]:hidden"}`}>
         {children}
       </div>
       {many ? (
-        <div className="shrink-0 border-b border-line bg-surface px-4 py-1 lg:px-8">
+        <div className={`shrink-0 border-b border-line bg-surface px-4 py-1 lg:px-8 ${phoneOnly ? "sm:hidden" : ""}`}>
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={TEXT_ACTION_SM}>
-            {open ? "Show fewer notices" : `${rest} more notices`}
+            {open ? "Show fewer notices" : rest === 1 ? "1 more notice" : `${rest} more notices`}
           </button>
         </div>
       ) : null}

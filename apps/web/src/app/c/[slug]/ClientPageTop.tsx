@@ -69,10 +69,23 @@ function recordList(words: readonly string[]): RecordList | null {
  * download before the shape could show.
  */
 
+/** "", "c", the business, then the page. */
+function addressWords(pathname: string): string[] {
+  return pathname.replace(/\/$/, "").split("/");
+}
+
+/**
+ * True of one record's own address. Its loading shape brings its whole page top, so the frame the
+ * server sends draws it without `PageTopFrame`, whose places fill only in the browser: until then
+ * it would say the list's name, and drop 26px when the way back came.
+ */
+export function opensRecord(pathname: string): boolean {
+  return recordList(addressWords(pathname).slice(3)) !== null;
+}
+
 /** Any page of the console while its code arrives, in its own shape. Reads no session. */
 export function PageLoading({ label = "Opening…" }: { label?: string }) {
-  // "", "c", the business, then the page.
-  const [, , slug = "", ...words] = usePathname().replace(/\/$/, "").split("/");
+  const [, , slug = "", ...words] = addressWords(usePathname());
   const list = recordList(words);
   if (list) return <RecordOpening list={list} slug={slug} nouns={leadNouns(false)} href={(path) => path} />;
   return <Opening label={label} shape={shapeOf(words)} />;
@@ -106,6 +119,7 @@ function RecordOpening({
     <>
       <PageTop
         back={{ href: href(`/c/${slug}/${list}`), label: back }}
+        title={opening}
         titleControl={
           <>
             <span className="sr-only">{opening}</span>

@@ -1,8 +1,10 @@
 /** One shape from the first grey to the page: a list, two columns or one panel (`ClientPageTop`). */
 import { render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PageLoading } from "@/app/c/[slug]/ClientPageTop";
+import { ClientShellFallback } from "@/app/c/[slug]/ClientShellFallback";
 import { PageTopFrame } from "@/components/console/pageTop";
 
 const nav = vi.hoisted(() => ({ pathname: "/c/acme" }));
@@ -42,5 +44,21 @@ describe("the shape of a page on its way", () => {
     expect(screen.getByRole("link", { name: "All calls" }).getAttribute("href")).toBe("/c/acme/calls");
     expect(screen.queryByText("Call logs")).toBeNull();
     expect(shape()).toBe("columns");
+  });
+
+  it("sends a record's way back and no list name in the first page from the server", () => {
+    nav.pathname = "/c/acme/calls/0192f0aa-0000-7000-8000-0000000000a1";
+    const first = document.createElement("div");
+    first.innerHTML = renderToString(<ClientShellFallback slug="acme" />);
+    const main = first.querySelector("main");
+    expect(main?.querySelector("a")?.textContent).toBe("All calls");
+    expect(main?.querySelector("h1")?.textContent).toBe("Opening the call…");
+  });
+
+  it("names a list in the first page from the server", () => {
+    nav.pathname = "/c/acme/calls";
+    const first = document.createElement("div");
+    first.innerHTML = renderToString(<ClientShellFallback slug="acme" />);
+    expect(first.querySelector("main h1")?.textContent).toBe("Call logs");
   });
 });

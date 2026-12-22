@@ -16,7 +16,7 @@ import { clientNavigation } from "@/lib/clientNav";
 import { clientPageTitle } from "@/lib/clientPageTitle";
 import { useLook } from "@/lib/look";
 
-import { PageLoading } from "./ClientPageTop";
+import { opensRecord, PageLoading } from "./ClientPageTop";
 import { currentItem, selectedRow } from "./ClientSidebar";
 
 const GREY = "block shrink-0 rounded-md bg-ink/[0.06]";
@@ -118,10 +118,14 @@ export function ClientShellFallback({ slug }: { slug: string }) {
               so its target must exist in every state too (WCAG 2.4.1). */}
           <main id={MAIN_CONTENT_ID} tabIndex={-1} className={SHELL_MAIN_CLASS}>
             <div className={SHELL_RAIL_CLASS}>
-              <PageTopFrame on={look !== undefined} title={title}>
-                {/* The shape `loading.tsx` draws next, so one wait does not look like two. */}
+              {/* The shape `loading.tsx` draws next, so one wait does not look like two. */}
+              {look && opensRecord(pathname) ? (
                 <PageLoading />
-              </PageTopFrame>
+              ) : (
+                <PageTopFrame on={look !== undefined} title={title}>
+                  <PageLoading />
+                </PageTopFrame>
+              )}
             </div>
           </main>
           <div

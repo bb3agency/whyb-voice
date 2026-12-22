@@ -259,15 +259,15 @@ function SingleProposalCard({
               zero. `reversal` is ALWAYS shown, including on the safe actions, because the
               panel offers an Undo for field fills and a person who has learned that this
               assistant's changes come back must be told, every time, when they do not. */}
-          <dl className="mt-2 space-y-1 text-meta">
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-1.5 gap-y-1 text-meta">
             {proposal.cost !== null && (
-              <div className="flex gap-1.5">
-                <dt className="shrink-0 text-ink-faint">Cost</dt>
+              <div className="contents">
+                <dt className="text-ink-faint">Cost</dt>
                 <dd className="text-ink-muted">{proposal.cost}</dd>
               </div>
             )}
-            <div className="flex gap-1.5">
-              <dt className="shrink-0 text-ink-faint">Undo</dt>
+            <div className="contents">
+              <dt className="text-ink-faint">Undo</dt>
               <dd className="text-ink-muted">{proposal.reversal}</dd>
             </div>
           </dl>
@@ -298,7 +298,7 @@ function SingleProposalCard({
             </p>
           ) : (
             (!confirm.isError || retryable) && (
-              <div className="mt-2 flex flex-wrap gap-2 max-sm:*:flex-1">
+              <div className="mt-2 flex flex-wrap gap-2 max-sm:*:flex-auto">
                 <ActionButton
                   status={confirmFeedback.status}
                   variant={consequential ? "danger" : "primary"}
