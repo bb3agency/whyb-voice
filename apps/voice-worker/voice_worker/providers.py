@@ -31,8 +31,11 @@ from pipecat.frames.frames import (
     AggregatedTextFrame,
     ErrorFrame,
     Frame,
+    InputAudioRawFrame,
     InterruptionFrame,
     LLMTextFrame,
+    ProposedUserStoppedSpeakingFrame,
+    TranscriptionFrame,
     TTSAudioRawFrame,
     TTSSpeakFrame,
     TTSStoppedFrame,
@@ -48,8 +51,9 @@ from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
 from pipecat.utils.errors import ErrorCategory, extract_http_status_code
+from pipecat.utils.time import time_now_iso8601
 from websockets.protocol import State
-from whyb_shared import gnani_speech, koyal_speech
+from whyb_shared import gnani_speech, koyal_speech, mayna_hearing
 from whyb_shared.call_clock import booked_on_this_call, clock_line, with_clock
 from whyb_shared.provider_credit import out_of_credit
 from whyb_shared.voice_session import HearingConfig, SpeakingConfig, ToolRun, VoiceSession
@@ -58,6 +62,7 @@ from voice_worker.gemini_turns import Asking, GeminiTurns, Plan, why_it_failed
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
 from voice_worker.letters import ReplyLanguage, language_of
 from voice_worker.lines import stand_in_voice
+from voice_worker.mayna import Mayna, TakesOver
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
 from voice_worker.tls import shared_tls as _tls
 from voice_worker.voice_links import GnaniLink, KoyalLink, SarvamLink
@@ -76,6 +81,9 @@ _REOPEN_WAIT_S: Final = 3.0
 _OPEN_WITHIN_S: Final = 4.0
 #: What the caller says while the hearing socket is down is kept this long and heard after it.
 _OUTAGE_AUDIO_BYTES: Final = BYTES_PER_SECOND * 8
+#: Woken in the middle of a turn, Sarvam has this long to open and then this long to hear speech in
+#: what it was given.
+_TAKES_UP_WITHIN_S: Final = 2.5
 #: A turn taken for a language the agent does not speak is heard again in the one the call is in.
 #: The answer waits for it, so it gets this long, and a turn longer than `_HEARD_AGAIN_BYTES` is
 #: left as it was heard: it is short ones that are taken for another language.
@@ -188,6 +196,7 @@ class Hearing(_OwnSocket, SarvamRealtimeSTTService):  # type: ignore[misc]
         #: The sound of the turn being said, and of the last one over, whose words are on their way.
         self._turn = bytearray()
         self._ended = b""
+        self._outage_bytes = _OUTAGE_AUDIO_BYTES
 
     async def _handle_speech_start(self, message: dict[str, Any]) -> None:
         del self._turn[:-_BEFORE_SPEECH_BYTES]
@@ -200,7 +209,11 @@ class Hearing(_OwnSocket, SarvamRealtimeSTTService):  # type: ignore[misc]
     async def _handle_final_transcript(self, message: dict[str, Any]) -> None:
         if self._again is not None and (message.get("text") or "").strip():
             message = await self._in_a_language_of_ours(message, *self._again)
-        await super()._handle_final_transcript(message)
+        await super()._handle_final_transcript(self._whole(message))
+
+    def _whole(self, final: dict[str, Any]) -> dict[str, Any]:
+        """The turn's final words, with any that were heard elsewhere (`StandInHearing`)."""
+        return final
 
     async def _in_a_language_of_ours(
         self, message: dict[str, Any], spoken: list[str], address: str
@@ -262,8 +275,8 @@ class Hearing(_OwnSocket, SarvamRealtimeSTTService):  # type: ignore[misc]
         the half second a socket took to reopen was not heard."""
         if audio and not self._is_websocket_open():
             self._audio_buffer.extend(audio)
-            if len(self._audio_buffer) > _OUTAGE_AUDIO_BYTES:
-                del self._audio_buffer[:-_OUTAGE_AUDIO_BYTES]
+            if len(self._audio_buffer) > self._outage_bytes:
+                del self._audio_buffer[: -self._outage_bytes]
             yield None
             return
         if self._ledger.hearing_from_ms is None:
@@ -287,15 +300,106 @@ class Hearing(_OwnSocket, SarvamRealtimeSTTService):  # type: ignore[misc]
             self._ledger.spend.heard_seconds += len(chunk) / BYTES_PER_SECOND
 
 
+class StandInHearing(Hearing):
+    """Sarvam's, asleep behind `mayna.Mayna`: no socket and no sound until it is given the call."""
+
+    def __init__(self, ledger: CallLedger, **kwargs: Any) -> None:
+        super().__init__(ledger, **kwargs)
+        self._awake = False
+        #: The turn it was woken in, until it has heard it for itself.
+        self._takes_up: TakesOver | None = None
+        #: What Mayna had made final of that turn, which is in no sound this is given.
+        self._said_before = ""
+        #: What Mayna had made of the sound it was given, should it make nothing of it.
+        self._partly = ""
+        self._waiting: asyncio.Task[None] | None = None
+
+    async def _connect(self) -> None:
+        if self._awake:
+            await super()._connect()
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        if isinstance(frame, TakesOver):
+            await self._wake(frame)
+            return
+        await super().process_frame(frame, direction)
+
+    async def process_audio_frame(
+        self, frame: InputAudioRawFrame, direction: FrameDirection
+    ) -> None:
+        if self._awake:
+            await super().process_audio_frame(frame, direction)
+
+    async def _wake(self, given: TakesOver) -> None:
+        self._awake = True
+        # A whole phrase of Mayna's is longer than what an outage is kept for.
+        self._outage_bytes += len(given.sound)
+        self._audio_buffer.extend(given.sound)
+        self._record_stt_audio_usage(given.sound)
+        self._connecting = self.create_task(self._connect(), "connect")
+        if given.in_turn:
+            self._takes_up = given
+            self._said_before, self._partly = given.said, given.partly
+            self._waiting = self.create_task(self._answer_without(), "take-up")
+
+    async def _answer_without(self) -> None:
+        """It hears no speech where Mayna heard some, or its socket does not open: the turn ends
+        with what Mayna had, and that sound is not heard again."""
+        with suppress(TimeoutError):
+            async with asyncio.timeout(_TAKES_UP_WITHIN_S):
+                await self._connected_once()
+        await asyncio.sleep(_TAKES_UP_WITHIN_S)
+        given, self._takes_up, self._waiting = self._takes_up, None, None
+        if given is None:
+            return
+        if not self._is_websocket_open():
+            del self._audio_buffer[: len(given.sound)]
+        await self.broadcast_frame(ProposedUserStoppedSpeakingFrame)
+        if text := self._with_what_went_before(""):
+            await self.push_frame(TranscriptionFrame(text, "", time_now_iso8601(), finalized=True))
+
+    def _with_what_went_before(self, text: str) -> str:
+        before, partly = self._said_before, self._partly
+        self._said_before = self._partly = ""
+        return " ".join(part for part in (before, text or partly) if part)
+
+    async def _handle_speech_start(self, message: dict[str, Any]) -> None:
+        if self._takes_up is None:
+            await super()._handle_speech_start(message)
+            return
+        # The stages after this know already that the caller speaks.
+        self._takes_up = None
+        self._provider_speech_active = True
+
+    async def _handle_partial_transcript(self, message: dict[str, Any]) -> None:
+        if self._said_before and (text := str(message.get("text") or "").strip()):
+            message = {**message, "text": f"{self._said_before} {text}"}
+        await super()._handle_partial_transcript(message)
+
+    def _whole(self, final: dict[str, Any]) -> dict[str, Any]:
+        if not (self._said_before or self._partly):
+            return final
+        text = str(final.get("text") or "").strip()
+        return {**final, "text": self._with_what_went_before(text)}
+
+    async def _disconnect(self) -> None:
+        if self._waiting is not None:
+            await self.cancel_task(self._waiting)
+            self._waiting = None
+        await super()._disconnect()
+
+
 def build_hearing(
     cfg: WorkerSettings,
     hearing: HearingConfig,
     key: str,
     ledger: CallLedger,
     spoken: list[str] | None = None,
+    *,
+    kind: type[Hearing] = Hearing,
 ) -> Hearing:
-    """`spoken`: the languages the agent speaks, its own first."""
-    return Hearing(
+    """Sarvam's. `spoken`: the languages the agent speaks, its own first."""
+    return kind(
         ledger,
         again=(spoken, cfg.hearing_http_url) if spoken and hearing.language is None else None,
         api_key=key,
@@ -304,7 +408,7 @@ def build_hearing(
         sample_rate=SAMPLE_RATE,
         keyterms=hearing.keyterms or None,
         settings=Hearing.Settings(
-            model=hearing.model,
+            model=hearing.stand_in_model or hearing.model,
             language=hearing.language,
             mode="transcribe",
             stream_type="fast",
@@ -314,6 +418,40 @@ def build_hearing(
         ),
         **_SOCKET,
     )
+
+
+def asked_of_mayna(session: VoiceSession) -> dict[str, str] | None:
+    """The languages Mayna is asked for on this call; None when Sarvam is to hear it."""
+    if session.hearing.provider != mayna_hearing.PROVIDER:
+        return None
+    speaking = session.speaking
+    return mayna_hearing.asked_languages([speaking.language, *speaking.other_languages])
+
+
+def build_ears(
+    cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger
+) -> tuple[Mayna | None, Hearing]:
+    """Whoever hears the call first, where that is not Sarvam, and Sarvam's own service."""
+    hearing, keys = session.hearing, session.keys
+    spoken = [session.speaking.language, *session.speaking.other_languages]
+    sarvam = keys.sarvam.get_secret_value()
+    languages = asked_of_mayna(session)
+    if languages is None:
+        return None, build_hearing(cfg, hearing, sarvam, ledger, spoken)
+    if keys.plivo_id is None or keys.plivo_token is None:
+        raise ValueError("Mayna needs a Plivo speech account")
+    auth_id = keys.plivo_id.get_secret_value()
+    asked = mayna_hearing.stream_arguments(
+        languages, sample_rate=SAMPLE_RATE, silence_ms=hearing.silence_ms
+    )
+    first = Mayna(
+        ledger,
+        url=mayna_hearing.stream_url(cfg.mayna_hearing_url, auth_id, asked),
+        headers=koyal_speech.authorization(auth_id, keys.plivo_token.get_secret_value()),
+        silence_ms=hearing.silence_ms,
+        spoken=spoken,
+    )
+    return first, build_hearing(cfg, hearing, sarvam, ledger, spoken, kind=StandInHearing)
 
 
 # -- thinking -------------------------------------------------------------------------------
@@ -1288,8 +1426,11 @@ __all__ = [
     "LastWords",
     "Line",
     "Sentence",
+    "StandInHearing",
     "Thinking",
     "Voice",
+    "asked_of_mayna",
+    "build_ears",
     "build_hearing",
     "build_thinking",
     "build_voice",

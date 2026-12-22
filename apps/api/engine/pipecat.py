@@ -21,10 +21,12 @@ import asyncio
 import math
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Final, cast, get_args
 from uuid import UUID
 
 from sqlalchemy import text
+from whyb_shared import mayna_hearing
 from whyb_shared.call_script import fill_spoken_line
 from whyb_shared.engine import (
     E164,
@@ -122,6 +124,7 @@ from apps.api.engine.loop_health import loop_reading
 from apps.api.engine.loop_wake import before_a_dial
 from apps.api.engine.opening_promises import have_opening_made
 from apps.api.engine.own_stack import (
+    CLEAR_PROVIDER,
     GNANI_PROVIDER,
     KOYAL_PROVIDER,
     STUDIO_PROVIDER,
@@ -418,6 +421,7 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "ours": facts.ours,
             "spokenBy": facts.spoken_by,
             "spokenModel": facts.spoken_model,
+            "heardBy": facts.heard_by,
             "turnedAway": facts.turned_away,
             "connectSeconds": facts.connect_s,
             # Set for a call picked up that our loop never took: the phone line alone was paid for.
@@ -539,6 +543,7 @@ def call_ending(
     reported: bool,
     line_lost: bool = False,
     with_a_person: bool = False,
+    heard_by: str = "",
 ) -> CallEnding | None:
     """None when the loop reported and its report has been cleared since: what was kept of it when
     it came says more than nothing."""
@@ -562,6 +567,8 @@ def call_ending(
         broke=report.broke,
         agent_spoke=spoke,
         stood_in=(report.stand_in_why or "unknown") if stood_in else None,
+        heard_by=heard_by,
+        heard_instead=report.hearing_stand_in_why or None,
         cut_short=cut_short,
     )
 
@@ -741,6 +748,36 @@ def _voices_apart(call: Mapping[str, Any], report: CallReport | None) -> list[Ca
     ]
 
 
+def _heard_apart(call: Mapping[str, Any], report: CallReport | None) -> list[CallBackupUsage]:
+    """Who heard a call that Mayna began: how long Mayna was connected, and what Sarvam heard after
+    taking over. Sarvam alone is in the minute (`CallBilling.heard_apart`)."""
+    if report is None or call.get("heardBy") != mayna_hearing.PROVIDER:
+        return []
+    heard = [
+        (mayna_hearing.PROVIDER, mayna_hearing.MODEL, report.spend.mayna_seconds),
+        (CLEAR_PROVIDER, get_settings().own_stack_stt_model, report.spend.heard_seconds),
+    ]
+    return [
+        CallBackupUsage(
+            component="hearing",
+            provider=provider,
+            model=model,
+            audio_seconds=Decimal(str(seconds)),
+        )
+        for provider, model, seconds in heard
+        if seconds
+    ]
+
+
+def _billed_as(call: Mapping[str, Any], heard: list[CallBackupUsage]) -> CallBilling | None:
+    if call.get("lineSeconds"):
+        return CallBilling(keys="llm", carrier_only=True, billed_seconds=call["lineSeconds"])
+    billing = ran_on(call.get("spokenBy"))
+    if billing is None or not heard:
+        return billing
+    return billing.model_copy(update={"heard_apart": True})
+
+
 def _second_model(report: CallReport | None) -> list[CallBackupUsage]:
     """What the model that answered in the agent's own one's place used, at that model's price."""
     if report is None or not report.second_model:
@@ -773,6 +810,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
     inbound = call["direction"] == "inbound"
     settled = _when(call.get("settledAt"))
     said = [turn for turn in report.turns if turn.text.strip()] if report else []
+    heard = _heard_apart(call, report)
     return ExecutionSnapshot(
         engine_call_id=ref,
         engine_agent_ref=str(call["agent"]),
@@ -809,6 +847,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
             reported=bool(call.get("reported")),
             line_lost=bool(call.get("lineLost")),
             with_a_person=_with_a_person(call),
+            heard_by=str(call.get("heardBy") or ""),
         )
         if settled is not None
         else None,
@@ -822,11 +861,9 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         if report
         else None,
         tts_characters=report.spend.spoken_characters if report else None,
-        backup_usage=[*_voices_apart(call, report), *_second_model(report)],
+        backup_usage=[*_voices_apart(call, report), *heard, *_second_model(report)],
         turned_away=bool(call.get("turnedAway")),
-        billing=CallBilling(keys="llm", carrier_only=True, billed_seconds=call["lineSeconds"])
-        if call.get("lineSeconds")
-        else ran_on(call.get("spokenBy")),
+        billing=_billed_as(call, heard),
         handoff=_hand_over_leg(call),
         phone_leg=PhoneLeg(caller_s=phone["lineSeconds"], person_s=phone["seconds"])
         if (phone := call.get("phone"))

@@ -674,14 +674,15 @@ _PLATFORM_LINE_KEYS: tuple[str, str] = ("trial_caller_number", "forwarding_test_
 _PLATFORM_LINE_LOCK = "platform_config:platform_lines"
 
 
-async def _refuse_clear_company(session: AsyncSession, key: str, stored: Any) -> None:
-    """Gnani's and Koyal's voices go on only once everything before them is done, and Koyal's
-    account is never the one that holds our numbers."""
+async def _refuse_speech_company(session: AsyncSession, key: str, stored: Any) -> None:
+    """Gnani's and Koyal's voices and Mayna's hearing go on only once everything before them is
+    done, and Plivo's speech account is never the one that holds our numbers."""
     from apps.api.agents.company_offer import assert_may_be_tested, assert_may_switch_on
     from apps.api.engine.clear_companies import COMPANIES
     from apps.api.engine.koyal_voices import assert_speech_account
+    from apps.api.engine.mayna_calls import MAYNA
 
-    for company in COMPANIES.values():
+    for company in (*COMPANIES.values(), MAYNA):
         if key == company.enabled:
             await assert_may_switch_on(session, company, stored)
         elif key == company.test_accounts:
@@ -769,7 +770,7 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
 
         assert_default_name_usable(stored)
         stored = stored.strip()
-    await _refuse_clear_company(session, key, stored)
+    await _refuse_speech_company(session, key, stored)
     if key in ("public_lookup_enabled", "public_lookup_test_tenant_ids"):
         from apps.api.public_lookup.offer import assert_may_be_offered
 
@@ -795,6 +796,23 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
 
         await assert_second_model_offerable(stored)
     return stored
+
+
+async def end_hearing_test(
+    session: AsyncSession, *, key: str, actor_id: uuid.UUID
+) -> WriteResult | None:
+    """Saving Mayna's switch, either way, ends its test on chosen accounts: on, it hears everybody,
+    and off has to mean that Sarvam hears everybody. The caller audits what this removed."""
+    from apps.api.engine.mayna_calls import MAYNA
+
+    if key != MAYNA.enabled:
+        return None
+    return await clear_value(
+        session,
+        key=MAYNA.test_accounts,
+        actor_id=actor_id,
+        expected_revision=await current_revision(session, MAYNA.test_accounts),
+    )
 
 
 async def clear_value(

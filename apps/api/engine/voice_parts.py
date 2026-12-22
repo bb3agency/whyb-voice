@@ -149,6 +149,9 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
             "stand_in_why": next(
                 (report.stand_in_why for report in ordered if report.stand_in_why), ""
             ),
+            "hearing_stand_in_why": next(
+                (r.hearing_stand_in_why for r in ordered if r.hearing_stand_in_why), ""
+            ),
             "agent_spoke": _any([report.agent_spoke for report in ordered]),
             "could_look_up": _any([report.could_look_up for report in ordered]),
             "service_timings": _service_timings(ordered),

@@ -32,6 +32,7 @@ from pydantic import SecretStr
 from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import mayna_hearing
 from whyb_shared.engine import (
     CALLER_HIDDEN_VARIABLE,
     EARLIER_CALLS_VARIABLE,
@@ -48,6 +49,7 @@ from whyb_shared.voice_session import (
     CallSpend,
     CameBack,
     EndReason,
+    HearingProvider,
     OpenSession,
     RefusedSession,
     VoiceSession,
@@ -85,6 +87,7 @@ from apps.api.engine.carriers import Carrier, PlivoCarrier, carrier, line_of_num
 from apps.api.engine.clear_companies import COMPANIES, company_of, speaks_language
 from apps.api.engine.health import count_engine_failure
 from apps.api.engine.loop_check import is_check, note_check
+from apps.api.engine.mayna_calls import MAYNA, can_hear
 from apps.api.engine.own_stack import call_variables
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
@@ -104,7 +107,7 @@ from apps.api.reliability.carrier_signing import plivo_tokens
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.reliability.untaken_callers import note_refused, note_untaken
 from apps.api.reliability.warm_hand_over import warm_for
-from apps.api.worker import voice_places
+from apps.api.worker import hearing_rest, voice_places
 
 log = get_logger(__name__)
 
@@ -686,6 +689,7 @@ async def _take(
                     and not any(turn.speaker == "agent" for turn in back.turns),
                     comes_back=facts.may_return,
                     own_voice=await _own_voice(row, facts, agent, request),
+                    heard_by=await _heard_by(row, facts, agent, request),
                 ),
             )
         except ProblemError:
@@ -698,6 +702,7 @@ async def _take(
                 update={
                     "spoken_by": built.speaking.provider,
                     "spoken_model": built.speaking.model,
+                    "heard_by": built.hearing.provider,
                     "turned_away": agent.override is not None,
                 }
             )
@@ -768,6 +773,32 @@ async def _own_voice(
         return False
     given = await voice_places.take(company, row.ref, time_limit_s=row.time_limit_s)
     return given or bool(facts.spoken_by)
+
+
+async def _heard_by(
+    row: CallRow, facts: CallFacts, agent: HeldAgent, request: OpenSession
+) -> HearingProvider:
+    """Mayna, where an operator has it on for this client, the loop knows it, it hears every
+    language the agent speaks, it is not failing for everybody (`hearing_rest`) and our account has
+    a stream left; else Sarvam. A caller connected again keeps whoever heard them last."""
+    cfg = agent.config
+    if (
+        not MAYNA.ready(row.tenant_id)
+        or mayna_hearing.PROVIDER not in request.hearings
+        or not can_hear([cfg.language_primary, *cfg.languages_extra])
+    ):
+        return "sarvam"
+    if facts.spoken_by and (facts.heard_by != MAYNA.provider or _sarvam_took_over(facts)):
+        return "sarvam"
+    if not await hearing_rest.may_be_asked(row.ref):
+        return "sarvam"
+    given = await voice_places.take(MAYNA, row.ref, time_limit_s=row.time_limit_s)
+    return "plivo" if given or facts.spoken_by else "sarvam"
+
+
+def _sarvam_took_over(facts: CallFacts) -> bool:
+    before = earlier_report(facts.parts)
+    return before is not None and bool(before.hearing_stand_in_why)
 
 
 async def _connected_again(
@@ -1011,6 +1042,12 @@ async def keep_so_far(ref: str, report: CallReport) -> None:
             await voice_places.give_back(company, ref)
         else:
             await voice_places.still_on(company, ref, time_limit_s=row.time_limit_s)
+    if facts.heard_by == MAYNA.provider:
+        if report.hearing_stand_in_why:
+            await voice_places.give_back(MAYNA, ref)
+        else:
+            await voice_places.still_on(MAYNA, ref, time_limit_s=row.time_limit_s)
+        await hearing_rest.note(ref, report)
 
 
 async def _seal_report(session: AsyncSession, row: CallRow, report: CallReport) -> None:
@@ -1093,7 +1130,12 @@ async def record_report(ref: str, report: CallReport) -> None:
             await queue_ingest(session, row)
     # The recording of a caller who came back is one file, which this part was to put whole.
     whole = report.recorded if report.part else recorded
-    refused = await _note_services(report, spoken_by=facts.spoken_by, on_cloud=bool(facts.on_cloud))
+    refused = await _note_services(
+        report,
+        spoken_by=facts.spoken_by,
+        heard_by=facts.heard_by,
+        on_cloud=bool(facts.on_cloud),
+    )
     _alarm_on(
         report,
         row,
@@ -1105,6 +1147,10 @@ async def record_report(ref: str, report: CallReport) -> None:
     if (company := COMPANIES.get(facts.spoken_by)) is not None:
         await voice_places.give_back(company, ref)
         await voice_places.note_stand_in(company, report)
+    if facts.heard_by == MAYNA.provider:
+        await voice_places.give_back(MAYNA, ref)
+        await voice_places.note_stand_in(MAYNA, report)
+        await hearing_rest.note(ref, report)
     log.info(
         "voice_call_reported",
         extra={**ids, "end_reason": report.end_reason, "turns": len(report.turns)},
@@ -1264,15 +1310,21 @@ def _alarm_on_stand_in(report: CallReport, ids: dict[str, str]) -> None:
     )
 
 
+#: The Plivo account our calls speak and hear on (`outside_services.json`), apart from the one
+#: that places them: every one of its uses has a stand-in, so an empty one stops no call.
+PLIVO_SPEECH: Final = "plivo_speech"
+
+
 def _service_of(part: str, spoken_by: str) -> str:
     """The service (`ops/balance_registry`) whose account a part of the agent runs on."""
     if part in ("thinking", "hearing"):
         return "gemini" if part == "thinking" else "sarvam"
-    # Plivo's voices are charged to a speech account apart from the one that places our calls.
-    return "" if spoken_by == "plivo" else spoken_by
+    return PLIVO_SPEECH if spoken_by == "plivo" else spoken_by
 
 
-async def _note_services(report: CallReport, *, spoken_by: str, on_cloud: bool = False) -> bool:
+async def _note_services(
+    report: CallReport, *, spoken_by: str, heard_by: str = "", on_cloud: bool = False
+) -> bool:
     """What a call proves of the accounts it ran on: that one is empty, or that they serve us. True
     when the failure has its own alarm (`service_ran_out`), and needs no other."""
     from apps.api.ops.balance_registry import services
@@ -1294,13 +1346,22 @@ async def _note_services(report: CallReport, *, spoken_by: str, on_cloud: bool =
             await note_refusal(failed, "credit")
             told = True
         voice = _service_of("speaking", spoken_by)
-        if report.stand_in_why == "quota" and voice in services():
+        if report.stand_in_why in ("quota", "credit") and voice in services():
             await note_refusal(voice, "credit")
         if on_cloud:
             await note_serving("pipecat_cloud")
         if report.spend.output_tokens and failed != "gemini":
             await note_seen_serving("gemini")
-        if failed != "sarvam" and any(turn.speaker == "caller" for turn in report.turns):
+        by_mayna = heard_by == MAYNA.provider
+        if by_mayna and report.hearing_stand_in_why == "credit":
+            await note_refusal(PLIVO_SPEECH, "credit")
+        elif by_mayna and report.spend.mayna_seconds and not report.hearing_stand_in_why:
+            await note_serving(PLIVO_SPEECH)
+        if (
+            failed != "sarvam"
+            and any(turn.speaker == "caller" for turn in report.turns)
+            and not (by_mayna and not report.spend.heard_seconds)
+        ):
             await note_seen_serving("sarvam")
         if (
             voice in services()

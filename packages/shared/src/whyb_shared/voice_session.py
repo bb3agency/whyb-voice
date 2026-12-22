@@ -82,20 +82,29 @@ class OpenSession(BaseModel):
     #: The providers this loop has voices for. The loop and the API are deployed apart, and a
     #: session with a voice the loop never heard of would fail to open, so it is given another.
     voices: list[str] = Field(default_factory=lambda: list(VOICES_BEFORE_GNANI), max_length=20)
+    #: The same for the recognisers it can hear a caller with. A loop older than the question has
+    #: Sarvam's alone.
+    hearings: list[str] = Field(default_factory=lambda: ["sarvam"], max_length=20)
+
+
+HearingProvider = Literal["sarvam", "plivo"]
 
 
 class HearingConfig(BaseModel):
     model_config = _STRICT
 
-    provider: Literal["sarvam"] = "sarvam"
+    #: `plivo` is its Mayna, with Sarvam standing in (`voice_worker/mayna.py`).
+    provider: HearingProvider = "sarvam"
     model: str
+    #: Sarvam's model, where another hears first.
+    stand_in_model: str | None = None
     #: BCP-47; None lets the recogniser decide, which a many-language agent needs.
     language: str | None
     keyterms: list[str] = Field(default_factory=list, max_length=50)
     #: The quiet that ends the caller's turn.
     silence_ms: int = Field(ge=100, le=3000)
     #: How sure the recogniser must be that a sound is speech, and how long it must last; None
-    #: leaves its own.
+    #: leaves its own. Sarvam's alone: Mayna takes neither.
     threshold: float | None = Field(default=None, ge=0, le=1)
     min_speech_ms: int | None = Field(default=None, ge=50, le=1000)
 
@@ -201,7 +210,7 @@ class SessionKeys(BaseModel):
     google: SecretStr
     cartesia: SecretStr | None = None
     gnani: SecretStr | None = None
-    #: The Plivo account that only speaks, never the one that holds our numbers.
+    #: The Plivo account that only speaks and hears, never the one that holds our numbers.
     plivo_id: SecretStr | None = None
     plivo_token: SecretStr | None = None
 
@@ -552,7 +561,11 @@ class CallSpend(BaseModel):
 
     model_config = _STRICT
 
+    #: Sound sent to Sarvam, which is what it charges for.
     heard_seconds: float = Field(default=0, ge=0)
+    #: Time connected to Plivo's Mayna, with or without sound, each stream rounded up to a second:
+    #: what Plivo charges for.
+    mayna_seconds: float = Field(default=0, ge=0)
     spoken_characters: int = Field(default=0, ge=0)
     input_tokens: int = Field(default=0, ge=0)
     cached_input_tokens: int = Field(default=0, ge=0)
@@ -662,6 +675,8 @@ class CallReport(BaseModel):
     #: it (`key`, `busy`, `refused`, `slow`, `error`, `lost`); empty when it did not. A string, so
     #: a word a newer loop adds never costs the report.
     stand_in_why: str = Field(default="", max_length=40, pattern=r"^[a-z_]*$")
+    #: The same for the hearing: why Sarvam took over from Mayna.
+    hearing_stand_in_why: str = Field(default="", max_length=40, pattern=r"^[a-z_]*$")
     #: What of the loop's own broke, on a call that ended `provider_failed` with no provider named:
     #: an exception's class or `setup_timeout`, never its message.
     broke: str = Field(default="", max_length=80, pattern=r"^\w*$")
@@ -733,6 +748,7 @@ __all__ = [
     "HandOver",
     "HandOverAsk",
     "HearingConfig",
+    "HearingProvider",
     "LoopTuning",
     "MeasureRequest",
     "OpenSession",

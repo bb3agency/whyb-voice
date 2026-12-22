@@ -538,6 +538,19 @@ class Settings(BaseSettings):
     #: How far, in percent, the characters Plivo billed in a day may sit from the ones we recorded
     #: before an operator is told (`billing/koyal_usage`).
     koyal_usage_tolerance_pct: int = Field(default=10, ge=1, le=100)
+    #: Plivo's Mayna hears calls on our own loop, with Sarvam standing in, on the speech account
+    #: above. The same five again (`engine/mayna_calls`). Plivo counts its hearing streams apart
+    #: from its voices, 50 for a main account and its sub-accounts together
+    #: (plivo.com/docs/models/speech-to-text/concepts/realtime, read 22 Dec 2026).
+    mayna_hearing_enabled: bool = False
+    mayna_hearing_disclosed: bool = False
+    mayna_hearing_test_tenant_ids: str | None = Field(default=None, max_length=2000)
+    mayna_connection_limit: int = Field(default=50, ge=1, le=10_000)
+    mayna_connections_spare: int = Field(default=5, ge=0, le=100)
+    #: When Mayna is failing for everybody and new calls stop asking it (`worker/hearing_rest`).
+    mayna_failures_to_rest: int = Field(default=3, ge=1, le=100)
+    mayna_failure_window_seconds: int = Field(default=120, ge=10, le=3600)
+    mayna_rest_seconds: int = Field(default=60, ge=10, le=3600)
     #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
     #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
     #: switched to.

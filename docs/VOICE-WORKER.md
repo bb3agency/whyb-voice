@@ -367,7 +367,7 @@ about every request a call can make.
 
 ### A Gnani voice
 
-Gnani speaks some Clear voices (D-1141); Sarvam still hears every caller. The call opens two sockets,
+Gnani speaks some Clear voices (D-1141). The call opens two sockets,
 Gnani's and the Sarvam stand-in's, so a sentence moves across with no connection to wait for
 (`voice_worker/gnani.py`, `voice_links.py`).
 
@@ -399,6 +399,26 @@ wait for a first sound and one change of voice a call (`voice_links.KoyalLink`).
   which alarms nobody).
 - Plivo closes a socket with no message for 5 minutes, and a ping is not one, so a quiet socket is
   sent a cancel for a sentence that does not exist.
+
+### Mayna hearing
+
+Plivo's Mayna hears in Sarvam's place where the session says so (`HearingConfig.provider` `plivo`, D-1173).
+Two stages stand where one did: `mayna.Mayna`, then `providers.StandInHearing`, Sarvam's own stage asleep
+until it is needed.
+
+- **The quiet that ends a turn.** Mayna waits 192 ms at the most. The rest of the client's own wait is
+  waited here, and phrases that come meanwhile are one turn. So are the pieces it cuts a phrase into
+  every 25 seconds.
+- **Losing the stream.** What no final covers is kept. A passing fault gets one new stream, which is sent
+  that sound. A second fault, a refusal, our limit, or a fault other calls of the same process are having
+  gives the call to Sarvam with that sound and the words already final. A call changes once.
+- **Failing for everybody.** The API counts the calls Mayna failed and stops giving it new ones for a while
+  (`worker/hearing_rest.py`), so a caller does not pay for the opening of a stream that will not come.
+- **The language of a turn** is counted from its words. English is mixed into every Indian language, so it
+  is the turn's only when nothing else is in it.
+- **What it costs** is each stream's seconds connected, rounded up (`CallSpend.mayna_seconds`), beside
+  Sarvam's seconds of a call that used both.
+- **Noise.** `hearing_threshold` and `hearing_speech_ms` are Sarvam's; Mayna has nothing like them.
 
 `failed_provider` on the report names the first part that failed badly enough for the caller to
 notice; a failure that was hidden leaves it empty.

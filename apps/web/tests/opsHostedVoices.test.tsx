@@ -20,12 +20,14 @@ import {
   OPS_HOSTED_AGENTS_PATH,
   OPS_CLEAR_COMPANY_PATHS,
   OPS_HOSTED_PATH,
+  OPS_MAYNA_HEARING_PATH,
   OPS_PERSON_CLONE_PATH,
   OPS_PREVIEW_FETCH_PATH,
   OPS_STUDIO_VOICES_PATH,
   type ClearCompany,
   type HostedVoice,
   type HostedVoices,
+  type MaynaHearing,
   type StudioVoices,
 } from "@/lib/api/opsHostedVoices";
 import type { ConfigField } from "@/lib/api/opsConfig";
@@ -239,6 +241,36 @@ const KOYAL_OFF: ClearCompany = {
   places: 45,
 };
 
+const MAYNA_OFF: MaynaHearing = {
+  enabled: false,
+  ready: false,
+  key_saved: true,
+  price_inr_per_min: null,
+  sarvam_inr_per_min: null,
+  published_inr_per_min: "0.15",
+  published_read_on: "2026-12-22",
+  published_source: "https://www.plivo.com/speech-to-text",
+  disclosed: false,
+  missing: ["Attest what Mayna's hearing costs."],
+  live_calls: 0,
+  places: 45,
+  can_test: false,
+  test_accounts: [],
+  resting: false,
+  agents_sarvam_hears: [],
+  agents_sarvam_hears_count: 0,
+};
+
+const MAYNA_READY: MaynaHearing = {
+  ...MAYNA_OFF,
+  ready: true,
+  can_test: true,
+  price_inr_per_min: "0.177",
+  sarvam_inr_per_min: "0.578",
+  disclosed: true,
+  missing: [],
+};
+
 const TEST_ACCOUNTS_FIELD: ConfigField = {
   key: "gnani_test_tenant_ids",
   env_var: "GNANI_TEST_TENANT_IDS",
@@ -279,6 +311,7 @@ function routes(over: Routes = {}): Routes {
     [OPS_STUDIO_VOICES_PATH]: STUDIO_ON,
     [OPS_GNANI_VOICES_PATH]: GNANI_OFF,
     [OPS_CLEAR_COMPANY_PATHS.koyal]: KOYAL_OFF,
+    [OPS_MAYNA_HEARING_PATH]: MAYNA_OFF,
     ...over,
   };
 }
@@ -1012,5 +1045,95 @@ describe("accessibility", () => {
     renderAdminPage(<VoicesPage />, routes({ [HOSTED_VOICES_PROBE_PATH]: hosted({ voices: [PERSON_CLONE] }) }));
     const drawer = await openVoice("Aditya");
     await expectNoA11yViolations(drawer, "admin/ops/voices/hosted/VoiceDrawer.tsx");
+  });
+});
+
+describe("the Mayna hearing card", () => {
+  const card = async () =>
+    within((await screen.findByRole("heading", { name: "Mayna hearing" })).closest("section")!);
+  const SWITCH: ConfigField = {
+    ...TEST_ACCOUNTS_FIELD,
+    key: "mayna_hearing_enabled",
+    env_var: "MAYNA_HEARING_ENABLED",
+    kind: "boolean",
+    value: false,
+    default: false,
+    nullable: false,
+    control: control("switch"),
+    ...placed("voice-engine", "own-loop", "Mayna hears every client's calls"),
+  };
+
+  it("says what is missing, and moves nowhere before it is done", async () => {
+    renderAdminPage(<VoicesPage />, routes({ [OPS_MAYNA_HEARING_PATH]: MAYNA_OFF }));
+    const mayna = await card();
+    expect(mayna.getByText("Off")).toBeTruthy();
+    expect(mayna.getByText("1 of 4 done")).toBeTruthy();
+    expect(mayna.getByText(/₹0\.15 a minute\. Add the 18% GST/)).toBeTruthy();
+    expect(mayna.getByRole("link", { name: "Record it" }).getAttribute("href")).toContain("mayna_hearing_disclosed");
+    expect(mayna.getByText("Do the steps above first, except telling clients.")).toBeTruthy();
+    expect(mayna.getByText("Do the steps above first.")).toBeTruthy();
+    expect(mayna.queryByRole("button", { name: "Go back to Sarvam" })).toBeNull();
+  });
+
+  it("switches on for everyone in one save, with the new value already chosen", async () => {
+    const page = renderAdminPage(
+      <VoicesPage />,
+      routes({
+        [OPS_MAYNA_HEARING_PATH]: MAYNA_READY,
+        "/v1/ops/config": { fields: [SWITCH], sections: [], config_version: 1 },
+        [`PUT /v1/ops/config/${SWITCH.key}`]: { field: SWITCH, previous: false, recorded: true },
+      }),
+    );
+    fireEvent.click((await card()).getByRole("button", { name: "Switch on for everyone" }));
+    fireEvent.change(await screen.findByLabelText("Why are you changing it?"), { target: { value: "Go live" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() => {
+      const sent = page.calls.find((call) => call.method === "PUT");
+      expect(JSON.parse(sent?.body ?? "{}")).toEqual({ value: true, reason: "Go live" });
+    });
+  });
+
+  it("tells a test from everyone, and offers the way back in both", async () => {
+    const testing = { ...MAYNA_READY, test_accounts: [{ tenant_id: "t1", name: "Sri Stores" }], live_calls: 2 };
+    const first = renderAdminPage(<VoicesPage />, routes({ [OPS_MAYNA_HEARING_PATH]: testing }));
+    let mayna = await card();
+    expect(mayna.getByText("Testing on 1 account")).toBeTruthy();
+    expect(mayna.getByText("2 of 45 calls at once in use")).toBeTruthy();
+    expect(mayna.getByRole("link", { name: "Sri Stores" })).toBeTruthy();
+    expect(mayna.getByRole("button", { name: "Go back to Sarvam" })).toBeTruthy();
+    first.unmount();
+    renderAdminPage(
+      <VoicesPage />,
+      routes({
+        [OPS_MAYNA_HEARING_PATH]: { ...MAYNA_READY, enabled: true },
+        "/v1/ops/config": { fields: [{ ...SWITCH, value: true }], sections: [], config_version: 1 },
+      }),
+    );
+    mayna = await card();
+    expect(mayna.getByText("On for everyone")).toBeTruthy();
+    expect(mayna.queryByRole("button", { name: "Switch on for everyone" })).toBeNull();
+    fireEvent.click(mayna.getByRole("button", { name: "Go back to Sarvam" }));
+    expect(await screen.findByText(/Sarvam hears every next call, on the test accounts too/)).toBeTruthy();
+  });
+
+  it("warns while Mayna fails for everybody, and lists the agents Sarvam goes on hearing", async () => {
+    const agent = {
+      tenant_id: "t1", tenant_name: "Ravi Motors", agent_id: "a1", agent_name: "Meera", languages: ["Telugu", "Urdu"],
+    };
+    const { container } = renderAdminPage(
+      <VoicesPage />,
+      routes({
+        [OPS_MAYNA_HEARING_PATH]: {
+          ...MAYNA_READY, enabled: true, resting: true, agents_sarvam_hears: [agent], agents_sarvam_hears_count: 3,
+        },
+      }),
+    );
+    const mayna = await card();
+    expect(mayna.getByText("Failing, Sarvam hears")).toBeTruthy();
+    expect(mayna.getByText("Mayna is failing, so Sarvam hears every new call")).toBeTruthy();
+    expect(mayna.getByText("3 agents stay with Sarvam")).toBeTruthy();
+    expect(mayna.getByText(", Ravi Motors: Telugu, Urdu")).toBeTruthy();
+    expect(mayna.getByText("And 2 more.")).toBeTruthy();
+    await expectNoA11yViolations(container, "admin/ops/voices/hosted/MaynaHearingCard.tsx");
   });
 });

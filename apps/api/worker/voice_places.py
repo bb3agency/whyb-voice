@@ -1,5 +1,5 @@
-"""Which live calls hold one of our connections at Gnani or Koyal, and who gets the next one
-(`engine/clear_companies.ClearCompany`; each has a count of its own).
+"""Which live calls hold one of our connections at Gnani, Koyal or Mayna, and who gets the next one
+(`engine/clear_companies.SpeechCompany`; each has a count of its own).
 
 A company lets an account hold so many sockets at once and refuses the one past it. The loop
 survives a refusal, by speaking with the stand-in (`voice_worker/gnani.py`), but only after asking,
@@ -27,7 +27,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
-from apps.api.engine.clear_companies import ClearCompany
+from apps.api.engine.clear_companies import SpeechCompany
 
 log = get_logger(__name__)
 
@@ -56,8 +56,20 @@ return {1, taken}
 """
 
 
-def _key(company: ClearCompany) -> str:
-    return f"whyb:voice:{company.provider}:live"
+#: Beyond the limit, by what the company does on a call.
+_USES: Final = {"speak": "speak with", "hear": "be heard by"}
+_NEWEST: Final = {
+    "speak": ", so the newest call is speaking in its Sarvam stand-in. ",
+    "hear": ", so Sarvam hears the newest call. ",
+}
+_LATER: Final = {
+    "speak": ". The calls after them speak in a Sarvam voice. ",
+    "hear": ". Sarvam hears the calls after them. ",
+}
+
+
+def _key(company: SpeechCompany) -> str:
+    return f"whyb:voice:{company.counted_as}:live"
 
 
 def _lapses(time_limit_s: int) -> float:
@@ -66,7 +78,7 @@ def _lapses(time_limit_s: int) -> float:
     return datetime.now(UTC).timestamp() + quiet + _GRACE_S
 
 
-def places(company: ClearCompany) -> int:
+def places(company: SpeechCompany) -> int:
     """How many calls may hold a connection at once."""
     settings = get_settings()
     limit: int = getattr(settings, company.connection_limit)
@@ -74,8 +86,8 @@ def places(company: ClearCompany) -> int:
     return max(0, limit - spare)
 
 
-async def take(company: ClearCompany, ref: str, *, time_limit_s: int) -> bool:
-    """May this call speak with `company`? Asked again for the same call it gives the same answer
+async def take(company: SpeechCompany, ref: str, *, time_limit_s: int) -> bool:
+    """May this call use `company`? Asked again for the same call it gives the same answer
     while the call goes on."""
     most = places(company)
     try:
@@ -92,7 +104,7 @@ async def take(company: ClearCompany, ref: str, *, time_limit_s: int) -> bool:
     except Exception as exc:
         log.warning(
             "voice_places_uncounted",
-            extra={"company": company.provider, "error": type(exc).__name__},
+            extra={"company": company.counted_as, "error": type(exc).__name__},
         )
         return True
     about = "full" if not int(given) else "nearly"
@@ -103,20 +115,16 @@ async def take(company: ClearCompany, ref: str, *, time_limit_s: int) -> bool:
             "CORE_LOGIC",
             company.short_code,
             episode=about,
-            detail=f"{int(taken)} of the {most} calls that may speak with {company.name} "
-            "at once are live"
-            + (
-                ", so the newest call is speaking in its Sarvam stand-in. "
-                if not int(given)
-                else ". The calls after them speak in a Sarvam voice. "
-            )
+            detail=f"{int(taken)} of the {most} calls that may {_USES[company.does]} "
+            f"{company.name} at once are live"
+            + (_NEWEST if not int(given) else _LATER)[company.does]
             + f"Ask {company.name} for a higher connection limit, then set it in Platform "
             "configuration.",
         )
     return bool(int(given))
 
 
-async def still_on(company: ClearCompany, ref: str, *, time_limit_s: int) -> None:
+async def still_on(company: SpeechCompany, ref: str, *, time_limit_s: int) -> None:
     """This call goes on and holds its place. Nothing for a call that has none."""
     try:
         async with asyncio.timeout(_LOOK_S):
@@ -125,7 +133,7 @@ async def still_on(company: ClearCompany, ref: str, *, time_limit_s: int) -> Non
         log.warning("voice_place_not_kept", extra={"error": type(exc).__name__})
 
 
-async def give_back(company: ClearCompany, ref: str) -> None:
+async def give_back(company: SpeechCompany, ref: str) -> None:
     """Its call ended, or has moved to the stand-in for good. Never raises: an unreturned place
     lapses."""
     try:
@@ -135,7 +143,7 @@ async def give_back(company: ClearCompany, ref: str) -> None:
         log.warning("voice_place_not_returned", extra={"error": type(exc).__name__})
 
 
-async def live(company: ClearCompany) -> int | None:
+async def live(company: SpeechCompany) -> int | None:
     """How many calls hold a connection now; None while nobody can say."""
     try:
         async with asyncio.timeout(_LOOK_S):
@@ -162,32 +170,52 @@ _WHY: Final[dict[str, str]] = {
 }
 
 
+#: The same, where a company that hears fails otherwise than one that speaks.
+_WHY_HEARING: Final[dict[str, str]] = {
+    "refused": "{name}'s stream could not be opened, or kept closing",
+    "slow": "{name} did not open its stream in time, or stopped answering",
+    "lost": "{name}'s stream closed in the middle of the call",
+}
+
+
 #: Nobody has to do anything about it: the caller changed language, and the voice has only one.
 _NO_FAULT: Final = "language"
 
 
-async def note_stand_in(company: ClearCompany, report: CallReport) -> None:
-    """Tell an operator that callers are hearing the stand-in, once a day for each reason."""
-    why = report.stand_in_why
+async def note_stand_in(company: SpeechCompany, report: CallReport) -> None:
+    """Tell an operator that Sarvam took over from `company`, once a day for each reason."""
+    hears = company.does == "hear"
+    why = report.hearing_stand_in_why if hears else report.stand_in_why
     if not why or why == _NO_FAULT or not await _first_today(company, why):
+        return
+    reason = {**_WHY, **(_WHY_HEARING if hears else {})}.get(why, why).format(name=company.name)
+    if hears:
+        alert(
+            "CORE_LOGIC",
+            company.stood_in_code,
+            episode=why,
+            detail=f"Sarvam took over the hearing of one call from {company.name}: {reason}. The "
+            "caller was heard throughout, and other calls are not known to be affected: when "
+            "they are, a second alarm says so",
+        )
         return
     alert(
         "CORE_LOGIC",
         company.stood_in_code,
         episode=why,
         detail=f"a call's {company.name} voice gave way to its Sarvam stand-in: "
-        f"{_WHY.get(why, why).format(name=company.name)}. The caller heard the whole of what was "
+        f"{reason}. The caller heard the whole of what was "
         f"said. If it goes on, switch {company.name} voices off in Platform configuration until "
         "they work again",
     )
 
 
-async def _first_today(company: ClearCompany, about: str) -> bool:
+async def _first_today(company: SpeechCompany, about: str) -> bool:
     """Has nobody been told of this yet today, IST?"""
     today = datetime.now(_IST).date().isoformat()
     try:
         async with asyncio.timeout(_LOOK_S):
-            told = f"whyb:voice:{company.provider}:told:{about}:{today}"
+            told = f"whyb:voice:{company.counted_as}:told:{about}:{today}"
             return bool(await get_redis().set(told, "1", nx=True, ex=_DAY_S))
     except Exception as exc:
         # Counting what was told is what failed, so it may be told twice and never not at all.

@@ -356,6 +356,8 @@ async def test_an_operator_reads_how_a_call_ended_and_the_client_does_not(
         "failure_category": "quota",
         "broke": None,
         "agent_spoke": True,
+        "heard_by": "sarvam",
+        "heard_instead": None,
         "stood_in": None,
         "before_our_loop_s": 13,
         "recording": "none",

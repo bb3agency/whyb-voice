@@ -252,6 +252,11 @@ that agreed belong there (D-1141). `koyal_test_tenant_ids`, `koyal_voices_enable
 `koyal_disclosed`, `koyal_connection_limit` (50) and `koyal_connections_spare` (5) are the same five
 for Plivo's Koyal voices (D-1151). `koyal_usage_tolerance_pct` (default 10) is how far, in percent, the
 characters Plivo billed in a day may sit from the ones we recorded before an operator is told (D-1174).
+`mayna_hearing_test_tenant_ids`, `mayna_hearing_enabled`,
+`mayna_hearing_disclosed`, `mayna_connection_limit` (50), `mayna_connections_spare` (5), `mayna_failures_to_rest` (3),
+`mayna_failure_window_seconds` (120) and `mayna_rest_seconds` (60) are the
+same five for Plivo's Mayna hearing calls in Sarvam's place (D-1173). They ask for the Plivo speech
+account and the attested minutes of Mayna's and of Sarvam's hearing, and for no voice.
 D-746 adds two console-managed settings, both applying live. Under Calling limits, Free-trial
 test calls: `forwarding_test_second_number` (optional, +91 form) is the second number
 a forwarding test rings a client's published number from, so two calls reach it at once; it must

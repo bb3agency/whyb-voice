@@ -57,6 +57,7 @@ def worker_settings(doubles: str, **over: Any) -> WorkerSettings:
         "gnani_speech_http_url": f"{doubles}/gnani-speech-http",
         "koyal_speech_url": f"{ws}/koyal-speech/{{auth_id}}",
         "koyal_speech_http_url": f"{doubles}/koyal-speech-http/{{auth_id}}",
+        "mayna_hearing_url": f"{ws}/mayna/{{auth_id}}",
         "thinking_url": doubles,
     }
     return WorkerSettings(**{**values, **over})

@@ -103,6 +103,7 @@ from apps.api.billing.caps import (
 )
 from apps.api.billing.cost_attestations import (
     COMPANY_VOICE_SUBJECTS,
+    HEARING_SUBJECTS,
     SARVAM_VOICE_SUBJECT,
     CostSubject,
     attested_cost,
@@ -5006,6 +5007,7 @@ async def _engine_minute_cost(
             transferred=transferred,
             hosted_seconds=Decimal(snapshot.hosted_s),
             voice_apart=snapshot.billing is not None and snapshot.billing.voice_apart,
+            heard_apart=snapshot.billing is not None and snapshot.billing.heard_apart,
         )
     if not priced.priced:
         alert(
@@ -5159,15 +5161,23 @@ async def _backup_rows(
     at: datetime,
 ) -> list[_BackupRow]:
     """What one backup cost us at the price an operator attested for it, or with no cost and an
-    alarm where none is: there is nowhere to attest a price for the hearing backup's audio. The
-    attested minute holds none of it, and the client pays the same minute whoever served it."""
+    alarm where none is. The attested minute holds none of it, and the client pays the same minute
+    whoever served it."""
     if used.component == "model":
         rows = _backup_model_rows(used)
     elif used.component == "voice":
         price = await _backup_voice_price(session, used, at=at)
         rows = [("kchars", Decimal(used.characters) / CHARS_PER_KCHAR, price)]
     else:
-        rows = [("audio_min", used.audio_seconds / Decimal(60), None)]
+        subject = HEARING_SUBJECTS.get(used.provider)
+        heard = None if subject is None else await attested_cost(session, subject=subject, at=at)
+        rows = [
+            (
+                "audio_min",
+                used.audio_seconds / Decimal(60),
+                None if heard is None else heard.value,
+            )
+        ]
     # A zero quantity reads as a whole leg at its unit price (`_ROW_COST_SQL`).
     rows = [row for row in rows if row[1] > 0]
     if not any(cost is None for _unit, _qty, cost in rows):

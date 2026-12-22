@@ -62,6 +62,7 @@ from apps.api.engine.carriers import callback_address, carrier
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.clear_companies import COMPANIES
 from apps.api.engine.loop_health import read_loop_health
+from apps.api.engine.mayna_calls import MAYNA
 from apps.api.engine.own_stack import KeyHeld, read_bolna_account, read_bolna_keys
 from apps.api.ops import engine_switch as switch
 from apps.api.ops.carrier_balance import BalanceReading, BalanceStanding, kept_balance, standing
@@ -516,7 +517,7 @@ _OWN_ACCOUNTS: Final[tuple[tuple[str, str], ...]] = (
     ("gemini_api_key", "Google, the answers"),
     ("cartesia_api_key", "Cartesia, Studio voices"),
     ("gnani_api_key", "Gnani, Clear voices"),
-    ("plivo_speech_auth_token", "Plivo speech, Clear voices"),
+    ("plivo_speech_auth_token", "Plivo speech, Clear voices and Mayna"),
 )
 _KEY_ANSWERS: Final[dict[ProbeOutcome, str]] = {
     "accepted": "It answered.",
@@ -537,13 +538,13 @@ async def _own_accounts(cfg: Settings) -> list[SetupProbeOut]:
         )
 
     # These are extras: a call service with no account at one has nothing missing.
-    unused = {
+    extras = [*COMPANIES.values(), MAYNA]
+    used = {
         company.keys[-1]
-        for company in COMPANIES.values()
-        if not (
-            getattr(cfg, company.keys[-1]) or company.switched_on() or company.allowed_to_test()
-        )
+        for company in extras
+        if getattr(cfg, company.keys[-1]) or company.switched_on() or company.allowed_to_test()
     }
+    unused = {company.keys[-1] for company in extras} - used
     asked = [(key, label) for key, label in _OWN_ACCOUNTS if key not in unused]
     return list(await asyncio.gather(*(ask(key, label) for key, label in asked)))
 

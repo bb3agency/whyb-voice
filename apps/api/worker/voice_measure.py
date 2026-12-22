@@ -55,6 +55,7 @@ from apps.api.engine.acting import on_engine
 from apps.api.engine.clear_companies import company_of
 from apps.api.engine.hosted_platform import engine_platform_label
 from apps.api.engine.in_call_actions import ActionDefinition
+from apps.api.engine.mayna_calls import MAYNA, can_hear
 from apps.api.engine.pipecat_actions import held
 from apps.api.engine.voice_records import ENGINE, HeldAgent, agent_ref
 from apps.api.engine.voice_sessions import SessionCall, build_session
@@ -251,6 +252,8 @@ async def measure_session(request: MeasureRequest) -> VoiceSession:
                 ),
                 # No agent's: the tools of the made-up one reach nobody.
                 secret="measure" if request.tools else None,
+                # As a client's call is heard now.
+                heard_by="plivo" if MAYNA.ready(None) and can_hear([language]) else "sarvam",
             ),
         )
     log.info(

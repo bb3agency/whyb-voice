@@ -26,6 +26,7 @@ shapes and our own stub servers.
 | Gnani's Clear voices | absent | yes, while switched on | an agent on one speaks in a Sarvam voice of the same gender while Bolna runs, and gets its own back afterwards; the switch screen shows it first (`apps/api/engine/clear_companies.py`, `apps/api/agents/engine_voices.py`) |
 | Koyal's Clear voices | absent | yes, while switched on | as for Gnani's (`apps/api/engine/koyal_voices.py`, `apps/api/engine/clear_companies.py`); the client's names are also taught to Plivo as a pronunciation dictionary (`apps/api/engine/koyal_dictionaries.py`) |
 | A recorded call heard again by another speech service, for an operator | absent | yes, while an account is on the test list | `apps/api/crm/call_hearing.py` (D-1175). It needs our recording, which keeps the two people on two channels |
+| Mayna hearing in Sarvam's place | absent | yes, while switched on | Bolna hears with Sarvam; an agent changes nothing when the engine is switched (`apps/api/engine/mayna_calls.py`, `apps/voice-worker/voice_worker/mayna.py`) |
 | Cloning a voice | absent | absent | made in the voice provider's own console, then listed here; clients never clone |
 | Languages, and changing language mid-call | yes | yes | the agent's main language and the ones added to it; an agent of one language, or of one and English, listens in that one |
 | Opening line and its A/B test | yes | yes | `apps/api/agents/experiments.py` |

@@ -86,9 +86,32 @@ PUBLISHED_SPEECH: Final[Mapping[str, PublishedSpeech]] = MappingProxyType(
     }
 )
 
+#: Mayna's live hearing: ₹9 an hour of connected time on an Indian account, before GST.
+MAYNA_HEARING_INR_PER_MIN: Final = Decimal("0.15")
+
 _SARVAM_PAGE: Final = "https://www.sarvam.ai/api-pricing"
 _PLIVO_PAGE: Final = "https://www.plivo.com/voice/pricing/in/"
 _THOUSAND: Final = Decimal(1000)
+
+
+@dataclass(frozen=True, slots=True)
+class PublishedHearing:
+    """What a company publishes for a minute of hearing, before GST. Shown, never metered."""
+
+    inr_per_min: Decimal
+    read_on: date
+    page: str
+
+
+#: By `cost_attestations.HEARING_SUBJECTS`' keys. The floors go on using Sarvam's, the dearer one.
+PUBLISHED_HEARING: Final[Mapping[str, PublishedHearing]] = MappingProxyType(
+    {
+        "plivo": PublishedHearing(
+            MAYNA_HEARING_INR_PER_MIN, date(2026, 12, 22), "https://www.plivo.com/speech-to-text"
+        ),
+        "sarvam": PublishedHearing(SARVAM_HEARING_INR_PER_MIN, READ_ON, _SARVAM_PAGE),
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,13 +264,16 @@ __all__ = [
     "BOLNA_PLATFORM_USD_PER_MIN",
     "GNANI_SPEECH_INR_PER_KCHAR",
     "KOYAL_SPEECH_INR_PER_KCHAR",
+    "MAYNA_HEARING_INR_PER_MIN",
     "PLIVO_LINE_INR_PER_MIN",
+    "PUBLISHED_HEARING",
     "PUBLISHED_SPEECH",
     "READ_ON",
     "RESERVED_MINUTES_PER_INSTANCE_DAY",
     "SARVAM_HEARING_INR_PER_MIN",
     "SARVAM_SPEECH_INR_PER_KCHAR",
     "MinutePart",
+    "PublishedHearing",
     "PublishedSpeech",
     "carrier_parts",
     "minute_parts",

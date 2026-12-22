@@ -528,6 +528,10 @@ class CallEndingOut(Strict):
     agent_spoke: bool | None
     #: Why a stand-in voice spoke part of the call; null when none did.
     stood_in: str | None
+    #: Who heard the caller first (`sarvam`, `plivo`), and why Sarvam took over from them; both null
+    #: where nobody can say.
+    heard_by: str | None
+    heard_instead: str | None
     #: Seconds the phone company counted that our loop did not: mostly its cold start. Null on a
     #: transferred call, and before the phone company has said how long the call was.
     before_our_loop_s: int | None

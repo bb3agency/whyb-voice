@@ -15,11 +15,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Literal
 from uuid import UUID
 
 from whyb_shared import koyal_speech, voice_lines
 
+from apps.api.billing.cost_attestations import CostSubject
 from apps.api.core.settings import get_settings, tenant_id_list
 from apps.api.engine.own_stack import (
     GNANI_PROVIDER,
@@ -31,16 +32,19 @@ from apps.api.engine.own_stack import (
 )
 
 
-@dataclass(frozen=True, slots=True)
-class ClearCompany:
-    """One company, by the names of the settings that hold what we know of it."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpeechCompany:
+    """A company that speaks or hears on our calls with Sarvam standing in, by the names of the
+    settings that hold what we know of it."""
 
     #: As `platform_voice_catalog.provider` and a call's record spell it.
     provider: str
     #: As an operator knows it. Never shown to a client (D-679).
     name: str
-    #: How our ids of its voices begin.
-    id_prefix: str
+    #: What it does on a call.
+    does: Literal["speak", "hear"] = "speak"
+    #: Its count of live calls. Plivo's voices and its hearing have a limit each.
+    counted_as: str
     #: What our account needs to be saved, the last of them a secret.
     keys: tuple[str, ...]
     enabled: str
@@ -48,8 +52,8 @@ class ClearCompany:
     test_accounts: str
     connection_limit: str
     connections_spare: str
-    #: Its price per thousand characters (`billing/cost_attestations`).
-    subject: str
+    #: Its price, a voice's per thousand characters (`billing/cost_attestations`).
+    subject: CostSubject
     short_code: str
     stood_in_code: str
     #: How the first of `keys` must begin.
@@ -66,22 +70,30 @@ class ClearCompany:
         return bool(getattr(get_settings(), self.enabled))
 
     def allowed_to_test(self) -> frozenset[UUID]:
-        """The accounts an operator lets use these voices before they are on for every client."""
+        """The accounts an operator lets use it before it is on for every client."""
         return tenant_id_list(
             getattr(get_settings(), self.test_accounts),
             unreadable=f"{self.test_accounts}_unparseable",
         )
 
     def ready(self, tenant_id: UUID | None) -> bool:
-        """May this account choose, hear and speak with these voices? THE one question: our account
-        is saved, and an operator switched them on for every client or for this one. None asks for
-        clients at large."""
+        """May this account's calls use it? THE one question: our account is saved, and an operator
+        switched it on for every client or for this one. None asks for clients at large."""
         return self.key_saved() and (self.switched_on() or tenant_id in self.allowed_to_test())
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ClearCompany(SpeechCompany):
+    """One whose voices clients choose."""
+
+    #: How our ids of its voices begin.
+    id_prefix: str
 
 
 GNANI: Final = ClearCompany(
     provider=GNANI_PROVIDER,
     name="Gnani",
+    counted_as=GNANI_PROVIDER,
     id_prefix="gnani-",
     keys=("gnani_api_key",),
     enabled="gnani_voices_enabled",
@@ -96,6 +108,7 @@ GNANI: Final = ClearCompany(
 KOYAL: Final = ClearCompany(
     provider=KOYAL_PROVIDER,
     name="Koyal",
+    counted_as=KOYAL_PROVIDER,
     id_prefix="koyal-",
     keys=("plivo_speech_auth_id", "plivo_speech_auth_token"),
     enabled="koyal_voices_enabled",
@@ -165,6 +178,7 @@ __all__ = [
     "GNANI",
     "KOYAL",
     "ClearCompany",
+    "SpeechCompany",
     "StandIn",
     "company_of",
     "gender_of",

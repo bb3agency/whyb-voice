@@ -66,7 +66,7 @@ from voice_worker.machine import MachineCheck
 from voice_worker.manners import Conductor, ProviderPart
 from voice_worker.opening import Arrival
 from voice_worker.providers import (
-    build_hearing,
+    build_ears,
     build_thinking,
     build_voice,
     last_words,
@@ -273,13 +273,7 @@ class Call:
                 allowed_origins=[],
             ),
         )
-        hearing = build_hearing(
-            cfg,
-            session.hearing,
-            session.keys.sarvam.get_secret_value(),
-            ledger,
-            [session.speaking.language, *session.speaking.other_languages],
-        )
+        first, hearing = build_ears(cfg, session, ledger)
         model = build_thinking(cfg, session, ledger)
         voice = build_voice(cfg, session, ledger)
         stand_in = stand_in_behind(cfg, session, ledger, voice)
@@ -377,6 +371,7 @@ class Call:
             Pipeline(
                 [
                     transport.input(),
+                    *((first,) if first is not None else ()),
                     hearing,
                     keypad,
                     *((recordings,) if recordings is not None else ()),
@@ -571,6 +566,7 @@ class Call:
             answered_by=self.conductor.answered_by,
             keypad_entries=self._keypad.pressed if self._keypad is not None else 0,
             stand_in_why=self.ledger.stand_in_why,
+            hearing_stand_in_why=self.ledger.hearing_stand_in_why,
             broke=self.conductor.broke,
             agent_spoke=self.conductor.said(turns),
             could_look_up=self._could_look_up,

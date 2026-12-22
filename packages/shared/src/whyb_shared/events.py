@@ -208,6 +208,10 @@ class CallEnding(BaseModel):
     agent_spoke: bool | None = None
     #: Why a stand-in voice spoke part of the call; None when none did.
     stood_in: str | None = None
+    #: Who heard the caller when the call opened, and why Sarvam took over; None when it did not.
+    #: Empty on a call from before there was a choice.
+    heard_by: str = ""
+    heard_instead: str | None = None
     #: A fault of ours ended the conversation while the person was there (D-1149,
     #: `engine/pipecat._cut_short`). Whether it had reached its outcome by then is not asked here
     #: (`crm/cut_short`).
@@ -291,8 +295,9 @@ class CallLlmUsage(BaseModel):
 
 class CallBackupUsage(BaseModel):
     """What one provider served on a call outside what the call's minute and own-model tokens
-    cost, billed to our key for that provider: a backup after the agent's own failed, or an agent's
-    own voice that is paid for by the character (`CallBilling.voice_apart`)."""
+    cost, billed to our key for that provider: a backup after the agent's own failed, an agent's
+    own voice that is paid for by the character (`CallBilling.voice_apart`), or a hearing that is
+    not the one in the minute (`CallBilling.heard_apart`)."""
 
     component: Literal["model", "hearing", "voice"]
     provider: str
@@ -342,6 +347,8 @@ class CallBilling(BaseModel):
     #: The voice that spoke is paid for by the character and is in `ExecutionSnapshot.backup_usage`,
     #: so the minute is costed without one.
     voice_apart: bool = False
+    #: The same for the hearing: the minute holds Sarvam's, and who heard this call is there.
+    heard_apart: bool = False
 
 
 #: How a call ended, as the engine's call insights read it (D-940). `converted`: the customer

@@ -57,6 +57,8 @@ export type StudioVoices = Schemas["StudioVoicesOut"];
 export type ClearCompany = Schemas["ClearCompanyOut"];
 /** A company whose voices are Clear beside Sarvam's, on our own call loop. */
 export type ClearCompanyKey = "gnani" | "koyal";
+/** Mayna in Sarvam's place for hearing callers. */
+export type MaynaHearing = Schemas["MaynaHearingOut"];
 export type FetchPreviewIn = Schemas["FetchPreviewIn"];
 export type HostedVoiceAgents = Schemas["HostedVoiceAgentsOut"];
 export type CloneConsentRecord = Schemas["CloneConsentOut"];
@@ -78,6 +80,7 @@ export const OPS_CLEAR_COMPANY_PATHS: Record<ClearCompanyKey, string> = {
   gnani: "/v1/ops/voices/gnani-voices",
   koyal: "/v1/ops/voices/koyal-voices",
 };
+export const OPS_MAYNA_HEARING_PATH = "/v1/ops/voices/mayna-hearing";
 export const OPS_CACHE_SHARES_PATH = "/v1/ops/voices/own-model/cache-shares";
 
 /** The confirmations the API names for its step-up writes. */
@@ -96,6 +99,7 @@ export const hostedVoiceKeys = {
   scoped: (scope: HostedScope) => ["admin", "ops", "voices", "hosted", scope] as const,
   studio: ["admin", "ops", "voices", "studio-voices"] as const,
   clearCompany: (company: ClearCompanyKey) => ["admin", "ops", "voices", "clear-company", company] as const,
+  maynaHearing: ["admin", "ops", "voices", "mayna-hearing"] as const,
   cacheShares: ["admin", "ops", "voices", "cache-shares"] as const,
   agents: (voiceId: string) => ["admin", "ops", "voices", "hosted", "agents", voiceId] as const,
 };
@@ -232,6 +236,14 @@ export function useClearCompany(
   return useQuery({
     queryKey: hostedVoiceKeys.clearCompany(company),
     queryFn: () => apiRequest<ClearCompany>(adminSession(), OPS_CLEAR_COMPANY_PATHS[company]),
+    refetchInterval: untilRefused(settling ? 2_000 : livePoll(60_000)),
+  });
+}
+
+export function useMaynaHearing({ settling = false } = {}): UseQueryResult<MaynaHearing> {
+  return useQuery({
+    queryKey: hostedVoiceKeys.maynaHearing,
+    queryFn: () => apiRequest<MaynaHearing>(adminSession(), OPS_MAYNA_HEARING_PATH),
     refetchInterval: untilRefused(settling ? 2_000 : livePoll(60_000)),
   });
 }

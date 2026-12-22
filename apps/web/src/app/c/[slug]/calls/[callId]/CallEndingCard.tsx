@@ -59,12 +59,15 @@ const WHY: Record<string, string> = {
   application: "a fault in our code",
   // The stand-in's own words for it (`CallReport.stand_in_why`).
   key: "its key is missing or wrong",
+  credit: "its credit is used up",
   busy: "no free connection",
   refused: "it refused the request",
   slow: "it took too long to start",
   error: "a fault on its side",
   lost: "its connection dropped",
 };
+
+const HEARD_BY: Record<string, string> = { sarvam: "Sarvam", plivo: "Mayna" };
 
 const RECORDING: Record<CallEnding["recording"], string> = {
   kept: "Kept",
@@ -97,6 +100,14 @@ function rowsOf(ending: CallEnding): { label: string; value: string }[] {
     rows.push({
       label: "Backup voice",
       value: because("Spoke part of this call. The agent's own voice failed", ending.stood_in),
+    });
+  }
+  if (ending.heard_by) {
+    const first = lookup(HEARD_BY, ending.heard_by) ?? ending.heard_by;
+    rows.push({
+      label: "Heard by",
+      value:
+        ending.heard_instead === null ? first : because(`${first}, then Sarvam. ${first} failed`, ending.heard_instead),
     });
   }
   if (ending.agent_spoke === false) rows.push({ label: "Agent", value: "Never spoke" });

@@ -16,7 +16,7 @@ from typing import Any, Final, Literal, cast
 from uuid import UUID
 
 from pydantic import SecretStr
-from whyb_shared import call_words, voice_lines
+from whyb_shared import call_words, mayna_hearing, voice_lines
 from whyb_shared.call_script import (
     business_names_of,
     compiled_waits,
@@ -49,6 +49,7 @@ from whyb_shared.voice_session import (
     CameBack,
     HandOver,
     HearingConfig,
+    HearingProvider,
     LoopTuning,
     SessionKeys,
     SessionTool,
@@ -426,6 +427,23 @@ class SessionCall:
     #: The agent's own voice may be used. Only a Gnani or Koyal voice is ever asked about
     #: (`worker/voice_places`).
     own_voice: bool = True
+    #: Who hears the caller first (`worker/voice_service._heard_by`).
+    heard_by: HearingProvider = "sarvam"
+
+
+def _hearing(cfg: AgentConfig, heard_by: HearingProvider) -> HearingConfig:
+    settings = get_settings()
+    mayna = heard_by == mayna_hearing.PROVIDER
+    return HearingConfig(
+        provider=heard_by,
+        model=mayna_hearing.MODEL if mayna else settings.own_stack_stt_model,
+        stand_in_model=settings.own_stack_stt_model if mayna else None,
+        language=_hearing_language(cfg),
+        # No key terms: a name given as one came back for words nobody could make out (D-948).
+        silence_ms=min(max(cfg.turn_silence_ms, 100), 3000),
+        threshold=settings.own_loop_speech_threshold_percent / 100,
+        min_speech_ms=settings.own_loop_min_speech_ms,
+    )
 
 
 def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
@@ -434,6 +452,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
     values: dict[str, str | None] = {**call.values}
     prompt = substitute_variables(call_prompt(agent), values)
     speaking = _speaking(cfg, own_voice=call.own_voice, dictionary=agent.dictionary)
+    on_plivo = KOYAL_PROVIDER in (speaking.provider, call.heard_by)
     return VoiceSession(
         engine_call_id=call.ref,
         direction=call.direction,
@@ -444,14 +463,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         first_words=""
         if call.came_back is not None and not call.unopened
         else opening_words(agent, values, brought=call.opening),
-        hearing=HearingConfig(
-            model=settings.own_stack_stt_model,
-            language=_hearing_language(cfg),
-            # No key terms: a name given as one came back for words nobody could make out (D-948).
-            silence_ms=min(max(cfg.turn_silence_ms, 100), 3000),
-            threshold=settings.own_loop_speech_threshold_percent / 100,
-            min_speech_ms=settings.own_loop_min_speech_ms,
-        ),
+        hearing=_hearing(cfg, call.heard_by),
         thinking=ThinkingConfig(
             model=in_call_model(cfg),
             temperature=call_temperature(cfg),
@@ -470,12 +482,8 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             gnani=SecretStr(settings.gnani_api_key or "")
             if speaking.provider == GNANI_PROVIDER
             else None,
-            plivo_id=SecretStr(settings.plivo_speech_auth_id or "")
-            if speaking.provider == KOYAL_PROVIDER
-            else None,
-            plivo_token=SecretStr(settings.plivo_speech_auth_token or "")
-            if speaking.provider == KOYAL_PROVIDER
-            else None,
+            plivo_id=SecretStr(settings.plivo_speech_auth_id or "") if on_plivo else None,
+            plivo_token=SecretStr(settings.plivo_speech_auth_token or "") if on_plivo else None,
         ),
         turn_taking=_turn_taking(cfg),
         tools=session_tools(agent, secret=call.secret, call_ref=call.ref),

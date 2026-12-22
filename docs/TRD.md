@@ -296,7 +296,7 @@ Models (per-agent config, BYOK):
   edit plus a regression run.
 - Voices on both engines (D-1097): **Clear** speaks on Sarvam (`own_stack_clear_tts_model`)
   and **Studio** on Cartesia (`own_stack_studio_tts_model`), both on our own keys, with
-  Sarvam hearing and our Gemini answering. On Bolna each leg is set on the agent as a
+  Sarvam hearing (on our own loop Plivo's Mayna once switched on, D-1173) and our Gemini answering. On Bolna each leg is set on the agent as a
   provider with our key (`apps/api/engine/bolna.py`); Bolna's own backups are
   `bolna_backup_stt_model` and `bolna_backup_llm_model`. Prices: §10.0a and BRD §6.
 - Telephony: on Bolna, a number Bolna rents or one of our own Plivo or Exotel account

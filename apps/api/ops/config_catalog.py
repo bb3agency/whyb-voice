@@ -827,6 +827,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "How sure it must be that a sound is speech",
         "Higher keeps fans and traffic out. Too high misses a quiet caller.",
         _OWN_LOOP,
+        details="Sarvam alone takes this. While Mayna hears a call it does nothing.",
     ),
     "own_loop_min_speech_ms": _m(
         "voice-engine",
@@ -834,6 +835,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Shortest sound taken as speech",
         "Higher keeps coughs and clicks out. Too high misses a short yes.",
         _OWN_LOOP,
+        details="Sarvam alone takes this. While Mayna hears a call it does nothing.",
     ),
     "own_loop_voicemail_hold_opening": _m(
         "voice-engine",
@@ -1124,6 +1126,74 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         _OWN_LOOP,
         details="Read once a day, early in the morning. The Spend page shows each day under Voice "
         "cost model.",
+    ),
+    "mayna_hearing_enabled": _m(
+        "voice-engine",
+        "own-loop",
+        "Mayna hears callers",
+        "Hear every call with Plivo's Mayna. Sarvam takes over when it fails.",
+        _OWN_LOOP,
+        details="Needs the Plivo speech account, what a minute of Mayna and of Sarvam's hearing "
+        "costs, and the privacy pages updated. The Mayna card on the Voices page lists what is "
+        "missing. Off, Sarvam hears every caller.",
+    ),
+    "mayna_hearing_disclosed": _m(
+        "voice-engine",
+        "own-loop",
+        "Clients have been told about Mayna",
+        "Set it once the privacy pages name the change and clients have had their notice.",
+        _OWN_LOOP,
+        details="Plivo carries the calls already. Turning what callers say into text is a new use "
+        "of it, and our data agreement promises notice before one.",
+    ),
+    "mayna_hearing_test_tenant_ids": _m(
+        "voice-engine",
+        "own-loop",
+        "Test Mayna on chosen accounts",
+        "Only accounts you own or that agreed: their callers' voices go to Plivo to be heard.",
+        _OWN_LOOP,
+        details="Mayna hears these accounts' calls before it is on for every client. Needs the "
+        "speech account and both prices. Taken off, Sarvam hears their next call. Saving the "
+        "switch above, on or off, empties this list.",
+    ),
+    "mayna_connection_limit": _m(
+        "voice-engine",
+        "own-loop",
+        "Mayna calls at once",
+        "Plivo's limit on open hearing connections. Each call holds one.",
+        _OWN_LOOP,
+        details="50 on our plan, shared by the main account and every sub-account, and counted "
+        "apart from voices. Sarvam hears the calls past it.",
+    ),
+    "mayna_connections_spare": _m(
+        "voice-engine",
+        "own-loop",
+        "Mayna connections kept free",
+        "Kept out of use for a call that has to connect again.",
+        _OWN_LOOP,
+        details="A dropped connection and the new one may count together for a moment.",
+    ),
+    "mayna_failures_to_rest": _m(
+        "voice-engine",
+        "own-loop",
+        "Mayna failures before it rests",
+        "Calls Mayna fails, one soon after another, before Sarvam hears every new call.",
+        _OWN_LOOP,
+        details="A refused key or an empty account rests it after one call.",
+    ),
+    "mayna_failure_window_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Mayna failures counted over",
+        "How close together those failed calls must be, in seconds.",
+        _OWN_LOOP,
+    ),
+    "mayna_rest_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Mayna rests for",
+        "Seconds Sarvam hears every new call before one call tries Mayna again.",
+        _OWN_LOOP,
     ),
     "own_loop_stop_repeats": _m(
         "voice-engine",
@@ -3224,6 +3294,9 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         kind="duration", unit="milliseconds", help="500 to 5,000."
     ),
     "koyal_test_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
+    "mayna_hearing_test_tenant_ids": ControlHint(
+        kind="entity_picker", source="tenants", multiple=True
+    ),
     "plivo_speech_auth_id": ControlHint(placeholder="SA..."),
     "default_agent_voice_id": ControlHint(kind="entity_picker", source="client_voices"),
     "default_agent_name": ControlHint(placeholder="Anjali"),
@@ -3688,6 +3761,10 @@ HIGH_RISK: Final[dict[str, str]] = {
     "Sarvam voice of the same gender from their next call.",
     "koyal_test_tenant_ids": "Only accounts you own or that agreed: their agents' words go to "
     "Plivo as text, and clients at large have not been told about it yet.",
+    "mayna_hearing_enabled": "On, Plivo's Mayna hears every call. Off, Sarvam does, from each "
+    "agent's next call.",
+    "mayna_hearing_test_tenant_ids": "Only accounts you own or that agreed: their callers' voices "
+    "go to Plivo, and clients at large have not been told about it yet.",
     "gnani_test_tenant_ids": "Only accounts you own or that agreed: their agents' words go to "
     "Gnani, and clients at large have not been told about it yet.",
     "own_stack_studio_tts_model": "Every Studio agent on our own keys speaks with the model you "

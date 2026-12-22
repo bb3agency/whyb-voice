@@ -143,6 +143,18 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         "hear every word.",
         next_step="Save a working Plivo speech token, or switch Koyal voices for Clear off.",
     ),
+    "mayna_hearing_stood_in": IncidentKind(
+        title="Plivo refuses our speech account",
+        meaning="Sarvam hears the calls that Mayna should. Callers are heard throughout.",
+        next_step="Save a working Plivo speech token, or switch Mayna hearing off.",
+    ),
+    "mayna_hearing_down": IncidentKind(
+        title="Mayna hears nobody: Plivo refuses our speech account",
+        meaning="Sarvam hears every new call from its first word, and one call a minute or so "
+        "tries Mayna again.",
+        next_step="Save a working Plivo speech token, or go back to Sarvam on the Mayna card of "
+        "the Voices page.",
+    ),
     "carrier_balance_unread": IncidentKind(
         title="Plivo's balance cannot be read",
         meaning="Plivo did not give our balance twice in a row, so money running out would not "

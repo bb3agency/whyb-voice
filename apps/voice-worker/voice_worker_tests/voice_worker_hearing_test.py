@@ -217,6 +217,8 @@ async def test_both_services_hear_the_same_sound_as_each_documents() -> None:
         "mayna_punct_hold": "0",
         "language": "multi",
         "mayna_languages": "te,en",
+        "interim_results": "true",
+        "vad_events": "true",
     }
     login = base64.b64encode(f"{AUTH_ID}:{TOKEN}".encode()).decode()
     assert far.requests["mayna"].headers["Authorization"] == f"Basic {login}"

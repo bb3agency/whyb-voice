@@ -3,8 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { ConfigForm } from "@/app/admin/ops/config/ConfigForm";
-import { etagOf } from "@/app/admin/ops/config/configField";
 import { configHref } from "@/app/admin/ops/config/configSections";
 import { StatusPill } from "@/components/admin/kit";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
@@ -14,8 +12,9 @@ import { ActionButton } from "@/components/arc/feedback";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount, formatRupeeRateExact } from "@/components/ui";
-import { useOpsConfig } from "@/lib/api/opsConfig";
 import { useClearCompany, type ClearCompany, type ClearCompanyKey } from "@/lib/api/opsHostedVoices";
+
+import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
 
 // Each step lands on the panel, key or setting it names (`configHref`).
 const PRICES_HREF = configHref("voice-engine", { panel: "engine_minute_price" });
@@ -127,22 +126,6 @@ function state(data: ClearCompany): { tone: "ok" | "warn" | "neutral"; label: st
   return data.ready ? { tone: "neutral", label: "Off, ready" } : { tone: "neutral", label: "Off" };
 }
 
-/** Longer than a saved setting takes to reach every process. */
-const SETTLES_IN_MS = 20_000;
-
-/** The account picker, as the setting's own form: its reason, confirmation and record with it. */
-function TestAccountsForm({ testKey, onDone, onSaved }: { testKey: string; onDone: () => void; onSaved: () => void }) {
-  const config = useOpsConfig();
-  if (config.error != null) return <ProblemNotice error={config.error} onRetry={() => void config.refetch()} />;
-  const field = config.data?.fields.find((each) => each.key === testKey);
-  if (!config.data) return <Skeleton rows={3} label="Reading the chosen accounts" />;
-  const basis = field ? etagOf(field) : null;
-  if (!field || basis === null) {
-    return <p className="text-body text-ink-muted">Reload this page to choose accounts.</p>;
-  }
-  return <ConfigForm field={field} basis={basis} onDone={onDone} onWritten={onSaved} />;
-}
-
 /** Real calls on one of these voices for the accounts chosen here, before clients are told. */
 function TestAccounts({ facts, data, onSaved }: { facts: Facts; data: ClearCompany; onSaved: () => void }) {
   const [choosing, setChoosing] = useState(false);
@@ -184,8 +167,8 @@ function TestAccounts({ facts, data, onSaved }: { facts: Facts; data: ClearCompa
         description={`Their agents can be given a ${facts.name} voice, and calls speak with it.`}
         width="md"
       >
-        <TestAccountsForm
-          testKey={facts.testKey}
+        <SettingForm
+          settingKey={facts.testKey}
           onDone={() => setChoosing(false)}
           onSaved={() => {
             setChoosing(false);
@@ -270,8 +253,8 @@ export function ClearCompanyCard({ company }: { company: ClearCompanyKey }) {
         <h2 className="text-heading text-ink">{title}</h2>
         <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
         <InfoTip label={title}>
-          More voices for the Clear level, at the same price to clients. Sarvam still hears every
-          caller, and speaks in a voice of the same gender when {facts.name} fails or is full.
+          More voices for the Clear level, at the same price to clients. Sarvam speaks
+          in a voice of the same gender when {facts.name} fails or is full.
         </InfoTip>
         {(data.enabled || data.test_accounts.length > 0) && data.live_calls !== null ? (
           <p className="text-meta tabular-nums text-ink-muted">

@@ -34,6 +34,11 @@ the cost was incurred, never as a code constant:
   18% to everything an Indian account spends (Plivo support, 19 Dec 2026, relayed by the founder),
   and we cannot claim it back.
 
+* `mayna_hearing_inr_min` and `sarvam_hearing_inr_min` — what a minute of hearing costs us with
+  each, in RUPEES, tax included. The attested minute of a rung holds Sarvam's hearing, so a call
+  Plivo's Mayna heard is costed at that minute, less Sarvam's for as long as the call was billed,
+  plus Mayna's for the time it was connected (`workers/pipeline`).
+
 No engine has a wallet top-up fee subject: only Bolna's part of a minute passes through a
 wallet, so what loading it costs belongs in the attested rate. Rows of the subjects a
 retired engine used stay in the table as history and are not read (D-1124).
@@ -53,7 +58,7 @@ from typing import Final, Literal, get_args
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared import gnani_speech, koyal_speech
+from whyb_shared import gnani_speech, koyal_speech, mayna_hearing
 from whyb_shared.carrier import engine_holding
 from whyb_shared.config import SELECTABLE_ENGINES
 
@@ -70,6 +75,8 @@ CostSubject = Literal[
     "own_server_month",
     "gnani_voice_inr_kchar",
     "koyal_voice_inr_kchar",
+    "mayna_hearing_inr_min",
+    "sarvam_hearing_inr_min",
 ]
 COST_SUBJECTS: Final[tuple[str, ...]] = get_args(CostSubject)
 
@@ -79,9 +86,17 @@ FRACTION_SUBJECTS: Final = frozenset({"razorpay_topup_fee"})
 USD_PER_MINUTE_SUBJECTS: Final = frozenset(
     {"pipecat_cloud_session_usd_min", "pipecat_cloud_warm_usd_min"}
 )
-#: Subjects in rupees per thousand characters. Every other subject is rupees a month.
+#: Subjects in rupees per thousand characters.
 INR_PER_KCHAR_SUBJECTS: Final = frozenset(
     {"sarvam_voice_inr_kchar", "gnani_voice_inr_kchar", "koyal_voice_inr_kchar"}
+)
+#: Subjects in rupees for a minute of hearing.
+INR_PER_MINUTE_SUBJECTS: Final = frozenset({"mayna_hearing_inr_min", "sarvam_hearing_inr_min"})
+#: What hearing a call costs, by the company that heard it (`CallBackupUsage.provider`).
+MAYNA_HEARING_SUBJECT: Final[CostSubject] = "mayna_hearing_inr_min"
+SARVAM_HEARING_SUBJECT: Final[CostSubject] = "sarvam_hearing_inr_min"
+HEARING_SUBJECTS: Final[Mapping[str, CostSubject]] = MappingProxyType(
+    {mayna_hearing.PROVIDER: MAYNA_HEARING_SUBJECT, "sarvam": SARVAM_HEARING_SUBJECT}
 )
 #: Sarvam's voice, per thousand characters: the stand-in's price (`workers/pipeline`).
 SARVAM_VOICE_SUBJECT: Final[CostSubject] = "sarvam_voice_inr_kchar"
@@ -134,6 +149,8 @@ SUBJECT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
         "own_server_month": "Our call loop's own server, per month",
         "gnani_voice_inr_kchar": "Gnani voice, per 1,000 characters",
         "koyal_voice_inr_kchar": "Koyal voice (Plivo), per 1,000 characters, GST included",
+        "mayna_hearing_inr_min": "Mayna hearing (Plivo), a minute, GST included",
+        "sarvam_hearing_inr_min": "Sarvam hearing, a minute, GST included",
     }
 )
 
@@ -225,6 +242,8 @@ def parse_cost_value(subject: str, raw: str) -> Decimal:
                 if subject in USD_PER_MINUTE_SUBJECTS
                 else "Rupees per 1,000 characters: a positive decimal with at most six decimals."
                 if subject in INR_PER_KCHAR_SUBJECTS
+                else "Rupees a minute: a positive decimal with at most six decimals."
+                if subject in INR_PER_MINUTE_SUBJECTS
                 else "Rupees a month: a positive decimal with at most six decimals."
             ),
             remediation="Type the figure from the invoice or statement, like 2.36 or 349.00.",
@@ -249,7 +268,13 @@ async def attest_cost(
     # A dollar minute is a floor input and is never metered, so the ledger's scale is not its.
     if subject not in FRACTION_SUBJECTS | USD_PER_MINUTE_SUBJECTS:
         try:
-            unit = "1,000 characters" if subject in INR_PER_KCHAR_SUBJECTS else "month"
+            unit = (
+                "1,000 characters"
+                if subject in INR_PER_KCHAR_SUBJECTS
+                else "minute"
+                if subject in INR_PER_MINUTE_SUBJECTS
+                else "month"
+            )
             rates.assert_rate_is_meterable(value, subject=f"the attested {subject}", unit=unit)
         except ValueError as too_small:
             raise ProblemError(
@@ -301,11 +326,15 @@ __all__ = [
     "FRACTION_SUBJECTS",
     "GATEWAY_FEE_SUBJECT",
     "GNANI_VOICE_SUBJECT",
+    "HEARING_SUBJECTS",
     "INR_PER_KCHAR_SUBJECTS",
+    "INR_PER_MINUTE_SUBJECTS",
     "KOYAL_VOICE_SUBJECT",
     "LOOP_SERVER_SUBJECT",
     "LOOP_SESSION_SUBJECT",
     "LOOP_WARM_SUBJECT",
+    "MAYNA_HEARING_SUBJECT",
+    "SARVAM_HEARING_SUBJECT",
     "SARVAM_VOICE_SUBJECT",
     "SUBJECT_LABELS",
     "USD_PER_MINUTE_SUBJECTS",

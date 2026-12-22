@@ -305,7 +305,7 @@ class GnaniLink(VoiceLink):
 
 
 #: Plivo's word for what went wrong (`troubleshooting/errors`); any other is `error`.
-_KOYAL_WHY: Final[dict[str, Why]] = {
+PLIVO_WHY: Final[dict[str, Why]] = {
     "unauthorized": "key",
     "forbidden": "key",
     "insufficient_balance": "credit",
@@ -404,8 +404,8 @@ class KoyalLink(VoiceLink):
             # An account with no money is refused with a 400, which says so only in its words.
             with suppress(ValueError, AttributeError):
                 code = json.loads(exc.response.body or b"").get("code")
-                if code in _KOYAL_WHY:
-                    return _KOYAL_WHY[code]
+                if code in PLIVO_WHY:
+                    return PLIVO_WHY[code]
         return super()._why_refused(exc)
 
     async def _still_here(self, socket: ClientConnection) -> None:
@@ -448,7 +448,7 @@ class KoyalLink(VoiceLink):
                     raise _DictionaryRefusedError
                 code = str(message.get("code") or "")
                 logger.bind(code=code).warning("koyal_refused")
-                raise VoiceLostError(_KOYAL_WHY.get(code, "error"))
+                raise VoiceLostError(PLIVO_WHY.get(code, "error"))
             case "warning":
                 logger.bind(code=str(message.get("code") or "")).warning("koyal_warned")
         return b""
@@ -502,4 +502,12 @@ class SarvamLink(VoiceLink):
         return b""
 
 
-__all__ = ["GnaniLink", "KoyalLink", "SarvamLink", "VoiceLink", "VoiceLostError", "Why"]
+__all__ = [
+    "PLIVO_WHY",
+    "GnaniLink",
+    "KoyalLink",
+    "SarvamLink",
+    "VoiceLink",
+    "VoiceLostError",
+    "Why",
+]
