@@ -12,6 +12,10 @@ code, the newer one wins.
 4. `docs/design/REDESIGN-2.md`, `docs/UX-DOCTRINE.md`, `docs/design/UI-COMPONENTS.md`, `docs/design/UIARC-COMPONENTS.md`.
 5. ROADMAP rows D-655, D-657, D-661, D-679, D-771, D-1129, D-1178.
 
+## The audit (22 Dec 2026)
+`audit/TRACKER.md` lists every fault found on every screen with its status, `audit/MAP.md` the order to fix them in, and the numbered
+files hold the measurements, causes, fixes and a map of each area.
+
 ## Skills
 Every design skill is in `.claude/skills` and comes with the clone. Read the `SKILL.md` files before UI work and say in
 the report which one shaped which choice.
@@ -73,7 +77,7 @@ node docs/design/ui-pass/preview/mock.cjs 8071 &          # sample answers for e
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8071 pnpm -C apps/web exec next dev -p 3071
 ```
 Client: `/c/sri-clinic`. Admin: `/admin`. The sample API saves nothing: a write answers 409. The `x-ui-scenario` header or
-`?ui-scenario=` on an API request picks another state, such as `empty`, `broken` or `staff`. The kit is at `/look-kit`.
+`?ui-scenario=` on an API request picks another state, such as `empty`, `broken` or `staff`; `paying+saves` lets every write succeed. The kit is at `/look-kit`.
 
 `node docs/design/ui-pass/preview/padding.mjs <url> 1440,1024,375` measures padding, clipping and boxes in boxes. It covers only
 screens that wear the look. Its browser comes from `pnpm -C apps/web exec playwright-core install --with-deps chromium`,

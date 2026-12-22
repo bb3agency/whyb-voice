@@ -12,7 +12,10 @@ const problem = (status, title) => JSON.stringify({ type: "https://example.com/p
 
 // Questions the app asks with POST because the words must not be in an address. They change nothing.
 const READS = /^\/v1\/(leads\/(search|facets)|find|dnc\/check|compliance\/messaging-consent\/lookup|ops\/dnc\/global\/find)$/;
-function handle(method, url, scenario, sent) {
+// "+saves" after a scenario ("paying+saves") lets every write succeed with a made-up answer, to see a screen after a save.
+// Nothing is kept: the next read answers as before.
+function handle(method, url, asked, sent) {
+  const saves = asked.endsWith("+saves"), scenario = asked.replace(/\+saves$/, "");
   const op = routes.find((x) => x.re.test(url.pathname) && x.ops[method.toLowerCase()]);
   if (!op) return { status: 404, body: problem(404, "Not found") };
   if (scenario === "broken" && !ALWAYS.test(url.pathname)) return { status: 500, body: problem(500, "We could not load this") };
@@ -26,6 +29,14 @@ function handle(method, url, scenario, sent) {
     for (const k of ["limit", "offset", "status"]) if (sent && sent[k] != null) url.searchParams.set(k, String(sent[k]));
     let body = gen(schema, ctx); if (url.pathname === "/v1/leads/search") body = answer(new URL("/v1/leads" + url.search, url), body, ctx);
     return { status: 200, body: JSON.stringify(scenario === "empty" ? emptied(body) : body) };
+  }
+  if (method !== "GET" && saves) {
+    const answers = op.ops[method.toLowerCase()].responses, code = Object.keys(answers).find((c) => c.startsWith("2")) || "204";
+    const schema = answers[code].content?.["application/json"]?.schema, ctx = { scenario, path: url.pathname };
+    if (!schema) return { status: 204 };
+    // `answer` knows whole answers by address, for reads; a create on the same address has another shape.
+    let body = gen(schema, ctx); try { body = answer(url, body, ctx); } catch { /* the made-up one stands */ }
+    return { status: Number(code), body: JSON.stringify(body) };
   }
   if (method !== "GET") return { status: 409, body: problem(409, "The sample API saves nothing") };
   const r = op.ops.get.responses, code = Object.keys(r).find((c) => c.startsWith("2")) || "200";
