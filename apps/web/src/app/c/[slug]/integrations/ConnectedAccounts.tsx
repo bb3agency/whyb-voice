@@ -72,7 +72,7 @@ import { useScrollToHash } from "@/lib/scrollToHash";
 const CRM_WHY = [
   "We find callers by their number, with or without +91 or a 0 in front.",
   "We add a new record or update the one we find. We never delete anything.",
-  "After each call we add a note with its summary.",
+  "A save made after a call adds a note with the call's summary.",
 ];
 
 /** `why` opens after `what`, one sentence per line. */
@@ -106,7 +106,7 @@ const KEY_KINDS: { kind: KeyKind; label: string; hint: string }[] = [
   {
     kind: "razorpay",
     label: "Razorpay keys",
-    hint: "Razorpay → Account & Settings → API Keys.",
+    hint: "Razorpay → Account & Settings → Websites & API keys.",
   },
   { kind: "custom_api", label: "Your own API key", hint: "Sent only to your own address." },
 ];

@@ -38,6 +38,16 @@ export interface PublicPageMetadata {
   readonly description: string;
   /** `"app"` for a page served only on the client console host (`PublicRoute.host`). */
   readonly host?: "app";
+  /** The page's own share picture; the site's when it has none. */
+  readonly image?: ShareImage;
+}
+
+interface ShareImage {
+  readonly url: string;
+  readonly width: number;
+  readonly height: number;
+  readonly type: string;
+  readonly alt: string;
 }
 
 /** The site's name, as it should appear in a link preview and in `WebSite` structured data. */
@@ -78,8 +88,19 @@ export const OG_IMAGE = {
   alt: OG_IMAGE_ALT,
 } as const;
 
+/** A search page's own share picture, drawn by `app/share/[kind]/[slug]` from its heading. */
+export function contentShareImage(path: string, heading: string): ShareImage {
+  return { ...OG_IMAGE, url: `/share${path}`, alt: heading };
+}
+
 /** The metadata a public marketing page ships, from the three facts only the page knows. */
-export function publicPageMetadata({ path, title, description, host }: PublicPageMetadata): Metadata {
+export function publicPageMetadata({
+  path,
+  title,
+  description,
+  host,
+  image = OG_IMAGE,
+}: PublicPageMetadata): Metadata {
   const url = host === "app" ? clientSiteUrl(path) : siteUrl(path);
   return {
     title,
@@ -92,7 +113,7 @@ export function publicPageMetadata({ path, title, description, host }: PublicPag
       description,
       siteName: SITE_NAME,
       locale: SITE_LOCALE,
-      images: [OG_IMAGE],
+      images: [image],
     },
     twitter: {
       // `summary_large_image` rather than `summary`: the card image this site serves is
@@ -102,7 +123,7 @@ export function publicPageMetadata({ path, title, description, host }: PublicPag
       card: "summary_large_image",
       title,
       description,
-      images: [OG_IMAGE],
+      images: [image],
     },
   };
 }

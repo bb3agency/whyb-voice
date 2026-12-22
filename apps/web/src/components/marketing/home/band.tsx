@@ -111,7 +111,8 @@ export function Band({
   children,
 }: {
   id: string;
-  eyebrow: string;
+  /** Left out where the heading already says it. */
+  eyebrow?: string;
   title: ReactNode;
   lede?: ReactNode;
   weight?: BandWeight;
@@ -127,9 +128,9 @@ export function Band({
         }
       >
         <div>
-          <Eyebrow>{eyebrow}</Eyebrow>
+          {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
           <h2
-            className={`mt-5 max-w-4xl font-semibold tracking-tight text-balance text-ink ${HEADING[weight]}`}
+            className={`${eyebrow ? "mt-5 " : ""}max-w-4xl font-semibold tracking-tight text-balance text-ink ${HEADING[weight]}`}
           >
             {title}
           </h2>

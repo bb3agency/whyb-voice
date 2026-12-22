@@ -30,7 +30,7 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/telugu",
-  title: "AI phone calls in Telugu — WHYB Voice",
+  title: "Telugu AI voice agent for phone calls — WHYB Voice",
   description:
     "What a WHYB Voice agent does in Telugu: the languages it speaks, how it answers when " +
     "asked if it is an AI, and what we have and have not measured.",

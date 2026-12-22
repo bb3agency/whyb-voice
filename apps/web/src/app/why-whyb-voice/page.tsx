@@ -32,7 +32,7 @@ import { PageHero } from "@/components/marketing/why/pageHero";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/why-whyb-voice",
-  title: "Why WHYB Voice — WHYB Voice",
+  title: "AI phone agent or one more telecaller? — WHYB Voice",
   description:
     "What a headcount comparison cannot price, and why an AI layer does not replace " +
     "your sales team.",

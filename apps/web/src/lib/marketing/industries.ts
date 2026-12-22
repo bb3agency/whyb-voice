@@ -107,16 +107,16 @@ export const INDUSTRIES: readonly Industry[] = [
     fields: ["Policy type", "Sum assured", "Renewal due", "Existing insurer"],
     suite: false,
     problem:
-      "A renewal is won or lost in the weeks before it falls due, and the advisor who " +
-      "rings first usually keeps it.",
+      "Claims and renewal questions arrive while every advisor is with a customer, and a " +
+      "worried caller does not ring twice.",
     asks: "Which cover are you looking at, for how much, and when is your current policy due?",
     result: ["Health cover", "10 lakh sum assured", "Renewal in 3 weeks", "Existing: other insurer"],
     advantage:
-      "You know which renewals are close before somebody else calls them first.",
+      "You know which renewals are close, and nobody with a claim meets an engaged line.",
     typical: [
       "Ask which cover, for how much, and when the current policy is due.",
       "Mark the ones falling due soonest so they surface first.",
-      "Book a callback at a time the person actually chose.",
+      "Note the time an advisor should ring, or put the caller through in office hours.",
       "Send each one into the CRM the advisors already work from.",
     ],
   },

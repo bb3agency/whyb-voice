@@ -27,8 +27,12 @@ import { metadata as missedCallMetadata } from "@/app/(public)/jobs/missed-call-
 import { metadata as leadCallMetadata } from "@/app/(public)/jobs/lead-call/page";
 import { metadata as campaignsMetadata } from "@/app/(public)/jobs/campaigns/page";
 import { metadata as remindersMetadata } from "@/app/(public)/jobs/reminders/page";
+import { metadata as guidesMetadata } from "@/app/(public)/guides/page";
+import { metadata as integrationsMetadata } from "@/app/(public)/integrations/page";
+import { contentMetadata } from "@/components/marketing/estate/contentPage";
 import { NAV_ROUTES } from "@/components/marketing/siteHeader";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
+import { contentPath, GUIDES, INTEGRATIONS, TRADES, type ContentKind } from "@/lib/marketing/content";
 import { organizationJsonLd, siteJsonLd, websiteJsonLd } from "@/lib/seo/structuredData";
 import { DISALLOWED_PREFIXES, PUBLIC_ROUTES, SITE_ORIGIN, clientSiteUrl, siteUrl } from "@/lib/site";
 
@@ -55,6 +59,12 @@ import { DISALLOWED_PREFIXES, PUBLIC_ROUTES, SITE_ORIGIN, clientSiteUrl, siteUrl
  * suite exists to catch elsewhere.
  */
 
+function contentPagesMetadata(kind: ContentKind, pages: typeof GUIDES): Record<string, Metadata> {
+  return Object.fromEntries(
+    pages.map((page) => [contentPath(kind, page.slug), contentMetadata(kind, page)]),
+  );
+}
+
 /** Every public page's declared metadata, keyed by the path it is served on. */
 const STATIC_METADATA: Readonly<Record<string, Metadata>> = {
   "/": homeMetadata,
@@ -79,6 +89,11 @@ const STATIC_METADATA: Readonly<Record<string, Metadata>> = {
   "/jobs/lead-call": leadCallMetadata,
   "/jobs/campaigns": campaignsMetadata,
   "/jobs/reminders": remindersMetadata,
+  "/guides": guidesMetadata,
+  "/integrations": integrationsMetadata,
+  ...contentPagesMetadata("guides", GUIDES),
+  ...contentPagesMetadata("trades", TRADES),
+  ...contentPagesMetadata("integrations", INTEGRATIONS),
 };
 
 /** `Metadata["title"]` is a union with a template form; these pages all use plain strings. */
@@ -150,6 +165,14 @@ describe("sitemap.xml", () => {
     // A sitemap lists its own host's URLs only, and a redirecting URL is not canonical.
     expect(urls).not.toContain(siteUrl("/signup"));
     expect(PUBLIC_ROUTES.find((r) => r.path === "/signup")?.host).toBe("app");
+  });
+
+  it("dates a page only where the page states the date itself", () => {
+    for (const route of PUBLIC_ROUTES.filter((candidate) => candidate.host === undefined)) {
+      const modified = entries.find((entry) => entry.url === siteUrl(route.path))?.lastModified;
+      if (route.updated === undefined) expect(modified, route.path).toBeUndefined();
+      else expect((modified as Date).toISOString()).toBe(new Date(`${route.updated}T00:00:00+05:30`).toISOString());
+    }
   });
 
   it("lists all eight legal documents, with their published effective date", () => {
@@ -270,7 +293,10 @@ describe("every public page's metadata", () => {
       // every page names the card itself, alt text included.
       for (const images of [(og as { images?: unknown })?.images, (meta.twitter as { images?: unknown })?.images]) {
         expect(images, `${path} ships no share image`).toEqual([
-          expect.objectContaining({ url: "/opengraph-image", alt: expect.stringMatching(/\S/) }),
+          expect.objectContaining({
+            url: expect.stringMatching(new RegExp(`^(/opengraph-image|/share${path})$`)),
+            alt: expect.stringMatching(/\S/),
+          }),
         ]);
       }
     }

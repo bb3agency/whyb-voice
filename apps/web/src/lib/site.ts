@@ -84,6 +84,8 @@ export interface PublicRoute {
    * redirects is not a canonical URL.
    */
   readonly host?: "app";
+  /** `YYYY-MM-DD` the page last changed what it says, where this repository records one. */
+  readonly updated?: string;
 }
 
 /**
@@ -114,6 +116,63 @@ export const JOB_PAGES: readonly { readonly slug: string; readonly label: string
 ];
 
 /**
+ * THE SEARCH PAGES (D-1180): guides, trades and integrations, each answering a question of its
+ * own. Slugs, labels and the date each last changed what it says live here because
+ * `PUBLIC_ROUTES` and the sitemap derive from them and this module may import nothing; the
+ * copy is `lib/marketing/content`, and `tests/contentPages.test.tsx` holds the two together.
+ */
+export interface DatedPage {
+  readonly slug: string;
+  readonly label: string;
+  /** `YYYY-MM-DD`: the sitemap's `lastmod`, which Google trusts only while it is accurate. */
+  readonly updated: string;
+}
+
+export const GUIDE_PAGES: readonly DatedPage[] = [
+  { slug: "is-ai-calling-legal-in-india", label: "Is AI calling legal in India?", updated: "2026-12-23" },
+  { slug: "140-and-1600-number-series", label: "140, 1600 and 1601 numbers: what each one is for", updated: "2026-12-23" },
+  { slug: "dlt-registration-for-calling", label: "DLT registration for business calls", updated: "2026-12-23" },
+  { slug: "is-call-recording-legal-in-india", label: "Is it legal to record business calls in India?", updated: "2026-12-23" },
+  { slug: "how-to-check-dnd-numbers", label: "How to check whether a number is on DND", updated: "2026-12-23" },
+  { slug: "ai-calling-agent-price-in-india", label: "What an AI calling agent costs in India, part by part", updated: "2026-12-23" },
+  { slug: "ai-telecaller-vs-hiring-a-telecaller", label: "AI telecaller or a person: which should make your calls?", updated: "2026-12-23" },
+  { slug: "ivr-vs-ai-phone-agent", label: "IVR or AI agent: start with what your callers ask", updated: "2026-12-23" },
+  { slug: "auto-dialer-vs-ai-calling-agent", label: "An auto dialer dials. An AI agent also talks.", updated: "2026-12-23" },
+  { slug: "ai-receptionist-for-small-business", label: "An AI receptionist on a small business phone, honestly described", updated: "2026-12-23" },
+  { slug: "choosing-a-telugu-ai-voice-agent", label: "Choosing a Telugu AI voice agent: test it yourself", updated: "2026-12-23" },
+  { slug: "forward-your-number-to-an-ai-agent", label: "Forward your existing number to an AI agent", updated: "2026-12-23" },
+  { slug: "how-fast-to-call-a-new-lead", label: "How fast should you call a new lead?", updated: "2026-12-23" },
+  { slug: "appointment-reminder-call-script", label: "Appointment reminder call scripts you can use today", updated: "2026-12-23" },
+  { slug: "payment-reminder-call-script", label: "Payment reminder call scripts that keep the customer", updated: "2026-12-23" },
+];
+
+export const TRADE_PAGES: readonly DatedPage[] = [
+  { slug: "clinics", label: "Clinics", updated: "2026-12-23" },
+  { slug: "real-estate", label: "Real estate", updated: "2026-12-23" },
+  { slug: "insurance", label: "Insurance", updated: "2026-12-23" },
+  { slug: "coaching-institutes", label: "Coaching institutes", updated: "2026-12-23" },
+  { slug: "car-dealers", label: "Car dealers and workshops", updated: "2026-12-23" },
+  { slug: "restaurants", label: "Restaurants", updated: "2026-12-23" },
+  { slug: "hotels", label: "Hotels and stays", updated: "2026-12-23" },
+  { slug: "home-services", label: "Home services", updated: "2026-12-23" },
+];
+
+export const INTEGRATION_PAGES: readonly DatedPage[] = [
+  { slug: "indiamart", label: "IndiaMART", updated: "2026-12-23" },
+  { slug: "property-portals", label: "99acres, MagicBricks and Housing.com", updated: "2026-12-23" },
+  { slug: "meta-lead-ads", label: "Meta Lead Ads", updated: "2026-12-23" },
+  { slug: "leadsquared", label: "LeadSquared", updated: "2026-12-23" },
+  { slug: "website-forms", label: "Website forms", updated: "2026-12-23" },
+  { slug: "google-calendar", label: "Google Calendar", updated: "2026-12-23" },
+  { slug: "whatsapp", label: "WhatsApp", updated: "2026-12-23" },
+  { slug: "razorpay", label: "Razorpay", updated: "2026-12-23" },
+  { slug: "your-own-api", label: "Your own API", updated: "2026-12-23" },
+  { slug: "google-sheets", label: "Google Sheets", updated: "2026-12-23" },
+  { slug: "zoho-crm", label: "Zoho CRM", updated: "2026-12-23" },
+  { slug: "hubspot", label: "HubSpot", updated: "2026-12-23" },
+];
+
+/**
  * PAGES BUILT AND HELD BACK. On disk, never in the sitemap or the navigation, `noindex`
  * whenever they render, and answered 404 in a production build until their flag is on.
  *
@@ -130,6 +189,16 @@ export const COMPARE_PAGES: readonly { readonly slug: string; readonly label: st
   { slug: "ivr", label: "A press-one phone menu" },
   { slug: "calling-software", label: "A typical AI calling tool" },
 ];
+
+function datedRoutes(base: string, pages: readonly DatedPage[], what: string): PublicRoute[] {
+  return pages.map((page) => ({
+    path: `${base}/${page.slug}`,
+    priority: 0.6,
+    changeFrequency: "monthly",
+    why: `${what}: ${page.label}`,
+    updated: page.updated,
+  }));
+}
 
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
@@ -257,6 +326,23 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
       why: `one job an agent does: ${job.label.toLowerCase()}`,
     }),
   ),
+  {
+    path: "/guides",
+    footerLabel: "Guides",
+    priority: 0.7,
+    changeFrequency: "weekly",
+    why: "the index of guides",
+  },
+  {
+    path: "/integrations",
+    footerLabel: "Integrations",
+    priority: 0.7,
+    changeFrequency: "monthly",
+    why: "the index of what an agent connects to",
+  },
+  ...datedRoutes("/guides", GUIDE_PAGES, "a guide"),
+  ...datedRoutes("/industries", TRADE_PAGES, "one trade in depth"),
+  ...datedRoutes("/integrations", INTEGRATION_PAGES, "one integration"),
   ...(COMPARE_PAGES_PUBLISHED
     ? COMPARE_PAGES.map(
         (page): PublicRoute => ({

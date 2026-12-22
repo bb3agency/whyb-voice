@@ -154,6 +154,14 @@ if (DEPLOY_BUILD) {
   }
 }
 
+/** The public site's host, as a pattern, read as text from the one place that states it. */
+function publicHost(): string {
+  const site = readFileSync(join(process.cwd(), "src/lib/site.ts"), "utf8");
+  const host = /^export const SITE_ORIGIN = "https:\/\/([^"/]+)";$/m.exec(site.replace(/\r/g, ""))?.[1];
+  if (host === undefined) throw new Error("src/lib/site.ts no longer states SITE_ORIGIN on one line");
+  return host.replace(/\./g, "\\.");
+}
+
 const nextConfig: NextConfig = {
   // No `X-Powered-By: Next.js` on any response (OWASP ASVS 4.0.3 14.3.3).
   poweredByHeader: false,
@@ -171,13 +179,22 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_APP_BUILT_AT: new Date().toISOString(),
   },
   async headers() {
-    // The HTML and the version file are never cached, so a reload always reaches the newest
-    // deploy; Next already serves the hashed `/_next/static` files as immutable.
+    // The HTML and the version file are never served from a cache unchecked, so a reload always
+    // reaches the newest deploy; Next already serves the hashed `/_next/static` files as
+    // immutable. The public site's pages say `no-cache` and not `no-store`: both make the browser
+    // ask again, but `no-store` also keeps a page out of the back/forward cache, so every Back
+    // reloaded it. The consoles are on other hosts and keep `no-store`, because what they show is
+    // private to the person signed in. A later rule wins for the same header.
     return [
       { source: "/version.json", headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }] },
       {
         source: "/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|avif|woff2?)$).*)",
         headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
+      },
+      {
+        source: "/((?!_next|version\\.json|share|c/|admin|auth|invite|oauth|signup|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|avif|woff2?)$).*)",
+        has: [{ type: "host", value: publicHost() }],
+        headers: [{ key: "Cache-Control", value: "private, no-cache" }],
       },
     ];
   },

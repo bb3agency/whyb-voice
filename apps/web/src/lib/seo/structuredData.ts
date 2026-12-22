@@ -154,3 +154,67 @@ export function siteJsonLd(): JsonLdNode {
     "@graph": [organizationJsonLd(), websiteJsonLd()],
   };
 }
+
+/**
+ * A search page's own nodes (D-1180): where it sits, and what it is.
+ *
+ * `Article` for a guide, `WebPage` for a trade or an integration. NOT `FAQPage`: Google stopped
+ * showing FAQ results on 7 May 2026 (developers.google.com/search/updates). NOT
+ * `SoftwareApplication`: its result requires a rating or a review, and we have none to state
+ * (developers.google.com/search/docs/appearance/structured-data/software-app). Both read 23 Dec
+ * 2026. The author is the business, because no page here is signed by a person.
+ */
+export function contentJsonLd({
+  kind,
+  hub,
+  path,
+  page,
+}: {
+  kind: string;
+  hub: { readonly base: string; readonly label: string };
+  path: string;
+  page: {
+    readonly heading: string;
+    readonly description: string;
+    readonly published: string;
+    readonly updated: string;
+  };
+}): JsonLdNode {
+  const url = siteUrl(path);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      breadcrumbJsonLd([
+        { name: "Home", path: "/" },
+        { name: hub.label, path: hub.base },
+        { name: page.heading, path },
+      ]),
+      {
+        "@type": kind === "guides" ? "Article" : "WebPage",
+        "@id": `${url}#page`,
+        url,
+        ...(kind === "guides" ? { headline: page.heading, mainEntityOfPage: url } : { name: page.heading }),
+        description: page.description,
+        datePublished: page.published,
+        dateModified: page.updated,
+        inLanguage: "en-IN",
+        image: siteUrl(`/share${path}`),
+        author: { "@id": ORGANIZATION_ID },
+        publisher: { "@id": ORGANIZATION_ID },
+        isPartOf: { "@id": WEBSITE_ID },
+      },
+    ],
+  };
+}
+
+export function breadcrumbJsonLd(trail: readonly { readonly name: string; readonly path: string }[]): JsonLdNode {
+  return {
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map((step, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: step.name,
+      item: siteUrl(step.path),
+    })),
+  };
+}

@@ -28,7 +28,7 @@ export function PushSetup({ source, address }: { source: string; address: string
       <Steps
         steps={[
           "In LeadSquared, open Settings → API and Webhooks → Webhooks.",
-          "Add a Lead Create webhook (JSON) with the address above.",
+          "Add a Lead Creation webhook (JSON) with the address above.",
           "New LeadSquared leads now reach your agent.",
         ]}
       />

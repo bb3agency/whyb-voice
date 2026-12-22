@@ -47,7 +47,7 @@ import { LEGAL_DOCUMENTS } from "@/lib/legal";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/resources",
-  title: "Resources — WHYB Voice",
+  title: "AI calling words, explained simply — WHYB Voice",
   description:
     "Where to start on this site, the published legal documents, and a plain-language " +
     "glossary of the words WHYB Voice uses.",
@@ -55,6 +55,16 @@ export const metadata: Metadata = publicPageMetadata({
 
 /** The reading order that actually helps somebody deciding. */
 const READING: readonly { href: string; title: string; body: string }[] = [
+  {
+    href: "/guides",
+    title: "Guides to business calling in India",
+    body: "The rules, the number series, the costs and the call scripts, each with its source.",
+  },
+  {
+    href: "/integrations",
+    title: "What it connects to",
+    body: "Lead portals, calendars, sheets, WhatsApp and CRMs, and what each does on a call.",
+  },
   {
     href: "/solutions",
     title: "What it does, in detail",

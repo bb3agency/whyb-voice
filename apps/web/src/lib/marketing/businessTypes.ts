@@ -84,7 +84,7 @@ export const BUSINESS_TYPE_COPY: readonly BusinessTypeCopy[] = [
     label: "Insurance",
     fields: ["Policy type", "Sum assured", "Renewal due", "Existing insurer"],
     calls: "A policy coming up for renewal, the cover they want, and who insures them now.",
-    note: "A renewal date captured on a call can start a reminder before it.",
+    note: "A renewal date captured on a call can start a WhatsApp reminder before it.",
   },
   {
     key: "education",

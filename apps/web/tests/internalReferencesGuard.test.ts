@@ -159,6 +159,11 @@ const CLIENT_ALLOWED: ReadonlyArray<{ file: string; word: RegExp; reason: string
     word: /^webhooks?$/i,
     reason: "the FAQ answer on getting leads into your own CRM names the delivery method",
   },
+  {
+    file: "src/lib/marketing/content/integrations/",
+    word: /^webhooks?$/i,
+    reason: "a set-up guide quotes the other company's own menu, or the option our screen calls that",
+  },
 ];
 
 function scan(

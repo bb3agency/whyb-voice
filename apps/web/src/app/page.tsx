@@ -30,7 +30,7 @@ import { SITE_DESCRIPTION } from "@/lib/seo/structuredData";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/",
-  title: "WHYB Voice — AI phone agents for Indian businesses",
+  title: "AI calling agent in Telugu, Hindi and English — WHYB Voice",
   description: SITE_DESCRIPTION,
 });
 

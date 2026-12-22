@@ -81,7 +81,7 @@ import {
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/solutions",
-  title: "Solutions — WHYB Voice",
+  title: "What an AI phone agent does for you — WHYB Voice",
   description:
     "The six jobs a WHYB Voice agent does for an Indian SMB: answering, follow-up, " +
     "qualification, appointments, delivery to your own tools, and answering from facts " +
