@@ -10,7 +10,7 @@
 import Link from "next/link";
 
 import { TEXT_ACTION_SM } from "@/components/console/section";
-import { formatCount } from "@/components/ui";
+import { ANY_LENGTH_LABEL, formatCount } from "@/components/ui";
 import { companyTrainingHref } from "@/lib/api/accountImprove";
 import { useClientRealm } from "@/lib/api/session";
 
@@ -50,7 +50,7 @@ export function MistakePatternsCard({ slug }: AccountCardProps) {
                       <Link
                         key={a.id}
                         href={href(`/c/${slug}/agents/${encodeURIComponent(a.id)}`)}
-                        className={`${TEXT_ACTION_SM} -mx-2`}
+                        className={`${TEXT_ACTION_SM} ${ANY_LENGTH_LABEL} -mx-2`}
                         aria-label={`Open ${a.name}'s settings: ${p.label}`}
                       >
                         {a.name}&apos;s settings

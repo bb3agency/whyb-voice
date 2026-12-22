@@ -11,7 +11,7 @@ import { InfoTip } from "@/components/console/infoTip";
 import { ActionButton } from "@/components/arc/feedback";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount, formatRupeeRateExact } from "@/components/ui";
+import { ANY_LENGTH_LABEL, NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount, formatRupeeRateExact } from "@/components/ui";
 import { useClearCompany, type ClearCompany, type ClearCompanyKey } from "@/lib/api/opsHostedVoices";
 
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
@@ -151,7 +151,7 @@ function TestAccounts({ facts, data, onSaved }: { facts: Facts; data: ClearCompa
         <ul aria-label={`Accounts testing ${facts.name}`} className="flex flex-wrap gap-x-4 gap-y-1">
           {chosen.map((account) => (
             <li key={account.tenant_id}>
-              <Link href={`/admin/tenants/${account.tenant_id}/agents`} className={TEXT_ACTION}>
+              <Link href={`/admin/tenants/${account.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
                 {account.name}
               </Link>
             </li>
@@ -192,7 +192,7 @@ function AgentsToChange({ name, agents }: { name: string; agents: ClearCompany["
       <ul className="mt-2 space-y-1">
         {agents.map((agent) => (
           <li key={agent.agent_id}>
-            <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={TEXT_ACTION}>
+            <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
               {agent.agent_name}
             </Link>
             <span className="text-meta text-ink-muted">

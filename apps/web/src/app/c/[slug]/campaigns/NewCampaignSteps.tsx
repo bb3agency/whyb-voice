@@ -9,7 +9,7 @@ import { NumberField } from "@/components/arc/number-field";
 import { ChoiceCards } from "@/components/console/choiceCards";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { TEXT_ACTION } from "@/components/console/section";
-import { FIELD, FIELD_HINT, FIELD_LABEL, SECONDARY_BUTTON_SM, Skeleton, formatPhone } from "@/components/ui";
+import { ANY_LENGTH_LABEL, FIELD, FIELD_HINT, FIELD_LABEL, SECONDARY_BUTTON_SM, Skeleton, formatPhone } from "@/components/ui";
 import { canDialOut } from "@/lib/agentState";
 import { usePeRegistration } from "@/lib/api/dltRegistration";
 import { useClientRealm } from "@/lib/api/session";
@@ -202,8 +202,8 @@ export function AgentChoice({
       {selectedAgent && !canDialOut(selectedAgent) ? (
         <p className="text-meta text-ink-muted">
           Build it now. It calls once this agent can call out.{" "}
-          <Link href={href(`/c/${session.orgSlug}/agents/${selectedAgent.id}`)} className={`${TEXT_ACTION} max-w-full`}>
-            <span className="min-w-0 [overflow-wrap:anywhere]">Open {selectedAgent.name}</span>
+          <Link href={href(`/c/${session.orgSlug}/agents/${selectedAgent.id}`)} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+            Open {selectedAgent.name}
           </Link>
         </p>
       ) : null}

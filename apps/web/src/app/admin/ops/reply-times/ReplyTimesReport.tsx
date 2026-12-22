@@ -12,7 +12,7 @@ import { AgentName } from "@/components/console/agentMark";
 import { PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { Disclosure, NoticeBox, SECONDARY_BUTTON_SM, formatCount, formatCountOf, formatIST } from "@/components/ui";
+import { ANY_LENGTH_LABEL, Disclosure, NoticeBox, SECONDARY_BUTTON_SM, formatCount, formatCountOf, formatIST } from "@/components/ui";
 import { viewAsHref } from "@/lib/api/session";
 import {
   EMPTY_COPY,
@@ -210,9 +210,11 @@ const CLIENT_COLUMNS: DataColumn<ClientReplyTimes>[] = [
     header: "Client",
     sort: { value: (row) => row.client_name },
     cell: (row) => (
-      <Link href={`/admin/tenants/${row.tenant_id}`} className={TEXT_ACTION}>
-        {row.client_name}
-      </Link>
+      <div className="sm:min-w-[10rem]">
+        <Link href={`/admin/tenants/${row.tenant_id}`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+          {row.client_name}
+        </Link>
+      </div>
     ),
   },
   ...figureColumns<ClientReplyTimes>(),
@@ -221,7 +223,7 @@ const CLIENT_COLUMNS: DataColumn<ClientReplyTimes>[] = [
 function agentCell(row: { tenant_id: string; agent_id?: string | null; agent_name?: string | null; client_name: string }) {
   return (
     <div className="sm:min-w-[8rem]">
-      <Link href={`/admin/tenants/${row.tenant_id}/agents`} className={TEXT_ACTION}>
+      <Link href={`/admin/tenants/${row.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
         <AgentName id={row.agent_id} name={row.agent_name ?? "Removed agent"} />
       </Link>
       <span className="block text-meta text-ink-muted">{row.client_name}</span>

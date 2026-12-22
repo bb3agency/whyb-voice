@@ -8,6 +8,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import {
+  ANY_LENGTH_LABEL,
   Disclosure,
   ProblemNotice,
   RestrictionNote,
@@ -194,8 +195,8 @@ function BlockedAgent({
       ) : (
         <IntroducedOpeningFix agent={agent.data} error={error} retry={retry} retrying={retrying} />
       )}
-      <Link href={agentHref} className={`inline-flex max-w-full ${SECONDARY_BUTTON_SM}`}>
-        <span className="min-w-0 [overflow-wrap:anywhere]">{agentName ? `Open ${agentName}` : "Open the agent"}</span>
+      <Link href={agentHref} className={`${SECONDARY_BUTTON_SM} ${ANY_LENGTH_LABEL}`}>
+        {agentName ? `Open ${agentName}` : "Open the agent"}
       </Link>
     </div>
   );

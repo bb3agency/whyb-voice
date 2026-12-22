@@ -4,7 +4,7 @@ import { Eraser } from "lucide-react";
 
 import { Checklist } from "@/components/console/checklist";
 import { Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { CallerNotice } from "@/lib/api/callerNotice";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -65,7 +65,7 @@ export function FillPanel({
                   type="button"
                   onClick={() => jump(key)}
                   aria-label={`Go to the blank: ${blankLabel(key)}`}
-                  className="press rounded-md px-2 py-1 text-meta font-medium text-brand-strong hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                  className={TEXT_ACTION_SM}
                 >
                   {valueOf(values, key) !== null ? COPY.edit : COPY.fill}
                 </button>

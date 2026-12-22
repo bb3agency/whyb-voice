@@ -458,7 +458,7 @@ export function CopilotPanel({
               disabled={conversation.asking}
               aria-label="Forget this conversation and start again"
               title="Start again"
-              className="rounded-md px-2 py-1 text-meta font-medium text-ink-muted hover:bg-ink/[0.05] hover:text-ink disabled:opacity-40 touch:min-h-11"
+              className="button-words rounded-md px-2 py-1 text-meta font-medium text-ink-muted hover:bg-ink/[0.05] hover:text-ink disabled:opacity-40 touch:min-h-11"
             >
               Start again
             </button>

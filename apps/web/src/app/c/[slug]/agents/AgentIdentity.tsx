@@ -36,6 +36,7 @@ import { useState } from "react";
 import { useActionFeedback } from "@/components/arc/feedback";
 
 import {
+  ANY_LENGTH_LABEL,
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
@@ -359,7 +360,7 @@ function OpeningLineOffer({
             href={href(
               job.kind === "inbound_line" ? `/c/${slug}/inbound/${job.id}` : `/c/${slug}/campaigns/${job.id}`,
             )}
-            className={`${SECONDARY_BUTTON_SM} max-w-full [overflow-wrap:anywhere]`}
+            className={`${SECONDARY_BUTTON_SM} ${ANY_LENGTH_LABEL}`}
           >
             {job.name}
           </Link>

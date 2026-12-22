@@ -129,7 +129,7 @@ export function FilterToolbar({
             <button
               type="button"
               onClick={onClearAll}
-              className="press inline-flex min-h-7 items-center rounded-md px-1.5 text-meta font-medium text-brand-strong hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+              className="press button-words inline-flex min-h-7 items-center rounded-md px-1.5 text-meta font-medium text-brand-strong hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
             >
               {clearAllLabel}
             </button>
@@ -180,7 +180,7 @@ export function SelectionBar({
       <button
         type="button"
         onClick={onClear}
-        className="press inline-flex min-h-8 items-center rounded-md px-2 text-meta font-medium text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+        className="press button-words inline-flex min-h-8 items-center rounded-md px-2 text-meta font-medium text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
       >
         {clearLabel}
       </button>

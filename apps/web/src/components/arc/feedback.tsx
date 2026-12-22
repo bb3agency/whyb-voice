@@ -26,6 +26,7 @@
  */
 
 import {
+  Children,
   forwardRef,
   useCallback,
   useEffect,
@@ -419,17 +420,41 @@ const LABEL_AT = {
 } as const;
 
 /** Only the idle face is ever in the accessibility tree; the others are pictures of state. */
-function Face({ shown, children, keepName = false }: { shown: boolean; children: ReactNode; keepName?: boolean }) {
+function Face({
+  shown,
+  children,
+  keepName = false,
+  wrap = false,
+}: {
+  shown: boolean;
+  children: ReactNode;
+  keepName?: boolean;
+  wrap?: boolean;
+}) {
   return (
     <span
       aria-hidden={keepName ? undefined : true}
       className={clsx(
-        "inline-flex min-w-0 items-center justify-center gap-2 whitespace-nowrap [grid-area:1/1] motion-safe:transition-opacity motion-safe:duration-(--duration-fast)",
+        "inline-flex min-w-0 items-center justify-center gap-2 [grid-area:1/1] motion-safe:transition-opacity motion-safe:duration-(--duration-fast)",
+        wrap ? "whitespace-normal [overflow-wrap:anywhere]" : "whitespace-nowrap",
         shown ? "opacity-100" : "opacity-0",
       )}
     >
       {children}
     </span>
+  );
+}
+
+/** Beyond this many characters a label does not fit a phone on one line, so it may wrap. Usually it
+ *  carries a name ("Credit ₹5,000 to <client>"), which can be of any length. */
+const ONE_LINE_CHARS = 36;
+
+function isLong(label: ReactNode): boolean {
+  return (
+    Children.toArray(label).reduce<number>(
+      (total, part) => total + (typeof part === "string" || typeof part === "number" ? String(part).length : 0),
+      0,
+    ) > ONE_LINE_CHARS
   );
 }
 
@@ -496,6 +521,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
   ref,
 ) {
   const reasonId = useId();
+  const wrap = isLong(children);
   const busy = status === "pending";
   const waiting = waitingFor !== null && waitingFor !== false && !busy;
   const spoken =
@@ -526,7 +552,9 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
       }}
       className={clsx(
         VARIANT[variant],
-        "relative max-w-full justify-center",
+        "relative justify-center",
+        // A text action hangs 8px past its column on each side; at 100% it lost those 16px.
+        variant === "text" ? "max-w-[calc(100%+1rem)]" : "max-w-full",
         busy && "cursor-progress",
         waiting && WAITING_LOOK[variant],
         status === "error" && variant !== "danger" && "ring-1 ring-danger/50",
@@ -535,13 +563,19 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
       )}
       {...props}
     >
-      {/* `minmax(0, 1fr)` lets a label carrying a name (an agent's, up to 120 characters)
-          truncate inside a narrow column instead of pushing the button past it. */}
-      <span className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
-        <Face shown={status === "idle"} keepName>
+      {/* The track's minimum is what a table cell or a flex row reads as the button's own: at 0 they
+          squeezed a short label out of its button. On a phone, and for a label that wraps, the
+          button may be narrower than its longest unseen face, and the label stays centred. */}
+      <span
+        className={clsx(
+          "grid min-w-0 grid-cols-[minmax(0,1fr)] justify-center",
+          !wrap && "sm:grid-cols-[minmax(min-content,1fr)]",
+        )}
+      >
+        <Face shown={status === "idle"} keepName wrap={wrap}>
           {children}
         </Face>
-        <Face shown={status === "pending"}>
+        <Face shown={status === "pending"} wrap={wrap}>
           <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
           {pendingLabel ?? children}
         </Face>
@@ -549,7 +583,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
           <Check aria-hidden className="h-4 w-4" />
           {successLabel}
         </Face>
-        <Face shown={status === "error"}>
+        <Face shown={status === "error"} wrap={wrap}>
           {retryable && <RotateCcw aria-hidden className="h-4 w-4" />}
           {errorLabel ?? (retryable ? "Try again" : children)}
         </Face>

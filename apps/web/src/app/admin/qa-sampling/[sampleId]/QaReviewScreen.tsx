@@ -14,6 +14,7 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
+  ANY_LENGTH_LABEL,
   MonoValue,
   NoticeBox,
   PRIMARY_BUTTON,
@@ -405,7 +406,7 @@ function Recorded({
           <h3 className="text-body font-semibold text-ink">Follow it up</h3>
           <ul className="mt-2 space-y-2">
             <li>
-              <a href={viewAsHref(sample.tenant_slug, `/agents/${call.agent_id}`)} className={TEXT_ACTION}>
+              <a href={viewAsHref(sample.tenant_slug, `/agents/${call.agent_id}`)} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
                 Open the {sample.agent_name} agent&apos;s set-up, as the client sees it
               </a>
             </li>

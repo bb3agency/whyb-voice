@@ -160,7 +160,7 @@ export function NotificationCenter({
               <button
                 type="button"
                 onClick={onRetry}
-                className="press inline-flex min-h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-meta font-semibold text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                className="press button-words inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-line px-2.5 text-meta font-semibold text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
               >
                 <RotateCcw aria-hidden className="h-3.5 w-3.5" />
                 {retryLabel}

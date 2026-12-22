@@ -1172,6 +1172,26 @@ body {
 }
 
 /*
+ * THE WORDS OF A BUTTON, for every shared button class (`components/ui.tsx`, `TEXT_ACTION`):
+ * always centred, so a button in a right-aligned column does not inherit `text-align: right`,
+ * and on one line from `sm`. The unbroken label also counts toward the width of the row, table
+ * cell or grid track around it, which therefore cannot squeeze it. A phone has no such width to
+ * give, so there a long label wraps into lines of even length.
+ * In `@layer components` so a utility at the call site still wins: `ANY_LENGTH_LABEL` lets a label
+ * holding a name wrap, and the borderless text actions keep their column's alignment.
+ */
+@layer components {
+  .button-words {
+    text-align: center;
+    text-wrap-style: balance;
+    @media (width >= 40rem) {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+  }
+}
+
+/*
  * Text tagged with its language (`lang="te"`, `lang="hi"`) is set in the Noto face for its
  * script throughout, English words included, so a code-mixed line reads in one face.
  * In `@layer base` so a utility such as `font-mono` still wins inside it.

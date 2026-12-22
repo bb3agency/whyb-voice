@@ -468,8 +468,7 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <ActionButton
               variant="text"
-              // The button's faces keep to one line by default; on a phone this one wraps, or it runs past the panel.
-              className={`${TEXT_DANGER_LOOK} max-sm:mx-0! max-sm:h-auto max-sm:max-w-full max-sm:whitespace-normal max-sm:py-1.5 max-sm:text-left max-sm:[&_span]:justify-start max-sm:[&_span]:whitespace-normal`}
+              className={`${TEXT_DANGER_LOOK} max-sm:mx-0! max-sm:py-1.5`}
               disabled={acceptFeedback.status === "pending"}
               onClick={() => setAccepting(true)}
             >

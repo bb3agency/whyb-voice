@@ -388,7 +388,7 @@ function ToastCard({
                 toast.action?.onClick();
                 onDismiss();
               }}
-              className="press mt-2 inline-flex min-h-8 items-center rounded-md border border-line bg-surface px-2.5 text-meta font-semibold text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:px-4"
+              className="press button-words mt-2 inline-flex min-h-8 items-center justify-center rounded-md border border-line bg-surface px-2.5 text-meta font-semibold text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:px-4"
             >
               {toast.action.label}
             </button>
