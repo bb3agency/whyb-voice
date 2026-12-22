@@ -4,14 +4,16 @@ import { usePathname } from "next/navigation";
 
 import { BrandIcon } from "@/components/brand";
 import { PageTopFrame } from "@/components/console/pageTop";
-import { Panel } from "@/components/console/panel";
+import { RouteLoading } from "@/components/console/routeLoading";
 import { HeaderBrand, SIDEBAR_ROW_CLASS, sidebarNavClass } from "@/components/sidebarCollapse";
-import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS, Skeleton } from "@/components/ui";
+import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS } from "@/components/ui";
 import { clientNavigation } from "@/lib/clientNav";
 import { clientPageTitle } from "@/lib/clientPageTitle";
 import { useLook } from "@/lib/look";
 
 import { currentItem, selectedRow } from "./ClientSidebar";
+
+const GREY = "block shrink-0 rounded-md bg-ink/[0.06]";
 
 /**
  * The console's frame while the session is being checked: the sidebar, the top bar with
@@ -39,7 +41,17 @@ export function ClientShellFallback({ slug }: { slug: string }) {
             <span className="sm:hidden">
               <BrandIcon size={32} />
             </span>
-            {look ? null : (
+            {look ? (
+              // The bar's own controls as grey shapes, where they are about to stand.
+              <span aria-hidden className="flex flex-1 items-center gap-3">
+                <span className={`h-9 w-9 max-sm:hidden lg:hidden ${GREY}`} />
+                <span className={`h-9 w-9 lg:w-64 ${GREY}`} />
+                <span className="ml-auto flex gap-1.5 sm:gap-3">
+                  <span className={`h-9 w-9 ${GREY}`} />
+                  <span className={`h-9 w-9 ${GREY}`} />
+                </span>
+              </span>
+            ) : (
               <span className="line-clamp-2 text-heading text-ink [overflow-wrap:anywhere] sm:line-clamp-1 sm:text-title">{title}</span>
             )}
           </div>
@@ -83,6 +95,10 @@ export function ClientShellFallback({ slug }: { slug: string }) {
               </div>
             ))}
           </div>
+          <div className="flex items-center gap-3 border-t border-line p-4">
+            <span className="h-9 w-9 shrink-0 rounded-full bg-ink/[0.06]" />
+            <span className={`h-3 w-28 ${GREY}`} />
+          </div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {/* A `<main>` with the shell's id: `SkipLink` renders in every state of the shell,
@@ -90,12 +106,21 @@ export function ClientShellFallback({ slug }: { slug: string }) {
           <main id={MAIN_CONTENT_ID} tabIndex={-1} className={SHELL_MAIN_CLASS}>
             <div className={SHELL_RAIL_CLASS}>
               <PageTopFrame on={look !== undefined} title={title}>
-                <Panel>
-                  <Skeleton rows={8} />
-                </Panel>
+                {/* The shape `loading.tsx` draws next, so one wait does not look like two. */}
+                <RouteLoading label="Opening…" />
               </PageTopFrame>
             </div>
           </main>
+          <div
+            aria-hidden
+            className="flex shrink-0 justify-around border-t border-line bg-surface pb-[env(safe-area-inset-bottom,0px)] md:hidden"
+          >
+            {["home", "leads", "calls", "pip", "more"].map((tab) => (
+              <span key={tab} className="flex min-h-14 items-center">
+                <span className={`h-8 w-8 ${GREY}`} />
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </>

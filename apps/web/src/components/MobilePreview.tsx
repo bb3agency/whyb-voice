@@ -1,127 +1,77 @@
 "use client";
 
 /**
- * WIDE OR MOBILE, on a desktop browser (global rule 13; founder, 16 Nov 2026: "give an option
+ * THE PHONE VIEW, on a desktop browser (global rule 13; founder, 16 Nov 2026: "give an option
  * at the top to see how it looks in a mobile, by default … wide screen mode. Do not give this
  * option when viewing on a mobile screen").
  *
- * The phone view is the same page in a 390×844 frame, not this page squeezed: the layout
+ * It is the same page in a frame 390px wide, not this page squeezed: the layout
  * switches on the WINDOW's width (Tailwind's media queries), so only a frame of phone width
  * shows what a phone shows. The frame is our own origin, which `frame-ancestors 'self'` and
  * the edge's `X-Frame-Options: SAMEORIGIN` allow and every other origin is still refused.
  *
- * The switch is shown only from 1024px up and never inside the frame itself. The choice is
- * remembered per browser; losing it only starts the next visit wide.
+ * The button is shown only from 1024px up and never inside the frame itself. It is a look, not a
+ * setting: every visit starts wide, so nobody opens their console and finds it in a small frame.
  */
 
-import { Monitor, Smartphone, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Smartphone, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { ScrollRegion } from "@/components/ui";
+import { SECONDARY_BUTTON_SM } from "@/components/ui";
+import { useFocusTrap } from "@/lib/focusTrap";
 
-const KEY = "whyb:view";
+/** The screen of a common phone. The height gives way to a shorter window. */
 const PHONE = { w: 390, h: 844 };
+const LABEL = "Phone view";
 
-function remembered(): "wide" | "mobile" {
-  try {
-    return window.localStorage.getItem(KEY) === "mobile" ? "mobile" : "wide";
-  } catch {
-    return "wide";
-  }
-}
-
-function remember(view: "wide" | "mobile"): void {
-  try {
-    window.localStorage.setItem(KEY, view);
-  } catch {
-    // No storage: the preview still opens, it is just not remembered.
-  }
-}
-
-/** `compact` shows the icons alone under 1280px, where the bar has no room for the words. */
-export function ViewSwitch({ compact = false }: { compact?: boolean } = {}) {
-  const [ready, setReady] = useState(false);
-  const [framed, setFramed] = useState(false);
-  const [view, setView] = useState<"wide" | "mobile">("wide");
-  useEffect(() => {
-    setFramed(window.self !== window.top);
-    setView(remembered());
-    setReady(true);
-  }, []);
-  if (!ready || framed) return null;
-
-  const choose = (next: "wide" | "mobile") => {
-    setView(next);
-    remember(next);
-  };
-  const option = (value: "wide" | "mobile", label: string, Icon: typeof Monitor) => (
-    <button
-      type="button"
-      aria-pressed={view === value}
-      onClick={() => choose(value)}
-      aria-label={compact ? label : undefined}
-      title={compact ? label : undefined}
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-meta font-medium transition-colors ${
-        view === value ? "bg-ink/[0.08] text-ink" : "text-ink-muted hover:text-ink"
-      }`}
-    >
-      <Icon aria-hidden className="h-3.5 w-3.5" />
-      {compact ? <span className="max-xl:hidden">{label}</span> : label}
-    </button>
-  );
-
+export function PhoneViewButton() {
+  const [framed, setFramed] = useState(true);
+  const [open, setOpen] = useState(false);
+  useEffect(() => setFramed(window.self !== window.top), []);
+  if (framed) return null;
   return (
     <>
-      <div role="group" aria-label="How to view the app" className="hidden items-center rounded-full border border-line bg-surface p-0.5 lg:inline-flex">
-        {option("wide", "Wide", Monitor)}
-        {option("mobile", "Mobile", Smartphone)}
-      </div>
-      {view === "mobile" && <PhoneFrame onClose={() => choose("wide")} />}
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={LABEL}
+        title={LABEL}
+        onClick={() => setOpen(true)}
+        className="press hidden h-9 w-9 items-center justify-center rounded-md border border-line bg-surface text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:flex"
+      >
+        <Smartphone aria-hidden className="h-4 w-4" />
+      </button>
+      {open && <PhoneFrame onClose={() => setOpen(false)} />}
     </>
   );
 }
 
 function PhoneFrame({ onClose }: { onClose: () => void }) {
   const [src] = useState(() => window.location.href);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const panel = useRef<HTMLDivElement>(null);
+  useFocusTrap(panel, true, onClose);
   return createPortal(
     <div
+      ref={panel}
       role="dialog"
       aria-modal="true"
-      aria-label="Mobile preview"
-      className="fixed inset-0 z-modal hidden flex-col bg-ink/60 lg:flex"
+      aria-label={LABEL}
+      tabIndex={-1}
+      className="fixed inset-0 z-modal hidden flex-col items-center gap-3 bg-ink/60 p-4 lg:flex"
     >
-      <ScrollRegion
-        label="Mobile view"
-        edgeCue={false}
-        className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto p-4"
+      <button type="button" onClick={onClose} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
+        <X aria-hidden className="h-4 w-4" />
+        Back to wide
+      </button>
+      <div
+        className="min-h-0 w-full flex-1 overflow-hidden rounded-[2.5rem] border-[10px] border-ink bg-surface shadow-card"
+        style={{ maxWidth: PHONE.w + 20, maxHeight: PHONE.h + 20 }}
       >
-        <div className="flex items-center gap-3 rounded-full bg-surface px-3 py-1.5 text-meta text-ink shadow-card">
-          <Smartphone aria-hidden className="h-4 w-4 text-brand-strong" />
-          <span>Mobile view ({PHONE.w}×{PHONE.h})</span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 font-medium hover:bg-surface-muted"
-          >
-            <X aria-hidden className="h-3.5 w-3.5" />
-            Back to wide
-          </button>
-        </div>
-        <div
-          className="shrink-0 overflow-hidden rounded-[2.5rem] border-[10px] border-ink bg-surface shadow-card"
-          style={{ width: PHONE.w + 20, height: PHONE.h + 20 }}
-        >
-          <iframe title="This page on a phone" src={src} width={PHONE.w} height={PHONE.h} className="block border-0" />
-        </div>
-      </ScrollRegion>
+        {/* The focus trap finds what it can reach by `tabindex`, and the page inside must be reachable. */}
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+        <iframe title="This page on a phone" src={src} tabIndex={0} className="block h-full w-full border-0" />
+      </div>
     </div>,
     document.body,
   );

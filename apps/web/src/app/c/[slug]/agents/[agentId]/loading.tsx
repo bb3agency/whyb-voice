@@ -1,6 +1,6 @@
-import { RouteLoading } from "@/components/console/routeLoading";
+import { RecordLoading } from "../../ClientPageTop";
 
 /** One agent's page, while its code arrives. */
 export default function Loading() {
-  return <RouteLoading shape="detail" label="Opening the agent…" />;
+  return <RecordLoading list="agents" />;
 }

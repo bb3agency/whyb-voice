@@ -167,14 +167,12 @@ export function TrialStrip({
   );
 }
 
-/** "4 days" / "5 hours", the phone's "4d" / "5h", and the whole line: "Trial · 4 days · 14 min". */
-export function trialLabels(trial: WalletTrial, now?: Date): { long: string; short: string; full: string } {
-  const left = trialTimeLeft(trial, now);
-  const long = left.text.replace(/ left$/, "");
-  const n = Number.parseInt(long, 10);
+/** "4 days" / "5 hours", which is all a phone's bar holds, and the whole line: "Trial · 4 days · 14 min". */
+export function trialLabels(trial: WalletTrial, now?: Date): { long: string; full: string } {
+  const long = trialTimeLeft(trial, now).text.replace(/ left$/, "");
   const minutes = trial.minutes_left;
   const full = ["Trial", long, minutes === null || minutes === undefined ? null : `${minutes} min`].filter(Boolean).join(" · ");
-  return { long, short: `${Number.isNaN(n) ? "" : n}${left.lastDay ? "h" : "d"}`, full };
+  return { long, full };
 }
 
 /** The chip in the top bar: the trial at a glance, with its details one tap away. */
@@ -254,7 +252,7 @@ export function TrialChipView({
           <TrialMeter left={trialShareLeft(running.trial)} className="h-4 w-4" />
           <span className="md:hidden">
             <span className="sr-only">Trial · </span>
-            {labels.short}
+            {labels.long}
           </span>
           <span className="hidden md:inline">{long}</span>
         </button>
@@ -280,7 +278,7 @@ export function TrialChipView({
             used={freeMinutes - minutesLeft}
             limit={freeMinutes}
             usedText={formatCount(freeMinutes - minutesLeft)}
-            caption={`${formatCount(minutesLeft)} of ${formatCount(freeMinutes)} left`}
+            limitText={formatCount(freeMinutes)}
             hint={minutesLeft <= 0 ? "Your free minutes are used up." : undefined}
           />
         ) : null}

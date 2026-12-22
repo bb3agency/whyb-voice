@@ -9,8 +9,16 @@ import { ActionRow } from "@/app/c/[slug]/agents/actions/ActionRow";
 import RealmLoading from "@/app/c/[slug]/loading";
 import AgentsLoading from "@/app/c/[slug]/agents/loading";
 import AgentLoading from "@/app/c/[slug]/agents/[agentId]/loading";
+import CallLoading from "@/app/c/[slug]/calls/[callId]/loading";
+import FollowUpLoading from "@/app/c/[slug]/follow-ups/[followUpId]/loading";
+import LineLoading from "@/app/c/[slug]/inbound/[lineId]/loading";
+import LeadLoading from "@/app/c/[slug]/leads/[leadId]/loading";
 import NewAgentLoading from "@/app/c/[slug]/agents/new/loading";
 import FirstRunLoading from "@/app/c/[slug]/agents/first/loading";
+import { PageTopFrame } from "@/components/console/pageTop";
+
+import { OWNER_ME } from "./fixtures/sharedReads";
+import { renderClientPage } from "./harness";
 
 /**
  * A tap on a phone must change the screen at once.
@@ -74,7 +82,6 @@ describe("the skeleton says what is opening", () => {
   it.each([
     [RealmLoading, "Opening…"],
     [AgentsLoading, "Opening your agents…"],
-    [AgentLoading, "Opening the agent…"],
     [NewAgentLoading, "Opening the new agent form…"],
     [FirstRunLoading, "Opening…"],
   ])("%#", (Loading, label) => {
@@ -82,5 +89,25 @@ describe("the skeleton says what is opening", () => {
     expect(screen.getByRole("status").textContent).toBe(label);
     // Nothing to tab to while the screen is on its way.
     expect(container.querySelector("a, button, input, [tabindex]")).toBeNull();
+  });
+});
+
+describe("a record on its way", () => {
+  it.each([
+    [AgentLoading, "All agents", "/c/acme/agents", "Opening the agent…"],
+    [CallLoading, "All calls", "/c/acme/calls", "Opening the call…"],
+    [LeadLoading, "All leads", "/c/acme/leads", "Opening the lead…"],
+    [LineLoading, "All inbound lines", "/c/acme/inbound", "Opening the line…"],
+    [FollowUpLoading, "All Follow-ups", "/c/acme/follow-ups", "Opening the Follow-up…"],
+  ])("%#: shows its way back, and no list's name for a title", async (Loading, back, href, label) => {
+    await renderClientPage(
+      <PageTopFrame on title="Call logs">
+        <Loading />
+      </PageTopFrame>,
+      { "/v1/me": OWNER_ME },
+    );
+    expect(screen.getByRole("link", { name: back }).getAttribute("href")).toBe(href);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(label);
+    expect(screen.getByRole("status").textContent).toBe(label);
   });
 });

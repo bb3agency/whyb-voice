@@ -14,10 +14,8 @@ export function ViewAsBanner({ slug }: { slug: string }) {
 
   if (me.data?.impersonating) {
     return (
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-warn px-4 py-1.5 text-center text-xs font-semibold text-white">
-        <span>
-          Viewing as {me.data.organization?.name ?? slug}.
-        </span>
+      <div className="flex items-center justify-center gap-3 bg-warn px-4 py-1 text-body font-semibold text-white">
+        <span className="min-w-0 truncate">Viewing as {me.data.organization?.name ?? slug}</span>
         {/* THE WAY OUT, and it belongs HERE rather than in the sidebar. There was none at
             all: an operator who had finished looking could only know to edit the URL, and
             the one control that looked like an exit — "Sign out" at the foot of the
@@ -39,10 +37,11 @@ export function ViewAsBanner({ slug }: { slug: string }) {
             deeper would be a request that can fail on the way out of a session. */}
         <button
           type="button"
+          aria-label="Exit and return to the admin console"
           onClick={() => window.location.assign(adminConsoleUrl(ADMIN_CONSOLE_PATH))}
-          className="press shrink-0 rounded border border-white/50 px-2 py-0.5 font-semibold underline-offset-2 hover:bg-white/10 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white touch:min-h-11"
+          className="press shrink-0 rounded border border-white/50 px-3 py-0.5 text-meta font-semibold hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white touch:min-h-11"
         >
-          Exit and return to the admin console
+          Exit
         </button>
       </div>
     );
@@ -63,7 +62,7 @@ export function ViewAsBanner({ slug }: { slug: string }) {
     return (
       <div className={SITE_STRIP}>
         <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT.warn}`} />
-        <span className="font-medium">
+        <span className="font-emphasis">
           Opening as an operator. <span className="text-shimmer">Checking with the server…</span>
         </span>
       </div>
@@ -74,9 +73,9 @@ export function ViewAsBanner({ slug }: { slug: string }) {
     return (
       <div className="space-y-2 border-b border-line bg-surface px-4 py-2 lg:px-8">
         <ProblemNotice error={me.error} onRetry={() => void me.refetch()} />
-        <p className="text-sm text-ink-muted">
+        <p className="text-body text-ink-muted">
           Opened as an operator. Open it from the admin console, or{" "}
-          <Link href={`/c/${slug}`} className="font-medium text-brand-strong underline">
+          <Link href={`/c/${slug}`} className="font-emphasis text-brand-strong underline">
             continue as a normal user
           </Link>
           .

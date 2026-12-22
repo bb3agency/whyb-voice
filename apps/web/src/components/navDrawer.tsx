@@ -91,6 +91,11 @@ function useOverlayWidth(): boolean {
   return useSyncExternalStore(subscribeToOverlayWidth, isOverlayWidth, isOverlayWidthOnServer);
 }
 
+/** In a short window (a phone on its side) the head, the list and the foot scroll as one: held in
+ *  place, the head and the foot left the list only a few rows. */
+const SHORT_WINDOW =
+  "[@media(max-height:500px)]:max-lg:overflow-y-auto [@media(max-height:500px)]:max-lg:[&>nav]:flex-none [@media(max-height:500px)]:max-lg:[&>nav]:overflow-visible";
+
 export function NavDrawer({
   isOpen,
   onClose,
@@ -139,7 +144,7 @@ export function NavDrawer({
         tabIndex={isModal ? -1 : undefined}
         // Below `lg` it is fixed to the viewport, outside the shell's safe-area padding, so
         // it pads for the notch and the home indicator itself (0 without viewport-fit=cover).
-        className={`fixed inset-y-0 left-0 z-drawer flex shrink-0 flex-col max-lg:pt-[env(safe-area-inset-top,0px)] max-lg:pb-[env(safe-area-inset-bottom,0px)] max-lg:pl-[env(safe-area-inset-left,0px)] border-r border-line bg-surface transition-transform duration-(--duration-slow) ease-drawer motion-reduce:transition-none lg:static lg:translate-x-0 lg:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-drawer flex shrink-0 flex-col max-lg:pt-[env(safe-area-inset-top,0px)] max-lg:pb-[env(safe-area-inset-bottom,0px)] max-lg:pl-[env(safe-area-inset-left,0px)] border-r border-line bg-surface transition-transform duration-(--duration-slow) ease-drawer ${SHORT_WINDOW} motion-reduce:transition-none lg:static lg:translate-x-0 lg:shadow-none ${
           isOpen ? "translate-x-0 shadow-overlay" : "-translate-x-full"
         } ${className}`}
       >

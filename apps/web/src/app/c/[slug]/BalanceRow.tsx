@@ -36,7 +36,7 @@ export function BalanceRow({ slug, isCollapsed, onOpen }: { slug: string; isColl
     <Link
       href={href(`/c/${slug}/billing?tab=credits`)}
       onClick={onOpen}
-      title={isCollapsed ? words : undefined}
+      title={words}
       className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink ${trial ? "sm:hidden" : ""}`}
     >
       <span className="relative flex shrink-0">
@@ -49,8 +49,11 @@ export function BalanceRow({ slug, isCollapsed, onOpen }: { slug: string; isColl
           />
         ) : null}
       </span>
-      {/* Not `SidebarLabel`, which keeps to one line: "About 171 to 240 minutes left" was cut there. */}
-      <span className={`min-w-0 flex-1 leading-5 ${isCollapsed ? "lg:sr-only" : ""}`}>{words}</span>
+      {/* "171 to 240 min left" is what the open menu holds on one line; the sentence is its name. */}
+      <span className="sr-only">{words}</span>
+      <span aria-hidden className={`min-w-0 flex-1 leading-5 ${isCollapsed ? "lg:hidden" : ""}`}>
+        {words.replace(/^About /, "").replace(/ minutes? /, " min ")}
+      </span>
       {urgent ? (
         <span aria-hidden className={`ml-auto h-2 w-2 shrink-0 rounded-full ${isCollapsed ? "lg:hidden" : ""} ${NOTICE_DOT[state === "stopped" ? "stop" : "warn"]}`} />
       ) : null}

@@ -336,6 +336,9 @@ export const UNSWEPT_SCREENS: Record<string, string> = {
         "scan, and under jsdom `redirect()` throws `NEXT_REDIRECT`. What it redirects TO is swept.",
     ]),
   ),
+  // CLOSED BY: nothing to close while it only calls `notFound()`.
+  "c/[slug]/[...missing]/page.tsx":
+    "an address that names no screen: it answers with app/c/[slug]/not-found.tsx, which tests/clientFrame.test.tsx scans",
   "c/[slug]/verification/page.tsx": (
     "a server redirect into c/[slug]/verify-business (D-875), where what we hold about the " +
     "business sits beside the steps that change it — it renders no markup to scan, and " +

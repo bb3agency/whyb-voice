@@ -36,9 +36,9 @@ export const notificationKeys = {
 export const BELL_ROWS = 20;
 
 /**
- * Problems on the feed this person has not seen yet: what the sidebar's "Needs attention"
- * badge counts, so it drops once the bell or the queue has been opened. The queue's own
- * `total` counts problems still unresolved, seen or not, and stays on that screen.
+ * Problems on the feed this person has not seen yet, for the queue's own "new" marks. The
+ * sidebar's badge counts `attention_total` instead, every problem still unresolved, so the menu,
+ * the bell's sentence and the dashboard say one number.
  */
 export function unseenAttention(feed: NotificationFeed | undefined): number | undefined {
   return feed?.items.filter((item) => item.source === "attention" && item.unread).length;

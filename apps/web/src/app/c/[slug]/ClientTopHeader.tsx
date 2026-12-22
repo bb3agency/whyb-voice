@@ -8,8 +8,9 @@ import { Menu } from "lucide-react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { NotificationCenter, type NotificationItem } from "@/components/arc/notification-center";
 import { ClientCopilotDock } from "@/components/copilot/CopilotDock";
+import { BrandIcon } from "@/components/brand";
 import { LIVE_STATUS, LIVE_PAGE, LiveCallsPill } from "@/components/console/liveCalls";
-import { ViewSwitch } from "@/components/MobilePreview";
+import { PhoneViewButton } from "@/components/MobilePreview";
 import { BAR_STATUS } from "@/components/console/statusPill";
 import { HeaderBrand } from "@/components/sidebarCollapse";
 import {
@@ -73,18 +74,24 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
       <HeaderBrand title="WHYB Voice" subtitle="AI agents" />
       <div className="min-w-0 flex-1 px-3 sm:px-4 lg:px-8">
         <div className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-2 sm:gap-3`}>
-          <div className={`flex items-center gap-1.5 sm:gap-3 ${look ? "min-w-0" : "min-w-0 sm:shrink-0"}`}>
+          {/* `shrink-0` until the Find box has words to give up: the bar's right side grows with a live
+              call and low credit, and squeezed this side to nothing, drawing one over the other. */}
+          <div className={`flex items-center gap-1.5 sm:gap-3 ${look ? "min-w-0 max-xl:shrink-0" : "min-w-0 sm:shrink-0"}`}>
+            {look ? (
+              <span className="flex sm:hidden">
+                <BrandIcon size={32} />
+              </span>
+            ) : null}
             <button
               type="button"
               onClick={onMenuToggle}
               aria-label="Open navigation"
-              className={`press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5 ${look ? "" : "max-sm:hidden"}`}
+              className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 max-sm:[@media(min-height:501px)]:hidden lg:hidden dark:hover:bg-white/5"
             >
               <Menu className="h-5 w-5" />
             </button>
-            {/* A step down on a phone, and allowed a second line there. The bar's buttons had left
-                the title no width at all, so on a phone the menu button gives way (the bar at the
-                bottom has the same menu under "More"). */}
+            {/* On a phone the menu button gives way: the bar at the bottom has the same menu under
+                "More". The old look's title is a step down there, and allowed a second line. */}
             {look ? (
               <ClientFind slug={slug} compact />
             ) : (
@@ -92,7 +99,7 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
             )}
           </div>
 
-          <div className={`flex items-center gap-0.5 sm:gap-2 ${look ? "shrink-0 lg:gap-3" : "shrink-0 sm:min-w-0 sm:shrink lg:gap-1 xl:gap-3 *:shrink-0"}`}>
+          <div className={`flex items-center gap-1.5 sm:gap-2 ${look ? "shrink-0 lg:gap-3" : "shrink-0 sm:min-w-0 sm:shrink lg:gap-1 xl:gap-3 *:shrink-0"}`}>
             {/* Find a person, call or screen (W7.4): Ctrl/Cmd+K, an icon on a phone. */}
             {look ? null : <ClientFind slug={slug} compact />}
             {/* Calls in progress now, from the existing 20-second call poll. Renders
@@ -102,8 +109,8 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
                 stands in for the credit chip: the trial is what the balance means then. */}
             <TrialChip slug={slug} />
             <CreditChip slug={slug} />
-            {/* Wide or Mobile, from 1024px up only (global rule 13). */}
-            <ViewSwitch compact />
+            {/* The page as a phone shows it, from 1024px up only (global rule 13). */}
+            <PhoneViewButton />
             {/* Help (W12.3): from `sm` up; on a phone the same help is a row in the menu. */}
             <span className="hidden sm:flex">
               <HelpMenu slug={slug} />
@@ -169,7 +176,7 @@ function NotificationBell({ slug }: { slug: string }) {
         if (shownThrough.current && mayMark) markFeedback.run(shownThrough.current);
         shownThrough.current = undefined;
       }}
-      emptyText="Nothing new. We will put anything that needs you here."
+      emptyText="Nothing new."
       items={(data?.items ?? []).map((item) => ({
         id: `${item.source}-${item.id}`,
         title: item.title,
@@ -184,7 +191,11 @@ function NotificationBell({ slug }: { slug: string }) {
           ? `${formatCountOf(data.attention_total, "thing")} need${data.attention_total === 1 ? "s" : ""} attention in all.`
           : undefined
       }
-      seeAll={{ href: href(`/c/${slug}/attention`), label: "Open everything that needs you" }}
+      seeAll={
+        data && data.items.length === 0 && data.attention_total === 0
+          ? undefined
+          : { href: href(`/c/${slug}/attention`), label: "Open everything that needs you" }
+      }
     />
   );
 }
@@ -235,10 +246,9 @@ function CreditChip({ slug }: { slug: string }) {
   // Same query as the live pill.
   const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
   const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
-  // On a phone the whole phrase stood on top of Find, so a converted screen has the figure there and
-  // the words in the menu (`BalanceRow`). The campaigns bar holds the page's title instead.
+  // Not on a phone: `CreditStrip` under the bar (on the dashboard, "Next steps") says it there with
+  // the same button.
   const look = useLook() !== undefined;
-  const width = look ? "max-sm:gap-1 max-sm:px-1.5" : "max-sm:hidden";
   if (!wallet.data) return null;
   if (trialView(wallet.data) !== null) return null;
   const state = walletState(wallet.data);
@@ -252,7 +262,7 @@ function CreditChip({ slug }: { slug: string }) {
       <Link
         href={href(`/c/${slug}/billing?tab=credits`)}
         aria-label={minutes}
-        className={`${BAR_STATUS} ${width} text-ink`}
+        className={`${BAR_STATUS} max-sm:hidden text-ink`}
       >
         <ShortWhenTight titled words={minutes} short={shortBalance(wallet.data)} />
       </Link>
@@ -264,33 +274,32 @@ function CreditChip({ slug }: { slug: string }) {
     <Link
       href={href(`/c/${slug}/billing?tab=credits`)}
       aria-label={`${text}. Add credit`}
-      className={`${BAR_STATUS} ${width} text-ink`}
+      className={`${BAR_STATUS} max-sm:hidden text-ink`}
     >
       <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[state === "stopped" ? "stop" : "warn"]}`} />
       <ShortWhenTight titled={!look} words={text} short={short} />
-      <span className={`text-brand-strong ${look ? "max-sm:hidden" : ""}`}>Add credit</span>
+      <span className="text-brand-strong">Add credit</span>
     </Link>
   );
 }
 
-/** "171+ min": the least that is left, because the voice chosen decides the rest. Rupees when no minutes may be quoted. */
+/** "171 min left": the least that is left, because the voice chosen decides the rest. Rupees when no minutes may be quoted. */
 function shortBalance(wallet: Wallet): string {
   const counts = wallet.minutes_left?.map((tier) => tier.minutes) ?? [];
   if (counts.length === 0) return formatINR(wallet.balance_inr);
-  const least = Math.min(...counts);
-  return `${formatCount(least)}${Math.max(...counts) > least ? "+" : ""} min`;
+  return `${formatCount(Math.min(...counts))} min left`;
 }
 
 /**
- * The figure alone where the whole phrase has no room: on a phone, and up to 1536px in a bar
- * that also holds the page's title (`titled`), where the phrase pushed the bell and Pip off
- * the screen's edge.
+ * The figure alone where the whole phrase has no room: up to 1280px, and up to 1536px in a bar
+ * that also holds the page's title (`titled`), where the phrase pushed the bell and Pip off the
+ * screen's edge.
  */
 function ShortWhenTight({ words, short, titled }: { words: string; short: string; titled: boolean }) {
   return (
     <>
-      <span className={titled ? "max-2xl:hidden" : "max-sm:hidden"}>{words}</span>
-      <span className={titled ? "2xl:hidden" : "sm:hidden"}>{short}</span>
+      <span className={titled ? "max-2xl:hidden" : "max-xl:hidden"}>{words}</span>
+      <span className={titled ? "2xl:hidden" : "xl:hidden"}>{short}</span>
     </>
   );
 }

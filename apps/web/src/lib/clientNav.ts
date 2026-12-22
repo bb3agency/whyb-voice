@@ -33,16 +33,16 @@ import {
   BookOpen,
   Bot,
   BrainCircuit,
+  CalendarClock,
   ClipboardList,
   FileSignature,
   GitMerge,
+  Hash,
   LayoutDashboard,
   LifeBuoy,
   Megaphone,
   MessageSquare,
-  Phone,
   PhoneCall,
-  PhoneForwarded,
   PhoneIncoming,
   PhoneOutgoing,
   PhoneOff,
@@ -50,6 +50,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Speech,
   Store,
   Target,
   TrendingUp,
@@ -129,10 +130,10 @@ export function clientNavigation(slug: string): NavGroup[] {
         { href: `/c/${slug}/inbound`, label: "Inbound", icon: PhoneIncoming },
         // One person, one call, now or at a time (founder, 5 Nov 2026): the one-person
         // counterpart of Campaigns. "Make a call" over "Dialer", a campaign word in this trade.
-        { href: `/c/${slug}/make-a-call`, label: "Make a call", icon: PhoneForwarded },
+        { href: `/c/${slug}/make-a-call`, label: "Make a call", icon: PhoneOutgoing },
         // WHYB Voice's numbers and the client's existing one forwarded to them, as two
         // sections of one screen. The path keeps its old segment so existing links land.
-        { href: `/c/${slug}/phone-number`, label: "Phone numbers", icon: Phone },
+        { href: `/c/${slug}/phone-number`, label: "Phone numbers", icon: Hash },
       ],
     },
     {
@@ -144,7 +145,7 @@ export function clientNavigation(slug: string): NavGroup[] {
         { href: `/c/${slug}/follow-ups`, label: "Follow-ups", icon: Workflow },
         // A promised call-back is work waiting to happen, checked daily by whoever watches
         // the leads, so it sits with them rather than with the records below.
-        { href: `/c/${slug}/callbacks`, label: "Call-backs", icon: PhoneOutgoing },
+        { href: `/c/${slug}/callbacks`, label: "Call-backs", icon: CalendarClock },
         { href: `/c/${slug}/performance`, label: "Performance", icon: BarChart3 },
         { href: `/c/${slug}/quality`, label: "Quality", icon: ShieldCheck },
       ],
@@ -196,7 +197,7 @@ export function clientNavigation(slug: string): NavGroup[] {
         { href: `/c/${slug}/settings/line-protection`, label: "Line protection", icon: LifeBuoy },
         // The AI and recording notices every call opens with, one switch each for the whole
         // account (D-1021).
-        { href: `/c/${slug}/settings/call-notices`, label: "Call notices", icon: Bot },
+        { href: `/c/${slug}/settings/call-notices`, label: "Call notices", icon: Speech },
         // An ACCOUNT-wide default that happens to be about agents; one agent can still be put
         // on its own model, and that control is on the agent.
         { href: `/c/${slug}/settings/models`, label: "AI model", icon: BrainCircuit },

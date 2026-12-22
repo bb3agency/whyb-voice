@@ -29,7 +29,7 @@ import { useAgreementsReadiness } from "@/lib/api/agreements";
 import { useFirstRun } from "@/lib/api/firstRun";
 import { useMe } from "@/lib/api/hooks";
 import { seatLabel } from "@/lib/api/members";
-import { BELL_ROWS, unseenAttention, useNotifications } from "@/lib/api/notifications";
+import { BELL_ROWS, useNotifications } from "@/lib/api/notifications";
 import { useClientRealm } from "@/lib/api/session";
 import { useTrialPanel } from "@/lib/api/trialCalls";
 import { useLeadNouns } from "@/lib/businessCapabilities";
@@ -110,10 +110,9 @@ export function ClientSidebar({
   // list can disagree with the gate that refuses the dial.
   const readiness = useAgreementsReadiness(session);
   const outstanding = readiness.data?.outstanding_documents;
-  // Problems not seen yet, from the header bell's own query (same key, no extra request):
-  // opening the bell or the queue marks them seen and the badge drops. Unresolved problems
-  // stay listed on the screen itself.
-  const waiting = unseenAttention(useNotifications(session, BELL_ROWS).data);
+  // Every problem still unresolved, from the header bell's own query (same key, no extra request):
+  // the number the bell's sentence and the dashboard give. What is new is the bell's badge.
+  const waiting = useNotifications(session, BELL_ROWS).data?.attention_total;
   // THE SHORT TRIAL SIDEBAR until the first test minute (founder, 28 Nov 2026). The
   // agreements are asked for where they matter, in the Hear-it step's ticks, so the trial
   // view carries no outstanding count; the server's gate is untouched by what is drawn here.
@@ -168,7 +167,7 @@ export function ClientSidebar({
           {item.badge !== undefined && item.badge > 0 && (
             <span
               aria-hidden
-              className={`absolute -right-1 -top-1 size-2 rounded-full ring-2 ring-surface ${BADGE_FILL[item.badgeTone ?? "stop"]} ${
+              className={`absolute -right-1 -top-1 size-2 rounded-full ring-2 ring-surface ${look ? "bg-danger" : BADGE_FILL[item.badgeTone ?? "stop"]} ${
                 isCollapsed ? "opacity-0 lg:opacity-100" : "opacity-0"
               }`}
             />
@@ -203,7 +202,11 @@ export function ClientSidebar({
   const identity = (
     <>
       {/* On your account the row is tinted the avatar's own colour, so the avatar turns white. */}
+      {me.data === undefined && me.error == null ? (
+        <span aria-hidden className="h-9 w-9 shrink-0 rounded-full bg-ink/[0.06] motion-safe:animate-pulse" />
+      ) : (
       <Avatar name={me.data?.organization?.name ?? null} className={onAccount ? "h-9 w-9 bg-surface!" : undefined} />
+      )}
       {/* `—` is an honest absence marker while the read is in flight and a
           PERMANENT, unexplained one after it fails: two dashes where the account
           name should be, on the one place in the shell that says whose account this
@@ -225,6 +228,12 @@ export function ClientSidebar({
               Reload to see whose account this is
             </span>
           </>
+        ) : me.data === undefined ? (
+          // Grey shapes rather than the dashes below, which mean "none".
+          <span aria-hidden className="block space-y-2 py-1 motion-safe:animate-pulse">
+            <span className="block h-3 w-28 rounded bg-ink/[0.06]" />
+            <span className="block h-2.5 w-14 rounded bg-ink/[0.06]" />
+          </span>
         ) : (
           <>
             {/* A business name is arbitrary ("Sri Lakshmi Multispeciality Dental Clinic") and
@@ -327,7 +336,7 @@ export function ClientSidebar({
           )}
         </SidebarSignOut>
         <SidebarCollapseRow isCollapsed={isCollapsed} onToggle={toggle}>
-          <BuildStamp className="min-w-0 truncate" />
+          <BuildStamp className="min-w-0 truncate max-lg:hidden" />
         </SidebarCollapseRow>
       </div>
     </NavDrawer>

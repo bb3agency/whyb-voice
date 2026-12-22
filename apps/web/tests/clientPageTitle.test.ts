@@ -19,6 +19,7 @@ describe("the client shell's page title", () => {
   it("keeps the sidebar's label for a listed screen and Dashboard for home", () => {
     expect(clientPageTitle("acme", "/c/acme/billing")).toBe("Credits & billing");
     expect(clientPageTitle("acme", "/c/acme")).toBe("Dashboard");
+    expect(clientPageTitle("acme", "/c/acme/no-such-screen")).toBe("Page not found");
   });
 
   it("does not take a listed screen's sub-path for an unlisted one", () => {

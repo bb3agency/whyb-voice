@@ -27,6 +27,8 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { TEXT_ACTION_SM } from "@/components/console/section";
+import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { BUILD, buildDay, isNewerBuild, type BuildInfo } from "@/lib/buildInfo";
 
 const POLL_MS = 5 * 60 * 1000;
@@ -306,23 +308,26 @@ export function UpdateWatcher() {
   return (
     <div
       role="status"
-      className="fixed inset-x-0 bottom-0 z-assistant flex flex-wrap items-center justify-center gap-3 border-t border-info-line bg-info-soft px-4 py-3 text-body text-ink shadow-card"
+      // Over the phone bar on a phone, and in the middle on a wide screen, between the foot of the
+      // menu and Pip's ask box.
+      className="fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-assistant flex flex-wrap items-center gap-x-4 gap-y-1 rounded-card border border-line bg-surface py-2 pl-4 pr-2 text-body text-ink shadow-overlay md:inset-x-auto md:bottom-4 md:left-1/2 md:-translate-x-1/2"
     >
-      <span>
+      <span className="min-w-0 flex-1 basis-52 md:whitespace-nowrap">
         {countdown != null
-          ? `New version ready (v${newer.version}). Updating in ${Math.max(countdown, 0)} s…`
-          : `New version ready (v${newer.version}). Save your work, then update.`}
+          ? `A new version is ready. Updating in ${Math.max(countdown, 0)} s…`
+          : "A new version is ready. Save your work first."}
       </span>
+      <span className="ml-auto flex items-center gap-1">
       <button
         type="button"
-        className="rounded-md bg-action px-3 py-1.5 text-xs font-semibold text-on-action hover:bg-action-hover"
+        className={SECONDARY_BUTTON_SM}
         onClick={() => void reloadFresh(`manual:${newer.commit}`)}
       >
         Update now
       </button>
       <button
         type="button"
-        className="text-xs text-ink-muted underline"
+        className={TEXT_ACTION_SM}
         onClick={() => {
           setCountdown(null);
           setNewer(null);
@@ -330,6 +335,7 @@ export function UpdateWatcher() {
       >
         {countdown != null ? "Not now" : "Later"}
       </button>
+      </span>
     </div>
   );
 }

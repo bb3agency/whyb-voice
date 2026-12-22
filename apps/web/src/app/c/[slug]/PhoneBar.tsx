@@ -5,7 +5,8 @@
  * rest of the menu, at the bottom where the thumb is (navigation-patterns: a tab bar of
  * three to five destinations). It sits in the shell's column under the scrolling page
  * rather than over it, so it never covers content or Pip's panel, and pads itself by the
- * home-indicator inset (`env(safe-area-inset-bottom)`).
+ * home-indicator inset (`env(safe-area-inset-bottom)`). A window under 500px tall (a laptop at
+ * 200%, a phone on its side) has no height for it: there the top bar's menu button stands in.
  *
  * Pip opens the same panel as the header's launcher (`openAssistant`); More opens the
  * sidebar drawer, which holds every other screen.
@@ -25,7 +26,7 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { openAssistant } from "@/lib/copilot/launcher";
 
 const TAB =
-  "press flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
+  "press flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
 
 type Tab = { path: string; label: string; icon: ComponentType<{ className?: string }>; tour?: AccountTourId };
 
@@ -45,10 +46,11 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
     { path: "/leads", label: nouns.Leads, icon: Users, tour: "leads" },
     { path: "/calls", label: "Calls", icon: PhoneCall },
   ];
+  const onPip = phoneTabActive(pathname, slug, "/assistant");
   return (
     <nav
       aria-label="Quick links"
-      className="flex shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom,0px)] md:hidden"
+      className="flex shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom,0px)] md:hidden [@media(max-height:500px)]:hidden"
     >
       {tabs.map((tab) => {
         const active = phoneTabActive(pathname, slug, tab.path);
@@ -68,9 +70,15 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
           </Link>
         );
       })}
-      <button type="button" onClick={() => openAssistant()} className={`${TAB} text-ink-muted`}>
-        <PipIcon className="h-5 w-5" />
+      <button
+        type="button"
+        onClick={() => openAssistant()}
+        className={`${TAB} ${onPip ? `font-semibold ${chosen}` : "text-ink-muted"}`}
+      >
+        {/* Grey away from its own page, like the others: the mark's own green read as the chosen tab. */}
+        <PipIcon className={onPip ? "h-5 w-5" : "h-5 w-5 opacity-60 grayscale"} />
         {ASSISTANT_NAME}
+        {onPip ? <span className="sr-only"> (this page)</span> : null}
       </button>
       <button type="button" onClick={onMore} aria-label="More: open the menu" className={`${TAB} text-ink-muted`}>
         <MenuIcon aria-hidden className="h-5 w-5 text-ink-faint" />

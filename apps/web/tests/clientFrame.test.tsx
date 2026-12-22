@@ -1,0 +1,128 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { BalanceRow } from "@/app/c/[slug]/BalanceRow";
+import { ClientAnnouncements } from "@/app/c/[slug]/ClientAnnouncements";
+import NotFound from "@/app/c/[slug]/not-found";
+import { ShellNotices } from "@/app/c/[slug]/ShellNotices";
+import { ToastProvider } from "@/components/arc/toast";
+import { PhoneViewButton } from "@/components/MobilePreview";
+
+import { expectNoA11yViolations } from "./a11y";
+import { OWNER_ME, prepaidWallet } from "./fixtures/sharedReads";
+import { NeverAnswers, NoReply, renderClientPage } from "./harness";
+
+/** The frame round every client page: what stands over the bar, and an address with no page. */
+
+describe("several notices at once", () => {
+  it("shows two in full, and folds a third behind one button", async () => {
+    const strips = (n: number) => (
+      <ShellNotices place="frame">
+        {Array.from({ length: n }, (_, i) => (
+          <p key={i}>Notice {i + 1}</p>
+        ))}
+      </ShellNotices>
+    );
+    const view = render(strips(2));
+    expect(screen.queryByRole("button")).toBeNull();
+    view.rerender(strips(3));
+    const more = await screen.findByRole("button", { name: "2 more notices" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(more);
+    expect(screen.getByRole("button", { name: "Show fewer notices" }).getAttribute("aria-expanded")).toBe("true");
+    view.rerender(strips(1));
+    await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
+  });
+});
+
+describe("the announcement strip", () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => window.localStorage.clear());
+  const FEED = {
+    items: [
+      {
+        id: "0192f0aa-0000-7000-8000-0000000000a1",
+        message: "New hours for support",
+        tone: "info",
+        link_url: null,
+        link_label: null,
+        starts_at: "2026-10-09T03:30:00Z",
+        ends_at: null,
+      },
+    ],
+  };
+  const strip = (
+    <ToastProvider>
+      <ClientAnnouncements slug="acme" />
+    </ToastProvider>
+  );
+
+  it("stands at once on the next visit, so it does not push the page down when it arrives", async () => {
+    const first = await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": FEED });
+    await screen.findByText(/New hours for support/);
+    first.unmount();
+    await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": new NeverAnswers() });
+    expect(screen.getByText(/New hours for support/)).toBeTruthy();
+  });
+
+  const dismissing = (answer: unknown) =>
+    renderClientPage(strip, {
+      "/v1/me": OWNER_ME,
+      "/v1/announcements": FEED,
+      [`POST /v1/announcements/${FEED.items[0].id}/dismiss`]: answer,
+    });
+
+  it("goes at once when it is dismissed, before the server has answered", async () => {
+    await dismissing(new NeverAnswers());
+    fireEvent.click(await screen.findByRole("button", { name: "Dismiss this announcement" }));
+    await waitFor(() => expect(screen.queryByText(/New hours for support/)).toBeNull());
+  });
+
+  it("comes back when the dismissal does not go through, and says so", async () => {
+    await dismissing(new NoReply());
+    fireEvent.click(await screen.findByRole("button", { name: "Dismiss this announcement" }));
+    expect((await screen.findAllByText(/Could not dismiss the announcement/)).length).toBeGreaterThan(0);
+    expect(screen.getByText(/New hours for support/)).toBeTruthy();
+  });
+
+  it("goes when this visit's answer has nothing", async () => {
+    window.localStorage.setItem("whyb.announcements.acme", JSON.stringify(FEED));
+    await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": { items: [] } });
+    await waitFor(() => expect(screen.queryByText(/New hours for support/)).toBeNull());
+  });
+});
+
+describe("the balance in the menu's foot", () => {
+  it("shows the short figure, and is named by the whole sentence", async () => {
+    await renderClientPage(<BalanceRow slug="acme" isCollapsed={false} onOpen={() => undefined} />, {
+      "/v1/me": { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "billing:read"] },
+      "/v1/billing/wallet": prepaidWallet(),
+    });
+    const row = await screen.findByRole("link", { name: "About 171 to 240 minutes left" });
+    expect(within(row).getByText("171 to 240 min left")).toBeTruthy();
+  });
+});
+
+describe("the phone view", () => {
+  it("opens this page in a frame, and Escape comes back to the button", async () => {
+    render(<PhoneViewButton />);
+    const button = screen.getByRole("button", { name: "Phone view" });
+    button.focus();
+    fireEvent.click(button);
+    const dialog = screen.getByRole("dialog", { name: "Phone view" });
+    expect(within(dialog).getByTitle("This page on a phone").getAttribute("src")).toBe(window.location.href);
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+});
+
+describe("an address with no page", () => {
+  it("says so inside the console and leads to its own Dashboard", async () => {
+    const view = await renderClientPage(<NotFound />, {});
+    expect(screen.getByRole("link", { name: "Go to Dashboard" }).getAttribute("href")).toBe("/c/acme");
+    await expectNoA11yViolations(view.container, "c/[slug]/not-found.tsx");
+  });
+});

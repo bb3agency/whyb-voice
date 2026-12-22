@@ -90,6 +90,8 @@ function stubViewport(kind: "mobile" | "desktop"): void {
       if (query.startsWith("(prefers-reduced-motion")) {
         return mediaListEntry(query, false);
       }
+      // A phone on its side, where the strips over the bar scroll away with the page.
+      if (query === "(max-height: 500px)") return mediaListEntry(query, false);
       if (query !== "(max-width: 1023.98px)") {
         throw new Error(`unexpected media query in the shell: ${query}`);
       }

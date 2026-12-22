@@ -158,14 +158,13 @@ describe("the trial chip in the top bar", () => {
     );
     const chip = screen.getByRole("button", { name: /Free trial/ });
     expect(chip.textContent).toContain("Trial · 4 days · 997 min");
-    expect(chip.textContent).toContain("Trial · 4d");
-    // A phone draws the meter and "4d" only; "Trial · " is for the screen reader.
+    // A phone draws the meter and "4 days" only; "Trial · " is for the screen reader.
     expect(screen.getByText("Trial ·", { exact: false, selector: ".sr-only" })).toBeTruthy();
     expect(chip.getAttribute("aria-expanded")).toBe("true");
     const panel = screen.getByRole("dialog", { name: "Your free trial" });
     const text = panel.textContent ?? "";
     expect(text).toContain("10 Oct, 10:58 pm IST");
-    expect(text).toContain("997 of 1,000 left");
+    expect(text).toContain("3 of 1,000");
     expect(text).toContain("2 of 10");
     expect(text).toContain("Add credit to open your number, incoming calls");
     expect(within(panel).getByRole("link", { name: "Add credit" }).getAttribute("href")).toBe(CREDITS);

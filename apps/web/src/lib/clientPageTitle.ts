@@ -26,5 +26,8 @@ export function clientPageTitle(slug: string, pathname: string, nouns?: LeadNoun
   if (unlisted !== undefined) return unlisted;
   const groups = clientNavigation(slug);
   const items = (nouns ? inAccountWords(groups, slug, nouns) : groups).flatMap((group) => group.items);
-  return currentNavItem(items, pathname)?.label ?? "Dashboard";
+  const item = currentNavItem(items, pathname);
+  // Every path starts with the dashboard's, so an address no screen has would be called by its name.
+  if (item?.href === `/c/${slug}` && pathname.startsWith(`/c/${slug}/`)) return "Page not found";
+  return item?.label ?? "Dashboard";
 }
