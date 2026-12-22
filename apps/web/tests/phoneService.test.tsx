@@ -40,10 +40,10 @@ describe("the calls-paused banner", () => {
     expect(status.textContent).toContain("Your calls resume by themselves.");
     const details = view.getByRole("button", { name: "Details" });
     expect(details.getAttribute("aria-expanded")).toBe("false");
-    expect(view.getByText(/Calls to your own numbers may not connect/).closest("ul")?.hidden).toBe(true);
+    expect(view.getByText(/Callers may not get through to your own numbers/).closest("ul")?.hidden).toBe(true);
     fireEvent.click(details);
     expect(view.getByRole("button", { name: "Hide details" }).getAttribute("aria-expanded")).toBe("true");
-    const list = view.getByText(/Calls to your own numbers may not connect/).closest("ul");
+    const list = view.getByText(/Callers may not get through to your own numbers/).closest("ul");
     expect(list?.hidden).toBe(false);
     expect(list?.textContent).toContain("Since 26 Nov");
     expect(status.textContent).not.toMatch(PROVIDER);

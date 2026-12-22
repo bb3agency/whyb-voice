@@ -66,21 +66,21 @@ export function PhoneServiceBanner() {
       <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT.warn}`} />
       <div className="min-w-0 flex-1">
         <p>
-          <span className="font-medium">Calls are paused: our phone service is not answering.</span>{" "}
+          <span className="font-semibold">Calls are paused: our phone service is not answering.</span>{" "}
           Your calls resume by themselves.{" "}
           <button
             type="button"
             aria-expanded={open}
             aria-controls={detailsId}
             onClick={() => setOpen((was) => !was)}
-            className="font-medium text-ink underline underline-offset-2 hover:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            className="relative font-emphasis text-ink underline touch:after:absolute touch:after:-inset-x-2 touch:after:-inset-y-3 touch:after:content-[''] underline-offset-2 hover:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
             {open ? "Hide details" : "Details"}
           </button>
         </p>
-        <ul id={detailsId} hidden={!open} className="mt-1 list-disc space-y-0.5 pl-5 text-ink-muted">
+        <ul id={detailsId} hidden={!open} className="mt-1 space-y-0.5 text-ink-muted">
           {service.data.since && <li>Since {formatIST(service.data.since)}.</li>}
-          <li>Calls to your own numbers may not connect until it is back.</li>
+          <li>Callers may not get through to your own numbers until it is back.</li>
           <li>Campaigns wait, then carry on where they stopped.</li>
           <li>Anything you save is kept and goes live by itself.</li>
           <li>Test calls come back when it answers.</li>
