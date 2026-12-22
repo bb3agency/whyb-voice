@@ -158,7 +158,7 @@ describe("a timestamp the server sent in a shape we could not read", () => {
     expect(formatIST("2026-13-45T99:99:99Z")).toBe("—");
     // The honest cases are untouched.
     expect(formatIST(null)).toBe("—");
-    expect(formatIST("2026-09-03T19:00:00.000Z")).toContain("04 Sep");
+    expect(formatIST("2026-09-03T19:00:00.000Z")).toContain("4 Sep");
   });
 });
 

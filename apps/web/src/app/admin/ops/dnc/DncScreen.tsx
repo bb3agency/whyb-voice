@@ -284,7 +284,7 @@ export function DncScreen() {
                     : lookup.data === undefined
                       ? "Older suppressions are not searched here, so this does not mean the number may be called."
                       : lookup.data.entry
-                        ? `Suppressed for every client since ${formatIST(lookup.data.entry.added_at)}.`
+                        ? `Suppressed for every client since ${formatIST(lookup.data.entry.added_at, { year: true })}.`
                         : lookup.data.valid
                           ? "Not on the platform-wide list."
                           : "That does not read as a phone number."
@@ -384,7 +384,7 @@ function buildColumns(
             <CopyButton value={entry.phone_e164} label={`Copy ${formatPhone(entry.phone_e164)}`} />
           </span>
           <p className="mt-0.5 text-meta text-ink-muted sm:hidden">
-            {sourceLabel(entry)} · {formatIST(entry.added_at)}
+            {sourceLabel(entry)} · {formatIST(entry.added_at, { year: true })}
           </p>
         </div>
       ),
@@ -406,7 +406,7 @@ function buildColumns(
       hideBelow: "sm", card: "none",
       sort: { value: (entry) => entry.added_at, kind: "time", first: "desc" },
       cell: (entry) => (
-        <span className="whitespace-nowrap text-meta text-ink-muted">{formatIST(entry.added_at)}</span>
+        <span className="whitespace-nowrap text-meta text-ink-muted">{formatIST(entry.added_at, { year: true })}</span>
       ),
     },
   ];

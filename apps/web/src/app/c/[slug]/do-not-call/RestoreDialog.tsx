@@ -127,7 +127,7 @@ export function RestoreDialog({
             {records.map((record) => (
               <li key={record.id} className="rounded-card border border-line bg-surface p-3 text-meta">
                 <p className="text-ink">
-                  {heardBy(record)} · {formatIST(record.recorded_at)}
+                  {heardBy(record)} · {formatIST(record.recorded_at, { year: true })}
                 </p>
                 {record.matched_redacted ? (
                   <p className="mt-1 text-ink-muted">

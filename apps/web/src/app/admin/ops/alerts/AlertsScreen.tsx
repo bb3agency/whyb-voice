@@ -451,7 +451,7 @@ function EpisodeDetail({ episode }: { episode: AlertEpisode }) {
           }
         />
         <DetailRow label="Times" value={formatCount(episode.occurrences)} />
-        <DetailRow label="Started" value={formatIST(episode.first_seen_at)} />
+        <DetailRow label="Started" value={formatIST(episode.first_seen_at, { year: true })} />
         <DetailRow label="Last seen" value={formatIST(episode.last_seen_at)} />
         <DetailRow label="Email" value={<EmailState episode={episode} />} />
         <DetailRow

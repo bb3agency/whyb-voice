@@ -85,7 +85,7 @@ export function ErasurePanel({
       <Section panel headingLevel={3} title="Data erasure" className="border-danger-line!">
         <p className="text-body text-ink-muted">
           {existing.status === "completed"
-            ? `Data erased on ${formatIST(existing.completed_at ?? existing.requested_at)}.`
+            ? `Data erased on ${formatIST(existing.completed_at ?? existing.requested_at, { year: true })}.`
             : "Erasing now. This cannot be cancelled."}
         </p>
         <p className="mt-2 text-meta text-ink-muted">Reason: {existing.reason}</p>
@@ -98,7 +98,7 @@ export function ErasurePanel({
               {/* An ISO instant, so IST like every other: a browser-zone date can move a
                   retention deadline by a day. */}
               {existing.proof.recording_hold_until
-                ? ` — the rest are destroyed by ${formatIST(existing.proof.recording_hold_until)}`
+                ? ` — the rest are destroyed by ${formatIST(existing.proof.recording_hold_until, { year: true })}`
                 : ""}
             </li>
             <li>Voice platform copies: {engineDeletionCopy(existing.proof.engine_deletion)}</li>

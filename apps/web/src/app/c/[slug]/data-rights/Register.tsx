@@ -133,7 +133,7 @@ function RegisterRow({
             {missingProof ? COPY.statusNoProof : done ? COPY.statusDone : COPY.statusWaiting}
           </StatusPill>
           <p className="text-meta text-ink-muted">
-            {filedLine(formatIST(request.requested_at), done ? formatIST(request.completed_at) : null)}
+            {filedLine(formatIST(request.requested_at, { year: true }), done ? formatIST(request.completed_at, { year: true }) : null)}
           </p>
         </div>
         <button
@@ -278,7 +278,7 @@ function Certificate({ proof, requestId }: { proof: ErasureProof; requestId: str
         </button>
       </div>
       <p className="mt-1 text-meta text-ink-muted">
-        Executed {formatIST(proof.executed_at)} · notice version {proof.limitations_version}
+        Executed {formatIST(proof.executed_at, { year: true })} · notice version {proof.limitations_version}
       </p>
 
       <dl className="mt-3 grid grid-cols-1 gap-2 text-meta sm:grid-cols-2">
@@ -313,7 +313,7 @@ function Certificate({ proof, requestId }: { proof: ErasureProof; requestId: str
           ? "Recordings held by law were not counted for erasures this old."
           : `${formatCount(proof.scope.recordings_within_trai_floor)} of these calls still had audio inside the mandatory retention period.`}
         {proof.scope.recording_hold_until !== null &&
-          ` The last of that audio is destroyed on ${formatIST(proof.scope.recording_hold_until)}.`}
+          ` The last of that audio is destroyed on ${formatIST(proof.scope.recording_hold_until, { year: true })}.`}
       </p>
 
       <h4 className="mt-3 text-meta font-semibold text-ink">{COPY.erased}</h4>

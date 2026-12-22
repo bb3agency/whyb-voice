@@ -142,7 +142,7 @@ export function SuppressedList({
       header: "Added",
       hideBelow: "sm",
       sort: { value: (entry) => entry.added_at, kind: "time", first: "desc" },
-      cell: (entry) => <span className="whitespace-nowrap text-ink-faint">{formatIST(entry.added_at)}</span>,
+      cell: (entry) => <span className="whitespace-nowrap text-ink-faint">{formatIST(entry.added_at, { year: true })}</span>,
     },
     {
       id: "action",

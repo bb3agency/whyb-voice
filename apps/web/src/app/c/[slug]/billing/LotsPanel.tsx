@@ -121,7 +121,7 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
                   ))}
                   <td data-label="Bought" className={`py-3.5 text-right text-ink-muted ${CARD.field}`}>
                     <span>
-                    {formatIST(lot.opened_at)}
+                    {formatIST(lot.opened_at, { year: true })}
 {/* Each purchase keeps the term it was bought on (Terms 6.1): one bought
                         before expiry was switched on has none, and says so beside one that does. */}
                     <span className="block text-meta">

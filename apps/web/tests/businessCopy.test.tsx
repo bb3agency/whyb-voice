@@ -287,8 +287,8 @@ describe("the operator's lines", () => {
     expect(writtenLine(failedLater)).not.toContain("operator");
     // The console's own date format, not the copilot's `YYYY-MM-DD HH:mm IST` stamp.
     expect(writtenLine(failedLater)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
-    expect(writtenLine(failedLater)).toMatch(/05 Nov/);
-    expect(lastRunLine(failedLater)).toMatch(/^09 Nov.*\(an operator asked\): Not refreshed/);
+    expect(writtenLine(failedLater)).toMatch(/\b5 Nov/);
+    expect(lastRunLine(failedLater)).toMatch(/^9 Nov.*\(an operator asked\): Not refreshed/);
     expect(lastRunLine(admin)).toBeNull();
     // A copy written before the write's trigger was recorded claims no author.
     expect(writtenLine({ ...admin, generated_trigger: null })).not.toContain("(");

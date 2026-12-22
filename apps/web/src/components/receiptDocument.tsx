@@ -66,7 +66,7 @@ export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
 
       <MetaRows
         rows={[
-          ["Received on", formatIST(data.received_at)],
+          ["Received on", formatIST(data.received_at, { year: true })],
           ["For", "Calling credit"],
         ]}
       />

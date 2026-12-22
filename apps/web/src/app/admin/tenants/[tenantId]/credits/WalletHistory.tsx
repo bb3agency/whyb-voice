@@ -140,7 +140,7 @@ function LedgerView({
     {
       id: "when",
       header: "When",
-      cell: (entry) => <span className="whitespace-nowrap">{formatIST(entry.occurred_at)}</span>,
+      cell: (entry) => <span className="whitespace-nowrap">{formatIST(entry.occurred_at, { year: true })}</span>,
     },
     {
       id: "movement",
@@ -194,7 +194,7 @@ function LedgerView({
       cell: (entry) =>
         correctable.has(entry.id) ? (
           <RowMenu
-            label={`${creditReasonLabel(entry.reason)} ${formatIST(entry.occurred_at)}`}
+            label={`${creditReasonLabel(entry.reason)} ${formatIST(entry.occurred_at, { year: true })}`}
             items={[
               {
                 id: "correct",
@@ -238,7 +238,7 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) =>
       id: "first",
       header: "First recorded",
       hideBelow: "sm",
-      cell: (payment) => <span className="whitespace-nowrap">{formatIST(payment.first_at)}</span>,
+      cell: (payment) => <span className="whitespace-nowrap">{formatIST(payment.first_at, { year: true })}</span>,
     },
     {
       id: "credited",

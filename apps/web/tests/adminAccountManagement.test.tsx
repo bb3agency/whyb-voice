@@ -440,10 +440,10 @@ describe("the erasure panel", () => {
 
       await screen.findByText(/Data erased on/);
       // 19 Aug 20:00Z is 20 Aug 01:30 IST — and 19 Aug 16:00 in New York.
-      expect(container.textContent).toContain("erased on 20 Aug, 01:30 am");
+      expect(container.textContent).toContain("erased on 20 Aug 2026, 1:30 am");
       // 15 Nov 18:45Z is 16 Nov 00:15 IST — a retention deadline off by a day is a
       // recording kept, or destroyed, on the wrong side of the TRAI floor.
-      expect(container.textContent).toContain("destroyed by 16 Nov, 12:15 am");
+      expect(container.textContent).toContain("destroyed by 16 Nov 2026, 12:15 am");
       // What the browser's own formatting would have produced.
       expect(container.textContent).not.toContain("8/19/2026");
       expect(container.textContent).not.toContain("11/15/2026");

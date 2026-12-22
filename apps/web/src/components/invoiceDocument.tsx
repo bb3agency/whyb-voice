@@ -85,8 +85,8 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
         rows={[
           ["Billing month", data.month],
           data.issued_at !== null
-            ? ["Date of issue", formatIST(data.issued_at)]
-            : ["Generated", formatIST(data.generated_at)],
+            ? ["Date of issue", formatIST(data.issued_at, { year: true })]
+            : ["Generated", formatIST(data.generated_at, { year: true })],
         ]}
       />
 

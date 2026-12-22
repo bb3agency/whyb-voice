@@ -97,7 +97,7 @@ export function MemberRow({
             {member.email}
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
-            Joined {formatIST(member.joined_at)},{" "}
+            Joined {formatIST(member.joined_at, { year: true })},{" "}
             {member.leads_assigned === 0
               ? "no leads assigned"
               : `${member.leads_assigned} lead${member.leads_assigned === 1 ? "" : "s"} assigned`}

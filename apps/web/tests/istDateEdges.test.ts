@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { formatISTStamp, istDateToInstant, istInputToInstant } from "@/components/ui";
+import { formatIST, formatISTStamp, istDateToInstant, istInputToInstant } from "@/components/ui";
 import { consentCollectedAt } from "@/lib/api/campaigns";
 
 /**
@@ -121,5 +121,13 @@ describe("formatISTStamp — a time read as text names IST and the year (D-709)"
   it("says what is absent rather than inventing a time", () => {
     expect(formatISTStamp(null, "never")).toBe("never");
     expect(formatISTStamp("not a time")).toBe("—");
+  });
+});
+
+describe("a time in India", () => {
+  it("has no leading zeros, and the year where a record needs one", () => {
+    expect(formatIST("2026-12-09T03:30:00Z")).toBe("9 Dec, 9:00 am");
+    expect(formatIST("2026-12-09T03:30:00Z", { year: true })).toBe("9 Dec 2026, 9:00 am");
+    expect(formatIST(null, { year: true })).toBe("—");
   });
 });

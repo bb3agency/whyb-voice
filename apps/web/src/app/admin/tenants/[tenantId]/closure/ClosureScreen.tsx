@@ -252,7 +252,7 @@ function ErasedNotice({ erasedAt }: { erasedAt: string }) {
       title="This client's records have been erased"
     >
       <p className="mt-1 text-meta opacity-90">
-        The erasure ran on {formatIST(erasedAt)}. It cannot be undone and the account cannot
+        The erasure ran on {formatIST(erasedAt, { year: true })}. It cannot be undone and the account cannot
         be reopened. What remains is the erasure certificate, below.
       </p>
     </NoticeBox>
@@ -271,14 +271,14 @@ function ClosedPanel({ record }: { record: Closure }) {
       tone="stop"
       title={
         record.erase_after
-          ? `Closed. Records are erased on ${formatIST(record.erase_after)}`
+          ? `Closed. Records are erased on ${formatIST(record.erase_after, { year: true })}`
           : "Closed. No erasure is scheduled"
       }
     >
       <dl className="mt-2 space-y-1 text-meta opacity-90">
         <div>
           <dt className="inline font-semibold">Closed at: </dt>
-          <dd className="inline">{record.closed_at ? formatIST(record.closed_at) : "—"}</dd>
+          <dd className="inline">{record.closed_at ? formatIST(record.closed_at, { year: true }) : "—"}</dd>
         </div>
         <div>
           <dt className="inline font-semibold">Reason given to the client: </dt>

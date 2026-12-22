@@ -160,13 +160,13 @@ export function SubjectExport({ session }: { session: Session }) {
                 processing, not the person's data, so it belongs beside the counts. */}
             {exportDocument.data.erasure !== null && (
               <div className="mt-3 space-y-0.5 text-xs text-ink-muted">
-                <p>{erasedOn(formatIST(exportDocument.data.erasure.completed_at))}</p>
+                <p>{erasedOn(formatIST(exportDocument.data.erasure.completed_at, { year: true }))}</p>
                 {exportDocument.data.erasure.recordings_pending_destruction > 0 &&
                   exportDocument.data.erasure.recordings_destroyed_by !== null && (
                     <p>
                       {audioHeld(
                         formatCountOf(exportDocument.data.erasure.recordings_pending_destruction, "recording"),
-                        formatIST(exportDocument.data.erasure.recordings_destroyed_by),
+                        formatIST(exportDocument.data.erasure.recordings_destroyed_by, { year: true }),
                       )}
                     </p>
                   )}

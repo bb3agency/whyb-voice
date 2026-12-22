@@ -1783,16 +1783,21 @@ export function hasNonZeroDigit(value: string): boolean {
  * this one did not, so one malformed instant anywhere in an API response put a phrase from
  * a JavaScript runtime in front of a shop owner. "—" is the same absence marker the null
  * arm above already uses, and it is honest: we do not know when this happened.
+ *
+ * `year` is for a money document and for a record read long afterwards (activity, erasure,
+ * do-not-call). It is the caller's choice rather than "whenever the year is not this one",
+ * which would change what a page says on 1 January with nothing having happened.
  */
-export function formatIST(value: string | null | undefined): string {
+export function formatIST(value: string | null | undefined, { year = false }: { year?: boolean } = {}): string {
   if (!value) return "—";
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return "—";
   return at.toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
-    day: "2-digit",
+    day: "numeric",
     month: "short",
-    hour: "2-digit",
+    year: year ? "numeric" : undefined,
+    hour: "numeric",
     minute: "2-digit",
   });
 }

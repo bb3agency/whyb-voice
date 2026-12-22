@@ -66,7 +66,7 @@ describe("a server key as words", () => {
   it("names a lead source by its kind and day, not its id", () => {
     const source = { source: "website_form", created_at: "2026-11-03T06:00:00Z" };
     expectPlain(rowName(source));
-    expect(rowName(source)).toContain("03 Nov");
+    expect(rowName(source)).toContain("3 Nov");
   });
 
   it("calls a key moment's category by an owner's word", () => {

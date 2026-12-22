@@ -75,7 +75,7 @@ const COLUMNS: DataColumn<ActivityEntry>[] = [
     header: "When (IST)",
     hideBelow: "sm", card: "none",
     className: "whitespace-nowrap text-meta text-ink-muted",
-    cell: (entry) => formatIST(entry.at),
+    cell: (entry) => formatIST(entry.at, { year: true }),
   },
   {
     id: "action",
@@ -90,7 +90,7 @@ const COLUMNS: DataColumn<ActivityEntry>[] = [
           {entry.via_grant_id && <ViewAsMark />}
         </div>
         <p className="mt-1 text-meta text-ink-muted sm:hidden">
-          {who(entry)} · {formatIST(entry.at)}
+          {who(entry)} · {formatIST(entry.at, { year: true })}
         </p>
         {entry.object_type && (
           <p className="mt-0.5 text-meta text-ink-muted sm:hidden">On {onText(entry)}</p>

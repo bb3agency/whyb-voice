@@ -25,8 +25,8 @@ const COLUMNS: DataColumn<MaintenanceWindow>[] = [
     sort: { value: (row) => row.starts_at, kind: "time", first: "desc" },
     cell: (row) => (
       <span className="whitespace-nowrap tabular-nums text-ink">
-        {formatIST(row.starts_at)}
-        <span className="text-ink-muted"> → {formatIST(row.ends_at)}</span>
+        {formatIST(row.starts_at, { year: true })}
+        <span className="text-ink-muted"> → {formatIST(row.ends_at, { year: true })}</span>
       </span>
     ),
   },

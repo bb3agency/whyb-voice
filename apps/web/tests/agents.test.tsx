@@ -567,7 +567,7 @@ describe("the archive is a second request, and a failed one is not an empty one"
        fails on "found multiple elements" for a reason that has nothing to do with the
        claim. The date is asserted with it so this pins `archived_at` being rendered in IST
        rather than merely the word appearing. */
-    expect(archive.textContent).toContain("Deleted 02 Jul");
+    expect(archive.textContent).toContain("Deleted 2 Jul");
     // And it is not in the working roster, which is the whole reason it is a second read.
     expect(within(roster()).queryByText("Old receptionist")).toBeNull();
   });

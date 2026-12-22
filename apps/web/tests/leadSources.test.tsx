@@ -184,8 +184,8 @@ async function renderPage(routes: Record<string, unknown> = {}, me: Me = ME) {
  * pickers and cards under the list). Rows are named "<kind> · added <day>", never by id.
  */
 const ROW_NAME: Record<string, string> = {
-  [SOURCE_ID]: "Meta Lead Ads.* · added 01 Aug",
-  [SECOND_META_SOURCE_ID]: "Meta Lead Ads.* · added 02 Aug",
+  [SOURCE_ID]: "Meta Lead Ads.* · added 1 Aug",
+  [SECOND_META_SOURCE_ID]: "Meta Lead Ads.* · added 2 Aug",
   [FORM_SOURCE_ID]: "Website form · added ",
 };
 
