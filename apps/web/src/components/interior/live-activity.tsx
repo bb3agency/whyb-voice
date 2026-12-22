@@ -3,32 +3,11 @@
 // Adapted from interior.dev (github.com/ddoemonn/interior @3148000), MIT License,
 // Copyright (c) 2026 ozzy. Full notice: ./LICENSE.
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CircleCheck, CircleX, LoaderCircle, X } from "lucide-react";
+import clsx from "clsx";
 
-const SURFACE = { type: "spring", stiffness: 420, damping: 36, mass: 0.9 } as const;
-const CROSSFADE = { type: "spring", stiffness: 260, damping: 34, mass: 0.8 } as const;
-const SMALL = { type: "spring", stiffness: 700, damping: 46, mass: 0.5 } as const;
-const FILL = { type: "spring", stiffness: 210, damping: 34, mass: 0.9 } as const;
-const EASE = [0.23, 1, 0.32, 1] as const;
-const LEAVE = [0.4, 0, 1, 1] as const;
-const DRAW = { duration: 0.3, ease: EASE } as const;
-const INSTANT = { duration: 0 } as const;
-const SPIN = { duration: 0.85, ease: "linear", repeat: Infinity } as const;
-
-const PEEK_FOR = 2600;
-const LEAVE_DELAY = 160;
-
-const face = (on: boolean) => (on ? "" : "pointer-events-none");
-
-const useIsoLayoutEffect =
-  typeof window === "undefined" ? useEffect : useLayoutEffect;
+import { QUIET_ICON_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
 
 export type ActivityPhase = "running" | "success" | "error";
 
@@ -115,384 +94,65 @@ export type UseLiveActivityReturn = ReturnType<typeof useLiveActivity>;
 export type LiveActivityProps = {
   activity: Activity | null;
   onDismiss?: () => void;
-  width?: number;
   dismissLabel?: string;
   label?: string;
   className?: string;
 };
 
+const ICON = { running: LoaderCircle, success: CircleCheck, error: CircleX } as const;
+const ICON_TONE = {
+  running: "text-ink-muted motion-safe:animate-spin",
+  success: "text-brand-strong",
+  error: "text-danger",
+} as const;
+
+/**
+ * A running task as a plain row on its panel's own edge: what is running, its latest step, and
+ * how it ended. It draws no frame, since the panel round it is one.
+ */
 export function LiveActivity({
   activity,
   onDismiss,
-  width = 300,
   dismissLabel = "Dismiss activity",
   label = "Activity",
-  className = "",
+  className,
 }: LiveActivityProps) {
-  const reduced = useReducedMotion() === true;
-
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [peeking, setPeeking] = useState(false);
+  // Said a render after the row appears: a live region that arrives with its words is not read out.
+  // A new step of the same task is not announced.
   const [spoken, setSpoken] = useState("");
+  const title = activity?.title;
+  useEffect(() => setSpoken(title ?? ""), [title]);
 
-  const compactRef = useRef<HTMLDivElement>(null);
-  const expandedRef = useRef<HTMLDivElement>(null);
-  const sizes = useRef({ c: { w: 0, h: 0 }, e: { w: 0, h: 0 } });
-  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
-
-  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const said = useRef<Set<string>>(new Set());
-
-  const phase = activity?.phase ?? "running";
-  const expanded =
-    activity !== null && (hovered || focused || peeking || phase === "error");
-
-  const apply = useCallback((open: boolean) => {
-    const target = open ? sizes.current.e : sizes.current.c;
-    if (target.w === 0 || target.h === 0) return;
-    setDims((prev) =>
-      prev &&
-      Math.abs(prev.w - target.w) < 0.5 &&
-      Math.abs(prev.h - target.h) < 0.5
-        ? prev
-        : { w: target.w, h: target.h },
-    );
-  }, []);
-
-  useIsoLayoutEffect(() => {
-    if (!activity) return;
-    const read = () => {
-      const c = compactRef.current;
-      const e = expandedRef.current;
-      if (c) sizes.current.c = { w: c.offsetWidth, h: c.offsetHeight };
-      if (e) sizes.current.e = { w: e.offsetWidth, h: e.offsetHeight };
-      apply(expanded);
-    };
-    read();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(read);
-    if (compactRef.current) observer.observe(compactRef.current);
-    if (expandedRef.current) observer.observe(expandedRef.current);
-    return () => observer.disconnect();
-  }, [activity, expanded, apply]);
-
-  // Keyed on identity and phase only. A progress tick (`update`) is a new object every
-  // time, and keying on the object restarted the peek on every tick, so a busy task never
-  // collapsed back to its compact face.
-  const activityId = activity?.id;
-  const activityPhase = activity?.phase;
-  useEffect(() => {
-    if (activityId === undefined) {
-      setPeeking(false);
-      setHovered(false);
-      setFocused(false);
-      setDims(null);
-      return;
-    }
-    setPeeking(true);
-    if (peekTimer.current) clearTimeout(peekTimer.current);
-    peekTimer.current = setTimeout(() => {
-      peekTimer.current = null;
-      setPeeking(false);
-    }, PEEK_FOR);
-  }, [activityId, activityPhase]);
-
-  useEffect(
-    () => () => {
-      if (leaveTimer.current) clearTimeout(leaveTimer.current);
-      if (peekTimer.current) clearTimeout(peekTimer.current);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (!activity) return;
-    const key = `${activity.id}:${activity.phase}`;
-    if (said.current.has(key)) return;
-    if (said.current.size > 64) said.current.clear();
-    said.current.add(key);
-    setSpoken(
-      activity.phase === "running"
-        ? `${activity.title} started.`
-        : activity.phase === "success"
-          ? `${activity.title} finished.`
-          : `${activity.title} failed.`,
-    );
-  }, [activity]);
-
-  const enter = () => {
-    if (leaveTimer.current) clearTimeout(leaveTimer.current);
-    leaveTimer.current = null;
-    setHovered(true);
-  };
-
-  const leave = () => {
-    if (leaveTimer.current) clearTimeout(leaveTimer.current);
-    leaveTimer.current = setTimeout(() => {
-      leaveTimer.current = null;
-      setHovered(false);
-    }, LEAVE_DELAY);
-  };
-
-  const percent =
-    activity?.progress === null || activity?.progress === undefined
-      ? null
-      : Math.round(Math.min(1, Math.max(0, activity.progress)) * 100);
-
+  if (activity === null) return null;
+  const Icon = ICON[activity.phase];
+  const running = activity.phase === "running";
   return (
-    <div
-      role="region"
-      aria-label={label}
-      className={`pointer-events-none flex justify-center [container-type:inline-size] ${className}`}
-    >
-      <AnimatePresence initial={false}>
-        {activity ? (
-          <motion.div
-            key="pod"
-            initial={
-              reduced
-                ? { opacity: 0 }
-                : { opacity: 0, y: -10, scale: 0.9, filter: "blur(6px)" }
-            }
-            animate={{
-              opacity: 1,
-              y: 0,
-              scale: 1,
-              filter: "blur(0px)",
-              width: dims?.w,
-              height: dims?.h,
-            }}
-            exit={
-              reduced
-                ? { opacity: 0, transition: INSTANT }
-                : {
-                    opacity: 0,
-                    y: -8,
-                    scale: 0.97,
-                    filter: "blur(3px)",
-                    transition: { duration: 0.16, ease: LEAVE },
-                  }
-            }
-            transition={
-              reduced
-                ? INSTANT
-                : {
-                    ...SURFACE,
-                    opacity: { duration: 0.2, ease: EASE },
-                    filter: { duration: 0.2, ease: EASE },
-                  }
-            }
-            style={{
-              transformOrigin: "50% 0%",
-              // Cap the rendered width to the room this sits in so the expanded pod never
-              // overflows a narrow screen. `width` (the prop) is preserved as the
-              // measured/target width; this only clamps what actually paints.
-              maxWidth: `min(${width}px, 100cqw)`,
-            }}
-            // FOCUSABLE ITSELF, so a keyboard can open it. The compact face holds no
-            // control, and a face that turns `inert` once expanded cannot hold the focus
-            // that expanded it.
-            tabIndex={0}
-            role="group"
-            aria-label={`${activity.title}, details`}
-            onPointerEnter={enter}
-            onPointerLeave={leave}
-            onFocusCapture={() => setFocused(true)}
-            onBlurCapture={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                setFocused(false);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== "Escape") return;
-              e.preventDefault();
-              if (phase === "running") {
-                setHovered(false);
-                setFocused(false);
-                setPeeking(false);
-              } else onDismiss?.();
-            }}
-            className="pointer-events-auto relative overflow-hidden rounded-md border border-line bg-surface shadow-raised"
-          >
-            <motion.div
-              ref={compactRef}
-              aria-hidden={expanded}
-              inert={expanded}
-              initial={false}
-              animate={{ opacity: expanded ? 0 : 1 }}
-              transition={reduced ? INSTANT : CROSSFADE}
-              className={`absolute left-0 top-0 flex h-8 w-max items-center gap-1.5 px-2.5 ${face(!expanded)}`}
-            >
-              <PhaseGlyph phase={phase} reduced={reduced} />
-              {percent !== null && phase === "running" ? (
-                <span className="font-mono text-[10.5px] tabular-nums text-ink-muted">
-                  {percent}%
-                </span>
-              ) : (
-                <span title={activity.title} className="max-w-[120px] truncate text-[12px] font-emphasis text-ink sm:max-w-[16rem]">
-                  {activity.title}
-                </span>
-              )}
-            </motion.div>
-
-            <motion.div
-              ref={expandedRef}
-              aria-hidden={!expanded}
-              inert={!expanded}
-              initial={false}
-              animate={{ opacity: expanded ? 1 : 0 }}
-              transition={reduced ? INSTANT : CROSSFADE}
-              style={{ width: `min(${width}px, 100cqw)` }}
-              className={`absolute left-0 top-0 px-3.5 py-3 ${face(expanded)}`}
-            >
-              <div className="flex items-center gap-2">
-                <PhaseGlyph phase={phase} reduced={reduced} />
-                <span className="min-w-0 flex-1 truncate text-[13px] font-emphasis text-ink">
-                  {activity.title}
-                </span>
-                {activity.action ? (
-                  <button
-                    type="button"
-                    tabIndex={expanded ? 0 : -1}
-                    onClick={activity.action.onClick}
-                    className="inline-flex h-[24px] shrink-0 select-none items-center whitespace-nowrap rounded-[6px] border border-line bg-surface px-2 text-[11px] font-medium text-ink outline-none transition-[background-color,border-color,box-shadow] duration-150 hover:bg-ink/[0.04] focus-visible:border-brand active:translate-y-px dark:focus-visible:border-brand-bright"
-                  >
-                    {activity.action.label}
-                  </button>
-                ) : null}
-                {onDismiss && phase !== "running" ? (
-                  <button
-                    type="button"
-                    tabIndex={expanded ? 0 : -1}
-                    aria-label={dismissLabel}
-                    onClick={onDismiss}
-                    className="grid size-[22px] shrink-0 place-items-center rounded-[6px] text-ink-faint transition-colors duration-150 hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand"
-                  >
-                    <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden>
-                      <path
-                        d="M2.8 2.8l6.4 6.4M9.2 2.8l-6.4 6.4"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </button>
-                ) : null}
-              </div>
-
-              {activity.detail ? (
-                <p className="mt-1 [overflow-wrap:anywhere] pl-[26px] text-[11.5px] text-ink-muted">
-                  {activity.detail}
-                </p>
-              ) : null}
-
-              {percent !== null && phase !== "error" ? (
-                <div className="mt-2.5 flex items-center gap-2 pl-[26px]">
-                  <div
-                    role="progressbar"
-                    aria-label={`${activity.title} progress`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={percent ?? 0}
-                    className="min-w-0 flex-1 rounded-[4px] bg-ink/[0.06] p-[2px] shadow-[inset_0_1px_2px_rgba(28,25,23,0.1)] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]"
-                  >
-                    <div className="relative h-[4px] overflow-hidden rounded-[2px]">
-                      <motion.span
-                        aria-hidden
-                        className="absolute inset-0 block origin-left rounded-[2px] bg-brand shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] dark:bg-brand-bright"
-                        initial={false}
-                        animate={{ scaleX: (percent ?? 0) / 100 }}
-                        transition={reduced ? INSTANT : FILL}
-                      />
-                    </div>
-                  </div>
-                  <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-ink-muted">
-                    {percent}%
-                  </span>
-                </div>
-              ) : null}
-
-            </motion.div>
-          </motion.div>
+    <div role="region" aria-label={label} className={clsx("flex items-start gap-3", className)}>
+      <Icon aria-hidden className={clsx("mt-0.5 h-4.5 w-4.5 shrink-0", ICON_TONE[activity.phase])} />
+      <div className="min-w-0 flex-1">
+        <p className="break-words text-body font-semibold text-ink">{activity.title}</p>
+        {activity.detail ? (
+          <p className="[overflow-wrap:anywhere] text-meta text-ink-muted">{activity.detail}</p>
         ) : null}
-      </AnimatePresence>
+      </div>
+      {running && typeof activity.progress === "number" ? (
+        <span className="shrink-0 text-meta tabular-nums text-ink-muted">
+          {Math.round(Math.min(1, Math.max(0, activity.progress)) * 100)}%
+        </span>
+      ) : null}
+      {activity.action ? (
+        <button type="button" onClick={activity.action.onClick} className={clsx(SECONDARY_BUTTON_SM, "shrink-0")}>
+          {activity.action.label}
+        </button>
+      ) : null}
+      {onDismiss && !running ? (
+        <button type="button" aria-label={dismissLabel} onClick={onDismiss} className={clsx(QUIET_ICON_BUTTON, "-my-1 -mr-2 touch:-my-2.5")}>
+          <X aria-hidden className="h-4 w-4" />
+        </button>
+      ) : null}
       <span role="status" aria-live="polite" className="sr-only">
         {spoken}
       </span>
     </div>
-  );
-}
-
-function PhaseGlyph({ phase, reduced }: { phase: ActivityPhase; reduced: boolean }) {
-  return (
-    <span className="grid size-[18px] shrink-0 place-items-center">
-      <motion.span
-        className="col-start-1 row-start-1 flex"
-        initial={false}
-        animate={{
-          opacity: phase === "running" ? 1 : 0,
-          scale: reduced ? 1 : phase === "running" ? 1 : 0.7,
-        }}
-        transition={reduced ? INSTANT : SMALL}
-      >
-        {reduced ? (
-          <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden>
-            <circle cx="6" cy="6" r="4.4" stroke="currentColor" strokeWidth="1.6" fill="none" className="text-ink-faint" opacity="0.4" />
-          </svg>
-        ) : (
-          <motion.svg
-            width="13"
-            height="13"
-            viewBox="0 0 12 12"
-            aria-hidden
-            style={{ transformOrigin: "50% 50%" }}
-            animate={{ rotate: 360 }}
-            transition={SPIN}
-            className="text-brand dark:text-brand-bright"
-          >
-            <circle cx="6" cy="6" r="4.4" stroke="currentColor" strokeWidth="1.6" fill="none" opacity="0.25" />
-            <path d="M6 1.6a4.4 4.4 0 0 1 4.4 4.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
-          </motion.svg>
-        )}
-      </motion.span>
-      <motion.span
-        className="col-start-1 row-start-1 flex text-brand"
-        initial={false}
-        animate={{
-          opacity: phase === "success" ? 1 : 0,
-          scale: reduced ? 1 : phase === "success" ? 1 : 0.7,
-        }}
-        transition={reduced ? INSTANT : SMALL}
-      >
-        <svg width="13" height="13" viewBox="0 0 12 12" fill="none" aria-hidden>
-          <motion.path
-            d="M2.4 6.4 4.8 8.8 9.6 3.4"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            initial={false}
-            animate={{ pathLength: phase === "success" ? 1 : 0 }}
-            transition={reduced ? INSTANT : DRAW}
-          />
-        </svg>
-      </motion.span>
-      <motion.span
-        className="col-start-1 row-start-1 flex text-danger"
-        initial={false}
-        animate={{
-          opacity: phase === "error" ? 1 : 0,
-          scale: reduced ? 1 : phase === "error" ? 1 : 0.7,
-        }}
-        transition={reduced ? INSTANT : SMALL}
-      >
-        <svg width="13" height="13" viewBox="0 0 12 12" fill="none" aria-hidden>
-          <path d="M6 2.6v3.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          <rect x="5.2" y="8.2" width="1.6" height="1.6" rx="0.4" fill="currentColor" />
-        </svg>
-      </motion.span>
-    </span>
   );
 }
