@@ -81,7 +81,7 @@ function receipt(over: Partial<PaymentReceipt> = {}): PaymentReceipt {
 
 /** The `<dd>` beside a `<dt>` label in a totals or metadata list. */
 function valueBeside(container: HTMLElement, label: string): string | null {
-  const term = Array.from(container.querySelectorAll("dt")).find((dt) => dt.textContent === label);
+  const term = Array.from(container.querySelectorAll("dt")).find((dt) => dt.textContent?.replace(/\s+/g, " ") === label);
   return term?.nextElementSibling?.textContent ?? null;
 }
 

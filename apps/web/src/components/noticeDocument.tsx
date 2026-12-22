@@ -35,7 +35,7 @@ export const NoticeDocument = forwardRef<
     <article
       ref={ref}
       aria-label="Draft privacy notice"
-      className="mx-auto w-full max-w-[46rem] rounded-card border border-slate-200 bg-white px-4 py-8 font-serif text-[16px] leading-[1.7] text-slate-900 sm:px-12 sm:py-14 print:max-w-none print:border-0 print:p-0"
+      className="mx-auto w-full max-w-[46rem] rounded-card border border-neutral-200 bg-white px-4 py-8 font-serif text-[16px] leading-[1.7] text-neutral-900 sm:px-12 sm:py-14 print:max-w-none print:border-0 print:p-0 print:pt-[4mm] print:pr-[2mm]"
     >
       <div aria-hidden className="mb-6 flex justify-end">
         <p className="rotate-[-3deg] rounded-sm border-2 border-danger/70 px-2 py-0.5 font-sans text-[12px] font-semibold tracking-wide text-danger">
@@ -47,23 +47,23 @@ export const NoticeDocument = forwardRef<
           switch (block.kind) {
             case "heading":
               return block.level === 1 ? (
-                <h2 key={i} className="pt-4 font-serif text-[26px] font-semibold leading-tight tracking-tight text-slate-900 sm:text-[30px]">
+                <h2 key={i} className="pt-4 font-serif text-[26px] font-semibold leading-tight tracking-tight text-neutral-900 sm:text-[30px]">
                   {render(block.parts)}
                 </h2>
               ) : (
-                <h3 key={i} className="pt-4 font-serif text-[19px] font-semibold leading-snug text-slate-900">
+                <h3 key={i} className="pt-4 font-serif text-[19px] font-semibold leading-snug text-neutral-900">
                   {render(block.parts)}
                 </h3>
               );
             case "quote":
               return (
-                <blockquote key={i} className="border-l-2 border-slate-300 pl-4 font-sans text-[13px] leading-relaxed text-slate-600">
+                <blockquote key={i} className="border-l-2 border-neutral-300 pl-4 font-sans text-[13px] leading-relaxed text-neutral-600">
                   <p>{render(block.parts)}</p>
                 </blockquote>
               );
             case "list":
               return (
-                <ul key={i} className="list-disc space-y-1.5 pl-6 marker:text-slate-400">
+                <ul key={i} className="list-disc space-y-1.5 pl-6 marker:text-neutral-400">
                   {block.items.map((item, j) => (
                     <li key={j}>{render(item)}</li>
                   ))}
@@ -95,9 +95,9 @@ function BlankField({
   const value = lookup(values, blankKey) ?? "";
   const filled = valueOf(values, blankKey) !== null;
   const tone = filled
-    ? "border-slate-400 border-dotted bg-transparent"
+    ? "border-neutral-400 border-dotted bg-transparent"
     : "border-warn-line bg-warn-soft placeholder:text-warn";
-  const common = `rounded-sm border-0 border-b-2 px-1 font-sans text-[15px] text-slate-900 transition-colors duration-(--duration-fast) focus:outline-none focus-visible:ring-2 focus-visible:ring-brand motion-reduce:transition-none ${tone}`;
+  const common = `rounded-sm border-0 border-b-2 px-1 font-sans text-[15px] text-neutral-900 transition-colors duration-(--duration-fast) focus:outline-none focus-visible:ring-2 focus-visible:ring-brand motion-reduce:transition-none ${tone}`;
 
   return (
     <span data-blank={blankKey} data-raw={raw} className={blankKey.length > LONG_BLANK ? "my-1 block" : "inline"}>

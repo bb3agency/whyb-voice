@@ -73,13 +73,13 @@ export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
 
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <PartyCard heading="Paid by">
-          <p className="font-medium">{data.organization_name}</p>
+          <p className="font-semibold">{data.organization_name}</p>
           {data.organization_billing_email !== null && (
             <PartyDetail>{data.organization_billing_email}</PartyDetail>
           )}
         </PartyCard>
         <PartyCard heading="Paid to">
-          <p className="font-medium">{supplierName}</p>
+          <p className="font-semibold">{supplierName}</p>
           {data.supplier_address !== null && (
             <PartyDetail preLine>{data.supplier_address}</PartyDetail>
           )}
@@ -92,13 +92,13 @@ export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
             The amount above is the TOTAL, and saying how it got there is what stops a client
             comparing a single ledger row against a bank statement and finding it short. */}
         {data.entries > 1 && (
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-neutral-600">
             This payment was recorded in {data.entries} parts; the amount above is the total.
           </p>
         )}
       </div>
 
-      <div className="mt-6 border-t border-slate-200 pt-3 text-xs text-slate-600">
+      <div className="mt-6 border-t border-neutral-200 pt-3 text-xs text-neutral-600">
         <p>{data.note}</p>
       </div>
     </DocumentSheet>

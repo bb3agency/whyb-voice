@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 
 import { InvoiceDocument } from "@/components/invoiceDocument";
 import { FIELD_INLINE, PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
 import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { currentISTMonth, useInvoice, type AdminInvoice } from "@/lib/api/invoice";
 import { useTenant } from "@/lib/api/admin";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -134,7 +134,7 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
 
       {invoice.error && (
         <Panel>
-          <ProblemNotice error={invoice.error} onRetry={() => invoice.refetch()} />
+          <ProblemNotice what="The invoice did not load." error={invoice.error} onRetry={() => invoice.refetch()} />
         </Panel>
       )}
 
@@ -146,27 +146,35 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
           </Panel>
         )
       ) : (
-        <>
-          <DocumentBlockers data={data} />
+        <SheetWithNote note={data.document_blockers.length > 0 ? <DocumentBlockers data={data} /> : null}>
           {/* The sheet stands on the canvas, so a table it scrolls must cover its edges in the paper's white. */}
           <div className="[--scroll-ground:var(--surface)]">
-            <div ref={sheet} className="max-w-3xl">
+            <div ref={sheet}>
               <InvoiceDocument data={data} />
             </div>
           </div>
-        </>
+        </SheetWithNote>
       )}
     </PageStack>
+  );
+}
+
+/** The sheet across the page, or beside what the operator must know about it when there is something. */
+function SheetWithNote({ note, children }: { note: ReactNode; children: ReactNode }) {
+  if (note === null) return children;
+  return (
+    <PageColumns side={note} sideFirst>
+      {children}
+    </PageColumns>
   );
 }
 
 /**
  * Operator-only, in the server's own words: while unregistered, what a registration would
  * need (a fact, not a fault, D-659); once a GSTIN is set, what stops this month's tax invoice
- * being issued. Nothing at all when the list is empty.
+ * being issued.
  */
 function DocumentBlockers({ data }: { data: AdminInvoice }) {
-  if (data.document_blockers.length === 0) return null;
   return (
     <Panel className="print:hidden">
     <section aria-labelledby="invoice-blockers" className="border-l-2 border-chart-warn pl-3 text-body">
@@ -174,7 +182,7 @@ function DocumentBlockers({ data }: { data: AdminInvoice }) {
         {data.document_type === "tax_invoice" ? "Can't be issued yet" : "Not a tax invoice"}
       </h3>
       <p className="mt-0.5 text-meta text-ink-muted">
-        Only you see this. The client&apos;s copy carries the GST note on the sheet below.
+        Only you see this. The client&apos;s copy carries the GST note on the sheet.
       </p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-meta text-ink-muted">
         {data.document_blockers.map((blocker) => (

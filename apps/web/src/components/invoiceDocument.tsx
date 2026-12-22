@@ -49,7 +49,7 @@ import { PLACEHOLDERS } from "@/lib/legal/placeholders";
  * document, so it is the exception to the one-decimal client display rule
  * (`lib/numberDisplay.ts`): a tax invoice must reconcile to the paisa.
  *
- * The `Unit ₹` column does NOT, and that is the load-bearing decision here.
+ * The `Unit price` column does NOT, and that is the load-bearing decision here.
  * `overage_rate_inr` is NUMERIC(12,4) published unrounded on purpose
  * (`billing/service.py::rate_to_display`): the invoice promises `qty × unit = amount`, and
  * rounding ₹7.1250/min to ₹7.12 breaks that arithmetic IN OUR FAVOUR — which is the
@@ -105,7 +105,7 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
               taken with a CA, not one this component may make. The fallback is the trade
               name the founder contracts under (`lib/legal/placeholders.ts`,
               LEGAL_ENTITY_NAME), so an unconfigured document still names somebody. */}
-          <p className="font-medium">{data.supplier.legal_name ?? PLACEHOLDERS.LEGAL_ENTITY_NAME!.value}</p>
+          <p className="font-semibold">{data.supplier.legal_name ?? PLACEHOLDERS.LEGAL_ENTITY_NAME!.value}</p>
           {data.supplier.address && <PartyDetail preLine>{data.supplier.address}</PartyDetail>}
           {data.supplier.gstin && (
             <PartyDetail>
@@ -116,7 +116,7 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
         </PartyCard>
 
         <PartyCard heading="Billed to">
-          <p className="font-medium">{data.organization.name}</p>
+          <p className="font-semibold">{data.organization.name}</p>
           <PartyDetail>{data.organization.billing_email ?? "no billing email on file"}</PartyDetail>
           {/* Rule 46(e)-(f). The absence is stated rather than left blank: a client
               looking for their own GSTIN on a bill they cannot claim credit against
@@ -136,7 +136,7 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
           {/* Rule 46(n) wants the place of supply with the name of the State on an
               inter-State supply; it is shown on both because a reader asking why they
               were charged IGST rather than CGST+SGST needs it either way. */}
-          <p className="font-medium">
+          <p className="font-semibold">
             {data.place_of_supply.state_name
               ? `${data.place_of_supply.state_name} (${data.place_of_supply.state_code})`
               : "Not determined"}
@@ -153,22 +153,22 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
             has to be scrolled sideways to be checked. */}
         <table className="w-full text-sm max-sm:block sm:min-w-[600px] print:min-w-0">
           <thead className="max-sm:sr-only">
-            <tr className="bg-slate-900 text-xs uppercase tracking-wide text-white">
-              <th className="rounded-l px-3 py-2 text-left font-semibold">Description</th>
+            <tr className="bg-neutral-100 text-xs text-neutral-700">
+              <th className="rounded-l-lg px-3 py-2 text-left font-semibold">Description</th>
               {/* Rule 46(g): the SAC of the supply, on the line. */}
               <th className="px-3 py-2 text-left font-semibold">SAC</th>
               <th className="px-3 py-2 text-right font-semibold">Qty</th>
-              <th className="px-3 py-2 text-right font-semibold">Unit ₹</th>
-              <th className="rounded-r px-3 py-2 text-right font-semibold">Amount ₹</th>
+              <th className="px-3 py-2 text-right font-semibold">Unit price</th>
+              <th className="rounded-r-lg px-3 py-2 text-right font-semibold">Amount</th>
             </tr>
           </thead>
-          <tbody className="max-sm:block max-sm:border-t max-sm:border-slate-200">
+          <tbody className="max-sm:block max-sm:border-t max-sm:border-neutral-200">
             {data.line_items.map((item, idx) => (
-              <tr key={idx} className="break-inside-avoid border-b border-slate-100 max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-1.5 max-sm:py-2.5 sm:even:bg-slate-50">
-                <td className="px-3 py-2.5 font-medium max-sm:w-full max-sm:p-0">{item.description}</td>
+              <tr key={idx} className="break-inside-avoid border-b border-neutral-100 max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-1.5 max-sm:py-2.5 sm:even:bg-neutral-50">
+                <td className="px-3 py-2.5 font-semibold max-sm:w-full max-sm:p-0">{item.description}</td>
                 <td
                   data-label="SAC"
-                  className={`px-3 py-2.5 font-mono text-xs max-sm:w-full max-sm:p-0 max-sm:text-slate-600 max-sm:before:content-[attr(data-label)_"_"] ${
+                  className={`px-3 py-2.5 font-mono text-xs max-sm:w-full max-sm:p-0 max-sm:text-neutral-600 max-sm:before:content-[attr(data-label)_"_"] ${
                     item.sac ? "" : "max-sm:hidden"
                   }`}
                 >
@@ -188,8 +188,8 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
             {data.line_items.length === 0 && (
               // Empty on purpose (no plan fee, no billable overage): the API still
               // returns totals so this renders as a usage-only statement.
-              <tr className="border-b border-slate-100 max-sm:block">
-                <td colSpan={5} className="px-3 max-sm:block py-3 text-center text-slate-600">
+              <tr className="border-b border-neutral-100 max-sm:block">
+                <td colSpan={5} className="px-3 max-sm:block py-3 text-center text-neutral-600">
                   No charges this month — usage statement only.
                 </td>
               </tr>
@@ -199,12 +199,17 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
       </ScrollRegion>
 
       <div className="mt-6 flex flex-col-reverse gap-6 sm:flex-row sm:items-end sm:justify-between">
-        <footer className="space-y-1 text-xs text-slate-600 sm:max-w-sm">
+        <footer className="space-y-1 text-xs text-neutral-600 sm:max-w-md">
           <p>
             {data.usage.minutes_used} minutes across {data.usage.calls} calls this month
-            {data.usage.included_minutes > 0
-              ? ` (${data.usage.included_minutes} minutes included in plan).`
-              : "."}
+            {data.usage.included_minutes > 0 ? (
+              <>
+                {" "}
+                <span className="whitespace-nowrap">({data.usage.included_minutes} minutes included in plan).</span>
+              </>
+            ) : (
+              "."
+            )}
           </p>
           {isTaxInvoice && issued && (
             // The proviso to Rule 46 (inserted by Notification 74/2018-Central Tax) removes
@@ -228,7 +233,8 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
             ["Subtotal", formatINRExact(data.subtotal_inr)],
             ...data.tax_components.map(
               (component) =>
-                [`${component.label} @ ${component.rate_pct}%`, formatINRExact(component.amount_inr)] as const,
+                // The rate never stands alone on a second line.
+                [`${component.label} @\u00a0${component.rate_pct}%`, formatINRExact(component.amount_inr)] as const,
             ),
           ]}
           totalLabel="Total"
@@ -256,7 +262,7 @@ function NotIssuedYet() {
   return (
     <div
       role="note"
-      className="mt-4 rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
+      className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-700"
     >
       <p className="font-semibold">Draft. Not issued yet.</p>
       <p className="mt-1">The invoice gets its number after the month ends.</p>
@@ -277,7 +283,7 @@ function NotATaxInvoice({ note }: { note: string | null }) {
   return (
     <div
       role="note"
-      className="mt-4 rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
+      className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-700"
     >
       <p className="font-semibold">This is not a tax invoice.</p>
       <p className="mt-1">{note ?? GST_STATUS_SENTENCE}</p>

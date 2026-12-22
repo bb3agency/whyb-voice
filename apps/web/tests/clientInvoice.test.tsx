@@ -272,7 +272,7 @@ describe("the client's own invoice", () => {
 
     // CGST, SGST/UTGST and IGST are three different ledgers on the recipient's side; tax
     // charged without saying which one cannot be claimed.
-    expect(container.textContent).toContain("IGST @ 18%");
+    expect(container.textContent).toContain("IGST @\u00a018%");
     expect(container.textContent).toContain(formatINRExact("1826.11"));
   });
 
@@ -302,8 +302,8 @@ describe("the client's own invoice", () => {
 
     await screen.findByText("TAX INVOICE");
 
-    expect(container.textContent).toContain("CGST @ 9%");
-    expect(container.textContent).toContain("SGST @ 9%");
+    expect(container.textContent).toContain("CGST @\u00a09%");
+    expect(container.textContent).toContain("SGST @\u00a09%");
     // The two halves are the SERVER's and are printed as sent — the browser never adds
     // them up, which is why an odd paisa can differ between them without anything here
     // needing to know.

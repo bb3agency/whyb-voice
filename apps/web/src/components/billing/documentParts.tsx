@@ -14,16 +14,15 @@
 // selectable text, repeats its header row across pages, and is the same markup the
 // accessibility suite already scans.
 //
-// Their colours were not taken. The filled bar uses slate-900 under white text rather than
-// the brand green, which is 3.38:1 under white and fails WCAG 1.4.3 at this size, and no
-// grey lighter than slate-600 sits on a tinted card for the same reason.
+// Their colours were not taken: the bar and the cards are one pale neutral tint, as the console's
+// tables are, and no grey lighter than neutral-600 sits on it (WCAG 1.4.3).
 
 import type { ReactNode } from "react";
 
 import clsx from "clsx";
 
 /**
- * The paper. White with slate ink rather than theme tokens, because browsers drop
+ * The paper. White with dark ink rather than theme tokens, because browsers drop
  * background colours when printing and a themed sheet prints blank in dark mode; the
  * reasoning is `invoiceDocument.tsx`'s and applies to every billing document.
  */
@@ -37,7 +36,7 @@ export function DocumentSheet({
   return (
     <div
       className={clsx(
-        "rounded-card border border-slate-200 bg-white p-4 text-slate-900 sm:p-6 print:rounded-none print:border-0 print:p-0",
+        "rounded-card border border-neutral-200 bg-white p-4 text-neutral-900 sm:p-6 print:rounded-none print:border-0 print:p-0",
         className,
       )}
     >
@@ -61,9 +60,9 @@ export function Masthead({
   number: string;
 }) {
   return (
-    <header className="border-b border-slate-200 pb-4">
+    <header className="border-b border-neutral-200 pb-4">
       <h1 className="text-body font-bold uppercase tracking-[0.2em]">{title}</h1>
-      <p className="mt-3 text-meta text-slate-600">{numberLabel}</p>
+      <p className="mt-3 text-meta text-neutral-600">{numberLabel}</p>
       <p className="break-all font-mono text-2xl font-semibold tracking-tight">{number}</p>
     </header>
   );
@@ -76,7 +75,7 @@ export function MetaRows({ rows }: { rows: ReadonlyArray<readonly [string, React
       {rows.map(([label, value]) => (
         <div key={label} className="flex gap-2">
           <dt className="font-semibold sm:min-w-[7.5rem]">{label}</dt>
-          <dd className="text-slate-600">{value}</dd>
+          <dd className="text-neutral-600">{value}</dd>
         </div>
       ))}
     </dl>
@@ -86,8 +85,8 @@ export function MetaRows({ rows }: { rows: ReadonlyArray<readonly [string, React
 /** One party to the document, or the place of supply, on a tinted card. */
 export function PartyCard({ heading, children }: { heading: string; children: ReactNode }) {
   return (
-    <section className="rounded bg-slate-100 p-3 text-body break-inside-avoid">
-      <h2 className="text-meta font-semibold uppercase tracking-wide">{heading}</h2>
+    <section className="rounded-lg bg-neutral-100 p-3 text-body break-inside-avoid">
+      <h2 className="text-meta font-semibold text-neutral-600">{heading}</h2>
       <div className="mt-1.5 space-y-0.5">{children}</div>
     </section>
   );
@@ -96,7 +95,7 @@ export function PartyCard({ heading, children }: { heading: string; children: Re
 /** A party's secondary line: an address, an email, a GSTIN sentence. */
 export function PartyDetail({ children, preLine = false }: { children: ReactNode; preLine?: boolean }) {
   return (
-    <p className={clsx("text-meta text-slate-700", preLine && "whitespace-pre-line")}>{children}</p>
+    <p className={clsx("text-meta text-neutral-700", preLine && "whitespace-pre-line")}>{children}</p>
   );
 }
 
@@ -114,20 +113,20 @@ export function TotalsBlock({
   total: string;
 }) {
   return (
-    <dl className="w-full space-y-1 text-body break-inside-avoid sm:w-auto sm:min-w-72">
+    <dl className="w-full space-y-1 text-body break-inside-avoid sm:w-auto sm:min-w-80 sm:shrink-0">
       {rows.map(([label, value]) => (
         <div key={label} className="flex items-center justify-between gap-4">
-          <dt className="text-slate-600">{label}</dt>
+          <dt className="text-neutral-600">{label}</dt>
           <dd className="font-mono tabular-nums">{value}</dd>
         </div>
       ))}
       <div
         className={clsx(
           "flex items-baseline justify-between gap-4",
-          rows.length > 0 && "mt-2 border-t border-slate-200 pt-2",
+          rows.length > 0 && "mt-2 border-t border-neutral-200 pt-2",
         )}
       >
-        <dt className="whitespace-nowrap text-meta font-semibold uppercase tracking-wide">{totalLabel}</dt>
+        <dt className="whitespace-nowrap text-body font-semibold">{totalLabel}</dt>
         <dd className="font-mono text-xl font-bold tracking-tight tabular-nums">{total}</dd>
       </div>
     </dl>
