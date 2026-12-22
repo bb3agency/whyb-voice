@@ -10,7 +10,12 @@ import { PLAN_ID, planFixture } from "./planFixture";
 
 const PLAN_PATH = `/v1/copilot/plans/${PLAN_ID}`;
 
-function Card(props: { decision?: PlanDecision; onChange?: () => void; onDecided?: (outcome: PlanOutcome) => void }) {
+function Card(props: {
+  decision?: PlanDecision;
+  onChange?: () => void;
+  onDecided?: (outcome: PlanOutcome) => void;
+  onDismiss?: () => void;
+}) {
   const { session } = useClientRealm();
   return <PlanCard session={session} planId={PLAN_ID} {...props} />;
 }
