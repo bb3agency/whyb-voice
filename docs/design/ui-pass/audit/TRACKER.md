@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**1152 faults: 26 A (broken or unreadable), 319 B (clearly wrong), 807 C (polish).** 11 of 21 areas are in.
+**1242 faults: 28 A (broken or unreadable), 338 B (clearly wrong), 876 C (polish).** 12 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -14,6 +14,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [06-script-knowledge](06-script-knowledge.md) | Script, test and knowledge (06-script-knowledge) | 0 | 24 | 107 |
 | [08-leads](08-leads.md) | Leads, lead page, lead sources, lead details | 3 | 46 | 79 |
 | [11-integrations](11-integrations.md) | 11 Integrations, API keys, Google/Zoho/HubSpot return page, WhatsApp, and the Integrations section on campaign | 5 | 51 | 61 |
+| [12-billing](12-billing.md) | Billing (/c/sri-clinic/billing and the old addresses /credits, /invoice, /spend, /usage) | 2 | 19 | 69 |
 | [16-admin-client-a](16-admin-client-a.md) | 16 Admin, one client (A): shared header and menu, overview, agents, agent script, numbers, KYC, before-first-c | 2 | 23 | 75 |
 | [17-admin-client-b](17-admin-client-b.md) | Admin, one client (activity, closing, account state, people, feature flags, DND scrub) and operations (alerts, | 3 | 24 | 77 |
 | [18-admin-ops-a](18-admin-ops-a.md) | Admin operations, part A (ops, configuration, engine, voices, voice comparison) | 1 | 44 | 139 |
@@ -38,6 +39,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 11-3 | A | `/integrations/developers`, Make an API key drawer, 1440 and 375 | The drawer's one main action, "Make the key", is plain black text, not a button: | open |
 | 11-4 | A | `/integrations`, Recent deliveries, View, 1440 and 375 | Pressing View changes the word to Hide and nothing else on the screen moves: | open |
 | 11-5 | A | `/integrations`, Send a payment link form, 375 | Three choices are cut and cannot be read: | open |
+| 12-1 | A | Add credit drawer, 375, after Continue with a lower pack chosen (₹50,0 | Nothing on screen changes. | open |
+| 12-2 | A | Usage, large, 1440 and 1024: Spending (Spent, Calls, Phone number rent | A rupee figure breaks in the middle: | open |
 | 16-1 | A | prompt `?section=test`, 375 | The results table breaks: | open |
 | 16-2 | A | every page here, failed read, all widths | When a read fails with an ordinary server error there is no "Try again" button, and the notice does not say what failed: | open |
 | 17-1 | A | ops/dnc, release drawer, all widths. Seen | Pressing Cancel shows a green tick: | open |
@@ -251,6 +254,25 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 11-54 | B | `/integrations`, WhatsApp set-up, after Continue, 1440 and 375 | The next step opens with its heading hidden behind the top bar (at 1440 "Start" is half cut at y = 96) because the page stays where it was scrolled. | open |
 | 11-55 | B | `/integrations`, WhatsApp signed out by Meta | One fact said seven times: | open |
 | 11-56 | B | `/integrations`, WhatsApp with several problems | Four notices stack, and the header's one word is "One step not finished" while Meta has restricted the account, which is worse. | open |
+| 12-3 | B | Transactions, large, 1440 and 1024, Amount | The minus stands alone on the line above the figure: | open |
+| 12-4 | B | `/credits`, `/invoice`, `/spend`, `/usage`, 1440 and 375 | They land right (`?tab=credits`, `statements`, `usage`, `usage`), but first an empty cream page in the old look headed "Dashboard" shows for 340 to 82 | open |
+| 12-5 | B | All three views, 1440 and 375, when a payment is unfinished or a refun | The balance is not on the first screen. | open |
+| 12-6 | B | Usage, spending limit, Minutes, large (12,34,567), 1440 and 375 | The number is cut: | open |
+| 12-7 | B | Receipt and statement, on screen and printed: "Received on 13 Dec, 08: | A money document carries a date with no year | open |
+| 12-8 | B | Your credit, by purchase ("Bought 01 Sept, 10:00 am"); Transactions "W | No year either. | open |
+| 12-9 | B | Statement document: "Billing month 2026-11" | A machine date; everywhere else it is "November 2026" | open |
+| 12-10 | B | Statement document, lines with a negative or large unit price | "₹-1234.50" in Unit beside "-₹1,234.50" in Amount: | open |
+| 12-11 | B | Statement drawer, 375 | The line table is 600px wide in a 279px space: | open |
+| 12-12 | B | Statements list, 375 (and 768 and under for some) | Credit added, Spent, expired and Calls are missing on a phone, and the opened statement does not show credit added or spent either | open |
+| 12-13 | B | Add credit drawer, 1440 and 375 | The pinned bottom bar floats 16px above the bottom of the drawer; the list shows through under it (words "bought on.", a card edge). | open |
+| 12-14 | B | Add credit drawer, 375 | Continue moves: | open |
+| 12-15 | B | Any part that fails alone: Calling credit, Monthly platform fee, Auto  | Cards say only "We could not load this. | open |
+| 12-16 | B | Partner link, when its own read failed or is still loading | The chip says "Not made" and the fold offers "Make my link" although a link may exist | open |
+| 12-17 | B | Add credit drawer after the payment window is blocked or fails | Two filled green buttons at once: | open |
+| 12-18 | B | Add credit drawer, order for a bank transfer | The bar says "✓ Ready to pay", but there is nothing to pay with here; the needed step (transfer, quote the reference) is in the panel. | open |
+| 12-19 | B | Spending card, table under the chart, all widths | A rupee column is headed "Calls": | open |
+| 12-20 | B | Fee table, overdue, 1440 and 375; large | Chip "Overdue — outgoing calls paused" becomes a two-line block (three with a large amount) and squeezes the month to "December / 2026". | open |
+| 12-21 | B | By agent and by call, 375 | In "Charge" the figure sits by its label and the small bar alone at the far right; in the costliest calls the agent's square is at the left and the na | open |
 | 16-3 | B | prompt, every part except Live and Script | The line under the agent's name says "Each save waits for Apply to live calls." on Voice, Call handling and Reply length, where a save works at once ( | open |
 | 16-4 | B | prompt `?section=test`, running test | "Promote A", "Promote B" and "Stop, keep the control" change what callers hear on one press, though "Roll back to this", which does the same thing, as | open |
 | 16-5 | B | KYC, submitted | Approve and Reject act on one press. | open |
@@ -811,6 +833,75 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 11-115 | C | Error screen of the client console | "Try again" is 37 px tall beside a 35 px button. | open |
 | 11-116 | C | `/oauth/callback/google`, cancelled, 1440 and 375 | "Not connected. | open |
 | 11-117 | C | `/integrations`, set-up drawer, two the same | "You have set this up more than once ... | open |
+| 12-22 | C | Usage "By agent and by call", month field, 1440 | The month box is 687px wide for "December 2026" | open |
+| 12-23 | C | Low-credit email, 1440 and 375 | Same cause: | open |
+| 12-24 | C | Low-credit email | Not the shared rupee field: | open |
+| 12-25 | C | Low-credit email, "Use WHYB Voice's" | Half a sentence: | open |
+| 12-26 | C | Auto top-up failed state, card open | "Off" chip, "Auto top-up is off" and the switch say the same thing three times | open |
+| 12-27 | C | Auto top-up fields, 1440 and 375 | Monthly limit stands alone on a half-width second row; its hint sits between label and box like the others | open |
+| 12-28 | C | Auto top-up, "Recent automatic top-ups", 1440 and 375, third row; This | Longer rows drop the value under its label at the left while the others stay at the right | open |
+| 12-29 | C | Page, 1440 and 375, fold opened with an edit | A second filled green button: | open |
+| 12-30 | C | Stopped, 375 | Three filled buttons on one screen: | open |
+| 12-31 | C | Stopped, 1440 and 375 | "Calls stopped" (header), "Calls in and out stopped: | open |
+| 12-32 | C | Calling credit with money owed | "−₹12,34,567.9", then "You owe ₹12,34,567.9", then "About 0 days left · about ₹340 a day" (if the server sends 0 days) | open |
+| 12-33 | C | Usage, December so far / spending limit | One thing, two names: | open |
+| 12-34 | C | Auto top-up, approval withdrawn or paused | The text says "auto-recharge"; the screen says "Auto top-up" | open |
+| 12-35 | C | Statements | The list and drawer say "Statement", the paper says "INVOICE" and "Invoice number" | open |
+| 12-36 | C | What each result cost | "Per Visit booked", "Per Interested in a site visit this week": | open |
+| 12-37 | C | Same row and By agent and by call, long labels, 1440 | A label on two lines pushes its figure about 20px below its neighbours' | open |
+| 12-38 | C | Spending card | The total "Spent" is the same size as its four parts and alone on a row, so it does not read as the total | open |
+| 12-39 | C | By agent and by call, Direction | Raw "outbound" / "inbound" in lower case | open |
+| 12-40 | C | By agent and by call, a call with no start time | A bare underlined "—" is the link to the call | open |
+| 12-41 | C | By agent and by call, "Difference" | An unknown reason prints the server's code in brackets: | open |
+| 12-42 | C | Fee table, all widths | Amount is right-aligned, Status starts 12px after it, and the right side of the row is empty | open |
+| 12-43 | C | Your credit, by purchase; Credit history; By agent (2 tables); Fee tab | Five hand-made tables beside three made with DataTable. | open |
+| 12-44 | C | Credit history foot | 12px over the first words, 34px under the last row (16/35 at 375); Your credit, by purchase 22/47 (20/51 at 375); Statements 31/47 at 375 | open |
+| 12-45 | C | Download CSV (159px wide), Show earlier months (195px), Pay ₹999, Appr | Words sit in a wide button with 25px or more each side because room is kept for the hidden "Saving…", "Saved", "Try again" | open |
+| 12-46 | C | Credit history | Download CSV stands 13px from the panel's top, the title 18px | open |
+| 12-47 | C | Your spending limit, 1440 | Save limit sits 2px above the fields (fields 39 to 73, button 37 to 71) and is 239px wide | open |
+| 12-48 | C | Your spending limit, 375 | Three widths in one form: | open |
+| 12-49 | C | 375: spending limit fields 42px, steppers 44x42, Auto top-up fields 14 | Just under the 44px touch size | open |
+| 12-50 | C | Credit history, 375: the "Calls (2 purchases…)" opener | 262x22 touch area | open |
+| 12-51 | C | Credit history, open "Calls" row | The dotted underline looks like a link and nothing shows that it opens; underlined words run over two lines | open |
+| 12-52 | C | Both charts, all widths | Axis words are 11px | open |
+| 12-53 | C | "Show as table" on Spending and Where your credit went | Rupees and shares are left-aligned in the middle of the table; every other money column is at the right | open |
+| 12-54 | C | "Show as table" on Where your credit went | The table repeats the list beside the ring word for word | open |
+| 12-55 | C | Where your credit went, 375 | The ring stands at the left with empty space at its right | open |
+| 12-56 | C | Usage folds, 1440 | About 46px of space above the first row in This month's charges | open |
+| 12-57 | C | Voices and rates, open | Boxes inside boxes: | open |
+| 12-58 | C | Usage, 1440 | The page is about 3,450px tall while the side column ends near 1,660: | open |
+| 12-59 | C | Usage, 1024 and 375 | Fee, auto top-up, low-credit and partner cards stand between the balance and the view switch | open |
+| 12-60 | C | Statements | The panel has no title; Usage and Transactions panels have one | open |
+| 12-61 | C | Statements, large, 1440 and 1024 | "December / 2026 so far", "Not issued / yet", "WHYB/2026- / 27/000123" break | open |
+| 12-62 | C | Statements, 375 | Label "Statement" beside "Open" says nothing | open |
+| 12-63 | C | Statement and receipt drawers | The paper begins 32px (statement) and 24px (receipt) in from the drawer's title; at 375 the statement has 48px empty at each side, leaving 279 of 375. | open |
+| 12-64 | C | Receipt, large, on screen and printed | "AMOUNT / RECEIVED" wraps although the left half is empty | open |
+| 12-65 | C | Printed statement | Cream patches at both ends of the white rows (old look's colour) | open |
+| 12-66 | C | Receipt and statement, 1440 and 375 | Email breaks at its hyphen: | open |
+| 12-67 | C | Print or save as PDF (receipt and statement) | Nothing shows while the page is prepared: | open |
+| 12-68 | C | Add credit, Other amount | "Other amount" is said on the card and again as the field's label; the range is said three times ("₹500 to ₹50,000", "Enter at least ₹500.", "Enter ₹5 | open |
+| 12-69 | C | Add credit, Other amount chosen | The new field does not get the cursor (checked at both widths); on a phone it appears under the pinned bar | open |
+| 12-70 | C | Add credit | Label sizes differ in one drawer: | open |
+| 12-71 | C | Add credit, before minutes are typed | About 56px empty between the minutes field and "Amount to add" (a line kept for an answer) | open |
+| 12-72 | C | Add credit, bank transfer only | The packs can still be chosen but nothing follows; the email does not carry the chosen amount. | open |
+| 12-73 | C | Notice titles: "Outgoing calls are paused", "Auto top-up is off", "We' | The title is the same weight as its text; failed-load notices have a bold title | open |
+| 12-74 | C | Every switch on the page (Usage/Transactions/Statements, 7/30/90 days, | Two Tab presses per switch: | open |
+| 12-75 | C | Page, 1440, keyboard | Tab goes through the right column (fee, auto top-up, low-credit, partner) before the view switch at the left | open |
+| 12-76 | C | Empty: Transactions vs Statements | "Payments and calls will show here." is as large and dark as the title above; on Statements the same line is smaller and grey | open |
+| 12-77 | C | Empty, Spending chart | 91px empty under "No spending on any day in this period." and 16px added inside the 20px panel (89 and 16 at 375) | open |
+| 12-78 | C | Spending chart, empty and "Show as table" | "No spending in the last 30 days." and "No spending on any day in this period." are two wordings for one state | open |
+| 12-79 | C | Unfinished payments | While loading or failed the title is "Payments in progress", then "Unfinished payments" | open |
+| 12-80 | C | Unfinished payments and Refunds, all widths | Dates "09 Dec", "04 Dec", "01 Sept" with a zero; the chart and expiry lines say "9 Dec", "1 Sept 2027" | open |
+| 12-81 | C | Refunds, 375 | In the third row the date sits at the right of the chip; in the first two it drops to its own line | open |
+| 12-82 | C | Unfinished payments | Every row says "No final answer yet." or "Nothing was charged." under a chip saying the same, plus Details and Reference: | open |
+| 12-83 | C | Fee card, due | "Why?" appears twice (three times when overdue) in one small card | open |
+| 12-84 | C | Fee card, waived | "₹999 a month" in the first line, then "We've waived this fee for you" | open |
+| 12-85 | C | By agent and by call, Telugu agent name | The agent's square shows two squeezed letters | open |
+| 12-86 | C | Partner link, open | A 12px paragraph of about 20 words is the main text; the link is in code type and breaks at "?" on a phone | open |
+| 12-87 | C | Your spending limit, near the limit, 1440 | Two chips disagree in one card: | open |
+| 12-88 | C | By agent and by call, costliest calls, 1440 | "13 Dec, / 10:00 am" on two lines while Direction has room | open |
+| 12-89 | C | By agent and by call, row without an agent | "Not attributed to an agent" is office language | open |
+| 12-90 | C | Credit history, large, 1440 and 1024 | "Phone number +91 98765 / 43210, December 2026": | open |
 | 16-24 | C | numbers rows | "Answered by" is said three ways in a row (sentence, label, select). | open |
 | 16-25 | C | numbers, 1440 | The side column runs about 580px past the list, leaving the left empty; more so with no numbers. | open |
 | 16-26 | C | numbers, limited permission | "Answered by" selects look exactly like live ones though they are off. | open |
