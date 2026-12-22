@@ -114,10 +114,12 @@ export const TEXT_ACTION =
 export const TEXT_ACTION_SM =
   "press button-words [text-align:inherit] inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-meta font-medium text-brand-strong transition-colors duration-(--duration-fast) dark:text-brand-bright [&:not(:disabled)]:hover:bg-brand/10 dark:[&:not(:disabled)]:hover:bg-white/5 [&:not(:disabled)]:active:bg-brand/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
 
-/** The same, for the one destructive action a row may carry ("Remove"). */
+/** The same, for the one destructive action a row may carry ("Remove"). In ink until it is pointed
+ * at: red on every row made a page of working accounts look like a page of faults. The question that
+ * follows it keeps the red button. */
 /** `TEXT_ACTION_DANGER`'s colours over `ActionButton variant="text"`, whose own brand colours
  * this has to beat, hence `!`. */
 export const TEXT_DANGER_LOOK =
-  "text-danger! [&:not(:disabled)]:hover:bg-danger/10! [&:not(:disabled)]:active:bg-danger/15! focus-visible:ring-danger!";
+  "text-ink! [&:not(:disabled)]:hover:text-danger! [&:not(:disabled)]:hover:bg-danger/10! [&:not(:disabled)]:active:bg-danger/15! focus-visible:ring-danger!";
 export const TEXT_ACTION_DANGER =
-  "press button-words [text-align:inherit] -mx-2 inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-body font-medium text-danger transition-colors duration-(--duration-fast) [&:not(:disabled)]:hover:bg-danger/10 [&:not(:disabled)]:active:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger touch:min-h-11";
+  "press button-words [text-align:inherit] -mx-2 inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-body font-medium text-ink transition-colors duration-(--duration-fast) [&:not(:disabled)]:hover:text-danger [&:not(:disabled)]:hover:bg-danger/10 [&:not(:disabled)]:active:bg-danger/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger touch:min-h-11";

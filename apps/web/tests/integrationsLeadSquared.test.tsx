@@ -196,6 +196,6 @@ describe("connecting LeadSquared", () => {
       ],
     });
     expect(await screen.findByText("LeadSquared keys saved")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /New signing secret/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^More actions for / })).toBeNull();
   });
 });

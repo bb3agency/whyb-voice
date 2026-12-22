@@ -82,10 +82,20 @@
 
   --card-radius: 12px;
   --radius-md: 8px;
-  --button-weight: 600;
+  --button-weight: 500;
+  --button-sm: 0.8125rem;
+  --button-sm-height: 2.125rem;
   --type-body: 0.9375rem;
   --type-meta: 0.84375rem;
   --text-sm: 0.9375rem;
+
+  /* A button is the one resting thing with depth: a firmer edge than a panel's hairline and a
+     tight shadow under it, so it reads as something to press and not as one more outlined box. The
+     main button also catches light along its top edge. */
+  --button-line: #cbd8d0;
+  --button-line-hover: #a9bdb1;
+  --button-shadow: 0 1px 2px rgb(16 32 26 / 0.08);
+  --button-primary-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 2px rgb(0 40 24 / 0.3), 0 3px 6px -2px rgb(0 60 36 / 0.22);
 
   /* Resting things have no shadow; what floats is lifted on a green-black, not sepia. */
   --elevation-1: 0 0 #0000;

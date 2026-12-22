@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { UsedBy, WhatStops } from "@/app/c/[slug]/integrations/UsedBy";
 import { WhatsAppSection } from "@/app/c/[slug]/integrations/whatsapp/WhatsAppSection";
-import { WhatsAppRow } from "@/app/c/[slug]/integrations/whatsapp/WhatsAppRow";
+import { WhatsAppEntry, useWhatsAppState } from "@/app/c/[slug]/integrations/whatsapp/WhatsAppEntry";
 import type { CredentialUsage } from "@/lib/api/actions";
 import { useClientSession } from "@/lib/api/session";
 
@@ -66,7 +66,7 @@ describe("the WhatsApp number", () => {
   it("says on its row who uses it, through the key the connection holds", async () => {
     const Row = () => (
       <ul>
-        <WhatsAppRow session={useClientSession()} usage={[use()]} providerKeys={[]} />
+        <WhatsAppEntry whatsApp={useWhatsAppState(useClientSession(), [])} usage={[use()]} />
       </ul>
     );
     await renderClientPage(<Row />, routes);
