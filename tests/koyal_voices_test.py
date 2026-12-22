@@ -725,6 +725,53 @@ async def test_an_outage_names_the_company_callers_heard(
     assert await blamed("te-IN") == healer_voice.OWN_CLEAR_DOMAIN
 
 
+async def test_an_operator_is_shown_live_agents_whose_voice_has_another_language(
+    carrier: FakeCarrier,
+    loop: httpx.AsyncClient,
+    account: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.agents.hosted_voices import agents_without_their_voice
+    from apps.api.ops.hosted_voice_routes import AgentToChangeOut
+
+    monkeypatch.setattr(get_settings(), "koyal_voices_enabled", True)
+    place = await make_place(engine_voice_id=MAN, language_primary="hi-IN")
+    english = await make_place(engine_voice_id=MAN, language_primary="en-IN")
+    for one, language in ((place, "hi-IN"), (english, "en-IN")):
+        async with tenant_session(one.tenant) as session:
+            await session.execute(
+                text(
+                    "UPDATE agents SET engine_voice_id = :v, language_primary = :l, "
+                    "languages_extra = NULL WHERE id = :a"
+                ),
+                {"v": f"engine:{MAN}", "l": language, "a": one.agent},
+            )
+
+    async def why() -> dict[UUID, str | None]:
+        found = await agents_without_their_voice(KOYAL, limit=100_000)
+        ours = {place.agent, english.agent}
+        return {
+            a.agent_id: AgentToChangeOut.of(a).unspoken_language
+            for a in found
+            if a.agent_id in ours
+        }
+
+    # The list and the calls agree, on both agents.
+    for one, speaks in ((place, "sarvam"), (english, "plivo")):
+        assert (await _open(loop, one, voices=EVERY_VOICE))["speaking"]["provider"] == speaks
+    assert await why() == {place.agent: "Hindi"}
+
+    # An account that may not use the voices is the first reason, for every agent of it.
+    monkeypatch.setattr(get_settings(), "koyal_voices_enabled", False)
+    assert await why() == {place.agent: None, english.agent: None}
+    monkeypatch.setattr(get_settings(), "koyal_voices_enabled", True)
+    async with tenant_session(place.tenant) as session:
+        await session.execute(
+            text("UPDATE agents SET status = 'paused' WHERE id = :a"), {"a": place.agent}
+        )
+    assert await why() == {}, "its calls are nobody's yet"
+
+
 # --- the opening made ahead -----------------------------------------------------------------------
 
 

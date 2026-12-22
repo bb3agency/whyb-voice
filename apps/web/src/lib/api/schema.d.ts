@@ -20221,6 +20221,26 @@ export interface components {
             /** Team Addresses */
             team_addresses: number;
         };
+        /** AgentToChangeOut */
+        AgentToChangeOut: {
+            /** Agent Id */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Status */
+            status: string;
+            /** Tenant Id */
+            tenant_id: string;
+            /** Tenant Name */
+            tenant_name: string;
+            /** Unspoken Language */
+            unspoken_language: string | null;
+            /**
+             * Use
+             * @enum {string}
+             */
+            use: "live" | "ready" | "not_published";
+        };
         /** AgentTodayOut */
         AgentTodayOut: {
             /**
@@ -24958,7 +24978,7 @@ export interface components {
          */
         ClearCompanyOut: {
             /** Agents To Change */
-            agents_to_change: components["schemas"]["HostedVoiceAgentOut"][];
+            agents_to_change: components["schemas"]["AgentToChangeOut"][];
             /** Can Test */
             can_test: boolean;
             /** Disclosed */

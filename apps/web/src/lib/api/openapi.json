@@ -5063,6 +5063,62 @@
         "title": "AgentTeamAlertOut",
         "type": "object"
       },
+      "AgentToChangeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tenant_id": {
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "tenant_name": {
+            "title": "Tenant Name",
+            "type": "string"
+          },
+          "unspoken_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unspoken Language"
+          },
+          "use": {
+            "enum": [
+              "live",
+              "ready",
+              "not_published"
+            ],
+            "title": "Use",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "tenant_name",
+          "agent_id",
+          "agent_name",
+          "status",
+          "use",
+          "unspoken_language"
+        ],
+        "title": "AgentToChangeOut",
+        "type": "object"
+      },
       "AgentTodayOut": {
         "additionalProperties": false,
         "properties": {
@@ -19145,7 +19201,7 @@
         "properties": {
           "agents_to_change": {
             "items": {
-              "$ref": "#/components/schemas/HostedVoiceAgentOut"
+              "$ref": "#/components/schemas/AgentToChangeOut"
             },
             "title": "Agents To Change",
             "type": "array"

@@ -987,11 +987,15 @@ describe("Gnani voices", () => {
   it("waits for the steps before testing, and names the agents left on the stand-in", async () => {
     const agent = {
       tenant_id: "t1", tenant_name: "Ravi Motors", agent_id: "a1", agent_name: "Meera", status: "live", use: "live" as const,
+      unspoken_language: null,
     };
-    renderAdminPage(<VoicesPage />, routes({ [OPS_GNANI_VOICES_PATH]: { ...GNANI_OFF, agents_to_change: [agent] } }));
+    const other = { ...agent, agent_id: "a2", agent_name: "Ravi", unspoken_language: "Hindi" };
+    renderAdminPage(<VoicesPage />, routes({ [OPS_GNANI_VOICES_PATH]: { ...GNANI_OFF, agents_to_change: [agent, other] } }));
     const gnani = within(await card());
     expect(gnani.getByText("Do the steps above first, except telling clients.")).toBeTruthy();
-    expect(gnani.getByText("1 agent needs another voice")).toBeTruthy();
+    expect(gnani.getByText("2 agents need another voice")).toBeTruthy();
+    expect(gnani.getByRole("link", { name: "Meera" }).closest("li")?.textContent).toContain("the account may not use Gnani");
+    expect(gnani.getByRole("link", { name: "Ravi" }).closest("li")?.textContent).toContain("the voice does not speak Hindi");
     expect(gnani.getByRole("link", { name: "Meera" }).getAttribute("href")).toBe("/admin/tenants/t1/agents");
   });
 
