@@ -111,7 +111,7 @@ export function ConfirmDialog({
       }}
       actions={
         <>
-          <ActionButton variant="secondary" onClick={onCancel} disabled={shown === "pending"}>
+          <ActionButton variant="secondary" onClick={onCancel} disabled={shown === "pending" || shown === "success"}>
             {cancelLabel}
           </ActionButton>
           <ActionButton

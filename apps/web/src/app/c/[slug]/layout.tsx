@@ -11,6 +11,7 @@ import { OfflineBanner } from "@/components/offline";
 import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
 import { PhoneServiceBanner } from "@/components/phoneService";
 import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS, SkipLink } from "@/components/ui";
+import { LeaveGuard } from "@/components/leaveGuard";
 import { ClientRealmProvider } from "@/lib/api/session";
 
 import { ClientAnnouncements } from "./ClientAnnouncements";
@@ -70,6 +71,7 @@ export default function ClientRealmLayout({
               even while the session is still resolving and the fallback skeleton is what
               is on screen (WCAG 2.4.1, Level A). */}
           <SkipLink />
+          <LeaveGuard />
           <ClientRealmProvider
             slug={slug}
             // The frame (sidebar, top bar, page name) while the session is checked, with the

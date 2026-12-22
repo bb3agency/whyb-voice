@@ -54,6 +54,7 @@ export function TestLeadDrawer({
       title="Test lead"
       description={source ? `${rowName(source)} · nothing is saved and no call is placed` : undefined}
       initialFocus="container"
+      dirty={false}
       footer={
         <ActionButton onClick={onRun} status={testStatus} successLabel="Checked">
           Run again

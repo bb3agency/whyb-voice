@@ -50,6 +50,7 @@ export function RehearseDock({
         onClose={() => setOpen(null)}
         title="Rehearse"
         description="Talk to the saved script as a caller would."
+        dirty={false}
       >
         <RehearsePanel
           session={session}

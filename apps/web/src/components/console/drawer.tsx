@@ -18,6 +18,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type FocusEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -58,10 +59,13 @@ const WIDTHS = {
  * ## Closing over unsaved typing
  *
  * Escape, the scrim and ✕ are one keystroke or one stray tap from discarding a half-typed
- * form. While the drawer holds unsaved edits — `dirty`, or any `useUnsavedGuard` call
- * inside it — those three ask first, in the drawer's own footer, rather than closing. A
- * second modal would fight this one's focus trap for Escape. A Cancel button the caller
- * renders is an explicit choice and is not intercepted.
+ * form. While the drawer holds unsaved edits those three ask first, in the drawer's own
+ * footer, rather than closing. A second modal would fight this one's focus trap for Escape.
+ * A Cancel button the caller renders is an explicit choice and is not intercepted.
+ *
+ * The drawer notices typing by itself (`useTypedWords`), so a form nobody wired still asks.
+ * A caller that knows better says so with `dirty`, or with `useUnsavedGuard` inside the body,
+ * and is then believed: pass `dirty={false}` where nothing typed is worth keeping.
  */
 export function Drawer({
   open,
@@ -74,7 +78,7 @@ export function Drawer({
   initialFocus = "first-tabbable",
   closeLabel = "Close",
   formId,
-  dirty = false,
+  dirty,
 }: {
   open: boolean;
   onClose: () => void;
@@ -89,7 +93,7 @@ export function Drawer({
   closeLabel?: string;
   /** The id of the `<form>` in the body that the footer's `DrawerSubmit` submits. */
   formId?: string;
-  /** Unsaved edits the caller tracks itself; Escape, the scrim and ✕ then ask first. */
+  /** Unsaved edits the caller tracks itself; left out, the drawer watches its own fields. */
   dirty?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
@@ -134,7 +138,7 @@ function DrawerPanel({
   initialFocus: InitialFocus;
   closeLabel: string;
   formId?: string;
-  dirty: boolean;
+  dirty?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const keepEditing = useRef<HTMLButtonElement>(null);
@@ -147,9 +151,12 @@ function DrawerPanel({
   // section switch behind it.
   const parent = useContext(UnsavedRegistry);
   const drafts = useRef(new Set<string>());
+  const guarded = useRef(false);
+  const typed = useTypedWords();
   const registry = useMemo<UnsavedRegistryValue>(
     () => ({
       report: (id, isDirty) => {
+        guarded.current = true;
         if (isDirty) drafts.current.add(id);
         else drafts.current.delete(id);
         parent?.report(id, isDirty);
@@ -158,19 +165,23 @@ function DrawerPanel({
     [parent],
   );
 
+  const unsaved = () =>
+    dirty === true ||
+    drafts.current.size > 0 ||
+    (dirty === undefined && !guarded.current && typed.changed());
   const requestClose = () => {
     if (asking) {
       setAsking(false);
       return;
     }
-    if (dirty || drafts.current.size > 0) setAsking(true);
+    if (unsaved()) setAsking(true);
     else onClose();
   };
   useFocusTrap(panel, true, requestClose, initialFocus);
   // On a phone the sheet drags down to close; with unsaved typing it springs back and asks.
   const drag = useSheetDrag(panel, {
     onDismiss: requestClose,
-    willDismiss: () => !dirty && drafts.current.size === 0,
+    willDismiss: () => !unsaved(),
   });
 
   useEffect(() => {
@@ -224,7 +235,10 @@ function DrawerPanel({
         {/* `relative` keeps `sr-only` text (absolutely positioned) inside this scroller.
             Without it that text is laid out against the panel, which then has room to scroll
             and carries the title off the top when something low in the body takes focus. */}
-        <div className="relative flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+        <div
+          onFocusCapture={typed.onFocusCapture}
+          className="relative flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
+        >
           <UnsavedRegistry.Provider value={registry}>{children}</UnsavedRegistry.Provider>
         </div>
         {asking ? (
@@ -253,6 +267,39 @@ function DrawerPanel({
       </div>
     </div>
   );
+}
+
+type TextField = HTMLInputElement | HTMLTextAreaElement;
+
+/** Kinds of input whose text is a person's own words, and so would be missed. */
+const WRITTEN = new Set(["text", "email", "tel", "url", "number", "password"]);
+
+function isWritten(target: EventTarget): target is TextField {
+  if (target instanceof HTMLTextAreaElement) return !target.readOnly;
+  // A combobox's text is a search over a list, not an answer.
+  return (
+    target instanceof HTMLInputElement &&
+    WRITTEN.has(target.type) &&
+    !target.readOnly &&
+    target.getAttribute("role") !== "combobox"
+  );
+}
+
+/**
+ * What each text field held when the person first reached it. Read from the elements rather
+ * than from React, because `defaultValue` follows a controlled field's value. A field that
+ * has since left the page is not counted: its form was saved, or took another turn.
+ */
+function useTypedWords() {
+  const before = useRef(new Map<TextField, string>());
+  return {
+    onFocusCapture: (event: FocusEvent) => {
+      const field = event.target;
+      if (isWritten(field) && !before.current.has(field)) before.current.set(field, field.value);
+    },
+    changed: () =>
+      [...before.current].some(([field, value]) => field.isConnected && field.value.trim() !== value.trim()),
+  };
 }
 
 const DrawerForm = createContext<string | undefined>(undefined);

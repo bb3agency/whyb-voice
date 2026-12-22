@@ -184,7 +184,7 @@ export default function DataRightsPage() {
       <Drawer open={logging} onClose={() => setLogging(false)} title={DESK_COPY.log} width="md">
         <LogForm log={log} onDone={() => setLogging(false)} />
       </Drawer>
-      <Drawer open={task === "export"} onClose={() => setTask(null)} title={COPY.exportButton} width="md">
+      <Drawer open={task === "export"} onClose={() => setTask(null)} title={COPY.exportButton} width="md" dirty={false}>
         <SubjectExport session={session} />
       </Drawer>
       <Drawer

@@ -1,0 +1,126 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+
+import { Drawer } from "@/components/console/drawer";
+import { LeaveGuard } from "@/components/leaveGuard";
+import { ProblemNotice } from "@/components/ui";
+import { ApiProblem } from "@/lib/api/client";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+/** A form nobody wired: its words live inside the drawer and are gone when it closes. */
+function PlainForm() {
+  const [name, setName] = useState("Asha");
+  return (
+    <>
+      <input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+      <input aria-label="Find" type="search" />
+    </>
+  );
+}
+
+function type(label: string, value: string) {
+  const field = screen.getByLabelText(label);
+  fireEvent.focus(field);
+  fireEvent.change(field, { target: { value } });
+}
+
+describe("a drawer nobody told about its form", () => {
+  const open = (props: { dirty?: boolean } = {}) => {
+    const onClose = vi.fn();
+    render(
+      <Drawer open onClose={onClose} title="Log a request" {...props}>
+        <PlainForm />
+      </Drawer>,
+    );
+    return onClose;
+  };
+  const escape = () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+  it("asks before Escape throws typed words away, and keeps them", () => {
+    const onClose = open();
+    type("Name", "Asha Rao");
+    escape();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Asha Rao");
+  });
+
+  it.each([
+    ["nothing was typed", () => fireEvent.focus(screen.getByLabelText("Name"))],
+    ["the words were put back", () => (type("Name", "Asha Rao"), type("Name", "Asha"))],
+    ["only a search was typed", () => type("Find", "asha")],
+  ])("closes at once when %s", (_, act) => {
+    const onClose = open();
+    act();
+    escape();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("believes a caller that says nothing is worth keeping", () => {
+    const onClose = open({ dirty: false });
+    type("Name", "Asha Rao");
+    escape();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a link pressed over unsaved typing", () => {
+  beforeEach(() => push.mockClear());
+
+  function Page({ dirty }: { dirty: boolean }) {
+    useUnsavedGuard(dirty);
+    return (
+      <>
+        <LeaveGuard />
+        <a href="/c/sri/leads">Leads</a>
+        <a href="/c/sri/leads" target="_blank" rel="noreferrer">New tab</a>
+        <a href="#here">Here</a>
+      </>
+    );
+  }
+  /** Whether the press was held back. */
+  const press = (name: string) => !fireEvent.click(screen.getByRole("link", { name }));
+
+  it("asks, stays on Keep editing, and goes on Discard changes", () => {
+    render(<Page dirty />);
+    expect(press("Leads")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(push).not.toHaveBeenCalled();
+    press("Leads");
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(push).toHaveBeenCalledExactlyOnceWith("/c/sri/leads");
+  });
+
+  it("leaves a clean page, a new tab and a jump inside the page alone", () => {
+    const { rerender } = render(<Page dirty />);
+    expect(press("New tab")).toBe(false);
+    expect(press("Here")).toBe(false);
+    rerender(<Page dirty={false} />);
+    expect(press("Leads")).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("a failed read", () => {
+  const ourFault = (wasRead: boolean, kind = "internal") =>
+    Object.assign(new ApiProblem(500, { kind, detail: "It broke.", retryable: false }), { wasRead });
+  const offered = (error: ApiProblem) => {
+    const { unmount } = render(<ProblemNotice error={error} onRetry={() => {}} />);
+    const there = screen.queryByRole("button", { name: "Try again" }) !== null;
+    unmount();
+    return there;
+  };
+
+  it("offers Try again even when the server calls its failure final", () => {
+    expect(offered(ourFault(true))).toBe(true);
+  });
+
+  it("does not offer it for a write, or for a refusal that asking again cannot change", () => {
+    expect(offered(ourFault(false))).toBe(false);
+    expect(offered(ourFault(true, "permission"))).toBe(false);
+  });
+});

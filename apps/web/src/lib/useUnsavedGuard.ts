@@ -30,13 +30,10 @@ import { createContext, useContext, useEffect, useId } from "react";
  *    page. That is not a limitation here: this hook is armed only once somebody has typed
  *    into the form, which is itself the interaction.
  *  - **It does not fire for an in-app route change.** Next's App Router navigates on the
- *    client and the document is never unloaded, so a sidebar click is invisible to it.
- *    That leg is NOT invented a second time here — the assistant's path already asks
- *    (`lib/copilot/unsaved.ts`), and Next 15.5 additionally offers `<Link onNavigate>`
- *    with a `preventDefault()` (verified in the installed package's own types,
- *    `node_modules/next/dist/client/link.d.ts:4,88`, 7 Sep 2026) for whenever the shells'
- *    nav is taught to ask. A screen wanting that today declares `CopilotSurface.unsaved`
- *    truthfully rather than growing a third blocker.
+ *    client and the document is never unloaded. `LeaveGuard` (`components/leaveGuard.tsx`),
+ *    mounted once in each console's frame, holds a press on a link while any form here is
+ *    dirty and asks; the screen assistant asks for its own moves (`lib/copilot/unsaved.ts`).
+ *    The browser's Back button is not held: the App Router offers no way to refuse it.
  *
  * ## Why a hook rather than a component
  *
@@ -59,6 +56,12 @@ export function useUnsavedGuard(dirty: boolean): void {
 
   useEffect(() => {
     if (!dirty) return;
+    openDrafts.add(id);
+    return () => void openDrafts.delete(id);
+  }, [id, dirty]);
+
+  useEffect(() => {
+    if (!dirty) return;
     const ask = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       // Legacy engines read this instead of the canceled flag. The STRING is ignored by
@@ -78,3 +81,13 @@ export function useUnsavedGuard(dirty: boolean): void {
  */
 export type UnsavedRegistryValue = { report: (id: string, dirty: boolean) => void };
 export const UnsavedRegistry = createContext<UnsavedRegistryValue | null>(null);
+
+/**
+ * Every dirty form on the page. A module value, not context, because the frame that asks sits
+ * above the pages that report, and nothing is drawn from it: it is read when a link is pressed.
+ */
+const openDrafts = new Set<string>();
+
+export function hasOpenDrafts(): boolean {
+  return openDrafts.size > 0;
+}
