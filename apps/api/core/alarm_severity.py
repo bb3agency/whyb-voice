@@ -414,6 +414,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "koyal_places_short": "attention",
     "koyal_voice_stood_in": "attention",
     "voice_stand_in_spoke": "attention",
+    # Names are said without the dictionary, as they were before there was one.
+    "koyal_dictionary_failed": "attention",
+    "koyal_dictionaries_full": "attention",
+    # Plivo dropped the model every Koyal request names; calls will speak in the stand-in.
+    "koyal_model_gone": "page",
+    "koyal_usage_variance": "attention",
     "voice_calls_not_settled": "attention",
     # Plivo's calls against ours (`workers/carrier_reconcile`). A call on our account that no
     # number or record of ours explains was not placed by us: the account's key may be out.

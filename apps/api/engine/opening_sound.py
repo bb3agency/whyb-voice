@@ -70,10 +70,11 @@ class Wanted:
 def key_of(said: str, speaking: SpeakingConfig) -> str:
     """Names one sound by all that decides it."""
     voice = speaking.model_dump(mode="json")
-    if speaking.voice_language is None:
+    for later in ("voice_language", "dictionary_version"):
         # Left out where it says nothing, or every opening made before there was such a field would
         # be spoken live and bought again.
-        del voice["voice_language"]
+        if voice[later] is None:
+            del voice[later]
     told = {"made_as": _MADE_AS, "text": said, "speaking": voice}
     return hashlib.sha256(json.dumps(told, sort_keys=True).encode()).hexdigest()
 

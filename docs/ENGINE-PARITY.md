@@ -24,7 +24,7 @@ shapes and our own stub servers.
 | Prices, percent and units said in words | the model is told | yes | `packages/shared/src/whyb_shared/spoken_numbers.py` |
 | Voices, previews, speed, pronunciation | yes | yes | `apps/api/engine/own_stack.py`, `apps/api/engine/sarvam_voices.py`, `apps/api/engine/cartesia_voices.py` |
 | Gnani's Clear voices | yes, while switched on | absent | an agent on one speaks in a Sarvam voice of the same gender while Bolna runs, and gets its own back afterwards; the switch screen shows it first (`apps/api/engine/clear_companies.py`, `apps/api/agents/engine_voices.py`) |
-| Koyal's Clear voices | yes, while switched on | absent | as for Gnani's (`apps/api/engine/koyal_voices.py`, `apps/api/engine/clear_companies.py`) |
+| Koyal's Clear voices | yes, while switched on | absent | as for Gnani's (`apps/api/engine/koyal_voices.py`, `apps/api/engine/clear_companies.py`); the client's names are also taught to Plivo as a pronunciation dictionary (`apps/api/engine/koyal_dictionaries.py`) |
 | Cloning a voice | absent | absent | made in the voice provider's own console, then listed here; clients never clone |
 | Languages, and changing language mid-call | yes | yes | the agent's main language and the ones added to it; an agent of one language, or of one and English, listens in that one |
 | Opening line and its A/B test | yes | yes | `apps/api/agents/experiments.py` |

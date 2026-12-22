@@ -122,6 +122,8 @@ TENANT_TABLES = [
     # one row per call, what it says about a person sealed.
     "pipecat_agents",
     "voice_calls",
+    # D-1174: the client's pronunciation dictionary at Plivo, by id and digests. FORCE-RLS'd.
+    "voice_dictionaries",
     # A/B script testing (ROADMAP M3, migration b3c8f27d41ae): the experiment, its two
     # arms, and the arm each call actually ran.
     "prompt_experiments",
@@ -1132,6 +1134,12 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "can add up another's rows. Holds a month, two counts and a total: no question, no answer, "
         "no tenant and no PII. NOT append-only: every figure is re-derivable from the "
         "`public_lookup` rows of `usage_events`."
+    ),
+    "koyal_usage_readings": (
+        "platform-scoped, admin realm only (D-1174). What Plivo says it billed our one speech "
+        "account for, read once a day, beside the characters our own records make of the same "
+        "span: `platform_tts_volume`'s shape and reason. Holds totals and a day: no call, no "
+        "tenant, no text and no PII. NOT append-only: a reading older than a year is deleted."
     ),
     "platform_speaking_rate": (
         "platform-scoped, admin realm only. How many CHARACTERS the fleet's agents spoke "

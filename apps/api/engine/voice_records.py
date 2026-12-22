@@ -101,6 +101,9 @@ class HeldAgent:
     forward: HandoffSpec | None
     tools: tuple[dict[str, Any], ...]
     updated_at: datetime
+    #: The client's pronunciation dictionary at the voice company and its version, while what it
+    #: holds is what the client's agents teach now (`koyal_dictionaries`).
+    dictionary: tuple[str, int] | None = None
 
 
 async def save_agent(cfg: AgentConfig, *, ref: EngineAgentRef) -> None:
@@ -139,8 +142,10 @@ async def read_agent(ref: EngineAgentRef, session: AsyncSession | None = None) -
     row = (
         await session.execute(
             text(
-                "SELECT resolved_config, script_override, tools, updated_at FROM pipecat_agents "
-                "WHERE engine_agent_ref = :ref"
+                "SELECT a.resolved_config, a.script_override, a.tools, a.updated_at, "
+                "d.vendor_id, d.version FROM pipecat_agents a LEFT JOIN voice_dictionaries d "
+                "ON d.tenant_id = a.tenant_id AND d.held_digest = d.wanted_digest "
+                "WHERE a.engine_agent_ref = :ref"
             ),
             {"ref": ref},
         )
@@ -159,6 +164,7 @@ async def read_agent(ref: EngineAgentRef, session: AsyncSession | None = None) -
         else None,
         tools=tuple(row[2]),
         updated_at=row[3],
+        dictionary=(str(row[4]), int(row[5])) if row[4] is not None else None,
     )
 
 

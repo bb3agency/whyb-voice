@@ -523,7 +523,8 @@ switch them on. Sarvam still hears every caller and speaks if Koyal fails.
 4. **Make real test calls, before clients are told.** Koyal card, **Test on chosen accounts**: pick an
    account we own. Give one agent the voice, publish it, ring it. Listen for a phone number, an amount, a
    date, English words inside Telugu, and cutting in while it talks.
-5. **Check the bill.** Compare the characters on the call's cost rows with the sub-account's usage in Plivo.
+5. **Check the bill.** Spend, Voice cost model: each morning's row sets Plivo's count of characters beside
+   ours. The second morning after the first call is the first with a gap.
 6. **Tell clients**, then turn on **Clients have been told about Koyal**, then **Switch on**.
 
 | What you see | What it means | What to do |
@@ -531,7 +532,22 @@ switch them on. Sarvam still hears every caller and speaks if Koyal fails.
 | Alarm `koyal_voice_stood_in` | A call changed to the Sarvam voice. Once a day for each reason | `key`: save a working token. `credit`: add money at Plivo, or raise its monthly limit. `busy`: the next row. `slow`, `lost`, `error`: Plivo's side; if it goes on, switch Koyal off |
 | Alarm `koyal_places_short` | Calls at once are close to, or past, Plivo's 50 speech connections | Ask Plivo for more, then raise **Koyal connections at once**. Calls past it speak in Sarvam meanwhile |
 | Alarm `voice_catalogue_empty` naming Koyal | Plivo did not give its list. The last one stands | Test the token; then Refresh |
+| Alarm `koyal_usage_variance` | Plivo billed more, or less, than we recorded | More, on a day the delay was measured: those lines, nothing to do. More on other days: make a new token, because somebody may be using it. Less: tell the developers |
+| Alarm `koyal_model_gone` | Plivo stopped listing `koyal-v1` | Calls go to Sarvam when it stops answering. The developers change the model |
+| Alarm `koyal_dictionary_failed` or `koyal_dictionaries_full` | One client's names are not taught to Plivo | Calls go on and names are still written the way they are said. `full`: ask Plivo for more than 100 dictionaries |
 | Every Koyal call speaks in Sarvam | The switch is off and the account is not a test account, the token is gone, the agent's main language is not the voice's, or the loop running is older than this release | The Koyal card; then deploy the loop |
+
+**Names.** Nothing to set up. The names an agent's script teaches ("Say these names exactly like this")
+go to Plivo by themselves, one dictionary for each client, named `whyb-<environment>-<client id>`.
+Do not edit those in Plivo's console; one deleted there is made again within the hour.
+
+**A voice made for us.** Plivo makes it on their side; there is no button for it here. Once it is in our
+speech account it appears under Voices within the hour, marked as a cloned voice. Add it, record the
+speaker's consent, give it a name of our own, then offer it. It is sold as Clear, never Studio.
+
+**Not known until the real account is used**, because Plivo's pages do not say: whether a way of saying a
+name may hold Telugu vowel signs (a refused rule is left out by itself), whether the usage totals ever
+start again (the row says so), and whether 100 dictionaries are for each account or for all of ours.
 
 ## Measure the delay
 

@@ -125,7 +125,9 @@ _PROVIDERS: Final[dict[str, SpeechProvider]] = {
 }
 
 
-def _speaking(cfg: AgentConfig, *, own_voice: bool) -> SpeakingConfig:
+def _speaking(
+    cfg: AgentConfig, *, own_voice: bool, dictionary: tuple[str, int] | None = None
+) -> SpeakingConfig:
     """`own_voice` False: a Gnani or Koyal voice that cannot be used now is spoken by its stand-in
     from the first word."""
     voice = spoken_voice(cfg)
@@ -137,6 +139,8 @@ def _speaking(cfg: AgentConfig, *, own_voice: bool) -> SpeakingConfig:
     speed = tuning.speed if tuning is not None else cfg.engine_speaking_speed
     provider = _PROVIDERS[voice.provider]
     koyal = koyal_parts(ours) if provider == "plivo" else None
+    # An agent's own dictionary is Cartesia's, whose id Plivo would refuse.
+    named = dictionary if koyal is not None else None
     return SpeakingConfig(
         provider=provider,
         model=(tuning.model if tuning is not None else None) or voice.model,
@@ -148,7 +152,10 @@ def _speaking(cfg: AgentConfig, *, own_voice: bool) -> SpeakingConfig:
         emotion=tuning.emotion
         if tuning is not None and takes_emotion(cfg.language_primary)
         else None,
-        dictionary_id=tuning.dictionary_id if tuning is not None else None,
+        dictionary_id=(named[0] if named is not None else None)
+        if koyal is not None
+        else (tuning.dictionary_id if tuning is not None else None),
+        dictionary_version=named[1] if named is not None else None,
         other_languages=list(cfg.languages_extra),
         read_numbers_as=_ENGLISH_FIGURES
         if provider == STUDIO_PROVIDER and _figures_in_english(cfg.language_primary)
@@ -329,6 +336,10 @@ def said_names(cfg: AgentConfig) -> list[SaidName]:
 _SENTENCE: Final = re.compile(r".+?(?:[.?!।](?=\s)|$)\s*", re.DOTALL)
 
 
+def sentences_of(opening: str) -> list[str]:
+    return _SENTENCE.findall(opening)
+
+
 def _ready_to_say(opening: str, cfg: AgentConfig) -> str:
     """`opening` with its figures written out and the names the business teaches, and every sentence
     that says a notice as it was (hard rule 5). The names the agent's own script teaches are in it
@@ -339,7 +350,7 @@ def _ready_to_say(opening: str, cfg: AgentConfig) -> str:
         return names.put_back(spoken_figures(names.hold(plain), cfg.language_primary))
 
     out, plain = "", ""
-    for sentence in _SENTENCE.findall(opening):
+    for sentence in sentences_of(opening):
         if sentence.strip() in cfg.opening_line or says_ai(sentence) or says_recorded(sentence):
             out, plain = out + said(plain) + sentence, ""
         else:
@@ -422,7 +433,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
     settings = get_settings()
     values: dict[str, str | None] = {**call.values}
     prompt = substitute_variables(call_prompt(agent), values)
-    speaking = _speaking(cfg, own_voice=call.own_voice)
+    speaking = _speaking(cfg, own_voice=call.own_voice, dictionary=agent.dictionary)
     return VoiceSession(
         engine_call_id=call.ref,
         direction=call.direction,
@@ -523,6 +534,7 @@ __all__ = [
     "opening_words",
     "prompt_digest",
     "said_names",
+    "sentences_of",
     "session_tools",
     "speech_rules",
 ]

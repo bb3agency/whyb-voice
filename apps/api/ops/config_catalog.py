@@ -1116,6 +1116,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         _OWN_LOOP,
         details="Each of them holds one connection while it speaks.",
     ),
+    "koyal_usage_tolerance_pct": _m(
+        "voice-engine",
+        "own-loop",
+        "Allowed gap in Koyal characters billed",
+        "Gap between the characters Plivo billed and ours that alarms.",
+        _OWN_LOOP,
+        details="Read once a day, early in the morning. The Spend page shows each day under Voice "
+        "cost model.",
+    ),
     "own_loop_stop_repeats": _m(
         "voice-engine",
         "stopped-mistakes",
@@ -3469,6 +3478,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "balance_very_low_share_pct": ControlHint(unit="percent"),
     "service_ask_every_minutes": ControlHint(unit="minutes"),
     "carrier_charge_tolerance_pct": ControlHint(unit="percent"),
+    "koyal_usage_tolerance_pct": ControlHint(unit="percent"),
     "provider_count_tolerance_pct": ControlHint(unit="percent"),
     "own_loop_places_per_business_pct": ControlHint(unit="percent"),
     "hand_over_max_minutes": ControlHint(unit="minutes"),

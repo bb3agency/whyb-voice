@@ -320,6 +320,14 @@ from apps.workers.kb_ingest import (
 )
 from apps.workers.kb_read import read_kb_upload
 from apps.workers.kb_teach import run_kb_teaching
+from apps.workers.koyal_upkeep import UPKEEP_MINUTE as KOYAL_UPKEEP_MINUTE
+from apps.workers.koyal_upkeep import USAGE_HOUR as KOYAL_USAGE_HOUR
+from apps.workers.koyal_upkeep import USAGE_MINUTE as KOYAL_USAGE_MINUTE
+from apps.workers.koyal_upkeep import (
+    compare_koyal_usage,
+    koyal_upkeep,
+    sync_koyal_dictionary,
+)
 from apps.workers.kyc_notices import (
     OVERDUE_MINUTES as KYC_OVERDUE_MINUTES,
 )
@@ -842,6 +850,7 @@ FUNCTIONS: list[Any] = [
         # An agent's opening made as sound (D-1145), from the outbox when the agent is saved
         # (`engine/pipecat`) and from a call that found none (`worker/voice_service`).
         make_opening_sound,
+        sync_koyal_dictionary,
         # The agent that answers our test numbers on Bolna, after a save of its switch or of
         # a test number; published by `ops/config_service`.
         converge_bolna_trial_line,
@@ -1471,6 +1480,21 @@ CRON_JOBS = [
         traced_job(refresh_voice_catalogue),
         walk=bounded("one untenanted session and one vendor listing for the whole fleet"),
         minute={REFRESH_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Plivo's Koyal voices (D-1174): the model and every client's dictionary, hourly, and one
+    # reading a day of the characters billed.
+    _cron(
+        traced_job(koyal_upkeep),
+        walk=fleet_wide("two short reads per tenant, and vendor reads only on the last lines"),
+        minute={KOYAL_UPKEEP_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(compare_koyal_usage),
+        walk=fleet_wide("one aggregate of each tenant's cost rows of the last day"),
+        hour={KOYAL_USAGE_HOUR},
+        minute={KOYAL_USAGE_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     # The dispatch tick (FLOWS §5). Hard rule 5's DNC propagation deadline is

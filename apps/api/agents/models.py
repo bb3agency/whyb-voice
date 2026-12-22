@@ -1964,6 +1964,29 @@ class PipecatAgent(PKMixin, TimestampMixin, Base):
     )
 
 
+class VoiceDictionary(PKMixin, TimestampMixin, Base):
+    """How one client's names are said, as Plivo holds it for the client's Koyal voices
+    (`engine/koyal_dictionaries`, D-1174). A copy of what is taught elsewhere, by digest only: no
+    name and no way of saying one is kept here."""
+
+    __tablename__ = "voice_dictionaries"
+    __table_args__ = (UniqueConstraint("tenant_id"),)
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    #: Plivo's own id for it; empty until it is made.
+    vendor_id: Mapped[str | None] = mapped_column(Text)
+    #: Plivo's count of its changes.
+    version: Mapped[int | None] = mapped_column(Integer)
+    #: What the client's agents teach now, and what Plivo holds. A call uses the dictionary only
+    #: while the two are the same.
+    wanted_digest: Mapped[str] = mapped_column(Text, nullable=False)
+    held_digest: Mapped[str | None] = mapped_column(Text)
+    #: How many names it holds.
+    rules: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+
+
 class VoiceCall(TimestampMixin, Base):
     """One call our own loop placed or answered (D-1097). `id` is the call's `calls.id`, and
     `pipecat:<tenant_id>:<id>` is what `calls.engine_call_id` holds.

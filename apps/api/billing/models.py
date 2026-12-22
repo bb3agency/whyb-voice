@@ -2,7 +2,7 @@
 (hard rule 7). usage_events is INSERT-only — the immutability trigger ships in the
 same migration; fixes are compensating entries."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -10,6 +10,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -17,6 +18,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -963,6 +965,36 @@ class PlatformAiSpend(Base):
     spend_inr: Mapped[Decimal] = mapped_column(MONEY, nullable=False, server_default="0")
     requests: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+
+
+class KoyalUsageReading(PKMixin, Base):
+    """What Plivo says it has billed our speech account for, read once a day, beside what we
+    recorded since the reading before (`billing/koyal_usage`, D-1174). Plivo gives running totals
+    and takes no dates, so a day is the difference of two of these."""
+
+    __tablename__ = "koyal_usage_readings"
+    __table_args__ = (
+        UniqueConstraint("day"),
+        CheckConstraint("outcome IN ('first', 'restarted', 'compared')", name="outcome_enum"),
+    )
+
+    #: The IST day it was read on.
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    #: Which account, as a digest of its id: totals of two accounts are never subtracted.
+    account: Mapped[str] = mapped_column(Text, nullable=False)
+    live_requests: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    live_characters: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    http_requests: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    http_characters: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: Our own running count of what the console and the openings had spoken.
+    spoken_here: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    outcome: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Since the reading before: what Plivo billed, what our calls and our own requests used, and
+    #: whether the two are further apart than an operator allowed. Empty with nothing to compare.
+    billed: Mapped[int | None] = mapped_column(BigInteger)
+    ours: Mapped[int | None] = mapped_column(BigInteger)
+    apart: Mapped[bool | None] = mapped_column(Boolean)
 
 
 class PlatformPublicLookups(Base):

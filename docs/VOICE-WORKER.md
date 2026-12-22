@@ -390,6 +390,10 @@ wait for a first sound and one change of voice a call (`voice_links.KoyalLink`).
 - Koyal can cancel a sentence, and names each sentence its sound belongs to. An interruption cancels
   it and keeps the socket; sound still on its way is known by its name and dropped.
 - Plivo charges all the text it took, cancelled or not, so the report counts text when it is sent.
+- The call may name the client's pronunciation dictionary (`SpeakingConfig.dictionary_id`, D-1174). If
+  Plivo does not have it, the sentence is asked for again without it in the same voice, and the rest
+  of the call goes without. The loop still writes each taught name the way it is said
+  (`VoiceSession.said_names`), for the stand-in's sake.
 - A Koyal voice speaks one language. English words and sentences stay in it; a caller who moves to
   another language is answered by the stand-in for the rest of the call (`stand_in_why` `language`,
   which alarms nobody).

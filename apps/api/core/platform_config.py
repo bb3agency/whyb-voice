@@ -430,6 +430,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "koyal_test_tenant_ids": AppliesRule(LIVE),
     "koyal_connection_limit": AppliesRule(LIVE),
     "koyal_connections_spare": AppliesRule(LIVE),
+    "koyal_usage_tolerance_pct": AppliesRule(LIVE),
     "own_loop_stop_repeats": AppliesRule(LIVE),
     "own_loop_stop_steps": AppliesRule(LIVE),
     "own_loop_stop_wording": AppliesRule(LIVE),

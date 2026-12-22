@@ -75,6 +75,7 @@ from apps.api.agents.hosted_voices import (
     is_own_stack_clear,
     list_hosted_voices,
     live_studio_agents,
+    made_from_a_person,
     read_hosted_voice,
     record_clone_consent,
     record_preview,
@@ -297,6 +298,8 @@ class HostedVoiceOut(Strict):
     languages: list[str]
     #: Marked as a cloned voice of a real person (D-721).
     person_clone: bool
+    #: Our own account's voice, made from a person: the mark cannot be taken off.
+    person_clone_fixed: bool
     clone_consent: CloneConsentOut | None
     #: Why this voice cannot be offered while it is a person's clone, or null.
     clone_blocker: str | None
@@ -323,6 +326,7 @@ class HostedVoiceOut(Strict):
             tones=list(row.tones),
             languages=list(row.languages),
             person_clone=row.person_clone,
+            person_clone_fixed=made_from_a_person(row),
             clone_consent=(
                 None
                 if consent is None

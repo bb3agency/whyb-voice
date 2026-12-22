@@ -309,6 +309,13 @@ def _row_values(voice: HostedVoice, *, provider: str, stamp: datetime) -> dict[s
     }
 
 
+def made_from_a_person(voice: HostedVoiceRow | PlatformVoiceCatalogEntry) -> bool:
+    """A Koyal voice our own account owns. Plivo sells every other one to everybody, so this one was
+    made from somebody's voice for us, and is a person's clone from the hour it is first listed,
+    whoever has marked it or not."""
+    return voice.is_custom and voice.provider == KOYAL.provider
+
+
 def _listed_by(engine: str) -> ColumnElement[bool]:
     """Not gone everywhere, and not dropped from this engine's own list."""
     return and_(
@@ -759,7 +766,7 @@ def row_of(entry: PlatformVoiceCatalogEntry) -> HostedVoiceRow:
         band=cast("HostedVoiceBand | None", entry.vendor_band),
         gender=entry.gender,
         languages=tuple(entry.languages or ()),
-        person_clone=entry.person_clone,
+        person_clone=entry.person_clone or made_from_a_person(entry),
         consent=consent,
         tones=tuple(t for t in TONE_TAGS if t in (entry.tone_tags or ())),
         # The CHECK `ck_platform_voice_catalog_gender_tag` holds the vocabulary.
@@ -1009,6 +1016,13 @@ async def set_person_clone(
     the consent record and its document: they are evidence of what was agreed, and a mark
     set again finds them. The caller commits and audits."""
     row = await read_hosted_voice(session, voice_id, for_update=True)
+    if not person_clone and made_from_a_person(row):
+        raise ProblemError.business_rule(
+            "voice_clone_is_ours",
+            "This voice was made for us from a person's voice, so it stays marked as a clone.",
+            remediation="Record the speaker's consent and give the voice a name of our own to "
+            "offer it.",
+        )
     if person_clone and row.state == "enabled":
         refusal = clone_offer_refusal(replace(row, person_clone=True))
         if refusal is not None:

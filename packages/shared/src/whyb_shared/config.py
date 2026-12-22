@@ -535,6 +535,9 @@ class Settings(BaseSettings):
     koyal_test_tenant_ids: str | None = Field(default=None, max_length=2000)
     koyal_connection_limit: int = Field(default=50, ge=1, le=10_000)
     koyal_connections_spare: int = Field(default=5, ge=0, le=100)
+    #: How far, in percent, the characters Plivo billed in a day may sit from the ones we recorded
+    #: before an operator is told (`billing/koyal_usage`).
+    koyal_usage_tolerance_pct: int = Field(default=10, ge=1, le=100)
     #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
     #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
     #: switched to.

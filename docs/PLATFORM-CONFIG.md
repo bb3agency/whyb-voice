@@ -250,7 +250,8 @@ default empty) names the accounts that may choose and speak with Gnani's voices 
 minutes and one voice are in; clients having been told is not asked, so only our own accounts or ones
 that agreed belong there (D-1141). `koyal_test_tenant_ids`, `koyal_voices_enabled`,
 `koyal_disclosed`, `koyal_connection_limit` (50) and `koyal_connections_spare` (5) are the same five
-for Plivo's Koyal voices (D-1151).
+for Plivo's Koyal voices (D-1151). `koyal_usage_tolerance_pct` (default 10) is how far, in percent, the
+characters Plivo billed in a day may sit from the ones we recorded before an operator is told (D-1174).
 D-746 adds two console-managed settings, both applying live. Under Calling limits, Free-trial
 test calls: `forwarding_test_second_number` (optional, +91 form) is the second number
 a forwarding test rings a client's published number from, so two calls reach it at once; it must

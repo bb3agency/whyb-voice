@@ -74,6 +74,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A live agent is running a script we did not publish",
         "One client's callers are hearing a script someone edited outside WHYB Voice.",
     ),
+    "koyal_model_gone": _s(
+        "Plivo no longer lists the voice model we use",
+        "Clients on a Koyal voice: once the model stops answering, their callers hear the Sarvam "
+        "stand-in voice instead. No call is dropped.",
+    ),
     "voice_call_not_answerable": _s(
         "Calls are hearing a busy line",
         "Every client on our own call service: no call can start until its address is set.",

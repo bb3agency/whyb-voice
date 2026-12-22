@@ -51,7 +51,6 @@ from whyb_shared.engine import (
     ProvisionedNumber,
     RecallOutcome,
     WebhookVerdict,
-    tenant_of_pipecat_ref,
 )
 from whyb_shared.events import (
     TERMINAL_STATUSES,
@@ -80,7 +79,6 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import env_var_for, get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import joined_tenant_session, tenant_session
-from apps.api.engine import opening_sound
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.capabilities import (
@@ -122,6 +120,7 @@ from apps.api.engine.forwarding_probe import (
 )
 from apps.api.engine.loop_health import loop_reading
 from apps.api.engine.loop_wake import before_a_dial
+from apps.api.engine.opening_promises import have_opening_made
 from apps.api.engine.own_stack import (
     GNANI_PROVIDER,
     KOYAL_PROVIDER,
@@ -890,25 +889,6 @@ def _number_at(number: ProvisionedNumber) -> tuple[Carrier, str]:
     return carrier(), number.engine_number_ref
 
 
-#: `workers/opening_sound.make_opening_sound`. A literal so `scripts/check_job_wiring` reads it.
-MAKE_OPENING_JOB: Final = "make_opening_sound"
-
-
-async def _have_opening_made(ref: EngineAgentRef) -> None:
-    """Promise the opening's sound in the transaction that saved the agent, unless the one kept is
-    already this opening in this voice."""
-    # Imported here: `reliability` reaches this package for its own clients.
-    from apps.api.reliability.service import enqueue_outbox
-
-    tenant_id = tenant_of_pipecat_ref(ref)
-    if tenant_id is None:
-        return
-    async with joined_tenant_session(tenant_id) as session:
-        want = opening_sound.wanted(await records.read_agent(ref, session))
-        if await opening_sound.kept_key(session, ref) != (want.key if want is not None else None):
-            await enqueue_outbox(session, job=MAKE_OPENING_JOB, payload={"ref": ref})
-
-
 class PipecatEngine:
     """`VoiceEngine` over our own rows and a phone carrier."""
 
@@ -940,14 +920,14 @@ class PipecatEngine:
         self._check(cfg)
         ref = records.agent_ref(cfg)
         await records.save_agent(cfg, ref=ref)
-        await _have_opening_made(ref)
+        await have_opening_made(ref)
         return ref
 
     async def update_agent(self, ref: EngineAgentRef, cfg: AgentConfig) -> None:
         self._check(cfg)
         await records.read_agent(ref)
         await records.save_agent(cfg, ref=ref)
-        await _have_opening_made(ref)
+        await have_opening_made(ref)
 
     async def override_call_script(
         self, ref: EngineAgentRef, *, opening_line: str, system_prompt: str

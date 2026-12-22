@@ -444,6 +444,11 @@ pipecat_agents(id, tenant_id → organizations RESTRICT, agent_id, holder TEXT D
   -- `opening_sound` is the opening as phone-line sound, made when the agent is saved, and
   -- `opening_sound_key` the digest of the exact words and voice it was made of (D-1145, migration
   -- e7b3c9d5a164); both NULL while the opening is spoken live.
+voice_dictionaries(id, tenant_id UNIQUE → organizations RESTRICT, vendor_id, version,
+  wanted_digest NOT NULL, held_digest, rules, created_at, updated_at)
+  -- The client's pronunciation dictionary at Plivo, for its Koyal voices (D-1174, migration
+  -- c3f8a1d6e9b2). Never a name: digests of what its agents teach (`wanted`) and of what Plivo
+  -- holds (`held`). A call uses it only while the two are equal. FORCEd RLS.
   -- What `ENGINE=pipecat`, our own call loop, holds for an agent (D-1097, migration
   -- f7b1d9c3a5e8): the whole `AgentConfig`, its dump-excluded fields included, and no secret.
   -- One row per holder (the agent, a line, a campaign, a test copy or an experiment arm);
@@ -2157,7 +2162,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `agents/models.py` | `agent_engine_retirements`, `agent_test_labels`, `agent_test_runs`, `agent_voice_moves`, `agent_voice_notes`, `call_mistakes`, `call_variant_assignments`, `company_training_materials`, `company_trainings`, `handoff_attempts`, `inbound_line_sources`, `live_apply_runs`, `platform_mistake_fixes`, `prompt_experiment_variants`, `prompt_experiments` |
 | `api_keys/models.py` | `api_keys` |
 | `authn/models.py` | `auth_identities` |
-| `billing/models.py` | `monthly_fee_charges`, `monthly_fee_payments`, `platform_ai_spend`, `platform_ai_usage`, `platform_list_rate_cancellations`, `platform_list_rates`, `platform_public_lookups`, `platform_speaking_rate`, `platform_tts_volume` |
+| `billing/models.py` | `koyal_usage_readings`, `monthly_fee_charges`, `monthly_fee_payments`, `platform_ai_spend`, `platform_ai_usage`, `platform_list_rate_cancellations`, `platform_list_rates`, `platform_public_lookups`, `platform_speaking_rate`, `platform_tts_volume` |
 | `billing/payment_models.py` | `auto_recharge_charges`, `auto_recharge_settings`, `payment_disputes`, `razorpay_object_routes` |
 | `campaigns/models.py` | `campaign_materials`, `campaign_sources`, `script_versions`, `weekly_summaries` |
 | `compliance/carrier_complaint_models.py` | `carrier_complaints` |

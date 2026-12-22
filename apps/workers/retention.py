@@ -4310,6 +4310,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # scripts and the staff number they hand over to, and its call rows.
         await session.execute(text("DELETE FROM voice_calls"))
         await session.execute(text("DELETE FROM pipecat_agents"))
+        # Plivo's copy of how its names are said is in nobody's books after this, and goes within
+        # the hour (`workers/koyal_upkeep`).
+        await session.execute(text("DELETE FROM voice_dictionaries"))
         # THE UPLOADED FILES, WHICH TWO COMMENTS ASSERTED THIS ARM ALREADY SWEPT AND WHICH
         # IT DID NOT (18 Sep 2026). `kb/uploads.py` said an orphaned object sat in the
         # tenant's own prefix "so an offboarding still sweeps it up" and `storage.py` said

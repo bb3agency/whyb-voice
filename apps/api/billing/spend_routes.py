@@ -30,13 +30,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from time import perf_counter
 from typing import Annotated, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
+from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,9 +57,10 @@ from apps.api.billing.attribution import (
 from apps.api.billing.cost_breakdown import CostBreakdownOut, read_month_cost_breakdown
 from apps.api.billing.display import fixed_point
 from apps.api.billing.floor_inputs import floor_inputs
+from apps.api.billing.koyal_usage import gap_pct, readings_between
 from apps.api.billing.number_rental import rental_revenue_inr
 from apps.api.billing.own_model_prompt import floor_prompt_basis, tokens_of
-from apps.api.billing.plans import ist_month_window, month_pricing_instant
+from apps.api.billing.plans import IST, ist_month_window, month_pricing_instant
 from apps.api.billing.service import to_paise, unpriced_usage_rows
 from apps.api.billing.trials import trial_overlaps
 from apps.api.billing.tts_volume import PLAN_BILLED_VOICE
@@ -561,6 +563,20 @@ class TtsPlanSpendOut(Strict):
     inr_per_1k_chars: str | None
 
 
+class KoyalUsageOut(Strict):
+    """The characters Plivo billed for Koyal speech between two morning readings, beside ours."""
+
+    #: The IST morning of the later reading.
+    day: date
+    #: Both empty on the first reading of an account and after Plivo's count began again.
+    billed: int | None
+    ours: int | None
+    gap_pct: str | None
+    #: Further apart than an operator allowed when it was read.
+    apart: bool
+    restarted: bool
+
+
 class FleetSpendOut(Strict):
     """GET /v1/admin/spend — every live client's month, worst margin first.
 
@@ -617,6 +633,9 @@ class FleetSpendOut(Strict):
     #: absence rather than as ₹0. Bounded by `PLAN_BILLED_TTS_PROVIDERS`, a two-element
     #: vocabulary's plan-billed subset, so it does not grow with anybody's row count.
     tts_plan: list[TtsPlanSpendOut]
+    #: Plivo's count of the Koyal characters it billed beside ours, a day a row, the latest first
+    #: (D-1174). At most the month's days; empty while no speech account is saved.
+    koyal_usage: list[KoyalUsageOut] = Field(default_factory=list)
 
 
 class SpeakingRatePointOut(Strict):
@@ -1148,6 +1167,9 @@ async def fleet_spend(
     window_start, window_next = ist_month_window(period)
     fees = await attested_tts_plan_fees(directory, month=period, at=datetime.now(UTC))
     tts_prices = await attested_tts_prices(directory, at=month_pricing_instant(period))
+    readings = await readings_between(
+        directory, window_start.astimezone(IST).date(), window_next.astimezone(IST).date()
+    )
 
     walked: list[_FleetRow] = []
     undecidable: list[FleetUndecidableOut] = []
@@ -1295,6 +1317,19 @@ async def fleet_spend(
         ],
         undecidable=undecidable,
         tts_plan=_tts_plan_rows(month=period, fees=fees, prices=tts_prices, attributed=attributed),
+        koyal_usage=[
+            KoyalUsageOut(
+                day=reading.day,
+                billed=reading.billed,
+                ours=reading.ours,
+                gap_pct=str(gap_pct(reading.billed, reading.ours))
+                if reading.billed is not None and reading.ours is not None
+                else None,
+                apart=reading.apart is True,
+                restarted=reading.outcome == "restarted",
+            )
+            for reading in readings
+        ],
     )
 
 
