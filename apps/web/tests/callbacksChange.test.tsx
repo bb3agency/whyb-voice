@@ -9,7 +9,7 @@ import type { Me } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
 
 import { expectNoA11yViolations } from "./a11y";
-import { renderClientPage, type ApiCall } from "./harness";
+import { problem, renderClientPage, type ApiCall } from "./harness";
 import { PLAN_ID, planFixture } from "./planFixture";
 import { dltRegistrationRoute } from "./campaignFixtures";
 
@@ -85,6 +85,28 @@ describe("a call-back its campaign's pause holds (D-914)", () => {
     expect(await screen.findByText("On hold")).toBeTruthy();
     expect(screen.getByText(/will be called once the campaign resumes/)).toBeTruthy();
     expect(screen.getAllByText("Waiting").length).toBeGreaterThan(0);
+  });
+});
+
+describe("cancelling one the server will not cancel", () => {
+  it("says why and leaves only the way out", async () => {
+    const row = waiting(1);
+    await renderClientPage(<CallbacksPage />, {
+      "/v1/me": OWNER,
+      [LIST]: [row],
+      [`DELETE /v1/callbacks/${row.id}`]: problem(409, {
+        title: "It is being placed now.",
+        detail: "It is being placed now.",
+      }),
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Yes, cancel/ }));
+    expect(await within(dialog).findByText(/It is being placed now/)).toBeTruthy();
+    expect((within(dialog).getByRole("button", { name: /^Yes, cancel/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
 

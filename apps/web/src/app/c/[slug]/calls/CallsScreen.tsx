@@ -809,7 +809,8 @@ export function CallsScreen({ slug }: { slug: string }) {
               </label>
               </div>
               {phone ? <div className="w-full">{savedViews}</div> : null}
-              {filtered && !phone ? (
+              {/* With chips under the row, the one beside them says it. */}
+              {filtered && !phone && chips.length === 0 ? (
                 <button type="button" onClick={clearAll} className={TEXT_ACTION_SM}>
                   Clear all
                 </button>

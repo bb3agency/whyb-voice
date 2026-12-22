@@ -295,6 +295,27 @@ describe("DataTable", () => {
     expect(marked[0].textContent).toBe("completed");
   });
 
+  it("offers a way up to rows that arrived above, and not for rows asked for at the foot", async () => {
+    // The table's top is scrolled away.
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private readonly tell: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe() {
+          this.tell([{ isIntersecting: false }]);
+        }
+        disconnect() {}
+      },
+    );
+    const table = (list: Call[]) => <DataTable rows={list} columns={columns} getRowId={(c) => c.id} label="Calls" />;
+    const { rerender } = render(table(rows));
+    rerender(table([...rows, { ...rows[0], id: "older" }]));
+    expect(screen.queryByText(/new row/)).toBeNull();
+    rerender(table([{ ...rows[0], id: "newer" }, ...rows, { ...rows[0], id: "older" }]));
+    expect(await screen.findByText(/1 new row/)).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
   it("gives no tick box to a row nothing can act on, and select all passes over it", () => {
     const onChange = vi.fn();
     render(
