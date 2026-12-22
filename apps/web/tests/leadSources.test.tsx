@@ -1398,4 +1398,13 @@ describe("a calling plan that did not load", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Calling hours (Indian time)")).toBeTruthy();
   });
+
+  it("offers the hours in the same words as the rest of the page, inside the allowed window", async () => {
+    await renderPage();
+    const start = (await screen.findByLabelText("Start calling at")) as HTMLSelectElement;
+    const words = [...start.options].map((option) => option.textContent);
+    expect(words[0]).toBe("9am");
+    expect(words.at(-1)).toBe("9pm");
+    expect(words).toContain("9:15am");
+  });
 });

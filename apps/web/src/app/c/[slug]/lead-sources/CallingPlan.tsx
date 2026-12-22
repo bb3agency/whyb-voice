@@ -91,6 +91,18 @@ function toInput(plan: LeadCalling): Plan {
   };
 }
 
+/**
+ * Every quarter hour the window allows, and the saved time when it is another one. A list and not
+ * a time box, which the browser writes as "09:00 AM" beside our own "9am".
+ */
+function timeChoices(from: string, to: string, saved: string): string[] {
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  const times = [saved];
+  for (let at = minutes(from); at <= minutes(to); at += 15)
+    times.push(`${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`);
+  return [...new Set(times)].sort();
+}
+
 function problemOf(plan: Plan, windowStart: string, windowEnd: string): string | null {
   const start = plan.hours_start ?? "";
   const end = plan.hours_end ?? "";
@@ -165,7 +177,7 @@ export function CallingPlan({
   const { session, href } = useClientRealm();
   const [draft, setDraft] = useState<Plan | null>(null);
   const [holiday, setHoliday] = useState<string | null>(null);
-  const hoursBox = useRef<HTMLInputElement>(null);
+  const hoursBox = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
     if (plan.data) setDraft(toInput(plan.data));
@@ -255,34 +267,38 @@ export function CallingPlan({
               Calling hours (Indian time)
             </span>
             <div className="mt-1 flex flex-wrap items-center gap-2" aria-labelledby="calling-hours-label">
-              <input
+              <select
                 ref={hoursBox}
-                type="time"
                 aria-label="Start calling at"
                 className={FIELD_INLINE}
-                min={windowStart}
-                max={windowEnd}
-                step={900}
                 value={draft.hours_start ?? ""}
                 disabled={!canWrite}
                 aria-invalid={problem ? true : undefined}
                 aria-describedby="calling-hours-hint"
                 onChange={(event) => set({ hours_start: event.target.value })}
-              />
+              >
+                {timeChoices(windowStart, windowEnd, draft.hours_start ?? "").map((time) => (
+                  <option key={time} value={time}>
+                    {clockWords(time)}
+                  </option>
+                ))}
+              </select>
               <span className="text-body text-ink-muted">to</span>
-              <input
-                type="time"
+              <select
                 aria-label="Stop calling at"
                 className={FIELD_INLINE}
-                min={windowStart}
-                max={windowEnd}
-                step={900}
                 value={draft.hours_end ?? ""}
                 disabled={!canWrite}
                 aria-invalid={problem ? true : undefined}
                 aria-describedby="calling-hours-hint"
                 onChange={(event) => set({ hours_end: event.target.value })}
-              />
+              >
+                {timeChoices(windowStart, windowEnd, draft.hours_end ?? "").map((time) => (
+                  <option key={time} value={time}>
+                    {clockWords(time)}
+                  </option>
+                ))}
+              </select>
             </div>
             <span id="calling-hours-hint" className={problem ? "mt-1 block text-meta text-danger" : FIELD_HINT}>
               {problem ?? `Between ${clockWords(windowStart)} and ${clockWords(windowEnd)} only.`}
