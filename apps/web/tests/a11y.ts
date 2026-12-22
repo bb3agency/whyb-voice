@@ -339,6 +339,8 @@ export const UNSWEPT_SCREENS: Record<string, string> = {
   // CLOSED BY: nothing to close while it only calls `notFound()`.
   "c/[slug]/[...missing]/page.tsx":
     "an address that names no screen: it answers with app/c/[slug]/not-found.tsx, which tests/clientFrame.test.tsx scans",
+  "admin/[...missing]/page.tsx":
+    "an address that names no screen: it answers with app/admin/not-found.tsx, which tests/routeLoading.test.tsx scans",
   "c/[slug]/verification/page.tsx": (
     "a server redirect into c/[slug]/verify-business (D-875), where what we hold about the " +
     "business sits beside the steps that change it — it renders no markup to scan, and " +

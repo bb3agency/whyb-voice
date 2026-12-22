@@ -130,7 +130,6 @@ export function NewClientScreen() {
   // Ends the form, so the button that sends the invitation stands under who it goes to.
   const ownerPanel = (
             <Section panel title="The owner">
-            <p className="-mt-2 mb-4 text-body text-ink-muted">Their invitation is sent when you create the account.</p>
             <fieldset className="space-y-5">
               <legend className="sr-only">The owner — their invitation is sent when you create the account</legend>
               <label className="block min-w-0">
@@ -156,7 +155,8 @@ export function NewClientScreen() {
                   autoComplete="off"
                   className={FIELD}
                 />
-                {valid.error("email")}
+                {/* The message takes the hint's line, so the button under it does not move from the pointer. */}
+                {valid.error("email") ?? <span className={FIELD_HINT}>Their invitation goes here.</span>}
               </label>
               <label className="block min-w-0">
                 <span className={FIELD_LABEL}>Mobile (optional)</span>

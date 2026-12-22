@@ -101,7 +101,8 @@ describe("the admin command palette", () => {
       .map((g) => document.getElementById(g.getAttribute("aria-labelledby") ?? "")?.textContent);
     expect(names).toEqual(["Clients", "Pages", "Actions"]);
     expect(within(listbox).getByRole("option", { name: /Client health/ })).toBeTruthy();
-    expect(within(listbox).getByRole("option", { name: /Create a client/ })).toBeTruthy();
+    // One entry for one destination.
+    expect(within(listbox).getAllByRole("option", { name: /New client/ })).toHaveLength(1);
   });
 
   it("moves the active option with the arrow keys and opens it with Enter", async () => {

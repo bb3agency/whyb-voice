@@ -128,18 +128,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           group: PAGES,
           label: item.label,
           hint: group.heading ?? undefined,
-          keywords: group.heading ?? undefined,
+          // One entry for adding a client, found by the other words for it too.
+          keywords: item.href === "/admin/new" ? "create add onboard" : (group.heading ?? undefined),
           href: item.href,
         });
       }
     }
-    out.push({
-      id: "action-new-client",
-      group: ACTIONS,
-      label: "Create a client",
-      keywords: "new onboard add",
-      href: "/admin/new",
-    });
     out.push({
       id: "action-halt",
       group: ACTIONS,
