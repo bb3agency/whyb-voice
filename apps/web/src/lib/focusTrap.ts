@@ -84,6 +84,13 @@ export function tabbablesWithin(root: HTMLElement | null): HTMLElement[] {
   );
 }
 
+/** Round choices of one name are one stop for Tab, whichever of them holds focus. */
+function isSameStop(a: Element | null, b: HTMLElement): boolean {
+  if (a === b) return true;
+  const isChoice = (at: Element | null): at is HTMLInputElement => at instanceof HTMLInputElement && at.type === "radio";
+  return isChoice(a) && isChoice(b) && a.name !== "" && a.name === b.name && a.form === b.form;
+}
+
 /**
  * The armed traps, oldest first. Only the LAST one handles Tab. A confirmation opened
  * from a drawer is portalled outside the drawer's panel, so with every trap handling Tab
@@ -181,10 +188,10 @@ export function useFocusTrap(
         return;
       }
       // On opening, focus may rest on the panel itself, which is before the first control.
-      if (event.shiftKey && (activeElement === first || activeElement === panel.current || !inside)) {
+      if (event.shiftKey && (isSameStop(activeElement, first) || activeElement === panel.current || !inside)) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (activeElement === last || !inside)) {
+      } else if (!event.shiftKey && (isSameStop(activeElement, last) || !inside)) {
         event.preventDefault();
         first.focus();
       }

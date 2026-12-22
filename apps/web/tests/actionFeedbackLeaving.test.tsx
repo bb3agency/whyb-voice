@@ -134,3 +134,26 @@ it("keeps Tab inside a dialog whose panel holds focus and whose last control is 
   fireEvent.keyDown(document.activeElement as Element, { key: "Tab" });
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "First" }));
 });
+
+function ChoiceTrap() {
+  const panel = useRef<HTMLDivElement>(null);
+  useFocusTrap(panel, true, () => {});
+  return (
+    <div ref={panel} role="dialog" aria-label="Who decides" tabIndex={-1}>
+      <button type="button">Close</button>
+      <label>
+        <input type="radio" name="who" defaultChecked /> You
+      </label>
+      <label>
+        <input type="radio" name="who" /> Us
+      </label>
+    </div>
+  );
+}
+
+it("keeps Tab inside a dialog that ends in round choices", () => {
+  render(<ChoiceTrap />);
+  act(() => screen.getByRole("radio", { name: "You" }).focus());
+  fireEvent.keyDown(document.activeElement as Element, { key: "Tab" });
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close" }));
+});
