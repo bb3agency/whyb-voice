@@ -24,6 +24,7 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import long_running_statements, tenant_session
+from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.main import app
@@ -56,7 +57,9 @@ async def line(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Line]:
             state.shared_dials.append(ref)
         return await dial(self, ref, to, ctx)
 
-    # On the class, so an engine made afresh during the test is recorded too.
+    # On the class, so an engine made afresh during the test is recorded too. An earlier test's
+    # patch of the shared engine leaves the real method on the instance, which would hide it.
+    vars(get_engine()).pop("start_outbound_call", None)
     monkeypatch.setattr(FakeEngine, "start_outbound_call", _recording)
     yield state
     # The trial line is platform-wide: end every test call this file started, so no
