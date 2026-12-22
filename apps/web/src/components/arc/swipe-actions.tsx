@@ -3,9 +3,9 @@
 /**
  * A list row whose actions a phone reaches by swiping (founder, 24 Oct 2026): swipe right
  * reveals the row's primary action (Call back), swipe left reveals the rest (Mark status,
- * Call back later, Send a WhatsApp follow-up — whatever the caller passes). On a pointer
- * that can hover, and for anyone on a keyboard, the same actions sit in the row's ⋯ menu,
- * so nothing is reachable only by a gesture.
+ * Call back later, Send a WhatsApp follow-up — whatever the caller passes). The same actions
+ * sit in the row's ⋯ menu on every screen, so nothing is reachable only by a gesture and a
+ * phone's row says that it has them.
  *
  * Adapted from uiarc's `swipe-actions` (MIT, see ./LICENSE), but built the way the
  * platform guide for swipe-to-reveal says (modern-web-guidance `swipe-to-reveal`): a
@@ -81,8 +81,8 @@ export function SwipeActions({ label, primary, secondary = [], children, classNa
   const close = () => content.current?.scrollIntoView?.({ block: "nearest", inline: "start" });
 
   const choose = (action: SwipeAction, fromPanel = false) => {
-    // A revealed button that cannot act still answers a press: on a phone the ⋯ menu that
-    // carries the reason is hidden, so the reason is said here instead.
+    // A revealed button that cannot act still answers a press: it has no room for the reason the
+    // ⋯ menu shows, so the reason is said here.
     if (action.disabled) {
       if (action.hint) toasts.toast({ id: `swipe-${action.id}`, kind: "info", title: `${action.label} is not available`, description: action.hint });
       return;
@@ -142,7 +142,7 @@ export function SwipeActions({ label, primary, secondary = [], children, classNa
         >
           <div className="min-w-0 flex-1">{children}</div>
           {all.length > 0 ? (
-            <div className="shrink-0 touch:hidden">
+            <div className="shrink-0 touch:-ml-5">
               <RowMenu
                 label={label}
                 items={all.map((action) => ({
