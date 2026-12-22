@@ -869,9 +869,14 @@ outbound_webhooks(id, tenant_id, kind ENUM[webhook,google_sheets], url TEXT,
   previous_secret_ref TEXT NULL, previous_secret_expires_at TIMESTAMPTZ NULL,
                                             -- both or neither (d5f1a3c7e902): the secret a
                                             -- rotation replaced, still signing until then
+  every_call BOOL DEFAULT true,             -- false (D-1178): only the campaigns and lines
+                                            -- that chose it, in `job_destinations`
   mapping JSONB, active BOOL)               -- us → client's tools (D-23); table ships in M1,
                                             -- delivery starts M2; HMAC-signed, our envelope;
                                             -- deliveries logged in webhook_deliveries(direction=out)
+job_destinations(id, tenant_id, endpoint_id → outbound_webhooks, campaign_id NULL | inbound_line_id NULL,
+  enabled BOOL)                             -- one job's choice about one destination (D-1178); no
+                                            -- row means "as the destination says"
 dlt_templates(id, tenant_id, kind ENUM[voice], classification, body TEXT,
   dlt_ref TEXT, status ENUM[draft,submitted,approved,rejected])
 ```
@@ -2158,7 +2163,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 
 | Model file under `apps/api/` | Tables |
 |---|---|
-| `actions/models.py` | `action_invocations`, `action_setups`, `action_tools`, `integration_credentials` |
+| `actions/models.py` | `action_invocations`, `action_setups`, `action_tools`, `integration_credentials`, `job_actions` (D-1178, migration `e4b9c2d7a615`: one campaign's or line's switch and own settings for one of its agent's integrations; no row is on and shared) |
 | `agents/models.py` | `agent_engine_retirements`, `agent_test_labels`, `agent_test_runs`, `agent_voice_moves`, `agent_voice_notes`, `call_mistakes`, `call_variant_assignments`, `company_training_materials`, `company_trainings`, `handoff_attempts`, `inbound_line_sources`, `live_apply_runs`, `platform_mistake_fixes`, `prompt_experiment_variants`, `prompt_experiments` |
 | `api_keys/models.py` | `api_keys` |
 | `authn/models.py` | `auth_identities` |

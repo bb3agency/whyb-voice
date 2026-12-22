@@ -346,6 +346,11 @@ Four rules that matter:
   `sheets_endpoint_events_only` when a Google Sheets destination is asked to carry a
   recording or transcript.
 
+- `"every_call": false` makes an endpoint that receives nothing until a campaign or inbound line
+  chooses it, on that campaign's or line's own page (D-1178). Left out, it is `true`: every call
+  and lead of the account. `PUT /v1/integrations/endpoints/{id}/every-call` changes it later. A
+  campaign or line can also switch off an endpoint that is for every call, for its own calls only.
+
 **Where an endpoint may live.** Your URL must resolve to an address on the public
 internet and listen on port **80 or 443**. We resolve the hostname and refuse anything
 that answers with a loopback, link-local, private (RFC 1918 / RFC 4193), multicast,

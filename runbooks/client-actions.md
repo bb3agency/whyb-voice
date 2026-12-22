@@ -7,6 +7,13 @@ sheet, call their own API. Built in `apps/api/actions/`; synced to the engine ag
 `POST /v1/worker/engine-actions/{engine}/client/{name}`, which ends in
 `actions/in_call.run_in_call_action`.
 
+## Where each part is set (D-1178)
+
+- **Integrations** (business): accounts, and "Used on calls", where each integration is set up once.
+- **Agent → Actions**: one switch per integration, whether that agent may use it.
+- **A campaign's or line's Integrations section**: on or off there, its own settings where they
+  differ, and where its results go. With nothing said there, it is on with the shared settings.
+
 ## Before the first client uses one
 
 1. OPERATIONS gates A-1..A-3: the Google, Zoho and HubSpot apps registered and their three
@@ -28,7 +35,7 @@ Caller lookup: on calls the agent places it runs before the phone rings (`action
    account refused us, the row says **Needs reconnecting** and its one button is
    **Reconnect**: signing in again renews that same connection, so every action using it
    works again with nothing to set up. A key is replaced with **Replace**.
-2. Agent → Actions → the action → **Runs**. The outcome of every run is listed: `Account not
+2. Agent → Actions → **Details** on the integration. The outcome of every run is listed: `Account not
    connected`, `Account refused the connection`, `Caller has not agreed to WhatsApp`, `Took
    too long` and so on.
 3. Needs-attention shows "Action needs a connection" for an action whose connection is
@@ -89,13 +96,21 @@ Caller lookup: on calls the agent places it runs before the phone rings (`action
 
 ## The agent never uses a new action
 
-1. Is the master switch on and the action on? Only the owner can switch either on.
+1. Is it on for the agent, and on in the campaign or line the call came through? An
+   integration switched on for an agent stays off in the campaigns and lines the agent already
+   had, until it is switched on there. Only the owner can switch one on.
 2. Is the agent live? A switched-on action reaches a live agent at once; a draft agent gets
    it when it is published.
 3. More than four actions on one agent are refused by name (`client_actions_over_limit`,
    gate A-6).
 4. The alarm `client_actions_not_synced` means the engine agent could not be updated; the drift
    sweep retries. Republishing the agent converges it at once.
+
+## Bookings or results went to the wrong place
+
+Open the campaign or line the call belongs to → **Integrations**. "Changed here" names what it
+set for itself; **Put back to shared** drops that. Under "After the call", a destination marked
+for every call receives this one too unless it is switched off there.
 
 ## Disconnecting, archiving, closing
 

@@ -44,6 +44,18 @@ says a waiting line if that takes long.
 
 The copy sends the recording and what was said, then stays awake about 5 minutes for another call.
 Our server writes the summary, saves the lead's details and charges the minutes.
+The results go where that campaign or line sends them: its own spreadsheet, a shared one, a CRM or
+the client's own system.
+
+## Bookings, messages and spreadsheets (D-1178)
+
+1. The client connects an account and sets each thing up **once**, on Integrations.
+2. On the agent's page they only say whether that agent **may use it**.
+3. In a campaign or an inbound line it is on or off, and any setting can differ: another calendar,
+   another spreadsheet, another message. "Put back to shared" undoes that. A new campaign or line
+   starts with the shared settings and works at once.
+4. Switching one on for an agent leaves it off in the campaigns and lines that agent already has.
+   Switching it off names the ones that use it, then stops it in all of them and keeps the settings.
 
 ## When a campaign starts
 

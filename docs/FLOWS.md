@@ -307,7 +307,10 @@ caller dials the client's number → the engine answers with the published agent
    says it does not know, offers a call-back, and the call is tagged. Its in-call actions
    (opt-out, call-back, call-back cancel, hand-over, knowledge search) reach the api at
    `/v1/worker/engine-actions/{engine}/{tool}` with the agent's own secret header
-   (`worker/engine_actions.py`), each run once per call and arguments (D-736). A hand-over
+   (`worker/engine_actions.py`), each run once per call and arguments (D-736). The client's own
+   integrations (booking, WhatsApp, payment link, CRM, their API) run as the call's campaign or
+   line set them: allowed for the agent, on for that job, its own settings over the shared ones
+   (`actions/jobs.py`, D-1178); a call of neither uses the shared set-up. A hand-over
    on Bolna is its transfer tool; on our own loop the carrier moves the call
    (`docs/ENGINE-PARITY.md`, "Hand-over to a person").
 4. **After the hangup.** Bolna's webhooks are unsigned: voice-runtime `/hooks/v1/engine/bolna`
@@ -552,6 +555,10 @@ address told about the call is skipped on that channel (`team_covers`). `workers
 sends a team alert by email, or on WhatsApp through the client's own connection, retries on the
 hot-lead ladder and alarms when the ladder is spent; the owner's go through
 `workers/notifications.py` and `workers/whatsapp.py`.
+
+Where a call's results go is the call's campaign's or line's choice (D-1178): each destination is
+for every call, or only for those that chose it, and either may be switched for one job
+(`integrations/job_destinations.py`).
 
 `embed_if_resolved(call corpus)` is M3, NOT in the shipped pipeline
 (`apps/workers/pipeline.py` stops at outbound sync).
