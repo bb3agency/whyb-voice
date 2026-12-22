@@ -160,7 +160,7 @@ export function FoldPanel({
                   keepInView(event.currentTarget);
                   setOpen(!open);
                 }}
-                className="flex min-w-0 flex-row-reverse items-center justify-end gap-2 text-left text-heading text-ink after:absolute after:-inset-1.5 after:rounded-md after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand touch:after:-inset-y-2.5"
+                className="flex min-w-0 flex-row-reverse items-center justify-end gap-2 text-left text-heading text-ink after:absolute after:-inset-1.5 after:rounded-md after:content-[''] after:transition-colors after:duration-(--duration-fast) hover:after:bg-ink/[0.05] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand touch:after:-inset-y-2.5"
               >
                 {/* The name comes first and the row is reversed: a flex row takes its baseline from
                     its first item, and from the arrow the hint beside it hung 4px low. */}

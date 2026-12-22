@@ -6,9 +6,16 @@ import { SECONDARY_BUTTON_SM } from "@/components/ui";
 /** The list `ActionRow`s sit in. Hairlines between rows only: the panel around them is the frame. */
 export function ActionRows({ label, children, className = "" }: { label?: string; children: ReactNode; className?: string }) {
   return (
-    <ul aria-label={label} className={`@container divide-y divide-line ${className}`}>
-      {children}
-    </ul>
+    <div className={`@container ${className}`}>
+      {/* The `wide` rows share these four columns, so each is as broad as its broadest chip, time or
+          button on this list and no broader. */}
+      <ul
+        aria-label={label}
+        className="divide-y divide-line @3xl:has-[>[data-wide]]:grid @3xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+      >
+        {children}
+      </ul>
+    </div>
   );
 }
 
@@ -20,12 +27,16 @@ const NARROW = {
   when: "shrink-0",
   action: "shrink-0",
 };
+// Narrowest, a wrapping line: chip and time share the first, or the time goes under a long chip.
+// From 28rem a grid, from 48rem the list's own columns; there the room between two of them belongs
+// to the later one, so a list without chips or times has no hole where they would stand.
 const WIDE = {
-  row: "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 @3xl:gap-x-5 @3xl:grid-cols-[12rem_minmax(0,1fr)_auto_11rem]",
-  lead: "@3xl:row-start-1",
-  words: "row-start-2 @max-md:col-span-2 @3xl:col-start-2 @3xl:row-start-1",
-  when: "col-start-2 row-start-1 justify-self-end @3xl:col-start-3",
-  action: "row-start-3 @md:col-start-2 @md:row-start-2 @md:justify-self-end @3xl:col-start-4 @3xl:row-start-1",
+  row: "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 @md:grid @md:grid-cols-[minmax(0,1fr)_auto] @3xl:col-span-full @3xl:grid-cols-subgrid @3xl:gap-x-0",
+  lead: "shrink-0 @3xl:row-start-1 @3xl:pr-5",
+  words: "order-1 basis-full @md:order-none @md:row-start-2 @3xl:col-start-2 @3xl:row-start-1",
+  when: "shrink-0 @md:col-start-2 @md:row-start-1 @md:justify-self-end @3xl:col-start-3 @3xl:pl-5",
+  action:
+    "order-2 @md:order-none @md:col-start-2 @md:row-start-2 @md:justify-self-end @3xl:col-start-4 @3xl:row-start-1 @3xl:pl-5",
 };
 
 /**
@@ -74,11 +85,11 @@ export function ActionRow({
 }) {
   // The hover ground reaches past the words as a table row's does, and sits behind them.
   const pressable = to
-    ? "group/row relative isolate before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) has-[a:hover]:before:bg-ink/[0.03] has-[a:active]:before:bg-ink/[0.05]"
+    ? "group/row relative isolate before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) has-[a:hover]:before:bg-ink/[0.05] has-[a:active]:before:bg-ink/[0.08]"
     : "";
   const place = wide ? WIDE : NARROW;
   return (
-    <li data-step={step} className={`py-3 first:pt-0 last:pb-0 ${place.row} ${pressable} ${className}`}>
+    <li data-step={step} data-wide={wide || undefined} className={`py-3 first:pt-0 last:pb-0 ${place.row} ${pressable} ${className}`}>
       {lead ? <span className={`flex items-center ${place.lead}`}>{lead}</span> : null}
       <div className={`min-w-0 ${wordy && !wide ? NARROW.wordy : place.words}`}>
         <div className={`text-body font-semibold text-ink [overflow-wrap:anywhere] ${status ? "flex flex-wrap items-center justify-between gap-x-3 gap-y-1" : ""}`}>
