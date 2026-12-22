@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 
-import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { FIELD, FIELD_LABEL, ProblemNotice } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
@@ -80,7 +80,7 @@ export function IntroducedOpeningFix({
   const replaceFeedback = useActionFeedback(replace, { errorDisplay: "inline" });
   const [line, setLine] = useState(agent.script_opening_line);
   const busy = replace.isPending || retrying;
-  const status: FeedbackStatus = busy ? "pending" : replaceFeedback.status === "error" ? "error" : "idle";
+  const status: FeedbackStatus = busy ? "pending" : hasFailed(replaceFeedback.status) ? replaceFeedback.status : "idle";
   const save = () => replace.mutate(line, { onSuccess: () => retry() });
 
   return (

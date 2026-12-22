@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { PhoneOutgoing } from "lucide-react";
 
-import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { UsageMeter } from "@/components/arc/usage-meter";
 import {
   FIELD_INLINE,
@@ -198,7 +198,7 @@ export function TrialCallCard({
   /* One button runs both steps, so it shows the step in flight. A refusal (`blocked`) is an
      answer the status line gives, not a success to tick. */
   const callStatus: FeedbackStatus =
-    prepareFeedback.status === "pending" || prepareFeedback.status === "error"
+    prepareFeedback.status === "pending" || hasFailed(prepareFeedback.status)
       ? prepareFeedback.status
       : placeFeedback.status === "success" && place.data?.status !== "queued"
         ? "idle"

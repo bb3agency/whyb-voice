@@ -20,6 +20,7 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { BookOpen } from "lucide-react";
 
+import { hasFailed, type FeedbackStatus } from "@/components/arc/feedback";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
 import { InfoTip } from "@/components/console/infoTip";
@@ -91,7 +92,7 @@ export interface RowActions {
   canMarkWrong: boolean;
   onMarkWrong: (key: string) => void;
   /** The mark's state for one row, so only the pressed row shows it. */
-  markWrongStatus?: (key: string) => "idle" | "pending" | "success" | "error";
+  markWrongStatus?: (key: string) => FeedbackStatus;
   links: ResultLinks;
 }
 
@@ -342,7 +343,7 @@ function MarkWrongButton({
   status,
   onClick,
 }: {
-  status: "idle" | "pending" | "success" | "error";
+  status: FeedbackStatus;
   onClick: () => void;
 }) {
   const busy = status === "pending";
@@ -362,7 +363,7 @@ function MarkWrongButton({
         {status === "error" ? <span aria-hidden className="ml-1 text-danger">(try again)</span> : null}
       </button>
       <span role="status" className="sr-only">
-        {status === "success" ? "Saved" : status === "error" ? "Did not work" : ""}
+        {status === "success" ? "Saved" : hasFailed(status) ? "Did not work" : ""}
       </span>
     </>
   );

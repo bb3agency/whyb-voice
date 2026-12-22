@@ -8,7 +8,7 @@ import Link from "next/link";
 
 import { TEXT_ACTION_DANGER } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { MoneyInput } from "@/components/arc/money-input";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { SegmentedControl } from "@/components/interior/segmented-control";
@@ -168,7 +168,7 @@ export function AutoRechargePanel({
   /* Approving runs two requests with the checkout window between them; the button shows
      whichever is in flight, and its tick once the approval is confirmed. */
   const approveStatus: FeedbackStatus =
-    startFeedback.status === "pending" || startFeedback.status === "error"
+    startFeedback.status === "pending" || hasFailed(startFeedback.status)
       ? startFeedback.status
       : confirmFeedback.status;
 

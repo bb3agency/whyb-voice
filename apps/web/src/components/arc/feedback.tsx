@@ -57,7 +57,16 @@ import { TEXT_ACTION } from "@/components/console/section";
 
 import { useToast, type ToastApi } from "./toast";
 
-export type FeedbackStatus = "idle" | "pending" | "success" | "error";
+/**
+ * `error`: it did not go through, and pressing again may work. `refused`: it did not go
+ * through and the server calls that final, so the button keeps its own label and never says
+ * "Try again". The hooks decide which (`retryCanCure`), so no screen has to pass it on.
+ */
+export type FeedbackStatus = "idle" | "pending" | "success" | "error" | "refused";
+
+export function hasFailed(status: FeedbackStatus): boolean {
+  return status === "error" || status === "refused";
+}
 
 const FALLBACK_ERROR_TITLE = "That did not go through";
 
@@ -137,6 +146,10 @@ export function retryCanCure(error: unknown): boolean {
   return !(error instanceof ApiProblem) || error.retryable;
 }
 
+function failedStatus(error: unknown): FeedbackStatus {
+  return retryCanCure(error) ? "error" : "refused";
+}
+
 function shouldToast(display: ActionFeedbackOptions<unknown, unknown>["errorDisplay"], error: unknown): boolean {
   return (typeof display === "function" ? display(error) : (display ?? "toast")) === "toast";
 }
@@ -148,8 +161,9 @@ function shouldToast(display: ActionFeedbackOptions<unknown, unknown>["errorDisp
 function useHeldSuccess(at: number): boolean {
   const [held, setHeld] = useState(false);
   useEffect(() => {
+    // Reset within the hold: the timer below is cancelled with it, so the tick ends here.
+    setHeld(at !== 0);
     if (!at) return undefined;
-    setHeld(true);
     const timer = window.setTimeout(() => setHeld(false), SUCCESS_HOLD_MS);
     return () => window.clearTimeout(timer);
   }, [at]);
@@ -315,8 +329,8 @@ export function useActionFeedback<TData, TError, TVars, TContext>(
   }, [status, submittedAt, data, error, variables, mutate, toasts, toastId, offerPaperwork]);
 
   const shown: FeedbackStatus =
-    status === "pending" ? "pending" : status === "error" ? "error" : held ? "success" : "idle";
-  return { status: shown, run, error, retryable: shown !== "error" || retryCanCure(error), reset };
+    status === "pending" ? "pending" : status === "error" ? failedStatus(error) : held ? "success" : "idle";
+  return { status: shown, run, error, retryable: shown !== "refused", reset };
 }
 
 /**
@@ -368,8 +382,9 @@ export function useAsyncAction<TVars = void>(
     setStatus("idle");
     setError(null);
   }, []);
-  const shown: FeedbackStatus = status === "success" && !held ? "idle" : status;
-  return { status: shown, run, error, retryable: shown !== "error" || retryCanCure(error), reset };
+  const shown: FeedbackStatus =
+    status === "success" && !held ? "idle" : status === "error" ? failedStatus(error) : status;
+  return { status: shown, run, error, retryable: shown !== "refused", reset };
 }
 
 const VARIANT = {
@@ -397,9 +412,10 @@ export type ActionButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "c
   /** Default "Try again": the failure's words are in the toast or the inline notice. */
   errorLabel?: ReactNode;
   /**
-   * From `useActionFeedback(...).retryable`. False for a refusal another press cannot cure
-   * (a script too long, a rule broken): the error face then keeps the button's own label and
-   * drops the retry arrow, since "Try again" on it reads as an instruction to press again.
+   * False for a refusal another press cannot cure (a script too long, a rule broken): the
+   * error face then keeps the button's own label and drops the retry arrow, since "Try again"
+   * on it reads as an instruction to press again. The `refused` status says the same; this is
+   * for a caller whose status comes from somewhere else.
    */
   retryable?: boolean;
   variant?: ActionButtonVariant;
@@ -425,11 +441,13 @@ function Face({
   children,
   keepName = false,
   wrap = false,
+  oneIcon = false,
 }: {
   shown: boolean;
   children: ReactNode;
   keepName?: boolean;
   wrap?: boolean;
+  oneIcon?: boolean;
 }) {
   return (
     <span
@@ -438,6 +456,7 @@ function Face({
         "inline-flex min-w-0 items-center justify-center gap-2 [grid-area:1/1] motion-safe:transition-opacity motion-safe:duration-(--duration-fast)",
         wrap ? "whitespace-normal [overflow-wrap:anywhere]" : "whitespace-nowrap",
         shown ? "opacity-100" : "opacity-0",
+        oneIcon && "[&>svg~svg]:hidden",
       )}
     >
       {children}
@@ -503,11 +522,11 @@ const WAITING_LOOK: Record<ActionButtonVariant, string> = {
 export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(function ActionButton(
   {
     children,
-    status = "idle",
+    status: given,
     pendingLabel,
     successLabel = "Done",
     errorLabel,
-    retryable = true,
+    retryable: mayRetry = true,
     variant = "primary",
     labelAt,
     className,
@@ -521,6 +540,9 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
   ref,
 ) {
   const reasonId = useId();
+  const status = given ?? "idle";
+  const failed = hasFailed(status);
+  const retryable = mayRetry && status !== "refused";
   const wrap = isLong(children);
   const busy = status === "pending";
   const waiting = waitingFor !== null && waitingFor !== false && !busy;
@@ -529,7 +551,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
       ? typeof successLabel === "string"
         ? successLabel
         : "Done"
-      : status === "error"
+      : failed
         ? "Did not work"
         : "";
   return (
@@ -557,7 +579,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
         variant === "text" ? "max-w-[calc(100%+1rem)]" : "max-w-full",
         busy && "cursor-progress",
         waiting && WAITING_LOOK[variant],
-        status === "error" && variant !== "danger" && "ring-1 ring-danger/50",
+        failed && variant !== "danger" && "ring-1 ring-danger/50",
         labelAt && LABEL_AT[labelAt],
         className,
       )}
@@ -575,18 +597,24 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(fun
         <Face shown={status === "idle"} keepName wrap={wrap}>
           {children}
         </Face>
-        <Face shown={status === "pending"} wrap={wrap}>
-          <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
-          {pendingLabel ?? children}
-        </Face>
-        <Face shown={status === "success"}>
-          <Check aria-hidden className="h-4 w-4" />
-          {successLabel}
-        </Face>
-        <Face shown={status === "error"} wrap={wrap}>
-          {retryable && <RotateCcw aria-hidden className="h-4 w-4" />}
-          {errorLabel ?? (retryable ? "Try again" : children)}
-        </Face>
+        {/* A button that reports nothing (Cancel) has no other face to leave room for. */}
+        {given !== undefined && (
+          <>
+            {/* The spinner stands in for the label's own icon, never beside it. */}
+            <Face shown={status === "pending"} wrap={wrap} oneIcon>
+              <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
+              {pendingLabel ?? children}
+            </Face>
+            <Face shown={status === "success"}>
+              <Check aria-hidden className="h-4 w-4" />
+              {successLabel}
+            </Face>
+            <Face shown={failed} wrap={wrap}>
+              {retryable && <RotateCcw aria-hidden className="h-4 w-4" />}
+              {errorLabel ?? (retryable ? "Try again" : children)}
+            </Face>
+          </>
+        )}
       </span>
     </button>
     {waiting ? (

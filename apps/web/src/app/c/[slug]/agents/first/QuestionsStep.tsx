@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Clock, MapPin, Plus, RotateCw, SkipForward, Sparkles, X } from "lucide-react";
 
-import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import {
   FIELD,
   FIELD_INLINE,
@@ -93,7 +93,7 @@ export function QuestionsStep({
   const failed = run.questions.status === "failed";
   const question = questions[at] ?? null;
   const pending = answer.isPending || retry.isPending;
-  const status: FeedbackStatus = pending ? "pending" : answerFeedback.status === "error" ? "error" : "idle";
+  const status: FeedbackStatus = pending ? "pending" : hasFailed(answerFeedback.status) ? answerFeedback.status : "idle";
   // Which press on the last question started the save, so only that button spins.
   const [pressed, setPressed] = useState<"next" | "skip" | "rest">("next");
   const faceFor = (button: "next" | "skip" | "rest"): FeedbackStatus =>

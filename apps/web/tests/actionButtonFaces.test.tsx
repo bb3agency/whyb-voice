@@ -1,0 +1,57 @@
+import { act, render, renderHook, screen } from "@testing-library/react";
+import type { UseMutationResult } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ActionButton, SUCCESS_HOLD_MS, useActionFeedback } from "@/components/arc/feedback";
+import { ApiProblem } from "@/lib/api/client";
+
+/** A mutation in one state, as TanStack reports it. */
+function mutation(state: { status: "idle" | "success" | "error"; submittedAt: number; error?: unknown }) {
+  return { ...state, mutate: vi.fn(), mutateAsync: vi.fn(), reset: vi.fn() } as unknown as UseMutationResult<
+    unknown,
+    unknown,
+    void
+  >;
+}
+const statusOf = (first: Parameters<typeof mutation>[0]) =>
+  renderHook((state: typeof first) => useActionFeedback(mutation(state), { errorDisplay: "inline" }), {
+    initialProps: first,
+  });
+
+describe("the tick on a button", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("ends with a reset, so the next action does not open already saying Done", () => {
+    const { result, rerender } = statusOf({ status: "success", submittedAt: 1 });
+    expect(result.current.status).toBe("success");
+    rerender({ status: "idle", submittedAt: 0 });
+    expect(result.current.status).toBe("idle");
+    rerender({ status: "success", submittedAt: 2 });
+    expect(result.current.status).toBe("success");
+    act(() => vi.advanceTimersByTime(SUCCESS_HOLD_MS));
+    expect(result.current.status).toBe("idle");
+  });
+});
+
+describe("a button after a failure", () => {
+  const refusal = (retryable: boolean) => new ApiProblem(409, { kind: "conflict", detail: "No.", retryable });
+
+  it("keeps its own label when pressing again could not help, without the screen saying so", () => {
+    const { result } = statusOf({ status: "error", submittedAt: 1, error: refusal(false) });
+    render(<ActionButton status={result.current.status}>Save name</ActionButton>);
+    expect(screen.getByRole("button").textContent).not.toContain("Try again");
+    expect(screen.getByRole("status").textContent).toBe("Did not work");
+  });
+
+  it("offers Try again when it could", () => {
+    const { result } = statusOf({ status: "error", submittedAt: 1, error: refusal(true) });
+    render(<ActionButton status={result.current.status}>Save name</ActionButton>);
+    expect(screen.getByRole("button").textContent).toContain("Try again");
+  });
+
+  it("leaves no room for faces it can never show", () => {
+    render(<ActionButton variant="secondary">Cancel</ActionButton>);
+    expect(screen.getByRole("button").textContent).toBe("Cancel");
+  });
+});

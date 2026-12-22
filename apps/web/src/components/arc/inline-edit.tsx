@@ -23,7 +23,7 @@ import clsx from "clsx";
 
 import { FieldMessage } from "@/components/formValidation";
 
-import { ActionButton, type FeedbackStatus } from "./feedback";
+import { ActionButton, hasFailed, type FeedbackStatus } from "./feedback";
 
 export type InlineEditProps = {
   value: string;
@@ -102,7 +102,7 @@ export function InlineEdit({
       setAwaiting(false);
       setEditing(false);
       setSaved(true);
-    } else if (status === "error") {
+    } else if (hasFailed(status)) {
       setAwaiting(false);
       setProblem(errorMessage);
       input.current?.focus();

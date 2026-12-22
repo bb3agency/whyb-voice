@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { ModalDialog } from "./modalDialog";
-import { ActionButton, retryCanCure, type FeedbackStatus } from "./arc/feedback";
+import { ActionButton, hasFailed, retryCanCure, type FeedbackStatus } from "./arc/feedback";
 import { ProblemNotice } from "./ui";
 
 /**
@@ -99,7 +99,7 @@ export function ConfirmDialog({
   const stale = earlier != null && Object.is(error, earlier);
   const fresh = stale ? null : error;
   const given: FeedbackStatus = status ?? (pending ? "pending" : "idle");
-  const shown: FeedbackStatus = given === "error" && stale ? "idle" : given;
+  const shown: FeedbackStatus = hasFailed(given) && stale ? "idle" : given;
   return (
     <ModalDialog
       title={title}
