@@ -85,7 +85,7 @@ export function NumberRow({
 
   return (
     <li className="space-y-3 py-4 text-body first:pt-0 last:pb-0">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3 lg:grid-cols-[minmax(0,1fr)_18rem_auto]">
+      <div className="relative grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_18rem_auto]">
         <div className="space-y-1">
           <p className="flex min-h-7 items-center font-mono text-body font-semibold text-ink">
             {formatPhone(number.e164)}
@@ -141,7 +141,7 @@ export function NumberRow({
         </div>
 
         {!number.released && (
-          <div className="col-span-2 space-y-2 lg:col-span-1">
+          <div className="space-y-2">
             {attach.error && <ProblemNotice error={attach.error} />}
             {agentsFailed ? (
               <p className="text-meta text-ink-muted">
@@ -188,7 +188,7 @@ export function NumberRow({
           </div>
         )}
         {number.engine_owned && !number.released && canWrite && (
-          <div className="col-start-2 row-start-1 lg:col-start-3">
+          <div className="absolute right-0 top-0 lg:static lg:col-start-3 lg:row-start-1">
             <RowMenu
               label={formatPhone(number.e164)}
               items={[
