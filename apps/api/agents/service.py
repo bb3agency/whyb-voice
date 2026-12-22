@@ -5923,9 +5923,7 @@ def lead_first_words(agent: AgentRow, *, call_is_recorded: bool) -> str | None:
     """What an agent that calls leads says first to a lead whose name is known (D-945): its
     opening with the language's name check as the one question, the notices where its
     greeting carries them. None while the language has no name check, so the greeting is
-    spoken as before."""
-    if agent["direction"] == "inbound":
-        return None
+    spoken as before. `dial_first_words` hands over an answering agent as a "both" one."""
     posture = posture_of(agent)
     language = str(agent["language_primary"])
     ai_notice = spoken_ai_notice(posture)

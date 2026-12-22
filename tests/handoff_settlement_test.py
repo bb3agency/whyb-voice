@@ -16,10 +16,11 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
+from apps.api.callbacks import service as callbacks
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
-from apps.workers.handoff import settle_handoff
+from apps.workers.handoff import HANDOFF_CALLBACK_NOTE, settle_handoff
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from whyb_shared.calling_window import DEFAULT_WINDOW, IST
@@ -122,6 +123,12 @@ async def test_a_handover_nobody_took_books_the_caller_a_call_back() -> None:
     assert start <= requested_ist.time() < end, (
         "a call-back was booked outside the calling window (TCCCPR; SEC-COMP §3)"
     )
+    # We promised this call, so it is not told as one the caller asked for.
+    async with tenant_session(tenant_id) as session:
+        [due] = await callbacks.claim_due(session, now=row[4], limit=5)
+        reason = await callbacks.why_we_ring(session, due)
+    assert reason.why == "follow_up"
+    assert reason.note.startswith(HANDOFF_CALLBACK_NOTE)
 
 
 async def test_a_call_back_the_caller_asked_for_out_loud_is_not_overwritten() -> None:

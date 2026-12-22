@@ -763,6 +763,9 @@ async def test_one_payment_that_cannot_be_read_does_not_hide_the_clients_other_r
     monkeypatch.setattr(reconciliation, "razorpay_api", lambda: fake)
     monkeypatch.setattr(reconciliation, "alert", lambda _s, code, **_k: raised.append(code))
     with pytest.raises(ProblemError):
+        await reconciliation.settle_open_refunds(tenant_id)
+    assert raised == ["razorpay_reconciliation_credited"], "too soon to alarm on the unread one"
+    with pytest.raises(ProblemError):
         await reconciliation.settle_open_refunds(
             tenant_id, now=datetime.now(UTC) + timedelta(days=15)
         )
