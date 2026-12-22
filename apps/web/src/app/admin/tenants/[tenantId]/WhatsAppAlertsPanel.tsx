@@ -8,6 +8,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
+  FIELD_HINT,
   FIELD_LABEL,
   NoticeBox,
   ProblemNotice,
@@ -20,6 +21,35 @@ import {
   useRecordTenantAlertOptIn,
   useTenantAlertOptIn,
 } from "@/lib/api/whatsappAlerts";
+import { lookup } from "@/lib/lookup";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+/** Who wrote the choice down (`compliance/models.ALERT_OPTIN_CHANNELS`). */
+const RECORDED_BY: Record<string, string> = {
+  self_serve_console: "by the owner, on their own screen",
+  operator_recorded: "by us, for the owner",
+};
+
+function recordedBy(channel: string | null): string {
+  if (channel === null) return "we do not know how";
+  return lookup(RECORDED_BY, channel) ?? channel;
+}
+
+/**
+ * What is missing before WhatsApp can send (`workers/whatsapp.whatsapp_delivery_status`). A
+ * reason this table does not hold is shown as the server sent it: an operator can search for it.
+ */
+const NOT_SENDING: Record<string, string> = {
+  no_provider_configured: "WhatsApp is not set up on this platform.",
+  cloud_api_access_token_missing: "the WhatsApp access token is missing.",
+  cloud_api_phone_number_id_missing: "the WhatsApp phone number is missing.",
+  dev_sink_refused_outside_local: "WhatsApp is set to its test mode, which sends nothing.",
+};
+
+function notSendingReason(reason: string | null): string {
+  if (reason === null) return "WhatsApp is not ready.";
+  return lookup(NOT_SENDING, reason) ?? `WhatsApp is not ready (${reason}).`;
+}
 
 /**
  * WhatsApp hot-lead alerts for this client's owner — the opt-in given OFF the screen.
@@ -54,6 +84,7 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
   const recordFeedback = useActionFeedback(record, { errorDisplay: "inline" });
   const write = useAdminAccess("admin:tenants", "record this client's WhatsApp opt-in");
   const [reference, setReference] = useState("");
+  useUnsavedGuard(reference.trim() !== "");
 
   const current = state.data;
   // The document reference is what makes an operator's claim evidence rather than an
@@ -69,12 +100,8 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
     <Section
       panel
       headingLevel={3}
-      title={
-        <span className="inline-flex items-center gap-2">
-          <ServiceLogo service="whatsapp" className="h-5 w-5" />
-          WhatsApp alerts to the owner
-        </span>
-      }
+      icon={<ServiceLogo service="whatsapp" className="h-5 w-5" />}
+      title="WhatsApp alerts to the owner"
       info="Hot-lead alerts go to the owner's mobile only if they have agreed to receive them. Record an agreement given during onboarding here; the client can turn it on or off themselves on their own Alerts screen."
     >
       <RestrictionNote reason={write.reason} />
@@ -87,7 +114,7 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
         </div>
       ) : state.error ? (
         <div>
-          <ProblemNotice error={state.error} onRetry={() => state.refetch()} />
+          <ProblemNotice what="The WhatsApp consent did not load." error={state.error} onRetry={() => state.refetch()} />
         </div>
       ) : !current ? null : (
         <div className="space-y-4">
@@ -103,16 +130,14 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
           >
             <p className="mt-1">
               {current.captured_at
-                ? `Recorded ${formatIST(current.captured_at)} · ${current.channel ?? "unknown channel"}`
+                ? `Recorded ${formatIST(current.captured_at)} · ${recordedBy(current.channel)}`
                 : "Nothing has been recorded for this owner and this number."}
               {!current.delivery_available && (
                 <>
                   {" "}
-                  We cannot send WhatsApp messages on this account yet
-                  {current.delivery_unavailable_reason
-                    ? ` (${current.delivery_unavailable_reason.replace(/_/g, " ")})`
-                    : ""}
-                  , so nothing is sent whatever is recorded here.
+                  We cannot send WhatsApp messages on this account yet:{" "}
+                  {notSendingReason(current.delivery_unavailable_reason)} Nothing is sent, whatever is
+                  recorded here.
                 </>
               )}
             </p>
@@ -129,12 +154,12 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
               placeholder="e.g. ONB-2026-0042, or a ticket id"
               className={FIELD}
             />
-            <span className="mt-1 block text-meta text-ink-muted">
+            <span className={FIELD_HINT}>
               Required. A reference, never the document itself.
             </span>
           </label>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="grid gap-2">
             <ActionButton
               variant="secondary"
               status={statusFor("granted")}
