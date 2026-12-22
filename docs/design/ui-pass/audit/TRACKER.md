@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**1849 faults: 36 A (broken or unreadable), 473 B (clearly wrong), 1340 C (polish).** 17 of 21 areas are in.
+**1939 faults: 39 A (broken or unreadable), 513 B (clearly wrong), 1387 C (polish).** 18 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -24,6 +24,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [18-admin-ops-a](18-admin-ops-a.md) | Admin operations, part A (ops, configuration, engine, voices, voice comparison) | 1 | 44 | 139 |
 | [19-admin-ops-b](19-admin-ops-b.md) | Admin: how agents speak, call mistakes, Pip quality, reply speed, voice response time (key 19-admin-ops-b) | 3 | 24 | 71 |
 | [20-auth](20-auth.md) | Sign in, sign up, invitations, account and security, error pages | 1 | 17 | 59 |
+| [21-public](21-public.md) | Public website | 3 | 40 | 47 |
 
 | # | Severity | Where | What is wrong | Status |
 |---|---|---|---|---|
@@ -63,6 +64,9 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 19-2 | A | /admin/ops/reply-times · 375 · By client, By agent, By day, By voice,  | A phone shows no wait at all in the breakdowns. | open |
 | 19-3 | A | /admin/ops/how-agents-speak #words and #sound · every width · a save,  | The reason a save failed is shown far off screen. | open |
 | 20-1 | A | Both sidebars (client and operator), Sign out when the request fails;  | The strip says "Signed out on this device only", which is not true: | open |
+| 21-1 | A | /legal/* tables, all widths; /pricing rate table left edge from 768px; | A grey-green band about 40px wide lies over the first and last words of the text on white, full height. | open |
+| 21-2 | A | /developers, first sample and all endpoint tables, all widths | The white (or tinted) ground asked for never paints. | open |
+| 21-3 | A | /developers endpoint tables, 375 | Only the Request column shows; What it does and Permission are off screen. | open |
 | 01-4 | B | Every screen, 1440 and 1024 | Decision of 22 Dec not applied: | open |
 | 01-5 | B | Pip panel open, any screen, 1440 and 1024 | The 416px panel lies over the page and nothing moves aside: | open |
 | 01-6 | B | Pip panel header, 375 (and /assistant) | The title is not level with its buttons: | open |
@@ -536,6 +540,46 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 20-16 | B | Operator "Still there?" dialog, all operator pages | On a phone the red "Sign out now" stands first, above "Stay signed in", in a dialog that comes up unasked over someone's typing. | open |
 | 20-17 | B | "Email me a code" in the step-up dialog (any guarded operator action)  | The pressed button disappears and focus falls to the page body (measured BODY in both), in the dialog's case behind the dialog. | open |
 | 20-18 | B | Password set, dead reset link, reset link sent; by the same code invit | The form is replaced and focus falls to the body (measured on the first three); the new words are not announced | open |
+| 21-4 | B | /pricing pack list, 375 | The highlighted "Lowest rate" row has 0px left padding: | open |
+| 21-5 | B | Header, all pages | The logo is a picture, not a link. | open |
+| 21-6 | B | /, /telugu | The two pages disagree. | open |
+| 21-7 | B | /resources against home and /solutions | "Nothing you type is answering a caller until you publish it" against "goes to the agent once it has been read, with no approval step". | open |
+| 21-8 | B | / and /roi calculator, first mode, as it opens | The result reads ₹72,800 for us against ₹64,000 for hiring, but the verdict says "a small team can match the running cost". | open |
+| 21-9 | B | / closing, against every page | "WHYB Voice does not open accounts online. | open |
+| 21-10 | B | /resources first line | "there is no client in production to write one about": | open |
+| 21-11 | B | /resources, Wallet and credits | "lasts 12 months" is typed in, while /pricing prints the live figure (27 in the sample). | open |
+| 21-12 | B | /roi | "the page makes no request and stores nothing": | open |
+| 21-13 | B | /why-whyb-voice | The intro promises a third answer, "what this website refuses to say". | open |
+| 21-14 | B | / | "What is different in your business by next week": | open |
+| 21-15 | B | /, /industries (all four trades), /resources card 2 | Workshop talk to buyers: | open |
+| 21-16 | B | Last panel of /pricing, /security, /trust, /resources, /industries | The heading invites a question ("Ask us what it would cost", "Ask us the hard questions", "Still have a question this site does not answer?") but the  | open |
+| 21-17 | B | Last panel, 18 pages | The same paragraph on every page, whatever the heading. | open |
+| 21-18 | B | Calculator, /, /roi | The answer is not on screen while you change a number on a phone: | open |
+| 21-19 | B | Calculator, assumptions open, 1024 and up | The left panel grows by about 1,300px and the right column stays empty beside it | open |
+| 21-20 | B | Calculator number boxes | "32000", "21240", "5000" and the result "10000 telecallers" have no commas; every other figure has | open |
+| 21-21 | B | Calculator number boxes, typed | Clearing a box writes 0 at once; 999999 calls a day is taken without a word though the slider stops far lower, giving ₹36,39,99,636 a month | open |
+| 21-22 | B | Calculator tick "Also weigh the value of the leads at stake" | A loose line between two panels, belonging to none, in the browser's own blue on a green page; 16px box | open |
+| 21-23 | B | Calculator, voice choice | Clear can be picked while its own caption says "Not open yet" | open |
+| 21-24 | B | /, /roi, /solutions, /pricing, /why-whyb-voice, /resources, /at-a-glan | Trade words an owner will not know: | open |
+| 21-25 | B | / closing, Already a client | "Your business is at `/c/your-slug`, the URL we gave you" | open |
+| 21-26 | B | /solutions drawing, Opening notices | Shows "after the opening line". | open |
+| 21-27 | B | Drawings on /, /solutions, /security, /pricing | Buttons in the drawings are round pills ("Create campaign", "Add it", "Review this launch", "Check"), while "Save limit" is square; the real console u | open |
+| 21-28 | B | Drawings on /, /industries, /why, /solutions, /security | Labels not as the console shows them: | open |
+| 21-29 | B | Home voice list drawing, 1024 and up and phone | The chosen voice has a grey bar where its name should be, and each row prints "te-IN" | open |
+| 21-30 | B | /security drawing, How long you keep it | Two of three rows show grey bars in place of the time | open |
+| 21-31 | B | All drawings, 1440 and 375 | Words at 10px and 11px: | open |
+| 21-32 | B | /solutions, Qualification drawing, 375 | "What did they ask for? e.g. | open |
+| 21-33 | B | Header and menu, all pages | Nothing marks the page you are on, seen or spoken | open |
+| 21-34 | B | Site | /status and the five /jobs pages are in neither header nor footer; found only through cards and links on other pages | open |
+| 21-35 | B | Footer, 375 | 22 links wrap in ragged rows about 55px apart with no headings; about one whole phone screen, on every page | open |
+| 21-36 | B | /security and home "Where each part runs" | One paragraph of about 200 words, 18 lines at 1440 and about 37 on a phone; hard for anyone to read | open |
+| 21-37 | B | /pricing first screen | The intro is over 60 words with four prices: | open |
+| 21-38 | B | Every page but home | No button of its own on the first screen; only the one in the header | open |
+| 21-39 | B | Page tops | Three different tops. | open |
+| 21-40 | B | Section spacing and sizes | Section padding on a phone is 80px on /pricing, /roi, /solutions, /industries and in the last panel, 64px elsewhere. | open |
+| 21-41 | B | Length | Home is about 17,800px at 1440 and 27,000px at 375, about 33 phone screens and 3,155 words. | open |
+| 21-42 | B | Printing any page but legal | Parts not yet scrolled to print blank, checked on /security (rule cards, drawings) | open |
+| 21-43 | B | /status with no connection | "Checking…" for about 17 seconds before it says it could not load. | open |
 | 01-26 | C | Sidebar, bell, dashboard, 1440 | One idea, three numbers: | open |
 | 01-27 | C | Sidebar collapsed, 1440 and 1024 | The same badge is red when open and a brown dot when collapsed. | open |
 | 01-28 | C | Sidebar, collapsed most of all | Inbound, Make a call, Phone numbers, Call logs and Call-backs are five nearly identical phone outlines; Agents and Call notices share one robot. | open |
@@ -1876,3 +1920,50 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 20-75 | C | /auth/admin, "Stay signed in" row | Its hint is 12px where the other rows' hints are 13.5px, and the switch is on the left where every other control is on the right | open |
 | 20-76 | C | /auth/admin | "Two-factor complete" is our word, and it can only ever say this | open |
 | 20-77 | C | /auth/forgot-password and its operator twin | The address already typed on sign-in must be typed again; the field has no `name`, so some browsers offer no saved address | open |
+| 21-44 | C | /, all pages with both buttons; 404 and error page | "Get started" is 52px beside "See how it works" and "Write to us" at 54px; on the 404 "Go to the homepage" is 37px beside "Open your console" at 35px | open |
+| 21-45 | C | All pages | The font is loaded in 200, 400 and 600 only, so words set to medium draw as regular: | open |
+| 21-46 | C | Calculator labels | The label sits level with the bottom of its 42px box, about 9px low; on a phone a four-line label starts 50px above its box | open |
+| 21-47 | C | Calculator hints | 8px under the slider at 1440 and about 30px on a phone; sliders without a hint sit closer | open |
+| 21-48 | C | Calculator text | "Three numbers you already know" is said twice, one above the other, on / and /roi; in the second mode there are five numbers, not three | open |
+| 21-49 | C | Calculator, second mode | "Your 1 salesperson then hold the 1,560" | open |
+| 21-50 | C | Calculator, second mode | The handshake picture stands alone on a line above its sentence at both widths | open |
+| 21-51 | C | Calculator choices | Words sit at different heights in a row (mode cards, "₹2,000 pack" beside "Pay as you go"); the seventh pack card stands alone | open |
+| 21-52 | C | Calculator, last panel's inner padding | Verdict panel 24px, the panels above it 32px, so the words step in and out by 8px | open |
+| 21-53 | C | Folds | Four different open marks: | open |
+| 21-54 | C | "Know where your customer data goes" fold open | The fold label is underlined after a press, "See all four" is not | open |
+| 21-55 | C | Header "Sign in" and "Get started", keyboard | A thin dark browser outline; every other link has the green ring | open |
+| 21-56 | C | "Skip to main content" and the rate table and voice choice, keyboard | Same thin browser outline | open |
+| 21-57 | C | Phone menu open | The button still shows three lines, not a close mark | open |
+| 21-58 | C | Header, 1440 | The page links are not centred: | open |
+| 21-59 | C | Footer, 1440 and 375 | The logo's drawing starts about 4 to 8px right of the links under it | open |
+| 21-60 | C | Footer, 1440 | Links in one long row each with no headings, "Cookies & Tracking" drops alone to a second row at 1024; three link sizes and colours | open |
+| 21-61 | C | Shadows in drawings, /, /why, /solutions, /security, /trust | Some drawn panels have a deep shadow at rest, others none, side by side; so does "The same question, asked three ways" card | open |
+| 21-62 | C | / hero drawings, 1440 | The three cards start at three heights and end at three (504, 499 and 345px); the middle one is a different shape from the two beside it. | open |
+| 21-63 | C | / Trust, 1440 and 1024 | The left column is empty for about 470px under the launch drawing; with the folds open about 1,000px above and below it | open |
+| 21-64 | C | /pricing "Two ceilings" card, 1024 and 1440 | A small drawing floats in a tall grey cell; heading wraps one word alone at 1024 | open |
+| 21-65 | C | "One month, everything in it" on /telugu, /business-types, /at-a-glanc | One card in a two-column grid, right half empty | open |
+| 21-66 | C | "Yours to set, and change", five /jobs pages, 1440 | Cards fill two thirds of the width; an odd card alone on /jobs/reminders; "The script for this campaign." has empty space to match its neighbour | open |
+| 21-67 | C | "Where to go from here", /telugu, /business-types, /jobs | Odd last card alone on /telugu and /business-types | open |
+| 21-68 | C | / capabilities, /security, /why, 1024 and 1440 | Neighbouring cards split words and drawing at different heights, so the lines across a row do not meet | open |
+| 21-69 | C | /solutions, two-column drawings, 1024 and 1440 | The two drawings in a pair end up to 200px apart, leaving gaps before the next cards | open |
+| 21-70 | C | /roi intro, /business-types intro | "You type" and "You get" tiles look like controls you can press but are not, and differ in height (70 and 51px) | open |
+| 21-71 | C | /pricing, /roi | Alternate sections are 40% white, barely different from the page; every other page uses solid white | open |
+| 21-72 | C | /solutions, /roi, / | Shouting capitals: | open |
+| 21-73 | C | /industries, /solutions, /why | Some headings end in a full stop, most do not | open |
+| 21-74 | C | /jobs/lead-call | "Every new lead, called at once", then "called as it arrives, inside calling hours" | open |
+| 21-75 | C | /pricing Credit history drawing, 375 | The amounts drop to a second line, out of their row; the receipt mark hangs outside the Amount column | open |
+| 21-76 | C | /developers | Marks from the source shown as typed: | open |
+| 21-77 | C | /developers Python sample | The code font joins signs, so "!=" and "->" show as single symbols a person cannot copy by eye | open |
+| 21-78 | C | /developers code samples, 1024 | Long lines run under the right edge, two of three samples need a sideways scroll | open |
+| 21-79 | C | /developers Webhooks | The old product name shows: | open |
+| 21-80 | C | /legal/*, 375 | The copy-link mark sits 8 to 10px below the middle of its heading's first line | open |
+| 21-81 | C | /legal/*, 375 | The round back-to-top button covers the end of words in the paper | open |
+| 21-82 | C | /status, 375 | "pm" drops alone to the next line in a date | open |
+| 21-83 | C | /status, failed or checking, 1440 | A nearly empty page with the footer in the middle of the screen and tint below it | open |
+| 21-84 | C | /status, 1440 | A narrower column than every other page, so title and logo do not line up | open |
+| 21-85 | C | Jump to a part ("See how it works", jump links), 375 | The part's label lands 13px under the header, tight against 80px of space elsewhere | open |
+| 21-86 | C | Jump links | /pricing's have a down arrow, /industries' have pictures, all other pages' have neither | open |
+| 21-87 | C | Card links | On /resources the arrow follows the words in the first list and sits at the far right in the second | open |
+| 21-88 | C | /why, first drawing | The green outline marking the agent's first words is wider than the bubble and nearly touches the panel's edge | open |
+| 21-89 | C | / drawings, 375 and 1024 | "gap timed" sits in a thin column between two cards; "inbound call · Yesterday" and "12 min ago" wrap onto three lines | open |
+| 21-90 | C | Compare pages (code only) | Table needs 704px, so a phone scrolls sideways; same band as row 1 | open |
