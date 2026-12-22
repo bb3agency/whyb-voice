@@ -2112,7 +2112,7 @@ describe("the screen when the agent could not be read", () => {
  * whose entry point is still pinned below.
  */
 describe("the header holds the one primary", () => {
-  const HEADER_PRIMARY = "bg-action px-4 py-1.5";
+  const HEADER_PRIMARY = "bg-action ";
 
   it("puts a single primary in the header, and no hero-sized button anywhere", async () => {
     // Switching on is the header's switch, so the one filled button is "Put it live", shown

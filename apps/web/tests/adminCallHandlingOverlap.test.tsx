@@ -152,6 +152,40 @@ describe("one shared call-handling write on the operator's screens", () => {
     expect(soundSave.getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("Give callers time switched off puts back what the agent had, and answers on its own switch", async () => {
+    const ADMIN_PATH = `/v1/admin/tenants/${TENANT}/agents/agent-1/call-handling`;
+    const on = { ...agent(), give_callers_time: { ...GIVE_CALLERS_TIME, applied: true } };
+    const { calls } = renderAdminPage(
+      <CallHandlingPanel
+        tenantId={TENANT}
+        agentId="agent-1"
+        slug="acme"
+        write={{ allowed: true, refused: false, reason: null }}
+      />,
+      {
+        "/v1/agents/agent-1/call-handling": on,
+        [`${ADMIN_PATH.replace("call-handling", "turn-detection")}`]: agentTurnDetection("agent-1"),
+        [`PATCH ${ADMIN_PATH}`]: agent(),
+      },
+    );
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("switch", { name: /Give callers time/ }));
+    });
+    await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").length).toBe(1));
+    expect(JSON.parse(calls.find((c) => c.method === "PATCH")!.body!)).toEqual({
+      nudge_after_seconds: null,
+      nudge_count: null,
+      nudge_phrase: null,
+      end_after_silence_seconds: null,
+      reask_after_ms: null,
+    });
+    const own = screen.getByRole("switch", { name: /Give callers time/ }).closest("label");
+    expect(
+      screen.queryAllByText("Saved").filter((node) => !own?.contains(node)),
+      "another row claims the switch's save",
+    ).toHaveLength(0);
+  });
+
   it("a client's defaults: a voice row's save waits for the pause row's", async () => {
     const ADMIN_PATH = `/v1/admin/organizations/${TENANT}/call-handling`;
     const { calls } = await renderAdminRoute(

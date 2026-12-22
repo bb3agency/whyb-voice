@@ -118,10 +118,9 @@ export function WhatItKnows({
   if (!knows.data) {
     return (
       <Panel>
-        <EmptyState
-          variant="error"
-          message="We could not load what your agents know."
-          error={knows.error}
+        <ProblemNotice
+          what="What your agents know did not load."
+          error={knows.error ?? new Error("No answer yet.")}
           onRetry={() => void knows.refetch()}
         />
       </Panel>

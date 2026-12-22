@@ -205,11 +205,18 @@ export function SilenceRow({
         label="If the caller goes quiet"
         hint={chosenBy(hint)}
         info={<p>{SILENCE_INFO}</p>}
+        // One line for each half, so Change keeps its place at the right.
         value={silenceSummary(
           effective.nudge_after_seconds,
           keepsAsking ? effective.nudge_count : 1,
           effective.end_after_silence_seconds,
-        )}
+        )
+          .split(" · ")
+          .map((half) => (
+            <span key={half} className="block first-letter:uppercase">
+              {half}
+            </span>
+          ))}
         action={
           <RowAction canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
         }

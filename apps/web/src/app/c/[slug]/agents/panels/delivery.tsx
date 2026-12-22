@@ -33,7 +33,7 @@ import {
   useRowEditor,
 } from "@/components/callHandlingRows";
 import { AgentVoiceRows } from "@/components/callHandlingVoiceRows";
-import { ProblemNotice, RestrictionNote, Skeleton, formatCallCap } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatCallCap } from "@/components/ui";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { ClientEngineVoices } from "@/components/engineCatalogueList";
 import {
@@ -111,7 +111,6 @@ export function BackgroundSound({ agentId }: { agentId: string }) {
   const others = write.allowed && account.data ? othersWithOwn(account.data, agentId) : null;
   return (
     <div className="space-y-2">
-      <RestrictionNote reason={write.allowed ? null : write.reason} />
       <SettingRows className="-my-3.5">
         <AgentVoiceRows
           idPrefix={`agent-${agentId}`}

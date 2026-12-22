@@ -224,7 +224,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
 
       <OneOfAFew
         label="What it does"
-        options={DIRECTIONS}
+        options={DIRECTION_WORDS}
         value={direction}
         onChange={setDirection}
         note={agent.status === "live" ? "Changing it changes which numbers it answers." : null}
@@ -309,6 +309,10 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
     </form>
   );
 }
+
+/** One word each, so the three fit a phone's width on one track. */
+const SHORT_DIRECTION: Record<AgentDirection, string> = { inbound: "Answer", outbound: "Call", both: "Both" };
+const DIRECTION_WORDS = DIRECTIONS.map((option) => ({ ...option, label: SHORT_DIRECTION[option.value] }));
 
 /** One short choice on one track, with what the chosen one does under it. */
 function OneOfAFew<T extends string>({

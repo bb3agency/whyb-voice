@@ -7,9 +7,9 @@ import type { ReactNode } from "react";
 export function Facts({ parts }: { parts: readonly ReactNode[] }) {
   return (
     <span className="block overflow-hidden">
-      <span className="-ml-3.5 flex flex-wrap">
+      <span className="-ml-3 flex flex-wrap">
         {parts.filter(Boolean).map((part, index) => (
-          <span key={index} className="relative max-w-full whitespace-nowrap pl-3.5 last:whitespace-normal">
+          <span key={index} className="relative max-w-full whitespace-nowrap pl-3 last:whitespace-normal">
             {index > 0 && <span className="absolute left-1"> · </span>}
             {part}
           </span>

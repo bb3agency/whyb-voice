@@ -56,7 +56,7 @@ const COPY: Record<
     legend: "Model for all your agents",
     follow: "WHYB Voice's default",
     follows: (label) =>
-      `${label} now. Follows WHYB Voice's default when it changes.`,
+      `Follows our default when it changes. ${label} today.`,
     save: "Save model",
     note: "Applies from the next call.",
   },
@@ -138,7 +138,10 @@ function TierChoice({
     ...catalogue.available.map<ModelChoice>((option) => ({
       value: option.tier,
       label: option.label,
-      detail: option.description,
+      detail:
+        saved === null && mode === "organisation" && option.tier === catalogue.effective_tier
+          ? `The same today, and it stays when our default changes. ${option.description}`
+          : option.description,
       surcharge: option.client_surcharge_inr_per_minute,
       baseline: saved !== null && option.tier === saved,
       // The tier the default runs today is running, whatever the catalogue says about
@@ -154,14 +157,24 @@ function TierChoice({
 
   return (
     <div className="space-y-6">
-      <SettingRows className="border-y border-line [[data-slot=panel]_&]:*:py-0">
-        <SettingRow
-          label={copy.row}
-          hint={source}
-          value={<span className="font-semibold">{inForceLabel}</span>}
-          action={savedAt === undefined ? undefined : <SavedTick at={savedAt} />}
-        />
-      </SettingRows>
+      {mode === "agent" ? (
+        // The agent page draws this in its narrow column, where a two-column row breaks every word.
+        <div className="space-y-0.5">
+          <p className="text-body text-ink">
+            {copy.row}: <span className="font-semibold">{inForceLabel}</span>
+          </p>
+          <p className="text-meta text-ink-muted">{source}</p>
+        </div>
+      ) : (
+        <SettingRows className="border-y border-line [[data-slot=panel]_&]:*:py-0">
+          <SettingRow
+            label={copy.row}
+            hint={source}
+            value={<span className="font-semibold">{inForceLabel}</span>}
+            action={savedAt === undefined ? undefined : <SavedTick at={savedAt} />}
+          />
+        </SettingRows>
+      )}
       {notice}
 
         <form
@@ -197,7 +210,7 @@ function TierChoice({
               title={write.reason ?? undefined}
               error={error}
               onCancel={() => setPicked(null)}
-              note={copy.note}
+              note={saving ? copy.note : `Not saved yet. ${copy.note}`}
             />
           )}
         </form>

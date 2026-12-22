@@ -89,7 +89,7 @@ export function ActionRow({
         {toggle ? (
           <ToggleSwitch
             // Its own words would push the switch along the row; the title carries them instead.
-            className="col-start-3 row-start-1 [&>label]:gap-0 [&_[role=status]]:sr-only"
+            className="col-start-3 row-start-1 max-sm:justify-self-end [&>label]:gap-0 [&_[role=status]]:sr-only"
             label={<span className="sr-only">{title}</span>}
             checked={toggle.on}
             disabled={toggle.disabled}
@@ -101,7 +101,7 @@ export function ActionRow({
           <button
             type="button"
             data-open
-            className={`${TEXT_ACTION} row-start-3 max-sm:mt-1 ${OPEN_PLACE} ${fix ? "col-start-3" : "col-start-2 justify-self-start"}`}
+            className={`${TEXT_ACTION} row-start-3 max-sm:mt-1 ${OPEN_PLACE} ${fix ? "col-start-3 max-sm:justify-self-end" : "col-start-2 justify-self-start"}`}
             aria-label={`${open.label} ${title}`}
             onClick={open.onClick}
           >
