@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Building2, CheckCircle2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Building2 } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { CHOICE_CARD, CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
@@ -12,14 +12,26 @@ import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { FieldMessage, useFormValidation } from "@/components/formValidation";
 import { sentenceCase } from "@/components/admin/kit";
 import { Section } from "@/components/console/section";
-import { FIELD, FIELD_HINT, FIELD_LABEL, MonoValue, NoticeBox, PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
+import {
+  FIELD,
+  FIELD_HINT,
+  FIELD_LABEL,
+  MonoValue,
+  NoticeBox,
+  PRIMARY_BUTTON,
+  ProblemNotice,
+  RestrictionNote,
+  Skeleton,
+} from "@/components/ui";
+import { FormEnd } from "@/components/admin/writeEnd";
+import { useAdminAccess } from "@/app/admin/access";
 import { useCreateTenant, type CreateOrgIn } from "@/lib/api/admin";
 import { ApiProblem } from "@/lib/api/client";
 import { previewSlug, slugIsDerivable } from "@/lib/api/signup";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
-import { businessTypeOption, useBusinessTypes } from "@/lib/businessTypes";
-import { examplesFor } from "@/lib/verticalExamples";
+import { useBusinessTypes } from "@/lib/businessTypes";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { NextSteps } from "./NextSteps";
 import { refusalReason, type OwnerDetails } from "./shared";
@@ -40,10 +52,22 @@ export function NewClientScreen() {
   const [vertical, setVertical] = useState<CreateOrgIn["vertical_template"] | null>(null);
   const businessTypes = useBusinessTypes();
   const typeChoices = businessTypes.data?.choices;
-  const examples = examplesFor(businessTypeOption(businessTypes.data, vertical));
   const [owner, setOwner] = useState<OwnerDetails>({ name: "", email: "", phone: "" });
-  const [created, setCreated] = useState<{ id: string; slug: string; status: string; email: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; name: string; slug: string; status: string; email: string } | null>(null);
+  const write = useAdminAccess("admin:tenants", "add a client");
+  const firstType = useRef<HTMLInputElement>(null);
+  const openClient = useRef<HTMLAnchorElement>(null);
+  const result = useRef<HTMLDivElement>(null);
+  const draft = [name, slug, owner.name, owner.email, owner.phone].some((typed) => typed.trim() !== "");
+  useUnsavedGuard(created === null && draft);
+  // The form it replaces was longer, so the page is left scrolled past its own title and button.
+  useEffect(() => {
+    if (created === null) return;
+    openClient.current?.scrollIntoView?.({ block: "center" });
+    result.current?.focus({ preventScroll: true });
+  }, [created]);
 
+  const chosenType = typeChoices?.find((option) => option.value === vertical);
   const [typeMissing, setTypeMissing] = useState(false);
   const createTenant = useCreateTenant();
   const createTenantFeedback = useActionFeedback(createTenant, { errorDisplay: "inline" });
@@ -110,7 +134,7 @@ export function NewClientScreen() {
             <fieldset className="space-y-5">
               <legend className="sr-only">The owner — their invitation is sent when you create the account</legend>
               <label className="block min-w-0">
-                <span className={FIELD_LABEL}>Name</span>
+                <span className={FIELD_LABEL}>Name (optional)</span>
                 <input
                   id="new-client-owner-name"
                   value={owner.name}
@@ -129,41 +153,44 @@ export function NewClientScreen() {
                   required
                   value={owner.email}
                   onChange={(e) => ownerField("email")(e.target.value)}
-                  placeholder="owner@business.com"
                   autoComplete="off"
                   className={FIELD}
                 />
                 {valid.error("email")}
               </label>
               <label className="block min-w-0">
-                <span className={FIELD_LABEL}>Mobile</span>
+                <span className={FIELD_LABEL}>Mobile (optional)</span>
                 <input
                   id="new-client-owner-phone"
                   value={owner.phone}
                   inputMode="tel"
-                  placeholder="+919876543210"
                   autoComplete="off"
                   onChange={(e) => ownerField("phone")(e.target.value)}
-                  className={`${FIELD} font-mono`}
+                  className={FIELD}
                 />
               </label>
             </fieldset>
-            <div className="mt-5 space-y-3 border-t border-line pt-4">
-            {createTenant.error && (
-              <ProblemNotice error={createTenant.error} shownAtField={slugRefusalShown ? ["slug"] : []} />
-            )}
-            <div className="space-y-2">
-            <ActionButton
-              type="submit"
-              title={refusal ?? undefined}
-              status={createTenantFeedback.status}
-              disabled={Boolean(refusal)}
-            >
-              <Building2 aria-hidden className="h-4 w-4" />
-              Create and invite
-            </ActionButton>
-            {refusal && <p className="text-meta text-ink-muted">{refusal}</p>}
-            </div>
+            <div className="mt-5 border-t border-line pt-4">
+              <FormEnd
+                error={createTenant.error}
+                failure={
+                  <ProblemNotice error={createTenant.error} shownAtField={slugRefusalShown ? ["slug"] : []} />
+                }
+              >
+                <ActionButton
+                  type="submit"
+                  title={refusal ?? undefined}
+                  status={createTenantFeedback.status}
+                  pendingLabel="Creating…"
+                  successLabel="Created"
+                  disabled={Boolean(refusal) || write.reason !== null || !typeChoices}
+                  waitingFor={businessTypes.error ? "Waiting for the business types to load." : null}
+                >
+                  <Building2 aria-hidden className="h-4 w-4" />
+                  Create and invite
+                </ActionButton>
+                {refusal && <p className="text-meta text-ink-muted">{refusal}</p>}
+              </FormEnd>
             </div>
             </Section>
   );
@@ -171,39 +198,57 @@ export function NewClientScreen() {
   return (
     <PageStack>
       <PageTop
-        summary="Creates the account and invites the owner."
+        summary={
+          created ? (
+            <>
+              <b>{created.name} is ready.</b> The owner has their invitation.
+            </>
+          ) : (
+            "Creates the account and invites the owner."
+          )
+        }
         back={created ? { href: "/admin", label: "Back to clients" } : undefined}
         actions={
           created ? (
-            <Link href={`/admin/tenants/${created.id}`} className={PRIMARY_BUTTON}>
+            <Link ref={openClient} href={`/admin/tenants/${created.id}`} className={PRIMARY_BUTTON}>
               Open client
             </Link>
           ) : undefined
         }
       />
 
+      {!created && write.reason && (
+        <Panel>
+          <RestrictionNote reason={write.reason} />
+        </Panel>
+      )}
+
       {created ? (
-        <>
+        <div ref={result} tabIndex={-1} className="flex flex-col gap-(--panel-gap,1.25rem) outline-none">
           <Panel>
           <NoticeBox
             tone="ok"
             title="Account created and owner invited"
           >
-            <p className="mt-1">
+            <p>
               Live at <MonoValue className="font-semibold">/c/{created.slug}</MonoValue>, status{" "}
               <span className="font-semibold">{sentenceCase(created.status)}</span>. Invite sent to{" "}
-              <MonoValue>{created.email}</MonoValue>.
+              <span className="font-semibold [overflow-wrap:anywhere]">{created.email}</span>.
             </p>
           </NoticeBox>
           </Panel>
           <NextSteps created={created} />
-        </>
+        </div>
       ) : (
           <form
             noValidate
-            onSubmit={valid.onSubmit(() => {
+            onSubmit={(event) => {
+              // Said together with the other fields' messages, not one press later.
+              if (vertical === null) setTypeMissing(true);
+              valid.onSubmit(() => {
               if (vertical === null) {
-                setTypeMissing(true);
+                firstType.current?.focus();
+                firstType.current?.closest("fieldset")?.scrollIntoView?.({ block: "nearest" });
                 return;
               }
               createTenant.mutate(
@@ -221,13 +266,15 @@ export function NewClientScreen() {
                   onSuccess: (account) =>
                     setCreated({
                       id: account.id,
+                      name: name.trim(),
                       slug: account.slug,
                       status: account.status,
                       email: owner.email.trim(),
                     }),
                 },
               );
-            })}
+              })(event);
+            }}
           >
             <PageColumns
               side={ownerPanel}
@@ -244,7 +291,6 @@ export function NewClientScreen() {
                 minLength={2}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={examples.orgName}
                 className={FIELD}
               />
               {valid.error("name")}
@@ -264,27 +310,23 @@ export function NewClientScreen() {
                 minLength={mustChooseSlug ? 3 : undefined}
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                placeholder={previewSlug(name) || examples.orgSlug}
                 autoComplete="off"
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                className={`${FIELD} font-mono`}
+                className={FIELD}
               />
               {valid.error("slug") ??
                 (slugRefusalShown && <FieldMessage id={SLUG_REFUSAL_ID}>{slugRefusal}</FieldMessage>)}
               <span className={FIELD_HINT}>
-                In every link the client uses; it cannot be changed later.{" "}
                 {mustChooseSlug ? (
-                  <span className="text-ink">
-                    We cannot build a web address out of that business name, so choose one:
-                    3–40 characters of a–z, 0–9 and -.
-                  </span>
-                ) : (
+                  <span className="text-ink">Type an address in English letters, like ravi-traders. </span>
+                ) : slug === "" && derivedSlug ? (
                   <>
-                    Left blank: <MonoValue>{derivedSlug || "—"}</MonoValue>.
+                    We will use <MonoValue className="text-ink">{derivedSlug}</MonoValue>.{" "}
                   </>
-                )}
+                ) : null}
+                It is in every link the client uses and cannot be changed later.
               </span>
             </label>
             </div>
@@ -296,41 +338,55 @@ export function NewClientScreen() {
                   Sets which lead details the agent collects.
                 </InfoTip>
               </legend>
+              {typeMissing && (
+                <FieldMessage id="new-client-vertical-error">Choose the business type.</FieldMessage>
+              )}
               {businessTypes.error || !typeChoices ? (
                 businessTypes.error ? (
-                  <ProblemNotice error={businessTypes.error} onRetry={() => void businessTypes.refetch()} />
+                  <ProblemNotice
+                    what="The business types did not load."
+                    error={businessTypes.error}
+                    onRetry={() => void businessTypes.refetch()}
+                  />
                 ) : (
                   <Skeleton rows={2} label="Loading the business types" />
                 )
               ) : (
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {typeChoices.map((option) => (
-                  <label
-                    key={option.value}
-                    className={`${CHOICE_CARD} ${vertical === option.value ? CHOICE_ON : CHOICE_OFF}`}
-                  >
-                    <input
-                      type="radio"
-                      name="vertical"
-                      aria-describedby={typeMissing ? "new-client-vertical-error" : undefined}
-                      className="sr-only"
-                      checked={vertical === option.value}
-                      onChange={() => {
-                        setVertical(option.value);
-                        setTypeMissing(false);
-                      }}
-                    />
-                    {vertical === option.value && (
-                      <CheckCircle2 aria-hidden className="absolute right-2 top-2 h-4 w-4 text-brand" />
-                    )}
-                    <span className="block pr-6 text-body font-semibold text-ink">{option.label}</span>
-                    <span className="mt-0.5 block text-meta text-ink-muted">{option.hint}</span>
-                  </label>
-                ))}
-              </div>
-              )}
-              {typeMissing && (
-                <FieldMessage id="new-client-vertical-error">Choose the business type.</FieldMessage>
+                <>
+                  {/* Names alone: a line of help on each of fourteen made the list the longest thing
+                      on the page. The chosen one says what it asks for, under the list. */}
+                  <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 xl:grid-cols-3">
+                    {typeChoices.map((option, at) => (
+                      <label
+                        key={option.value}
+                        className={`${CHOICE_CARD} flex items-center !px-3 !py-2 touch:min-h-11 ${vertical === option.value ? CHOICE_ON : CHOICE_OFF}`}
+                      >
+                        <input
+                          ref={at === 0 ? firstType : undefined}
+                          type="radio"
+                          name="vertical"
+                          aria-describedby={typeMissing ? "new-client-vertical-error" : undefined}
+                          className="sr-only"
+                          checked={vertical === option.value}
+                          onChange={() => {
+                            setVertical(option.value);
+                            setTypeMissing(false);
+                          }}
+                        />
+                        <span
+                          className={`min-w-0 text-body [overflow-wrap:anywhere] ${vertical === option.value ? "font-semibold text-brand-strong" : "text-ink"}`}
+                        >
+                          {option.label}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  {chosenType && (
+                    <p className="mt-2 text-meta text-ink-muted" aria-live="polite">
+                      {chosenType.label}: {chosenType.hint}
+                    </p>
+                  )}
+                </>
               )}
             </fieldset>
 

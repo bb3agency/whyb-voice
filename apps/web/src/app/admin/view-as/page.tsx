@@ -15,9 +15,10 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice } from "@/components/ui";
+import { NoticeBox, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { HANDOFF_EXPIRES_KEY, HANDOFF_GRANT_KEY, startViewAs } from "@/lib/api/admin";
-import { Panel } from "@/components/console/panel";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { clientConsoleUrl, VIEW_AS_ADMIN, VIEW_AS_PARAM } from "@/lib/api/session";
 
 /** The slug shape `tenancy/signup` mints: lower-case letters, digits and inner hyphens. */
@@ -57,35 +58,28 @@ function ViewAsStart() {
     start();
   }, [valid, start]);
 
-  if (!valid) {
-    return (
-      <Panel className="mx-auto w-full max-w-lg">
-        <NoticeBox tone="warn" title="This link does not name a client">
-          Open the client from the{" "}
-          <Link href="/admin" className="font-semibold text-brand-strong underline-offset-2 hover:underline">
-            accounts list
-          </Link>{" "}
-          instead.
-        </NoticeBox>
-      </Panel>
-    );
-  }
   return (
-    <Panel className="mx-auto w-full max-w-lg space-y-3">
-      <h2 className="text-heading text-ink [overflow-wrap:anywhere]">Opening {slug}</h2>
-      {error === null ? (
-        <p className="text-body text-ink-muted">
-          The client&apos;s console opens in this tab.
-        </p>
-      ) : (
-        <>
-          <ProblemNotice error={error} />
-          <button type="button" className={PRIMARY_BUTTON_SM} onClick={start}>
-            Try again
-          </button>
-        </>
-      )}
-    </Panel>
+    <PageStack>
+      <PageTop title="View as client" back={{ href: "/admin", label: "Back to clients" }} />
+      <Panel className="space-y-3">
+        {!valid ? (
+          <>
+            <NoticeBox tone="warn" title="This link does not name a client">
+              Open the client from Clients instead.
+            </NoticeBox>
+            <Link href="/admin" className={SECONDARY_BUTTON}>
+              Back to clients
+            </Link>
+          </>
+        ) : error === null ? (
+          <p className="text-body text-ink [overflow-wrap:anywhere]">
+            Opening <b className="font-semibold">{slug}</b>. The client&apos;s console opens in this tab.
+          </p>
+        ) : (
+          <ProblemNotice what={`${slug} did not open.`} error={error} onRetry={start} />
+        )}
+      </Panel>
+    </PageStack>
   );
 }
 

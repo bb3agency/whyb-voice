@@ -62,14 +62,12 @@ const OPERATOR = {
 };
 
 async function fillName(value = "Sunrise Clinic"): Promise<void> {
-  // No business type is chosen for the operator (any trade may be next), so the name's
-  // placeholder is the neutral one until a type is picked.
-  fireEvent.change(screen.getByPlaceholderText("Sri Traders"), {
+  fireEvent.change(screen.getByLabelText(/^Business name/), {
     target: { value },
   });
   fireEvent.click(await screen.findByRole("radio", { name: /^Clinic/ }));
   // The owner's email is required on step 1: the invite goes to it.
-  fireEvent.change(screen.getByPlaceholderText("owner@business.com"), {
+  fireEvent.change(screen.getByLabelText(/^Email/), {
     target: { value: "owner@sunrise.example" },
   });
 }
@@ -83,6 +81,7 @@ describe("creating the account", () => {
         remediation: "Choose a different slug.",
       }),
       [UNFINISHED]: [],
+      [ADMIN_ME]: OPERATOR,
     });
 
     await fillName();
@@ -112,6 +111,7 @@ describe("creating the account", () => {
         fields: [{ field: "slug", rule: "unique", message: "Taken. Choose another web address." }],
       }),
       [UNFINISHED]: [],
+      [ADMIN_ME]: OPERATOR,
     });
 
     await fillName();
@@ -152,15 +152,28 @@ describe("creating the account", () => {
 
   it("asks for the business type rather than assuming one", async () => {
     const { calls } = renderAdminPage(<NewClientPage />, { [TENANTS]: CREATED, [ADMIN_ME]: OPERATOR, [UNFINISHED]: [] });
-    fireEvent.change(screen.getByPlaceholderText("Sri Traders"), { target: { value: "Skyline Homes" } });
-    fireEvent.change(screen.getByPlaceholderText("owner@business.com"), {
+    fireEvent.change(screen.getByLabelText(/^Business name/), { target: { value: "Skyline Homes" } });
+    fireEvent.change(screen.getByLabelText(/^Email/), {
       target: { value: "owner@skyline.example" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create and invite" }));
+    const send = screen.getByRole("button", { name: "Create and invite" });
+    await waitFor(() => expect(send.matches(":disabled")).toBe(false));
+    fireEvent.click(send);
 
     expect(await screen.findByText("Choose the business type.")).toBeTruthy();
+    // Focus goes to the choice that is missing, which also brings it into view.
+    expect(document.activeElement).toBe(screen.getAllByRole("radio")[0]);
     expect(screen.queryByText("Account created and owner invited")).toBeNull();
     expect(calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it("says at the top that this session may not add a client, and keeps the button off", async () => {
+    renderAdminPage(<NewClientPage />, {
+      [ADMIN_ME]: { ...OPERATOR, permissions: ["org:read"] },
+      [UNFINISHED]: [],
+    });
+    expect(await screen.findByText(/add a client/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Create and invite" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("stops offering a control the session is refused, with the server's reason", async () => {
@@ -171,6 +184,7 @@ describe("creating the account", () => {
         remediation: "Ask a superadmin to create the account.",
       }),
       [UNFINISHED]: [],
+      [ADMIN_ME]: OPERATOR,
     });
 
     await fillName();
