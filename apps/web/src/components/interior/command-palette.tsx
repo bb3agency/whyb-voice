@@ -13,8 +13,9 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 
+import { QUIET_ICON_BUTTON } from "@/components/ui";
 import { useFocusTrap } from "@/lib/focusTrap";
 import { isImeComposing } from "@/lib/imeEnter";
 
@@ -70,6 +71,8 @@ export type CommandPaletteProps = {
   items: readonly CommandItem[];
   /** Group headings, in display order. A group with no matching item is omitted. */
   groups: readonly string[];
+  /** A group that stands above the others on a phone, where the end of the list is under the keyboard. */
+  firstOnPhone?: string;
   query: string;
   onQueryChange: (next: string) => void;
   onSelect: (item: CommandItem) => void;
@@ -85,6 +88,7 @@ export function CommandPalette({
   onClose,
   items,
   groups,
+  firstOnPhone,
   query,
   onQueryChange,
   onSelect,
@@ -162,7 +166,7 @@ export function CommandPalette({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className="relative flex max-h-[80dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(28,25,23,0.07),0_28px_56px_-24px_rgba(24,22,20,0.5)] focus-visible:outline-none"
+        className="relative flex max-h-[80dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-overlay focus-visible:outline-none"
       >
         <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-line px-4 touch:h-14">
           <Search aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
@@ -184,11 +188,14 @@ export function CommandPalette({
               if (listRef.current) listRef.current.scrollTop = 0;
             }}
             onKeyDown={onKeyDown}
-            className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-faint"
+            className="h-full min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-ink-faint"
           />
-          <kbd className="hidden shrink-0 rounded border border-line px-1.5 font-mono text-[11px] text-ink-faint sm:inline">
+          <kbd className="hidden shrink-0 rounded border border-line px-1.5 font-mono text-meta text-ink-faint sm:inline">
             Esc
           </kbd>
+          <button type="button" aria-label="Close" onClick={onClose} className={`${QUIET_ICON_BUTTON} -mr-2 sm:hidden`}>
+            <X aria-hidden className="h-4 w-4" />
+          </button>
         </div>
         {/* The aria-activedescendant combobox pattern: focus stays in the input, which owns
             the keyboard, so the listbox and its options are deliberately not focusable. */}
@@ -200,14 +207,14 @@ export function CommandPalette({
           aria-label={label}
           // Keeps focus in the search box when a row is clicked.
           onMouseDown={(event) => event.preventDefault()}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-1.5"
         >
           {sections.map((section, s) => (
-            <div key={section.group} role="group" aria-labelledby={`${uid}-g-${s}`} className="py-1">
+            <div key={section.group} role="group" aria-labelledby={`${uid}-g-${s}`} className={`py-1 ${section.group === firstOnPhone ? "max-sm:order-first" : ""}`}>
               <div
                 id={`${uid}-g-${s}`}
                 role="presentation"
-                className="px-2.5 pb-1 pt-1.5 text-[12px] font-medium text-ink-faint"
+                className="px-2.5 pb-1 pt-1.5 text-meta text-ink-faint"
               >
                 {section.group}
               </div>
@@ -229,14 +236,14 @@ export function CommandPalette({
                     }}
                     onClick={() => onSelect(item)}
                     className={`flex min-h-9 cursor-default items-center gap-3 rounded-lg px-2.5 py-1.5 touch:min-h-11 ${
-                      active ? "bg-ink/[0.06] dark:bg-white/10" : ""
+                      active ? "bg-brand-soft" : ""
                     }`}
                   >
-                    <span className="min-w-0 flex-1 break-words text-[14px] font-medium text-ink">
+                    <span className="min-w-0 flex-1 break-words text-body text-ink">
                       {item.label}
                     </span>
                     {item.hint && (
-                      <span className="max-w-[45%] shrink-0 break-words text-right text-[12px] text-ink-faint">
+                      <span className="max-w-[45%] shrink-0 truncate text-right text-meta text-ink-muted">
                         {item.hint}
                       </span>
                     )}
@@ -246,11 +253,11 @@ export function CommandPalette({
             </div>
           ))}
           {flat.length === 0 && (
-            <p className="px-3 py-8 text-center text-[13px] text-ink-muted">{emptyLabel}</p>
+            <p className="px-3 py-8 text-center text-body text-ink-muted">{emptyLabel}</p>
           )}
         </div>
         {footer && (
-          <div className="shrink-0 border-t border-line px-4 py-2 text-[12px] text-ink-muted">{footer}</div>
+          <div className="shrink-0 border-t border-line px-4 py-2 text-meta text-ink-muted">{footer}</div>
         )}
         <span role="status" aria-live="polite" className="sr-only">
           {announcement}

@@ -188,6 +188,7 @@ function FindBody({ slug, onClose }: { slug: string; onClose: () => void }) {
       emptyLabel="Nothing matches. Try the last 4 digits of their number."
       items={items}
       groups={groups}
+      firstOnPhone={PIP}
       query={query}
       onQueryChange={setQuery}
       footer={footer}
