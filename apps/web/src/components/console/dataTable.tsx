@@ -13,7 +13,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { NewItemsPill } from "@/components/interior/new-items-pill";
 import { continuesFrom, useArrivals } from "@/components/live/arrivals";
-import { ScrollRegion } from "@/components/ui";
+import { FIELD, ScrollRegion } from "@/components/ui";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { FLASH_MS, compareDecimal } from "./valueFlash";
 
@@ -59,9 +60,11 @@ export type DataColumn<T> = {
    * How the cell sits in a phone card. `field` (default): the column name on the left and
    * the value on the right. `block`: the value alone at full width, left-aligned, for a
    * cell that is a sentence or a row of actions, which beside a label reads as a ragged
-   * right-aligned column. `none`: not in the card, because another cell says it there.
+   * right-aligned column. `half`: a field two of which share a line, for a run of short numbers.
+   * `corner`: the row's menu, at the card's top right with no column name. `none`: not in the card,
+   * because another cell says it there.
    */
-  card?: "field" | "block" | "none";
+  card?: "field" | "block" | "half" | "corner" | "none";
   /**
    * How the column takes width. Default: the browser sizes it to its content. `grow`: it
    * takes the room the other columns leave and its content WRAPS there, so a long name
@@ -95,15 +98,23 @@ const HIDE: Record<NonNullable<DataColumn<unknown>["hideBelow"]>, string> = {
   "2xl": "sm:max-2xl:hidden",
 };
 
-/** Opaque, so rows scrolled under a pinned column do not show through it. */
+/* Opaque, so rows scrolled under a pinned column do not show through it, with the row's own tint
+   while the pointer is on it. Its edge line stands only while something is behind it, or the first
+   letters of the next column read as the end of this one. */
+const PINNED = "sm:sticky sm:z-raised sm:bg-surface sm:group-hover/row:bg-[color-mix(in_srgb,var(--text)_4%,var(--surface))]";
+const EDGE_LEFT = "sm:[[data-past-start]_&]:shadow-[1px_0_0_var(--line)]";
 const PIN: Record<NonNullable<DataColumn<unknown>["pin"]>, string> = {
-  "left-0": "sticky left-0 z-raised bg-surface max-sm:static",
-  "left-12": "sticky left-12 z-raised bg-surface max-sm:static",
-  "right-0": "sticky right-0 z-raised bg-surface max-sm:static",
+  "left-0": `${PINNED} ${EDGE_LEFT} left-0`,
+  "left-12": `${PINNED} ${EDGE_LEFT} left-12`,
+  "right-0": `${PINNED} sm:[[data-more-end]_&]:shadow-[-1px_0_0_var(--line)] right-0`,
 };
+/** After the ticks, which stay in view with the name they choose. */
+const PIN_AFTER_TICKS = `${PINNED} ${EDGE_LEFT} left-(--ticks)`;
+/** The tick column's width: 16px of box and its padding, or the 44px a finger needs. */
+const TICKS = "[--ticks:2.5rem] touch:[--ticks:4.25rem]";
 
 /** The pinned cell of a ticked row: the row's own tint, made opaque for the same reason. */
-const PIN_CHOSEN = "bg-[color-mix(in_srgb,var(--brand-soft)_60%,var(--surface))]!";
+const PIN_CHOSEN = "sm:bg-[color-mix(in_srgb,var(--brand-soft)_60%,var(--surface))]!";
 
 /*
  * ON A PHONE EACH ROW IS A CARD, in CSS alone: the header row hides, a row is a block, its
@@ -116,7 +127,7 @@ const CARD_ROW = "max-sm:block max-sm:px-3 max-sm:py-3";
 // `max-w-none w-auto`: a desktop title cell may use `max-w-0 w-full` to truncate inside the
 // table, and as a block that pair collapses it to nothing.
 const CARD_TITLE =
-  "max-sm:block max-sm:w-auto max-sm:max-w-none max-sm:p-0 max-sm:pb-1 max-sm:text-left max-sm:font-emphasis";
+  "max-sm:block max-sm:w-auto max-sm:max-w-none max-sm:p-0 max-sm:pb-1 max-sm:text-left";
 // `max-sm:empty:hidden`: a cell that rendered nothing (a row with no actions) would still
 // draw its column's name from `data-label`, a label with nothing beside it.
 // A cell holding a control (a switch, a select, a button) centres its column name on it: a
@@ -128,11 +139,21 @@ const CARD_FIELD =
 const CARD_BLOCK =
   "max-sm:block max-sm:p-0 max-sm:pt-1.5 max-sm:text-left max-sm:empty:hidden max-sm:[&>div]:justify-start";
 
+/** Two short facts to a line; every other cell of the card takes the whole of one. */
+const HALVES = "max-sm:grid! max-sm:grid-cols-2 max-sm:gap-x-6";
+
 const CARD_CELL: Record<NonNullable<DataColumn<unknown>["card"]>, string> = {
   field: CARD_FIELD,
   block: CARD_BLOCK,
+  half: CARD_FIELD,
+  corner: "max-sm:absolute max-sm:right-0 max-sm:top-1 max-sm:p-0 max-sm:touch:top-0",
   none: "max-sm:hidden",
 };
+
+/** A column of actions needs no name beside them in a card: its buttons say what they do. */
+function cardOf(column: { header: string; card?: DataColumn<unknown>["card"] }) {
+  return CARD_CELL[column.card ?? (/^actions?$/i.test(column.header) ? "block" : "field")];
+}
 
 /**
  * The same phone-card layout for a table that cannot be a `DataTable` (one with a
@@ -226,12 +247,14 @@ function useChangedKeys<T>(
     const next = new Map<string, string>();
     const marked = new Set<string>();
     const arrived: T[] = [];
+    // Rows after the last one that was here were asked for ("Show more"): they did not arrive.
+    const lastKnown = ids.findLastIndex((id) => previousIds.has(id));
     rows.forEach((row, index) => {
       const id = ids[index];
       next.set(id, "");
       if (continuous && !previousIds.has(id)) {
         marked.add(id);
-        arrived.push(row);
+        if (index < lastKnown) arrived.push(row);
       }
       for (const column of columns) {
         if (!column.flash) continue;
@@ -294,6 +317,8 @@ export type DataTableProps<T> = {
   selection?: {
     selected: ReadonlySet<string>;
     onChange: (next: Set<string>) => void;
+    /** A row that nothing in the bulk bar can act on gets no tick box, and "select all" passes over it. */
+    canSelect?: (row: T) => boolean;
     /** Names one row's checkbox: "Select Priya Reddy". */
     rowLabel: (row: T) => string;
     /** Names the header checkbox. */
@@ -310,6 +335,42 @@ export type DataTableProps<T> = {
 
 const CHECKBOX =
   "h-4 w-4 cursor-pointer rounded-[4px] border-line accent-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-5 touch:w-5";
+
+const SORTED: Record<SortKind, Record<SortDirection, string>> = {
+  text: { asc: "A to Z", desc: "Z to A" },
+  number: { asc: "lowest first", desc: "highest first" },
+  decimal: { asc: "lowest first", desc: "highest first" },
+  time: { asc: "oldest first", desc: "newest first" },
+};
+
+/** A phone's cards have no headings to press, so the order is chosen from a list above them. */
+function PhoneSort<T>({ columns, sort, onChange }: { columns: DataColumn<T>[]; sort: SortState; onChange: (next: SortState) => void }) {
+  return (
+    <label className="flex min-w-0 items-center gap-2 text-meta text-ink-muted">
+      Sort
+      <select
+        className={`${FIELD} mt-0! w-auto! min-w-0`}
+        value={sort ? `${sort.id} ${sort.direction}` : ""}
+        onChange={(event) => {
+          const [id, direction] = event.target.value.split(" ");
+          onChange(id ? { id, direction: direction === "desc" ? "desc" : "asc" } : null);
+        }}
+      >
+        <option value="">As listed</option>
+        {columns.flatMap((column) => {
+          if (!column.sort) return [];
+          const first = column.sort.first ?? "asc";
+          const says = SORTED[column.sort.kind ?? "text"];
+          return ([first, first === "asc" ? "desc" : "asc"] as const).map((direction) => (
+            <option key={`${column.id} ${direction}`} value={`${column.id} ${direction}`}>
+              {column.header}, {says[direction]}
+            </option>
+          ));
+        })}
+      </select>
+    </label>
+  );
+}
 
 /** The header checkbox: checked, unchecked, or the mixed state when only some rows are chosen. */
 function SelectAll({ checked, mixed, label, onChange }: { checked: boolean; mixed: boolean; label: string; onChange: () => void }) {
@@ -416,12 +477,14 @@ export function DataTable<T>({
     onSortChange?.(next);
   };
   const sortedColumn = sort ? columns.find((c) => c.id === sort.id) : undefined;
-  const chosenHere = selection ? ids.filter((id) => selection.selected.has(id)).length : 0;
+  const canSelect = selection?.canSelect;
+  const choosable = canSelect ? rows.filter(canSelect).map(getRowId) : ids;
+  const chosenHere = selection ? choosable.filter((id) => selection.selected.has(id)).length : 0;
   const toggleAll = () => {
     if (!selection) return;
     const next = new Set(selection.selected);
-    if (chosenHere === ids.length) for (const id of ids) next.delete(id);
-    else for (const id of ids) next.add(id);
+    if (chosenHere === choosable.length) for (const id of choosable) next.delete(id);
+    else for (const id of choosable) next.add(id);
     selection.onChange(next);
   };
   const toggleRow = (id: string) => {
@@ -432,10 +495,57 @@ export function DataTable<T>({
     selection.onChange(next);
   };
   const span = columns.length + (selection ? 1 : 0);
+  const pinnedTicks = selection !== undefined && columns[0]?.pin === "left-0";
+  const pinOf = (column: DataColumn<T>, index: number) =>
+    column.pin ? (index === 0 && pinnedTicks ? PIN_AFTER_TICKS : PIN[column.pin]) : "";
+  const cornered = columns.some((column) => column.card === "corner");
+  const halves = columns.some((column) => column.card === "half");
+  const selectAll = selection ? (
+    <SelectAll
+      checked={choosable.length > 0 && chosenHere === choosable.length}
+      mixed={chosenHere > 0 && chosenHere < choosable.length}
+      label={selection.allLabel ?? "Select all rows"}
+      onChange={toggleAll}
+    />
+  ) : null;
+
+  const pinned = columns.some((column) => column.pin);
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = frame.current;
+    const scroller = tableRef.current?.parentElement;
+    if (!pinned || !element || !scroller) return;
+    const mark = () => {
+      element.toggleAttribute("data-past-start", scroller.scrollLeft > 1);
+      element.toggleAttribute("data-more-end", scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1);
+    };
+    mark();
+    scroller.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener("resize", mark);
+    return () => {
+      scroller.removeEventListener("scroll", mark);
+      window.removeEventListener("resize", mark);
+    };
+  }, [pinned, rows, columns]);
+
+  const phone = useMediaQuery("(max-width: 639.98px)");
+  const sortable = columns.some((column) => column.sort);
 
   return (
-    <div data-slot="table" className={className}>
+    <div ref={frame} data-slot="table" className={className}>
       <div ref={top} aria-hidden className="h-0" />
+      {phone && rows.length > 1 && (sortable || selection) ? (
+        <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-3">
+          {sortable ? <PhoneSort columns={columns} sort={sort} onChange={setSort} /> : null}
+          {selection ? (
+            // Its box stands over the cards' own.
+            <span className="ml-auto flex items-center gap-2 text-meta text-ink-muted touch:-my-2 touch:-mr-3 touch:gap-0">
+              <span aria-hidden>Select all</span>
+              {selectAll}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       {/* The console's one "new above" control (`NewItemsPill`, also the assistant's
           activity log), in a zero-height sticky strip so it floats over the rows while the
           page scrolls and pushes nothing. */}
@@ -456,21 +566,16 @@ export function DataTable<T>({
         className={`scroll-shadow-x relative ${cap !== null ? "overflow-y-auto overscroll-contain" : ""}`}
         style={cap !== null ? { maxHeight: cap } : undefined}
       >
-        <table ref={tableRef} className={`w-full border-collapse text-left text-sm ${CARD_TABLE}`}>
+        <table ref={tableRef} className={`w-full border-collapse text-left text-sm ${CARD_TABLE} ${pinnedTicks ? TICKS : ""}`}>
           <caption className="sr-only">{label}</caption>
           <thead className={`max-sm:hidden ${cap !== null ? "sticky top-0 z-raised bg-surface" : ""}`}>
             <tr className="border-b border-line">
               {selection ? (
-                <th scope="col" className="w-10 px-3 py-2">
-                  <SelectAll
-                    checked={ids.length > 0 && chosenHere === ids.length}
-                    mixed={chosenHere > 0 && chosenHere < ids.length}
-                    label={selection.allLabel ?? "Select all rows"}
-                    onChange={toggleAll}
-                  />
+                <th scope="col" className={`w-10 px-3 py-2 ${pinnedTicks ? `${PINNED} left-0` : ""}`}>
+                  {phone ? null : selectAll}
                 </th>
               ) : null}
-              {columns.map((column) => {
+              {columns.map((column, index) => {
                 const active = sort?.id === column.id ? sort.direction : null;
                 const Icon = active === "asc" ? ArrowUp : active === "desc" ? ArrowDown : ArrowUpDown;
                 return (
@@ -478,9 +583,9 @@ export function DataTable<T>({
                     key={column.id}
                     scope="col"
                     aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : undefined}
-                    className={`whitespace-nowrap px-3 py-2 text-[12px] font-medium text-ink-faint ${
+                    className={`whitespace-nowrap px-3 py-2 text-[12px] text-ink-faint ${
                       column.align === "right" ? "text-right" : ""
-                    } ${column.hideBelow ? HIDE[column.hideBelow] : ""} ${column.pin ? PIN[column.pin] : ""}`}
+                    } ${column.hideBelow ? HIDE[column.hideBelow] : ""} ${pinOf(column, index)}`}
                   >
                     {column.renderHeader ? (
                       <>
@@ -533,12 +638,15 @@ export function DataTable<T>({
                   key={id}
                   variants={ROW_EXIT}
                   exit="leave"
-                  className={`relative transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.025] ${CARD_ROW} ${
+                  className={`relative transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.04] group/row ${CARD_ROW} ${halves ? HALVES : ""} ${
                     arriving ? "live-arrive" : ""
                   } ${selection?.selected.has(id) ? "bg-brand-soft/60" : ""} ${rowClassName?.(row) ?? ""}`}
                 >
                   {selection ? (
-                    <td className="relative z-raised w-10 px-3 py-3 align-middle max-sm:absolute max-sm:right-3 max-sm:top-3 max-sm:w-auto max-sm:p-0 max-sm:touch:right-0 max-sm:touch:top-0">
+                    <td
+                      className={`${pinnedTicks ? `${PINNED} sm:left-0 ${selection.selected.has(id) ? PIN_CHOSEN : ""}` : "relative z-raised"} w-10 px-3 py-3 align-middle max-sm:absolute max-sm:right-3 max-sm:top-3 max-sm:w-auto max-sm:p-0 max-sm:touch:right-0 max-sm:touch:top-0`}
+                    >
+                      {canSelect && !canSelect(row) ? null : (
                       <label className="inline-flex cursor-pointer items-center touch:min-h-11 touch:min-w-11 touch:justify-center">
                         <input
                           type="checkbox"
@@ -548,6 +656,7 @@ export function DataTable<T>({
                           className={CHECKBOX}
                         />
                       </label>
+                      )}
                     </td>
                   ) : null}
                   {columns.map((column, index) => (
@@ -557,9 +666,9 @@ export function DataTable<T>({
                       className={`px-3 py-3 align-middle ${column.align === "right" ? "text-right" : ""} ${
                         index === 0 && column.card !== "none"
                           ? // Clear of the tick box, which stands in the card's top corner.
-                            `${CARD_TITLE} ${selection ? "max-sm:pr-10" : ""}`
-                          : CARD_CELL[column.card ?? "field"]
-                      } ${column.hideBelow ? HIDE[column.hideBelow] : ""} ${column.width ? WIDTH[column.width] : ""} ${column.pin ? PIN[column.pin] : ""} ${
+                            `${CARD_TITLE} ${selection && cornered ? "max-sm:pr-22" : selection || cornered ? "max-sm:pr-10" : ""}`
+                          : `${cardOf(column)} ${selection && column.card === "corner" ? "max-sm:right-8 max-sm:touch:right-11" : ""}`
+                      } ${column.hideBelow ? HIDE[column.hideBelow] : ""} ${column.width ? WIDTH[column.width] : ""} ${pinOf(column, index)} ${column.card === "half" ? "" : halves ? "max-sm:col-span-2" : ""} ${
                         column.pin && selection?.selected.has(id) ? PIN_CHOSEN : ""
                       } ${column.className ?? ""}`}
                     >

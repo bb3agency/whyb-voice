@@ -72,14 +72,15 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
 
   const columns: DataColumn<SummaryRow>[] = [
     { id: "period", header: bucket === "day" ? "Day" : bucket === "week" ? "Week" : "Month", cell: (row) => rowLabel(row, bucket) },
-    { id: "calls", header: "Calls", align: "right", cell: (row) => formatCount(row.calls), sort: { value: (row) => row.calls, kind: "number" } },
-    { id: "answered", header: "Answered", align: "right", cell: (row) => formatCount(row.answered), sort: { value: (row) => row.answered, kind: "number" } },
-    { id: "leads", header: leadsLabel, align: "right", cell: (row) => formatCount(row.leads), sort: { value: (row) => row.leads, kind: "number" } },
+    { id: "calls", header: "Calls", align: "right", card: "half", cell: (row) => formatCount(row.calls), sort: { value: (row) => row.calls, kind: "number" } },
+    { id: "answered", header: "Answered", align: "right", card: "half", cell: (row) => formatCount(row.answered), sort: { value: (row) => row.answered, kind: "number" } },
+    { id: "leads", header: leadsLabel, align: "right", card: "half", cell: (row) => formatCount(row.leads), sort: { value: (row) => row.leads, kind: "number" } },
     ...(showSpend
       ? [
           {
             id: "spent",
             header: "Spent",
+            card: "half" as const,
             align: "right" as const,
             cell: (row: SummaryRow) => formatINR(row.spent_inr),
             sort: { value: (row: SummaryRow) => row.spent_inr, kind: "decimal" as const },

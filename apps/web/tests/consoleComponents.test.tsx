@@ -283,4 +283,45 @@ describe("DataTable", () => {
     expect(marked).toHaveLength(1);
     expect(marked[0].textContent).toBe("completed");
   });
+
+  it("gives no tick box to a row nothing can act on, and select all passes over it", () => {
+    const onChange = vi.fn();
+    render(
+      <DataTable
+        rows={rows}
+        columns={columns}
+        getRowId={(c) => c.id}
+        label="Calls"
+        selection={{ selected: new Set(), onChange, rowLabel: (c) => `Select ${c.who}`, canSelect: (c) => c.status === "completed" }}
+      />,
+    );
+    expect(screen.queryByLabelText("Select Asha")).toBeNull();
+    expect(screen.getByLabelText("Select Ravi")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Select all rows"));
+    expect([...onChange.mock.calls[0][0]]).toEqual(["2"]);
+  });
+
+  it("on a phone, whose cards have no headings, offers the order and select all above them", () => {
+    const real = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...real(query), matches: query.includes("max-width: 639") })) as typeof window.matchMedia;
+    try {
+      render(
+        <DataTable
+          rows={rows}
+          columns={columns}
+          getRowId={(c) => c.id}
+          label="Calls"
+          selection={{ selected: new Set(), onChange: vi.fn(), rowLabel: (c) => `Select ${c.who}` }}
+        />,
+      );
+      expect(screen.getAllByLabelText("Select all rows")).toHaveLength(1);
+      const names = () => screen.getAllByRole("checkbox").slice(1).map((box) => box.getAttribute("aria-label"));
+      expect(names()).toEqual(["Select Asha", "Select Ravi"]);
+      fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "seconds desc" } });
+      expect(screen.getByRole("option", { name: "Length, highest first" })).toBeTruthy();
+      expect(names()).toEqual(["Select Ravi", "Select Asha"]);
+    } finally {
+      window.matchMedia = real;
+    }
+  });
 });
