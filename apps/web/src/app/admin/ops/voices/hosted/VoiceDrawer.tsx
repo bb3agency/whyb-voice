@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { Archive, Check, Copy, Download, RotateCcw } from "lucide-react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
-import { SavedNote, StatusPill, sentenceCase } from "@/components/admin/kit";
+import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { formatDateShort, isISODate } from "@/components/arc/ist-dates";
@@ -17,6 +17,7 @@ import { FileDrop } from "@/components/fileDrop";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { VoicePreviewButton } from "@/components/voicePreviewButton";
 import {
+  ANY_LENGTH_LABEL,
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
@@ -31,7 +32,6 @@ import {
 } from "@/components/ui";
 import { LANGUAGE_NAMES } from "@/lib/agentState";
 import { adminSession } from "@/lib/api/admin";
-import { ApiProblem } from "@/lib/api/client";
 import {
   CONSENT_SCOPE,
   HOSTED_STATE,
@@ -52,9 +52,11 @@ import {
 } from "@/lib/api/opsHostedVoices";
 import { OPS_PREVIEW_PATH } from "@/lib/api/voicePreview";
 import { lookup } from "@/lib/lookup";
+import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
+import { ReadFailure } from "../../ReadFailure";
 import { archiveBlocked, switchBlocked, tierText, usedBy } from "./HostedVoiceList";
 import { accentOf, genderOf } from "./voiceFilters";
 
@@ -112,6 +114,9 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-2 text-body font-semibold text-ink">{children}</h3>;
 }
 
+/** Facts under a `SectionTitle`: the rows' own space above the first is taken back, so every section starts level. */
+const FACTS = "-mt-2";
+
 /** Play the stored clip, or have its provider speak one on our key, or upload one. */
 function ListenSection({ voice }: { voice: HostedVoice }) {
   const upload = useUploadPreview();
@@ -121,8 +126,6 @@ function ListenSection({ voice }: { voice: HostedVoice }) {
   const fetchFeedback = useActionFeedback(fetchPreview, { errorDisplay: "inline" });
   // Both keys are ours, so either provider can speak a line for a voice we sell.
   const canGenerate = voice.sold;
-  const fetchRefused =
-    fetchPreview.error instanceof ApiProblem && fetchPreview.error.code === "voice_preview_unavailable";
   const [file, setFile] = useState<File | null>(null);
 
   return (
@@ -150,6 +153,10 @@ function ListenSection({ voice }: { voice: HostedVoice }) {
             {voice.preview_available ? "Generate again" : "Generate preview"}
           </ActionButton>
         )}
+        {/* One answer for a generated and an uploaded clip, on the line that plays it. */}
+        <p role="status" className="text-meta text-ink-muted empty:hidden">
+          {upload.isSuccess || fetchPreview.isSuccess ? "Preview saved." : null}
+        </p>
       </div>
       {canGenerate && !voice.preview_available && (
         <p className={FIELD_HINT}>
@@ -158,7 +165,7 @@ function ListenSection({ voice }: { voice: HostedVoice }) {
       )}
       {fetchPreview.error != null && (
         <div className="mt-2">
-          <ProblemNotice error={fetchPreview.error} />
+          <ProblemNotice error={fetchPreview.error} what="No preview was generated" />
         </div>
       )}
       {/* Upload is offered for every voice, beside Generate where it exists: an operator may
@@ -166,11 +173,7 @@ function ListenSection({ voice }: { voice: HostedVoice }) {
       <FileDrop
         className="mt-3"
         label={voice.preview_available ? "Replace the preview" : "Upload a preview"}
-        hint={
-          canGenerate && !fetchRefused
-            ? "Or upload your own MP3 or WAV clip of this voice, up to 2 MB."
-            : "An MP3 or WAV clip of this voice, up to 2 MB."
-        }
+        hint="MP3 or WAV, up to 2 MB."
         accept="audio/mpeg,audio/wav,.mp3,.wav"
         maxBytes={MAX_SAMPLE_BYTES}
         files={file ? [file] : []}
@@ -184,10 +187,9 @@ function ListenSection({ voice }: { voice: HostedVoice }) {
       />
       {upload.error != null && (
         <div className="mt-2">
-          <ProblemNotice error={upload.error} />
+          <ProblemNotice error={upload.error} what="The preview was not saved" />
         </div>
       )}
-      {upload.isSuccess && <SavedNote className="mt-2">Preview saved.</SavedNote>}
     </section>
   );
 }
@@ -206,9 +208,13 @@ function OfferSection({ voice }: { voice: HostedVoice }) {
   const setStateFeedback = useActionFeedback(setState, { errorDisplay: "inline" });
   const [archiving, setArchiving] = useState(false);
   // An archive that went through closes its dialog; the switch and the next step say the rest.
+  // Archive and Restore take each other's place, so the reader is put on the one that came.
+  const { ref: other, arrive } = useArrivalFocus<HTMLButtonElement>();
   useEffect(() => {
-    if (setStateFeedback.status === "success") setArchiving(false);
-  }, [setStateFeedback.status]);
+    if (setStateFeedback.status !== "success") return;
+    setArchiving(false);
+    arrive();
+  }, [setStateFeedback.status, arrive]);
   const pressedState = setState.variables?.state;
   const blocked = switchBlocked(voice);
   // Said before the click, like `blocked`: the agents are listed under "Agents on this voice".
@@ -244,7 +250,7 @@ function OfferSection({ voice }: { voice: HostedVoice }) {
               {`Add ${voice.label}`}
             </ActionButton>
           )}
-          {add.error != null && <ProblemNotice error={add.error} />}
+          {add.error != null && <ProblemNotice error={add.error} what={`${voice.label} was not added`} />}
         </div>
       ) : (
         <div className="space-y-3">
@@ -252,19 +258,21 @@ function OfferSection({ voice }: { voice: HostedVoice }) {
             label={state?.label ?? voice.state}
             hint={
               enabledNotOffered
-                ? `Switched on, but not offered: ${voice.clone_blocker ?? blocked ?? notOfferedWhy(voice)}.`
-                : blocked && voice.state !== "enabled"
+                ? `Switched on, but not offered: ${voice.clone_blocker ?? notOfferedWhy(voice)}.`
+                : blocked
                   ? `${state?.meaning ?? ""} ${blocked}.`
                   : state?.meaning
             }
             checked={voice.state === "enabled"}
-            disabled={setStateFeedback.status === "pending" || (blocked !== null && voice.state !== "enabled")}
+            disabled={blocked !== null}
+            status={pressedState === "archived" || archiving ? "idle" : setStateFeedback.status}
             onChange={(on) => setStateFeedback.run({ voice_id: voice.voice_id, state: on ? "enabled" : "disabled" })}
           />
           <div className="flex flex-wrap items-center gap-2">
             {voice.state !== "archived" ? (
               <>
                 <button
+                  ref={other}
                   type="button"
                   className={SECONDARY_BUTTON_SM}
                   disabled={archiveWhy !== null}
@@ -285,6 +293,7 @@ function OfferSection({ voice }: { voice: HostedVoice }) {
               </>
             ) : (
               <ActionButton
+                ref={other}
                 variant="secondary-sm"
                 status={pressedState === "disabled" ? setStateFeedback.status : "idle"}
                 pendingLabel="Restoring…"
@@ -296,8 +305,13 @@ function OfferSection({ voice }: { voice: HostedVoice }) {
               </ActionButton>
             )}
           </div>
-          {!archiving && setState.error != null && <ProblemNotice error={setState.error} />}
-          {!archiving && setState.data && <p className="text-meta text-ink-muted">{setState.data.next_step}</p>}
+          {!archiving && setState.error != null && (
+            <ProblemNotice error={setState.error} what={`${voice.label} was not changed`} />
+          )}
+          {/* The switch says the rest; only agents still on the voice are news. */}
+          {!archiving && setState.data && voice.state !== "enabled" && voice.used_by.total > 0 && (
+            <p className="text-meta text-ink-muted">{setState.data.next_step}</p>
+          )}
         </div>
       )}
       {archiving && (
@@ -320,24 +334,30 @@ function OfferSection({ voice }: { voice: HostedVoice }) {
 /** The name clients see; the provider's own name stays visible to the operator. */
 function NameSection({ voice }: { voice: HostedVoice }) {
   const save = useSetDisplayName();
-  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Name saved" });
+  // No toast in an open drawer: on a phone it lies over the title, which is what just changed.
+  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   const [editing, setEditing] = useState(false);
+  const { ref: change, arrive } = useArrivalFocus<HTMLButtonElement>();
   useEffect(() => {
-    if (saveFeedback.status === "success") setEditing(false);
-  }, [saveFeedback.status]);
+    if (saveFeedback.status !== "success") return;
+    setEditing(false);
+    arrive();
+  }, [saveFeedback.status, arrive]);
   const [draft, setDraft] = useState(voice.display_label ?? "");
   const fieldId = useId();
 
   return (
     <section>
-      <SectionTitle>Name clients see</SectionTitle>
+      <SectionTitle>Name</SectionTitle>
+      <SavedAloud on={save.isSuccess && !editing}>Name saved</SavedAloud>
       {!editing ? (
-        <SettingRows>
+        <SettingRows className={FACTS}>
           <SettingRow
             label="Clients see"
             value={voice.label}
             action={
               <button
+                ref={change}
                 type="button"
                 className={TEXT_ACTION}
                 onClick={() => {
@@ -376,9 +396,9 @@ function NameSection({ voice }: { voice: HostedVoice }) {
             Empty uses the provider&rsquo;s name, {voice.vendor_label}.
             {voice.person_clone && " A cloned voice needs its own name, never the speaker's."}
           </p>
-          {save.error != null && <ProblemNotice error={save.error} />}
+          {save.error != null && <ProblemNotice error={save.error} what="The name was not saved" />}
           <div className="flex gap-2">
-            <ActionButton type="submit" variant="primary-sm" status={saveFeedback.status} pendingLabel="Saving…">
+            <ActionButton type="submit" variant="secondary-sm" status={saveFeedback.status} pendingLabel="Saving…">
               Save name
             </ActionButton>
             <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEditing(false)}>
@@ -411,11 +431,14 @@ const GENDER_CHOICES: readonly { value: VoiceGenderTag | ""; label: string }[] =
  */
 function TagsSection({ voice }: { voice: HostedVoice }) {
   const save = useSetVoiceTags();
-  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Tags saved" });
+  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   const [editing, setEditing] = useState(false);
+  const { ref: change, arrive } = useArrivalFocus<HTMLButtonElement>();
   useEffect(() => {
-    if (saveFeedback.status === "success") setEditing(false);
-  }, [saveFeedback.status]);
+    if (saveFeedback.status !== "success") return;
+    setEditing(false);
+    arrive();
+  }, [saveFeedback.status, arrive]);
   const [tones, setTones] = useState<VoiceTone[]>(voice.tones);
   const [gender, setGender] = useState<VoiceGenderTag | "">(voice.gender_tag ?? "");
   const listed = voice.gender ? sentenceCase(voice.gender) : null;
@@ -427,13 +450,15 @@ function TagsSection({ voice }: { voice: HostedVoice }) {
   return (
     <section>
       <SectionTitle>How clients find it</SectionTitle>
+      <SavedAloud on={save.isSuccess && !editing}>Tags saved</SavedAloud>
       {!editing ? (
-        <SettingRows>
+        <SettingRows className={FACTS}>
           <SettingRow
             label="Tone"
             value={toneWords}
             action={
               <button
+                ref={change}
                 type="button"
                 className={TEXT_ACTION}
                 aria-label="Change its tone and gender"
@@ -490,6 +515,10 @@ function TagsSection({ voice }: { voice: HostedVoice }) {
             <p className={FIELD_HINT}>Pick what you hear in its preview. Clients filter by these.</p>
           </fieldset>
           <div>
+            {/* The switch carries the name itself, for a screen reader. */}
+            <p aria-hidden className={`${FIELD_LABEL} mb-1`}>
+              Gender
+            </p>
             <SegmentedControl
               label="Gender"
               value={gender}
@@ -502,9 +531,9 @@ function TagsSection({ voice }: { voice: HostedVoice }) {
                 : "The platform lists no gender for this voice."}
             </p>
           </div>
-          {save.error != null && <ProblemNotice error={save.error} />}
+          {save.error != null && <ProblemNotice error={save.error} what="The tags were not saved" />}
           <div className="flex gap-2">
-            <ActionButton type="submit" variant="primary-sm" status={saveFeedback.status} pendingLabel="Saving…">
+            <ActionButton type="submit" variant="secondary-sm" status={saveFeedback.status} pendingLabel="Saving…">
               Save tags
             </ActionButton>
             <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEditing(false)}>
@@ -514,6 +543,15 @@ function TagsSection({ voice }: { voice: HostedVoice }) {
         </form>
       )}
     </section>
+  );
+}
+
+/** What a save did, for a screen reader: the row beside it already shows the new value. */
+function SavedAloud({ on, children }: { on: boolean; children: string }) {
+  return (
+    <span role="status" className="sr-only">
+      {on ? children : null}
+    </span>
   );
 }
 
@@ -550,7 +588,7 @@ function FactsSection({ voice }: { voice: HostedVoice }) {
   return (
     <section>
       <SectionTitle>Details</SectionTitle>
-      <SettingRows>
+      <SettingRows className={FACTS}>
         <SettingRow label="Voice id" value={<CopyId value={voice.vendor_id} />} />
         <SettingRow label="Speaks" value={languages} />
         {accent && <SettingRow label={voice.source === "engine" ? "Accent" : "Language"} value={accent} />}
@@ -569,21 +607,25 @@ function AgentsSection({ voice }: { voice: HostedVoice }) {
     <section>
       <SectionTitle>Agents on this voice</SectionTitle>
       {agents.error != null ? (
-        <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />
+        <ReadFailure
+          error={agents.error}
+          what="The agents on this voice could not be read"
+          onRetry={() => void agents.refetch()}
+        />
       ) : !agents.data ? (
         <Skeleton rows={2} label="Reading the agents on this voice" />
       ) : agents.data.agents.length === 0 ? (
-        <p className="text-body text-ink-muted">No agent uses this voice.</p>
+        <p className="text-body text-ink-muted">No client&rsquo;s agent uses this voice.</p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
           {agents.data.agents.map((agent) => (
             <li key={agent.agent_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="min-w-0">
-                <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={TEXT_ACTION}>
+              <div className="min-w-0">
+                <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
                   {agent.agent_name}
                 </Link>
-                <span className="text-meta text-ink-muted">{` · ${agent.tenant_name}`}</span>
-              </span>
+                <p className="text-meta text-ink-muted">{agent.tenant_name}</p>
+              </div>
               <StatusPill tone={agent.use === "live" ? "ok" : "neutral"}>
                 {lookup(AGENT_USE, agent.use) ?? sentenceCase(agent.status)}
               </StatusPill>
@@ -591,7 +633,7 @@ function AgentsSection({ voice }: { voice: HostedVoice }) {
           ))}
         </ul>
       )}
-      <p className={FIELD_HINT}>{usedBy(voice.used_by)} across every client.</p>
+      {voice.used_by.total > 0 && <p className={FIELD_HINT}>{usedBy(voice.used_by)}, for every client together.</p>}
     </section>
   );
 }
@@ -603,6 +645,9 @@ function AgentsSection({ voice }: { voice: HostedVoice }) {
 function CloneSection({ voice }: { voice: HostedVoice }) {
   const mark = useSetPersonClone();
   const markFeedback = useActionFeedback(mark, { errorDisplay: "inline" });
+  // A recorded consent sets the mark too, so both answer in one place: beside the switch.
+  const [justRecorded, setJustRecorded] = useState(false);
+  const { ref: replace, arrive } = useArrivalFocus<HTMLButtonElement>();
   const [unmarking, setUnmarking] = useState(false);
   useEffect(() => {
     if (markFeedback.status === "success") setUnmarking(false);
@@ -615,7 +660,7 @@ function CloneSection({ voice }: { voice: HostedVoice }) {
 
   return (
     <section>
-      <SectionTitle>Cloned voice of a real person</SectionTitle>
+      <SectionTitle>Whose voice it is</SectionTitle>
       <ToggleSwitch
         label="A cloned voice of a real person"
         hint={
@@ -624,8 +669,10 @@ function CloneSection({ voice }: { voice: HostedVoice }) {
             : "Clients see the name above. Record the speaker's consent once."
         }
         checked={voice.person_clone || recording}
-        disabled={voice.person_clone_fixed || markFeedback.status === "pending"}
+        disabled={voice.person_clone_fixed}
+        status={markFeedback.status === "idle" && justRecorded ? "success" : markFeedback.status}
         onChange={(on) => {
+          setJustRecorded(false);
           // With no consent on file the server refuses the bare mark on an offered voice, so
           // switching on opens the consent form; recording it sets the mark too.
           if (on && consent) markFeedback.run({ voice_id: voice.voice_id, person_clone: true });
@@ -646,7 +693,7 @@ function CloneSection({ voice }: { voice: HostedVoice }) {
         <div className="mt-4 space-y-3">
           {consent && !recording ? (
             <>
-              <SettingRows>
+              <SettingRows className={FACTS}>
                 <SettingRow label="Speaker" value={consent.speaker_name} />
                 <SettingRow label="Consented on" value={formatDay(consent.consented_on)} />
                 <SettingRow label="Statement" value={consent.statement} />
@@ -674,14 +721,26 @@ function CloneSection({ voice }: { voice: HostedVoice }) {
                   }
                 />
               </SettingRows>
-              <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setRecording(true)}>
+              <button
+                ref={replace}
+                type="button"
+                className={SECONDARY_BUTTON_SM}
+                onClick={() => {
+                  setJustRecorded(false);
+                  setRecording(true);
+                }}
+              >
                 Replace the consent record
               </button>
             </>
           ) : (
             <ConsentForm
               voice={voice}
-              onDone={() => setRecording(false)}
+              onDone={() => {
+                setRecording(false);
+                setJustRecorded(true);
+                arrive();
+              }}
               onCancel={consent || !voice.person_clone ? () => setRecording(false) : undefined}
             />
           )}
@@ -717,16 +776,14 @@ function ConsentForm({
   onCancel?: () => void;
 }) {
   const record = useRecordConsent();
-  const recordFeedback = useActionFeedback(record, {
-    errorDisplay: "inline",
-    successToast: "Consent recorded",
-  });
+  const recordFeedback = useActionFeedback(record, { errorDisplay: "inline" });
   const ids = { speaker: useId(), statement: useId() };
   const today = istDateStamp();
-  // Closed from an effect so the toast is raised before the form unmounts.
   useEffect(() => {
     if (recordFeedback.status === "success") onDone();
-  }, [recordFeedback.status, onDone]);
+    // `onDone` is a new function on every render of the section.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordFeedback.status]);
   const [speaker, setSpeaker] = useState("");
   const [consentedOn, setConsentedOn] = useState(today);
   const [statement, setStatement] = useState(DEFAULT_STATEMENT);
@@ -798,6 +855,15 @@ function ConsentForm({
           variant="primary-sm"
           status={recordFeedback.status}
           disabled={!complete}
+          waitingFor={
+            speaker.trim() === ""
+              ? "Write the speaker's name."
+              : statement.trim() === ""
+                ? "Write what they agreed to."
+                : complete
+                  ? null
+                  : "Pick a date up to today."
+          }
           pendingLabel="Recording…"
         >
           Record consent

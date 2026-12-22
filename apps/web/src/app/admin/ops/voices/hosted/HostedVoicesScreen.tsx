@@ -12,11 +12,10 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageStack } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
-  NoticeBox,
   PRIMARY_BUTTON,
-  PRIMARY_BUTTON_SM,
-  ProblemNotice,
+  SECONDARY_BUTTON_SM,
   formatCount,
+  formatCountOf,
 } from "@/components/ui";
 import type { HostedVoices } from "@/lib/api/opsHostedVoices";
 import { useRefreshVoiceCatalogue } from "@/lib/api/opsVoices";
@@ -71,7 +70,11 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
   const [filters, setFilters] = useState<VoiceFilters>(NO_FILTERS);
   const [more, setMore] = useState(false);
   const refresh = useRefreshVoiceCatalogue();
-  const refreshFeedback = useActionFeedback(refresh, { errorDisplay: "inline" });
+  // The answer is a toast: a line above the list moved the whole page under the reader.
+  const refreshFeedback = useActionFeedback(refresh, {
+    errorTitle: "The voices could not be re-read",
+    successToast: (answer) => answer.note,
+  });
 
   const voices = added.voices;
   const filtered = applyFilters(voices, filters);
@@ -82,45 +85,45 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
   const open = openId ? voices.find((v) => v.voice_id === openId) : undefined;
   const set = (patch: Partial<VoiceFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const openAdd = () => setAdding(true);
-  const silent = voices.filter((v) => v.state !== "archived" && !v.preview_available).length;
+  const kept = voices.filter((v) => v.state !== "archived");
+  const silent = kept.filter((v) => !v.preview_available).length;
+  const archived = voices.length - kept.length;
+  // Archived voices are out of the list until asked for, so they are out of its count too.
+  const listed = filters.state === NO_FILTERS.state ? kept.length : voices.length;
+
+  const studio = <StudioVoicesCard onRefresh={() => refreshFeedback.run()} refreshing={refreshFeedback.status} />;
 
   return (
     <PageStack>
       <PageTop
         summary={
           <>
-            Clients can choose{" "}
-            <b>
-              {formatCount(added.offered)} {added.offered === 1 ? "voice" : "voices"}
-            </b>
-            .{" "}
-            {silent > 0 ? (
-              <>
-                <b>{formatCount(silent)} added</b> {silent === 1 ? "voice has" : "voices have"} no preview.{" "}
-              </>
-            ) : null}
-            Clients choose only from the voices offered here, and can listen to each one first.
+            Clients can choose <b>{formatCountOf(added.offered, "voice")}</b>.{" "}
+            {silent > 0 ? `${formatCount(silent)} added ${silent === 1 ? "voice has" : "voices have"} no preview. ` : null}
+            <InfoTip label="Where these voices come from">
+              <p>
+                The Clear voices of Sarvam, Gnani and Koyal, and the Studio voices of our Cartesia key:{" "}
+                {formatCount(added.cached)} on the platform in all.
+              </p>
+              <p>
+                Refresh reads them again. Clone a voice in Cartesia, then refresh: it appears here, not added
+                yet. Nothing here changes an agent or a call.
+              </p>
+            </InfoTip>
           </>
         }
         actions={
           <>
-            <div className="flex items-center gap-0.5">
-              <ActionButton
-                variant="secondary"
-                status={refreshFeedback.status}
-                pendingLabel="Reading…"
-                successLabel="Refreshed"
-                onClick={() => refreshFeedback.run()}
-              >
-                <RefreshCw aria-hidden className="h-4 w-4" />
-                Refresh
-              </ActionButton>
-              <InfoTip label="Refresh">
-                Re-reads the Clear voices of Sarvam, Gnani and Koyal and the Studio voices of our Cartesia
-                key. Clone a voice in Cartesia, then refresh: it appears here, not added yet.
-                Nothing here changes an agent or a call.
-              </InfoTip>
-            </div>
+            <ActionButton
+              variant="secondary"
+              status={refreshFeedback.status}
+              pendingLabel="Reading…"
+              successLabel="Refreshed"
+              onClick={() => refreshFeedback.run()}
+            >
+              <RefreshCw aria-hidden className="h-4 w-4" />
+              Refresh
+            </ActionButton>
             <button type="button" className={PRIMARY_BUTTON} onClick={openAdd}>
               <Plus aria-hidden className="h-4 w-4" />
               Add voices
@@ -129,24 +132,15 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
         }
       />
 
-      {refresh.data && (
-        <NoticeBox tone="neutral" title="The voice platform was re-read">
-          <p className="mt-1">{refresh.data.note}</p>
-        </NoticeBox>
-      )}
-      {refresh.error != null && <ProblemNotice error={refresh.error} />}
-
       {/* Studio's steps lead while one is left to do, and follow the list once it is ready. */}
-      {added.studio_ready ? null : <StudioVoicesCard />}
+      {added.studio_ready ? null : studio}
 
       <Section
         panel
         title="Offered voices"
         action={
           <p className="text-meta tabular-nums text-ink-muted">
-            {formatCount(added.offered)} offered{" · "}
-            {formatCount(voices.length)} added{" · "}
-            {formatCount(added.cached)} on the platform
+            {formatCount(added.offered)} of {formatCount(kept.length)} offered
           </p>
         }
       >
@@ -165,7 +159,14 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
             }
             active={activeFilters(filters, set)}
             onClearAll={() => setFilters(NO_FILTERS)}
-            count={{ shown: filtered.length, total: voices.length, noun: "voice" }}
+            count={{ shown: filtered.length, total: listed, noun: "voice" }}
+            tools={
+              archived > 0 && filters.state === NO_FILTERS.state ? (
+                <button type="button" className={TEXT_ACTION} onClick={() => set({ state: "archived" })}>
+                  Show {formatCount(archived)} archived
+                </button>
+              ) : undefined
+            }
             filters={
               <>
               <TierChips value={filters.tier} onChange={(tier) => set({ tier })} countOf={tierCount} />
@@ -228,7 +229,7 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
           onClearFilters={isFiltered(filters) ? () => setFilters(NO_FILTERS) : undefined}
           emptyAction={
             voices.length === 0 ? (
-              <button type="button" className={PRIMARY_BUTTON_SM} onClick={openAdd}>
+              <button type="button" className={SECONDARY_BUTTON_SM} onClick={openAdd}>
                 <Plus aria-hidden className="h-4 w-4" />
                 Add voices
               </button>
@@ -238,9 +239,9 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
         </div>
       </Section>
 
-      {added.studio_ready ? <StudioVoicesCard /> : null}
-      <ClearCompanyCard company="gnani" />
-      <ClearCompanyCard company="koyal" />
+      {added.studio_ready ? studio : null}
+      <ClearCompanyCard company="gnani" onAdd={openAdd} />
+      <ClearCompanyCard company="koyal" onAdd={openAdd} />
       <MaynaHearingCard />
 
       {adding && <AddVoicesDrawer onClose={() => setAdding(false)} />}

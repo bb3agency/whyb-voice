@@ -11,9 +11,19 @@ import { Drawer } from "@/components/console/drawer";
 import { InfoTip } from "@/components/console/infoTip";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { ANY_LENGTH_LABEL, NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice, Skeleton, formatCount, formatRupeeRateExact } from "@/components/ui";
+import {
+  ANY_LENGTH_LABEL,
+  NoticeBox,
+  SECONDARY_BUTTON_SM,
+  Skeleton,
+  formatCount,
+  formatRupeeRateExact,
+} from "@/components/ui";
+import { LANGUAGE_NAMES } from "@/lib/agentState";
 import { useMaynaHearing, type MaynaHearing } from "@/lib/api/opsHostedVoices";
+import { lookup } from "@/lib/lookup";
 
+import { ReadFailure } from "../../ReadFailure";
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
 
 const TITLE = "Mayna hearing";
@@ -99,7 +109,9 @@ function StayWithSarvam({ data }: { data: MaynaHearing }) {
             <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
               {agent.agent_name}
             </Link>
-            <span className="text-meta text-ink-muted">{`, ${agent.tenant_name}: ${agent.languages.join(", ")}`}</span>
+            <p className="text-meta text-ink-muted">
+              {`${agent.tenant_name}: ${agent.languages.map((tag) => lookup(LANGUAGE_NAMES, tag) ?? tag).join(", ")}`}
+            </p>
           </li>
         ))}
       </ul>
@@ -122,7 +134,11 @@ export function MaynaHearingCard() {
   if (asked.error != null) {
     return (
       <Section panel title={TITLE}>
-        <ProblemNotice error={asked.error} onRetry={() => void asked.refetch()} />
+        <ReadFailure
+          error={asked.error}
+          what="Whether Mayna is ready could not be read"
+          onRetry={() => void asked.refetch()}
+        />
       </Section>
     );
   }
@@ -145,7 +161,7 @@ export function MaynaHearingCard() {
     state: step.done ? "done" : "todo",
     detail: step.done ? undefined : step.detail,
     action: step.done ? undefined : (
-      <Link href={step.go.href} className={step === next ? PRIMARY_BUTTON_SM : TEXT_ACTION}>
+      <Link href={step.go.href} className={step === next ? SECONDARY_BUTTON_SM : TEXT_ACTION}>
         {step.go.label}
       </Link>
     ),
@@ -176,7 +192,14 @@ export function MaynaHearingCard() {
         </NoticeBox>
       ) : null}
 
-      <Checklist label="Before Mayna can be switched on" items={items} collapsible defaultOpen={!data.ready} />
+      {data.enabled && data.ready ? null : (
+        <Checklist
+          label={data.enabled ? "Still to do" : "Before Mayna can be switched on"}
+          items={items}
+          collapsible
+          defaultOpen={!data.ready}
+        />
+      )}
 
       {testing.length > 0 && !data.enabled ? (
         <ul aria-label="Accounts testing Mayna" className="flex flex-wrap gap-x-4 gap-y-1">
@@ -194,14 +217,14 @@ export function MaynaHearingCard() {
         {data.enabled ? null : (
           <>
             <ActionButton
-              variant={data.can_test && !inUse ? "primary-sm" : "secondary-sm"}
+              variant="secondary-sm"
               waitingFor={data.can_test || inUse ? null : "Do the steps above first, except telling clients."}
               onClick={() => setMove("test")}
             >
               {testing.length === 0 ? "Test on chosen accounts" : "Change test accounts"}
             </ActionButton>
             <ActionButton
-              variant={data.ready && inUse ? "primary-sm" : "secondary-sm"}
+              variant="secondary-sm"
               waitingFor={data.ready ? null : "Do the steps above first."}
               onClick={() => setMove("on")}
             >

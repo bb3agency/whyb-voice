@@ -1,12 +1,14 @@
 "use client";
 
 import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
+import { WaitingTable } from "@/components/arc/waiting";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { NoticeBox, RestrictionNote } from "@/components/ui";
 import { useHostedVoices, type HostedVoices } from "@/lib/api/opsHostedVoices";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 
+import { ReadFailure } from "../ReadFailure";
 import { HostedVoicesScreen } from "./hosted/HostedVoicesScreen";
 
 type Fact = { key: string; label: string; value: string };
@@ -48,19 +50,27 @@ export default function VoicesPage() {
       <PageTop summary="Clients choose only from the voices offered here." />
       {access.refused ? (
         // The refusal INSTEAD of the screen: a permission working as designed, not an outage.
-        <RestrictionNote reason={access.reason} />
+        <Panel>
+          <RestrictionNote reason={access.reason} />
+        </Panel>
       ) : hosted.error != null ? (
         <Panel>
-          <ProblemNotice error={hosted.error} onRetry={() => void hosted.refetch()} />
+          <ReadFailure
+            error={hosted.error}
+            what="The voices could not be read"
+            onRetry={() => void hosted.refetch()}
+          />
         </Panel>
       ) : !data ? (
         <Panel>
-          <Skeleton rows={8} label="Loading the voices this platform offers" />
+          <WaitingTable rows={10} columns={5} label="Loading the voices this platform offers" />
         </Panel>
       ) : (
-        <NoticeBox tone="neutral" title="No voices to manage here">
-          <p className="mt-1">{data.note}</p>
-        </NoticeBox>
+        <Panel>
+          <NoticeBox tone="neutral" title="No voices to manage here">
+            <p className="mt-1">{data.note}</p>
+          </NoticeBox>
+        </Panel>
       )}
     </PageStack>
   );

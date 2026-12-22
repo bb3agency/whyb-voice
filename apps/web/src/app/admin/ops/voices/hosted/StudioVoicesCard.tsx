@@ -3,18 +3,20 @@
 import Link from "next/link";
 
 import { StatusPill } from "@/components/admin/kit";
+import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { InfoTip } from "@/components/console/infoTip";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { configHref } from "@/app/admin/ops/config/configSections";
 import {
-  PRIMARY_BUTTON_SM,
-  ProblemNotice,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
 } from "@/components/ui";
 import { useStudioVoices, type StudioVoices } from "@/lib/api/opsHostedVoices";
+
+import { ReadFailure } from "../../ReadFailure";
 
 // Each step lands on the panel or key it names (`configHref`).
 const KEYS_HREF = configHref("credentials", { credential: "cartesia_api_key" });
@@ -26,7 +28,7 @@ type Step = {
   label: string;
   done: boolean;
   detail: string;
-  /** The page that does the step, or null when Refresh at the top of the Voices page does. */
+  /** The page that does the step, or null when a refresh of the voices does. */
   go: { href: string; label: string } | null;
 };
 
@@ -46,14 +48,14 @@ export function studioSteps(data: StudioVoices): Step[] {
     },
     {
       id: "minute",
-      label: "Attest the Studio minute rate",
+      label: "Record the Studio minute rate",
       done: data.minute_attested,
       detail: "What one minute of a Studio call costs us.",
       go: { href: MINUTE_HREF, label: "Open prices" },
     },
     {
       id: "voice-price",
-      label: "Attest the Cartesia voice price",
+      label: "Record Cartesia's voice price",
       done: data.synthesis_priced,
       detail: "A Studio minute carries Cartesia's charge as a second cost.",
       go: { href: VOICE_PRICE_HREF, label: "Open prices" },
@@ -62,20 +64,24 @@ export function studioSteps(data: StudioVoices): Step[] {
       id: "listed",
       label: "List the Studio voices",
       done: data.voices_listed,
-      detail: "Press Refresh at the top of this page.",
+      detail: "Reads the voices of our Cartesia key.",
       go: null,
     },
   ];
 }
 
-/** Studio: our Cartesia key. A checklist with the one next step as the primary link. */
-export function StudioVoicesCard() {
+/** Studio: our Cartesia key. A checklist with the one next step as a button. */
+export function StudioVoicesCard({ onRefresh, refreshing }: { onRefresh: () => void; refreshing: FeedbackStatus }) {
   const studio = useStudioVoices(true);
 
   if (studio.error != null) {
     return (
       <Section panel title="Studio voices">
-        <ProblemNotice error={studio.error} onRetry={() => void studio.refetch()} />
+        <ReadFailure
+          error={studio.error}
+          what="Whether Studio is ready could not be read"
+          onRetry={() => void studio.refetch()}
+        />
       </Section>
     );
   }
@@ -95,12 +101,21 @@ export function StudioVoicesCard() {
     label: step.label,
     state: step.done ? "done" : "todo",
     detail: step.done ? undefined : step.detail,
-    action:
-      step.done || step.go === null ? undefined : (
-        <Link href={step.go.href} className={step === next ? PRIMARY_BUTTON_SM : TEXT_ACTION}>
-          {step.go.label}
-        </Link>
-      ),
+    action: step.done ? undefined : step.go === null ? (
+      <ActionButton
+        variant="secondary-sm"
+        status={refreshing}
+        pendingLabel="Reading…"
+        successLabel="Refreshed"
+        onClick={onRefresh}
+      >
+        Refresh the voices
+      </ActionButton>
+    ) : (
+      <Link href={step.go.href} className={step === next ? SECONDARY_BUTTON_SM : TEXT_ACTION}>
+        {step.go.label}
+      </Link>
+    ),
   }));
 
   return (
@@ -115,12 +130,9 @@ export function StudioVoicesCard() {
         </p>
       </div>
 
-      <Checklist
-        label="Before clients can choose Studio voices"
-        items={items}
-        collapsible
-        defaultOpen={!data.ready}
-      />
+      {data.ready ? null : (
+        <Checklist label="Before clients can choose Studio voices" items={items} collapsible defaultOpen />
+      )}
     </Panel>
   );
 }

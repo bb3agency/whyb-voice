@@ -2,8 +2,10 @@
 
 import { ConfigForm } from "@/app/admin/ops/config/ConfigForm";
 import { etagOf } from "@/app/admin/ops/config/configField";
-import { ProblemNotice, Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui";
 import { useOpsConfig, type ConfigValue } from "@/lib/api/opsConfig";
+
+import { ReadFailure } from "../../ReadFailure";
 
 /** Longer than a saved setting takes to reach every process. */
 export const SETTLES_IN_MS = 20_000;
@@ -22,7 +24,11 @@ export function SettingForm({
   onSaved: () => void;
 }) {
   const config = useOpsConfig();
-  if (config.error != null) return <ProblemNotice error={config.error} onRetry={() => void config.refetch()} />;
+  if (config.error != null) {
+    return (
+      <ReadFailure error={config.error} what="The setting could not be read" onRetry={() => void config.refetch()} />
+    );
+  }
   if (!config.data) return <Skeleton rows={3} label="Reading the setting" />;
   const field = config.data.fields.find((each) => each.key === settingKey);
   const basis = field ? etagOf(field) : null;

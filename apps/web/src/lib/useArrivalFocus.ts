@@ -3,6 +3,11 @@ import { useCallback, useEffect, useRef } from "react";
 /** How long a save may take to redraw the screen (its records are read again first). */
 const WAIT_MS = 10_000;
 
+/** Focus on nothing, or only parked: on a drawer's own panel, or where `MainFocus` rested it. */
+function isLost(at: Element | null): boolean {
+  return at === null || at === document.body || at.matches('[data-focus-rest], [role="dialog"][tabindex="-1"]');
+}
+
 /**
  * Where the reader stands after a save takes its own form off the screen. The pressed button
  * goes with the form and focus falls to the page's body, so a keyboard starts again from the
@@ -22,8 +27,7 @@ export function useArrivalFocus<T extends HTMLElement = HTMLHeadingElement>() {
       asked.current = null;
       return;
     }
-    const at = document.activeElement;
-    if ((at !== null && at !== document.body) || !ref.current) return;
+    if (!isLost(document.activeElement) || !ref.current) return;
     asked.current = null;
     ref.current.focus();
   });

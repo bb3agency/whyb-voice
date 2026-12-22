@@ -17,9 +17,11 @@ import {
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
+  formatCountOf,
 } from "@/components/ui";
 import { useAddHostedVoice, useHostedVoices, type HostedVoice } from "@/lib/api/opsHostedVoices";
 
+import { ReadFailure } from "../../ReadFailure";
 import { FILTER_SELECT, PAGE_SIZE, PlayCell, TierChips, tierText } from "./HostedVoiceList";
 import { NO_FILTERS, accentOf, applyFilters, choices, findByVoiceId, metaLine, type VoiceFilters } from "./voiceFilters";
 
@@ -99,6 +101,20 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
       dirty={count > 0 && !busy}
       footer={
         <>
+          {/* Over the buttons, where the person who pressed one is looking. */}
+          {outcome && !busy && (
+            <div className="min-w-0 basis-full space-y-2" role="status">
+              {outcome.added.length > 0 && (
+                <SavedNote>{`Added ${outcome.added.join(", ")}. Give each a preview, then switch it on.`}</SavedNote>
+              )}
+              {outcome.failed.length > 0 && (
+                <ProblemNotice
+                  error={add.error}
+                  what={`Not added: ${outcome.failed.map((f) => f.label).join(", ")}. Still ticked, to try again`}
+                />
+              )}
+            </div>
+          )}
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
             {outcome && count === 0 ? "Done" : "Cancel"}
           </button>
@@ -115,28 +131,15 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
       }
     >
       {everything.error != null ? (
-        <ProblemNotice error={everything.error} onRetry={() => void everything.refetch()} />
+        <ReadFailure
+          error={everything.error}
+          what="The platform's voices could not be read"
+          onRetry={() => void everything.refetch()}
+        />
       ) : !everything.data ? (
         <Skeleton rows={6} label="Loading every voice on the platform" />
       ) : (
         <div className="space-y-4">
-          {outcome && (
-            <div className="space-y-2" role="status">
-              {outcome.added.length > 0 && (
-                <SavedNote>
-                  {`Added ${outcome.added.join(", ")}. Give each a preview, then switch it on.`}
-                </SavedNote>
-              )}
-              {outcome.failed.length > 0 && (
-                <p className="text-meta text-warn">
-                  {`Not added: ${outcome.failed.map((f) => f.label).join(", ")}. They stay ticked to try again.`}
-                </p>
-              )}
-              {/* The last refusal in full: its title, detail and remediation. */}
-              {add.error != null && <ProblemNotice error={add.error} />}
-            </div>
-          )}
-
           <div className="space-y-3">
             <SearchField
               label="Search voices by name"
@@ -179,8 +182,11 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
               )}
             </div>
             <p className="text-meta tabular-nums text-ink-muted">
-              {formatCount(filtered.length)} of {formatCount(candidates.length)} voices you can add
-              {unsold > 0 && ` · ${formatCount(unsold)} more are in bands we do not sell`}
+              {formatCount(filtered.length)} of {formatCountOf(candidates.length, "voice")} you can add.
+              {unsold > 0 &&
+                (unsold === 1
+                  ? " 1 more is in a band we do not sell."
+                  : ` ${formatCount(unsold)} more are in bands we do not sell.`)}
             </p>
           </div>
 
@@ -211,7 +217,7 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
 
           {filtered.length === 0 ? (
             candidates.length === 0 ? (
-              <EmptyState message="Every voice we can sell is already added." />
+              <EmptyState align="start" message="Every voice we can sell is already added" />
             ) : (
               <EmptyState
                 variant="filtered"
@@ -220,7 +226,7 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
               />
             )
           ) : (
-            <ul className="divide-y divide-line border-y border-line" aria-label="Voices you can add">
+            <ul className="divide-y divide-line" aria-label="Voices you can add">
               {visible.map((voice) => (
                 <CandidateRow
                   key={voice.voice_id}
@@ -262,7 +268,7 @@ function CandidateRow({ voice, checked, onToggle }: { voice: HostedVoice; checke
       />
       {voice.preview_available && <PlayCell voice={voice} />}
       <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer py-1 touch:min-h-11">
-        <span className="block text-body font-medium text-ink [overflow-wrap:anywhere]">{voice.label}</span>
+        <span className="block text-body font-semibold text-ink [overflow-wrap:anywhere]">{voice.label}</span>
         <span className="block text-meta text-ink-muted">
           {meta}
         </span>

@@ -11,9 +11,19 @@ import { InfoTip } from "@/components/console/infoTip";
 import { ActionButton } from "@/components/arc/feedback";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { ANY_LENGTH_LABEL, NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount, formatRupeeRateExact } from "@/components/ui";
+import {
+  ANY_LENGTH_LABEL,
+  NoticeBox,
+  SECONDARY_BUTTON_SM,
+  Skeleton,
+  formatCount,
+  formatRupeeRateExact,
+} from "@/components/ui";
+import { LANGUAGE_NAMES } from "@/lib/agentState";
 import { useClearCompany, type ClearCompany, type ClearCompanyKey } from "@/lib/api/opsHostedVoices";
+import { lookup } from "@/lib/lookup";
 
+import { ReadFailure } from "../../ReadFailure";
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
 
 // Each step lands on the panel, key or setting it names (`configHref`).
@@ -71,7 +81,7 @@ type Step = {
   label: string;
   done: boolean;
   detail: string;
-  /** The page that does the step, or null when Add voices at the top of this one does. */
+  /** The page that does the step, or null when adding a voice here does. */
   go: { href: string; label: string } | null;
 };
 
@@ -104,7 +114,7 @@ export function companySteps(company: ClearCompanyKey, data: ClearCompany): Step
       id: "voices",
       label: `Add a ${facts.name} voice and switch it on`,
       done: data.voices_on > 0,
-      detail: "Press Refresh, then Add voices, at the top of this page.",
+      detail: `No ${facts.name} voice in the list? Press Refresh at the top first.`,
       go: null,
     },
     {
@@ -134,15 +144,18 @@ function TestAccounts({ facts, data, onSaved }: { facts: Facts; data: ClearCompa
     <section aria-label={`Test ${facts.name} on chosen accounts`} className="space-y-2 border-t border-line pt-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h3 className="text-body font-semibold text-ink">Test on chosen accounts</h3>
-        <ActionButton
-          variant={data.can_test && chosen.length === 0 ? "primary-sm" : "secondary-sm"}
-          waitingFor={
-            data.can_test || chosen.length > 0 ? null : "Do the steps above first, except telling clients."
-          }
-          onClick={() => setChoosing(true)}
-        >
-          {chosen.length === 0 ? "Choose accounts" : "Change accounts"}
-        </ActionButton>
+        {/* One element: the button and its reason are two, and would be spread across the row. */}
+        <div>
+          <ActionButton
+            variant="secondary-sm"
+            waitingFor={
+              data.can_test || chosen.length > 0 ? null : "Do the steps above first, except telling clients."
+            }
+            onClick={() => setChoosing(true)}
+          >
+            {chosen.length === 0 ? "Choose accounts" : "Change accounts"}
+          </ActionButton>
+        </div>
       </div>
       <p className="text-body text-ink">
         Only accounts you own or that agreed: their agents&apos; words go to {facts.reader}.
@@ -195,12 +208,12 @@ function AgentsToChange({ name, agents }: { name: string; agents: ClearCompany["
             <Link href={`/admin/tenants/${agent.tenant_id}/agents`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
               {agent.agent_name}
             </Link>
-            <span className="text-meta text-ink-muted">
-              {` · ${agent.tenant_name} · `}
+            <p className="text-meta text-ink-muted">
+              {`${agent.tenant_name}: `}
               {agent.unspoken_language === null
                 ? `the account may not use ${name}`
-                : `the voice does not speak ${agent.unspoken_language}`}
-            </span>
+                : `the voice does not speak ${lookup(LANGUAGE_NAMES, agent.unspoken_language) ?? agent.unspoken_language}`}
+            </p>
           </li>
         ))}
       </ul>
@@ -209,7 +222,7 @@ function AgentsToChange({ name, agents }: { name: string; agents: ClearCompany["
 }
 
 /** Gnani's or Koyal's voices on the Clear level: the switch, and what is still missing before it. */
-export function ClearCompanyCard({ company }: { company: ClearCompanyKey }) {
+export function ClearCompanyCard({ company, onAdd }: { company: ClearCompanyKey; onAdd: () => void }) {
   const facts = FACTS[company];
   const title = `${facts.name} voices`;
   const [settling, setSettling] = useState(false);
@@ -223,7 +236,11 @@ export function ClearCompanyCard({ company }: { company: ClearCompanyKey }) {
   if (asked.error != null) {
     return (
       <Section panel title={title}>
-        <ProblemNotice error={asked.error} onRetry={() => void asked.refetch()} />
+        <ReadFailure
+          error={asked.error}
+          what={`Whether ${title} are ready could not be read`}
+          onRetry={() => void asked.refetch()}
+        />
       </Section>
     );
   }
@@ -243,12 +260,15 @@ export function ClearCompanyCard({ company }: { company: ClearCompanyKey }) {
     label: step.label,
     state: step.done ? "done" : "todo",
     detail: step.done ? undefined : step.detail,
-    action:
-      step.done || step.go === null ? undefined : (
-        <Link href={step.go.href} className={step === next ? PRIMARY_BUTTON_SM : TEXT_ACTION}>
-          {step.go.label}
-        </Link>
-      ),
+    action: step.done ? undefined : step.go === null ? (
+      <button type="button" className={step === next ? SECONDARY_BUTTON_SM : TEXT_ACTION} onClick={onAdd}>
+        Add voices
+      </button>
+    ) : (
+      <Link href={step.go.href} className={step === next ? SECONDARY_BUTTON_SM : TEXT_ACTION}>
+        {step.go.label}
+      </Link>
+    ),
   }));
   const pill = state(data);
 
@@ -267,18 +287,21 @@ export function ClearCompanyCard({ company }: { company: ClearCompanyKey }) {
           </p>
         ) : null}
         {data.ready || data.enabled ? (
-          <Link href={configHref("voice-engine", { setting: facts.switchKey })} className={`${data.enabled ? SECONDARY_BUTTON : PRIMARY_BUTTON_SM} sm:ml-auto`}>
+          <Link href={configHref("voice-engine", { setting: facts.switchKey })} className={`${SECONDARY_BUTTON_SM} sm:ml-auto`}>
             {data.enabled ? "Open the switch" : "Switch on"}
           </Link>
         ) : null}
       </div>
 
-      <Checklist
-        label={`Before ${title} can be switched on`}
-        items={items}
-        collapsible
-        defaultOpen={!data.ready}
-      />
+      {/* On and complete, there is nothing "before" it any more. */}
+      {data.enabled && data.ready ? null : (
+        <Checklist
+          label={data.enabled ? "Still to do" : `Before ${title} can be switched on`}
+          items={items}
+          collapsible
+          defaultOpen={!data.ready}
+        />
+      )}
       {/* On for every client, there is nothing left to try on a few. */}
       {data.enabled ? null : <TestAccounts facts={facts} data={data} onSaved={() => setSettling(true)} />}
       <AgentsToChange name={facts.name} agents={data.agents_to_change} />

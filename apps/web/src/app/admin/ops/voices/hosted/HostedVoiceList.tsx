@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { LIST_HEAD, ROW_HOVER, StatusPill } from "@/components/admin/kit";
@@ -21,9 +21,9 @@ import { lookup } from "@/lib/lookup";
 
 import { metaLine, type TierFilter } from "./voiceFilters";
 
-/** A filter-bar select drawn like `FilterChip`, so the bar reads as one row of filters. */
+/** A filter-bar select as tall and as small as a `FilterChip`, so the bar reads as one row of filters. */
 export const FILTER_SELECT =
-  "rounded-full border border-line bg-surface py-1.5 pl-3 pr-2 text-xs font-medium text-ink-muted touch:min-h-11 hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:hover:bg-white/5";
+  "h-[1.875rem] rounded-full border border-line bg-surface pl-3 pr-2 text-xs font-emphasis text-ink-muted touch:min-h-11 hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:hover:bg-white/5";
 
 /** The tier filter both voice lists share: "All tiers", Clear, Studio, each with its count when given. */
 export function TierChips({
@@ -54,6 +54,9 @@ export function TierChips({
 /** How many rows a list shows before "Show more": enough to scan, few enough to stay quick. */
 export const PAGE_SIZE = 25;
 
+/** On the page itself fewer come first: the set-up cards under the list are work to do too. */
+const SHOWN_FIRST = 10;
+
 /**
  * "2 agents: 1 live, 1 ready" — every agent on the voice across every client, by use (D-880).
  * A ready or draft agent counts: archiving the voice would leave it showing no voice.
@@ -82,14 +85,14 @@ export function tierText(voice: HostedVoice): { tier: string; detail: string | n
 }
 
 /**
- * Why the Offered switch cannot be moved, or null. Said beside the switch rather than letting
- * the click be refused.
+ * Why the Offered switch cannot be turned on, or null. Said beside the switch rather than letting
+ * the click be refused. A voice already on can always be turned off.
  */
 export function switchBlocked(voice: HostedVoice): string | null {
+  if (voice.state === "enabled") return null;
   if (voice.withdrawn_at !== null) return "No longer on the platform";
   if (!voice.sold) return "In a band we do not sell";
-  if (voice.clone_blocker && voice.state !== "enabled") return voice.clone_blocker;
-  return null;
+  return voice.clone_blocker;
 }
 
 /**
@@ -110,7 +113,7 @@ export function HostedVoiceList({
   onClearFilters?: () => void;
   onOpen: (voiceId: string) => void;
 }) {
-  const [shown, setShown] = useState(PAGE_SIZE);
+  const [shown, setShown] = useState(SHOWN_FIRST);
   if (voices.length === 0) {
     return onClearFilters ? (
       <EmptyState variant="filtered" message={empty} onClear={onClearFilters} />
@@ -150,7 +153,7 @@ export function HostedVoiceList({
   );
 }
 
-/** The play control, or a quiet placeholder of the same size so names stay aligned. */
+/** The play control, or its empty place so names stay aligned: "No preview" beside the name says why. */
 export function PlayCell({ voice }: { voice: HostedVoice }) {
   if (voice.preview_available) {
     return (
@@ -163,20 +166,16 @@ export function PlayCell({ voice }: { voice: HostedVoice }) {
       />
     );
   }
-  return (
-    <span
-      aria-hidden
-      className="inline-block h-9 w-9 shrink-0 rounded-full border border-dashed border-line touch:h-11 touch:w-11"
-    />
-  );
+  return <span aria-hidden className="inline-block w-9 shrink-0 touch:w-11" />;
 }
 
-/** Small state words under a name: only the ones that ask for attention. */
+/** Small state words under a name: only the ones that ask for attention, or say why it is not offered. */
 export function VoicePills({ voice }: { voice: HostedVoice }) {
   return (
     <>
       {!voice.preview_available && <StatusPill tone="warn">No preview</StatusPill>}
       {voice.state === "archived" && <StatusPill>Archived</StatusPill>}
+      {!voice.sold && <StatusPill>In a band we do not sell</StatusPill>}
       {voice.withdrawn_at !== null && <StatusPill tone="stop">Gone from the platform</StatusPill>}
       {voice.person_clone && <StatusPill>Real person&rsquo;s clone</StatusPill>}
       {voice.clone_blocker && <StatusPill tone="warn">{voice.clone_blocker}</StatusPill>}
@@ -187,8 +186,14 @@ export function VoicePills({ voice }: { voice: HostedVoice }) {
 
 function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: string) => void }) {
   const setState = useSetHostedState();
-  // The switch's own position is the success; a refusal is printed under the name.
+  // Saving and Saved stand under the switch; a refusal goes across the row, under everything.
   const setStateFeedback = useActionFeedback(setState, { errorDisplay: "inline" });
+  const said = useRef<HTMLDivElement>(null);
+  const refused = setState.error != null;
+  // The last row on a phone's screen opens its refusal under the window's edge.
+  useEffect(() => {
+    if (refused) said.current?.scrollIntoView?.({ block: "nearest" });
+  }, [refused]);
   const { tier } = tierText(voice);
   const blocked = switchBlocked(voice);
   const meta = metaLine(voice);
@@ -205,10 +210,14 @@ function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: str
           type="button"
           onClick={() => onOpen(voice.voice_id)}
           aria-describedby={metaId}
-          className="group inline-flex max-w-full items-center gap-1 rounded-sm text-left text-body font-medium text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+          className="max-w-full rounded-sm text-left text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
         >
-          <span className="min-w-0 [overflow-wrap:anywhere]">{voice.label}</span>
-          <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
+          {voice.label}
+          {/* The word joiner keeps the arrow with the name's last word. */}
+          <span aria-hidden className="text-ink-faint">
+            {"\u2060"}
+            <ChevronRight className="ml-1 inline-block h-3.5 w-3.5 align-[-2px]" />
+          </span>
         </button>
         <p id={metaId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
           {meta && <span>{meta}</span>}
@@ -220,16 +229,11 @@ function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: str
           </span>
           <VoicePills voice={voice} />
         </p>
-        {setState.error != null && (
-          <div className="mt-2">
-            <ProblemNotice error={setState.error} />
-          </div>
-        )}
       </div>
       {/* The platform band is the same on every Clear row, so it is in the detail, not here. */}
       <p className="hidden text-body text-ink md:block">{tier}</p>
       <p className="hidden text-body tabular-nums text-ink-muted md:block">{usedBy(voice.used_by)}</p>
-      <div className="flex justify-end">
+      <div className="relative flex justify-end">
         <ToggleSwitch
           label={
             <span className="sr-only">
@@ -241,7 +245,15 @@ function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: str
           disabled={setStateFeedback.status === "pending" || blocked !== null}
           onChange={(on) => setStateFeedback.run({ voice_id: voice.voice_id, state: on ? "enabled" : "disabled" })}
         />
+        <span role="status" className="absolute right-0 top-full whitespace-nowrap text-meta text-ink-muted empty:hidden touch:-mt-2.5">
+          {setStateFeedback.status === "pending" ? "Saving" : setStateFeedback.status === "success" ? "Saved" : null}
+        </span>
       </div>
+      {refused && (
+        <div ref={said} className="col-span-full scroll-mb-4 pt-1">
+          <ProblemNotice error={setState.error} what={`${voice.label} was not changed`} />
+        </div>
+      )}
     </li>
   );
 }
