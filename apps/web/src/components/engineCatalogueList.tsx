@@ -265,7 +265,7 @@ export function EngineVoiceList({
         </div>
       ) : unnamed ? (
         <p className="text-body text-ink">
-          This agent&apos;s voice is no longer on the list. {control ? "Pick one below to change it." : null}
+          This agent&apos;s voice is no longer on the list. {control && !lockReason ? "Pick one below to change it." : null}
         </p>
       ) : null}
       <ShelfFilterBar voices={onOffer} filters={filters} onChange={setFilter} />
@@ -606,8 +606,8 @@ function RungPrice({ price, surcharge }: { price: VoiceMinutePrice; surcharge: s
   return (
     <div className="mt-1 text-meta">
       <p className="font-semibold text-ink">
-        {words.charAt(0).toUpperCase() + words.slice(1)}
-        {price.kind === "from" && price.trial ? `. ${FREE_ON_TRIAL}.` : ""}
+        {words}
+        {price.kind === "card" && price.trial ? `. ${FREE_ON_TRIAL}.` : ""}
       </p>
       {surcharge !== null && price.kind !== "unknown" && (
         <p className="text-ink-muted">+ {formatINRExact(surcharge)} a minute for the AI model</p>

@@ -362,7 +362,7 @@ export function AutoRechargePanel({
             />
           ) : (
             <p className="text-meta text-ink-muted">
-              {write.reason ?? "Only the account owner can change auto top-up."}
+              {write.reason ?? "Only an account owner can change auto top-up."}
             </p>
           )}
           {canManage && (edited || (savingAmounts && saveFeedback.status !== "idle")) && (

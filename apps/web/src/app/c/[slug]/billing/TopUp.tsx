@@ -33,7 +33,7 @@ import {
 import { useWriteAccess } from "@/lib/api/hooks";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
-import { formatPayableINR } from "@/lib/numberDisplay";
+import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 import type { CreditLanding } from "@/lib/api/wallet";
 import { paymentFailedProblem } from "@/lib/razorpayCheckout";
 import { ApiProblem, type Session } from "@/lib/api/client";
@@ -43,7 +43,6 @@ import {
   VOICE_TIERS,
   formatWhole,
   lapseDateFromToday,
-  packForAmount,
   packMinutes,
   packRate,
   tierLabels,
@@ -59,12 +58,12 @@ import { CUSTOM, type TopUpPayment } from "./useTopUpPayment";
  * One optional question first ("minutes you call in a month"), which selects the smallest
  * pack that covers it; then the packs as radio cards (one tab stop, arrow keys, "selected"
  * read aloud), each showing its amount and what it buys on each voice in one line; then
- * ONE button. The per-minute rates differ by pack, so they are stated once, for the
- * selection, rather than repeated on every card.
+ * ONE button. Every pack sells a minute at the same price (D-1182), so the price stands once,
+ * over the packs.
  *
  * Nothing is computed about money here: every amount, rate and minute count is the
- * server's, formatted by the shared formatters, and the pack a free amount buys at is the
- * server's rule (`packForAmount`). The server prices the intent and remains the authority.
+ * server's, formatted by the shared formatters. The server prices the intent and remains
+ * the authority.
  *
  * ## The payment
  *
@@ -247,7 +246,6 @@ export function TopUp({
             onMonthly={payment.setMonthly}
             band={band}
             disabled={!write.allowed || asking}
-            selected={selected}
           />
         )}
       </div>
@@ -363,13 +361,11 @@ type TopUpBand = { min: string; max: string };
 
 type Selection =
   | { kind: "pack"; pack: CreditPack; amount: string }
-  | { kind: "custom"; pack: CreditPack; amount: string };
+  | { kind: "custom"; amount: string };
 
 /**
- * What the reader has chosen, and the pack whose rates it buys at — or `null` while the
- * choice is incomplete. A free amount takes the rates of the largest pack it reaches (the
- * server's rule, `billing/service.py::lot_rates_for_amount`), and states nothing until it
- * is an amount the server would accept, so a half-typed figure never flickers a rate.
+ * What the reader has chosen, or `null` while the choice is incomplete: a free amount counts
+ * only once it is one the server would accept.
  */
 function selection(
   packs: CreditPack[],
@@ -382,8 +378,7 @@ function selection(
     if (compareMoney(amount, band.min) < 0 || compareMoney(amount, band.max) > 0) {
       return null;
     }
-    const pack = packForAmount(packs, amount);
-    return pack ? { kind: "custom", pack, amount } : null;
+    return { kind: "custom", amount };
   }
   const pack = packs.find((candidate) => candidate.pack_id === choice);
   return pack ? { kind: "pack", pack, amount: pack.amount_inr } : null;
@@ -454,10 +449,8 @@ function OrderPanel({
  *   of Studio calling covers it on Clear too, and the voice is chosen per agent, later.
  * - **Radio cards, not a button per card.** One selection and one button at the bottom: a
  *   grid of six "Pay" buttons was six competing primary actions.
- * - **The rate is stated once, for the selection.** Every pack has its own pair of rates
- *   (a bigger pack buys a cheaper minute, D-547); repeating both on all six cards was the
- *   noise the founder named. The card carries what a reader compares — the amount and the
- *   minutes — and the line under the grid carries the price of the one they chose.
+ * - **The price of a minute is stated once, over the packs**, because it is the same whatever
+ *   is chosen (D-1182). The card carries what a reader compares: the amount and the minutes.
  *
  * The catalogue is rendered as sent: no pack count or price is assumed here.
  */
@@ -472,7 +465,6 @@ function PackPicker({
   onMonthly,
   band,
   disabled,
-  selected,
 }: {
   card: CreditPacks;
   labels: TierLabels | undefined;
@@ -484,7 +476,6 @@ function PackPicker({
   onMonthly: (minutes: string) => void;
   band: TopUpBand;
   disabled: boolean;
-  selected: Selection | null;
 }) {
   const fieldId = useId();
   const answerId = useId();
@@ -499,7 +490,10 @@ function PackPicker({
     : null;
 
   const changesOn = card.next_change ? formatISTDate(card.next_change.effective_from) : null;
-  const later = laterRates(card, selected);
+  const now = card.packs[0];
+  const next = card.next_change?.packs[0];
+  const sameNext =
+    now !== undefined && next !== undefined && VOICE_TIERS.every((tier) => packRate(now, tier) === packRate(next, tier));
 
   return (
     <div className="space-y-5">
@@ -549,6 +543,26 @@ function PackPicker({
 
       <fieldset className="min-w-0" disabled={disabled}>
         <legend className="text-body font-semibold text-ink">Amount to add</legend>
+        {/* Named for both qualities or not printed at all. Said over the choices, because the
+            price a purchase freezes is fixed the moment it lands (D-547). */}
+        {now && labels ? (
+          <p className="mt-1 text-body text-ink-muted">
+            <MinutePrice pack={now} labels={labels} />
+          </p>
+        ) : null}
+        {changesOn && !sameNext ? (
+          /* A scheduled card (D-550): said before the button, since what is bought today keeps
+             today's price and what is bought after the day does not. */
+          <p className="mt-1 text-body text-ink-muted">
+            {next && labels ? (
+              <>
+                From {changesOn}: <MinutePrice pack={next} labels={labels} />
+              </>
+            ) : (
+              <>The price of a minute changes on {changesOn}.</>
+            )}
+          </p>
+        ) : null}
         <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {card.packs.map((pack) => {
             const fits = match !== null && match.pack.pack_id === pack.pack_id;
@@ -603,26 +617,7 @@ function PackPicker({
         <OwnAmount amount={amount} onAmount={onAmount} band={band} disabled={disabled} takeFocus={typeAmount} />
       )}
 
-      {/* THE RATE, ONCE, for what is chosen — before the button, because the rates a
-          purchase freezes are fixed the moment it lands (D-547). Named for both qualities
-          or not printed at all. */}
       <div className="space-y-1.5 text-body text-ink-muted">
-        <p role="status" aria-label="What this amount buys" className="text-ink">
-          {selected && labels ? <RatesLine selected={selected} labels={labels} /> : null}
-        </p>
-        {changesOn && (selected === null || !labels || later !== null) ? (
-          /* A scheduled card (D-550): said before the button, since what is bought today keeps
-             today's rates and what is bought after the day does not. */
-          <p>
-            {later !== null && labels ? (
-              <>
-                From {changesOn}: <RatesLine selected={later} labels={labels} />
-              </>
-            ) : (
-              <>Rates change on {changesOn}.</>
-            )}
-          </p>
-        ) : null}
         {lapse && (
           /* D-900: the term and its date are on screen before the button; what it does not
              change (credit already held) is one tap away. */
@@ -632,15 +627,13 @@ function PackPicker({
         )}
         {(labels || lapse) && (
           <Why label="Details">
-            {selected && labels && (
-              <p>These rates stay with this credit until it is spent.</p>
-            )}
+            {labels && <p>This credit keeps today&rsquo;s price until it is spent.</p>}
             {labels && (
               /* The client sets the voice themselves (D-586): `PATCH /v1/agents/{id}/voice`
                  is on `owner` and `staff`, with the picker on their own agent screen. */
               <p>
-                Every pack buys both voice qualities, and the rate a call uses is set per
-                agent. You choose that on each agent&rsquo;s own screen.
+                Your credit works on both voices. You choose the voice on each agent&rsquo;s own
+                screen, and its calls use that voice&rsquo;s price.
               </p>
             )}
             {lapse && <p>Credit you already hold keeps the terms it was bought on.</p>}
@@ -683,41 +676,17 @@ function OwnAmount({
   );
 }
 
-/**
- * The rate pair for the selection on one line ("₹5/min on Clear · ₹7/min on Studio"), and for
- * a free amount, whose rates it borrows, on a second.
- */
-function RatesLine({ selected, labels }: { selected: Selection; labels: TierLabels }) {
-  return (
-    <>
-      {VOICE_TIERS.map((tier, index) => (
-        <span key={tier}>
-          {index > 0 ? " · " : ""}
-          <strong className="font-semibold tabular-nums">
-            {formatINR(packRate(selected.pack, tier))}/min
-          </strong>{" "}
-          on {labels[tier]}
-        </span>
-      ))}
-      {selected.kind === "custom" && (
-        <span className="block text-ink-muted">
-          At the {formatINR(selected.pack.amount_inr)} pack&rsquo;s rates
-        </span>
-      )}
-    </>
-  );
-}
-
-/**
- * The same choice at the scheduled card's rates, or null when nothing is scheduled, nothing is
- * chosen, or this pack costs the same on it. Matched by pack, which is the row the server prices.
- */
-function laterRates(card: CreditPacks, selected: Selection | null): Selection | null {
-  const pack = card.next_change?.packs.find((p) => p.pack_id === selected?.pack.pack_id);
-  if (!selected || !pack) return null;
-  return VOICE_TIERS.some((tier) => packRate(pack, tier) !== packRate(selected.pack, tier))
-    ? { kind: "pack", pack, amount: selected.amount }
-    : null;
+/** What a minute costs on each voice, to the paisa: "₹4.50 a minute on Clear, ₹6.00 on Studio". */
+function MinutePrice({ pack, labels }: { pack: CreditPack; labels: TierLabels }) {
+  return VOICE_TIERS.map((tier, index) => (
+    <span key={tier}>
+      {index > 0 ? ", " : ""}
+      <span className="whitespace-nowrap">
+        <strong className="font-semibold tabular-nums text-ink">{formatINRExact(packRate(pack, tier))}</strong>
+        {index === 0 ? " a minute" : ""} on {labels[tier]}
+      </span>
+    </span>
+  ));
 }
 
 /** Skeleton in the picker's own shape: a field, then a grid of cards. */

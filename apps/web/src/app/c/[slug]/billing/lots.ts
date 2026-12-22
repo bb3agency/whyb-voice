@@ -17,7 +17,7 @@
  * `readVoiceUsage` were re-checking exactly what the compiler proves — and the weaker of
  * two spellings of one wire contract is the one that eventually gets believed. What is
  * left here is the part a type cannot do: the ACCESSORS that pick a vendor-named field by
- * quality (so no screen writes `clear_inr_per_min` by hand), the money comparisons, and
+ * quality (so no screen writes `clear_inr_per_min` by hand), and
  * `readLotSplits`, whose payload is still an untyped dict on the wire (see it for why).
  *
  * The property the survivors keep: **a screen renders NOTHING rather than a wrong number.**
@@ -27,9 +27,8 @@
  *
  * Its three admin-side siblings did, once their validators collapsed: what was left of each
  * was a hook and a wire alias. This module is not that. Beside the lot query it holds
- * `formatWhole`, `packForAmount` and the two pack accessors — presentation
- * and buying-decision logic that nine components in this one directory import, and that no
- * other realm has any use for. Moving it would either drag that into `lib/api/`, where
+ * `formatWhole` and the two pack accessors — presentation logic that nine components in this
+ * one directory import, and that no other realm has any use for. Moving it would either drag that into `lib/api/`, where
  * nothing else like it lives, or split one module into two and touch all nine importers to
  * buy nothing. It stays, and this paragraph is the reason rather than an omission.
  *
@@ -52,16 +51,13 @@
  * ## Money
  *
  * Every rupee and every rate is an exact decimal STRING and stays one to the DOM (hard
- * rule 7). The one place a figure is turned into a number is `rateToTenThousandths`, the
- * exact integer reader `lib/api/rateCard.ts` already owns — imported rather than
- * re-spelled — and it is used only to COMPARE two amounts the server sent, never to add,
- * divide or re-price anything.
+ * rule 7): nothing here turns one into a number.
  */
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "@/lib/api/client";
-import { rateToTenThousandths, unpricedTier } from "@/lib/api/rateCard";
+import { unpricedTier } from "@/lib/api/rateCard";
 import { isMoneyString } from "@/lib/money";
 import type { CreditPack, CreditPacks } from "@/lib/api/billing";
 import type { UsagePanel } from "@/lib/api/hooks";
@@ -337,45 +333,6 @@ export function packMinutes(pack: CreditPack, tier: VoiceTier): number {
     default:
       return unpricedTier(tier);
   }
-}
-
-/**
- * WHICH PACK'S RATES A FREE-ENTRY AMOUNT BUYS AT (plan §0 Q3): the largest pack whose
- * price is at or below the amount typed, and the SMALLEST pack's for anything under the
- * first rung — the rule `billing/service.py::lot_rates_for_amount` implements, read there
- * rather than inferred from the plan's prose, which states the floor only by example.
- *
- * The server prices the top-up and remains the authority; this exists so the rates are on
- * screen BEFORE the button, because a purchase's terms are frozen the moment it lands and
- * a client who learns them afterwards cannot un-buy them. The comparison is exact-integer
- * over the digits the catalogue sent (`rateToTenThousandths` reads ten-thousandths of a
- * rupee, the API's own NUMERIC scale); nothing is added, multiplied or rounded, and no
- * rupee amount goes through a float.
- *
- * `undefined` only when the amount is not a money string or the catalogue is empty.
- */
-export function packForAmount(
-  packs: readonly CreditPack[],
-  amountInr: string,
-): CreditPack | undefined {
-  if (!isMoneyString(amountInr)) return undefined;
-  const wanted = rateToTenThousandths(amountInr);
-  let smallest: CreditPack | undefined;
-  let best: CreditPack | undefined;
-  for (const pack of packs) {
-    if (!isMoneyString(pack.amount_inr)) continue;
-    const price = rateToTenThousandths(pack.amount_inr);
-    if (
-      smallest === undefined ||
-      price < rateToTenThousandths(smallest.amount_inr)
-    ) {
-      smallest = pack;
-    }
-    if (price > wanted) continue;
-    if (best === undefined || price > rateToTenThousandths(best.amount_inr))
-      best = pack;
-  }
-  return best ?? smallest;
 }
 
 /**

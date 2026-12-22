@@ -39,7 +39,7 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
   if (allowed === false) {
     return (
       <Panel>
-        <RestrictionNote reason="Only the account owner can see statements." />
+        <RestrictionNote reason="Only an account owner can see statements." />
       </Panel>
     );
   }

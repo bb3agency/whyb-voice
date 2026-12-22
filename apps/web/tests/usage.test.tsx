@@ -391,7 +391,7 @@ describe("the usage panel", () => {
       "Usage",
     );
 
-    await screen.findByText("Only the account owner can see spending.");
+    await screen.findByText("Only an account owner can see spending.");
     expect(
       screen.queryByRole("alert"),
       "a permission is not a fault",

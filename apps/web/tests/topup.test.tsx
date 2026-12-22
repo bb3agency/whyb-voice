@@ -123,8 +123,8 @@ const INTENT = "POST /v1/billing/topups/intent";
 const CALLBACK = "POST /v1/billing/topups/callback";
 
 /**
- * THE PACK RATE CARD, as the server sends it — the six-rung, two-rate card D-547 settled
- * (`apps/api/billing/credit_packs.py::PACK_CATALOGUE`, plan §2.2).
+ * THE PACK RATE CARD, as the server sends it: six amounts, and one price a minute for each voice
+ * whatever the amount (D-1182).
  *
  * All SIX packs, not a representative two, and that is the point of the fixture rather
  * than its size: the panel hardcodes no amount and no pack count, so the thing worth
@@ -144,7 +144,7 @@ const CALLBACK = "POST /v1/billing/topups/callback";
  * to print no vendor name and no unattributed rate in that state.
  */
 const PACK_CARD = {
-  list_rate_inr_per_min: "5.00",
+  list_rate_inr_per_min: "4.50",
   from_inr_per_min: "4.50",
   from_clear_inr_per_min: "4.50",
   from_studio_inr_per_min: "6.00",
@@ -161,12 +161,12 @@ const PACK_CARD = {
       bonus_credits: "0.00",
       total_credits: "2000.00",
       bonus_pct: "0",
-      clear_inr_per_min: "5.0000",
-      studio_inr_per_min: "8.0000",
-      clear_minutes: 400,
-      studio_minutes: 250,
-      effective_rate_inr_per_min: "5.0000",
-      talk_time_minutes: 400,
+      clear_inr_per_min: "4.5000",
+      studio_inr_per_min: "6.0000",
+      clear_minutes: 444,
+      studio_minutes: 333,
+      effective_rate_inr_per_min: "4.5000",
+      talk_time_minutes: 444,
       best_value: false,
     },
     {
@@ -176,12 +176,12 @@ const PACK_CARD = {
       bonus_credits: "0.00",
       total_credits: "5000.00",
       bonus_pct: "0",
-      clear_inr_per_min: "5.0000",
-      studio_inr_per_min: "7.0000",
-      clear_minutes: 1000,
-      studio_minutes: 714,
-      effective_rate_inr_per_min: "5.0000",
-      talk_time_minutes: 1000,
+      clear_inr_per_min: "4.5000",
+      studio_inr_per_min: "6.0000",
+      clear_minutes: 1111,
+      studio_minutes: 833,
+      effective_rate_inr_per_min: "4.5000",
+      talk_time_minutes: 1111,
       best_value: false,
     },
     {
@@ -191,12 +191,12 @@ const PACK_CARD = {
       bonus_credits: "0.00",
       total_credits: "10000.00",
       bonus_pct: "0",
-      clear_inr_per_min: "4.8500",
-      studio_inr_per_min: "6.7500",
-      clear_minutes: 2061,
-      studio_minutes: 1481,
-      effective_rate_inr_per_min: "4.8500",
-      talk_time_minutes: 2061,
+      clear_inr_per_min: "4.5000",
+      studio_inr_per_min: "6.0000",
+      clear_minutes: 2222,
+      studio_minutes: 1666,
+      effective_rate_inr_per_min: "4.5000",
+      talk_time_minutes: 2222,
       best_value: false,
     },
     {
@@ -206,12 +206,12 @@ const PACK_CARD = {
       bonus_credits: "0.00",
       total_credits: "15000.00",
       bonus_pct: "0",
-      clear_inr_per_min: "4.7000",
-      studio_inr_per_min: "6.5000",
-      clear_minutes: 3191,
-      studio_minutes: 2307,
-      effective_rate_inr_per_min: "4.7000",
-      talk_time_minutes: 3191,
+      clear_inr_per_min: "4.5000",
+      studio_inr_per_min: "6.0000",
+      clear_minutes: 3333,
+      studio_minutes: 2500,
+      effective_rate_inr_per_min: "4.5000",
+      talk_time_minutes: 3333,
       best_value: false,
     },
     {
@@ -221,12 +221,12 @@ const PACK_CARD = {
       bonus_credits: "0.00",
       total_credits: "25000.00",
       bonus_pct: "0",
-      clear_inr_per_min: "4.6000",
-      studio_inr_per_min: "6.2500",
-      clear_minutes: 5434,
-      studio_minutes: 4000,
-      effective_rate_inr_per_min: "4.6000",
-      talk_time_minutes: 5434,
+      clear_inr_per_min: "4.5000",
+      studio_inr_per_min: "6.0000",
+      clear_minutes: 5555,
+      studio_minutes: 4166,
+      effective_rate_inr_per_min: "4.5000",
+      talk_time_minutes: 5555,
       best_value: false,
     },
     {
@@ -242,7 +242,7 @@ const PACK_CARD = {
       studio_minutes: 8333,
       effective_rate_inr_per_min: "4.5000",
       talk_time_minutes: 11111,
-      best_value: true,
+      best_value: false,
     },
   ],
 };
@@ -420,18 +420,17 @@ describe("the top-up panel", () => {
     // agent that takes the call speaks with, and a card that showed one number would be
     // showing the cheaper one to somebody who may choose the dearer voice.
     expect(container.textContent).toContain("11,111 min Clear · 8,333 min Studio");
-    expect(container.textContent).toContain("400 min Clear · 250 min Studio");
+    expect(container.textContent).toContain("444 min Clear · 333 min Studio");
     // THE "EXTRA CREDIT" COLUMN IS GONE, not emptied. `bonus_pct` and `bonus_credits` are
     // still on the wire at zero for one release, and a card that went on rendering them
     // would keep a retired idea on the screen a client buys from.
     expect(container.textContent).not.toContain("credits free");
     expect(container.textContent?.toLowerCase()).not.toContain("bonus");
     // Each pack is a radio named by its own amount, so a screen reader can tell them
-    // apart; choosing one states its rates once, still with no way to start a payment.
+    // apart; choosing one still offers no way to start a payment. The price of a minute
+    // stands once, whatever is chosen.
+    expect(container.textContent?.split("₹4.50 a minute on Clear, ₹6.00 on Studio")).toHaveLength(2);
     fireEvent.click(screen.getByRole("radio", { name: /^₹50,000/ }));
-    expect(
-      screen.getByRole("status", { name: "What this amount buys" }).textContent,
-    ).toContain("₹4.5/min on Clear");
     expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
   });
 
@@ -587,8 +586,9 @@ describe("the top-up panel", () => {
     // talk times, none of them computed in the browser.
     await screen.findByRole("radio", { name: /^₹50,000/ });
     expect(container.textContent).toContain("11,111 min Clear · 8,333 min Studio"); // max
-    expect(container.textContent).toContain("400 min Clear · 250 min Studio"); // entry rung
-    // THE RATES ARE STATED ONCE, for the selection, not repeated on six cards.
+    expect(container.textContent).toContain("444 min Clear · 333 min Studio"); // entry rung
+    // THE PRICE OF A MINUTE IS STATED ONCE, before anything is chosen, and never on a card.
+    expect(container.textContent?.split("₹4.50 a minute on Clear, ₹6.00 on Studio")).toHaveLength(2);
     expect(container.textContent).not.toContain("/min ·");
     // WHATEVER THE SERVER SENDS, however many: six rungs arrive and six radios render,
     // each named by its own amount, plus "Other amount". Nothing here knows what a pack
@@ -600,9 +600,6 @@ describe("the top-up panel", () => {
 
     // Selecting a pack posts its id — never an amount — so the catalogue is the price.
     fireEvent.click(screen.getByRole("radio", { name: /^₹50,000/ }));
-    const rates = screen.getByRole("status", { name: "What this amount buys" }).textContent ?? "";
-    expect(rates).toContain("₹4.5/min on Clear");
-    expect(rates).toContain("₹6/min on Studio");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     await screen.findByText(/nothing charged yet/);
@@ -610,22 +607,27 @@ describe("the top-up panel", () => {
     expect(sent?.body).toBe(JSON.stringify({ pack_id: "max" }));
   });
 
-  it("says what the chosen amount costs a minute once a scheduled rate card starts", async () => {
-    const dearer = PACK_CARD.packs.map((pack) =>
-      pack.pack_id === "max" ? { ...pack, clear_inr_per_min: "5.0000", studio_inr_per_min: "6.5000" } : pack,
-    );
+  it("says once what a minute will cost when a scheduled rate card starts", async () => {
+    const dearer = PACK_CARD.packs.map((pack) => ({ ...pack, clear_inr_per_min: "5.0000", studio_inr_per_min: "6.5000" }));
     const { container } = await renderBillingHub(
       routes({ [PACKS]: { ...PACK_CARD, next_change: { effective_from: "2027-01-31T20:00:00Z", packs: dearer } } }),
       "Credits",
     );
     await screen.findByRole("radio", { name: /^₹50,000/ });
     // The day is India's: 8pm UTC on the 31st is already the 1st.
-    expect(container.textContent).toContain("Rates change on 1 Feb 2027.");
+    const notice = "From 1 Feb 2027: ₹5.00 a minute on Clear, ₹6.50 on Studio";
+    expect(container.textContent?.split(notice)).toHaveLength(2);
     fireEvent.click(screen.getByRole("radio", { name: /^₹50,000/ }));
-    expect(container.textContent).toContain("From 1 Feb 2027: ₹5/min on Clear · ₹6.5/min on Studio");
-    // A pack the new card leaves alone says nothing about it.
-    fireEvent.click(screen.getByRole("radio", { name: /^₹15,000/ }));
-    expect(container.textContent).not.toContain("2027:");
+    expect(container.textContent?.split(notice)).toHaveLength(2);
+  });
+
+  it("says nothing about a scheduled card that keeps the price of a minute", async () => {
+    const { container } = await renderBillingHub(
+      routes({ [PACKS]: { ...PACK_CARD, next_change: { effective_from: "2027-01-31T20:00:00Z", packs: PACK_CARD.packs } } }),
+      "Credits",
+    );
+    await screen.findByRole("radio", { name: /^₹50,000/ });
+    expect(container.textContent).not.toContain("1 Feb 2027");
   });
 
   it("tells a client the voice is theirs to pick, on the screen they pay on", async () => {
@@ -641,10 +643,9 @@ describe("the top-up panel", () => {
     // difference between the two voices, and was being told they must ask a person to
     // exercise the choice they are paying for.
     const { container } = await renderBillingHub(routes(), "Credits");
-    await screen.findByText(/Every pack buys both voice qualities/);
+    await screen.findByText(/Your credit works on both voices/);
     // Per-agent is the load-bearing half and survives the correction.
-    expect(container.textContent).toMatch(/set per agent/i);
-    expect(container.textContent).toMatch(/you choose that on each agent/i);
+    expect(container.textContent).toMatch(/you choose the voice on each agent/i);
     expect(container.textContent).not.toMatch(/tell us/i);
   });
 
@@ -665,7 +666,7 @@ describe("the top-up panel", () => {
 
     const field = await screen.findByLabelText("Minutes you call in a month");
 
-    // 200 minutes fits inside the entry pack on BOTH voices (250 on Studio) — the SMALLEST
+    // 200 minutes fits inside the entry pack on BOTH voices (333 on Studio) — the SMALLEST
     // that covers it, not the biggest that exists, which is the difference between a
     // recommendation and an upsell.
     fireEvent.change(field, { target: { value: "200" } });
@@ -675,12 +676,12 @@ describe("the top-up panel", () => {
     expect(container.textContent).toContain("Fits your month");
     expect((screen.getByRole("radio", { name: /^₹2,000/ }) as HTMLInputElement).checked).toBe(true);
 
-    // 300 minutes still fits the entry pack on the CHEAPER voice (400) and does not on the
-    // dearer one (250), so the answer moves up a rung. Reading the deprecated single
+    // 400 minutes still fits the entry pack on the CHEAPER voice (444) and does not on the
+    // dearer one (333), so the answer moves up a rung. Reading the deprecated single
     // `talk_time_minutes` — which holds the cheaper figure — would have kept the ₹2,000
     // pack here and quietly under-bought for a Studio agent.
-    fireEvent.change(field, { target: { value: "300" } });
-    await waitFor(() => expect(suggestion()).toContain("₹5,000 covers 300 min"));
+    fireEvent.change(field, { target: { value: "400" } });
+    await waitFor(() => expect(suggestion()).toContain("₹5,000 covers 400 min"));
     expect((screen.getByRole("radio", { name: /^₹5,000/ }) as HTMLInputElement).checked).toBe(true);
 
     // More than the whole catalogue can hold is answered honestly rather than by
@@ -739,40 +740,16 @@ describe("the top-up panel", () => {
     expect(await screen.findByText("Enter ₹500 to ₹20,000")).toBeTruthy();
   });
 
-  it("says what a free-entry amount buys at before the payment button", async () => {
-    // THE RATES A PURCHASE FREEZES ARE FROZEN THE MOMENT IT LANDS (D-547), so a client who
-    // only learns them from the wallet afterwards has bought terms they never saw. The rule
-    // is the server's (`billing/service.py::lot_rates_for_amount`: the largest pack the
-    // amount reaches, floored at the smallest) and this panel states it in words.
-    await renderBillingHub(routes(), "Credits");
+  it("shows the price of a minute beside a free amount, and names no pack for it", async () => {
+    // The price a purchase freezes is frozen the moment it lands (D-547), so it is on screen
+    // before the payment button; it is the same for every amount (D-1182).
+    const { container } = await renderBillingHub(routes(), "Credits");
     const field = await chooseOtherAmount();
-    const preview = () =>
-      screen.getByRole("status", { name: "What this amount buys" })
-        .textContent ?? "";
-
-    fireEvent.change(field, { target: { value: "3400.00" } });
-    // ₹3,400 does not reach the ₹5,000 rung, so it buys at the ₹2,000 pack's rates — and
-    // it says the pack, because "why these rates" is the next question.
-    await waitFor(() => expect(preview()).toContain("₹5/min on Clear"));
-    expect(preview()).toContain("₹8/min on Studio");
-    expect(preview()).toContain("₹2,000 pack");
-    expect(preview()).toContain("At the ₹2,000 pack’s rates");
-
-    // A rung crossed changes the answer, and the figures are the catalogue's own digits —
-    // no rate is interpolated between the rungs.
-    fireEvent.change(field, { target: { value: "16000" } });
-    await waitFor(() => expect(preview()).toContain("₹4.7/min on Clear"));
-    expect(preview()).toContain("₹6.5/min on Studio");
-    expect(preview()).toContain("₹15,000 pack");
-
-    // BELOW THE FIRST RUNG IS NOT "NO RATES": the server floors it at the smallest pack,
-    // and a client topping up ₹500 must not read that their credit is unpriced.
-    fireEvent.change(field, { target: { value: "500" } });
-    await waitFor(() => expect(preview()).toContain("₹5/min on Clear"));
-
-    // A half-typed amount states nothing rather than flickering a rate per keystroke.
-    fireEvent.change(field, { target: { value: "16," } });
-    await waitFor(() => expect(preview()).toBe(""));
+    for (const value of ["500", "3400.00", "16000"]) {
+      fireEvent.change(field, { target: { value } });
+      expect(container.textContent?.split("₹4.50 a minute on Clear, ₹6.00 on Studio")).toHaveLength(2);
+      expect(container.textContent).not.toMatch(/pack.s rates/);
+    }
   });
 
   it("prints no rate and no vendor name when the card carries no tier names", async () => {
@@ -803,7 +780,7 @@ describe("the top-up panel", () => {
           section.remove();
         }
       });
-    expect(outsideLots.textContent).not.toContain("/min");
+    expect(outsideLots.textContent).not.toMatch(/\/min|₹[\d.]+ a minute/);
     for (const vendor of ["sarvam", "cartesia", "Sarvam", "Cartesia"]) {
       expect(container.textContent).not.toContain(vendor);
     }

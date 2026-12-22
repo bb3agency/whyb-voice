@@ -554,11 +554,11 @@ describe("the credit itself: what is left, and at which rates", () => {
     // carries the marker.
     expect(within(rows[1]).getByText("₹3,200")).toBeTruthy();
     expect(within(rows[1]).getByText("Spent first")).toBeTruthy();
-    expect(within(rows[1]).getByText("₹4.7/min")).toBeTruthy();
-    expect(within(rows[1]).getByText("₹6.5/min")).toBeTruthy();
+    expect(within(rows[1]).getByText("₹4.70/min")).toBeTruthy();
+    expect(within(rows[1]).getByText("₹6.50/min")).toBeTruthy();
     expect(within(rows[2]).getByText("₹2,000")).toBeTruthy();
-    expect(within(rows[2]).getByText("₹5/min")).toBeTruthy();
-    expect(within(rows[2]).getByText("₹8/min")).toBeTruthy();
+    expect(within(rows[2]).getByText("₹5.00/min")).toBeTruthy();
+    expect(within(rows[2]).getByText("₹8.00/min")).toBeTruthy();
     expect(within(rows[2]).queryByText("Spent first")).toBeNull();
     // The columns are named by the SERVER's words for the two qualities, never the
     // vendors' — which company synthesises a voice is not a product tier a client reads.
@@ -726,8 +726,8 @@ describe("the credit itself: what is left, and at which rates", () => {
     const cells = within(within(table).getAllByRole("row")[1] as HTMLElement)
       .getAllByRole("cell")
       .map((td) => td.textContent);
-    expect(cells[0]).toBe("₹6.5/min");
-    expect(cells[1]).toBe("₹4.7/min");
+    expect(cells[0]).toBe("₹6.50/min");
+    expect(cells[1]).toBe("₹4.70/min");
   });
 
   it("prints no rate at all in a column for a quality it cannot price", async () => {
@@ -756,7 +756,7 @@ describe("the credit itself: what is left, and at which rates", () => {
     const cells = within(within(table).getAllByRole("row")[1] as HTMLElement)
       .getAllByRole("cell")
       .map((td) => td.textContent);
-    expect(cells[0]).toBe("₹4.7/min");
+    expect(cells[0]).toBe("₹4.70/min");
     expect(cells[1]).toBe("");
   });
 
@@ -1076,9 +1076,9 @@ describe("the ledger and its receipts", () => {
     );
     expect(detail?.textContent).toContain("₹47");
     expect(detail?.textContent).toContain(
-      "10 min at ₹4.7/min on Clear",
+      "10 min at ₹4.70/min on Clear",
     );
-    expect(detail?.textContent).toContain("2.6 min at ₹5/min on Clear");
+    expect(detail?.textContent).toContain("2.6 min at ₹5.00/min on Clear");
     const ranOut = within(table).getByRole("button", {
       name: /Calls \(1 purchase, then no credit left\)/,
     });
@@ -1432,7 +1432,7 @@ describe("the states that are not a balance", () => {
         "/v1/me": { ...ME, role: "staff", permissions: ["calls:read"] },
       }),
     );
-    await screen.findByText("Only the account owner can open billing.");
+    await screen.findByText("Only an account owner can open billing.");
     expect(screen.queryByText("₹3,400")).toBeNull();
   });
 });

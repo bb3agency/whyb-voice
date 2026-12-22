@@ -464,7 +464,7 @@ describe("the client's spend screen", () => {
     expect(text).not.toContain("1015900.10"); // ungrouped, symbol-less: not formatted at all
     // Minutes read under the one-decimal display rule; the statement keeps the exact figure.
     // Asserted on the TILE by its own label: the agent row below carries the same figure.
-    expect(tileValue(container, `Minutes used · ${formatBillingMonth(IST_MONTH)}`)).toBe("42.5");
+    expect(tileValue(container, `Minutes used · ${formatBillingMonth(IST_MONTH)}`)).toBe("42.5Exact figure on your statement");
   });
 
   it("carries no cost or margin, even when the payload does", async () => {
@@ -744,7 +744,7 @@ describe("the client's spend screen", () => {
       }),
       "Usage",
     );
-    await screen.findByText("Only the account owner can see spending.");
+    await screen.findByText("Only an account owner can see spending.");
     expect(container.textContent).not.toContain("₹");
     // What the refusal must NOT do is also render the API's 403 underneath it. The query is
     // declared before the permission is known — `/v1/me` is still in flight on the first
@@ -970,7 +970,7 @@ describe("the operator's half", () => {
       [TTS_ROUTE]: TTS_MEASURED,
     });
     await screen.findByText("Vasavi Dental");
-    fireEvent.click(screen.getByRole("button", { name: "Show every column" }));
+    fireEvent.click(screen.getByRole("button", { name: "Every column" }));
     const row = container.querySelector("tbody tr") as HTMLElement;
     // textContent is what a screen reader and a plain copy join; it must not read "₹0.813".
     expect(row.textContent).toContain("₹0.81 3 actions");
@@ -982,7 +982,7 @@ describe("the operator's half", () => {
       [TTS_ROUTE]: TTS_MEASURED,
     });
     await screen.findByText("Vasavi Dental");
-    fireEvent.click(screen.getByRole("button", { name: "Show every column" }));
+    fireEvent.click(screen.getByRole("button", { name: "Every column" }));
     expect(screen.getByText("AI we absorb", { selector: "p" })).toBeTruthy();
     const rows = container.querySelectorAll("tbody tr");
     expect(within(rows[0] as HTMLElement).getByText("3 actions")).toBeTruthy();
@@ -1007,7 +1007,7 @@ describe("the operator's half", () => {
       [TTS_ROUTE]: TTS_MEASURED,
     });
     await screen.findByText("Vasavi Dental");
-    fireEvent.click(screen.getByRole("button", { name: "Show every column" }));
+    fireEvent.click(screen.getByRole("button", { name: "Every column" }));
     expect(tileValue(rendered.container, "Other costs we absorb")).toBe("₹1.10");
     const rows = rendered.container.querySelectorAll("tbody tr");
     expect(within(rows[0] as HTMLElement).getAllByText("₹1.10").length).toBeGreaterThan(0);

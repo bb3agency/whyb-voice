@@ -27,8 +27,8 @@ function formatMinutes(value: string): string {
 
 /**
  * The rate a card shows. With open credit it is this account's own next-minute rate (the
- * oldest purchase's, which is what the next call is charged); with none it is the card's
- * range across packs, because no single figure would be true until a pack is chosen.
+ * oldest purchase's, which is what the next call is charged); with none it is today's price,
+ * which every pack sells at.
  */
 export function toTier(tier: VoiceTierCompare, notOfferedNotice: string | null): Tier {
   const yours = tier.your_inr_per_min;
@@ -40,7 +40,6 @@ export function toTier(tier: VoiceTierCompare, notOfferedNotice: string | null):
       id: tier.tier,
       name: tier.label,
       ratePerMinute: yours ?? tier.from_inr_per_min,
-      rateTo: yours === null ? tier.to_inr_per_min : undefined,
       rateNote: "Fixed on credit you buy today",
       summary: (
         <>
@@ -56,13 +55,12 @@ export function toTier(tier: VoiceTierCompare, notOfferedNotice: string | null):
     id: tier.tier,
     name: tier.label,
     ratePerMinute: yours ?? tier.from_inr_per_min,
-    rateTo: yours === null ? tier.to_inr_per_min : undefined,
     rateNote:
       yours !== null
         ? tier.minutes_left === null
           ? "Your rate now"
           : `Your rate now · about ${formatCount(tier.minutes_left)} min left`
-        : "Set by the pack you buy",
+        : "Fixed on credit you buy today",
     summary: used
       ? `This month: ${formatMinutes(tier.minutes_this_month)} minutes, ${formatINR(tier.charged_this_month_inr)}`
       : "Not used this month",

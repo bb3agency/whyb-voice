@@ -14,7 +14,8 @@
  * THE EXCEPTIONS use `formatINRExact` / `formatRupeeRateExact` and nothing else:
  * - tax documents (invoice, receipt, credit note, GST statement), because a tax invoice must
  *   reconcile to the paisa — qty × unit = amount, line by line;
- * - the admin and ops console, where an operator attests and compares exact figures.
+ * - the admin and ops console, where an operator attests and compares exact figures;
+ * - the price of a minute, wherever it is shown: one decimal would print ₹4.25 as ₹4.3.
  * A value somebody is typing or editing is shown as they typed it, through neither.
  */
 
@@ -109,7 +110,7 @@ export function formatPercent(value: Displayable): string {
 }
 
 /**
- * Rupees to the paisa, for TAX DOCUMENTS AND THE ADMIN CONSOLE ONLY (see the header).
+ * Rupees to the paisa, for the exceptions in the header only.
  * Exactly two decimals, from the digits: "10159" → "₹10,159.00". Digits past the paisa are
  * cut, not rounded, because the server already rounded every money field it sends
  * (`billing/service.to_paise`).

@@ -366,17 +366,21 @@ describe("the price of a minute on each voice (PLAN 2026-11-28 §7)", () => {
     expect(within(screen.getByRole("group", { name: "Clear voices" })).getAllByText(/a minute/)).toHaveLength(1);
   });
 
-  it("with no credit, quotes the cheapest pack and says a trial is free", async () => {
+  it("with no credit, quotes today's price, the same from every pack, and says a trial is free", async () => {
     await renderClientPage(<Picker />, {
       [ENGINE_CATALOGUE_PATH]: CATALOGUE,
       [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT }),
-      "/v1/billing/topups/packs": { ...RATE_CARD, packs: [{ pack_id: "p1" }] },
+      "/v1/billing/topups/packs": {
+        ...RATE_CARD,
+        packs: [{ pack_id: "p1", clear_inr_per_min: "4.5000", studio_inr_per_min: "6.0000" }],
+      },
       "/v1/trial": { ...NOT_ON_TRIAL, on_trial: true },
     });
     await waitFor(async () =>
-      expect(await groupText("Clear voices")).toContain("From ₹4.00 a minute. Free during your trial."),
+      expect(await groupText("Clear voices")).toContain("₹4.50 a minute. Free during your trial."),
     );
-    expect(await groupText("Studio voices")).toContain("From ₹5.50 a minute");
+    expect(await groupText("Studio voices")).toContain("₹6.00 a minute");
+    expect(await groupText("Clear voices")).not.toMatch(/from ₹/i);
   });
 
   it("says when a price will show, and never a number, when nothing can be read", async () => {

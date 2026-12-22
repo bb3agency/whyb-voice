@@ -39,7 +39,7 @@ import { Why } from "@/components/why";
 import { voiceUsage } from "./lots";
 
 /** Said wherever a staff session meets the owner's spending figures. */
-export const OWNER_ONLY_SPENDING = "Only the account owner can see spending.";
+export const OWNER_ONLY_SPENDING = "Only an account owner can see spending.";
 
 /** The spending limit's anchor, so the capped notice can take the reader to it. */
 const SPEND_LIMIT_ID = "spending-limit";
@@ -477,7 +477,8 @@ export function SpendLimit({ session }: { session: Session }) {
         <div className="mt-6 space-y-3">
           <RestrictionNote reason={write.reason} />
           <form
-            className="grid grid-cols-1 gap-3"
+            // One width for both boxes and the button.
+            className="grid grid-cols-1 gap-3 sm:max-w-56"
             noValidate
             onSubmit={(e) => {
               e.preventDefault();

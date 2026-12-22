@@ -103,9 +103,9 @@ export function SpendOverTime({ session, allowed }: { session: Session; allowed:
         <EmptyState message={`No spending in the last ${days} days.`} />
       ) : (
         <div className="space-y-5">
-          {/* The total, a step larger than the parts it is made of. */}
-          <Metric label="Spent" value={formatINR(data.spent_inr)} className="[&_dd]:text-[1.75rem]" />
-          <MetricRow className="gap-y-4">
+          {/* The total; the parts it is made of are a step smaller. */}
+          <Metric label="Spent" value={formatINR(data.spent_inr)} />
+          <MetricRow className="gap-y-4 [&_.tabular-nums]:text-title">
             <Metric label="Calls" value={formatINR(data.calls_inr)} />
             {hasNonZeroDigit(data.number_rental_inr) && (
               <Metric label="Phone number rental" value={formatINR(data.number_rental_inr)} />

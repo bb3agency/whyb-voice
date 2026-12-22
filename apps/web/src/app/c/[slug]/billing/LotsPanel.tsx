@@ -3,6 +3,7 @@
 import { CARD } from "@/components/console/dataTable";
 import { Section } from "@/components/console/section";
 import { NOTICE_BAR, NOTICE_BASE, ScrollRegion, formatINR, formatIST, formatISTDate } from "@/components/ui";
+import { formatINRExact } from "@/lib/numberDisplay";
 
 import { Why } from "@/components/why";
 import { formatWhole, isVoiceTier, lotRate, type WalletLots } from "./lots";
@@ -16,9 +17,8 @@ import { formatWhole, isVoiceTier, lotRate, type WalletLots } from "./lots";
  * is no longer one number with one price: each purchase freezes the two per-minute rates it
  * was sold at, credit is spent oldest purchase first, and a wallet can therefore hold
  * several rates at once. A screen showing only the rupee total would be arithmetically
- * right and commercially blind — a client who bought a ₹15,000 pack cannot see the cheaper
- * minute they paid for, and one who tops up small cannot see that their good rate is about
- * to run out.
+ * right and commercially blind: a client who bought before a price change cannot see which
+ * price their next call is charged at, or when it moves to the new one.
  *
  * ## Oldest first, and the order is the fact
  *
@@ -42,8 +42,8 @@ import { formatWhole, isVoiceTier, lotRate, type WalletLots } from "./lots";
  * the other voice's rate. `tests/credits.test.tsx` feeds a reversed tier order.
  *
  * Every
- * figure is an exact decimal string formatted from its digits by `formatINR`, credits and
- * rates alike, under the client display rule (`lib/numberDisplay.ts`).
+ * figure is an exact decimal string formatted from its digits under the client display rule
+ * (`lib/numberDisplay.ts`), which gives the price of a minute to the paisa.
  *
  * Two states are deliberately not rendered as an empty table. A wallet with no open lot and
  * nothing owed renders NOTHING at all — the hero above already says the balance is empty,
@@ -115,7 +115,7 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
                       className={`py-3.5 pr-3 text-right tabular-nums text-ink-muted ${CARD.field}`}
                     >
                       {isVoiceTier(tier.voice_tier)
-                        ? `${formatINR(lotRate(lot, tier.voice_tier))}/min`
+                        ? `${formatINRExact(lotRate(lot, tier.voice_tier))}/min`
                         : null}
                     </td>
                   ))}

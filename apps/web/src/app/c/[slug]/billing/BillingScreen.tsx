@@ -15,6 +15,7 @@ import {
   formatINR,
 } from "@/components/ui";
 import { useCreditPacks, useTopUpCapability } from "@/lib/api/billing";
+import { formatINRExact } from "@/lib/numberDisplay";
 import type { Session } from "@/lib/api/client";
 import { useMe } from "@/lib/api/hooks";
 import { oldestUnpaid, usePlatformFee } from "@/lib/api/platformFee";
@@ -294,7 +295,7 @@ export function BillingScreen({ slug }: { slug: string }) {
                           const priced = VOICE_TIERS.flatMap((tier) => {
                             const runway = tierRunway(lots, tier);
                             return runway
-                              ? [`${formatINR(lotRate(lot, tier))}/min on ${runway.label}`]
+                              ? [`${formatINRExact(lotRate(lot, tier))}/min on ${runway.label}`]
                               : [];
                           });
                           return `${formatINR(lot.credits_remaining)} of credit at ${priced.join(" or ")}`;
@@ -382,7 +383,7 @@ export function BillingScreen({ slug }: { slug: string }) {
   if (refused) {
     return (
       <Panel>
-        <RestrictionNote reason="Only the account owner can open billing." />
+        <RestrictionNote reason="Only an account owner can open billing." />
       </Panel>
     );
   }
@@ -519,6 +520,8 @@ export function BillingScreen({ slug }: { slug: string }) {
             <SegmentedControl
               label="Billing view"
               fill
+              // Three words fit whole on the narrowest phone.
+              className="max-[22.4375rem]:[&_[role=radio]]:px-1.5"
               value={view}
               onValueChange={selectView}
               options={BILLING_VIEWS.map((item) => ({ value: item.value, label: item.label }))}

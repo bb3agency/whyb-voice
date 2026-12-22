@@ -1,6 +1,6 @@
 "use client";
 
-import { formatPayableINR } from "@/lib/numberDisplay";
+import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 import { useState, type ReactNode } from "react";
 import { ChevronDown, Receipt } from "lucide-react";
 
@@ -326,7 +326,7 @@ function splitSentence(
     return `${formatINR(split.credits)} of extra AI help, from credit bought earlier`;
   }
   const quality = labels ? ` on ${labels[split.voice_tier]}` : "";
-  return `${formatINR(split.credits)} · ${formatDecimal(split.minutes)} min at ${formatINR(
+  return `${formatINR(split.credits)} · ${formatDecimal(split.minutes)} min at ${formatINRExact(
     split.inr_per_min,
   )}/min${quality}${split.lot_id === undefined ? ", with no credit left, owed until the next top-up" : ""}`;
 }

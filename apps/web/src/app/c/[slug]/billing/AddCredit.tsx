@@ -39,7 +39,7 @@ export function AddCreditDrawer({
       width="lg"
     >
       {billingRefused ? (
-        <RestrictionNote reason="Only the account owner can add credit." />
+        <RestrictionNote reason="Only an account owner can add credit." />
       ) : (
         <TopUp session={session} payment={payment} onClose={close} />
       )}
