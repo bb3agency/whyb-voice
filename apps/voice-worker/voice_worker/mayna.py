@@ -197,7 +197,7 @@ class Mayna(FrameProcessor):
 
     # -- the pipeline --------------------------------------------------
 
-    async def setup(self, setup: FrameProcessorSetup) -> None:
+    async def setup(self, setup: FrameProcessorSetup) -> None:  # type: ignore[override]
         await super().setup(setup)
         # Beside the pipeline: the opening does not wait for the hearing.
         self._life = self.create_task(self._hear(), "hear")
