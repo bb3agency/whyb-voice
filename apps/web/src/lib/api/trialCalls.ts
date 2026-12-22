@@ -120,9 +120,11 @@ export function testCallKey(slug: string, callId: string) {
   return ["trial", slug, "calls", callId];
 }
 
-export function useTestCall(session: Session, callId: string): UseQueryResult<TestCall> {
+/** `null` before there is a call to follow: nothing is read. */
+export function useTestCall(session: Session, callId: string | null): UseQueryResult<TestCall> {
   return useQuery({
-    queryKey: testCallKey(session.orgSlug, callId),
+    queryKey: testCallKey(session.orgSlug, callId ?? "none"),
+    enabled: callId !== null,
     queryFn: () => apiRequest<TestCall>(session, `/v1/trial/calls/${callId}`),
     refetchInterval: untilRefused((query) => {
       const base = testCallPollMs(query.state.data);

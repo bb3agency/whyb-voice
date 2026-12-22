@@ -76,31 +76,35 @@ export function FieldEditorRow({
   noun?: string;
 }) {
   const named = row.label.trim() || `this ${noun}`;
-  const Noun = noun.charAt(0).toUpperCase() + noun.slice(1);
   // A saved variable is a one-line row until somebody edits it; a new one opens ready to
   // fill. Five fully-open editors were most of this screen's length.
   const [open, setOpen] = useState(row.isNew);
   const typeLabel = hasKey(FIELD_TYPE_COPY, row.type) ? FIELD_TYPE_COPY[row.type] : row.type;
   const controls = (
-    <div className="flex shrink-0 items-center gap-1">
-      <button
-        type="button"
-        onClick={onMoveUp}
-        disabled={disabled || index === 0}
-        aria-label={`Move ${named} up`}
-        className={SECONDARY_BUTTON_SM}
-      >
-        <ChevronUp aria-hidden className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        onClick={onMoveDown}
-        disabled={disabled || index === total - 1}
-        aria-label={`Move ${named} down`}
-        className={SECONDARY_BUTTON_SM}
-      >
-        <ChevronDown aria-hidden className="h-4 w-4" />
-      </button>
+    <div className="flex shrink-0 items-center gap-2">
+      {/* One on its own has nowhere to move to. */}
+      {total > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={onMoveUp}
+            disabled={disabled || index === 0}
+            aria-label={`Move ${named} up`}
+            className={SECONDARY_BUTTON_SM}
+          >
+            <ChevronUp aria-hidden className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onMoveDown}
+            disabled={disabled || index === total - 1}
+            aria-label={`Move ${named} down`}
+            className={SECONDARY_BUTTON_SM}
+          >
+            <ChevronDown aria-hidden className="h-4 w-4" />
+          </button>
+        </>
+      )}
       <button
         type="button"
         onClick={onDelete}
@@ -117,10 +121,10 @@ export function FieldEditorRow({
     return (
       <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
         <span className="min-w-0 flex-1">
-          <span className="block break-words text-sm font-medium text-ink">{named}</span>
-          <span className="block text-xs text-ink-muted">
+          <span className="block break-words text-body font-emphasis text-ink">{named}</span>
+          <span className="block text-meta text-ink-muted">
             {typeLabel}
-            {row.required ? " · Required" : ""}
+            {row.required ? " · Must ask" : ""}
           </span>
         </span>
         <button
@@ -138,12 +142,12 @@ export function FieldEditorRow({
   }
 
   return (
-    <li className="settings-enter py-3">
+    <li className="settings-enter py-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-ink-muted">
-          {Noun} {index + 1}
-        </span>
-        <div className="flex items-center gap-1">
+        <h4 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">
+          {row.isNew ? `New ${noun}` : named}
+        </h4>
+        <div className="flex shrink-0 items-center gap-2">
           {!row.isNew && (
             <button type="button" onClick={() => setOpen(false)} className={SECONDARY_BUTTON_SM}>
               Done
@@ -206,7 +210,7 @@ export function FieldEditorRow({
       )}
 
       <label className="mt-3 block">
-        <span className={FIELD_LABEL}>Reason — why this is needed (optional)</span>
+        <span className={FIELD_LABEL}>Why you need it (optional)</span>
         <input
           maxLength={200}
           value={row.reason}
@@ -215,19 +219,15 @@ export function FieldEditorRow({
           placeholder={`e.g. ${eg.extractionReason}`}
           className={FIELD}
         />
-        <span className={FIELD_HINT}>
-          Optional. Helps it fill this in correctly.
-        </span>
       </label>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <ToggleSwitch
-          label="Required"
-          checked={row.required}
-          disabled={disabled}
-          onChange={(next) => onChange({ required: next })}
-        />
-      </div>
+      <ToggleSwitch
+        className="mt-3"
+        label="The agent must ask this"
+        checked={row.required}
+        disabled={disabled}
+        onChange={(next) => onChange({ required: next })}
+      />
     </li>
   );
 }

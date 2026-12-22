@@ -12,7 +12,7 @@ import { useState } from "react";
 
 import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
-import { FIELD, FIELD_LABEL, ProblemNotice } from "@/components/ui";
+import { FIELD, FIELD_LABEL, formatCount, ProblemNotice } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useReplaceOpeningLine } from "@/lib/api/script";
@@ -37,10 +37,10 @@ export function spokenLength(text: string): number {
 export function roomLabel(text: string, room: number): { label: string; over: boolean } {
   const left = room - spokenLength(text);
   if (left >= 0) {
-    return { label: `${left} ${left === 1 ? "character" : "characters"} left`, over: false };
+    return { label: `${formatCount(left)} ${left === 1 ? "character" : "characters"} left`, over: false };
   }
   const over = -left;
-  return { label: `${over} ${over === 1 ? "character" : "characters"} too long`, over: true };
+  return { label: `${formatCount(over)} ${over === 1 ? "character" : "characters"} too long`, over: true };
 }
 
 /** The live counter under an opening-line box. Polite, so it is read when typing pauses. */
@@ -50,7 +50,7 @@ export function RoomCounter({ id, text, room }: { id: string; text: string; room
     <p
       id={id}
       aria-live="polite"
-      className={`mt-1 text-xs tabular-nums ${over ? "font-medium text-warn" : "text-ink-muted"}`}
+      className={`mt-1 text-meta tabular-nums ${over ? "font-semibold text-warn" : "text-ink-muted"}`}
     >
       {label}
     </p>
@@ -113,7 +113,7 @@ export function IntroducedOpeningFix({
           Save and switch on
         </ActionButton>
       </div>
-      <p className="text-xs text-ink-muted">
+      <p className="text-meta text-ink-muted">
         Goes live at once. The rest of the script stays.
       </p>
     </div>

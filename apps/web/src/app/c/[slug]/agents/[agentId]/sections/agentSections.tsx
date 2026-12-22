@@ -61,6 +61,18 @@ export const LEGACY_SECTIONS: Readonly<Record<string, AgentTab>> = {
 /** The anchor on Settings that holds What it is (name, direction, languages). */
 export const WHAT_IT_IS_ANCHOR = "what-it-is";
 
+/** The anchor on What it knows that holds Try it, which on a phone is below two longer panels. */
+export const TRY_PANEL_ANCHOR = "try-it";
+
+/** Brings the Try it panel up, unless its top is already in the upper part of the window
+ *  (the side column of a wide screen), where moving the page would only lose the header. */
+export function showTryPanel(): void {
+  const panel = document.getElementById(TRY_PANEL_ANCHOR);
+  if (panel && panel.getBoundingClientRect().top > window.innerHeight * 0.6) {
+    panel.scrollIntoView?.({ block: "start" });
+  }
+}
+
 /** Where an agent's words are written: its inbound line, or the campaigns that call. */
 export function scriptsHome(slug: string, direction: Agent["direction"]): string {
   return direction === "outbound" ? `/c/${slug}/campaigns` : `/c/${slug}/inbound`;

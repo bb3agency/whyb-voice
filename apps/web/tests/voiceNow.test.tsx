@@ -25,13 +25,14 @@ function engineVoiceState(published: boolean): PendingState {
 }
 
 describe("VoiceNow with a voice the calling platform supplies", () => {
-  it("says the voice is chosen, names it through the server's headline, and prices its rung", () => {
+  it("names the voice as the row's value, through the server's headline, and prices its rung", () => {
     render(<VoiceNow state={engineVoiceState(true)} published />);
 
-    expect(screen.getByText("Chosen")).toBeTruthy();
+    expect(screen.queryByText("Chosen")).toBeNull();
     expect(screen.getByText("Callers hear Anika.")).toBeTruthy();
+    expect(screen.getByText("In use on calls now.")).toBeTruthy();
     expect(screen.getByText("Voice quality and rate")).toBeTruthy();
-    expect(screen.getByText(/Clear — ₹2\.5 \/ min/)).toBeTruthy();
+    expect(screen.getByText(/Clear, ₹2\.50 a minute/)).toBeTruthy();
   });
 
   it("says it is used once switched on before the agent is published, with no rate yet", () => {

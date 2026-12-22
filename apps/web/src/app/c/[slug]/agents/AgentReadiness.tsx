@@ -12,12 +12,12 @@
 
 import clsx from "clsx";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { Gauge, READINESS_BANDS, type GaugeBand } from "@/components/arc/gauge";
 import { Section } from "@/components/console/section";
 import { NOTICE_DOT } from "@/components/console/statusPill";
 import { Disclosure, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, type NoticeTone } from "@/components/ui";
-import { Why } from "@/components/why";
 import { useAgentReadiness, type AgentReadiness } from "@/lib/api/readiness";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 
@@ -90,8 +90,8 @@ export function fixesFor(data: AgentReadiness, link: (path: string) => string) {
 
 /**
  * What the score does not count but the owner should still do (D-945): a calendar for an
- * agent that calls leads and books visits, and a script line the lint found. One button each,
- * the reason behind "Why?".
+ * agent that calls leads and books visits, and a script line the lint found. What each is for,
+ * then its button.
  */
 export function ReadinessAdvice({
   advice,
@@ -102,17 +102,16 @@ export function ReadinessAdvice({
 }) {
   if (!advice || advice.length === 0) return null;
   return (
-    <ul aria-label="Also worth doing" className="space-y-2">
+    <ul aria-label="Also worth doing" className="divide-y divide-line border-y border-line">
       {advice.map((item, index) => (
-        <li key={`${item.kind}-${index}`} className="flex flex-wrap items-start gap-x-3 gap-y-1">
-          <Link href={link(item.href)} className={SECONDARY_BUTTON_SM}>
+        <li
+          key={`${item.kind}-${index}`}
+          className="flex flex-col items-start justify-between gap-2 py-2.5 sm:flex-row sm:items-center sm:gap-4"
+        >
+          <span className="min-w-0 text-body text-ink-muted">{item.detail ?? item.action}</span>
+          <Link href={link(item.href)} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
             {item.action}
           </Link>
-          {item.detail ? (
-            <Why inline className="text-meta text-ink-muted">
-              {item.detail}
-            </Why>
-          ) : null}
         </li>
       ))}
     </ul>
@@ -120,7 +119,16 @@ export function ReadinessAdvice({
 }
 
 /** One agent's score with what to fix, on its Overview. */
-export function AgentReadinessPanel({ agentId, slug }: { agentId: string; slug: string }) {
+export function AgentReadinessPanel({
+  agentId,
+  slug,
+  steps,
+}: {
+  agentId: string;
+  slug: string;
+  /** What is left before its first call, so one panel answers "is it ready?". */
+  steps?: ReactNode;
+}) {
   const session = useClientSession();
   const { href } = useClientRealm();
   const readiness = useAgentReadiness(session, agentId);
@@ -128,10 +136,11 @@ export function AgentReadinessPanel({ agentId, slug }: { agentId: string; slug: 
 
   return (
     <Section panel headingLevel={3} title="How ready it is">
+      {steps && <div className="mb-5 space-y-3 empty:hidden">{steps}</div>}
       {readiness.isLoading ? (
         <Skeleton rows={3} label="Working out how ready it is" />
       ) : readiness.error ? (
-        <ProblemNotice error={readiness.error} onRetry={() => void readiness.refetch()} />
+        <ProblemNotice what="How ready it is did not load." error={readiness.error} onRetry={() => void readiness.refetch()} />
       ) : readiness.data ? (
         <div className="space-y-4">
           <Gauge
@@ -153,7 +162,7 @@ export function AgentReadinessPanel({ agentId, slug }: { agentId: string; slug: 
                     <span className="block text-meta text-ink-muted">{part.detail}</span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="text-meta font-medium tabular-nums text-ink">
+                    <span className="text-meta font-semibold tabular-nums text-ink">
                       {part.points} of {part.max_points}
                     </span>
                     <PartMeter points={part.points} max={part.max_points} />

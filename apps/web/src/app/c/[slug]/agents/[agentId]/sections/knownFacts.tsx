@@ -25,7 +25,8 @@ export function KnownFactsPanel({ agentId }: { agentId: string }) {
   else if (!known.data) {
     body = (
       <ProblemNotice
-        error={known.error ?? new Error("We could not load what this agent knows by heart.")}
+        what="What this agent knows by heart did not load."
+        error={known.error ?? new Error("Nothing came back.")}
         onRetry={() => void known.refetch()}
       />
     );
@@ -43,7 +44,7 @@ export function KnownFactsPanel({ agentId }: { agentId: string }) {
 function headline(data: KnownFacts): string {
   if (!data.enabled) return "Looks up every fact when asked. May add a short pause.";
   if (data.by_heart.length > 0) {
-    return `Knows ${formatCountOf(data.by_heart.length, "fact")} by heart. Answers them at once.`;
+    return `${formatCountOf(data.by_heart.length, "fact")}, answered at once.`;
   }
   return data.looked_up_total > 0
     ? "Looks each fact up when asked."

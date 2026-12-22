@@ -27,11 +27,9 @@ import {
   type TeachQuestion,
 } from "@/lib/api/teachQuestions";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { useVoiceWords } from "./useVoiceWords";
-
-
-
 
 /**
  * QUESTIONS TO ANSWER (D-893, PIP-AGENT-PLAN §5): one checklist of what the agents need,
@@ -47,6 +45,7 @@ export function QuestionsToAnswer({
   focus = null,
   headingLevel = 2,
   className,
+  counted = true,
 }: {
   /** One agent's callers' questions; the account's practice and setup questions too. */
   agentId?: string;
@@ -54,6 +53,8 @@ export function QuestionsToAnswer({
   focus?: string | null;
   headingLevel?: 2 | 3;
   className?: string;
+  /** False where the tab above it already carries the count. */
+  counted?: boolean;
 }) {
   const session = useClientSession();
   const questions = useTeachQuestions(session, agentId);
@@ -73,7 +74,8 @@ export function QuestionsToAnswer({
     return (
       <Section panel title={title} headingLevel={headingLevel} className={className}>
         <ProblemNotice
-          error={questions.error ?? new Error("The questions to answer did not load.")}
+          what="The questions to answer did not load."
+          error={questions.error ?? new Error("Nothing came back.")}
           onRetry={() => void questions.refetch()}
         />
       </Section>
@@ -89,7 +91,7 @@ export function QuestionsToAnswer({
       headingLevel={headingLevel}
       className={className}
       action={
-        open_count > 0 ? (
+        counted && open_count > 0 ? (
           <StatusPill tone="warn" className="tabular-nums">
             {open_count} to answer
           </StatusPill>
@@ -98,7 +100,7 @@ export function QuestionsToAnswer({
     >
       {questions.error ? (
         <div className="pb-3">
-          <ProblemNotice error={questions.error} onRetry={() => void questions.refetch()} />
+          <ProblemNotice what="The newest questions did not load." error={questions.error} onRetry={() => void questions.refetch()} />
         </div>
       ) : null}
       {write.reason ? (
@@ -179,8 +181,8 @@ export function QuestionRow({
   }, [startOpen]);
 
   return (
-    <li ref={rowRef} className={`py-3 first:pt-0 last:pb-0 ${enterClass}`}>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+    <li ref={rowRef} className={`py-3.5 first:pt-0 last:pb-0 ${enterClass}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
           <RowHeading className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
             {question.question}
@@ -192,17 +194,16 @@ export function QuestionRow({
           ) : null}
           {/* A flex row, not a " · " in running text: on a phone the link wraps to its own
               line and a trailing dot was left hanging after the reason. */}
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-meta text-ink-muted">
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-meta text-ink-muted">
             <span>{whyLine(question)}</span>
             {question.latest_call_id ? (
-              <>
-                <Link
-                  href={href(`/c/${session.orgSlug}/calls/${question.latest_call_id}`)}
-                  className={TEXT_ACTION_SM}
-                >
-                  Latest call
-                </Link>
-              </>
+              <Link
+                href={href(`/c/${session.orgSlug}/calls/${question.latest_call_id}`)}
+                // Its padding hangs out, so on a line of its own its words start with the rest.
+                className={`${TEXT_ACTION_SM} -mx-2 -my-2 touch:-my-3`}
+              >
+                Latest call
+              </Link>
             ) : null}
           </p>
         </div>
@@ -267,6 +268,7 @@ function AnswerForm({
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState("");
   const boxRef = useRef<HTMLTextAreaElement>(null);
+  const reasonRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const reasonId = useId();
   const valid = useFormValidation();
@@ -275,6 +277,10 @@ function AnswerForm({
   useEffect(() => {
     if (focusOnOpen) boxRef.current?.focus();
   }, [focusOnOpen]);
+
+  useEffect(() => {
+    if (dismissing) reasonRef.current?.focus();
+  }, [dismissing]);
 
   // A draft written while the form was open fills an empty box, never one being typed in.
   useEffect(() => {
@@ -288,13 +294,21 @@ function AnswerForm({
       boxRef.current?.focus();
     }, []),
   );
+  useUnsavedGuard(!answer.isSuccess && !dismiss.isSuccess && (text !== (question.draft ?? "") || reason.trim() !== ""));
+  const onKeep = () => {
+    setDismissing(false);
+    // After the answer is drawn again; a hidden box takes no focus.
+    requestAnimationFrame(() => boxRef.current?.focus());
+  };
   const busy = answer.isPending || dismiss.isPending || voice.listening;
   const keepsDraft = question.draft !== null && text.trim() === question.draft;
 
   return (
-    <div className="mt-3 space-y-3">
+    <div className="mt-3">
+      {/* One form at a time: the reason takes the answer's place, and what was typed is kept. */}
       <form
         noValidate
+        hidden={dismissing}
         className="space-y-2"
         onSubmit={valid.onSubmit(() => answerFeedback.run({ key: question.key, answer: text.trim() }))}
       >
@@ -314,7 +328,9 @@ function AnswerForm({
           value={text}
           disabled={busy}
           onChange={(event) => setText(event.target.value)}
-          className={`${FIELD} mt-0`}
+          placeholder="What the agent should say"
+          // Grows with its words, so a drafted answer is read whole before it is kept.
+          className={`${FIELD} field-sizing-content min-h-20 mt-0`}
         />
         {valid.error("answer")}
         {question.draft && question.draft_source_label ? (
@@ -328,22 +344,22 @@ function AnswerForm({
         ) : null}
         {voice.error ? <ProblemNotice error={voice.error} /> : null}
         {voice.failure ? (
-          <p role="alert" className="text-sm text-ink">
+          <p role="alert" className="text-body text-ink">
             {voice.failure}
           </p>
         ) : null}
-        {answer.error ? <ProblemNotice error={answer.error} /> : null}
         <div className="flex flex-wrap items-center gap-2">
           <ActionButton
             type="submit"
             variant="primary-sm"
             status={answerFeedback.status}
             successLabel="Saved"
-            disabled={busy || !canWrite}
+            disabled={busy || !canWrite || text.trim() === ""}
           >
             {keepsDraft ? "Keep this answer" : "Save answer"}
           </ActionButton>
           <VoiceButton
+            small
             disabled={busy}
             onRecorded={voice.record}
             onTypeInstead={() => boxRef.current?.focus()}
@@ -354,10 +370,14 @@ function AnswerForm({
               <span className="text-shimmer">Listening…</span>
             </span>
           ) : null}
+          <ActionButton variant="secondary-sm" onClick={() => setDismissing(true)} disabled={busy}>
+            Not something we answer
+          </ActionButton>
           <ActionButton variant="secondary-sm" onClick={onClose} disabled={busy}>
             Cancel
           </ActionButton>
         </div>
+        {answer.error ? <ProblemNotice error={answer.error} /> : null}
       </form>
 
       {dismissing ? (
@@ -369,11 +389,12 @@ function AnswerForm({
             dismissFeedback.run({ key: question.key, reason: reason.trim() || null });
           }}
         >
-          <label htmlFor={reasonId} className="block text-meta font-medium text-ink-muted">
+          <label htmlFor={reasonId} className="block text-meta text-ink-muted">
             Why not? (optional)
           </label>
           <input
             id={reasonId}
+            ref={reasonRef}
             value={reason}
             maxLength={300}
             onChange={(event) => setReason(event.target.value)}
@@ -390,22 +411,12 @@ function AnswerForm({
             >
               Remove from the list
             </ActionButton>
-            <ActionButton variant="secondary-sm" onClick={() => setDismissing(false)} disabled={busy}>
+            <ActionButton variant="secondary-sm" onClick={onKeep} disabled={busy}>
               Keep it
             </ActionButton>
           </div>
         </form>
-      ) : (
-        <ActionButton
-          variant="text"
-          onClick={() => setDismissing(true)}
-          disabled={busy}
-          // TEXT_ACTION_SM's size and edge on the text variant.
-          className="-ml-2! justify-start! text-meta!"
-        >
-          Not something we answer
-        </ActionButton>
-      )}
+      ) : null}
     </div>
   );
 }

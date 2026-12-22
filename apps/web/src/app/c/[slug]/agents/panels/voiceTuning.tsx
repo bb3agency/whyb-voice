@@ -26,7 +26,9 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ApiProblem } from "@/lib/api/client";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { callsFollow } from "@/lib/api/callHandling";
 import { lookup } from "@/lib/lookup";
 import {
@@ -69,6 +71,16 @@ const NORMAL_DETENT = 2;
 /** A dragged position, held on Normal when it lands within the detent. */
 export function snapped(position: number): number {
   return Math.abs(position - HALF) <= NORMAL_DETENT ? HALF : position;
+}
+
+/** A key press as a value. It always moves at least one of the voice's own steps: several track
+ *  positions can round to one step, and a press between two of them would change nothing. */
+export function stepped(position: number, value: number, min: number, max: number, step = 0.01): number {
+  const at = positionOf(value, min, max);
+  const next = valueOf(position, min, max, step);
+  if (position === at || next !== value) return next;
+  const moved = value + (position > at ? step : -step);
+  return Math.round(Math.min(Math.max(moved, min), max) * 100) / 100;
 }
 
 /** Hundredths with trailing zeros dropped: the slider steps in hundredths, so one decimal
@@ -137,6 +149,7 @@ function Slider({
   min,
   max,
   step,
+  disabled = false,
   onChange,
 }: {
   id: string;
@@ -147,38 +160,56 @@ function Slider({
   min: number;
   max: number;
   step?: number;
+  disabled?: boolean;
   onChange: (value: number) => void;
 }) {
   // The track runs over positions, not values (each half is scaled to its own side), so the
   // words are read from `value` rather than from the position the slider hands back.
+  // Only a finger or a mouse is held on Normal: held on it, an arrow key or a screen reader's
+  // step could never leave it.
+  const dragging = useRef(false);
   return (
-    <KitSlider
-      id={id}
-      label={label}
-      min={0}
-      max={2 * HALF}
-      step={1}
-      value={positionOf(value, min, max)}
-      onChange={(position) => onChange(valueOf(snapped(position), min, max, step))}
-      valueText={() => multiplierLabel(value)}
-      spokenText={() => (value === NORMAL ? "Normal" : `${trimmed(value)} times normal`)}
-      scale={[slower, "Normal", faster]}
-      marks={[HALF]}
-      // Shown only when there is something to reset: a greyed Reset beside "Normal" read
-      // as broken (founder, 3 Nov 2026).
-      labelAction={
-        value === NORMAL ? undefined : (
-          <button
-            type="button"
-            className={TEXT_ACTION}
-            onClick={() => onChange(NORMAL)}
-            aria-label={`Reset ${label.toLowerCase()} to normal`}
-          >
-            Reset
-          </button>
-        )
-      }
-    />
+    <div
+      onPointerDownCapture={() => {
+        dragging.current = true;
+      }}
+      onKeyDownCapture={() => {
+        dragging.current = false;
+      }}
+    >
+      <KitSlider
+        id={id}
+        label={label}
+        min={0}
+        max={2 * HALF}
+        step={1}
+        disabled={disabled}
+        value={positionOf(value, min, max)}
+        onChange={(position) =>
+          onChange(
+            dragging.current ? valueOf(snapped(position), min, max, step) : stepped(position, value, min, max, step),
+          )
+        }
+        valueText={() => multiplierLabel(value)}
+        spokenText={() => (value === NORMAL ? "Normal" : `${trimmed(value)} times normal`)}
+        scale={[slower, "Normal", faster]}
+        marks={[HALF]}
+        // Shown only when there is something to reset: a greyed Reset beside "Normal" read
+        // as broken (founder, 3 Nov 2026).
+        labelAction={
+          value === NORMAL || disabled ? undefined : (
+            <button
+              type="button"
+              className={TEXT_ACTION}
+              onClick={() => onChange(NORMAL)}
+              aria-label={`Reset ${label.toLowerCase()} to normal`}
+            >
+              Reset
+            </button>
+          )
+        }
+      />
+    </div>
   );
 }
 
@@ -194,17 +225,19 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
   // Null follows the saved settings; set only by an edit, so a sample's refetch of the count
   // left today never throws away settings being tried.
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [saved, setSaved] = useState(false);
   const [src, setSrc] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const id = useId();
+
+  // Saving is the owner's (`org:manage` on the route); anyone else reads what is set.
+  const write = useWriteAccess(session, "org:manage", "change how this agent sounds");
+  useUnsavedGuard(held.data !== undefined && draft !== null && !sameDraft(draft, draftOf(held.data)));
 
   // The voice is picked beside this panel and the panel stays mounted: settings tried on the
   // old voice, and its sample, must not be saved or played as the new one's.
   const resetPreview = preview.reset;
   useEffect(() => {
     setDraft(null);
-    setSaved(false);
     setSrc(null);
     resetPreview();
   }, [voiceId, resetPreview]);
@@ -234,7 +267,8 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
     return (
       <Panel>
         <ProblemNotice
-          error={held.error ?? new Error("Couldn't load how it sounds.")}
+          what="How it sounds did not load."
+          error={held.error ?? new Error("Nothing came back.")}
           onRetry={() => void held.refetch()}
         />
       </Panel>
@@ -246,7 +280,6 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
   const form = draft ?? draftOf(data);
   const dirty = !sameDraft(form, draftOf(data));
   const set = (patch: Partial<Draft>) => {
-    setSaved(false);
     setDraft({ ...form, ...patch });
   };
   const speedMin = tuningNumber(options.speed_min) ?? 0.6;
@@ -288,7 +321,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
       <div className="space-y-4">
         <p className="max-w-prose text-body text-ink-muted">
           {studio
-            ? "For this agent only. Hear it before you save."
+            ? "For this agent, from its next call. Hear it first."
             : "For this agent only. Speed applies from the next call."}
         </p>
         <form
@@ -296,13 +329,8 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (!dirty || save.isPending) return;
-            save.mutate(body(), {
-              onSuccess: () => {
-                setDraft(null);
-                setSaved(true);
-              },
-            });
+            if (!write.allowed || !dirty || save.isPending) return;
+            save.mutate(body(), { onSuccess: () => setDraft(null) });
           }}
         >
           <Slider
@@ -314,6 +342,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
             min={speedMin}
             max={speedMax}
             step={speedStep}
+            disabled={!write.allowed}
             onChange={(speed) => set({ speed })}
           />
           {loudness && (
@@ -325,6 +354,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
               value={form.volume}
               min={volumeMin}
               max={volumeMax}
+              disabled={!write.allowed}
               onChange={(volume) => set({ volume })}
             />
           )}
@@ -337,6 +367,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
                 id={`${id}-emotion`}
                 className={FIELD}
                 value={form.emotion}
+                disabled={!write.allowed}
                 onChange={(event) => set({ emotion: event.target.value })}
               >
                 <option value="">None (the words decide)</option>
@@ -355,7 +386,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
                 status={previewFeedback.status}
                 pendingLabel="Getting it…"
                 successLabel="Playing"
-                disabled={usedUp}
+                disabled={!write.allowed || usedUp}
                 onClick={() => previewFeedback.run(body())}
               >
                 Hear it
@@ -365,19 +396,15 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
               type="submit"
               variant="primary-sm"
               status={saveFeedback.status}
+              pendingLabel="Saving…"
               successLabel="Saved"
-              disabled={saveFeedback.status === "idle" && !dirty}
+              disabled={!write.allowed || (saveFeedback.status === "idle" && !dirty)}
             >
               Save
             </ActionButton>
             {studio && left !== null && (
               <span className="text-meta text-ink-muted">
                 {left} of {options.previews_per_day} samples left today
-              </span>
-            )}
-            {saved && (
-              <span role="status" className="basis-full text-meta text-ink-muted">
-                Saved. The next call uses these.
               </span>
             )}
           </div>

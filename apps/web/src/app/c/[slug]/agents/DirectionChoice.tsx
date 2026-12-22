@@ -81,8 +81,8 @@ export function DirectionPicker({
                 <CheckCircle2 aria-hidden className="absolute right-2 top-2 h-4 w-4 text-brand-strong" />
               )}
               <option.Icon aria-hidden className="block h-4 w-4 text-ink-muted" />
-              <span className="mt-2 block pr-6 text-sm font-semibold text-ink">{option.label}</span>
-              <span className="mt-0.5 block text-xs text-ink-muted">{option.hint}</span>
+              <span className="mt-2 block pr-6 text-body font-semibold text-ink">{option.label}</span>
+              <span className="mt-0.5 block text-meta text-ink-muted">{option.hint}</span>
             </label>
           );
         })}

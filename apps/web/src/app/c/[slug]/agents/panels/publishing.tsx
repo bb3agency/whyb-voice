@@ -16,6 +16,7 @@ import { formatINR, formatIST, NOTICE_BAR, NOTICE_BASE, SECONDARY_BUTTON_SM } fr
 import { SettingRow } from "@/components/console/settingRow";
 import { TEXT_ACTION } from "@/components/console/section";
 
+import { formatINRExact } from "@/lib/numberDisplay";
 import { voiceTierRate, type PendingChange, type PendingState } from "@/lib/api/publishing";
 
 /** The field name the server gives a staged script in `PendingOut.pending`. */
@@ -47,7 +48,7 @@ export function PendingBanner({ state, onPutLive }: { state: PendingState; onPut
       {/* Opens the header's own Put it live, which says what it does before it does it. */}
       {stagedScript(state) && (
         <button type="button" onClick={onPutLive} className={`${SECONDARY_BUTTON_SM} mt-3 max-sm:w-full`}>
-          Review and put live
+          See what is waiting
         </button>
       )}
     </div>
@@ -99,9 +100,11 @@ export function VoiceNow({
   // catalogue; the server's headline names it ("Callers hear Anika."), shown instead of its id.
   const shown = voice.live ?? voice.configured;
   const engineVoice = shown != null && shown.provider === null && shown.catalog === null;
+  // A voice the calling platform supplies is named by its sentence alone, so the sentence is
+  // the value rather than a word that says only that something was picked.
   const heard = engineVoice
     ? published
-      ? "Chosen"
+      ? voice.headline
       : "Chosen, used once switched on"
     : voice.live
     ? clientVoiceName(voice.live)
@@ -118,7 +121,7 @@ export function VoiceNow({
       <SettingRow
         label="Voice callers hear"
         hint={
-          engineVoice || noneSet
+          (engineVoice && !published) || noneSet
             ? voice.headline
             : voice.live
               ? "In use on calls now."
@@ -139,7 +142,7 @@ export function VoiceNow({
       />
       {voice.unnamed_note && (
         /* The server's sentence for a voice shown as a stored code rather than a name (D-617). */
-        <p className="py-2 text-xs text-ink-muted">{voice.unnamed_note}</p>
+        <p className="py-2 text-meta text-ink-muted">{voice.unnamed_note}</p>
       )}
       {tier && (
         <SettingRow
@@ -147,7 +150,7 @@ export function VoiceNow({
           hint={
             /* No rate means no open credit lot — an empty or overdrawn wallet — so the
                action is the owner's own, never a person's. */
-            tier.inr_per_min === null ? "No credit left, so no rate yet." : "Per minute, from your credit."
+            tier.inr_per_min === null ? "No credit left, so no rate yet." : "Paid from your credit."
           }
           action={
             tier.inr_per_min === null && creditHref ? (
@@ -168,7 +171,7 @@ export function VoiceNow({
           value={
             <>
               {tier.label}
-              {tier.inr_per_min === null ? "" : ` — ${formatINR(tier.inr_per_min)} / min`}
+              {tier.inr_per_min === null ? "" : `, ${formatINRExact(tier.inr_per_min)} a minute`}
             </>
           }
         />
@@ -220,7 +223,7 @@ export function clientVoiceName(voice: NonNullable<PendingState["voice"]["config
 }
 
 /**
- * The voice tier the agent is on, in one line: "Clear voice · ₹2.50 / min". The tier is the
+ * The voice tier the agent is on, in one line: "Clear voice, ₹2.50 a minute". The tier is the
  * live voice's (the one being billed), else the chosen one; the label and the rate are the
  * server's (`voice_tier_rates`), so a client only ever reads "Clear" or "Studio". Null when
  * no voice is set or the tier has no row.
@@ -231,5 +234,5 @@ export function voiceTierLine(state: PendingState | undefined): string | null {
   if (!tier) return null;
   return tier.inr_per_min === null
     ? `${tier.label} voice`
-    : `${tier.label} voice · ${formatINR(tier.inr_per_min)} / min`;
+    : `${tier.label} voice, ${formatINRExact(tier.inr_per_min)} a minute`;
 }

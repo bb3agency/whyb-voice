@@ -33,7 +33,8 @@ import { OWN_NUMBER_WAIT, OwnNumberTick, useOwnNumberTick } from "@/components/o
 import { Section } from "@/components/console/section";
 import { TryPart } from "@/components/improvement/TryPart";
 import {
-  FIELD_INLINE,
+  FIELD,
+  FIELD_LABEL,
   ProblemNotice,
   SECONDARY_BUTTON,
   Skeleton,
@@ -43,7 +44,9 @@ import { canTestCall, isAnsweringNow } from "@/lib/agentState";
 import type { Agent } from "@/lib/api/agents";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import {
+  testCallIsLive,
   usePlaceTrialCall,
+  useTestCall,
   useTestRingsFrom,
   useTrialPanel,
 } from "@/lib/api/trialCalls";
@@ -85,7 +88,7 @@ export function TryIt({
     body = (
       <PracticeFrame>
         {panel.isError ? (
-          <ProblemNotice error={panel.error} onRetry={() => void panel.refetch()} />
+          <ProblemNotice what="Your test calls did not load." error={panel.error} onRetry={() => void panel.refetch()} />
         ) : (
           <Skeleton rows={1} label="Checking your test calls" />
         )}
@@ -233,17 +236,21 @@ function TrialTestCall({
   // The outcome is said under the form (calling now, the server's refusal, or the problem).
   const placeFeedback = useActionFeedback(place, { errorDisplay: "inline" });
   const { mine: numberIsMine, setMine: setNumberIsMine } = useOwnNumberTick(number);
+  // The call on the card below, held until it is over: a second press is a second billed call.
+  const placed = place.data?.status === "queued" ? (place.data.call_id ?? null) : null;
+  const following = useTestCall(session, placed);
+  const calling = placed !== null && (following.data === undefined ? !following.isError : testCallIsLive(following.data));
 
   let body;
   if (panel.isPending)
     body = <Skeleton rows={1} label="Checking your test calls" />;
   else if (panel.isError)
     body = (
-      <ProblemNotice error={panel.error} onRetry={() => void panel.refetch()} />
+      <ProblemNotice what="Your test calls did not load." error={panel.error} onRetry={() => void panel.refetch()} />
     );
   else {
     const trial = panel.data;
-    const ready = trial.can_call && number.trim() !== "" && numberIsMine;
+    const ready = trial.can_call && number.trim() !== "" && numberIsMine && !calling;
     // A refused call is an answer said below, not a tick on the button.
     const callStatus =
       placeFeedback.status === "success" && place.data?.status === "blocked"
@@ -265,38 +272,22 @@ function TrialTestCall({
           }
         }}
       >
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="block min-w-0">
-            <span className="block text-meta text-ink-muted">
-              Your phone number
-            </span>
-            <input
-              value={number}
-              onChange={(event) => {
-                onNumber(event.target.value);
-                place.reset();
-              }}
-              minLength={8}
-              maxLength={20}
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="+91 98765 43210"
-              className={`${FIELD_INLINE} mt-1 w-56 max-w-full font-mono`}
-            />
-          </label>
-          <ActionButton
-            type="submit"
-            variant="secondary"
-            status={callStatus}
-            pendingLabel="Calling…"
-            successLabel="Calling"
-            disabled={!trial.can_call || number.trim() === ""}
-            waitingFor={trial.can_call && number.trim() !== "" && !numberIsMine ? OWN_NUMBER_WAIT : null}
-          >
-            <PhoneOutgoing aria-hidden className="h-4 w-4" />
-            Ring my phone
-          </ActionButton>
-        </div>
+        <label className="block">
+          <span className={FIELD_LABEL}>Your phone number</span>
+          <input
+            value={number}
+            onChange={(event) => {
+              onNumber(event.target.value);
+              place.reset();
+            }}
+            minLength={8}
+            maxLength={20}
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="+91 98765 43210"
+            className={`${FIELD} font-mono`}
+          />
+        </label>
         <OwnNumberTick
           mine={numberIsMine}
           onChange={(on) => {
@@ -304,9 +295,26 @@ function TrialTestCall({
             place.reset();
           }}
         />
-        <p className="text-meta text-ink-muted">
-          {trial.calls_today} of {trial.daily_cap} test calls used today.
-        </p>
+        <ActionButton
+          type="submit"
+          variant="secondary"
+          status={callStatus}
+          pendingLabel="Calling…"
+          successLabel="Calling"
+          disabled={!trial.can_call || number.trim() === ""}
+          waitingFor={
+            trial.can_call && number.trim() !== ""
+              ? !numberIsMine
+                ? OWN_NUMBER_WAIT
+                : calling && callStatus !== "success"
+                  ? "One call at a time."
+                  : null
+              : null
+          }
+        >
+          <PhoneOutgoing aria-hidden className="h-4 w-4" />
+          Ring my phone
+        </ActionButton>
         {!trial.can_call && trial.blocked_reason ? (
           <p role="status" className="text-meta text-warn">
             {trial.blocked_reason}
@@ -330,6 +338,9 @@ function TrialTestCall({
           </p>
         )}
         {place.error ? <ProblemNotice error={place.error} /> : null}
+        <p className="text-meta text-ink-muted">
+          {trial.calls_today} of {trial.daily_cap} test calls used today.
+        </p>
       </form>
     );
   }

@@ -14,11 +14,11 @@
  */
 
 import Link from "next/link";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, type ReactNode } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
-import { ANY_LENGTH_LABEL, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
+import { ANY_LENGTH_LABEL, FIELD_LABEL, ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
@@ -49,7 +49,7 @@ export function jobAlertsPath(slug: string, kind: AlertJobKind, jobId: string): 
 export function WhoHears({ team }: { team: number }) {
   const { session, href } = useClientRealm();
   return (
-    <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-muted">
+    <p className="flex flex-wrap items-center gap-x-3 text-body text-ink-muted">
       <span>
         {team === 0 ? "Only you hear these. No one from your team yet." : `You and ${team} from your team hear these.`}
       </span>
@@ -77,6 +77,7 @@ export function TeamAlertsPanel({ agent }: { agent: AlertAgent }) {
   if (rule.error || !rule.data) {
     return (
       <ProblemNotice
+        what="Its alerts did not load."
         error={rule.error ?? new Error("These settings could not be read just now.")}
         onRetry={() => void rule.refetch()}
       />
@@ -112,7 +113,7 @@ export function Tick({
   const hintId = useId();
   return (
     <div>
-      <label className="flex items-start gap-3 py-1.5 text-sm text-ink touch:min-h-11 touch:py-3">
+      <label className="flex items-start gap-3 py-1.5 text-body text-ink touch:min-h-11 touch:py-3">
         <input
           type="checkbox"
           className="mt-0.5 h-4 w-4 shrink-0 rounded border-line accent-brand-strong touch:-mt-0.5 touch:h-6 touch:w-6"
@@ -124,7 +125,7 @@ export function Tick({
         <span className="min-w-0">{children}</span>
       </label>
       {hint ? (
-        <p id={hintId} className="-mt-1 max-w-prose pb-1.5 pl-7 text-xs text-ink-muted touch:-mt-2 touch:pl-9">
+        <p id={hintId} className="-mt-1 max-w-prose pb-1.5 pl-7 text-meta text-ink-muted touch:-mt-2 touch:pl-9">
           {hint}
         </p>
       ) : null}
@@ -154,24 +155,18 @@ function InCall({
 }) {
   const { session } = useClientRealm();
   const save = useSaveAgentTeamAlert(session, agent.id);
-  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved" });
-  const [inCall, setInCall] = useState(rule.in_call);
+  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   return (
-    <form
-      noValidate
-      className="space-y-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate({ in_call: inCall });
-      }}
-    >
-      <Group legend="During the call">
-        <Tick
+    <Group legend="During the call">
+      <div title={reason ?? undefined} className="pt-1">
+        <ToggleSwitch
+          checked={rule.in_call}
           disabled={!canWrite}
-          checked={inCall}
-          onChange={setInCall}
+          status={feedback.status}
+          onChange={(next) => save.mutate({ in_call: next })}
+          label="Message my team while the caller is on the line"
           hint={
-            inCall && rule.in_call && !rule.in_call_live ? (
+            rule.in_call && !rule.in_call_live ? (
               <span className="text-warn">Off until someone on your team confirms.</span>
             ) : (
               <>
@@ -180,22 +175,10 @@ function InCall({
               </>
             )
           }
-        >
-          Message my team while the caller is on the line
-        </Tick>
-      </Group>
+        />
+      </div>
       {save.error ? <ProblemNotice error={save.error} /> : null}
-      <ActionButton
-        type="submit"
-        variant="primary-sm"
-        status={feedback.status}
-        successLabel="Saved"
-        disabled={!canWrite || inCall === rule.in_call}
-        title={reason ?? undefined}
-      >
-        Save
-      </ActionButton>
-    </form>
+    </Group>
   );
 }
 
@@ -205,10 +188,10 @@ function JobLinks({ jobs, agentName }: { jobs: AgentTeamAlert["jobs"]; agentName
   return (
     <Group legend="After the call">
       {jobs.length === 0 ? (
-        <p className="text-sm text-ink-muted">{`Set on each campaign and Inbound line. None uses ${agentName} yet.`}</p>
+        <p className="text-body text-ink-muted">{`Set on each campaign and Inbound line. None uses ${agentName} yet.`}</p>
       ) : (
         <>
-          <p className="mb-2 text-sm text-ink-muted">Set on each campaign and Inbound line.</p>
+          <p className="mb-2 text-body text-ink-muted">Set on each campaign and Inbound line.</p>
           <ul className="flex flex-wrap gap-x-4 gap-y-2">
             {jobs.map((job) => (
               <li key={`${job.kind}:${job.id}`}>

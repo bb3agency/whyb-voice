@@ -8,7 +8,7 @@ import { SaveBar } from "@/components/console/saveBar";
 import { SavedTick } from "@/components/console/savedTick";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { ModelPicker, type ModelChoice } from "@/components/llmModelPicker";
-import { ProblemNotice, RestrictionNote } from "@/components/ui";
+import { RestrictionNote } from "@/components/ui";
 import {
   tierOption,
   tierUnavailableReason,
@@ -39,15 +39,16 @@ const COPY: Record<
     legend: string;
     follow: string;
     follows: (label: string) => string;
+    save: string;
     note: string;
   }
 > = {
   agent: {
-    row: "Model it thinks with",
-    legend: "Model for this agent",
-    follow: "Business default",
-    follows: (label) =>
-      `${label} now. Follows your business default when it changes.`,
+    row: "Now",
+    legend: "Choose how well it thinks",
+    follow: "Same as my business",
+    follows: (label) => `${label} now. Changes when your business setting does.`,
+    save: "Save choice",
     note: "Applies from this agent's next call.",
   },
   organisation: {
@@ -56,6 +57,7 @@ const COPY: Record<
     follow: "WHYB Voice's default",
     follows: (label) =>
       `${label} now. Follows WHYB Voice's default when it changes.`,
+    save: "Save model",
     note: "Applies from the next call.",
   },
 };
@@ -84,11 +86,9 @@ type ModelTierSettingProps = {
   /** The caller's `useActionFeedback` status, drawn on the save bar. */
   status: FeedbackStatus;
   error: unknown;
-  /** The save's `submittedAt` once it succeeded, 0 otherwise. */
-  savedAt: number;
+  /** The save's `submittedAt` once it succeeded, 0 otherwise; left out where a toast says it. */
+  savedAt?: number;
   onSave: (tier: LlmTier | null, done: () => void) => void;
-  /** Replaces the options when nothing may be changed (a deleted agent). */
-  readOnly?: ReactNode;
   /** A notice about what runs now, under the summary. */
   notice?: ReactNode;
 };
@@ -117,7 +117,6 @@ function TierChoice({
   error,
   savedAt,
   onSave,
-  readOnly,
   notice,
 }: ModelTierSettingProps) {
   const saving = status === "pending";
@@ -125,7 +124,7 @@ function TierChoice({
   // Wrapped, because `null` is a real choice here ("follow"), not "nothing picked yet".
   const [picked, setPicked] = useState<{ tier: LlmTier | null } | null>(null);
   const selected = picked ? picked.tier : saved;
-  const changed = readOnly === undefined && selected !== saved;
+  const changed = selected !== saved;
   useUnsavedGuard(changed);
 
   const choices: ModelChoice[] = [
@@ -160,12 +159,11 @@ function TierChoice({
           label={copy.row}
           hint={source}
           value={<span className="font-semibold">{inForceLabel}</span>}
-          action={<SavedTick at={savedAt} />}
+          action={savedAt === undefined ? undefined : <SavedTick at={savedAt} />}
         />
       </SettingRows>
       {notice}
 
-      {readOnly ?? (
         <form
           className="space-y-4"
           noValidate
@@ -174,9 +172,8 @@ function TierChoice({
             if (changed) onSave(selected, () => setPicked(null));
           }}
         >
-          <RestrictionNote reason={write.reason} />
-          {/* The server's own refusal, with its remediation. */}
-          {error != null && <ProblemNotice error={error} />}
+          {/* An agent's page says who may change it once, under its name. */}
+          {mode === "organisation" && <RestrictionNote reason={write.reason} />}
           <ModelPicker
             name={name}
             legend={copy.legend}
@@ -194,16 +191,16 @@ function TierChoice({
           />
           {(changed || saving) && (
             <SaveBar
-              label="Save model"
+              label={copy.save}
               status={status}
               disabled={!write.allowed}
               title={write.reason ?? undefined}
+              error={error}
               onCancel={() => setPicked(null)}
               note={copy.note}
             />
           )}
         </form>
-      )}
     </div>
   );
 }

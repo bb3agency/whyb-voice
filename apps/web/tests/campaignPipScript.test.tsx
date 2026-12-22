@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { CampaignWorkspace, scriptAsk } from "@/app/c/[slug]/campaigns/CampaignWorkspace";
 import { INSTRUCTION_MAX, type CampaignProposal } from "@/lib/api/campaignWorkspace";
+import { formatCount } from "@/components/ui";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 
 import {
@@ -93,7 +94,7 @@ describe("Pip writing a campaign's script", () => {
     const note = "The agent is Priya from Sunrise Homes. Keep the words EMI and loan in English. ".repeat(11).trim();
     expect(note.length).toBeGreaterThan(800);
     fireEvent.change(box, { target: { value: note } });
-    expect(screen.getByText(`${INSTRUCTION_MAX - note.length} characters left`)).toBeTruthy();
+    expect(screen.getByText(`${formatCount(INSTRUCTION_MAX - note.length)} characters left`)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Let Pip write it" }));
     await waitFor(() => expect(posted(rendered.calls)).toEqual([{ instruction: note }]));
   });

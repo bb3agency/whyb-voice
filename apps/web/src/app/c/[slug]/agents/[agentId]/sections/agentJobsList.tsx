@@ -54,7 +54,7 @@ export function AgentJobsList({ agent, slug }: { agent: Agent; slug: string }) {
       {jobs.isPending ? (
         <Skeleton rows={2} label="Finding its campaigns and Inbound lines" />
       ) : jobs.isError ? (
-        <ProblemNotice error={jobs.error} onRetry={() => void jobs.refetch()} />
+        <ProblemNotice what="Its jobs did not load." error={jobs.error} onRetry={() => void jobs.refetch()} />
       ) : (
         <div>
           {jobs.data.jobs.length === 0 ? (
@@ -141,9 +141,10 @@ function JobRow({
   const Icon = job.kind === "inbound_line" ? PhoneIncoming : Phone;
   return (
     <div className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-      <div className="min-w-0 space-y-1">
+      <div className="flex min-w-0 gap-3">
+        <Icon aria-hidden className="mt-1 h-4 w-4 shrink-0 text-ink-muted" />
+        <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Icon aria-hidden className="h-4 w-4 shrink-0 text-ink-muted" />
           <p className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{job.name}</p>
           <span className="text-meta text-ink-muted">{kind}</span>
           {state}
@@ -160,6 +161,7 @@ function JobRow({
         ) : (
           <p className="text-meta text-ink-muted">No first words written yet.</p>
         )}
+        </div>
       </div>
       <Link href={href(jobScriptPath(slug, job))} className={`${SECONDARY_BUTTON_SM} shrink-0 self-start`}>
         Change what it says

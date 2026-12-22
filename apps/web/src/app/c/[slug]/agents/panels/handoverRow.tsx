@@ -2,6 +2,9 @@
 
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 
+import { useEffect, useRef, useState } from "react";
+
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { FIELD, FIELD_LABEL, QUIET_ICON_BUTTON, ToggleSwitch, formatPhone } from "@/components/ui";
 import type { BusinessContact } from "@/lib/api/businessProfile";
 
@@ -27,32 +30,55 @@ export function HandoverRow({
   onRemove: () => void;
 }) {
   const name = contact?.label ?? "Someone since removed";
+  // Most people need no note, so its box opens on asking; one already written is shown.
+  const [noting, setNoting] = useState(false);
+  const noteOpen = noting || row.note !== "";
+  const noteBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (noting) noteBox.current?.focus();
+  }, [noting]);
   return (
     <li className="py-3.5">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 text-xs font-semibold text-ink-faint">{index + 1}</span>
+        <span className="mt-0.5 w-4 shrink-0 text-meta font-semibold tabular-nums text-ink-faint">{index + 1}</span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-ink [overflow-wrap:anywhere]">
+          <p className="text-body font-emphasis text-ink [overflow-wrap:anywhere]">
             {name}
           </p>
           {contact && (
-            <p className="text-xs tabular-nums text-ink-muted">{formatPhone(contact.phone_e164)}</p>
+            <p className="text-meta tabular-nums text-ink-muted">{formatPhone(contact.phone_e164)}</p>
           )}
-          <label className="mt-2 block">
-            <span className={FIELD_LABEL}>Note for this agent (optional)</span>
-            <input
-              className={FIELD}
-              value={row.note}
-              maxLength={500}
-              placeholder="Ask for the manager first"
-              onChange={(event) => onChange({ note: event.target.value })}
-            />
-          </label>
+          {noteOpen ? (
+            <label className="mt-2 block">
+              <span className={FIELD_LABEL}>Note for this agent (optional)</span>
+              <input
+                className={FIELD}
+                value={row.note}
+                maxLength={500}
+                placeholder="Ask for the manager first"
+                ref={noteBox}
+                onChange={(event) => {
+                  // Clearing it leaves the box open to write another.
+                  setNoting(true);
+                  onChange({ note: event.target.value });
+                }}
+              />
+            </label>
+          ) : (
+            <button
+              type="button"
+              className={`${TEXT_ACTION_SM} -mx-2`}
+              aria-label={`Add a note about ${name}`}
+              onClick={() => setNoting(true)}
+            >
+              Add a note
+            </button>
+          )}
         </div>
       </div>
       {/* One row: the switch, then the order and removal as quiet icons, so a list of five
           people does not read as five toolbars. Why "Available" exists is in How it works. */}
-      <div className="mt-2 flex items-center justify-between gap-2 pl-6">
+      <div className="mt-2 flex items-center justify-between gap-2 pl-7">
         <ToggleSwitch checked={row.active} onChange={(next) => onChange({ active: next })} label="Available" />
         <div className="flex items-center gap-0.5">
           <button

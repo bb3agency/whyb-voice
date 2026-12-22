@@ -41,7 +41,6 @@ export function VoiceTab({ agent, slug }: { agent: Agent; slug: string }) {
       ]}
     >
       <PageStack>
-        {/* No heading of its own: the tab's label is this part's heading. */}
         <VoiceSection agent={agent}>
           <Section
             panel
@@ -55,11 +54,11 @@ export function VoiceTab({ agent, slug }: { agent: Agent; slug: string }) {
           >
             <dl className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                <dt className="text-body text-ink-muted">First language</dt>
+                <dt className="text-body text-ink-muted">Main language</dt>
                 <dd className="text-body text-ink">{name(agent.language_primary)}</dd>
               </div>
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                <dt className="text-body text-ink-muted">Also speaks</dt>
+                <dt className="text-body text-ink-muted">It also replies in</dt>
                 <dd className="text-body text-ink">{also.length ? also.join(", ") : "No other language"}</dd>
               </div>
             </dl>

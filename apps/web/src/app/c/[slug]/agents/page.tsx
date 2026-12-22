@@ -142,7 +142,7 @@ export default function AgentsPage({
 
         {agents.error && (
           <Panel>
-            <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />
+            <ProblemNotice what="Your agents did not load." error={agents.error} onRetry={() => void agents.refetch()} />
           </Panel>
         )}
 
@@ -154,7 +154,7 @@ export default function AgentsPage({
           <Roster agents={agents.data} slug={slug} />
         ) : null}
 
-        <div className="flex flex-col gap-3 empty:hidden">
+        <div className="flex flex-col gap-(--panel-gap,1.25rem) empty:hidden">
           <Archive slug={slug} />
 
           {/* The precedence rule §2b asks to be STATED, once for the section: it is a property

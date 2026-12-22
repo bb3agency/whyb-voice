@@ -17,19 +17,17 @@
 
 import Link from "next/link";
 import { languageLabel } from "@/lib/languageNames";
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 
 import {
   PRIMARY_BUTTON,
   ProblemNotice,
-  RestrictionNote,
   SECONDARY_BUTTON_SM,
   formatCount,
   formatIST,
 } from "@/components/ui";
-import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { ConfirmDialog } from "@/components/confirmDialog";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { AgentMark } from "@/components/console/agentMark";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
@@ -46,7 +44,6 @@ import {
   type AgentStats,
 } from "@/lib/api/agents";
 import { useAgentsToday, type AgentToday } from "@/lib/api/analytics";
-import { useWriteAccess } from "@/lib/api/hooks";
 import { useAccountReadiness, type AccountReadiness } from "@/lib/api/readiness";
 import { agentOwnTier } from "@/lib/api/llmModels";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
@@ -55,7 +52,8 @@ import { DIRECTION_COPY, agentGroup } from "@/lib/agentState";
 import { plainWords } from "@/lib/plainWords";
 
 import { LiveBadge, VoiceTierBadge } from "./AgentBadge";
-import { MOVE_COPY } from "./AgentLifecycle";
+import { TRY_PANEL_ANCHOR } from "./[agentId]/sections/agentSections";
+import { DeleteAgentDialog } from "./AgentDialogs";
 import { ReadinessScore } from "./AgentReadiness";
 
 /** The roster limit (`agents/roster.AGENT_ROSTER_LIMIT`): every listed agent gets its score. */
@@ -74,9 +72,9 @@ export function rosterState(agent: Agent): RosterState {
 }
 
 const STATE_LABELS: Record<RosterState, string> = {
-  working: "Working",
-  off: "Off",
-  not_live: "Not live yet",
+  working: "Live",
+  off: "Ready",
+  not_live: "Being set up",
 };
 
 /** "just now", "4 min ago", "2 h ago" today; the IST time and day further back. */
@@ -88,10 +86,11 @@ export function sinceWords(at: string, now: number = Date.now()): string {
   return formatIST(at);
 }
 
-/** "Today: 12 calls · 3 interested", IST. An agent absent from the read had none today. */
+/** "Today: 12 calls · 3 interested", IST; "No calls today" for an agent absent from the read. */
 export function todayWords(row: AgentToday | undefined): string {
   const calls = row?.calls ?? 0;
   const interested = row?.interested ?? 0;
+  if (calls === 0) return "No calls today";
   return `Today: ${formatCount(calls)} ${calls === 1 ? "call" : "calls"} · ${formatCount(interested)} interested`;
 }
 
@@ -117,12 +116,14 @@ export function Roster({ agents, slug }: { agents: Agent[]; slug: string }) {
   const move = useAgentLifecycle(session, target?.id ?? "");
   const moveFeedback = useActionFeedback(move, {
     errorDisplay: "inline",
-    successToast: (_data, step) =>
-      target === null
-        ? null
-        : step === "archive"
-          ? `${target.name} deleted`
-          : `${target.name} switched off`,
+    // Switched off on the way, the dialog itself goes on to the delete question.
+    successToast: (_data, step) => (target !== null && step === "archive" ? `${target.name} deleted` : null),
+    undo: () => backFeedback.run("restore"),
+  });
+  const back = useAgentLifecycle(session, target?.id ?? "");
+  const backFeedback = useActionFeedback(back, {
+    errorTitle: `${target?.name ?? "The agent"} was not brought back`,
+    successToast: `${target?.name ?? "The agent"} is back, switched off`,
   });
   const askToDelete = (agent: Agent) => {
     move.reset();
@@ -205,10 +206,11 @@ export function Roster({ agents, slug }: { agents: Agent[]; slug: string }) {
         />
       )}
       {asking && target !== null && (
-        <DeleteDialog
+        <DeleteAgentDialog
           // The roster's current copy of the agent, so a refetch while the dialog is open
-          // (it was switched on elsewhere) changes which question it asks.
-          agent={agents.find((agent) => agent.id === target.id) ?? target}
+          // (it was switched on elsewhere) changes which question it asks. Gone from the list,
+          // it has just been deleted.
+          agent={agents.find((agent) => agent.id === target.id) ?? { ...target, status: "archived" }}
           move={move}
           status={moveFeedback.status}
           onClose={() => setAsking(false)}
@@ -230,7 +232,7 @@ export function Archive({ slug }: { slug: string }) {
   if (archived.error) {
     return (
       <Panel>
-        <ProblemNotice error={archived.error} onRetry={() => void archived.refetch()} />
+        <ProblemNotice what="Your deleted agents did not load." error={archived.error} onRetry={() => void archived.refetch()} />
       </Panel>
     );
   }
@@ -299,6 +301,19 @@ function AgentList({
   );
 }
 
+/** Short facts joined by dots: a line breaks between two of them, never inside one. */
+function Facts({ parts }: { parts: readonly ReactNode[] }) {
+  return parts.filter(Boolean).map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && " "}
+      <span className="whitespace-nowrap">
+        {index > 0 && <span aria-hidden>· </span>}
+        {part}
+      </span>
+    </Fragment>
+  ));
+}
+
 function AgentRow({
   agent,
   slug,
@@ -322,19 +337,21 @@ function AgentRow({
   const language = languageLabel(agent.language_primary);
   const ownTier = agentOwnTier(agent);
   const open = href(`/c/${slug}/agents/${agent.id}`);
+  // The anchor goes on last: `href` adds its own marker at the end of what it is given.
+  const tryIt = `${href(`/c/${slug}/agents/${agent.id}?section=training`)}#${TRY_PANEL_ANCHOR}`;
 
   return (
     <li
       // First paint only: `settings-enter` animates from `@starting-style`, which applies on
       // insertion, so a refetch that keeps the row does not replay it.
-      className="settings-enter flex flex-wrap items-center gap-x-2 pt-1.5 pb-3 @xl:flex-nowrap @xl:pb-1.5"
+      className="settings-enter flex items-start gap-x-2 py-1.5 @xl:items-center"
       style={{ transitionDelay: `${Math.min(index, 8) * 40}ms` }}
     >
       {/* The hover ground reaches past the words, as a table row's does, so names stand on the
           panel's edge. */}
       <Link
         href={open}
-        className="-mx-3 grid min-w-0 basis-[calc(100%+1.5rem)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-md px-3 py-2.5 transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand @xl:flex-1 @3xl:grid-cols-[auto_minmax(0,5fr)_minmax(0,4fr)_8.5rem] @3xl:gap-x-5"
+        className="-mx-3 grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-md px-3 py-2.5 transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand @3xl:grid-cols-[auto_minmax(0,5fr)_minmax(0,4fr)_8.5rem] @3xl:gap-x-5"
       >
         <AgentMark
           id={agent.id}
@@ -355,38 +372,43 @@ function AgentRow({
           {/* Short facts joined by dots, one line each: what it does, the language, how
               many numbers it answers, and its own model when it has one. */}
           <span className="mt-0.5 block text-meta text-ink-muted">
-            {direction?.label ?? plainWords(agent.direction)} · {language}
-            {/* Inbound is a per-number binding, so this is the honest per-agent count of
-                calls it can answer at once; outbound concurrency is account-wide. */}
-            {agent.direction !== "outbound" && (
-              <>
-                {" · "}
-                {agent.inbound_number_count === 1
-                  ? "1 number"
-                  : `${formatCount(agent.inbound_number_count)} numbers`}
-              </>
-            )}
-            {/* The server's identifier, as the invoice line prints it. */}
-            {ownTier !== null && (
-              <>
-                {" · "}AI model: {ownTier}
-              </>
-            )}
+            <Facts
+              parts={[
+                direction?.label ?? plainWords(agent.direction),
+                language,
+                // Inbound is a per-number binding, so this is the honest per-agent count of
+                // calls it can answer at once; outbound concurrency is account-wide.
+                agent.direction !== "outbound" &&
+                  (agent.inbound_number_count === 1
+                    ? "1 number"
+                    : `${formatCount(agent.inbound_number_count)} numbers`),
+                // The server's identifier, as the invoice line prints it.
+                ownTier !== null && `AI model: ${ownTier}`,
+              ]}
+            />
           </span>
         </span>
         <span className="col-start-2 min-w-0 @3xl:col-start-3">
           {today ? (
             <span className="block text-meta text-ink-muted">
-              <span className={today.row?.calls ? "text-ink" : undefined}>
-                {todayWords(today.row)}
-              </span>
-              {stats?.last_call_at ? <> · last {sinceWords(stats.last_call_at)}</> : null}
+              <Facts
+                parts={[
+                  <span key="today" className={today.row?.calls ? "text-ink" : undefined}>
+                    {todayWords(today.row)}
+                  </span>,
+                  stats?.last_call_at ? `last ${sinceWords(stats.last_call_at)}` : null,
+                ]}
+              />
             </span>
           ) : (
             stats && (
               <span className="block text-meta text-ink-muted">
-                {formatCount(stats.calls_total)} {stats.calls_total === 1 ? "call" : "calls"}
-                {stats.last_call_at !== null && <> · last {formatIST(stats.last_call_at)}</>}
+                <Facts
+                  parts={[
+                    `${formatCount(stats.calls_total)} ${stats.calls_total === 1 ? "call" : "calls"}`,
+                    stats.last_call_at !== null && `last ${formatIST(stats.last_call_at)}`,
+                  ]}
+                />
               </span>
             )
           )}
@@ -403,18 +425,20 @@ function AgentRow({
       </Link>
       {onDelete && (
         <Link
-          href={href(`/c/${slug}/agents/${agent.id}?section=training`)}
-          className={`${SECONDARY_BUTTON_SM} ml-12 shrink-0 @xl:ml-3`}
+          href={tryIt}
+          // In a narrow list the ⋯ menu holds it, so an agent takes no second row.
+          className={`${SECONDARY_BUTTON_SM} ml-3 shrink-0 @max-xl:hidden`}
         >
           Try it
         </Link>
       )}
       {onDelete && (
-        <span className="-mr-2 ml-auto shrink-0 @xl:ml-0">
+        <span className="-mr-2 shrink-0 @max-xl:mt-1.5">
           <RowMenu
             label={agent.name}
             items={[
               { id: "open", label: "Open", href: open },
+              { id: "try", label: "Try it", href: tryIt },
               {
                 id: "settings",
                 label: "Open its settings",
@@ -426,70 +450,5 @@ function AgentRow({
         </span>
       )}
     </li>
-  );
-}
-
-/**
- * Delete, with its consequences stated before anything is sent. On a working agent it
- * offers Switch off instead — the server refuses to delete a live agent.
- */
-function DeleteDialog({
-  agent,
-  move,
-  status,
-  onClose,
-}: {
-  agent: Agent;
-  move: ReturnType<typeof useAgentLifecycle>;
-  status: FeedbackStatus;
-  onClose: () => void;
-}) {
-  const session = useClientSession();
-  const write = useWriteAccess(session, "org:manage", "delete an agent");
-  const working = agentGroup(agent) === "active";
-  const copy = MOVE_COPY.archive.confirm;
-
-  if (working) {
-    return (
-      <ConfirmDialog
-        title={`${agent.name} is taking calls`}
-        confirmLabel="Switch it off"
-        pendingLabel="Switching off…"
-        cancelLabel="Keep it"
-        status={status}
-        successLabel="Switched off"
-        error={move.error}
-        onCancel={onClose}
-        onConfirm={() => {
-          if (write.allowed) move.mutate("deactivate", { onSuccess: onClose });
-        }}
-      >
-        <p className="font-medium text-ink">Switch it off first.</p>
-        <p>{MOVE_COPY.deactivate.hint}</p>
-        <RestrictionNote reason={write.reason} />
-      </ConfirmDialog>
-    );
-  }
-  return (
-    <ConfirmDialog
-      title={`Delete ${agent.name}?`}
-      confirmLabel={`Delete ${agent.name}`}
-      pendingLabel="Deleting…"
-      cancelLabel="Keep it"
-      status={status}
-      successLabel="Deleted"
-      error={move.error}
-      onCancel={onClose}
-      onConfirm={() => {
-        if (write.allowed) move.mutate("archive", { onSuccess: onClose });
-      }}
-    >
-      <ul className="list-inside list-disc space-y-1">
-        {copy?.points.map((point) => (
-          <li key={point}>{point}</li>
-        ))}
-      </ul>
-      <RestrictionNote reason={write.reason} />
-    </ConfirmDialog>
   );
 }

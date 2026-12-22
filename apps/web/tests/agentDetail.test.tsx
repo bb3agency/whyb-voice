@@ -444,7 +444,7 @@ describe("which script callers are actually hearing", () => {
     // Founder decision (10 Oct 2026): owners see "live" and "waiting", never version numbers.
     expect(container.textContent).toContain("Callers hear the old version until then.");
     // The next step is a button to the Script tab, not a sentence pointing at the header.
-    expect(screen.getByRole("button", { name: "Review and put live" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "See what is waiting" })).toBeTruthy();
     expect(screen.queryByText("Live version")).toBeNull();
     expect(screen.queryByText("Waiting to be applied")).toBeNull();
 
@@ -496,8 +496,9 @@ describe("which script callers are actually hearing", () => {
       }),
     );
 
-    // The header says it, and no banner claims anything is waiting.
-    await screen.findByText(/Not taking calls yet/);
+    // The switch says it, and no banner claims anything is waiting.
+    const working = await screen.findByRole("switch", { name: /Taking calls/ });
+    expect((working as HTMLInputElement).checked).toBe(false);
     expect(container.textContent).not.toContain("what callers hear right now");
     expect(container.textContent).not.toContain("Changes waiting to go live");
   });
@@ -564,7 +565,7 @@ describe("which voice callers are actually hearing", () => {
     // a loaded machine runs past the default one second.
     await screen.findByText("Voice quality and rate", undefined, { timeout: 5000 });
     // The server's own digits, prefixed and never parsed (hard rule 7).
-    expect(factValue("Voice quality and rate")).toBe("Studio — ₹8 / min");
+    expect(factValue("Voice quality and rate")).toBe("Studio, ₹8.00 a minute");
     // The rate is on screen; how it is struck is one tap away, behind the ⓘ.
     fireEvent.click(screen.getByRole("button", { name: "About Voice quality and rate" }));
     expect(
@@ -628,7 +629,7 @@ describe("which voice callers are actually hearing", () => {
     );
 
     await screen.findByText("Voice quality and rate");
-    expect(factValue("Voice quality and rate")).toBe("Studio — ₹8 / min");
+    expect(factValue("Voice quality and rate")).toBe("Studio, ₹8.00 a minute");
     expect(container.textContent).not.toContain("5.0000");
   });
 
@@ -1119,7 +1120,7 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
 });
 
 describe("the order of What it says (redesign 28 Nov 2026)", () => {
-  it("puts the notices first, then its jobs, the checklist and the readiness score", async () => {
+  it("puts the notices first, then its jobs, the readiness score and the checklist under it", async () => {
     await renderClientPage(page, routes());
 
     // The truthful-answer guarantee and the notices open the first tab (hard rule 5).
@@ -1129,7 +1130,7 @@ describe("the order of What it says (redesign 28 Nov 2026)", () => {
     const jobs = await screen.findByRole("heading", { name: "Its jobs" });
     const checklist = await screen.findByText(/Before its first call|Still to set up|Ready for calls/);
     const readiness = await screen.findByRole("heading", { name: "How ready it is" });
-    const order = [notices, jobs, checklist, readiness];
+    const order = [notices, jobs, readiness, checklist];
     for (let i = 1; i < order.length; i += 1) {
       expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
@@ -1267,7 +1268,17 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
     await act(async () => {
       fireEvent.click(toggle);
     });
-    expect(calls.find((call) => call.method === "POST")?.path).toBe("/v1/agents/agent-1/deactivate");
+    // It stops the calls people are making now, so nothing is sent until that is confirmed.
+    const dialog = await screen.findByRole("dialog", { name: "Switch off Reception?" });
+    expect(dialog.textContent).toContain("Stops all its calls now.");
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+    await act(async () => {
+      fireEvent.click(await pressable(dialog, /^Switch it off$/));
+    });
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === "POST")?.path).toBe("/v1/agents/agent-1/deactivate"),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("will not offer to delete a working agent, and says the one thing to do first", async () => {
@@ -1276,14 +1287,13 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
 
     await screen.findByText("Reception");
     const panel = card("Delete this agent");
-    expect(within(panel).queryByRole("button", { name: /Delete/ })).toBeNull();
+    // The kit's ⓘ, which stands in for the description on a phone, is not an action.
+    expect(within(panel).queryByRole("button", { name: /^Delete/ })).toBeNull();
     expect(panel.textContent).toContain("It is taking calls. Switch it off first.");
-    // A quiet notice, not a tinted card, with the one move beside it.
-    expect(panel.querySelector("[data-notice]")).not.toBeNull();
-    expect(within(panel).getByRole("button", { name: "Switch off" })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Switch off…" })).toBeTruthy();
   });
 
-  it("switches a working agent off from the delete notice", async () => {
+  it("switches a working agent off from the delete panel, after asking", async () => {
     openSection("advanced");
     const { calls } = await renderClientPage(
       page,
@@ -1295,14 +1305,17 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
     await screen.findByText("Reception");
     const panel = card("Delete this agent");
     await act(async () => {
-      fireEvent.click(await pressable(panel, /^Switch off$/));
+      fireEvent.click(await pressable(panel, /^Switch off…$/));
+    });
+    await act(async () => {
+      fireEvent.click(await pressable(await screen.findByRole("dialog"), /^Switch it off$/));
     });
     await waitFor(() =>
       expect(calls.find((call) => call.method === "POST")?.path).toBe("/v1/agents/agent-1/deactivate"),
     );
   });
 
-  it("says the switch-off worked though the notice has given way to the delete by then", async () => {
+  it("goes on to the delete question once the switch-off worked", async () => {
     openSection("advanced");
     let off = false;
     await renderClientPage(
@@ -1321,10 +1334,13 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
     await screen.findByText("Reception");
     const panel = card("Delete this agent");
     await act(async () => {
-      fireEvent.click(await pressable(panel, /^Switch off$/));
+      fireEvent.click(await pressable(panel, /^Switch off…$/));
     });
-    expect(await screen.findByText("Switched off. You can delete it now.")).toBeTruthy();
-    expect(within(card("Delete this agent")).getByRole("button", { name: /^Delete…$/ })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(await pressable(await screen.findByRole("dialog"), /^Switch it off$/));
+    });
+    const ask = await screen.findByRole("dialog", { name: "Delete Reception?" });
+    expect(within(ask).queryByRole("button", { name: /^Switch it off$/ })).toBeNull();
   });
 
   it("offers a switched-off agent the delete the live one could not have", async () => {
@@ -1442,14 +1458,15 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
     await act(async () => {
       fireEvent.click(await pressable(panel, /^Delete…$/));
     });
-    expect(panel.textContent).toContain("Its calls, recordings and leads are kept.");
-    expect(panel.textContent).toContain("It leaves your list and your campaigns.");
+    const dialog = await screen.findByRole("dialog", { name: "Delete Reception?" });
+    expect(dialog.textContent).toContain("Its calls, recordings and leads are kept.");
+    expect(dialog.textContent).toContain("It leaves your list and your campaigns.");
     expect(calls.some((call) => call.method === "POST")).toBe(false);
 
     // SECOND PRESS: the move — still `POST /archive`, because the server's word for it
     // has not changed and the client's label is a label.
     await act(async () => {
-      fireEvent.click(await pressable(panel, /Delete this agent/));
+      fireEvent.click(await pressable(dialog, /^Delete Reception$/));
     });
     const posted = calls.find((call) => call.method === "POST");
     expect(posted?.path).toBe("/v1/agents/agent-1/archive");
@@ -1466,74 +1483,57 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
     await act(async () => {
       fireEvent.click(await pressable(panel, /^Delete…$/));
     });
+    const dialog = await screen.findByRole("dialog");
     await act(async () => {
-      fireEvent.click(await pressable(panel, /Delete this agent/));
+      fireEvent.click(await pressable(dialog, /^Delete Reception$/));
     });
 
-    const confirm = within(panel).getByRole("button", { name: /Delete this agent/ });
+    const confirm = within(dialog).getByRole("button", { name: /Delete Reception/ });
     await waitFor(() => expect(confirm.getAttribute("aria-busy")).toBe("true"));
-    expect(within(panel).queryByRole("button", { name: /^Delete…$/ })).toBeNull();
-    expect(within(panel).queryByRole("button", { name: /Keep it/ })).toBeNull();
+    expect(
+      (within(dialog).getByRole("button", { name: /Keep it/ }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     await act(async () => {
       fireEvent.click(confirm);
     });
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   });
 
-  it("announces the delete consequences and leaves the keyboard on the control", async () => {
-    /**
-     * The half `tests/a11y.ts` says out loud that the axe sweep cannot see: axe checks the
-     * markup that exists, never an announcement that never happens or a Tab that goes
-     * somewhere it should not. Both are real risks on THIS control, because it is the one
-     * destructive action a client can take on an agent and the panel that explains it
-     * appears only after a press.
-     *
-     * 1. **It is announced.** A consequence that exists only as newly-painted pixels is a
-     *    consequence a screen-reader user is asked to confirm without having been told.
-     * 2. **Focus survives the press.** The trigger and the confirm button are one
-     *    `<button>` in one slot of one parent, so React reuses the DOM node and the
-     *    keyboard stays on it — the button's NAME changes under the user rather than the
-     *    button vanishing from under them. That is a property of the reconciliation, and a
-     *    refactor into two sibling buttons would take it away with nothing else failing:
-     *    focus would fall to `<body>` and a keyboard-only owner would have to Tab back
-     *    through the page to finish an action they had started.
-     */
+  it("says the consequences to a screen reader and gives the keyboard back on the way out", async () => {
     openSection("advanced");
     await renderClientPage(page, routes(SWITCHED_OFF));
     await screen.findByText("Reception");
-    const panel = card("Delete this agent");
-
-    const trigger = await pressable(panel, /^Delete…$/);
-    // Focused the way a keyboard user arrives at it, then activated. `fireEvent.click`
-    // alone would prove nothing about focus: it does not move it.
+    const trigger = await pressable(card("Delete this agent"), /^Delete…$/);
     await act(async () => {
       (trigger as HTMLButtonElement).focus();
       fireEvent.click(trigger);
     });
 
-    // The confirm is a kit `ActionButton`, whose own (empty) outcome line is a status too.
-    const announced = within(panel)
-      .getAllByRole("status")
-      .find((el) => el.textContent?.includes("Its calls, recordings and leads are kept."));
-    expect(announced, "the delete consequences were not announced").toBeDefined();
+    const dialog = await screen.findByRole("dialog", { name: "Delete Reception?" });
+    const described = document.getElementById(dialog.getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toContain("Its calls, recordings and leads are kept.");
+    expect(dialog.contains(document.activeElement)).toBe(true);
 
-    const armed = within(panel).getByRole("button", {
-      name: /Delete this agent/,
-    });
-    expect(
-      document.activeElement,
-      "the keyboard was dropped by the confirm step",
-    ).toBe(armed);
-
-    // And the way out is reachable too — a confirmation a keyboard user can enter and not
-    // leave is worse than no confirmation.
     await act(async () => {
-      fireEvent.click(within(panel).getByRole("button", { name: /Keep it/ }));
+      fireEvent.click(within(dialog).getByRole("button", { name: /Keep it/ }));
     });
-    expect(within(panel).queryByText(/Its calls, recordings and leads are kept/)).toBeNull();
-    expect(
-      within(panel).getByRole("button", { name: /^Delete…$/ }),
-    ).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("opens the same delete question from the header's menu", async () => {
+    await renderClientPage(page, routes(SWITCHED_OFF));
+    await screen.findByText("Reception");
+    const menu = screen.getByRole("button", { name: "More actions for Reception" });
+    await act(async () => {
+      fireEvent.click(menu);
+    });
+    const item = await screen.findByRole("menuitem", { name: /Delete…/ });
+    await waitFor(() => expect(item.getAttribute("aria-disabled")).not.toBe("true"));
+    await act(async () => {
+      fireEvent.click(item);
+    });
+    expect(await screen.findByRole("dialog", { name: "Delete Reception?" })).toBeTruthy();
   });
 
   it("renders the server's refusal when switching on is not possible yet", async () => {
@@ -1704,7 +1704,7 @@ describe("a deleted agent offers nothing to tweak (the founder's screenshot)", (
 
     await screen.findByText("Reception");
     expect(screen.getAllByText("Deleted").length).toBeGreaterThan(0);
-    expect(card("What it is").textContent).toContain("Bring it back to change");
+    expect(card("What it was").textContent).toContain("Bring it back to change");
   });
 });
 
@@ -1756,6 +1756,20 @@ describe("changing what an agent is", () => {
     await waitFor(() => expect(bar.textContent).toContain("Another agent is already called Front desk."));
   });
 
+  it("offers Save on an emptied name, and says the agent needs one", async () => {
+    const { calls } = await renderClientPage(page, routes());
+    await screen.findByText("Reception");
+    const panel = card("What it is");
+    await act(async () => {
+      fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "" } });
+    });
+    await act(async () => {
+      fireEvent.click(await pressable(panel, /Save changes/));
+    });
+    expect(panel.textContent).toContain("Give this agent a name.");
+    expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+  });
+
   it("marks the agent as one that helps customers (founder, 21 Nov 2026)", async () => {
     const { calls } = await renderClientPage(
       page,
@@ -1764,8 +1778,8 @@ describe("changing what an agent is", () => {
 
     await screen.findByText("Reception");
     const panel = card("What it is");
-    const purpose = within(panel).getByRole("group", { name: "What this agent is for" });
-    expect(within(purpose).getByRole("radio", { name: /Selling/ })).toHaveProperty("checked", true);
+    const purpose = within(panel).getByRole("radiogroup", { name: "What this agent is for" });
+    expect(within(purpose).getByRole("radio", { name: /Selling/ }).getAttribute("aria-checked")).toBe("true");
     await act(async () => {
       fireEvent.click(within(purpose).getByRole("radio", { name: /Helping customers/ }));
     });
@@ -1853,7 +1867,7 @@ describe("changing what an agent is", () => {
     await act(async () => {
       fireEvent.click(await pressable(panel, /Save changes/));
     });
-    expect(await within(panel).findByText("Saved. Its notices are now in Hindi.")).toBeTruthy();
+    expect(await within(panel).findByText("Its notices are now in Hindi.")).toBeTruthy();
     const line = await within(panel).findByRole("link", { name: "Front desk" });
     expect(line.getAttribute("href")).toContain("/inbound/line-1");
   });
@@ -1958,10 +1972,11 @@ describe("changing what an agent is", () => {
     );
 
     await screen.findByText("Reception");
-    const panel = card("What it is");
+    const panel = card("What it was");
     expect(
       within(panel).queryByRole("button", { name: /Save changes/ }),
     ).toBeNull();
+    expect(within(panel).queryByRole("textbox")).toBeNull();
     expect(panel.textContent).toContain("Bring it back to change");
   });
 });
@@ -2000,7 +2015,7 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
       .getAllByRole("listitem")
       .map((row) => row.textContent);
     expect(facts).toEqual(["Red chilli powder is ₹120 for 250 g.", "We deliver in Kukatpally."]);
-    const link = within(panel).getByRole("link", { name: /Open What your agents know/ });
+    const link = within(panel).getByRole("link", { name: "Teach it more" });
     expect(link.getAttribute("href")).toBe("/c/acme/knowledge");
   });
 
@@ -2023,7 +2038,7 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
     // Inside the folded "Facts and answers" section, so the tab stays one line per part.
     const whatItKnows = screen.getByRole("heading", { level: 3, name: "Facts and answers" });
     expect(whatItKnows.closest("details")?.contains(known)).toBe(true);
-    await within(known).findByText(/Knows 1 fact by heart/);
+    await within(known).findByText("1 fact, answered at once.");
     expect(known.textContent).toContain("Looks up 1 fact when asked");
   });
 
@@ -2032,7 +2047,7 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
     await renderClientPage(page, routes(TRAINING_READS));
     const tab = await screen.findByRole("tab", { name: "What it knows" });
     expect(tab.getAttribute("aria-selected")).toBe("true");
-    expect(await screen.findByRole("heading", { level: 3, name: "Teach your agents" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 3, name: "Facts and answers" })).toBeTruthy();
   });
 });
 
@@ -2048,7 +2063,7 @@ describe("the screen when the agent could not be read", () => {
       }),
     );
 
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(await screen.findByText("This agent is not here.")).toBeTruthy();
     // Not one sentence about an agent we could not read — every panel below is a claim
     // about a specific agent's phone line.
     expect(container.textContent).not.toContain("What it says");
@@ -2418,7 +2433,7 @@ describe("progressive disclosure defaults", () => {
     await renderClientPage(page, routes());
     expect((await screen.findByRole("tab", { name: "Settings" })).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("heading", { level: 3, name: "How it handles calls" })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 3, name: "Model" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 3, name: "How well it thinks" })).toBeTruthy();
   });
 
   it("never hides a compliance control behind one", async () => {
@@ -2443,9 +2458,8 @@ describe("progressive disclosure defaults", () => {
     await renderClientPage(page, routes());
 
     await screen.findByText("Reception");
-    const row = await screen.findByText("Model it thinks with");
-    const summary = row.closest("div.flex") as HTMLElement;
-    expect(summary.parentElement?.parentElement?.textContent).toContain("Standard");
+    const model = await waitFor(() => card("How well it thinks"));
+    expect(model.textContent).toMatch(/Now.*Standard/);
   });
 });
 
@@ -2471,9 +2485,10 @@ describe("what this agent spent this month", () => {
     expect(screen.queryByText(/₹90/)).toBeNull();
   });
 
-  it("says nothing was spent when the agent has no row this month", async () => {
-    await renderClientPage(page, routes());
-    await screen.findByText(/Nothing spent this month/);
+  it("says nothing about spend when the agent has no row this month", async () => {
+    const { calls } = await renderClientPage(page, routes());
+    await waitFor(() => expect(calls.some((call) => call.path === AGENT_SPEND_PATH)).toBe(true));
+    expect(screen.queryByText(/spent this month|this month/i)).toBeNull();
   });
 
   it("does not read billing for someone without billing:read", async () => {
@@ -2525,7 +2540,7 @@ describe("the assistant sees every panel on a tab (D-826)", () => {
     expect(seen.holder?.read().title).toBe("Agent: settings (Reception)");
   });
 
-  it("fills a field on its own panel, and keeps the teach box beside the trial number on Training", async () => {
+  it("offers the teach box on the Knowledge page only, never a second one here", async () => {
     openSection("training");
     await renderClientPage(
       <>
@@ -2534,14 +2549,9 @@ describe("the assistant sees every panel on a tab (D-826)", () => {
       </>,
       routes(TRAINING_READS),
     );
-    await screen.findByRole("heading", { level: 3, name: "Teach your agents" });
-    await waitFor(() => expect(seen.holder?.read().fields.map((field) => field.id)).toContain("kb-teach"));
-    await act(async () => {
-      seen.holder?.read().apply([{ field_id: "kb-teach", value: "We open at 9." }]);
-    });
-    expect((screen.getByLabelText(/What should your agents know/) as HTMLTextAreaElement).value).toBe(
-      "We open at 9.",
-    );
+    expect(await screen.findByRole("link", { name: "Teach it more" })).toBeTruthy();
+    expect(screen.queryByLabelText(/What should your agents know/)).toBeNull();
+    expect(seen.holder?.read().fields.map((field) => field.id)).not.toContain("kb-teach");
   });
 });
 
@@ -2649,7 +2659,7 @@ describe("the header's Try it asks before leaving unsaved edits (D-826)", () => 
       fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "Front desk" } });
     });
     const tryIt = screen.getByRole("link", { name: "Try it" });
-    expect(tryIt.getAttribute("href")).toBe("/c/acme/agents/agent-1?section=knowledge");
+    expect(tryIt.getAttribute("href")).toBe("/c/acme/agents/agent-1?section=knowledge#try-it");
     await act(async () => {
       fireEvent.click(tryIt);
     });

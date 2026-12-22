@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 
 import { ModalDialog } from "@/components/modalDialog";
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
 
 /** A clip stops itself here: our speech-to-text takes clips under 30 seconds (Sarvam's REST
  *  reference, `apps/workers/speech_to_text.py`). */
@@ -52,6 +52,7 @@ export function VoiceButton({
   onRecorded,
   onTypeInstead,
   label = "Say it",
+  small = false,
   why = "Say what your agents should know. Your browser will ask to use the microphone; choose Allow.",
 }: {
   disabled: boolean;
@@ -59,6 +60,8 @@ export function VoiceButton({
   /** Close the question and put the cursor in the text box. */
   onTypeInstead: () => void;
   label?: string;
+  /** The small size, for a row of small buttons. */
+  small?: boolean;
   /** The dialog's sentence before the browser asks for the microphone. */
   why?: string;
 }) {
@@ -158,16 +161,17 @@ export function VoiceButton({
   };
 
   const left = MAX_RECORDING_S - seconds;
+  const look = small ? SECONDARY_BUTTON_SM : SECONDARY_BUTTON;
   return (
     <>
       {recording ? (
-        <button type="button" className={SECONDARY_BUTTON} onClick={stop}>
+        <button type="button" className={look} onClick={stop}>
           <Square aria-hidden className="h-3.5 w-3.5 fill-current text-danger" />
           Stop · <span className="tabular-nums">0:{String(seconds).padStart(2, "0")}</span>
         </button>
       ) : (
-        <button type="button" className={SECONDARY_BUTTON} onClick={() => void press()} disabled={disabled || starting}>
-          <Mic aria-hidden className="h-4 w-4" />
+        <button type="button" className={look} onClick={() => void press()} disabled={disabled || starting}>
+          <Mic aria-hidden className={small ? "h-3.5 w-3.5" : "h-4 w-4"} />
           {label}
         </button>
       )}

@@ -6,7 +6,6 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { ModelTierSetting } from "@/components/modelTierSetting";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { TEXT_ACTION } from "@/components/console/section";
-import { isDeleted } from "@/lib/agentState";
 import { useUpdateAgent } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import {
@@ -38,14 +37,12 @@ export function AgentModel({ agent, slug }: { agent: AgentWithLlm; slug: string 
   const catalogue = useOrganizationLlmDefaults(session);
   const save = useUpdateAgent(session, agent.id);
   // `ModelTierSetting` draws the save bar's faces and the refusal beside it, so a failure
-  // stays inline. The bar closes on success; the summary row's `SavedTick` says it, not a toast.
-  const feedback = useActionFeedback(save, { errorDisplay: "inline" });
-  const write = useWriteAccess(session, "org:manage", "change this agent's model");
+  // stays inline. The bar closes on success, so the success is a toast.
+  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved for this agent" });
+  const write = useWriteAccess(session, "org:manage", "change how this agent thinks");
 
   useCopilotSurface(
-    isDeleted(agent)
-      ? null
-      : {
+    {
           route: "/c/{slug}/agents/{id}",
           title: "Agent: model",
           realm: "client",
@@ -110,26 +107,18 @@ export function AgentModel({ agent, slug }: { agent: AgentWithLlm; slug: string 
       write={write}
       status={feedback.status}
       error={save.error}
-      savedAt={save.isSuccess ? save.submittedAt : 0}
       // Sends ONLY `llm_tier`: `null` follows the organisation, an omitted field leaves the
       // agent alone, so the body is built by `agentModelPatch`.
       onSave={(tier, done) => save.mutate(agentModelPatch(tier), { onSuccess: done })}
-      readOnly={
-        isDeleted(agent) ? (
-          <p className="text-body text-ink-muted">
-            Deleted. Bring it back to change its model.
-          </p>
-        ) : undefined
-      }
     />
   );
 }
 
 /** Where this agent's tier comes from, in one line. A wire string chooses between them. */
 const SOURCE_LINE: Record<LlmModelSource, string> = {
-  agent: "Set for this agent. The default does not change it.",
-  organization: "Follows your business default.",
-  platform: "Follows the standard default.",
+  agent: "Set for this agent only.",
+  organization: "Same as your business.",
+  platform: "WHYB Voice's usual setting.",
 };
 
 function SourceLine({ view, slug }: { view: AgentLlmView; slug: string }) {

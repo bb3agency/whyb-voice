@@ -430,9 +430,7 @@ describe("deleting an agent from the roster", () => {
 
     const panel = await chooseDelete("Front desk");
     expect(panel.textContent).toContain("Front desk is taking calls");
-    expect(panel.textContent).toContain(
-      "Switch it off first.",
-    );
+    expect(panel.textContent).toContain("Switch it off first, then delete it.");
     // NOT A REQUEST. The refusal is the server's to make, but a screen that fires it and
     // renders the 409 has taught the owner nothing about what to do next.
     expect(calls.some((call) => call.method === "POST")).toBe(false);
@@ -682,7 +680,7 @@ describe("the activity figures come from the server or are absent", () => {
     await screen.findByText("Reception");
     const working = roster();
     expect(await within(working).findByText(/4,102 calls/)).toBeTruthy();
-    expect(within(working).getByText(/ · last /)).toBeTruthy();
+    expect(within(working).getByText(/^last /)).toBeTruthy();
   });
 
   it("says nothing at all rather than '0 calls' while the figures have not arrived", async () => {
@@ -774,7 +772,7 @@ describe("an agent has no script of its own (D-997)", () => {
     expect(container.textContent).not.toContain("It waits for Apply");
     expect(container.textContent).not.toContain("Waits to be applied");
     expect(container.textContent).not.toContain("Script changes: only once you put them live");
-    expect(container.textContent).toContain("Scripts: on each Inbound line and campaign.");
+    expect(container.textContent).toContain("Scripts change when you put them live, line by line.");
   });
 
   it("does not say switching on needs a script", async () => {
@@ -827,7 +825,7 @@ describe("a ready agent on a free trial", () => {
 describe("is it working today? (W8.3)", () => {
   const TODAY_PATH = "/v1/analytics/agents-today";
 
-  it("sorts agents into Working, Off and Not live yet", () => {
+  it("sorts agents into live, ready and being set up", () => {
     expect(rosterState(agent())).toBe("working");
     expect(rosterState(agent({ status: "paused" }))).toBe("off");
     expect(rosterState(agent({ published: false, status: "draft" }))).toBe("not_live");
@@ -871,7 +869,7 @@ describe("is it working today? (W8.3)", () => {
     const list = screen.getByRole("list", { name: "Your agents" });
     await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(1));
     fireEvent.change(search, { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: /Not live yet 1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Being set up 1/ }));
     await waitFor(() =>
       expect(within(screen.getByRole("list", { name: "Your agents" })).getAllByRole("listitem")).toHaveLength(1),
     );

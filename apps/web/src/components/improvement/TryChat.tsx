@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
@@ -56,17 +56,25 @@ export function TryChat({
   const [message, setMessage] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Each line and answer stands above the box and pushes it down; it is kept on the screen.
+  useEffect(() => {
+    if (turns.length > 0) formRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [turns.length]);
 
   const submit = () => {
     const text = message.trim();
     if (!text || sendFeedback.status === "pending") return;
     setTurns((all) => [...all, { from: "you", text }]);
+    setMessage("");
+    // Back in the box, so the next question can be typed at once.
+    inputRef.current?.focus();
     send.mutate(
       { message: text, chatSession: chat },
       {
         onSuccess: (reply) => {
-          // Cleared only once the agent answered: a refused send keeps what was typed.
-          setMessage((current) => (current.trim() === text ? "" : current));
           setChat(reply.session);
           setNote(reply.cost_note);
           setTurns((all) => [
@@ -78,8 +86,11 @@ export function TryChat({
             },
           ]);
         },
-        // The line never reached the agent, so it leaves the conversation; it stays in the box.
-        onError: () => setTurns((all) => all.slice(0, -1)),
+        // The line never reached the agent, so it goes back to the box, unless a new one is there.
+        onError: () => {
+          setTurns((all) => all.slice(0, -1));
+          setMessage((current) => (current.trim() === "" ? text : current));
+        },
       },
     );
   };
@@ -94,7 +105,7 @@ export function TryChat({
   if (!business && readiness.isError) {
     return (
       <Frame headingLevel={headingLevel} title={title}>
-        <ProblemNotice error={readiness.error} onRetry={() => void readiness.refetch()} />
+        <ProblemNotice what="The chat did not load." error={readiness.error} onRetry={() => void readiness.refetch()} />
       </Frame>
     );
   }
@@ -143,8 +154,8 @@ export function TryChat({
             {turns.map((turn, index) => (
               <li
                 key={index}
-                className={`max-w-[85%] rounded-md px-3 py-2 text-sm [overflow-wrap:anywhere] ${
-                  turn.from === "you" ? "ml-auto bg-brand-soft text-ink" : "text-ink"
+                className={`max-w-[85%] rounded-md py-2 text-body [overflow-wrap:anywhere] ${
+                  turn.from === "you" ? "ml-auto bg-brand-soft px-3 text-ink" : "text-ink"
                 }`}
               >
                 <span className="sr-only">{turn.from === "you" ? "You: " : "Agent: "}</span>
@@ -163,7 +174,8 @@ export function TryChat({
         ) : null}
         {send.error ? <ProblemNotice error={send.error} /> : null}
         <form
-          className="flex gap-2"
+          ref={formRef}
+          className="flex scroll-mb-24 gap-2 lg:scroll-mb-4"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -174,6 +186,7 @@ export function TryChat({
             What the caller says
           </label>
           <input
+            ref={inputRef}
             id={inputId}
             value={message}
             maxLength={1000}
@@ -186,6 +199,7 @@ export function TryChat({
             type="submit"
             variant="secondary-sm"
             status={sendFeedback.status}
+            pendingLabel="Sending…"
             successLabel="Sent"
             disabled={!canWrite || !message.trim()}
           >

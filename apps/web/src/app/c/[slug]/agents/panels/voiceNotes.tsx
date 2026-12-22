@@ -7,7 +7,7 @@
  * retired, never deleted.
  */
 
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { isImeComposing } from "@/lib/imeEnter";
 import { languageLabel } from "@/lib/languageNames";
 import { useState } from "react";
@@ -16,6 +16,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import { FIELD, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import { useClientSession } from "@/lib/api/session";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useRetireVoiceNote, useTeachVoiceNote, useVoiceNotes } from "@/lib/api/voiceNotes";
 
 function languageOf(tag: string): string {
@@ -27,9 +28,10 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
   const notes = useVoiceNotes(session, agentId);
   const teach = useTeachVoiceNote(session, agentId);
   const retire = useRetireVoiceNote(session, agentId);
-  const teachFeedback = useActionFeedback(teach, { errorDisplay: "inline", successToast: "Taught" });
-  useActionFeedback(retire, { errorTitle: "Could not retire the note", successToast: "No longer followed" });
+  const teachFeedback = useActionFeedback(teach, { errorDisplay: "inline" });
+  useActionFeedback(retire, { errorTitle: "The note was not removed", successToast: "Note removed" });
   const [typed, setTyped] = useState("");
+  useUnsavedGuard(typed.trim() !== "");
 
   const items = notes.data?.items ?? [];
   const full = notes.data ? items.length >= notes.data.limit : false;
@@ -41,16 +43,23 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
   };
 
   return (
-    <Section panel headingLevel={3} title="How it should sound">
-      <p className="-mt-2 text-meta text-ink-muted">
-        What you taught this agent after hearing it, here or in a campaign&apos;s call steps. It follows these from
-        the next call.
-      </p>
+    <Section
+      panel
+      headingLevel={3}
+      title="What you taught it"
+      description="It follows these from the next call."
+      info={
+        <p>
+          Notes you wrote after hearing it, here or in a campaign&apos;s call steps. They hold on
+          every line and campaign it works on.
+        </p>
+      }
+    >
       {notes.isLoading && <Skeleton rows={2} label="Loading what it was taught" />}
-      {notes.error != null && <ProblemNotice error={notes.error} onRetry={() => notes.refetch()} />}
-      {notes.data && items.length === 0 && <p className="mt-3 text-meta text-ink-muted">Nothing taught yet.</p>}
+      {notes.error != null && <ProblemNotice what="What it was taught did not load." error={notes.error} onRetry={() => notes.refetch()} />}
+      {notes.data && items.length === 0 && <p className="text-body text-ink-muted">Nothing taught yet.</p>}
       {items.length > 0 && (
-        <ul className="mt-2 divide-y divide-line">
+        <ul className="-mt-2.5 divide-y divide-line">
           {items.map((n) => (
             <li key={n.id} className="flex items-start gap-3 py-2.5">
               <div className="min-w-0 flex-1">
@@ -63,15 +72,14 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
               {canWrite && (
                 <ActionButton
                   variant="text"
-                  className="-mr-2 justify-end! rounded p-1 text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
-                  aria-label={`Stop following "${n.note}"`}
-                  title="Stop following this (it is kept, not deleted)"
+                  className="-my-1.5 -mr-2 shrink-0"
+                  aria-label={`Remove "${n.note}"`}
                   status={retire.isPending && retire.variables === n.id ? "pending" : "idle"}
-                  pendingLabel={<></>}
+                  pendingLabel="Removing…"
                   disabled={retire.isPending && retire.variables !== n.id}
                   onClick={() => retire.mutate(n.id)}
                 >
-                  <X aria-hidden className="h-4 w-4" />
+                  Remove
                 </ActionButton>
               )}
             </li>
@@ -79,11 +87,11 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
         </ul>
       )}
       {canWrite && (
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex items-center gap-2">
           <input
             aria-label="Teach it how to sound"
-            className={FIELD}
-            placeholder="e.g. Speak a little slower, and say our name the way our callers say it"
+            className={`${FIELD} mt-0 min-w-0 flex-1`}
+            placeholder="Speak slower"
             value={typed}
             maxLength={300}
             onChange={(e) => setTyped(e.target.value)}
@@ -95,19 +103,24 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
             }}
           />
           <ActionButton
-            variant="secondary-sm"
+            variant="secondary"
             status={teachFeedback.status}
+            pendingLabel="Teaching…"
             successLabel="Taught"
             disabled={!typed.trim() || full}
             onClick={add}
           >
-            <Plus aria-hidden className="h-3.5 w-3.5" />
+            <Plus aria-hidden className="h-4 w-4" />
             Teach
           </ActionButton>
         </div>
       )}
-      {full && <p className="mt-1 text-meta text-ink-muted">It keeps {notes.data?.limit} notes. Retire one to add another.</p>}
-      {teach.error != null && <ProblemNotice error={teach.error} />}
+      {full && <p className="mt-1 text-meta text-ink-muted">It keeps {notes.data?.limit} notes. Remove one to add another.</p>}
+      {teach.error != null && (
+        <div className="mt-2">
+          <ProblemNotice error={teach.error} />
+        </div>
+      )}
     </Section>
   );
 }

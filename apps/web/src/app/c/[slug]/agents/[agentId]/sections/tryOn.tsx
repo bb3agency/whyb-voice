@@ -40,7 +40,7 @@ export function TryItOn({
   const jobs = useAgentJobs(session, agentId);
   const list = jobs.data?.jobs ?? [];
   const options: RadioOption[] = [
-    { value: BUSINESS, label: "Just the business", hint: "What your business knows. No script." },
+    { value: BUSINESS, label: "Just the business", hint: "Answers from what your business knows, without a script." },
     ...list.map((job) => ({ value: job.id, label: job.name, hint: KIND_WORD[job.kind] })),
   ];
   const chosen = list.find((job) => job.id === value) ?? null;
@@ -48,9 +48,9 @@ export function TryItOn({
 
   return (
     <div className="space-y-3">
-      <RadioGroup label="Try it on" options={options} value={value} onChange={onChange} />
+      <RadioGroup label="What to try" options={options} value={value} onChange={onChange} />
       {jobs.isPending ? <Skeleton rows={1} label="Finding its Inbound lines and campaigns" /> : null}
-      {jobs.isError ? <ProblemNotice error={jobs.error} onRetry={() => void jobs.refetch()} /> : null}
+      {jobs.isError ? <ProblemNotice what="Its inbound lines and campaigns did not load." error={jobs.error} onRetry={() => void jobs.refetch()} /> : null}
       {jobs.data && list.length === 0 ? (
         <p className="text-meta text-ink-muted">No Inbound line or campaign uses it yet.</p>
       ) : null}

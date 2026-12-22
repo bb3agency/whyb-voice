@@ -7,6 +7,7 @@ import {
   multiplierLabel,
   positionOf,
   snapped,
+  stepped,
   valueOf,
 } from "@/app/c/[slug]/agents/panels/voiceTuning";
 import type { ClientVoiceTuning as Tuning } from "@/lib/api/voiceTuning";
@@ -48,11 +49,25 @@ function tuning(over: Partial<Tuning> = {}): Tuning {
 async function mount(routes: Routes) {
   const view = await renderClientPage(
     <ClientVoiceTuning agentId={AGENT} voiceId="byok:cv-1" />,
-    routes,
+    { "/v1/me": OWNER, ...routes },
   );
   await screen.findByRole("heading", { name: "How it sounds" });
+  // The controls are held until it is known that this person may change them.
+  if (!("/v1/me" in routes)) {
+    await waitFor(() => expect(screen.getByRole("slider", { name: "Speed" }).matches(":disabled")).toBe(false));
+  }
   return view;
 }
+
+const OWNER = {
+  user_id: "u-1",
+  realm: "client",
+  role: "owner",
+  permissions: ["agents:read", "org:manage", "org:read"],
+  impersonating: false,
+  withheld_acts: [],
+  organization: { id: "o-1", name: "Acme", slug: "acme", status: "active" },
+};
 
 const VENDOR_WORDS = /cartesia|sonic|bolna/i;
 
@@ -62,6 +77,24 @@ describe("the slider scale", () => {
     expect(snapped(52)).toBe(50);
     expect(snapped(47)).toBe(47);
     expect(valueOf(snapped(49), 0.7, 1.3)).toBe(1);
+  });
+
+  it("moves at least one step of the voice for every key press, at both ends of the track", () => {
+    for (const [min, max, step] of [[0.7, 1.3, 0.05], [0.6, 1.5, 0.01], [0.5, 2, 0.01]] as const) {
+      let value = 1;
+      for (let press = 0; press < 200 && value < max; press += 1) {
+        const next = stepped(positionOf(value, min, max) + 1, value, min, max, step);
+        expect(next).toBeGreaterThan(value);
+        value = next;
+      }
+      expect(value).toBe(max);
+      for (let press = 0; press < 200 && value > min; press += 1) {
+        const next = stepped(positionOf(value, min, max) - 1, value, min, max, step);
+        expect(next).toBeLessThan(value);
+        value = next;
+      }
+      expect(value).toBe(min);
+    }
   });
 
   it("puts Normal in the middle of both uneven ranges", () => {
@@ -81,6 +114,17 @@ describe("the slider scale", () => {
 });
 
 describe("How it sounds", () => {
+  it("shows staff the settings held, since only an owner may save them", async () => {
+    await mount({
+      "/v1/me": { ...OWNER, role: "staff", permissions: ["agents:read", "org:read"] },
+      [`GET ${PATH}`]: tuning({ speed: "1.20" }),
+    });
+    const speed = await screen.findByRole("slider", { name: "Speed" });
+    expect(speed.matches(":disabled")).toBe(true);
+    expect(speed.getAttribute("aria-valuetext")).toBe("1.2 times normal");
+    expect(screen.getByRole("button", { name: /^Save/ }).matches(":disabled")).toBe(true);
+  });
+
   it("saves the sliders and the emotion, Normal and none as null", async () => {
     let sent: unknown = null;
     const { calls, container } = await mount({
@@ -111,10 +155,20 @@ describe("How it sounds", () => {
     ]);
     fireEvent.change(emotion, { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText(/The next call uses these/);
-    expect(sent).toEqual({ speed: null, volume: 1.5, emotion: null });
+    await waitFor(() => expect(sent).toEqual({ speed: null, volume: 1.5, emotion: null }));
     expect(container.textContent ?? "").not.toMatch(VENDOR_WORDS);
     expect(container.textContent ?? "").not.toMatch(/english/i);
+  });
+
+  it("leaves Normal on one arrow key, and holds a drag on it", async () => {
+    await mount({ [`GET ${PATH}`]: tuning() });
+    const speed = screen.getByRole("slider", { name: "Speed" });
+    fireEvent.pointerDown(speed);
+    fireEvent.change(speed, { target: { value: "51" } });
+    expect(speed.getAttribute("aria-valuetext")).toBe("Normal");
+    fireEvent.keyDown(speed, { key: "ArrowRight" });
+    fireEvent.change(speed, { target: { value: "51" } });
+    expect(speed.getAttribute("aria-valuetext")).toBe("1.01 times normal");
   });
 
   it("offers neither loudness nor emotion where calls ignore them, and sends neither", async () => {
@@ -132,9 +186,8 @@ describe("How it sounds", () => {
     expect(screen.queryByRole("combobox", { name: "Emotion" })).toBeNull();
     fireEvent.change(screen.getByRole("slider", { name: "Speed" }), { target: { value: "100" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText(/The next call uses these/);
     // What was held for a platform that follows them stays held.
-    expect(sent).toEqual({ speed: 1.5 });
+    await waitFor(() => expect(sent).toEqual({ speed: 1.5 }));
   });
 
   it("plays a sample of the settings on screen, unsaved", async () => {
@@ -170,9 +223,9 @@ describe("How it sounds", () => {
         </>
       );
     }
-    await renderClientPage(<Switcher />, { [`GET ${PATH}`]: tuning({ speed: "1.20" }) });
+    await renderClientPage(<Switcher />, { "/v1/me": OWNER, [`GET ${PATH}`]: tuning({ speed: "1.20" }) });
     const speed = await screen.findByRole("slider", { name: "Speed" });
-    fireEvent.click(screen.getByRole("button", { name: "Reset speed to normal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reset speed to normal" }));
     expect(speed.getAttribute("aria-valuetext")).toBe("Normal");
     fireEvent.click(screen.getByRole("button", { name: "Pick another voice" }));
     await waitFor(() =>
@@ -245,9 +298,8 @@ describe("How it sounds", () => {
     expect(speed.getAttribute("aria-valuetext")).toBe("1.05 times normal");
     fireEvent.change(speed, { target: { value: "75" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText(/The next call uses these/);
     // The speed alone: a loudness held from a Studio voice is left as it is.
-    expect(sent).toEqual({ speed: 1.15 });
+    await waitFor(() => expect(sent).toEqual({ speed: 1.15 }));
     expect(container.textContent ?? "").not.toMatch(VENDOR_WORDS);
   });
 });

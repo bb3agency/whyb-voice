@@ -441,8 +441,12 @@ describe("recent handovers and saving the list", () => {
       routes({ [HANDOFF_PATH]: handoff({ members: [member({ hours })] }) }),
     );
     await panelHeading();
+    // The note's box opens on asking, so a list of five people is not five empty boxes.
+    expect(screen.queryByRole("textbox", { name: "Note for this agent (optional)" })).toBeNull();
+    const add = screen.getByRole("button", { name: /^Add a note about / });
+    await waitFor(() => expect(add.matches(":disabled")).toBe(false));
+    fireEvent.click(add);
     const note = screen.getByRole("textbox", { name: "Note for this agent (optional)" });
-    await waitFor(() => expect(note.matches(":disabled")).toBe(false));
     fireEvent.change(note, { target: { value: "Mornings" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
     await waitFor(() => {
@@ -464,20 +468,19 @@ describe("recent handovers and saving the list", () => {
       page,
       routes({ "/v1/me": staff, [HANDOFF_PATH]: handoff() }),
     );
-    await screen.findByText(
-      "Only an account owner can change who calls are put through to.",
-    );
+    // Who may change it is said once, under the agent's name; here the controls are held.
+    await waitFor(() => expect(calls.some((call) => call.path === "/v1/me")).toBe(true));
+    await panelHeading();
 
-    for (const name of [/^Move .+ up$/, /^Move .+ down$/, "Save the list"]) {
+    for (const name of [/^Move .+ up$/, /^Move .+ down$/, /^Add a note about /]) {
       for (const button of screen.getAllByRole("button", { name })) {
         expect(button.matches(":disabled"), `${name} is pressable`).toBe(true);
       }
     }
-    for (const box of screen.getAllByRole("textbox", { name: "Note for this agent (optional)" })) {
-      expect(box.matches(":disabled")).toBe(true);
-    }
-    fireEvent.click(screen.getAllByRole("button", { name: /^Move .+ up$/ })[1]);
-    fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
+    // `.click()`, as a browser does, honours the disabled fieldset around it.
+    screen.getAllByRole("button", { name: /^Move .+ up$/ })[1].click();
+    // Nothing moved, so there is nothing to save.
+    expect(screen.queryByRole("button", { name: "Save the list" })).toBeNull();
     expect(calls.some((call) => call.method === "PUT")).toBe(false);
   });
 });

@@ -23,10 +23,8 @@
  *   moving a "both" agent to outbound genuinely stops it picking up. The hint says so,
  *   because a client who thinks this only changes a label will change it on a Friday.
  *
- * A DELETED (archived) agent is refused by the server (`agent_archived`), on the grounds that
- * editing what a retired agent *is* changes a record somebody may be reading as evidence
- * of what it was. So the form is not rendered at all for one — a disabled form whose
- * every input is dead is worse than a sentence saying why there is none.
+ * A deleted agent's page never draws this form: the server refuses the edit
+ * (`agent_archived`), and `sections/deletedAgent` states what the agent was instead.
  */
 
 import Link from "next/link";
@@ -42,12 +40,12 @@ import {
   FIELD_LABEL,
   NOTICE_BAR,
   NOTICE_BASE,
-  RestrictionNote,
   SECONDARY_BUTTON_SM,
 } from "@/components/ui";
 import { SaveBar } from "@/components/console/saveBar";
+import { SegmentedControl } from "@/components/interior/segmented-control";
 import { useFormValidation } from "@/components/formValidation";
-import { LANGUAGE_NAMES, isDeleted } from "@/lib/agentState";
+import { LANGUAGE_NAMES } from "@/lib/agentState";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
 import {
   useUpdateAgent,
@@ -64,8 +62,8 @@ import { hasKey } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { unspokenNote } from "@/lib/voiceShelf";
 
-import { DIRECTIONS, DirectionPicker } from "./DirectionChoice";
-import { PURPOSES, PurposePicker, type AgentPurpose } from "./PurposeChoice";
+import { DIRECTIONS } from "./DirectionChoice";
+import { PURPOSES, type AgentPurpose } from "./PurposeChoice";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { AGENT_NAME_MAX_CHARS } from "@/lib/textLimits";
@@ -74,13 +72,8 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
   const session = useClientSession();
   const languageChoices = useAgentLanguageChoices(session);
   const save = useUpdateAgent(session, agent.id);
-  /* The save bar leaves the screen once nothing differs, so its button cannot carry the
-     success: that is a toast, except after a main-language change, whose offer below says it. */
-  const saveFeedback = useActionFeedback(save, {
-    errorDisplay: "inline",
-    successToast: (_, vars) =>
-      vars.reply_languages && vars.reply_languages[0] !== agent.language_primary ? null : "Changes saved",
-  });
+  // The save bar leaves the screen once nothing differs, so the success is a toast.
+  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Changes saved" });
   /* After a main-language change is saved: the language the notices moved to, said until the
      owner closes it (D-838). */
   const [rewriteOffer, setRewriteOffer] = useState<string | null>(null);
@@ -130,9 +123,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
   const unspoken = voice ? unspokenNote(voice, mainLanguage) : null;
 
   useCopilotSurface(
-    isDeleted(agent)
-      ? null
-      : {
+    {
           route: "/c/{slug}/agents/{id}",
           title: "Agent: what it is",
           realm: "client",
@@ -184,22 +175,15 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
    * save until something differs.
    */
   const patch: AgentUpdateIn = {};
-  if (name.trim() && name !== agent.name) patch.name = name.trim();
+  // An emptied name counts as a change, so Save is there to say that it needs one.
+  if (name.trim() !== agent.name) patch.name = name.trim();
   if (direction !== agent.direction) patch.direction = direction;
   if (purpose !== agent.purpose) patch.purpose = purpose;
   const languagesMoved =
     mainLanguage !== agent.language_primary || shownExtras.join() !== storedExtras.join();
   if (languagesMoved) patch.reply_languages = [mainLanguage, ...shownExtras];
   const changed = Object.keys(patch).length > 0;
-  useUnsavedGuard(changed && !isDeleted(agent));
-
-  if (isDeleted(agent)) {
-    return (
-      <p className="text-sm text-ink-muted">
-        Deleted. Bring it back to change these.
-      </p>
-    );
-  }
+  useUnsavedGuard(changed);
 
   return (
     <form
@@ -217,11 +201,6 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
         });
       })}
     >
-      <RestrictionNote reason={write.reason} />
-      {rewriteOffer !== null && (
-        <OpeningLineOffer agentId={agent.id} language={rewriteOffer} onDismiss={() => setRewriteOffer(null)} />
-      )}
-
       {/* The message sits outside the wrapping `<label>`: enclosed, it would be read
           back as part of the field's name instead of as its description. */}
       <div className="max-w-sm">
@@ -243,18 +222,19 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
         {valid.error("name")}
       </div>
 
-      <fieldset>
-        <legend className={FIELD_LABEL}>What it does</legend>
-        <DirectionPicker name={`direction-${agent.id}`} value={direction} onChange={setDirection} />
-        <p className={FIELD_HINT}>
-          On a live agent, this changes which numbers it answers.
-        </p>
-      </fieldset>
-
-      <fieldset>
-        <legend className={FIELD_LABEL}>What this agent is for</legend>
-        <PurposePicker name={`purpose-${agent.id}`} value={purpose} onChange={setPurpose} />
-      </fieldset>
+      <OneOfAFew
+        label="What it does"
+        options={DIRECTIONS}
+        value={direction}
+        onChange={setDirection}
+        note={agent.status === "live" ? "Changing it changes which numbers it answers." : null}
+      />
+      <OneOfAFew
+        label="What this agent is for"
+        options={PURPOSES}
+        value={purpose}
+        onChange={setPurpose}
+      />
 
       <label className="block max-w-sm">
         <span className={FIELD_LABEL}>Main language</span>
@@ -287,12 +267,15 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
           <p>{unspoken}</p>
         </div>
       )}
+      {rewriteOffer !== null && (
+        <OpeningLineOffer agentId={agent.id} language={rewriteOffer} onDismiss={() => setRewriteOffer(null)} />
+      )}
 
       <fieldset>
         <legend className={FIELD_LABEL}>It also replies in</legend>
         <div className="mt-2 space-y-2">
           {languageChoices.filter((choice) => choice.value !== mainLanguage).map((choice) => (
-            <label key={choice.value} className="flex items-center gap-2 text-sm text-ink touch:min-h-11">
+            <label key={choice.value} className="flex items-center gap-2 text-body text-ink touch:min-h-11">
               <input
                 type="checkbox"
                 checked={shownExtras.includes(choice.value)}
@@ -327,6 +310,43 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
   );
 }
 
+/** One short choice on one track, with what the chosen one does under it. */
+function OneOfAFew<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  note = null,
+}: {
+  label: string;
+  options: readonly { value: T; label: string; hint: string }[];
+  value: T;
+  onChange: (next: T) => void;
+  note?: string | null;
+}) {
+  const picked = options.find((option) => option.value === value);
+  return (
+    <div>
+      <p aria-hidden className={`${FIELD_LABEL} mb-1.5`}>
+        {label}
+      </p>
+      <SegmentedControl
+        label={label}
+        fill
+        options={options.map(({ value: key, label: words }) => ({ value: key, label: words }))}
+        value={value}
+        onValueChange={(next) => {
+          const option = options.find((one) => one.value === next);
+          if (option) onChange(option.value);
+        }}
+      />
+      <p className={`${FIELD_HINT} mt-2`}>
+        {picked?.hint} {note}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Said after the main language changed (D-838): the notices are already rewritten by the
  * server. What a call opens with is written on each Inbound line and campaign, not on the
@@ -350,7 +370,7 @@ function OpeningLineOffer({
   const generic = jobs.isError || (listed != null && listed.length === 0);
   return (
     <div role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.neutral}`}>
-      <p>Saved. Its notices are now in {name}.</p>
+      <p>Its notices are now in {name}.</p>
       <p>Each line and campaign has its own opening. Change it there.</p>
       {jobs.isError && <p>We could not list its lines and campaigns.</p>}
       <div className="flex flex-wrap gap-2 pt-1">

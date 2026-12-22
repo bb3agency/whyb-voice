@@ -46,7 +46,8 @@ export function VoiceSection({ agent, children }: { agent: Agent; children: Reac
             <Skeleton rows={4} />
           ) : (
             <ProblemNotice
-              error={pending.error ?? new Error("Couldn't load its voice.")}
+              what="Its voice did not load."
+              error={pending.error ?? new Error("Nothing came back.")}
               onRetry={() => void pending.refetch()}
             />
           )}
@@ -67,10 +68,10 @@ export function VoiceSection({ agent, children }: { agent: Agent; children: Reac
         </>
       }
     >
-      <Panel>
+      <Section panel headingLevel={3} title="Voice">
         <PanelSections>
           <div>
-            <SettingRows className="-my-2">
+            <SettingRows className="-my-3.5">
               <VoiceNow
                 state={pending.data}
                 published={agent.published}
@@ -80,12 +81,21 @@ export function VoiceSection({ agent, children }: { agent: Agent; children: Reac
           </div>
           <VoiceChoice agentId={agent.id} state={pending.data} />
         </PanelSections>
-      </Panel>
+      </Section>
     </PageColumns>
   );
 }
 
-export function CallHandlingSection({ agent, anchor }: { agent: Agent; anchor: string }) {
+export function CallHandlingSection({
+  agent,
+  anchor,
+  foot,
+}: {
+  agent: Agent;
+  anchor: string;
+  /** A last line inside the panel: where what is set for the whole business is changed. */
+  foot?: ReactNode;
+}) {
   const pending = usePending(agent.id);
   const session = useClientSession();
   const handling = useAgentCallHandling(session, agent.id);
@@ -157,6 +167,7 @@ export function CallHandlingSection({ agent, anchor }: { agent: Agent; anchor: s
             )}
             <AgentCallHandlingRows agentId={agent.id} agentName={agent.name} />
           </div>
+          {foot && <div className="mt-4 border-t border-line pt-3">{foot}</div>}
         </Section>
       </div>
       <Handover agent={agent} />

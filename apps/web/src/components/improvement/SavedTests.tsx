@@ -7,6 +7,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
+import { Why } from "@/components/why";
 import {
   FIELD,
   FIELD_HINT,
@@ -22,6 +23,7 @@ import {
   useTestCases,
   type TestCase,
 } from "@/lib/api/teach";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /**
  * An agent's saved tests (made from a call with "Make this call a test", or written here).
@@ -50,6 +52,7 @@ export function SavedTests({
     errorDisplay: "inline",
     successToast: "Test deleted",
   });
+  const [writing, setWriting] = useState(false);
   const [deleting, setDeleting] = useState<TestCase | null>(null);
 
   const data = cases.data;
@@ -64,7 +67,8 @@ export function SavedTests({
         <Skeleton rows={2} label="Loading your own tests" />
       ) : cases.error || !data ? (
         <ProblemNotice
-          error={cases.error ?? new Error("We could not load your own tests.")}
+          what="Your own tests did not load."
+          error={cases.error ?? new Error("Nothing came back.")}
           onRetry={() => void cases.refetch()}
         />
       ) : data.cases.length === 0 ? (
@@ -88,12 +92,18 @@ export function SavedTests({
         </>
       )}
       {canWrite && data && !full ? (
-        <div className="flex flex-wrap items-center gap-x-4">
-          <WriteATest agentId={agentId} />
-          <Link href={href(`/c/${slug}/calls`)} className={`${TEXT_ACTION_SM} -mx-2`}>
-            Save a test from a call
-          </Link>
-        </div>
+        writing ? (
+          <WriteATest agentId={agentId} onClose={() => setWriting(false)} />
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-6">
+            <button type="button" className={`${TEXT_ACTION_SM} -mx-2`} onClick={() => setWriting(true)}>
+              Write a test
+            </button>
+            <Link href={href(`/c/${slug}/calls`)} className={`${TEXT_ACTION_SM} -mx-2`}>
+              Save a test from a call
+            </Link>
+          </div>
+        )
       ) : null}
       {deleting ? (
         <ConfirmDialog
@@ -119,13 +129,12 @@ const MAX_CALLER_LINES = 20;
 
 /**
  * A test written by hand: what the caller says (a line per thing they say) and what the
- * agent should do. Closed until asked for, so the list stays the first thing read.
+ * agent should do. Opened only when asked for, so the list stays the first thing read.
  */
-function WriteATest({ agentId }: { agentId: string }) {
+function WriteATest({ agentId, onClose }: { agentId: string; onClose: () => void }) {
   const session = useClientSession();
   const create = useCreateTestCase(session, agentId);
   const feedback = useActionFeedback(create, { errorDisplay: "inline", successToast: "Test saved" });
-  const [open, setOpen] = useState(false);
   const [said, setSaid] = useState("");
   const [expected, setExpected] = useState("");
   const saidId = useId();
@@ -134,13 +143,8 @@ function WriteATest({ agentId }: { agentId: string }) {
   const saidField = valid.field("said", "Write what the caller says.");
   const expectedField = valid.field("expected", "Write what the agent should do.");
 
-  if (!open) {
-    return (
-      <button type="button" className={`${TEXT_ACTION_SM} -mx-2`} onClick={() => setOpen(true)}>
-        Write a test
-      </button>
-    );
-  }
+  useUnsavedGuard(!create.isSuccess && (said.trim() !== "" || expected.trim() !== ""));
+
   const lines = said
     .split("\n")
     .map((line) => line.trim())
@@ -148,18 +152,12 @@ function WriteATest({ agentId }: { agentId: string }) {
   return (
     <form
       noValidate
-      className="w-full space-y-3"
+      className="max-w-xl space-y-3"
       onSubmit={valid.onSubmit(() =>
         create.mutate(
           // No title: the server names the test from the first line, in six words (D-917).
           { title: "", caller_lines: lines.slice(0, MAX_CALLER_LINES), expected: expected.trim() },
-          {
-            onSuccess: () => {
-              setSaid("");
-              setExpected("");
-              setOpen(false);
-            },
-          },
+          { onSuccess: onClose },
         ),
       )}
     >
@@ -178,8 +176,7 @@ function WriteATest({ agentId }: { agentId: string }) {
           className={FIELD}
         />
         <span className={FIELD_HINT}>
-          One line for each thing they say, up to {MAX_CALLER_LINES}. Enough to walk through a
-          whole guided call.
+          One line for each thing they say, up to {MAX_CALLER_LINES}.
         </span>
         {lines.length > MAX_CALLER_LINES ? (
           <p role="status" className="text-meta text-warn">
@@ -208,7 +205,7 @@ function WriteATest({ agentId }: { agentId: string }) {
         <ActionButton type="submit" variant="primary-sm" status={feedback.status} successLabel="Saved">
           Save test
         </ActionButton>
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen(false)}>
+        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onClose}>
           Cancel
         </button>
       </div>
@@ -228,9 +225,9 @@ function CaseRow({
   onDelete: () => void;
 }) {
   return (
-    <li className="space-y-1.5 py-3 first:pt-0">
+    <li className="space-y-1.5 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h5 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">
+        <h5 className="min-w-0 text-body font-normal text-ink [overflow-wrap:anywhere]">
           {testCase.short_title}
         </h5>
         {canWrite ? (
@@ -245,13 +242,15 @@ function CaseRow({
         ) : null}
       </div>
       <p className="text-meta text-ink-muted">Should: {testCase.expected}</p>
-      <ol className="space-y-0.5 text-meta text-ink-muted">
-        {testCase.caller_lines.map((line, index) => (
-          <li key={index} className="[overflow-wrap:anywhere]">
-            Caller: {line}
-          </li>
-        ))}
-      </ol>
+      <Why label="What the caller says">
+        <ol className="space-y-0.5 text-meta text-ink-muted">
+          {testCase.caller_lines.map((line, index) => (
+            <li key={index} className="[overflow-wrap:anywhere]">
+              Caller: {line}
+            </li>
+          ))}
+        </ol>
+      </Why>
     </li>
   );
 }

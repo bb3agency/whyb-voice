@@ -160,17 +160,18 @@ describe("the account's default model tier", () => {
     expect(screen.queryByRole("group", { name: VENDOR_WORDS })).toBeNull();
   });
 
-  it("prices every tier under the one-decimal display rule, and never through a float", async () => {
+  it("prices every tier to the paisa, as the voice cards do, and never through a float", async () => {
     const { container } = await renderClientPage(settingsPage, settingsRoutes());
 
     await screen.findByRole("radio", { name: /^Standard/ });
-    expect(container.textContent).toContain("+₹1.5 / min");
+    expect(container.textContent).toContain("+₹1.50 a minute");
     expect(container.textContent).toContain("No extra charge");
     expect(container.textContent).not.toContain("₹1.5000");
-    expect(container.textContent).toContain("₹1.5 more a minute");
+    // The figure is on the row; the difference from "no extra charge" would repeat it.
+    expect(container.textContent).not.toContain("more a minute");
     expect(container.textContent).not.toContain("1.5000000");
     // The row in force says what it is rather than "same price".
-    expect(container.textContent).toContain("the model running now");
+    expect(container.textContent).toContain("In use");
   });
 
   it("keeps the explainer's links inside the sentence, not beside it", async () => {
@@ -298,7 +299,7 @@ describe("the account's default model tier", () => {
     const refusal = await screen.findByRole("alert");
     expect(refusal.textContent).toContain("Plus isn't switched on for your account yet.");
     // Nothing moved: the account still follows WHYB Voice's default, which is what runs now.
-    expect(radio(/^WHYB Voice's default/).closest("label")?.textContent).toContain("the model running now");
+    expect(radio(/^WHYB Voice's default/).closest("label")?.textContent).toContain("In use");
     // The bar stays, its button on the refused face; no saved tick anywhere.
     expect(screen.getByRole("button", { name: /Save model/ }).getAttribute("data-status")).toBe("refused");
     expect(container.querySelector('[data-status="success"]')).toBeNull();
@@ -348,7 +349,7 @@ describe("the account's default model tier", () => {
     expect(container.textContent).toContain("ask your WHYB Voice team to enable it");
     expect(container.textContent).not.toContain("deployment");
     expect(container.textContent).not.toContain("ops console");
-    expect(container.textContent).toContain("+₹1.5 / min");
+    expect(container.textContent).toContain("+₹1.50 a minute");
   });
 
   it("never disables a row on an API build that does not report availability", async () => {
@@ -528,16 +529,16 @@ describe("where one agent's model tier came from", () => {
   it("says an inheriting agent is following the account, and where to change that", async () => {
     const { container } = await renderClientPage(agentPage, agentRoutes());
 
-    await screen.findByText(/^Follows your business default\./);
+    await screen.findByText(/^Same as your business\./);
     expect(screen.getByRole("link", { name: /Change it for every agent/ })).toBeTruthy();
-    const follow = await screen.findByRole("radio", { name: /^Business default/ });
+    const follow = await screen.findByRole("radio", { name: /^Same as my business/ });
     expect((follow as HTMLInputElement).checked).toBe(true);
     expect(follow.closest("label")?.textContent).toContain("Standard now");
-    expect(follow.closest("label")?.textContent).toContain("the model running now");
+    expect(follow.closest("label")?.textContent).toContain("In use");
     expect((radio(/^Standard/) as HTMLInputElement).checked).toBe(false);
-    const model = screen.getByRole("heading", { level: 3, name: "Model" }).closest("section") as HTMLElement;
+    const model = screen.getByRole("heading", { level: 3, name: "How well it thinks" }).closest("section") as HTMLElement;
     expect(within(model).queryByRole("checkbox")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Save model/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save choice/ })).toBeNull();
     expect(container.textContent).not.toMatch(/organi[sz]ation/i);
     expect(container.textContent ?? "").not.toMatch(VENDOR_WORDS);
   });
@@ -548,13 +549,12 @@ describe("where one agent's model tier came from", () => {
       agentRoutes({ "/v1/agents/agent-1": agent(OWN_PLUS) }),
     );
 
-    await screen.findByText(/^Set for this agent\./);
-    expect(container.textContent).toContain("The default does not change it");
-    expect(screen.queryByText(/^Follows your business default\./)).toBeNull();
+    await screen.findByText(/^Set for this agent only\./);
+    expect(screen.queryByText(/^Same as your business\./)).toBeNull();
     const plus = await screen.findByRole("radio", { name: /^Plus/ });
     expect((plus as HTMLInputElement).checked).toBe(true);
-    expect(plus.closest("label")?.textContent).toContain("+₹1.5 / min");
-    expect(plus.closest("label")?.textContent).toContain("the model running now");
+    expect(plus.closest("label")?.textContent).toContain("+₹1.50 a minute");
+    expect(plus.closest("label")?.textContent).toContain("In use");
   });
 
   it("puts an overridden agent back on the account default with an explicit null", async () => {
@@ -567,10 +567,10 @@ describe("where one agent's model tier came from", () => {
     );
 
     await act(async () => {
-      fireEvent.click(await enabledRadio(/^Business default/));
+      fireEvent.click(await enabledRadio(/^Same as my business/));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Save model/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Save choice/ }));
     });
 
     const patch = calls.find((call) => call.method === "PATCH");
@@ -587,7 +587,7 @@ describe("where one agent's model tier came from", () => {
       fireEvent.click(await enabledRadio(/^Plus/));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Save model/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Save choice/ }));
     });
 
     const patch = calls.find((call) => call.method === "PATCH");
@@ -614,9 +614,10 @@ describe("where one agent's model tier came from", () => {
       }),
     );
 
-    await screen.findByText(/^Follows your business default\./);
+    const row = await screen.findByText("How well it thought");
+    expect(row.closest("details")?.textContent).toContain("Standard");
     expect(screen.queryByRole("radio", { name: /^Standard/ })).toBeNull();
-    expect(container.textContent).toContain("Bring it back to change its model");
+    expect(container.textContent).toContain("Bring it back to change any of this");
   });
 });
 

@@ -31,7 +31,7 @@ import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
 import { TEXT_ACTION } from "@/components/console/section";
 import { movesFor } from "@/lib/agentState";
 import { useAgentJobs } from "@/lib/api/agentJobs";
-import { useAgentLifecycle, type Agent, type LifecycleMove } from "@/lib/api/agents";
+import { useAgentLifecycle, useAgentStats, type Agent, type LifecycleMove } from "@/lib/api/agents";
 import { useAgreementsReadiness, type LegalReadiness } from "@/lib/api/agreements";
 import { usePendingChanges, type PendingState } from "@/lib/api/publishing";
 import { useTrialPanel } from "@/lib/api/trialCalls";
@@ -127,7 +127,7 @@ export function WhatItSays({
     <PageStack>
       {pending.error && (
         <Panel>
-          <ProblemNotice error={pending.error} onRetry={() => void pending.refetch()} />
+          <ProblemNotice what="What is waiting to go live did not load." error={pending.error} onRetry={() => void pending.refetch()} />
         </Panel>
       )}
       {pending.data?.has_pending && (
@@ -138,7 +138,10 @@ export function WhatItSays({
       <PageColumns
         side={
           <>
-            <Panel className="space-y-3 empty:hidden">
+            <AgentReadinessPanel
+              agentId={agent.id}
+              slug={slug}
+              steps={
               <SetupChecklist
                 agent={agent}
                 slug={slug}
@@ -147,8 +150,8 @@ export function WhatItSays({
                 wallet={wallet}
                 onTrial={onTrial}
               />
-            </Panel>
-            <AgentReadinessPanel agentId={agent.id} slug={slug} />
+              }
+            />
             <Panel className="empty:hidden">
               <CallerHelpSuggestion agent={agent} />
             </Panel>
@@ -219,6 +222,7 @@ function SetupChecklist({
   const moveFeedback = useActionFeedback(move, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "change whether this agent is working");
   const jobs = useAgentJobs(session, agent.id);
+  const calls = useAgentStats(session).data?.find((row) => row.agent_id === agent.id)?.calls_total ?? 0;
   const base = `/c/${slug}/agents/${agent.id}`;
   const working =
     agent.published && (agent.status === "live" || (onTrial && agent.status === "paused"));
@@ -373,7 +377,7 @@ function SetupChecklist({
       {/* One next step, drawn as the primary button (critique-visual-hierarchy: one
           entry point), so an owner never has to choose where to start. */}
       <Checklist
-        label={allDone ? "Ready for calls" : working ? "Still to set up" : "Before its first call"}
+        label={allDone ? "Ready for calls" : working || calls > 0 ? "Still to set up" : "Before its first call"}
         items={items}
         // On a phone the finished steps fold into one "4 done" line instead of the whole
         // list folding, so the next step's button stays on screen and the notices below

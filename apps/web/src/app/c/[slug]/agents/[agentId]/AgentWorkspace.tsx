@@ -34,18 +34,23 @@
  */
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { ProblemNotice, Skeleton } from "@/components/ui";
+import { useActionFeedback } from "@/components/arc/feedback";
+import { PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
+import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { SettingsLayout } from "@/components/console/settingsLayout";
 import { isDeleted } from "@/lib/agentState";
-import { useAgent, type Agent } from "@/lib/api/agents";
+import { useAgent, useAgentLifecycle, type Agent } from "@/lib/api/agents";
+import { ApiProblem } from "@/lib/api/client";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
+import { DeleteAgentDialog } from "../AgentDialogs";
 import { AgentHeader, AgentLinks } from "./sections/agentHeader";
 import { AGENT_TABS_LABEL, LEGACY_SECTIONS, useAgentSections, type AgentTab } from "./sections/agentSections";
 import { WhatItSays } from "./sections/whatItSays";
@@ -127,12 +132,31 @@ export function AgentWorkspace({ slug, agentId }: { slug: string; agentId: strin
   );
 
   if (agent.error && !agent.data) {
+    const missing = agent.error instanceof ApiProblem && agent.error.status === 404;
     // The way back stays: a 404 on a bookmarked agent is when a person most needs it.
     return (
       <>
-        <PageTop back={{ href: href(`/c/${slug}/agents`), label: "All agents" }} />
+        <PageTop
+          title={missing ? "Agent not found" : "This agent"}
+          back={{ href: href(`/c/${slug}/agents`), label: "All agents" }}
+        />
         <Panel>
-          <ProblemNotice error={agent.error} onRetry={() => void agent.refetch()} />
+          {missing ? (
+            <EmptyState
+              message="This agent is not here."
+              action={
+                <Link href={href(`/c/${slug}/agents`)} className={PRIMARY_BUTTON}>
+                  See all agents
+                </Link>
+              }
+            />
+          ) : (
+            <ProblemNotice
+              what="This agent did not load."
+              error={agent.error}
+              onRetry={() => void agent.refetch()}
+            />
+          )}
         </Panel>
       </>
     );
@@ -140,10 +164,22 @@ export function AgentWorkspace({ slug, agentId }: { slug: string; agentId: strin
   if (agent.isLoading || !agent.data) {
     return (
       <>
-        <PageTop back={{ href: href(`/c/${slug}/agents`), label: "All agents" }} summaryPending />
-        <Panel>
-          <Skeleton rows={8} />
-        </Panel>
+        <PageTop
+          title="Loading…"
+          back={{ href: href(`/c/${slug}/agents`), label: "All agents" }}
+          summaryPending
+        />
+        <PageColumns
+          side={
+            <Panel>
+              <Skeleton rows={3} label="Loading this agent" />
+            </Panel>
+          }
+        >
+          <Panel>
+            <Skeleton rows={6} label="Loading this agent" />
+          </Panel>
+        </PageColumns>
       </>
     );
   }
@@ -153,7 +189,11 @@ export function AgentWorkspace({ slug, agentId }: { slug: string; agentId: strin
     <>
       {agent.error && (
         <Panel className="mb-5">
-          <ProblemNotice error={agent.error} onRetry={() => void agent.refetch()} />
+          <ProblemNotice
+            what="The newest settings of this agent did not load."
+            error={agent.error}
+            onRetry={() => void agent.refetch()}
+          />
         </Panel>
       )}
       <AgentDetail agent={agent.data} slug={slug} />
@@ -163,6 +203,30 @@ export function AgentWorkspace({ slug, agentId }: { slug: string; agentId: strin
 
 function AgentDetail({ agent, slug }: { agent: Agent; slug: string }) {
   const [asking, setAsking] = useState(false);
+  const session = useClientSession();
+  // Held here, above both shapes of the page: a delete swaps one for the other, and feedback
+  // unmounted with the first would never say it worked.
+  const [removing, setRemoving] = useState(false);
+  const move = useAgentLifecycle(session, agent.id);
+  const moveFeedback = useActionFeedback(move, {
+    errorDisplay: "inline",
+    // Switched off on the way, the dialog itself goes on to the delete question.
+    successToast: (_, step) => (step === "archive" ? `${agent.name} deleted` : null),
+    undo: () => backFeedback.run("restore"),
+  });
+  const back = useAgentLifecycle(session, agent.id);
+  const backFeedback = useActionFeedback(back, {
+    errorTitle: `${agent.name} was not brought back`,
+    successToast: `${agent.name} is back, switched off`,
+  });
+  const dialog = removing ? (
+    <DeleteAgentDialog
+      agent={agent}
+      move={move}
+      status={moveFeedback.status}
+      onClose={() => setRemoving(false)}
+    />
+  ) : null;
   if (isDeleted(agent)) {
     return (
       <>
@@ -174,16 +238,28 @@ function AgentDetail({ agent, slug }: { agent: Agent; slug: string }) {
             </p>
             <AgentLinks agent={agent} slug={slug} />
           </div>
-          <DeletedAgentBody agent={agent} slug={slug} />
+          <DeletedAgentBody agent={agent} />
         </PageStack>
       </>
     );
   }
 
-  return <LiveAgent agent={agent} slug={slug} />;
+  return (
+    <>
+      <LiveAgent
+        agent={agent}
+        slug={slug}
+        onDelete={() => {
+          move.reset();
+          setRemoving(true);
+        }}
+      />
+      {dialog}
+    </>
+  );
 }
 
-function LiveAgent({ agent, slug }: { agent: Agent; slug: string }) {
+function LiveAgent({ agent, slug, onDelete }: { agent: Agent; slug: string; onDelete: () => void }) {
   const sections = useAgentSections(agent);
   const [asking, setAsking] = useState(false);
   usePrefetchTabs();
@@ -191,9 +267,11 @@ function LiveAgent({ agent, slug }: { agent: Agent; slug: string }) {
     <SettingsLayout
       label={AGENT_TABS_LABEL}
       menu="tabs"
-      // Inside the layout so its links to a tab ("Try it", "Delete…") take the
+      // Inside the layout so its link to a tab ("Try it") takes the
       // unsaved-edits guard the tabs themselves take.
-      header={<AgentHeader agent={agent} slug={slug} puttingLive={{ asking, setAsking }} />}
+      header={
+        <AgentHeader agent={agent} slug={slug} puttingLive={{ asking, setAsking }} onDelete={onDelete} />
+      }
       tabsAside={<AgentLinks agent={agent} slug={slug} tour={<AgentTour />} />}
       sections={sections}
       aliases={LEGACY_SECTIONS}
@@ -208,7 +286,7 @@ function LiveAgent({ agent, slug }: { agent: Agent; slug: string }) {
           case "voice":
             return <VoiceTab agent={agent} slug={slug} />;
           case "settings":
-            return <SettingsTab agent={agent} slug={slug} />;
+            return <SettingsTab agent={agent} slug={slug} onDelete={onDelete} />;
           default:
             return <WhatItSays agent={agent} slug={slug} onPutLive={() => setAsking(true)} />;
         }

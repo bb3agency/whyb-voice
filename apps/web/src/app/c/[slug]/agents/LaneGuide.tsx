@@ -45,7 +45,7 @@ export function HowChangesTakeEffect({ session }: { session: Session }) {
 function LaneBody({ lanes }: { lanes: ReturnType<typeof useLanes> }) {
   if (lanes.error) {
     return (
-      <ProblemNotice error={lanes.error} onRetry={() => void lanes.refetch()} />
+      <ProblemNotice what="When changes reach callers did not load." error={lanes.error} onRetry={() => void lanes.refetch()} />
     );
   }
   if (!lanes.data) return <Skeleton rows={4} />;
@@ -74,8 +74,8 @@ function LaneBody({ lanes }: { lanes: ReturnType<typeof useLanes> }) {
           server's precedence rule stays beneath it because SURFACES §2b asks for it to be
           STATED and it is the server's own words for it. */}
       <ul className="space-y-1 text-body font-semibold text-ink">
-        <li>Scripts: on each Inbound line and campaign.</li>
-        <li>An agent&apos;s own settings: from the next call.</li>
+        <li>Your agent&apos;s settings change from the next call.</li>
+        <li>Scripts change when you put them live, line by line.</li>
       </ul>
       <p className="mt-1 text-meta text-ink-muted">
         {lanes.data.precedence_rule}
@@ -105,7 +105,7 @@ function LaneBody({ lanes }: { lanes: ReturnType<typeof useLanes> }) {
       <p className="mt-5 text-meta text-ink-muted">
         Call limit: {formatCallCap(lanes.data.call_cap_default_s)} by default.
         {" "}Set {formatCallCap(lanes.data.call_cap_min_s)} to{" "}
-        {formatCallCap(lanes.data.call_cap_max_s)}. Always on.
+        {formatCallCap(lanes.data.call_cap_max_s)}. Every call has a limit.
       </p>
     </>
   );

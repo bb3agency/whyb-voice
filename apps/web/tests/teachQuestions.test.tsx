@@ -109,14 +109,13 @@ describe("the questions to answer", () => {
     expect((screen.getByLabelText(/Your answer to/) as HTMLTextAreaElement).value).toBe("");
   });
 
-  it("refuses an empty answer in words, and saves a typed one", async () => {
+  it("holds Save until there are words, and saves a typed one", async () => {
     const { calls } = await renderList([question()], {
       "POST /v1/teach/questions/delivery/answer": { key: "delivery", fact_id: "f1", gaps_closed: 1 },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Answer" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save answer" }));
-    expect(await screen.findByText("Write the answer, or say it.")).toBeTruthy();
-    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    const saveAnswer = () => screen.getByRole("button", { name: "Save answer" }) as HTMLButtonElement;
+    expect(saveAnswer().disabled || saveAnswer().getAttribute("aria-disabled") === "true").toBe(true);
     fireEvent.change(screen.getByLabelText(/Your answer to/), { target: { value: "Yes, all of Hyderabad." } });
     fireEvent.click(screen.getByRole("button", { name: "Save answer" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));

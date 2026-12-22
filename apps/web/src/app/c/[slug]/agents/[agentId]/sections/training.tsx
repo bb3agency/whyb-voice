@@ -14,47 +14,48 @@
  *    job's script: a chat beside a practice call on a real phone; there is no in-browser
  *    call) or on one of its Inbound lines and campaigns, whose own test call it links to
  *    (`./tryOn`, founder 16 Nov 2026).
- * 3. One line each that opens on click: what it knows (with the teach box), and Test your
+ * 3. One line each that opens on click: what it knows, and Test your
  *    agent (one run of every test, the owner's own tests among them, D-970). It opens by
  *    itself while a run or suggested fixes are waiting, so a fix Pip prepared is never
  *    hidden.
  *
- * ONE COPILOT SURFACE. The tab is a `CopilotSurfaceScope`: the teach box, the practice-call
+ * ONE COPILOT SURFACE. The tab is a `CopilotSurfaceScope`: the practice-call
  * number on a trial and, while open, the practice callers each declare what they own and
  * the assistant sees them merged.
  */
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, Pin } from "lucide-react";
 
 import { InOrder, PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { Section } from "@/components/console/section";
 import { CallMistakes } from "@/components/improvement/CallMistakes";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
 import { SavedTests } from "@/components/improvement/SavedTests";
 import { TryChat } from "@/components/improvement/TryChat";
-import { Disclosure, ProblemNotice, Skeleton } from "@/components/ui";
+import { Disclosure, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
+import { useAgentMistakes } from "@/lib/api/callMistakes";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
 import { useKbNotes, useKbUploads } from "@/lib/api/kb";
 import { useTestConversations } from "@/lib/api/script";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { useKnows, useTestCases } from "@/lib/api/teach";
-import { QUESTION_PARAM } from "@/lib/api/teachQuestions";
+import { QUESTION_PARAM, useTeachQuestions } from "@/lib/api/teachQuestions";
 import { activeTrial, useWallet } from "@/lib/api/wallet";
 import { CopilotSurfaceScope, useCopilotSurface } from "@/lib/copilot/registry";
 import { PRACTICE_CALLERS_ANCHOR } from "@/lib/copilot/handoff";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { asText } from "@/lib/copilot/types";
 
-import { AddArea } from "../../../knowledge/AddArea";
 import { knowledgeTally } from "../../../knowledge/WhatItKnows";
 import { countsOf, lastRunLine } from "../test/testCopy";
 import { TestSection } from "../test/TestSection";
 import { KnownFactsPanel } from "./knownFacts";
+import { TRY_PANEL_ANCHOR, showTryPanel } from "./agentSections";
 import { TryIt } from "./tryIt";
 import { BUSINESS, TryItOn } from "./tryOn";
 
@@ -74,7 +75,7 @@ export function TrainingTab({ agent, slug }: { agent: Agent; slug: string }) {
           key: "what_is_here",
           label: "What this tab holds",
           value:
-            "the questions this agent needs answered, the mistakes it made on real calls (which WHYB Voice fixes), Try it (a chat and a practice call on just the business: the company training and knowledge with no script; or a link to the own test call of one of its Inbound lines or campaigns), what the agents know with a teach box, and Test your agent: one run of the questions callers asked, the owner's own tests and the rules every agent keeps",
+            "the questions this agent needs answered, the mistakes it made on real calls (which WHYB Voice fixes), Try it (a chat and a practice call on just the business: the company training and knowledge with no script; or a link to the own test call of one of its Inbound lines or campaigns), what the agents know, with a link to teach them more, and Test your agent: one run of the questions callers asked, the owner's own tests and the rules every agent keeps",
         },
       ]}
     >
@@ -94,6 +95,16 @@ function Training({ agent, slug }: { agent: Agent; slug: string }) {
   const [testNumber, setTestNumber] = useState("");
   const [tryOn, setTryOn] = useState<string>(BUSINESS);
   const focus = useSearchParams().get(QUESTION_PARAM);
+  // Read only for when they have arrived: both panels stand above Try it on a phone.
+  const questions = useTeachQuestions(session, agent.id);
+  const mistakes = useAgentMistakes(session, agent.id);
+  const settled = !questions.isLoading && !mistakes.isLoading;
+  const shownTry = useRef(false);
+  useEffect(() => {
+    if (!settled || shownTry.current) return;
+    shownTry.current = true;
+    if (window.location.hash === `#${TRY_PANEL_ANCHOR}`) showTryPanel();
+  }, [settled]);
 
   useCopilotSurface({
     route: "/c/{slug}/agents/{id}",
@@ -123,25 +134,27 @@ function Training({ agent, slug }: { agent: Agent; slug: string }) {
         mixed
         side={
           <InOrder place={3}>
-            <Section panel headingLevel={3} title="Try it" description="Nothing here reaches a real caller.">
-              <PanelSections>
-                <TryItOn agentId={agent.id} slug={slug} value={tryOn} onChange={setTryOn} />
-                {tryOn === BUSINESS ? (
-                  <TryChat agentId={agent.id} canWrite={tryAccess.allowed} bare business />
-                ) : null}
-                {tryOn === BUSINESS ? (
-                  <TryIt
-                    agent={agent}
-                    slug={slug}
-                    onTrial={onTrial}
-                    number={testNumber}
-                    onNumber={setTestNumber}
-                    bare
-                    business
-                  />
-                ) : null}
-              </PanelSections>
-            </Section>
+            <div id={TRY_PANEL_ANCHOR} className="scroll-mt-4">
+              <Section panel headingLevel={3} title="Try it" description="Nothing here reaches a real caller.">
+                <PanelSections>
+                  <TryItOn agentId={agent.id} slug={slug} value={tryOn} onChange={setTryOn} />
+                  {tryOn === BUSINESS ? (
+                    <TryChat agentId={agent.id} canWrite={tryAccess.allowed} bare business />
+                  ) : null}
+                  {tryOn === BUSINESS ? (
+                    <TryIt
+                      agent={agent}
+                      slug={slug}
+                      onTrial={onTrial}
+                      number={testNumber}
+                      onNumber={setTestNumber}
+                      bare
+                      business
+                    />
+                  ) : null}
+                </PanelSections>
+              </Section>
+            </div>
           </InOrder>
         }
       >
@@ -168,9 +181,9 @@ function countLine(n: number, one: string, many: string): string {
 }
 
 /**
- * What the business's agents know, folded to one line, with the teach box inside. Knowledge
+ * What the business's agents know, folded to one line, with the way to the Knowledge page. Knowledge
  * belongs to the business and every agent answers from it (D-689), so this never offers a
- * per-agent copy; the editing happens on the Knowledge page.
+ * per-agent copy or a second teach form; the teaching happens on the Knowledge page.
  */
 function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
   const session = useClientSession();
@@ -188,7 +201,8 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
     line = "Could not be read";
     body = (
       <ProblemNotice
-        error={knows.error ?? new Error("We could not load what your agents know.")}
+        what="What your agents know did not load."
+        error={knows.error ?? new Error("Nothing came back.")}
         onRetry={() => void knows.refetch()}
       />
     );
@@ -218,12 +232,10 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
         <ul className="divide-y divide-line">
           {shown.map((fact) => (
             <li key={fact.id} className="flex items-start gap-2 py-2.5 text-body text-ink first:pt-0">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{fact.text}</span>
               {fact.pinned ? (
                 <Pin aria-label="Always said" className="mt-1 h-3.5 w-3.5 shrink-0 text-brand-strong" />
-              ) : (
-                <span aria-hidden className="mt-1 h-3.5 w-3.5 shrink-0" />
-              )}
-              <span className="min-w-0 [overflow-wrap:anywhere]">{fact.text}</span>
+              ) : null}
             </li>
           ))}
           {more > 0 ? (
@@ -241,14 +253,10 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
         {body}
         {/* The shared facts above, then which of them this agent answers at once. */}
         <KnownFactsPanel agentId={agentId} />
-        <Link
-          href={href(`/c/${slug}/knowledge`)}
-          className={`${TEXT_ACTION} inline-flex items-center gap-1.5`}
-        >
+        <Link href={href(`/c/${slug}/knowledge`)} className={SECONDARY_BUTTON_SM}>
           <BookOpen aria-hidden className="h-4 w-4" />
-          Open What your agents know
+          {teach.allowed ? "Teach it more" : "See all it knows"}
         </Link>
-        <AddArea allowed={teach.allowed} reason={teach.reason} headingLevel={3} />
       </div>
     </Disclosure>
   );
@@ -299,7 +307,8 @@ function TestYourAgent({ agent, slug, canWrite }: { agent: Agent; slug: string; 
           variant="row"
           headingLevel={3}
           title="Test your agent"
-          subtitle={subtitle}
+          // Open, the run below says it.
+          subtitle={shown ? undefined : subtitle}
           // `shown`, not `busy || waiting`: <details open> follows its prop, so the bare
           // condition shut the panel on the owner the moment their run finished.
           defaultOpen={shown}

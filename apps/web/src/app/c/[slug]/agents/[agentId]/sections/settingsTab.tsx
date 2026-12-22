@@ -1,9 +1,8 @@
 "use client";
 
 /**
- * SETTINGS — how the agent behaves wherever it calls for: how calls are handled, its alerts,
- * the model, what the agent is, where the business-wide leads and calling hours are, and
- * deleting it. Its voice and what it notes are tabs of their own (redesign 28 Nov 2026).
+ * SETTINGS — how the agent behaves wherever it calls for: how calls are handled, what the
+ * agent is, its alerts, how well it thinks and deleting it. Its voice and what it notes are tabs of their own (redesign 28 Nov 2026).
  *
  * Order is by how often each is changed. Call handling (length, pauses, hand-over, memory)
  * is tuned after real calls; the model and what the agent is are set once. Delete is
@@ -16,19 +15,18 @@
  */
 
 import Link from "next/link";
+import { Trash2 } from "lucide-react";
 
-import { useActionFeedback, type ActionFeedback } from "@/components/arc/feedback";
 import { PageColumns, PageStack } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
-import { NoticeBox, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { Section, TEXT_ACTION_SM } from "@/components/console/section";
+import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { movesFor } from "@/lib/agentState";
-import { useAgentLifecycle, type Agent, type LifecycleMove } from "@/lib/api/agents";
+import type { Agent } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { CopilotSurfaceScope } from "@/lib/copilot/registry";
 
 import { AgentIdentity } from "../../AgentIdentity";
-import { AgentLifecycle, LifecycleError } from "../../AgentLifecycle";
 import { AgentModel } from "../../AgentModel";
 import { TEAM_ALERTS_ANCHOR, TeamAlertsPanel } from "../../panels/teamAlerts";
 import { WHAT_IT_IS_ANCHOR } from "./agentSections";
@@ -40,21 +38,17 @@ export const CALL_HANDLING_ANCHOR = "call-handling";
 export function SettingsTab({
   agent,
   slug,
+  onDelete,
 }: {
   agent: Agent;
   slug: string;
+  /** Opens the delete question, which on a working agent is switching it off. */
+  onDelete: () => void;
 }) {
   const { href } = useClientRealm();
   const canDelete = movesFor(agent.status).includes("archive");
-  // The tab, not the notice, holds the switch-off: the move waits for the agent to reload
-  // switched off, and by then the notice has given way to the delete panel and would take
-  // its feedback with it.
   const session = useClientSession();
-  const switchOff = useAgentLifecycle(session, agent.id);
-  const switchOffFeedback = useActionFeedback(switchOff, {
-    errorDisplay: "inline",
-    successToast: "Switched off. You can delete it now.",
-  });
+  const remove = useWriteAccess(session, "org:manage", "delete an agent");
   return (
     <CopilotSurfaceScope
       route="/c/{slug}/agents/{id}"
@@ -71,7 +65,7 @@ export function SettingsTab({
                   panel
                   headingLevel={3}
                   title={`Alerts from ${agent.name}`}
-                  description={`When ${agent.name} tells you and your team about a call.`}
+                  description="When it messages you and your team."
                   info={
                     <p>
                       Who hears: Settings, Alerts. Which calls: each campaign and Inbound line.
@@ -82,93 +76,55 @@ export function SettingsTab({
                 </Section>
               </div>
 
-              <Section panel headingLevel={3} title="Model">
+              <Section panel headingLevel={3} title="How well it thinks">
                 <AgentModel agent={agent} slug={slug} />
               </Section>
 
-              <div id={WHAT_IT_IS_ANCHOR} className="scroll-mt-24">
-                <Section
-                  panel
-                  headingLevel={3}
-                  title="What it is"
-                  description="Name, call direction, what it is for and language."
-                  info={<p>Changing which way its calls go can stop it answering your numbers.</p>}
-                >
-                  <AgentIdentity agent={agent} />
-                </Section>
-              </div>
-
-              <Section
-                panel
-                headingLevel={3}
-                title="Leads and calling hours"
-                description="Set once for your whole business."
+              <Section panel headingLevel={3} title="Delete this agent"
+                description={
+                  canDelete ? "For an agent you no longer need." : "It is taking calls. Switch it off first."
+                }
               >
-                <Link href={href(`/c/${slug}/lead-sources`)} className={SECONDARY_BUTTON_SM}>
-                  Open leads and hours
-                </Link>
-              </Section>
-
-              <Section panel headingLevel={3} title="Delete this agent">
-                {canDelete ? (
-                  <AgentLifecycle agent={agent} only={["archive"]} />
-                ) : (
-                  <SwitchOffFirst agent={agent} move={switchOff} moveFeedback={switchOffFeedback} />
-                )}
+                <button
+                  type="button"
+                  className={SECONDARY_BUTTON_SM}
+                  disabled={!remove.allowed}
+                  title={remove.reason ?? undefined}
+                  onClick={onDelete}
+                >
+                  <Trash2 aria-hidden className="h-3.5 w-3.5" />
+                  {canDelete ? "Delete…" : "Switch off…"}
+                </button>
               </Section>
             </>
           }
         >
-          {/* Four panels: the rows, then who takes a call, memory and the caller's screen. */}
-          <CallHandlingSection agent={agent} anchor={CALL_HANDLING_ANCHOR} />
+          {/* Five panels: the rows, who takes a call, memory, the caller's screen, and what it is. */}
+          <CallHandlingSection
+            agent={agent}
+            anchor={CALL_HANDLING_ANCHOR}
+            foot={
+              <p className="text-meta text-ink-muted">
+                Calling hours are set once for your whole business.{" "}
+                <Link href={href(`/c/${slug}/lead-sources`)} className={TEXT_ACTION_SM}>
+                  Open leads and hours
+                </Link>
+              </p>
+            }
+          />
+          <div id={WHAT_IT_IS_ANCHOR} className="scroll-mt-24">
+            <Section
+              panel
+              headingLevel={3}
+              title="What it is"
+              description="Its name, job and languages."
+              info={<p>Changing which way its calls go can stop it answering your numbers.</p>}
+            >
+              <AgentIdentity agent={agent} />
+            </Section>
+          </div>
         </PageColumns>
       </PageStack>
     </CopilotSurfaceScope>
-  );
-}
-
-/** Why there is no delete yet, with the switch-off beside it. */
-function SwitchOffFirst({
-  agent,
-  move,
-  moveFeedback,
-}: {
-  agent: Agent;
-  move: ReturnType<typeof useAgentLifecycle>;
-  moveFeedback: ActionFeedback<LifecycleMove>;
-}) {
-  const session = useClientSession();
-  const write = useWriteAccess(session, "org:manage", "change whether this agent is working");
-  const canSwitchOff = movesFor(agent.status).includes("deactivate");
-  return (
-    <div className="space-y-3">
-      <LifecycleError error={move.error} />
-      <NoticeBox
-        tone="neutral"
-        action={
-          canSwitchOff ? (
-            <button
-              type="button"
-              className={SECONDARY_BUTTON_SM}
-              disabled={!write.allowed}
-              aria-disabled={moveFeedback.status === "pending" || undefined}
-              aria-busy={moveFeedback.status === "pending" || undefined}
-              title={write.reason ?? undefined}
-              onClick={() => {
-                if (moveFeedback.status !== "pending") moveFeedback.run("deactivate");
-              }}
-            >
-              {moveFeedback.status === "pending"
-                ? "Switching off…"
-                : moveFeedback.status === "error"
-                  ? "Try switching off again"
-                  : "Switch off"}
-            </button>
-          ) : undefined
-        }
-      >
-        It is taking calls. Switch it off first.
-      </NoticeBox>
-    </div>
   );
 }

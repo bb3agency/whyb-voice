@@ -23,8 +23,8 @@ import { CheckCircle2 } from "lucide-react";
 
 import { CHOICE_CARD, CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
 import { StatusPill } from "@/components/console/statusPill";
-import { formatINR } from "@/components/ui";
 import { compareRates, rateDifference } from "@/lib/llmRates";
+import { formatINRExact } from "@/lib/numberDisplay";
 
 /** One row of the picker. */
 export interface ModelChoice {
@@ -55,7 +55,7 @@ export interface ModelChoice {
   /**
    * Is this the model in force right now — the one every other row is compared against?
    *
-   * It gets "the model running now" instead of a comparison, because "same price" is what a
+   * It gets "In use" instead of a comparison, because "same price" is what a
    * row would otherwise say about itself, and a reader who sees it on two rows cannot
    * tell which of the two they are on.
    */
@@ -80,24 +80,26 @@ function priceComparison(surcharge: string | null, baseline: string | null): str
   // Two rows that both cost nothing extra need no comparison: the row already says "No
   // extra charge", and "same price" under it is a second way of saying nothing happened.
   if (order === "same") return compareRates(surcharge, "0") === "same" ? null : "same price";
+  // Against one that adds nothing, the difference is the figure already on the row.
+  if (compareRates(baseline, "0") === "same") return null;
   const difference = rateDifference(surcharge, baseline);
   if (difference === null) return null;
-  return `${formatINR(difference)} ${order === "dearer" ? "more" : "less"} a minute`;
+  return `${formatINRExact(difference)} ${order === "dearer" ? "more" : "less"} a minute`;
 }
 
 /**
  * The row's own money line: the surcharge, or the words for not having one.
  *
- * "No extra charge" rather than "₹0.00 / min" for a zero, because a client asking what a
+ * "No extra charge" rather than "₹0.00 a minute" for a zero, because a client asking what a
  * model costs them is asking a yes/no question first and a rupee question second — and a
- * column of "₹0.00 / min" on every row reads as a price list nobody has filled in. `—`
+ * column of "₹0.00 a minute" on every row reads as a price list nobody has filled in. `—`
  * stays for `null`, which is the different claim that we cannot say (see `surcharge`).
  */
 function surchargeLabel(surcharge: string | null): string {
   if (surcharge === null) return "—";
   return compareRates(surcharge, "0") === "same"
     ? "No extra charge"
-    : `+${formatINR(surcharge)} / min`;
+    : `+${formatINRExact(surcharge)} a minute`;
 }
 
 /** The server's reason fragment ("it isn't switched on…") as a sentence a client reads. */
@@ -175,7 +177,7 @@ export function ModelPicker({
               ) : (
                 <span aria-hidden className="h-4 w-4 shrink-0 rounded-full border border-ink/25" />
               )}
-              <span className="text-sm font-semibold text-ink">{choice.label}</span>
+              <span className="text-body font-semibold text-ink">{choice.label}</span>
               {choice.badge && (
                 <span className="text-meta text-ink-muted">
                   {choice.badge}
@@ -183,10 +185,10 @@ export function ModelPicker({
               )}
             </span>
             {choice.detail && (
-              <span className="mt-0.5 block pl-6 text-xs text-ink-muted">{choice.detail}</span>
+              <span className="mt-0.5 block pl-6 text-meta text-ink-muted">{choice.detail}</span>
             )}
             {unavailable && (
-              <span className="mt-0.5 block pl-6 text-xs text-ink-muted">
+              <span className="mt-0.5 block pl-6 text-meta text-ink-muted">
                 {asSentence(choice.unavailable ?? "")}
               </span>
             )}
@@ -195,15 +197,15 @@ export function ModelPicker({
               be chosen carries its reason, not a price for something the client cannot buy. */}
           {!unavailable && (
             <span className="shrink-0 pl-6 text-left @md:pl-0 @md:text-right">
-              <span className="block text-sm font-semibold tabular-nums text-ink">
+              <span className="block text-body font-semibold tabular-nums text-ink">
                 {surchargeLabel(choice.surcharge)}
               </span>
               {choice.baseline ? (
                 <StatusPill tone="ok" className="mt-1">
-                  the model running now
+                  In use
                 </StatusPill>
               ) : comparison !== null ? (
-                <span className="mt-0.5 block text-xs text-ink-muted">{comparison}</span>
+                <span className="mt-0.5 block text-meta text-ink-muted">{comparison}</span>
               ) : null}
             </span>
           )}
@@ -214,7 +216,7 @@ export function ModelPicker({
 
   return (
     <fieldset>
-      <legend className="text-body font-medium text-ink">{legend}</legend>
+      <legend className="text-body font-semibold text-ink">{legend}</legend>
       {hint && <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>}
       <div className="@container mt-3 space-y-2">{choices.map(row)}</div>
     </fieldset>

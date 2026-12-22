@@ -119,12 +119,14 @@ export type Placement =
 /**
  * Where the card goes. On a phone it is always the sheet. On a wider screen it sits under
  * the target, or over it when there is no room below, clamped inside the viewport, and
- * scales in from the side that faces the target. With no target it is centred.
+ * scales in from the side that faces the target. With no target it is centred. `pageLeft` is
+ * where the page begins for a target on it, so the card never opens over the side menu.
  */
 export function placeCard(
   target: Box | null,
   card: { width: number; height: number },
   viewport: { width: number; height: number },
+  pageLeft = 0,
 ): Placement {
   if (viewport.width < SHEET_BELOW_PX) return { mode: "sheet" };
   const maxLeft = Math.max(GUTTER, viewport.width - card.width - GUTTER);
@@ -137,7 +139,7 @@ export function placeCard(
     };
   }
   const centre = target.left + target.width / 2;
-  const left = Math.min(maxLeft, Math.max(GUTTER, centre - card.width / 2));
+  const left = Math.min(maxLeft, Math.max(pageLeft + GUTTER, centre - card.width / 2));
   const below = target.top + target.height + GAP;
   const above = target.top - GAP - card.height;
   const fitsBelow = below + card.height <= viewport.height - GUTTER;

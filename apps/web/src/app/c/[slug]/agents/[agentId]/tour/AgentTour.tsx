@@ -55,7 +55,7 @@ import {
 } from "./tourModel";
 
 const TRIGGER =
-  "press inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-body font-medium hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 dark:hover:bg-white/5";
+  "press inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-body font-emphasis hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 dark:hover:bg-white/5";
 
 export function AgentTour() {
   const session = useClientSession();
@@ -77,6 +77,8 @@ export function AgentTour() {
   const asked = params.get(TOUR_PARAM) === "1";
   const handledAsk = useRef(false);
   useEffect(() => {
+    // Ready for the next ask once this one has left the address: a phone's menu asks this way.
+    if (!asked) handledAsk.current = false;
     if (!asked || handledAsk.current) return;
     handledAsk.current = true;
     setStep(0);
@@ -99,13 +101,14 @@ export function AgentTour() {
 
   return (
     <div className="flex">
+      {/* On a phone it is an entry of the header's menu instead (`agentHeader.tsx`). */}
       <button
         ref={trigger}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={step !== null}
         onClick={() => setStep(0)}
-        className={`${TRIGGER} ${seen === false ? "text-brand-strong" : "text-ink-muted hover:text-ink"}`}
+        className={`max-sm:hidden ${TRIGGER} ${seen === false ? "text-brand-strong" : "text-ink-muted hover:text-ink"}`}
       >
         <Compass aria-hidden className="h-4 w-4" />
         Show me around
@@ -192,7 +195,8 @@ export function TourLayer({
       const card = cardRef.current?.getBoundingClientRect();
       const box = boxOf(current.target(document));
       const viewport = { width: window.innerWidth, height: window.innerHeight };
-      const place = placeCard(box, { width: card?.width ?? 0, height: card?.height ?? 0 }, viewport);
+      const page = current.target(document)?.closest("main")?.getBoundingClientRect().left ?? 0;
+      const place = placeCard(box, { width: card?.width ?? 0, height: card?.height ?? 0 }, viewport, page);
       setGeometry({ ring: box, place });
       // The card was measured in the other shape (sheet and card differ in width), so
       // measure again once it has been drawn in this one.
@@ -303,6 +307,16 @@ function boxOf(target: HTMLElement | null): Box | null {
   return { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
 }
 
+/** The top of the part that scrolls the target: what is above it stands still over the page. */
+function scrolledFrom(target: HTMLElement): number {
+  for (let box = target.parentElement; box; box = box.parentElement) {
+    if (box.scrollHeight <= box.clientHeight) continue;
+    const { overflowY } = getComputedStyle(box);
+    if (overflowY === "auto" || overflowY === "scroll") return Math.max(0, box.getBoundingClientRect().top);
+  }
+  return 0;
+}
+
 /**
  * Scrolls only when the target is out of view or would sit under the phone sheet. A tab
  * off the end of the scrolling tab row is brought in sideways by `inline: "nearest"`.
@@ -313,7 +327,7 @@ function bringIntoView(target: HTMLElement, reduce: boolean): void {
   const sheet = window.innerWidth < SHEET_BELOW_PX;
   const lowest = sheet ? window.innerHeight / 2 : window.innerHeight;
   const offRow = rect.left < 0 || rect.right > window.innerWidth;
-  const offPage = rect.top < 0 || rect.bottom > lowest;
+  const offPage = rect.top < scrolledFrom(target) || rect.bottom > lowest;
   if (!offRow && !offPage) return;
   // "start" only when it is under the sheet: a tab that is merely off the end of its row
   // must not move the page up or down as well.

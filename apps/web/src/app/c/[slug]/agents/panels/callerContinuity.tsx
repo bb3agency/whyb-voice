@@ -145,19 +145,21 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
         <ToggleSwitch
           label="Remember callers and book their call-backs"
           checked={agent.caller_memory_enabled}
-          disabled={setCallerMemory.isPending}
+          // The two confirm buttons below carry their own press.
+          disabled={setCallerMemory.isPending && (confirming || reaccepting)}
+          status={confirming || reaccepting ? "idle" : memoryFeedback.status}
           onChange={(next) => {
             setConfirming(false);
             setReaccepting(false);
             setCallerMemory.mutate({ enabled: next, accept: readStatement });
           }}
         />
-        <p className="mt-2 flex items-start gap-2 text-xs text-ink-muted">
+        <p className="mt-2 flex items-start gap-2 text-meta text-ink-muted">
           <ShieldCheck aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>Callers are not told on calls. Your privacy notice says so.</span>
         </p>
         {/* Money stays visible, never only in the disclosure (howItWorks.tsx). */}
-        <p className="mt-1 pl-5.5 text-xs text-ink-muted">Notes are charged. They stop at your spending limit.</p>
+        <p className="mt-1 pl-5.5 text-meta text-ink-muted">Notes are charged. They stop at your spending limit.</p>
 
         <HowItWorks
           items={[
@@ -178,7 +180,7 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
           <p className="text-body font-semibold text-ink">
             Confirm what these calls collect
           </p>
-          <p className="mt-0.5 text-xs text-ink-muted">
+          <p className="mt-0.5 text-meta text-ink-muted">
             Asked once for your whole account, not once per agent.
           </p>
           <blockquote className="mt-3 border-l-2 border-brand pl-4 text-body text-ink">
@@ -187,7 +189,7 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
           <div className="mt-3">
             <RestrictionNote reason={attest.reason} />
           </div>
-          <label className="mt-3 flex items-start gap-2 text-sm text-ink">
+          <label className="mt-3 flex items-start gap-2 text-body text-ink">
             <input
               type="checkbox"
               className="mt-0.5"

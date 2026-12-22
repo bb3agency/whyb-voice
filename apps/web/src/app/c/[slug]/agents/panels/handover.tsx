@@ -44,17 +44,18 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { HowItWorks } from "@/components/console/howItWorks";
 import { Panel } from "@/components/console/panel";
+import { SaveBar } from "@/components/console/saveBar";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
   FIELD_LABEL,
   ProblemNotice,
-  RestrictionNote,
+  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
   ToggleSwitch,
@@ -115,7 +116,7 @@ export function Handover({ agent }: { agent: Agent }) {
   const handoff = useHandoff(session, agent.id);
   const profile = useBusinessProfile(session);
   const save = useSetHandoff(session, agent.id);
-  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
+  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "List saved" });
   // `PUT /v1/agents/{id}/handoff` is `org:manage`; staff read this panel on `agents:read`.
   const write = useWriteAccess(session, "org:manage", "change who calls are put through to");
 
@@ -142,7 +143,7 @@ export function Handover({ agent }: { agent: Agent }) {
     return (
       <Panel>
         {unread ? (
-          <ProblemNotice error={unread.error} onRetry={() => void unread.refetch()} />
+          <ProblemNotice what="Who takes its calls did not load." error={unread.error} onRetry={() => void unread.refetch()} />
         ) : (
           <Skeleton rows={4} />
         )}
@@ -203,20 +204,21 @@ export function Handover({ agent }: { agent: Agent }) {
 
   return (
     <Section panel headingLevel={3} title="Transfer to a person">
-      <p className="-mt-1 divide-y divide-line text-body text-ink-muted">
+      <p className="-mt-1 text-body text-ink-muted">
         Choose who takes the call, from your{" "}
-        <Link href={contactsHref} className="font-medium text-brand-strong hover:underline">
+        <Link href={contactsHref} className="font-emphasis text-brand-strong hover:underline">
           business profile
         </Link>
         .
       </p>
 
-      {write.reason && (
-        <div className="mt-4">
-          <RestrictionNote reason={write.reason} />
-        </div>
-      )}
-
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (dirty) save.mutate(payload, { onSuccess: () => setDirty(false) });
+        }}
+      >
       <fieldset disabled={!write.allowed} className="min-w-0">
         <div className="mt-4">
           <ToggleSwitch
@@ -240,10 +242,10 @@ export function Handover({ agent }: { agent: Agent }) {
             {data.remediation}
           </p>
         )}
-        {quietNote && <p className="mt-3 text-sm text-ink-muted">{quietNote}</p>}
+        {quietNote && <p className="mt-3 text-meta text-ink-muted">{quietNote}</p>}
         {enabled && !dirty && onDuty && (
-          <p className="mt-3 text-sm text-ink-muted">
-            Right now, callers reach <strong className="font-medium text-ink">{onDuty}</strong>.
+          <p className="mt-3 text-meta text-ink-muted">
+            Right now, callers reach <strong className="font-semibold text-ink">{onDuty}</strong>.
           </p>
         )}
 
@@ -297,7 +299,7 @@ export function Handover({ agent }: { agent: Agent }) {
               </label>
               <button
                 type="button"
-                className={SECONDARY_BUTTON_SM}
+                className={SECONDARY_BUTTON}
                 disabled={adding === ""}
                 onClick={() => {
                   change([
@@ -307,30 +309,29 @@ export function Handover({ agent }: { agent: Agent }) {
                   setAdding("");
                 }}
               >
-                <Plus aria-hidden className="h-3.5 w-3.5" />
+                <Plus aria-hidden className="h-4 w-4" />
                 Add
               </button>
             </>
           )}
-          <ActionButton
-            status={saveFeedback.status}
-            successLabel="Saved"
-            disabled={saveFeedback.status === "idle" && !dirty}
-            onClick={() => {
-              if (dirty) save.mutate(payload, { onSuccess: () => setDirty(false) });
-            }}
-          >
-            Save the list
-          </ActionButton>
-          {dirty && (
-            <span className="text-xs text-ink-faint">
-              Not saved yet.
-            </span>
-          )}
         </div>
       </fieldset>
-
-      {save.error && <ProblemNotice error={save.error} />}
+      {(dirty || save.isPending) && (
+        <div className="mt-4">
+          <SaveBar
+            label="Save the list"
+            status={saveFeedback.status}
+            disabled={!write.allowed}
+            title={write.reason ?? undefined}
+            error={save.error}
+            onCancel={() => {
+              save.reset();
+              setDirty(false);
+            }}
+          />
+        </div>
+      )}
+      </form>
 
       <HowItWorks
         items={[
@@ -353,7 +354,7 @@ export function Handover({ agent }: { agent: Agent }) {
                 </div>
                 <p className="mt-1 text-ink-muted">{attempt.explanation}</p>
                 {attempt.second_recording_at_platform && (
-                  <p className="mt-1 text-xs text-ink-faint">
+                  <p className="mt-1 text-meta text-ink-faint">
                     Recorded separately. Kept like the rest of the call.
                   </p>
                 )}

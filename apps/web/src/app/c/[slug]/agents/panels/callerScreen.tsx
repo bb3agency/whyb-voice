@@ -33,7 +33,7 @@ export function suggestedFor(agentName: string, item: CallerHelpItem | undefined
 export function CallerScreen({ agent }: { agent: Agent }) {
   const session = useClientSession();
   const setScreen = useSetCallerScreen(session, agent.id);
-  useActionFeedback(setScreen, { errorDisplay: "inline" });
+  const feedback = useActionFeedback(setScreen, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "change how this agent guides callers");
   const suggested = suggestedFor(agent.name, useCallerHelp(session, agent.id).data?.screen_guide);
   return (
@@ -41,19 +41,20 @@ export function CallerScreen({ agent }: { agent: Agent }) {
       <p className="-mt-2 text-body text-ink-muted">
         {suggested ?? "For callers using your app or website."}
       </p>
-      {setScreen.error != null && <ProblemNotice error={setScreen.error} />}
-      {(setScreen.data?.give_callers_time_settings?.length ?? 0) > 0 && (
-        <p role="status" className="mt-3 text-sm text-ink">
-          Callers now get more time to answer.
-        </p>
-      )}
       <div className="mt-4">
         <ToggleSwitch
           label="Guide callers through their screen"
           checked={agent.caller_has_screen}
-          disabled={setScreen.isPending || !write.allowed}
+          disabled={!write.allowed}
+          status={feedback.status}
           onChange={(next) => setScreen.mutate({ enabled: next })}
         />
+        {setScreen.error != null && <ProblemNotice error={setScreen.error} />}
+        {(setScreen.data?.give_callers_time_settings?.length ?? 0) > 0 && (
+          <p role="status" className="mt-2 text-meta text-ink-muted">
+            Callers now get more time to answer.
+          </p>
+        )}
         <HowItWorks
           items={[
             "The agent says what to tap using the words on the caller's screen.",

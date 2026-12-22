@@ -82,7 +82,8 @@ export function CallMistakes({
     return (
       <Section panel title={title} headingLevel={headingLevel} className={className}>
         <ProblemNotice
-          error={mistakes.error ?? new Error("The mistakes on real calls did not load.")}
+          what="The mistakes on real calls did not load."
+          error={mistakes.error ?? new Error("Nothing came back.")}
           onRetry={() => void mistakes.refetch()}
         />
       </Section>
@@ -100,7 +101,8 @@ export function CallMistakes({
           <span>No mistakes found on real calls in the last {window_days} days.</span>
         </p>
       ) : (
-        <>
+        // The last text button's empty height is taken back, so the panel ends as it begins.
+        <div className="-mb-2 touch:-mb-3">
           <ul id={listId} className="divide-y divide-line" aria-label={title}>
             {visible.map((mistake) => (
               <MistakeRow
@@ -126,7 +128,7 @@ export function CallMistakes({
               </button>
             </div>
           ) : null}
-        </>
+        </div>
       )}
     </Section>
   );
@@ -153,7 +155,7 @@ function MistakeRow({
   const undoFeedback = useActionFeedback(undo, { errorDisplay: "inline" });
 
   return (
-    <li className={`py-3 first:pt-0 ${enterClass}`}>
+    <li className={`py-3 first:pt-0 last:pb-0 ${enterClass}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 grow basis-52">
           <RowHeading className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
@@ -171,6 +173,15 @@ function MistakeRow({
                 mistake.fix_waiting,
               )}
             </StatusPill>
+            <button
+              type="button"
+              className={`${TEXT_ACTION_SM} -mx-2`}
+              aria-expanded={open}
+              aria-controls={panelId}
+              onClick={() => setOpen((current) => !current)}
+            >
+              {open ? "Hide what it should do" : "What it should do"}
+            </button>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -188,7 +199,8 @@ function MistakeRow({
               Review it
             </Link>
           ) : null}
-          {mistake.can_undo ? (
+          {/* Once undone and its tick shown, it is not offered again before the row is read anew. */}
+          {mistake.can_undo && (!undo.isSuccess || undoFeedback.status === "success") ? (
             <ActionButton
               variant="secondary-sm"
               aria-label={`Undo our fix: ${mistake.label}`}
@@ -215,15 +227,6 @@ function MistakeRow({
           <ProblemNotice error={undo.error} />
         </div>
       ) : null}
-      <button
-        type="button"
-        className={`${TEXT_ACTION_SM} -mx-2 mt-1`}
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((current) => !current)}
-      >
-        {open ? "Hide what it should do" : "What it should do"}
-      </button>
       <p id={panelId} hidden={!open} className="mt-1 text-meta text-ink">
         {mistake.instead}
       </p>
