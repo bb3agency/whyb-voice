@@ -95,7 +95,7 @@ export function OpeningTestCard({
           <MoveError error={undo.error} fallback="The old opening was not put back" />
         </div>
       )}
-      <label className="block text-meta font-medium text-ink" htmlFor={`${campaignId}-opening-b`}>
+      <label className="block text-meta font-emphasis text-ink" htmlFor={`${campaignId}-opening-b`}>
         Second opening
       </label>
       <textarea
@@ -181,10 +181,10 @@ function Measuring({ data }: { data: OpeningTest }) {
         <caption className="sr-only">The two openings so far</caption>
         <thead className="text-ink-muted">
           <tr>
-            <th scope="col" className="text-left font-medium">Opening</th>
-            <th scope="col" className="text-right font-medium">Picked up</th>
-            <th scope="col" className="text-right font-medium">Stayed</th>
-            <th scope="col" className="text-right font-medium">Goal reached</th>
+            <th scope="col" className="text-left font-emphasis">Opening</th>
+            <th scope="col" className="text-right font-emphasis">Picked up</th>
+            <th scope="col" className="text-right font-emphasis">Stayed</th>
+            <th scope="col" className="text-right font-emphasis">Goal reached</th>
           </tr>
         </thead>
         <tbody className="text-ink">
@@ -226,7 +226,7 @@ function PracticeResult({ result }: { result: NonNullable<ReturnType<typeof useO
         { label: "Second", side: result.second },
       ].map(({ label, side }) => (
         <div key={label}>
-          <p className="text-meta font-medium text-ink">
+          <p className="text-meta font-emphasis text-ink">
             {label}: {side.mistakes.length === 0 ? "no mistakes" : `${side.mistakes.length} to fix`}
           </p>
           {side.mistakes.length > 0 && (
