@@ -103,3 +103,27 @@ def test_a_dropped_connection_or_full_pool_is_retried(status: str) -> None:
 
 def test_an_unsupported_url_is_not_retried() -> None:
     assert not client_actions._transient("UnsupportedProtocol", {"error": "unreachable"})
+
+
+async def test_a_message_the_vendor_refused_for_its_rate_is_sent_on_the_next_try(
+    wired: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AiSensy and Interakt answer a 429 over their rate: nothing went out, so the thank-you
+    message must be tried again rather than counted as done."""
+    answers = iter(["http_429", "delivered", "delivered"])
+
+    async def _execute(_s: Any, *, tool: Any, **_kw: Any) -> ExecutionResult:
+        status = next(answers)
+        wired["sent"].append((tool.kind, status))
+        return ExecutionResult(ok=status == "delivered", payload={}, status=status)
+
+    monkeypatch.setattr(client_actions, "execute_action", _execute)
+    payload = _payload()
+    with pytest.raises(Retry):
+        await client_actions.run_after_call_actions({"job_try": 1}, payload)
+    await client_actions.run_after_call_actions({"job_try": 2}, payload)
+    assert wired["sent"] == [
+        ("whatsapp", "http_429"),
+        ("crm", "delivered"),
+        ("whatsapp", "delivered"),
+    ]
