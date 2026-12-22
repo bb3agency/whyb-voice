@@ -91,6 +91,29 @@ describe("help pages", () => {
     await expectNoA11yViolations(container, "a help page");
   });
 
+  it("numbers only the topics that are steps, and leads from each to the others", async () => {
+    await renderClientPage(<HelpTopicPage params={topicParams("credits")} />, { "/v1/me": OWNER });
+    const point = await screen.findByText("Add credit under Credits & billing.");
+    expect(point.closest("ul")).toBeTruthy();
+    const more = screen.getByRole("navigation", { name: "More answers" });
+    expect(within(more).getAllByRole("link")).toHaveLength(7);
+    expect(HELP_PAGES.filter((page) => page.steps).map((page) => page.id)).toEqual(["first-agent", "campaigns", "inbound"]);
+  });
+
+  it("leads the page about the first agent to making it while there is none", async () => {
+    await renderClientPage(<HelpTopicPage params={topicParams("first-agent")} />, { "/v1/me": OWNER, "/v1/agents": [] });
+    const go = await screen.findByRole("link", { name: "Meet your agent" });
+    expect(go.getAttribute("href")).toBe("/c/acme/agents/first");
+  });
+
+  it("offers every topic at an address with no topic", async () => {
+    await renderClientPage(<HelpTopicPage params={topicParams("nothing")} />, { "/v1/me": OWNER });
+    expect(await screen.findByRole("heading", { name: "That page is not here" })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: new RegExp(HELP_PAGES[3].line) })[0].getAttribute("href")).toBe(
+      "/c/acme/help/leads",
+    );
+  });
+
   it("opens the tour only when asked", async () => {
     await renderClientPage(<HelpIndexPage params={indexParams()} />, { "/v1/me": OWNER });
     const start = await screen.findByRole("button", { name: /Show me around/ });

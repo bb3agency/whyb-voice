@@ -10,8 +10,10 @@ export interface HelpPage {
   title: string;
   /** One line under the title in the list. */
   line: string;
-  /** Short points, in the order an owner does them. */
+  /** Short points. */
   points: readonly string[];
+  /** The points are steps done in this order, so they are numbered. */
+  steps?: true;
   /** Where the page sends the owner next, under `/c/<slug>`. */
   next: { path: string; label: string };
   /** The day this page was last checked against the product (IST). */
@@ -25,6 +27,7 @@ export const HELP_PAGES: readonly HelpPage[] = [
     id: "first-agent",
     title: "Your first agent",
     line: "Say what it should do, then hear it.",
+    steps: true,
     points: [
       "Tell it what to do in your own words.",
       "Pick its name and voice.",
@@ -38,6 +41,7 @@ export const HELP_PAGES: readonly HelpPage[] = [
     id: "campaigns",
     title: "Calling a list",
     line: "One agent calls everyone on a list.",
+    steps: true,
     points: [
       "Add the people to call.",
       "Choose the agent and what it says.",
@@ -51,6 +55,7 @@ export const HELP_PAGES: readonly HelpPage[] = [
     id: "inbound",
     title: "Answering your calls",
     line: "An agent picks up when people ring.",
+    steps: true,
     points: [
       "Choose which agent answers which number.",
       "Forward your existing number to it, or use one of ours.",
