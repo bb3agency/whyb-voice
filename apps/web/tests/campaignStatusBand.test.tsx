@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { ToastProvider } from "@/components/arc/toast";
 import type { Me } from "@/lib/api/client";
 
 import {
@@ -124,7 +125,7 @@ describe("the status band", () => {
 describe("the people before launch", () => {
   it("lists them in a table, and the row's tick box takes one off the calls", async () => {
     const rendered = await renderClientPage(
-      campaignPage(),
+      <ToastProvider>{campaignPage()}</ToastProvider>,
       routes(progressFixture({ total: 1 }), {
         [contactsPath()]: contactsFixture({
           total: 1,
@@ -148,5 +149,7 @@ describe("the people before launch", () => {
       return JSON.parse(call!.body ?? "{}");
     });
     expect(sent).toMatchObject({ contact_ids: ["cc-1"], included: false });
+    // A tick saves at once, so it says so.
+    expect((await screen.findAllByText("Left out of this campaign")).length).toBeGreaterThan(0);
   });
 });

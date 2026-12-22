@@ -246,7 +246,7 @@ export function FoldSection({
                 keepInView(e.currentTarget);
                 setOpen(!open);
               }}
-              className="flex min-w-0 items-center gap-3 rounded-sm text-left after:absolute after:inset-0 after:rounded-card after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand touch:min-h-11"
+              className="flex min-w-0 items-center gap-3 rounded-sm text-left after:absolute after:inset-0 after:rounded-card after:transition-colors after:duration-(--duration-fast) after:content-[''] hover:after:bg-ink/[0.05] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand touch:min-h-11"
             >
               <ChevronDown
                 aria-hidden

@@ -86,7 +86,17 @@ export function ContactResults({
   const [page, setPage] = useState(1);
   const people = useContactResults(session, campaignId, { page, pageSize: PAGE_SIZE, outcome, search }, live);
   const include = useIncludeContacts(session, campaignId);
-  useActionFeedback(include, { errorTitle: "Could not change who is included" });
+  useActionFeedback(include, {
+    errorTitle: "Could not change who is included",
+    successToast: (_, asked) =>
+      asked.all
+        ? asked.included
+          ? "Everyone is included"
+          : "Everyone is left out"
+        : asked.included
+          ? "Included in this campaign"
+          : "Left out of this campaign",
+  });
   const data = people.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
   // A page that lost its rows (the last person taken off, everyone under "Calling" moving

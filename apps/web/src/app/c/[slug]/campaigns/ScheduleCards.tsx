@@ -185,7 +185,7 @@ function ArmedCard({
   className: string;
 }) {
   return (
-    <section className={`flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between ${className}`}>
+    <section className={`flex flex-col gap-4 pt-3 sm:flex-row sm:items-start sm:justify-between ${className}`}>
       <div className="min-w-0 space-y-1.5">
         <h2 className="flex items-center gap-2 text-heading text-ink">
           <span className="text-brand-strong">{icon}</span>

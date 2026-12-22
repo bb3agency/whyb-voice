@@ -465,7 +465,7 @@ export function CampaignFlow({
                 keepInView(e.currentTarget);
                 setFolded(!folded);
               }}
-              className="inline-flex items-center gap-1.5 touch:min-h-11"
+              className="relative inline-flex items-center gap-1.5 after:absolute after:-inset-x-1.5 after:-inset-y-1 after:rounded-md after:transition-colors after:duration-(--duration-fast) after:content-[''] hover:after:bg-ink/[0.05] touch:min-h-11 touch:after:-inset-y-0"
             >
               <ChevronDown
                 aria-hidden
