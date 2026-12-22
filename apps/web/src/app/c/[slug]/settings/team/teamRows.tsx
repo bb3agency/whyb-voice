@@ -1,15 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { Mail } from "lucide-react";
 
 import type { DataColumn } from "@/components/console/dataTable";
 import { InfoTip } from "@/components/console/infoTip";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
-import { RowMenu } from "@/components/arc/menu";
-import { TEXT_ACTION_DANGER } from "@/components/console/section";
+import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { FIELD_INLINE, NoticeBox, formatIST } from "@/components/ui";
+import { FIELD_INLINE, NoticeBox, ProblemNotice, formatIST } from "@/components/ui";
 import { agentInitial } from "@/lib/agentColour";
 import { lookup } from "@/lib/lookup";
 import {
@@ -31,26 +30,23 @@ export type TeamRow =
   | { kind: "member"; id: string; member: Member; email: string | null }
   | { kind: "invite"; id: string; invitation: PendingInvitation };
 
-type RowStatus = { id: string; status: FeedbackStatus };
+type RowStatus = { id: string; status: FeedbackStatus; error: unknown };
 
-function statusFor(row: RowStatus | null, id: string): FeedbackStatus {
-  return row?.id === id ? row.status : "idle";
+const IDLE: Omit<RowStatus, "id"> = { status: "idle", error: null };
+
+function statusFor(row: RowStatus | null, id: string): Omit<RowStatus, "id"> {
+  return row?.id === id ? row : IDLE;
 }
 
 export type TeamTableContext = {
   myId: string | null;
   canManage: boolean;
-  restriction: string | null;
   /** Shown only when the owner-only roster loaded; staff never see colleagues' addresses. */
   showEmail: boolean;
   busyMember: string | null;
-  busyInvite: string | null;
-  /** The invitation being sent again. */
-  resendingInvite: string | null;
-  /** Each action's button face, for the row it was last pressed on. */
+  /** Each action's button face and refusal, for the row it was last pressed on. */
   roleStatus: RowStatus | null;
   resendStatus: RowStatus | null;
-  revokeStatus: RowStatus | null;
   onRole: (member: Member, role: MemberRole) => void;
   onRemove: (member: Member) => void;
   onRevoke: (invitation: PendingInvitation) => void;
@@ -58,7 +54,7 @@ export type TeamTableContext = {
 };
 
 /**
- * Confirmation that the invitation was sent — NOT the link.
+ * Confirmation that the invite was sent — NOT the link.
  *
  * A token anyone but the invitee can see can be redeemed by anyone but the invitee
  * (D-185, D-190 removed it from the response), so there is nothing to print. The copy
@@ -68,9 +64,9 @@ export function IssuedInvite({ invitation }: { invitation: CreatedInvitation }) 
   return (
     <NoticeBox
       tone="ok"
-      title={`Invitation sent to ${invitation.email}`}
+      title={`Invite sent to ${invitation.email}`}
       info="Sending again makes a new link. The old one stops working."
-      infoLabel="sending an invitation again"
+      infoLabel="sending an invite again"
     >
       <p>Works once, until {formatIST(invitation.expires_at)}.</p>
       <p>Not there? Check spam, or Send again.</p>
@@ -94,12 +90,12 @@ function roleLabel(role: string): string {
 function RoleControl({
   member,
   busy,
-  status,
+  feedback,
   onRole,
 }: {
   member: Member;
   busy: boolean;
-  status: FeedbackStatus;
+  feedback: Omit<RowStatus, "id">;
   onRole: (role: MemberRole) => void;
 }) {
   const who = member.name ?? "this member";
@@ -117,7 +113,7 @@ function RoleControl({
         value={staged ?? member.role}
         disabled={busy}
         onChange={(e) => setStaged(e.target.value as MemberRole)}
-        className={`${FIELD_INLINE} w-28 sm:w-36`}
+        className={`${FIELD_INLINE} w-full sm:w-36`}
       >
         {ROLES.map((value) => (
           <option key={value} value={value}>
@@ -127,22 +123,28 @@ function RoleControl({
       </select>
       {pendingRole && (
         <>
+          <span className="basis-full text-meta text-ink-muted">
+            {pendingRole === "owner"
+              ? `${who} gets billing and can remove anyone, including you.`
+              : `${who} loses billing and team access.`}
+          </span>
           <ActionButton
             variant="primary-sm"
-            status={status}
+            status={feedback.status}
             onClick={() => onRole(pendingRole)}
             aria-label={`Save ${who} as ${ROLE_COPY[pendingRole].label}`}
             successLabel="Saved"
           >
             Save role
           </ActionButton>
-          <span className="basis-full text-meta text-ink-muted">
-            {pendingRole === "owner"
-              ? `${who} gets billing and can remove anyone, including you.`
-              : `${who} loses billing and team access.`}
-          </span>
+          {busy ? null : (
+            <button type="button" onClick={() => setStaged(null)} className={TEXT_ACTION}>
+              Cancel
+            </button>
+          )}
         </>
       )}
+      {feedback.error != null && <ProblemNotice error={feedback.error} />}
     </div>
   );
 }
@@ -163,14 +165,24 @@ function NameCell({ row, ctx }: { row: TeamRow; ctx: TeamTableContext }) {
   if (row.kind === "invite") {
     // The whole address (D-436): an owner must be able to see the address they typed is
     // the one they meant, and to tell two invites at one domain apart.
+    const { error } = statusFor(ctx.resendStatus, row.invitation.id);
     return (
-      <span className="block min-w-0">
-        <span className="font-mono text-ink [overflow-wrap:anywhere]">{row.invitation.email}</span>
-        {/* "Invited" is a state the row is in until they accept, so it reads as one beside
-            a member's name would; the expiry is its detail. */}
-        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
-          <StatusPill tone="warn">Invited</StatusPill>
-          <span>expires {formatIST(row.invitation.expires_at)}</span>
+      <span className="flex min-w-0 items-center gap-2.5">
+        <span
+          aria-hidden
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-muted text-ink-muted"
+        >
+          <Mail className="size-4" />
+        </span>
+        <span className="block min-w-0">
+          <span className="text-ink [overflow-wrap:anywhere]">{row.invitation.email}</span>
+          {/* "Invited" is a state the row is in until they accept, so it reads as one beside
+              a member's name would; the expiry is its detail. */}
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
+            <StatusPill tone="warn">Invited</StatusPill>
+            <span>expires {formatIST(row.invitation.expires_at)}</span>
+          </span>
+          {error != null && <ProblemNotice error={error} />}
         </span>
       </span>
     );
@@ -204,7 +216,7 @@ function RoleCell({ row, ctx }: { row: TeamRow; ctx: TeamTableContext }) {
       <span className="block">
         <span className="text-ink-muted">{roleLabel(row.member.role)}</span>
         <span className="block text-meta text-ink-faint">
-          Only another owner can change yours.
+          Another owner can change it.
         </span>
       </span>
     );
@@ -214,120 +226,52 @@ function RoleCell({ row, ctx }: { row: TeamRow; ctx: TeamTableContext }) {
       <RoleControl
         member={row.member}
         busy={ctx.busyMember === row.member.id}
-        status={statusFor(ctx.roleStatus, row.member.id)}
+        feedback={statusFor(ctx.roleStatus, row.member.id)}
         onRole={(role) => ctx.onRole(row.member, role)}
       />
     );
   }
-  return (
-    <span className="block">
-      <span className="text-ink-muted">{roleLabel(row.member.role)}</span>
-      <span className="block text-meta text-ink-faint">
-        {ctx.restriction ?? "Only an account owner can change this."}
-      </span>
-    </span>
-  );
+  return <span className="text-ink-muted">{roleLabel(row.member.role)}</span>;
 }
 
 function ActionsCell({ row, ctx }: { row: TeamRow; ctx: TeamTableContext }) {
-  if (!ctx.canManage) return null;
   if (row.kind === "invite") {
-    // Both actions in view rather than behind a menu from `sm` up: an unanswered invitation
-    // has only these two next steps, and the owner came to this row to take one of them.
-    // Below `sm` the two buttons are wider than the column a phone can give them, so they
-    // sit behind the row's ⋯ like a member's; the outcome is the resend's toast and the
-    // refusal notice above the table, since a closed menu has no face to show it on.
-    const revoking = ctx.busyInvite === row.invitation.id;
-    const sending = ctx.resendingInvite === row.invitation.id;
+    const { status } = statusFor(ctx.resendStatus, row.invitation.id);
     const who = row.invitation.email;
     return (
-      <>
-        <RowMenu
-          label={`the invitation to ${who}`}
-          className="sm:hidden"
-          items={[
-            {
-              id: "resend",
-              label: "Send again",
-              disabled: sending || revoking,
-              hint: sending ? "Sending…" : undefined,
-              onSelect: () => ctx.onResend(row.invitation),
-            },
-            {
-              id: "revoke",
-              label: "Cancel invitation",
-              tone: "danger",
-              disabled: sending || revoking,
-              hint: revoking ? "Cancelling…" : undefined,
-              onSelect: () => ctx.onRevoke(row.invitation),
-            },
-          ]}
-        />
-        <InviteButtons row={row} ctx={ctx} revoking={revoking} sending={sending} who={who} />
-      </>
+      // An invite's Role is one word, so from `sm` its two buttons reach over the empty rest of
+      // that cell instead of making the whole table scroll sideways.
+      <span className="flex items-center gap-4 sm:-ml-22 sm:justify-end">
+        <ActionButton
+          variant="secondary-sm"
+          status={status}
+          onClick={() => ctx.onResend(row.invitation)}
+          aria-label={`Send the invite to ${who} again`}
+          successLabel="Sent"
+        >
+          Send again
+        </ActionButton>
+        <button
+          type="button"
+          onClick={() => ctx.onRevoke(row.invitation)}
+          aria-label={`Cancel the invite to ${who}`}
+          className={TEXT_ACTION_DANGER}
+        >
+          Cancel invite
+        </button>
+      </span>
     );
   }
   if (ctx.myId !== null && row.member.id === ctx.myId) return null;
-  const busy = ctx.busyMember === row.member.id;
   return (
-    <RowMenu
-      label={row.member.name ?? "this member"}
-      items={[
-        {
-          id: "remove",
-          label: "Remove from account",
-          tone: "danger",
-          disabled: busy,
-          onSelect: () => ctx.onRemove(row.member),
-        },
-      ]}
-    />
-  );
-}
-
-function InviteButtons({
-  row,
-  ctx,
-  revoking,
-  sending,
-  who,
-}: {
-  row: Extract<TeamRow, { kind: "invite" }>;
-  ctx: TeamTableContext;
-  revoking: boolean;
-  sending: boolean;
-  who: string;
-}) {
-  return (
-    // An invitation's Role is one word, so its two buttons reach over the empty rest of that cell
-    // instead of making the whole table scroll sideways.
-    <span className="-ml-22 hidden items-center justify-end gap-4 sm:flex">
-      <ActionButton
-        variant="secondary-sm"
-        status={statusFor(ctx.resendStatus, row.invitation.id)}
-        disabled={revoking}
-        onClick={() => ctx.onResend(row.invitation)}
-        aria-label={`Send the invitation to ${who} again`}
-        successLabel="Sent"
-      >
-        Send again
-      </ActionButton>
-      {/* Not `ActionButton`: it has no danger-text variant. Same convention by hand: spins
-          while cancelling, and `aria-disabled` refuses a press while either action runs. */}
-      <button
-        type="button"
-        aria-disabled={sending || revoking || undefined}
-        aria-busy={revoking || undefined}
-        onClick={() => {
-          if (!sending && !revoking) ctx.onRevoke(row.invitation);
-        }}
-        aria-label={`Cancel the invitation to ${who}`}
-        className={`${TEXT_ACTION_DANGER} ${revoking ? "cursor-progress" : sending ? "cursor-not-allowed opacity-50" : ""}`}
-      >
-        {revoking ? <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" /> : null}
-        {revoking ? "Cancelling…" : statusFor(ctx.revokeStatus, row.invitation.id) === "error" ? "Try again" : "Cancel"}
-      </button>
-    </span>
+    <button
+      type="button"
+      onClick={() => ctx.onRemove(row.member)}
+      aria-label={`Remove ${row.member.name ?? "this member"} from this account`}
+      className={TEXT_ACTION_DANGER}
+    >
+      Remove
+    </button>
   );
 }
 
@@ -352,12 +296,17 @@ export function teamColumns(ctx: TeamTableContext): DataColumn<TeamRow>[] {
       ),
       cell: (row) => <RoleCell row={row} ctx={ctx} />,
     },
-    {
-      id: "actions",
-      header: "Actions",
-      align: "right",
-      width: "fit",
-      cell: (row) => <ActionsCell row={row} ctx={ctx} />,
-    },
+    ...(ctx.canManage
+      ? [
+          {
+            id: "actions",
+            header: "Actions",
+            align: "right",
+            card: "block",
+            width: "fit",
+            cell: (row) => <ActionsCell row={row} ctx={ctx} />,
+          } satisfies DataColumn<TeamRow>,
+        ]
+      : []),
   ];
 }

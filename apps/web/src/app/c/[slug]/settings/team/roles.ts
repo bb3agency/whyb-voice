@@ -6,11 +6,8 @@ import type { MemberRole } from "@/lib/api/members";
  */
 export const ROLES: MemberRole[] = ["owner", "staff"];
 
-/**
- * One short line per role for the invite row. `ROLE_COPY[role].can` (the full list) is the
- * explanation behind the ⓘ beside it; this is what a phone shows by default.
- */
+/** One short line per role, under the role an invite gives. */
 export const ROLE_SHORT: Record<MemberRole, string> = {
   owner: "Everything, including billing and the team.",
-  staff: "Leads, calls and agents. No billing.",
+  staff: "Leads, calls and agents. No billing or team, and numbers are masked.",
 };

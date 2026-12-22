@@ -7,9 +7,9 @@ import { useState } from "react";
 import { DataTable } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
-import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
   NoticeBox,
   ProblemNotice,
@@ -22,7 +22,6 @@ import {
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { useActAccess, useMe } from "@/lib/api/hooks";
-import { latestFailure } from "@/lib/api/latestOutcome";
 import {
   ROLE_COPY,
   useMembers,
@@ -34,8 +33,9 @@ import {
   useTeamMembers,
   type Member,
   type MemberRole,
+  type PendingInvitation,
 } from "@/lib/api/members";
-import { useBulkLeads } from "@/lib/api/leads";
+import { useBulkLeads, useLeadsUnderLens } from "@/lib/api/leads";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
@@ -100,7 +100,7 @@ export function TeamScreen() {
 
   const changeRole = useSetMemberRole(session);
   // The staged Save button leaves the row once the role lands, so the change is confirmed
-  // in a toast; refusals stay in the notices above the table.
+  // in a toast; a refusal is said under the row that was pressed.
   const changeRoleFeedback = useActionFeedback(changeRole, {
     errorDisplay: "inline",
     successToast: (_data, vars) => `Role changed to ${ROLE_COPY[vars.role].label}`,
@@ -111,18 +111,25 @@ export function TeamScreen() {
   // same bulk action the Leads screen runs, scoped to the leads still assigned to them.
   const handover = useBulkLeads(session);
   const handoverFeedback = useActionFeedback(handover, { errorDisplay: "inline" });
+  // Who was removed last, until the notice is closed. How many leads are still theirs is read
+  // again after a refusal: "9 leads match now, not 8" can only be answered with the new number.
+  const [removed, setRemoved] = useState<{ id: string; name: string; leads: number } | null>(null);
+  const theirLeads = useLeadsUnderLens(
+    session,
+    { assigned_to: removed?.id },
+    { limit: 1 },
+    removed !== null && handover.isError,
+  );
+  const leadsLeft =
+    removed === null || handover.isSuccess ? 0 : ((handover.isError ? theirLeads.data?.total : null) ?? removed.leads);
   const revoke = useRevokeInvitation(session);
   // A cancelled invitation leaves the table, so its outcome is said in a toast.
   const revokeFeedback = useActionFeedback(revoke, {
     errorDisplay: "inline",
-    successToast: "Invitation cancelled",
+    successToast: "Invite cancelled",
   });
   const resend = useResendInvitation(session);
-  // A message sent, and on a phone it is sent from a menu that has closed: said in a toast.
-  const resendFeedback = useActionFeedback(resend, {
-    errorDisplay: "inline",
-    successToast: "Invitation sent again",
-  });
+  const resendFeedback = useActionFeedback(resend, { errorDisplay: "inline" });
 
   /*
    * THE ADDRESS AND THE ROLE ARE HELD HERE, not in `InviteForm`, because the copilot
@@ -145,6 +152,7 @@ export function TeamScreen() {
    * that a removal was intended and says nothing about whose.
    */
   const [removing, setRemoving] = useState<Member | null>(null);
+  const [cancelling, setCancelling] = useState<PendingInvitation | null>(null);
 
   /* Colleagues' email addresses are owner-only (`org:manage`), so the roster is not even
      requested for a session that may not read it, or while `/v1/me` has not said. The
@@ -270,7 +278,6 @@ export function TeamScreen() {
   const columns = teamColumns({
     myId,
     canManage: write.allowed,
-    restriction: write.reason,
     showEmail: roster.data !== undefined,
     busyMember:
       changeRole.isPending
@@ -278,13 +285,10 @@ export function TeamScreen() {
         : remove.isPending
           ? (remove.variables ?? null)
           : null,
-    busyInvite: revoke.isPending ? (revoke.variables ?? null) : null,
-    resendingInvite: resend.isPending ? (resend.variables ?? null) : null,
     roleStatus: changeRole.variables
-      ? { id: changeRole.variables.userId, status: changeRoleFeedback.status }
+      ? { id: changeRole.variables.userId, ...changeRoleFeedback }
       : null,
-    resendStatus: resend.variables ? { id: resend.variables, status: resendFeedback.status } : null,
-    revokeStatus: revoke.variables ? { id: revoke.variables, status: revokeFeedback.status } : null,
+    resendStatus: resend.variables ? { id: resend.variables, ...resendFeedback } : null,
     onRole: (member, next) =>
       changeRole.mutate({
         userId: member.id,
@@ -293,73 +297,65 @@ export function TeamScreen() {
         // owner in the meantime is reported, not overwritten.
         expectedRole: member.role as MemberRole,
       }),
-    onRemove: (member) => setRemoving(member),
-    onRevoke: (invitation) => revoke.mutate(invitation.id),
+    onRemove: setRemoving,
+    onRevoke: setCancelling,
     onResend: (invitation) => resend.mutate(invitation.id),
   });
 
   const team = (
     <Panel className="space-y-4 empty:hidden">
-      {/* A removal refusal belongs inside the dialog while it is open — see below. */}
-      {(changeRole.error != null || (remove.error != null && removing == null)) && (
-        <ProblemNotice error={latestFailure(changeRole, remove)} />
-      )}
-      {revoke.error != null && <ProblemNotice error={revoke.error} />}
-      {resend.error != null && <ProblemNotice error={resend.error} />}
       {members.error != null && (
-        <ProblemNotice error={members.error} onRetry={() => members.refetch()} />
+        <ProblemNotice error={members.error} what="Your team" onRetry={() => members.refetch()} />
       )}
       {invitations.error != null && (
-        <ProblemNotice error={invitations.error} onRetry={() => invitations.refetch()} />
+        <ProblemNotice error={invitations.error} what="Your unused invites" onRetry={() => invitations.refetch()} />
       )}
 
-      {remove.data && (
+      {removed && (
         <NoticeBox
-          tone={handover.isSuccess ? "ok" : "warn"}
-          title="Access removed"
+          tone={leadsLeft > 0 ? "warn" : "ok"}
+          role="status"
+          title={`${removed.name} can no longer sign in`}
           action={
-            remove.data.leads_still_assigned > 0 && !handover.isSuccess ? (
-              <span className="flex flex-wrap gap-2">
-                {myId !== null && (
-                  <ActionButton
-                    variant="secondary"
-                    status={handoverFeedback.status}
-                    pendingLabel="Moving…"
-                    onClick={() => {
-                      const removed = remove.data;
-                      if (!removed) return;
-                      handover.mutate({
-                        lens: { assigned_to: removed.user_id },
-                        body: {
-                          scope: "filter",
-                          action: "assign",
-                          assign_to: myId,
-                          expected_count: removed.leads_still_assigned,
-                        },
-                      });
-                    }}
-                  >
-                    Give their leads to me
-                  </ActionButton>
-                )}
-                <Link
-                  href={href(`/c/${session.orgSlug}/leads`)}
-                  className={SECONDARY_BUTTON}
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:flex-col max-sm:items-stretch">
+              {leadsLeft > 0 && myId !== null && (
+                <ActionButton
+                  variant="secondary"
+                  status={handoverFeedback.status}
+                  pendingLabel="Moving…"
+                  onClick={() =>
+                    handover.mutate({
+                      lens: { assigned_to: removed.id },
+                      body: { scope: "filter", action: "assign", assign_to: myId, expected_count: leadsLeft },
+                    })
+                  }
                 >
+                  Give their leads to me
+                </ActionButton>
+              )}
+              {leadsLeft > 0 && (
+                <Link href={href(`/c/${session.orgSlug}/leads`)} className={`${SECONDARY_BUTTON} justify-center`}>
                   Choose who gets them
                 </Link>
-              </span>
-            ) : undefined
+              )}
+              <button type="button" onClick={() => setRemoved(null)} className={TEXT_ACTION}>
+                Close
+              </button>
+            </span>
           }
         >
           {handover.isSuccess
             ? `${formatCountOf(handover.data.changed + handover.data.unchanged, "lead")} now with you.`
-            : remove.data.leads_still_assigned > 0
-              ? `${formatCount(remove.data.leads_still_assigned)} ${
-                  remove.data.leads_still_assigned === 1 ? "lead is" : "leads are"
-                } still assigned to them.`
-              : "No leads to reassign."}
-          {handover.error != null && <ProblemNotice error={handover.error} />}
+            : leadsLeft > 0
+              ? `${formatCount(leadsLeft)} ${leadsLeft === 1 ? "lead is" : "leads are"} still assigned to them.`
+              : null}
+          {/* One notice that changes its words: a second bar inside this one would say two
+              things are wrong. */}
+          {handover.error != null && (
+            <span role="alert" className="block text-danger">
+              {handover.error.message}
+            </span>
+          )}
         </NoticeBox>
       )}
 
@@ -370,8 +366,7 @@ export function TeamScreen() {
         <Skeleton rows={4} label="Loading your team" />
       ) : !people ? null : people.length === 0 ? (
         <EmptyState illustration={<EmptySketch kind="leads" />}
-          message={<span className="block font-medium text-ink">Nobody is on this account yet</span>}
-          hint="Every account has an owner. Try again."
+          message="Your team did not load"
           action={
             <button type="button" className={SECONDARY_BUTTON} onClick={() => void members.refetch()}>
               Try again
@@ -380,7 +375,7 @@ export function TeamScreen() {
         />
       ) : (
         <DataTable
-          label="People who can sign in, and unused invitations"
+          label="People who can sign in, and unused invites"
           columns={columns}
           rows={rows}
           getRowId={(row) => row.id}
@@ -393,24 +388,15 @@ export function TeamScreen() {
           <button
             type="button"
             onClick={() => void roster.refetch()}
-            className="font-medium text-ink underline underline-offset-2 touch:min-h-11"
+            className={TEXT_ACTION}
           >
             Try again
           </button>
         </p>
       )}
 
-      {/* Only from a list the server actually sent empty: over a failed read this sentence
-          would tell an owner no unused key to their account exists. */}
-      {pending && pending.length === 0 && (
-        <p className="flex items-center gap-1 text-meta text-ink-muted">
-          <span className="font-medium text-ink">No unused invites.</span>
-          <InfoTip label="invite links" className="touch:-my-2.5">
-            <p>
-              Links expire after 72 hours and work once, for the person invited.
-            </p>
-          </InfoTip>
-        </p>
+      {me.data && !mayReadRoster && people && people.length > 0 && (
+        <p className="text-meta text-ink-muted">Emails are shown to owners only.</p>
       )}
     </Panel>
   );
@@ -418,7 +404,7 @@ export function TeamScreen() {
   return (
     <PageStack>
       {/* Counts only from lists the server actually sent: "1 person" while a request is in
-          flight, or "0 unused links" over a failed one, is a claim about who has access to
+          flight, or "0 unused invites" over a failed one, is a claim about who has access to
           this business made on no evidence. */}
       <PageTop
         summary={
@@ -427,13 +413,13 @@ export function TeamScreen() {
             {people && people.length > 0 ? (
               <>
                 {" "}
-                <b>
+                <b className="whitespace-nowrap">
                   {formatCount(people.length)} {people.length === 1 ? "person" : "people"}
                 </b>
                 {pending && pending.length > 0 ? (
                   <>
                     {" · "}
-                    <b>{`${formatCount(pending.length)} unused ${pending.length === 1 ? "link" : "links"}`}</b>
+                    <b className="whitespace-nowrap">{`${formatCount(pending.length)} unused ${pending.length === 1 ? "invite" : "invites"}`}</b>
                   </>
                 ) : null}
               </>
@@ -444,7 +430,6 @@ export function TeamScreen() {
       <RestrictionNote reason={write.reason} />
       {write.allowed ? (
         <PageColumns
-          sideFirst
           side={<InviteInline email={email} setEmail={setEmail} role={role} setRole={setRole} />}
         >
           {team}
@@ -469,11 +454,16 @@ export function TeamScreen() {
           }}
           onConfirm={() =>
             remove.mutate(removing.id, {
-              onSuccess: () => {
+              onSuccess: (done) => {
                 // The hand-over above belongs to the removal it followed: without this, the
                 // next person's notice says the last person's leads "now with you" and
                 // offers nothing for theirs.
                 handover.reset();
+                setRemoved({
+                  id: done.user_id,
+                  name: removing.name ?? "This member",
+                  leads: done.leads_still_assigned,
+                });
                 setRemoving(null);
               },
             })
@@ -482,7 +472,24 @@ export function TeamScreen() {
           <p>They are signed out now. You can invite them back later.</p>
           {/* Said BEFORE the click; the "Access removed" notice reports it afterwards,
               which is the wrong moment to learn it. */}
-          <p>Their leads stay assigned to them. Invitations they sent that nobody used stop working.</p>
+          <p>Their leads stay assigned to them. Invites they sent that nobody used stop working.</p>
+        </ConfirmDialog>
+      )}
+      {cancelling && (
+        <ConfirmDialog
+          title={`Cancel the invite to ${cancelling.email}?`}
+          confirmLabel="Cancel invite"
+          pendingLabel="Cancelling…"
+          cancelLabel="Keep it"
+          status={revokeFeedback.status}
+          error={revoke.error}
+          onCancel={() => {
+            revoke.reset();
+            setCancelling(null);
+          }}
+          onConfirm={() => revoke.mutate(cancelling.id, { onSuccess: () => setCancelling(null) })}
+        >
+          <p>The link in their email stops working.</p>
         </ConfirmDialog>
       )}
     </PageStack>

@@ -132,12 +132,7 @@ describe("who may change the team", () => {
     const { container } = await renderTeam();
 
     await screen.findByText("Priya");
-    // Remove lives in the row's menu since the round-2 redesign (RowMenu): the menu
-    // button is the control, and the item inside it is the Remove.
-    fireEvent.click(screen.getByRole("button", { name: "More actions for Priya" }));
-    expect(
-      await screen.findByRole("menuitem", { name: "Remove from account" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove Priya from this account" })).toBeTruthy();
     expect(
       screen.getByRole("combobox", { name: /Role for Priya/ }),
     ).toBeTruthy();
@@ -149,7 +144,7 @@ describe("who may change the team", () => {
     const { container, calls } = await renderTeam({ me: STAFF_ME });
 
     await screen.findByText("Priya");
-    expect(screen.queryByRole("button", { name: /^More actions for / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove .* from this account/ })).toBeNull();
     // Colleagues' addresses are owner-only: the roster is not even requested for staff.
     expect(calls.some((c) => c.path.startsWith("/v1/team/members"))).toBe(false);
     expect(container.textContent).not.toContain("priya.k@clinic.example");
@@ -166,7 +161,7 @@ describe("who may change the team", () => {
     // D-22: support must be able to SEE who has access.
     await screen.findByText("Priya");
     await screen.findByText("Anita");
-    expect(screen.queryByRole("button", { name: /^More actions for / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove .* from this account/ })).toBeNull();
     // THE SENTENCE MOVED WITH THE RULE (D-587). It read "viewing this account read-only"
     // because view-as refused every mutation; the refusal is now per-permission and
     // per-ACT, and the copy says which way out — the operator console, or asking the
@@ -179,12 +174,12 @@ describe("who may change the team", () => {
     const { container } = await renderTeam();
 
     await screen.findByText("Anita");
-    expect(screen.queryByRole("button", { name: /More actions for Anita/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Remove Anita/ })).toBeNull();
     expect(
       screen.queryByRole("combobox", { name: /Role for Anita/ }),
     ).toBeNull();
     expect(container.textContent).toContain(
-      "Only another owner can change yours",
+      "Another owner can change it",
     );
   });
 
@@ -208,7 +203,7 @@ describe("who may change the team", () => {
     });
 
     await screen.findByText("Anita");
-    expect(screen.queryByRole("button", { name: /^More actions for / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove .* from this account/ })).toBeNull();
     expect(screen.queryByRole("combobox", { name: /Role for/ })).toBeNull();
     expect(container.textContent).toContain(
       "We could not check whether you can",
@@ -332,8 +327,7 @@ describe("what a click actually sends", () => {
     });
 
     await screen.findByText("Priya");
-    fireEvent.click(screen.getByRole("button", { name: "More actions for Priya" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
     // Removal is confirmed now (TEAM-1). The dialog is the second press; the assertion
     // that the FIRST press sent nothing lives in its own test below.
     fireEvent.click(
@@ -372,8 +366,7 @@ describe("what a click actually sends", () => {
     });
 
     await screen.findByText("Priya");
-    fireEvent.click(screen.getByRole("button", { name: "More actions for Priya" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove their access" }),
     );
@@ -388,6 +381,35 @@ describe("what a click actually sends", () => {
       expected_count: 4,
       lens: { assigned_to: STAFF.id },
     });
+  });
+
+  it("sends the new count after a refusal that says how many leads match now", async () => {
+    const answers = [problem(409, { title: "Changed", detail: "9 leads match now, not 4." }), null];
+    const { calls } = await renderClientPage(<TeamPage />, {
+      "/v1/me": ME,
+      "/v1/members": [OWNER, STAFF],
+      "/v1/team/members": ROSTER,
+      "/v1/invitations": [],
+      [`/v1/members/${STAFF.id}`]: { user_id: STAFF.id, previous_role: "staff", leads_still_assigned: 4 },
+      "POST /v1/leads/search": { items: [], total: 9, next_cursor: null },
+      "POST /v1/leads/bulk": () =>
+        answers.shift() ?? { action: "assign", scope: "filter", requested: 9, changed: 9, unchanged: 0, failures: [] },
+    });
+
+    await screen.findByText("Priya");
+    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove their access" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Give their leads to me" }));
+    expect(await screen.findByText(/9 leads are still assigned/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Give their leads to me" }));
+    await screen.findByText(/9 leads now with you/);
+    const counts = calls
+      .filter((c) => c.method === "POST" && c.path === "/v1/leads/bulk")
+      .map((c) => JSON.parse(c.body ?? "{}").expected_count);
+    expect(counts).toEqual([4, 9]);
   });
 
   it("does not carry one removal's hand-over into the next removal's notice", async () => {
@@ -411,16 +433,14 @@ describe("what a click actually sends", () => {
     });
 
     await screen.findByText("Priya");
-    fireEvent.click(screen.getByRole("button", { name: "More actions for Priya" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove their access" }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Give their leads to me" }));
     await waitFor(() => expect(container.textContent).toContain("4 leads now with you."));
 
-    fireEvent.click(screen.getByRole("button", { name: "More actions for Kiran" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kiran from this account" }));
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove their access" }),
     );
@@ -441,7 +461,7 @@ describe("failure is never an empty state", () => {
       expect(container.textContent).toContain("database down"),
     );
     expect(container.textContent).not.toContain(
-      "Nobody is on this account yet",
+      "Your team did not load",
     );
     // Nor a count invented from a list that never arrived.
     expect(container.textContent).not.toContain("0 people");
@@ -454,15 +474,16 @@ describe("failure is never an empty state", () => {
     });
 
     await screen.findByText("Priya");
-    expect(container.textContent).not.toContain("No unused invites");
-    expect(container.textContent).not.toContain("0 unused links");
+    // The refusal names the list it could not read; nothing says how many are on it.
+    expect(container.textContent).toContain("Your unused invites");
+    expect(container.textContent).not.toMatch(/(no|0) unused/i);
   });
 
   it("still renders the empty state when the server actually said empty", async () => {
     const { container } = await renderTeam({ members: [], invitations: [] });
 
-    await screen.findByText("Nobody is on this account yet");
-    expect(container.textContent).toContain("No unused invites");
+    await screen.findByText("Your team did not load");
+    expect(container.textContent).not.toContain("unused invite");
   });
 });
 
@@ -507,7 +528,7 @@ describe("what the invite flow shows", () => {
     // D-190: the token is not in the response and is therefore not on the screen. This
     // assertion used to be `toContain(created.token)` — the inversion is the fix.
     await waitFor(() =>
-      expect(document.body.textContent).toContain("Invitation sent to"),
+      expect(document.body.textContent).toContain("Invite sent to"),
     );
     expect(document.body.textContent).not.toContain("tok_");
     // WAS `not.toContain("priya@clinic.example")` beside a masked-form assertion.
@@ -525,19 +546,19 @@ describe("what the invite flow shows", () => {
 
     await screen.findByText(INVITE.email);
     expect(
-      screen.getByRole("button", { name: `Send the invitation to ${INVITE.email} again` }),
+      screen.getByRole("button", { name: `Send the invite to ${INVITE.email} again` }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: `Cancel the invitation to ${INVITE.email}` }),
+      screen.getByRole("button", { name: `Cancel the invite to ${INVITE.email}` }),
     ).toBeTruthy();
-    expect(container.textContent).toContain("1 unused link");
+    expect(container.textContent).toContain("1 unused invite");
   });
 
   it("sends an invitation again from its row and says so beside the button", async () => {
     const { calls } = await renderTeam({ invitations: [INVITE] });
 
     const button = await screen.findByRole("button", {
-      name: `Send the invitation to ${INVITE.email} again`,
+      name: `Send the invite to ${INVITE.email} again`,
     });
     fireEvent.click(button);
     await waitFor(() => {
@@ -553,8 +574,8 @@ describe("what the invite flow shows", () => {
     await renderTeam({ me: STAFF_ME, invitations: [INVITE] });
 
     await screen.findByText(INVITE.email);
-    expect(screen.queryByRole("button", { name: /^Send the invitation to / })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Cancel the invitation to / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Send the invite to / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Cancel the invite to / })).toBeNull();
   });
 });
 
@@ -612,8 +633,7 @@ describe("no colleague's access changes on one unconfirmed press", () => {
     const { calls } = await renderTeam();
 
     await screen.findByText("Priya");
-    fireEvent.click(screen.getByRole("button", { name: "More actions for Priya" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
 
     const dialog = await screen.findByRole("dialog");
     expect(calls.filter((c) => c.method === "DELETE")).toEqual([]);
@@ -634,8 +654,7 @@ describe("no colleague's access changes on one unconfirmed press", () => {
     const { calls } = await renderTeam();
 
     await screen.findByText("Priya");
-    fireEvent.click(screen.getByRole("button", { name: "More actions for Priya" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
         name: "Keep their access",
@@ -645,7 +664,7 @@ describe("no colleague's access changes on one unconfirmed press", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls.filter((c) => c.method === "DELETE")).toEqual([]);
     expect(
-      screen.getByRole("button", { name: "More actions for Priya" }),
+      screen.getByRole("button", { name: "Remove Priya from this account" }),
     ).toBeTruthy();
   });
 });

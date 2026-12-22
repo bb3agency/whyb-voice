@@ -12,7 +12,6 @@
 
 import { useState } from "react";
 
-import { InfoTip } from "@/components/console/infoTip";
 import { Section } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -42,7 +41,7 @@ export function InviteInline({
   const [issued, setIssued] = useState<CreatedInvitation | null>(null);
 
   return (
-    <Section panel title="Invite someone" description="They get an email with a link that works once.">
+    <Section panel title="Invite someone" description="They get an email with a link. It works once, for 72 hours.">
       <form
         noValidate
         onSubmit={valid.onSubmit(() => {
@@ -76,7 +75,7 @@ export function InviteInline({
                 if (invite.error != null) invite.reset();
               }}
               autoComplete="off"
-              placeholder="name@business.in"
+              placeholder="name@example.com"
               className={FIELD}
             />
             {valid.error("email")}
@@ -97,19 +96,11 @@ export function InviteInline({
                 </option>
               ))}
             </select>
-            <p className="mt-1.5 flex items-center gap-1 text-meta text-ink-muted">
-              <span>
-                <span className="font-medium text-ink">{ROLE_COPY[role].label}:</span> {ROLE_SHORT[role]}
-              </span>
-              <InfoTip label={`the ${ROLE_COPY[role].label} role`} align="end" className="touch:-my-2.5">
-                <p>{ROLE_COPY[role].can}</p>
-              </InfoTip>
-            </p>
+            <p className="mt-1.5 text-meta text-ink-muted">{ROLE_SHORT[role]}</p>
           </div>
           <ActionButton
             type="submit"
             status={inviteFeedback.status}
-            disabled={email.trim().length < 3 && inviteFeedback.status !== "success"}
             successLabel="Sent"
             className="w-full justify-center sm:w-auto sm:self-start"
           >
