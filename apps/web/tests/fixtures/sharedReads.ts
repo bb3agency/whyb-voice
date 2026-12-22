@@ -620,22 +620,22 @@ export function tenantSummary(over: Partial<TenantSummary> = {}): TenantSummary 
 
 /**
  * The lot queue — `GET /v1/billing/wallet/lots` — for a wallet holding one starter pack,
- * bought at the published card (Clear ₹4.00, Studio ₹7.00 a minute; `fixtures/rateCard.ts`).
+ * bought at the published card (Clear ₹4.50, Studio ₹6.00 a minute; `fixtures/rateCard.ts`).
  * `tiers` is the server's runway, floored to whole minutes as `wallet.tier_minutes` floors it.
  */
 export function walletLots(over: Partial<WalletLots> = {}): WalletLots {
   return {
     tiers: [
-      { voice_tier: "clear", label: "Clear", minutes_left: "500" },
-      { voice_tier: "studio", label: "Studio", minutes_left: "285" },
+      { voice_tier: "clear", label: "Clear", minutes_left: "444" },
+      { voice_tier: "studio", label: "Studio", minutes_left: "333" },
     ],
     lots: [
       {
         lot_id: "0192f0aa-5555-7000-8000-000000000001",
         opened_at: "2026-09-01T04:30:00Z",
         credits_remaining: "2000.0000",
-        clear_inr_per_min: "4.0000",
-        studio_inr_per_min: "7.0000",
+        clear_inr_per_min: "4.5000",
+        studio_inr_per_min: "6.0000",
       },
     ],
     overdraft_inr: "0.00",

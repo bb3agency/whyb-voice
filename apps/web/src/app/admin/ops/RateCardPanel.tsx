@@ -2,7 +2,7 @@
 
 import { InfoTip } from "@/components/console/infoTip";
 import { TEXT_ACTION } from "@/components/console/section";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { CalendarClock, Save, TriangleAlert, Undo2 } from "lucide-react";
 
@@ -45,7 +45,6 @@ import {
   useRecordRateCard,
   type CartesiaVolume,
   type SpeakingRate,
-  type CellDraft,
   type PendingCard,
   type RateCard,
   type RateCardCell,
@@ -104,9 +103,9 @@ export function RateCardPanel({
   return (
     <section className="space-y-4">
       <div>
-        <h3 className="text-heading text-ink">Rate card — six packs, two voices</h3>
+        <h3 className="text-heading text-ink">Rate card</h3>
         <p className="text-meta text-ink-muted">
-          What a minute sells for on each voice, per pack.{" "}
+          What a minute sells for on each voice. Every pack has the same price.{" "}
           <InfoTip label="rate card changes">
             A new card takes effect on a date you choose at least a month out, every client on
             a wallet is emailed when you record it, and credit already bought keeps the rates
@@ -777,11 +776,11 @@ function ScheduledCard({
       </div>
 
       <ul className="mt-2 space-y-1 text-meta text-ink-muted">
-        {pending.cells.map((cell) => {
+        {voicesOf(pending).map((cell) => {
           const before = rateOf(inForce, cell.pack_id, cell.voice_tier);
           return (
-            <li key={`${cell.pack_id}:${cell.voice_tier}`}>
-              {cell.pack_id} on {cell.tier_label}:{" "}
+            <li key={cell.voice_tier}>
+              {cell.tier_label}:{" "}
               {formatRupeeRateExact(cell.inr_per_min)}/min{" "}
               {before !== null && <DeltaNote delta={rateDelta(before, cell.inr_per_min)} />}
             </li>
@@ -880,8 +879,8 @@ function WithdrawForm({ pending, onDone }: { pending: PendingCard; onDone: () =>
 
 /* -- recording the next card ---------------------------------------------------------- */
 
-/** The distinct voices this card carries, in the order the server sent them. */
-function voicesOf(card: RateCard): RateCardCell[] {
+/** One cell per voice, in the server's order: every pack sells a voice at one price (D-1182). */
+function voicesOf(card: { cells: readonly RateCardCell[] }): RateCardCell[] {
   const seen: RateCardCell[] = [];
   for (const cell of card.cells) {
     if (!seen.some((held) => held.voice_tier === cell.voice_tier)) seen.push(cell);
@@ -930,11 +929,6 @@ export function breakevenText(cell: RateCardCell): string {
  */
 function isVoiceTier(value: string): value is VoiceTier {
   return (VOICE_TIERS as readonly string[]).includes(value);
-}
-
-/** The draft's key for one cell. One spelling, so the grid and the POST cannot disagree. */
-function cellKey(packId: string, voiceTier: string): string {
-  return `${packId} ${voiceTier}`;
 }
 
 /**
@@ -993,7 +987,8 @@ function RecordCardSection({
 }
 
 /**
- * THE FORM. Twelve boxes, a date, a reason and a typed confirmation.
+ * THE FORM. One price per voice, a date, a reason and a typed confirmation. No box per pack:
+ * every pack sells a minute at the same price (D-1182).
  *
  * The boxes are `type="text"` with `inputMode="decimal"` and NOT `type="number"`: a number
  * input hands JavaScript a float, and the API refuses a JSON number outright with a
@@ -1007,9 +1002,8 @@ function RecordCardForm({ card, onDone }: { card: RateCard; onDone: () => void }
   const voices = voicesOf(card);
   const [draft, setDraft] = useState<Record<string, string>>(() => {
     const seeded: Record<string, string> = {};
-    // PRE-FILLED FROM THE CARD IN FORCE, so the act is "change these two rungs" rather than
-    // "retype twelve figures" — the second is where a transcription error enters money.
-    for (const cell of card.cells) seeded[cellKey(cell.pack_id, cell.voice_tier)] = cell.inr_per_min;
+    // Pre-filled from the card in force, so changing one price never means retyping the other.
+    for (const voice of voices) seeded[voice.voice_tier] = voice.inr_per_min;
     return seeded;
   });
   const [day, setDay] = useState("");
@@ -1035,22 +1029,17 @@ function RecordCardForm({ card, onDone }: { card: RateCard; onDone: () => void }
   const refusal = cardRefusal(save.error, earliestDay);
   const [dayMissing, setDayMissing] = useState(false);
 
-  const cells: CellDraft[] = useMemo(
-    () =>
-      card.cells.map((cell) => ({
-        pack_id: cell.pack_id,
-        voice_tier: cell.voice_tier,
-        inr_per_min: (draft[cellKey(cell.pack_id, cell.voice_tier)] ?? "").trim(),
-      })),
-    [card.cells, draft],
-  );
-
   const submit = valid.onSubmit(() => {
     if (!ready || save.isPending) return;
     // Null for a day the parser could not read: nothing is sent for an instant nobody picked.
     const effectiveFrom = cardInstant(day);
     if (effectiveFrom === null) return;
-    saveFeedback.run({ effectiveFrom, reason: reason.trim(), cells });
+    saveFeedback.run({
+      effectiveFrom,
+      reason: reason.trim(),
+      clear: (draft.clear ?? "").trim(),
+      studio: (draft.studio ?? "").trim(),
+    });
   });
 
   return (
@@ -1070,68 +1059,31 @@ function RecordCardForm({ card, onDone }: { card: RateCard; onDone: () => void }
         save.error && <WriteFailure error={save.error} actionLabel="Record card" />
       )}
 
-      <ScrollRegion label="The new rate card, by pack and voice">
-        <table className="w-full min-w-[560px] text-body">
-          <caption className="sr-only">
-            The rate to sell a minute at, for every pack on every voice. Each box shows how
-            it compares with the card in force.
-          </caption>
-          <thead>
-            <tr className="border-b border-line text-left text-meta font-medium text-ink-muted">
-              <th scope="col" className="py-2 pr-4 font-semibold">
-                Pack
-              </th>
-              {voices.map((voice) => (
-                <th key={voice.voice_tier} scope="col" className="py-2 pr-4 font-semibold">
-                  {voice.tier_label} — ₹/min
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {rungs(card).map((rung) => (
-              <tr key={rung.pack_id}>
-                <th scope="row" className="py-2 pr-4 text-left font-normal">
-                  <span className="font-medium text-ink">{formatINRExact(rung.amount_inr)}</span>{" "}
-                  <MonoValue className="text-ink-muted">{rung.pack_id}</MonoValue>
-                </th>
-                {voices.map((voice) => {
-                  const key = cellKey(rung.pack_id, voice.voice_tier);
-                  const before = rateOf(card, rung.pack_id, voice.voice_tier);
-                  const typed = draft[key] ?? "";
-                  return (
-                    <td key={voice.voice_tier} className="py-2 pr-4">
-                      <input
-                        {...valid.field(
-                          key,
-                          `Enter the rate for the ${rung.pack_id} pack on the ${voice.tier_label} voice.`,
-                        )}
-                        // The label is built from the two facts that identify the cell, so
-                        // a screen reader hears which pack and which voice it is on — a
-                        // grid of twelve identically-named boxes is unusable otherwise.
-                        aria-label={`Rupees per minute, ${rung.pack_id} pack on ${voice.tier_label}`}
-                        required
-                        value={typed}
-                        onChange={(e) => setDraft((held) => ({ ...held, [key]: e.target.value }))}
-                        // `text`, never `number`: money reaches the server as the exact
-                        // string that was typed (hard rule 7).
-                        inputMode="decimal"
-                        className={`${FIELD} font-mono`}
-                      />
-                      {valid.error(key)}
-                      {before !== null && (
-                        <span className="mt-1 block text-meta">
-                          <DeltaNote delta={rateDelta(before, typed)} />
-                        </span>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </ScrollRegion>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {voices.map((voice) => {
+          const typed = draft[voice.voice_tier] ?? "";
+          return (
+            <label key={voice.voice_tier} className="block">
+              <span className={FIELD_LABEL}>{voice.tier_label}, ₹ a minute</span>
+              <input
+                {...valid.field(voice.voice_tier, `Enter the price of a ${voice.tier_label} minute.`)}
+                required
+                value={typed}
+                onChange={(e) => setDraft((held) => ({ ...held, [voice.voice_tier]: e.target.value }))}
+                // `text`, never `number`: money reaches the server as the exact string that
+                // was typed (hard rule 7).
+                inputMode="decimal"
+                className={`${FIELD} font-mono`}
+              />
+              {valid.error(voice.voice_tier)}
+              <span className="mt-1 block text-meta">
+                <DeltaNote delta={rateDelta(voice.inr_per_min, typed)} />
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      <p className="text-meta text-ink-muted">The same price applies to every pack.</p>
 
       <DatePicker
         label="The day the new rates start (IST)"

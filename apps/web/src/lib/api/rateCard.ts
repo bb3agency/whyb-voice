@@ -256,12 +256,7 @@ export function ratePaisePerMin(rate: string): number {
 /**
  * The pack that delivers this voice's "from" rate, or the last pack if none matches.
  *
- * PER VOICE since D-547, and it has to be: the two columns fall at different speeds
- * (Studio 7.00 → 5.50 against a FLAT Clear 4.00), so "the cheapest pack" is a question
- * with two answers and the old single-rate form silently answered the Clear one for both.
- * It matched on `effective_rate_inr_per_min`, a field that is now deprecated and holds the
- * Clear figure for unmigrated readers — which is exactly how a caller asking about the
- * dearer voice would have been handed the cheaper voice's pack and never noticed.
+ * Every pack sells a minute at the same price (D-1182), so this is the smallest pack.
  */
 export function cheapestPack(
   card: PublicRateCard,

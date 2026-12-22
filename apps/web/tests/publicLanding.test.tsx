@@ -1268,14 +1268,14 @@ describe("the footer's legal links", () => {
  * rate, recompute live as the buyer changes an input, and expose the assumptions.
  */
 describe("the ROI calculator", () => {
-  /** The card's own Clear list rate, formatted the way the page formats it ("₹4.00"). */
+  /** The card's own Clear list rate, formatted the way the page formats it ("₹4.5"). */
   const LIST_RATE = formatINR(RATE_CARD.list_rate_inr_per_min);
 
   it("prices its worked examples at the card's published Clear list rate", () => {
     // The rupee totals below are arithmetic ON THIS RATE. If the founder moves the card
     // they must move too, and this assertion is what says so in one line rather than
     // leaving three tests to fail with no explanation.
-    expect(LIST_RATE).toBe("₹4");
+    expect(LIST_RATE).toBe("₹4.5");
   });
 
   function calc(container: HTMLElement): HTMLElement {
@@ -1288,8 +1288,7 @@ describe("the ROI calculator", () => {
     const { container } = render(await Home());
     // The card's OWN list rate must appear, and it must be inside the calculator (never
     // leaking into the rest of the page, which the no-price bans still guard). Read from
-    // the fixture rather than typed: this said "₹5.00/min" and the founder's card of
-    // 14 Sep 2026 made it ₹4.00, which is a rate change and not a page defect.
+    // the fixture rather than typed, so a price change is not a page defect.
     expect(calc(container).textContent).toContain(`${LIST_RATE}/min`);
   });
 
@@ -1314,17 +1313,17 @@ describe("the ROI calculator", () => {
 
   it("recomputes the WHYB Voice monthly figure as inputs change", async () => {
     const { container } = render(await Home());
-    // Default 200 × 26 × 2 min × ₹7.00 = ₹72,800.00 — the STUDIO list rate, because that is
+    // Default 200 × 26 × 2 min × ₹6.00 = ₹62,400.00 — the STUDIO list rate, because that is
     // the voice the calculator opens on (D-629): no agent can be put on a Clear voice until
     // somebody attests its price, so opening on Clear would quote a rate this buyer
     // cannot run at. `LIST_RATE` above is asserted against the fixture; what is asserted
     // here is the arithmetic.
-    expect(calc(container).textContent).toContain("₹72,800");
+    expect(calc(container).textContent).toContain("₹62,400");
     fireEvent.change(screen.getByRole("spinbutton", { name: "Calls a day" }), {
       target: { value: "100" },
     });
-    // 100 × 26 × 2 × ₹7.00 = ₹36,400.00.
-    expect(calc(container).textContent).toContain("₹36,400");
+    // 100 × 26 × 2 × ₹6.00 = ₹31,200.00.
+    expect(calc(container).textContent).toContain("₹31,200");
   });
 
   it("exposes an assumptions disclosure, closed by default and labelled illustrative", async () => {
@@ -1444,19 +1443,21 @@ describe("the ROI calculator", () => {
     // Four salespeople on the whole list at ₹1,28,000 …
     expect(text).toMatch(/hire\s*4\s*salespeople/);
     expect(text).toContain("₹1,28,000");
-    // … versus ₹72,800 of first calls (5,200 × 2 min × ₹7.00, the STUDIO list rate) plus
-    // two salespeople at ₹64,000 = ₹1,36,800.
-    //
-    // At the Studio rate the two-stage funnel costs ₹8,800 MORE than the team on the whole
-    // list, and the page says so in those words rather than hiding it — the property the
-    // next assertion pins. A calculator that cannot lose is a brochure.
-    expect(text).toContain("₹72,800");
+    // … versus ₹62,400 of first calls (5,200 × 2 min × ₹6.00, the STUDIO price) plus two
+    // salespeople at ₹64,000 = ₹1,26,400.
+    expect(text).toContain("₹62,400");
     expect(text).toContain("₹64,000");
-    expect(text).toContain("₹1,36,800");
-    expect(text).toMatch(/₹8,800\s*more a month, not less/);
+    expect(text).toContain("₹1,26,400");
+    expect(text).toMatch(/come out close \(about ₹1,600/);
     // The capacity line — the actual argument, and pure arithmetic off the buyer's inputs.
     expect(text).toMatch(/3,640[^]*never reach a person/);
     expect(text).toMatch(/364[^]*hours a month/);
+    // With 3-minute first calls the two-stage funnel costs MORE (₹93,600 + ₹64,000), and the
+    // page says so rather than hiding it. A calculator that cannot lose is a brochure.
+    fireEvent.change(screen.getByRole("spinbutton", { name: "WHYB Voice's first call" }), {
+      target: { value: "3" },
+    });
+    expect(calc(container).textContent).toMatch(/₹29,600\s*more a month, not less/);
   });
 
   it("says so plainly when the two-stage funnel costs MORE", async () => {

@@ -49,8 +49,7 @@ recipient's DOMAIN (`transport._domain`), which is what that helper exists for.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -61,7 +60,6 @@ from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.calling_window import IST
 
-from apps.api.billing.credit_packs import PACK_CATALOGUE
 from apps.api.billing.display import display_inr
 from apps.api.billing.list_rates import card_at
 from apps.api.billing.rates import PREPAID_TIERS, VOICE_TIERS, VoiceTier, voice_tier_label
@@ -113,35 +111,24 @@ _WALLET_TENANTS = (
 _ORG = "SELECT billing_email, slug, name FROM organizations WHERE id = :tid"
 
 
-@dataclass(frozen=True, slots=True)
-class PackRates:
-    """One pack rung as the client will read it: what it costs, and the two rates it buys at."""
+def minute_prices(
+    cells: Mapping[str, Mapping[VoiceTier, Decimal]],
+) -> tuple[tuple[str, Decimal], ...]:
+    """The card as a client reads it: one price per voice, by the name we sell the voice as.
 
-    amount_inr: Decimal
-    rates: tuple[tuple[str, Decimal], ...]
-
-
-def pack_rates(cells: dict[str, dict[VoiceTier, Decimal]]) -> tuple[PackRates, ...]:
-    """The card as rungs, in the order a client buys along — cheapest first.
-
-    The AMOUNT comes from `PACK_CATALOGUE` and the RATES come from the card, and the split
-    is not an oversight: `platform_list_rates` dates ₹/min cells and nothing else, so what a
-    pack costs is the catalogue's own fact (`billing/service.RateCard` takes the same
-    reading). The voice NAMES come from `rates.voice_tier_label` — a client reads "Clear"
-    and "Studio", never a vendor name, and this email is not where the first one arrives.
+    Every pack sells a minute at the same price (D-1182). A card where they differ raises
+    rather than telling a client the wrong price.
     """
-    return tuple(
-        PackRates(
-            amount_inr=pack.amount_inr,
-            rates=tuple(
-                (voice_tier_label(voice), cells[pack.pack_id][voice]) for voice in VOICE_TIERS
-            ),
-        )
-        for pack in sorted(PACK_CATALOGUE, key=lambda pack: pack.amount_inr)
-    )
+    prices = []
+    for voice in VOICE_TIERS:
+        (price,) = {rates[voice] for rates in cells.values()}
+        prices.append((voice_tier_label(voice), price))
+    return tuple(prices)
 
 
-def compose(*, starts_on: str, rungs: Sequence[PackRates], business: str, slug: str) -> Email:
+def compose(
+    *, starts_on: str, prices: Sequence[tuple[str, Decimal]], business: str, slug: str
+) -> Email:
     """The email, in a business owner's words.
 
     **THE SECOND LINE IS THE ONE THAT MATTERS**, and it is the one that stops the
@@ -165,11 +152,8 @@ def compose(*, starts_on: str, rungs: Sequence[PackRates], business: str, slug: 
             "buy credit at today's rates any time before then.",
         ],
         facts=[
-            (
-                f"{display_inr(rung.amount_inr)} of credit",
-                ", ".join(f"{display_inr(rate)}/min on {label}" for label, rate in rung.rates),
-            )
-            for rung in rungs
+            (f"A minute on {label}", f"{display_inr(price)}, whatever amount you buy")
+            for label, price in prices
         ],
         cta="See your credit",
         url=f"{CONSOLE_BASE}/c/{slug}/credits",
@@ -280,7 +264,7 @@ async def notify_rate_card_change(ctx: dict[str, Any], payload: dict[str, Any]) 
     starts_on = _starts_on(effective_from)
     message = compose(
         starts_on=starts_on,
-        rungs=pack_rates({pack: dict(voices) for pack, voices in cells.items()}),
+        prices=minute_prices(cells),
         business=str(business),
         slug=str(slug),
     )
@@ -316,9 +300,8 @@ __all__ = [
     "FANOUT_BUDGET",
     "NOTICE_JOB",
     "RETRY_BACKOFF_S",
-    "PackRates",
     "compose",
     "fan_out_rate_card_notice",
+    "minute_prices",
     "notify_rate_card_change",
-    "pack_rates",
 ]

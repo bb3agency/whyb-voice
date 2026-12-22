@@ -93,6 +93,8 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   from a number starting 1600, which we cannot supply yet, so their outgoing calls are refused and the
   campaign screens say why. Our team records on Identity & approval when a business holds no such
   licence, and its calls open (D-1181).
+- **One price for every pack.** A minute costs the same whatever amount is bought. In Operations a
+  price change is one Clear price and one Studio price, and the server refuses anything else (D-1182).
 
 ## 0.12.0 — 11-Dec-2026
 

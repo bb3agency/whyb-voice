@@ -319,9 +319,9 @@ describe("the price of a minute on each voice (PLAN 2026-11-28 §7)", () => {
       "/v1/trial": { ...NOT_ON_TRIAL, on_trial: true },
     });
     await waitFor(async () =>
-      expect(await groupText("Clear voices")).toContain("From ₹4.00 a minute. Free during your trial."),
+      expect(await groupText("Clear voices")).toContain("From ₹4.50 a minute. Free during your trial."),
     );
-    expect(await groupText("Studio voices")).toContain("from ₹5.50 a minute");
+    expect(await groupText("Studio voices")).toContain("from ₹6.00 a minute");
   });
 
   it("says when a price will show, and never a number, when nothing can be read", async () => {

@@ -526,7 +526,7 @@ describe("the rate card an operator is about to date", () => {
   it("prints every cell with the vendor, the tier the client reads, and the server's own margin", async () => {
     const { container } = renderOps(routes());
 
-    await screen.findByText(/Rate card — six packs, two voices/);
+    await screen.findByText(/Every pack has the same price/);
     // The CELLS, once the read lands — the panel header renders before the query does, and
     // asserting on the header alone would pass on an empty table.
     await screen.findByText("17.60%");
@@ -1178,7 +1178,7 @@ describe("the volume every Studio cost figure is struck at", () => {
   beforeEach(() => openSection("billing"));
   it("prints the volume, the plan, the FX rate and a break-even beside the cost", async () => {
     const { container } = renderOps(routes());
-    await screen.findByText(/Rate card — six packs, two voices/);
+    await screen.findByText(/Every pack has the same price/);
     await screen.findByText("17.60%");
 
     // THE REGRESSION THIS GUARDS: a column headed "COSTS US" carrying ₹4.3639 for every
@@ -1407,7 +1407,7 @@ describe("recording the next rate card", () => {
       await screen.findByRole("button", { name: /Record a new card/ }),
     );
     fireEvent.change(
-      screen.getByLabelText("Rupees per minute, starter pack on Clear"),
+      screen.getByLabelText(/Clear, ₹ a minute/),
       {
         target: { value: "5.5000" },
       },
@@ -1425,9 +1425,11 @@ describe("recording the next rate card", () => {
 
     const write = await waitForCall(calls, `POST ${OPS_RATE_CARD_PATH}`);
     // THE EXACT STRING THE OPERATOR TYPED — never a JSON number (hard rule 7). The quotes
-    // are the assertion: `"inr_per_min":5.5` would be a float on the wire.
-    expect(write.body).toContain('"inr_per_min":"5.5000"');
-    expect(write.body).toContain('"pack_id":"starter"');
+    // are the assertion: `"clear_inr_per_min":5.5` would be a float on the wire.
+    expect(write.body).toContain('"clear_inr_per_min":"5.5000"');
+    // One price for each voice and none per pack (D-1182).
+    expect(write.body).toContain('"studio_inr_per_min":');
+    expect(write.body).not.toContain("pack_id");
     // MIDNIGHT IST WITH THE OFFSET WRITTEN IN, not `toISOString()`. Both halves are
     // asserted because only their EQUALITY makes the save possible.
     expect(write.body).toContain(`"effective_from":"${day}T00:00:00+05:30"`);
@@ -1443,7 +1445,7 @@ describe("recording the next rate card", () => {
       await screen.findByRole("button", { name: /Record a new card/ }),
     );
     fireEvent.change(
-      screen.getByLabelText("Rupees per minute, starter pack on Clear"),
+      screen.getByLabelText(/Clear, ₹ a minute/),
       {
         target: { value: "5.5000" },
       },
@@ -1560,7 +1562,7 @@ describe("a card that is scheduled but has not started", () => {
     await screen.findByText(/Nothing is scheduled/);
     // The rest of the panel is still there, which is the property being pinned.
     expect(container.textContent).toContain(
-      "Rate card — six packs, two voices",
+      "Every pack has the same price",
     );
     expect(
       screen.getByRole("button", { name: /Record a new card/ }),

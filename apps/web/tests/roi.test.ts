@@ -444,50 +444,19 @@ describe("the rate card's per-voice rates", () => {
     }
   });
 
-  it("finds the cheapest pack SEPARATELY for each voice", () => {
-    // A card whose two columns bottom out on DIFFERENT rungs — the shape a single-rate
-    // lookup answers wrongly and cannot report.
-    //
-    // ⚠ **THE PUBLISHED CARD IS NOW THAT SHAPE BY ITSELF, AND THE OLD FIXTURE WAS
-    // INCOHERENT.** This built a card by overriding `max`'s Studio rate to ₹6.50 while
-    // leaving `from_studio_inr_per_min` typed at "6.2500" — a figure no pack carried
-    // once the founder's 14 Sep card moved the column, so `cheapestPack` fell through to
-    // its last-pack fallback and the test asserted the fallback. The "from" figures are
-    // DERIVED from the rows here, which is what the server does
-    // (`payment_routes.rate_card_out`), so the fixture cannot come apart again.
-    const packs = RATE_CARD.packs.map((pack) =>
-      pack.pack_id === "max" ? { ...pack, studio_inr_per_min: "6.5000" } : pack,
-    );
-    const lowest = (voice: "clear" | "studio"): string =>
-      packs
-        .map((pack) => packRate(pack, voice))
-        .reduce((a, b) => (ratePaisePerMin(a) <= ratePaisePerMin(b) ? a : b));
-    const card = {
-      ...RATE_CARD,
-      packs,
-      from_clear_inr_per_min: lowest("clear"),
-      from_studio_inr_per_min: lowest("studio"),
-    };
-    // Clear is FLAT at ₹4.00 on every rung since 14 Sep 2026, so the FIRST rung already
-    // delivers the floor rate — `cheapestPack` returns it, and "from ₹4.00 with the ₹2,000
-    // pack" is the true and rather better sentence the pages now print. Studio still falls,
-    // and with `max` nudged above `pro` it bottoms out on a different rung, which is the
-    // case this test exists for.
-    expect(cheapestPack(card, "clear")?.pack_id).toBe("starter");
-    expect(cheapestPack(card, "studio")?.pack_id).toBe("pro");
-    expect(cheapestPack(card, "clear")?.pack_id).not.toBe(
-      cheapestPack(card, "studio")?.pack_id,
-    );
-    expect(cardFromRate(card, "clear")).toBe("4.0000");
-    expect(cardFromRate(card, "studio")).toBe("5.8000");
+  it("names the smallest pack for both voices, because every pack has the same price", () => {
+    // D-1182: no pack sells a cheaper minute, so the "from" price is had with the first one.
+    expect(cheapestPack(RATE_CARD, "clear")?.pack_id).toBe("starter");
+    expect(cheapestPack(RATE_CARD, "studio")?.pack_id).toBe("starter");
+    expect(cardFromRate(RATE_CARD, "clear")).toBe("4.5000");
+    expect(cardFromRate(RATE_CARD, "studio")).toBe("6.0000");
   });
 
   it("prices the comparison at the chosen voice's rate on the chosen pack", () => {
-    // 200 × 26 × 2 min = 10,400 min. On the ₹15,000 pack that is ₹4.00/min on one voice and
-    // ₹6.10 on the other — the whole reason the calculator had to start asking which. The
+    // 200 × 26 × 2 min = 10,400 min. That is ₹4.50/min on one voice and
+    // ₹6.00 on the other — the whole reason the calculator had to start asking which. The
     // two totals are DERIVED from the fixture's own rates: the property is that the chosen
-    // voice's column prices the comparison, and the rates are the founder's to move (they
-    // were ₹4.70 and ₹6.50 until 14 Sep 2026).
+    // voice's column prices the comparison, and the rates are the founder's to move.
     const plus = RATE_CARD.packs.find((pack) => pack.pack_id === "plus")!;
     const minutes = 10_400;
     const clear = computeRoi({

@@ -105,7 +105,7 @@ async def _store_rate(admin: UUID, *, pack_id: str, voice: str, rate: str) -> No
 
 async def test_a_card_that_sells_below_cost_is_refused_and_writes_nothing() -> None:
     """The veto. A ₹3.00 Clear rate is under the ₹3.1491 floor; the operator gets a
-    problem+json naming the pack and the append-only history is untouched — which matters
+    problem+json naming the price and the append-only history is untouched — which matters
     more than the refusal itself, because a card recorded in error cannot be edited out.
 
     ₹3.00 rather than a nearer rate: a fixture chosen to sit just below a moving line is a
@@ -118,23 +118,21 @@ async def test_a_card_that_sells_below_cost_is_refused_and_writes_nothing() -> N
         with pytest.raises(ProblemError) as raised:
             await config_routes._record_card(session, _save(), actor_id=admin, reason="a bad card")
     assert raised.value.code == "rate_card_below_floor"
-    assert "starter" in (raised.value.detail or "")
-    assert "below cost" in (raised.value.detail or "")
+    assert "is below its" in (raised.value.detail or "")
     assert await _card_rows() == before
 
 
-async def test_a_card_that_breaks_invariant_6_is_refused() -> None:
-    """A bigger pack that buys a dearer minute is arbitrageable by buying the smaller one
-    twice, and a Studio rate under its Clear rate sells the dearer voice cheaper. Both
-    are refusals, not warnings: the card is wrong rather than thin."""
+async def test_a_card_whose_packs_differ_is_refused() -> None:
+    """Every pack sells a minute at one price (D-1182); a stored card where they differ is
+    not dated again, whichever way the bigger pack differs."""
     admin = await _admin()
-    await _store_rate(admin, pack_id="max", voice="clear", rate="5.50")
+    await _store_rate(admin, pack_id="max", voice="studio", rate="5.90")
     async with untenanted_session() as session:
         with pytest.raises(ProblemError) as raised:
             await config_routes._record_card(
-                session, _save(), actor_id=admin, reason="an inverted ladder"
+                session, _save(), actor_id=admin, reason="a card with two prices"
             )
-    assert "invariant 6" in (raised.value.detail or "")
+    assert "one price" in (raised.value.detail or "")
 
 
 async def test_the_approved_card_is_written_and_every_margin_is_previewed(
