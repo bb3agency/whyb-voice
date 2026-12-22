@@ -304,7 +304,7 @@ export function RecordForm({
           >
             <p className="mt-1">
               It credited {formatINRExact(alreadyOnLedger.delta_inr)} on{" "}
-              {formatIST(alreadyOnLedger.occurred_at)}. Sending it again credits nothing. A
+              {formatIST(alreadyOnLedger.occurred_at, { year: true })}. Sending it again credits nothing. A
               second real payment has its own reference.
             </p>
           </NoticeBox>

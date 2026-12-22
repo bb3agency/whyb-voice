@@ -201,7 +201,7 @@ export function RefundPanel({
             {wallet.payments.map((option: Payment) => (
               <option key={option.payment_ref} value={option.payment_ref}>
                 {option.payment_ref} · {formatINRExact(option.credited_inr)} ·{" "}
-                {formatIST(option.first_at)}
+                {formatIST(option.first_at, { year: true })}
               </option>
             ))}
           </select>

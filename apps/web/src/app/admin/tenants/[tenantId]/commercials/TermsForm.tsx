@@ -223,6 +223,7 @@ export function TermsForm({
             {countMessage("concurrency_ceiling")}
           </Field>
           <MoneyInput
+            className="[&_div]:max-w-none"
             label="Spend ceiling (₹ / month)"
             hint="Our ceiling. Empty means no limit."
             value={draft.hard_cap_spend_inr}
@@ -243,13 +244,19 @@ export function TermsForm({
           />
           <IstDateTimeField
             label="Until"
-            hint="India time. Empty means no end. With no next agreement, an end date leaves no rate or ceiling."
+            hint="India time. Empty means no end."
             value={draft.effective_to}
             onChange={(next) => set("effective_to", next)}
             clearable
             disabled={!write.allowed}
           />
         </div>
+
+        {draft.effective_to && (
+          <p className="text-meta text-ink-muted">
+            With no next agreement, an end date leaves no rate or ceiling.
+          </p>
+        )}
 
         {loosened.length > 0 && (
           /* The dangerous direction, called out where it is decided: the API requires a

@@ -169,7 +169,7 @@ export function CorrectionForm({
               <option value="">Choose the entry that was wrong…</option>
               {options.map((option) => (
                 <option key={option.id} value={option.id}>
-                  {`${formatIST(option.occurred_at)} · ${creditReasonLabel(option.reason)} · ${
+                  {`${formatIST(option.occurred_at, { year: true })} · ${creditReasonLabel(option.reason)} · ${
                     option.delta_inr.startsWith("-") ? "" : "+"
                   }${formatINRExact(option.delta_inr)}${option.ref ? ` · ${option.ref}` : ""}`}
                 </option>
@@ -184,7 +184,7 @@ export function CorrectionForm({
             >
               <p className="mt-1">
                 It moved {entry.delta_inr.startsWith("-") ? "" : "+"}
-                {formatINRExact(entry.delta_inr)} on {formatIST(entry.occurred_at)}
+                {formatINRExact(entry.delta_inr)} on {formatIST(entry.occurred_at, { year: true })}
                 {entry.ref ? (
                   <>
                     {" "}

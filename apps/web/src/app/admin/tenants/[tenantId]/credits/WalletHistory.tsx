@@ -186,6 +186,7 @@ function LedgerView({
     {
       id: "menu",
       header: "Actions",
+      card: "corner",
       pin: "right-0",
       align: "right",
       cell: (entry) =>
@@ -212,10 +213,13 @@ function LedgerView({
         label="Credit ledger, newest first"
       />
       <p className="pt-2 text-meta text-ink-muted">
-        The newest {LEDGER_LIMIT}. Nothing here can be edited or removed — and the
-        repeated-reference check the server makes reads the WHOLE ledger, not only what
-        is shown here, so a reference missing from this list is not proof the payment is
-        new.
+        The newest {LEDGER_LIMIT}. Nothing here can be edited or removed.
+      </p>
+      <p className="text-meta text-ink-muted">
+        A reference missing from this list is not proof the payment is new.{" "}
+        <InfoTip label="a missing reference">
+          The server checks a repeated reference against the whole ledger, not only what is shown here.
+        </InfoTip>
       </p>
     </>
   );
@@ -259,6 +263,7 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) =
     {
       id: "menu",
       header: "Actions",
+      card: "corner",
       align: "right",
       cell: (payment) => onAct && (
         <RowMenu
@@ -337,6 +342,7 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => vo
     {
       id: "menu",
       header: "Actions",
+      card: "corner",
       align: "right",
       cell: (lot) =>
         canReprice && onAct ? (
@@ -356,10 +362,12 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => vo
   return (
     <>
       <p className="pb-3 text-meta text-ink-muted">
-        Calls are charged to the OLDEST lot first, at that lot&apos;s rate for the voice the
-        agent speaks with. Restating a payment moves a lot&apos;s totals and{" "}
-        <span className="font-semibold">never its rates</span> — only re-pricing a lot can
-        change them.
+        Calls are charged to the oldest lot first, at that lot&apos;s rate for the voice the
+        agent speaks with.
+        <span className="block">
+          Restating a payment moves a lot&apos;s totals, <span className="font-semibold">never its rates</span>.
+          Only re-pricing a lot can change them.
+        </span>
       </p>
       {lots.length === 0 ? (
         <div>

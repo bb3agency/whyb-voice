@@ -278,8 +278,8 @@ export function StartTrialForm({
             shared trial number, nothing else: no inbound, campaigns, numbers,{" "}
             <Term id="kyc" audience="operator" /> or live calling until their first top-up,
             which also ends the trial. The trial ends on its last day or when the free
-            minutes are used, whichever comes first. What it has cost appears above while it
-            runs.
+            minutes are used, whichever comes first. The Credits page shows what it
+            has cost while it runs.
           </Why>
           <p className="mt-1">
             <span className="font-semibold">A trial is a billing state, not a licence.</span>

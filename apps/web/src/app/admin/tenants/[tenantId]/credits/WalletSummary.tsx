@@ -138,18 +138,12 @@ export function CorrectionCard() {
   return (
     <FoldedPanel title="If a credit was wrong" subtitle="Never edit or delete. Add one opposite entry.">
       <p className="text-body text-ink-muted">
-        The wrong one stays as the record.{" "}
-        <InfoTip label="If a credit was wrong">
-          <p>
-            Entries cannot be edited or deleted. The wrong one stays as the record.
-          </p>
-        </InfoTip>
+        Entries cannot be edited or deleted. The wrong one stays as the record.
       </p>
       <ul className="mt-3 max-w-[80ch] space-y-3 text-body text-ink-muted">
         <li>
-          <span className="font-semibold text-ink">TOO MUCH was credited.</span> Use{" "}
-          <span className="font-semibold">Correct a wrong entry</span> above. The balance may go below
-          zero: outgoing calls stop and their agents stop answering incoming ones until you add credit
+          <span className="font-semibold text-ink">Too much was credited.</span> Press Fix or adjust, then{" "}
+          <span className="font-semibold">Correct a wrong entry</span>. The balance may go below zero: outgoing calls stop and their agents stop answering incoming ones until you add credit
           back.{" "}
           <Why inline>
             It cancels at most what that entry put in, sets the direction itself, and clicking twice
@@ -157,8 +151,8 @@ export function CorrectionCard() {
           </Why>
         </li>
         <li>
-          <span className="font-semibold text-ink">TOO LITTLE was credited.</span> Use{" "}
-          <span className="font-semibold">A payment was for more than we recorded</span> above and type
+          <span className="font-semibold text-ink">Too little was credited.</span> Press Fix or adjust,
+          then <span className="font-semibold">A payment was for more than we recorded</span>, and type
           the total the bank moved. Never add the difference under a made-up reference like{" "}
           <span className="font-mono">UTR-123-part2</span>: the wallet would show two payments where the
           bank shows one.

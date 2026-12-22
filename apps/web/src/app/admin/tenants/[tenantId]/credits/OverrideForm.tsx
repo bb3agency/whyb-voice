@@ -136,7 +136,7 @@ export function OverrideForm({
           <option value="">Choose a lot…</option>
           {lots.map((lot) => (
             <option key={lot.lot_id} value={lot.lot_id}>
-              {formatINRExact(lot.credits_remaining)} left · opened {formatIST(lot.opened_at)} ·{" "}
+              {formatINRExact(lot.credits_remaining)} left · opened {formatIST(lot.opened_at, { year: true })} ·{" "}
               {formatRupeeRateExact(lot.clear_inr_per_min)} /{" "}
               {formatRupeeRateExact(lot.studio_inr_per_min)} per min
             </option>

@@ -1197,7 +1197,7 @@ describe("restating an under-recorded payment", () => {
     await render();
 
     await screen.findByText("If a credit was wrong");
-    expect(document.body.textContent).toContain("TOO LITTLE was credited");
+    expect(document.body.textContent).toContain("Too little was credited");
     expect(document.body.textContent).toContain(
       "A payment was for more than we recorded",
     );

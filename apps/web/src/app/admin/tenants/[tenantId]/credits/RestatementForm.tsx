@@ -153,6 +153,7 @@ export function RestatementForm({
               <option key={option.payment_ref} value={option.payment_ref}>
                 {`${option.payment_ref} · ${formatINRExact(option.credited_inr)} credited · ${formatIST(
                   option.first_at,
+                  { year: true },
                 )}`}
               </option>
             ))}
@@ -167,7 +168,7 @@ export function RestatementForm({
             <p className="mt-1">
               Enter the <span className="font-semibold">total the bank moved</span>, not
               the difference. The amount to credit is worked out on the server, from
-              this figure. Recorded on {formatIST(payment.first_at)}
+              this figure. Recorded on {formatIST(payment.first_at, { year: true })}
               {payment.entries > 1 ? (
                 <>
                   {" "}
