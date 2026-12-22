@@ -91,7 +91,7 @@ export function HowItWorks({ data, run }: { data: TestConversations; run?: TestR
         </button>
       }
     >
-      <div className="space-y-2 text-[13px] text-ink-muted">
+      <div className="space-y-2 text-meta text-ink-muted">
         <ul className="space-y-1">
           <li>We ask your agent what real callers ask.</li>
           <li>We ask your own tests too.</li>

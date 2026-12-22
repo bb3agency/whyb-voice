@@ -26,7 +26,7 @@ import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
 import { InfoTip } from "@/components/console/infoTip";
 import { StatusPill } from "@/components/console/statusPill";
 import { PipMark } from "@/components/illustration/pip";
-import { SECONDARY_BUTTON_SM } from "@/components/ui";
+import { Disclosure, SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { TestResult, TestRun, TestSetting } from "@/lib/api/script";
 import { lookup } from "@/lib/lookup";
 
@@ -131,29 +131,13 @@ export function Results({ run, actions }: { run: TestRun; actions: RowActions })
 
 function Folded({ title, rows, actions }: { title: string; rows: TestResult[]; actions: RowActions }) {
   return (
-    <details className="group/fold">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm text-body font-emphasis text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand [&::-webkit-details-marker]:hidden">
-        <Chevron className="group-open/fold:rotate-90" />
-        {title}
-      </summary>
+    <Disclosure variant="inline" headingLevel={4} title={title}>
       <ul className="divide-y divide-line">
         {rows.map((r) => (
           <TestCard key={r.key} result={r} actions={actions} compact />
         ))}
       </ul>
-    </details>
-  );
-}
-
-function Chevron({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 16 16"
-      className={`h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${className}`}
-    >
-      <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    </Disclosure>
   );
 }
 

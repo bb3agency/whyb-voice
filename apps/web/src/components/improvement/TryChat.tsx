@@ -11,6 +11,7 @@ import { useClientSession } from "@/lib/api/session";
 import { useTryChat } from "@/lib/api/teach";
 
 import { TryPart } from "./TryPart";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 
 type Turn = { from: "you" | "agent"; text: string; lookedUp?: boolean };
@@ -54,6 +55,8 @@ export function TryChat({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [chat, setChat] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  // A line typed and not sent is asked about before another tab or page takes it away.
+  useUnsavedGuard(message.trim() !== "");
   const [note, setNote] = useState<string | null>(null);
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
