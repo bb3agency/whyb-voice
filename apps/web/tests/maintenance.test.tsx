@@ -446,6 +446,36 @@ describe("what a client sees", () => {
     );
   });
 
+  it("draws last visit's notice before the server answers, and drops it when it says none", async () => {
+    const kept = {
+      state: "scheduled",
+      starts_at: new Date(Date.now() + 3_600_000).toISOString(),
+      ends_at: new Date(Date.now() + 7_200_000).toISOString(),
+      reason: null,
+    };
+    window.localStorage.setItem("whyb.last.maintenance", JSON.stringify(kept));
+    let answer!: (response: Response) => void;
+    const view = await renderClientPage(<MaintenanceBanner />, {
+      "/v1/maintenance": () => new Promise<Response>((resolve) => (answer = resolve)),
+    });
+    expect(view.container.textContent).toContain("Planned maintenance");
+    answer(new Response(JSON.stringify({ state: "none" }), { status: 200 }));
+    await waitFor(() => expect(view.container.textContent).toBe(""));
+    expect(window.localStorage.getItem("whyb.last.maintenance")).toBeNull();
+  });
+
+  it("does not draw a kept notice of a window that is over", async () => {
+    window.localStorage.setItem(
+      "whyb.last.maintenance",
+      JSON.stringify({ state: "scheduled", starts_at: "2020-01-01T00:00:00Z", ends_at: "2020-01-01T01:00:00Z" }),
+    );
+    const view = await renderClientPage(<MaintenanceBanner />, {
+      "/v1/maintenance": () => new Promise<Response>(() => undefined),
+    });
+    expect(view.container.textContent).toBe("");
+    window.localStorage.clear();
+  });
+
   it("renders nothing at all on an ordinary day", async () => {
     const view = await renderClientPage(<MaintenanceBanner />, {
       "/v1/maintenance": { state: "none" },

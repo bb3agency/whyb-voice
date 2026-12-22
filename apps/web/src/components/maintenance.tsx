@@ -41,9 +41,11 @@
 
 import type { ReactNode } from "react";
 
+import { Panel } from "@/components/console/panel";
 import { NOTICE_DOT, NoticeBox, SITE_STRIP, formatIST } from "@/components/ui";
-import { maintenanceFromProblem, useMaintenanceBanner } from "@/lib/api/maintenance";
+import { maintenanceFromProblem, useMaintenanceBanner, type ClientMaintenance } from "@/lib/api/maintenance";
 import { useClientRealm } from "@/lib/api/session";
+import { useLastAnswer } from "@/lib/lastAnswer";
 
 /**
  * Roughly how long until the platform is back, from the server's own count.
@@ -74,9 +76,17 @@ export function MaintenanceBanner() {
   // exactly where the layout mounts them.
   const { session } = useClientRealm();
   const window = useMaintenanceBanner(session);
-  const state = window.data?.state ?? "none";
-  if (state !== "scheduled" && state !== "draining") return null;
-  const reason = window.data?.reason ?? "";
+  const announced = window.data?.state === "scheduled" || window.data?.state === "draining";
+  const shown = useLastAnswer<ClientMaintenance>(
+    "maintenance",
+    window.isPending ? undefined : announced ? (window.data ?? null) : null,
+  );
+  // The clock only ever hides last visit's notice of a window that is over; one still ahead is
+  // the server's to state, a moment later.
+  const over = window.isPending && Date.parse(shown?.ends_at ?? "") < Date.now();
+  if (shown === null || over) return null;
+  const { state } = shown;
+  const reason = shown.reason ?? "";
   return (
     <div
       role="status"
@@ -86,16 +96,16 @@ export function MaintenanceBanner() {
       <p className="min-w-0">
         {state === "scheduled" ? (
           <>
-            <span className="font-medium">
-              Planned maintenance {formatIST(window.data?.starts_at)} to{" "}
-              {formatIST(window.data?.ends_at)}.
+            <span className="font-semibold">
+              Planned maintenance {formatIST(shown.starts_at)} to{" "}
+              {formatIST(shown.ends_at)}.
             </span>{" "}
             The dashboard closes. Your phone numbers keep ringing.
           </>
         ) : (
           <>
-            <span className="font-medium">Maintenance starts soon.</span> Your work is safe.
-            Back by {formatIST(window.data?.ends_at)}.
+            <span className="font-semibold">Maintenance starts soon.</span> Your work is safe.
+            Back by {formatIST(shown.ends_at)}.
           </>
         )}{" "}
         {reason !== "" && <span className="text-ink-muted">{reason}</span>}
@@ -117,20 +127,20 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
   const shut = maintenanceFromProblem(window.error);
   if (shut === null) return <>{children}</>;
   return (
-    <div className="mx-auto max-w-2xl py-10">
+    <Panel>
       <NoticeBox
         tone="warn"
-        title="WHYB Voice is down for planned maintenance"
+        title={<h2 className="text-heading">WHYB Voice is down for planned maintenance</h2>}
       >
         {/* THE OPERATOR'S OWN SENTENCE, VERBATIM. It is what the client was emailed and
             what they read in the banner; re-wording it here would give them two accounts
             of one outage. */}
-        <p className="mt-2">{shut.detail}</p>
-        <p className="mt-3">
+        <p className="mt-2 max-w-prose">{shut.detail}</p>
+        <p className="mt-3 max-w-prose">
           We expect to be back <span className="font-semibold">{backIn(shut.retryAfterSeconds)}</span>.
           Reload this page then.
         </p>
-        <ul className="mt-3 list-disc space-y-1 pl-5">
+        <ul className="mt-3 max-w-prose list-disc space-y-1 pl-5">
           <li>
             <span className="font-semibold">Your phone numbers keep ringing.</span> Callers
             hear when to call back.
@@ -139,6 +149,6 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
           <li>Nothing is deleted.</li>
         </ul>
       </NoticeBox>
-    </div>
+    </Panel>
   );
 }
