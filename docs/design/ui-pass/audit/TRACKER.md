@@ -34,7 +34,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 01-1 | A | /assistant (375, 1440) and /agents/first | The phone bar's Pip tab, Help > Ask Pip, and Find > 'Ask Pip: | open |
 | 01-2 | A | /assistant, Conversation (1440x900, 375x812) | The ask box is below the fold. | open |
 | 01-3 | A | Top bar at 1024 with a live call and low or stopped credit | The Find magnifier and the green live dot are drawn on top of each other: | open |
-| 02-4 | A | A drawer with a form: 1440 and 375 | Typing is thrown away without a word when the person presses Escape, taps beside the drawer, or drags the sheet down. | open |
+| 02-4 | A | A drawer with a form: 1440 and 375 | Typing is thrown away without a word when the person presses Escape, taps beside the drawer, or drags the sheet down. | fixed ef25eb1 |
 | 03-1 | A | /c, staff, all widths | "Add credit" in Credit and spend is offered to staff, and leads to a page that only says "Only the account owner can see spending." The page head hide | open |
 | 03-2 | A | /performance, phone | Three tables lose a fact on a phone with nothing in its place: | open |
 | 03-5 | A | /c, pinned card, renaming | On a phone the name field is left 73px wide (28 high): | open |
@@ -55,7 +55,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 11-5 | A | `/integrations`, Send a payment link form, 375 | Three choices are cut and cannot be read: | open |
 | 12-1 | A | Add credit drawer, 375, after Continue with a lower pack chosen (₹50,0 | Nothing on screen changes. | open |
 | 12-2 | A | Usage, large, 1440 and 1024: Spending (Spent, Calls, Phone number rent | A rupee figure breaks in the middle: | open |
-| 13-1 | A | Business profile, 1440 (and any width with a menu) | Typed answers are lost without a word when the owner presses a link in the sidebar. | open |
+| 13-1 | A | Business profile, 1440 (and any width with a menu) | Typed answers are lost without a word when the owner presses a link in the sidebar. | fixed ef25eb1 |
 | 13-2 | A | Messaging consent > Record drawer, 'They do not want messages', 375 | The chosen words are cut off in the drop-down: | open |
 | 14-1 | A | /admin/new, name and email filled, no business type, 1440 and 1024 | Pressing "Create and invite" does nothing you can see. | open |
 | 14-2 | A | /admin/announcements, New and Change drawer, 1440 | Pressing "Publish now" with an empty message shows nothing when the drawer is scrolled to its end: | open |
@@ -69,8 +69,8 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 15-12 | A | T/invoice, 375 (the client sees the same sheet) | The lines table shows only Description, SAC and part of Qty. | open |
 | 15-73 | A | T/commercials Agree new terms, waiver and bank-transfer forms; /admin/ | What was typed is lost without a question when the drawer is closed or the page left. | open |
 | 16-1 | A | prompt `?section=test`, 375 | The results table breaks: | open |
-| 16-2 | A | every page here, failed read, all widths | When a read fails with an ordinary server error there is no "Try again" button, and the notice does not say what failed: | open |
-| 17-1 | A | ops/dnc, release drawer, all widths. Seen | Pressing Cancel shows a green tick: | open |
+| 16-2 | A | every page here, failed read, all widths | When a read fails with an ordinary server error there is no "Try again" button, and the notice does not say what failed: | partly: Try again is back (00ee8da); naming what failed is open |
+| 17-1 | A | ops/dnc, release drawer, all widths. Seen | Pressing Cancel shows a green tick: | fixed adcaedc |
 | 17-2 | A | closure, closed with an erasure filed, all widths. Seen | The page contradicts itself about an irreversible act. | open |
 | 17-3 | A | ops/maintenance, read-only operator. Seen | An operator without the permission gets a live green "Schedule a window", and live Change / Call it off / End now. | open |
 | 18-1 | A | config, any Change drawer longer than the window (seen: Shared trial n | Save change and Use the default are cut by the bottom of the window: | open |
@@ -103,17 +103,17 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 01-23 | B | Client console closed for maintenance, all widths | The notice stands on the bare page, not in a panel, and is centred in a 672px column: | open |
 | 01-24 | B | AI help > See what more AI help costs, dialog, all widths | The month is printed as a machine code: | open |
 | 01-25 | B | New routine, Next with no name, all widths | 'Give the routine a name.' appears at the foot, about 230px below the Name field at 375; the field is not marked and gets no focus. | open |
-| 02-1 | B | Every button, chip, pill and field, all widths | Words sit 1.5 to 2.3 px above the middle. | open |
-| 02-2 | B | Any row with two kinds of control, desktop | Heights never match: | open |
+| 02-1 | B | Every button, chip, pill and field, all widths | Words sit 1.5 to 2.3 px above the middle. | fixed 2a4293d |
+| 02-2 | B | Any row with two kinds of control, desktop | Heights never match: | fixed 2a4293d |
 | 02-3 | B | Every confirm dialog and every ActionButton, desktop | A short label floats in a wide button: | open |
 | 02-5 | B | Labels, table heads, small buttons, all widths | Every "medium" weight shows as ordinary text, because Nilo has only 200, 400 and 600. | open |
-| 02-6 | B | Every form, all widths | Labels, help and error sentences are 12 px, while the look's small text is 13.5 and table text 15. | open |
-| 02-7 | B | Disabled text fields, all widths | A switched-off text field looks exactly like a live one: | open |
-| 02-9 | B | Tick boxes and round buttons, desktop and phone | 88 hand-made ones in 12, 13, 14, 16 and 20 px; about 25 name no colour, so the browser draws them blue; the rest come in two greens. | open |
+| 02-6 | B | Every form, all widths | Labels, help and error sentences are 12 px, while the look's small text is 13.5 and table text 15. | fixed 2a4293d |
+| 02-7 | B | Disabled text fields, all widths | A switched-off text field looks exactly like a live one: | fixed 2a4293d |
+| 02-9 | B | Tick boxes and round buttons, desktop and phone | 88 hand-made ones in 12, 13, 14, 16 and 20 px; about 25 name no colour, so the browser draws them blue; the rest come in two greens. | fixed fdead54 |
 | 02-10 | B | Lists with tick boxes on a phone (Leads, Callbacks) | In a card the first value stops 44 px short of the edge ("Hot" at 688, "3:12" at 732 under it), so the right column is ragged | open |
 | 02-11 | B | Copy button with words, 1024 and 375 | "Copy phone number" breaks in two: | open |
 | 02-12 | B | Calendar and date range, all widths | Day columns are uneven: | open |
-| 02-13 | B | Pointer over any button, desktop | The arrow stays an arrow on all buttons, menus, tabs and chips, but turns into a hand on links with the same look. | open |
+| 02-13 | B | Pointer over any button, desktop | The arrow stays an arrow on all buttons, menus, tabs and chips, but turns into a hand on links with the same look. | fixed fdead54 |
 | 03-3 | B | /c, /attention, /improve, /performance, broken | A server failure reads "We could not load this. | open |
 | 03-4 | B | /improve, broken | Seven of the nine cards share one read, so one failure prints seven identical red notices (nine in all; the page is 2,178px long on a phone). | open |
 | 03-6 | B | /c pinned cards, wide | Up and down arrows move a card, but at 1440 the cards stand side by side, so "down" moves it right. | open |
@@ -637,7 +637,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 18-45 | B | voice comparison, a round | What the scale means ("1 is robotic, 5 sounds like a person.") comes after both scales, just above Save | open |
 | 19-4 | B | /admin/ops/how-agents-speak #words and #sound · every width | Typed words are thrown away without asking. | open |
 | 19-5 | B | /admin/ops/how-agents-speak #words and #sound · every width | Remove acts at once and cannot be taken back. | open |
-| 19-6 | B | Both consoles, every screen that shows Telugu or Hindi without a langu | Telugu falls to whatever font the computer has. | open |
+| 19-6 | B | Both consoles, every screen that shows Telugu or Hindi without a langu | Telugu falls to whatever font the computer has. | fixed 2a4293d |
 | 19-7 | B | /admin/ops/how-agents-speak #listening · every width · list previews a | Telugu inside typewriter text is hard to read. | open |
 | 19-8 | B | /admin/ops/how-agents-speak #words, #sound · every width | English labels are drawn in the Telugu font and read out as Telugu. | open |
 | 19-9 | B | /admin/ops/how-agents-speak #words · 1440 and 375 | Two short words take a 90 px row. | open |
@@ -785,14 +785,14 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 02-15 | C | NumberField with a unit | "600" sits left of the middle and "seconds" hangs by the + sign, while a plain number is centred | open |
 | 02-16 | C | Date fields | The field shrinks (208 against 256) when it gets a clear button, so two dates in one form have different right edges; the x hangs outside the box | open |
 | 02-17 | C | Search box, phone | The hint is 12 px but typed text is 16, beside other fields whose hint is 16: | open |
-| 02-18 | C | Drawer, phone and desktop | Title 16 against the dialog's 17; description 13 against 15; on a phone its buttons sit small at the right while a dialog's fill the width | open |
+| 02-18 | C | Drawer, phone and desktop | Title 16 against the dialog's 17; description 13 against 15; on a phone its buttons sit small at the right while a dialog's fill the width | partly: sizes match the dialog's (5e5fd52); phone buttons are open |
 | 02-19 | C | Selection bar and filter tags, phone | "Clear selection" drops alone to a second line, 8 px in from the text above; "Clear all" 6 px in; both look out of line | open |
 | 02-20 | C | Announcement bar, phone | A 14-word title is cut to "Calls on 26 October may..." although half the width is free: | open |
 | 02-21 | C | Stat band, phone and 1024 | The small trend line sits beside the figure for "292" and drops under it for "Rs 2,882.00", so four figures have two shapes | open |
 | 02-22 | C | Clear against Studio cards | Same lines, 2 px apart: | open |
-| 02-23 | C | Confirm dialog after it worked | "Cancel" comes back to life beside "Removed" for about a second, offering to cancel what is done | open |
+| 02-23 | C | Confirm dialog after it worked | "Cancel" comes back to life beside "Removed" for about a second, offering to cancel what is done | fixed ef25eb1 |
 | 02-24 | C | Large and red buttons told to fill the width | Their words go to the left unless the screen adds its own centring by hand | open |
-| 02-25 | C | A `select` with an icon, desktop | 30 high beside 35.4 fields | open |
+| 02-25 | C | A `select` with an icon, desktop | 30 high beside 35.4 fields | fixed 2a4293d |
 | 02-26 | C | Tiny writing | Below the look's 13.5: | open |
 | 02-27 | C | Focus ring on the page ground | A white band between button and ring on the green-grey page; six ring styles in the kit | open |
 | 02-28 | C | Press, with reduced motion on | Filled, bordered and red buttons show nothing when pressed | open |
