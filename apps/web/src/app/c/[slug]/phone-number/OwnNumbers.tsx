@@ -19,7 +19,7 @@ import { Section } from "@/components/console/section";
  */
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -27,7 +27,6 @@ import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  MonoValue,
   NoticeBox,
   PRIMARY_BUTTON,
   ProblemNotice,
@@ -37,7 +36,7 @@ import {
   formatIST,
   formatPhone,
 } from "@/components/ui";
-import { formatPayableINR } from "@/lib/numberDisplay";
+import { formatINR, formatPayableINR } from "@/lib/numberDisplay";
 import { useAgents } from "@/lib/api/agents";
 import { ApiProblem } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -59,7 +58,9 @@ import {
   type OwnNumbersStatus,
   type PurchasedOwnNumber,
 } from "@/lib/api/ownNumbers";
+import { useNewNumber } from "@/lib/api/newNumbers";
 import { useClientRealm } from "@/lib/api/session";
+import { useShellWallet } from "@/lib/api/wallet";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { lookup } from "@/lib/lookup";
 
@@ -128,11 +129,12 @@ export function firstPeriodSentence(period: FirstPeriod, inrPerMonth: string | n
  * because nothing in it can be done yet and "Waiting" would read as if we were the ones
  * holding it up.
  */
-type StepState = "done" | "now" | "waiting" | "later";
+type StepState = "done" | "now" | "refused" | "waiting" | "later";
 
 const STEP_BADGE: Record<Exclude<StepState, "later">, { text: string; tone: NoticeTone }> = {
   done: { text: "Done", tone: "ok" },
   now: { text: "Next step", tone: "warn" },
+  refused: { text: "Not approved", tone: "stop" },
   waiting: { text: "Waiting", tone: "neutral" },
 };
 
@@ -145,26 +147,25 @@ function StepRow({
   index: number;
   title: string;
   state: StepState;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const badge = state === "later" ? null : STEP_BADGE[state];
   return (
     <li className="py-4 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className={`text-body font-semibold ${state === "later" ? "text-ink-muted" : "text-ink"}`}>
+      <div className="flex items-start justify-between gap-2 sm:justify-start">
+        <h3 className={`min-w-0 text-body font-semibold ${state === "later" ? "text-ink-muted" : "text-ink"}`}>
           {index}. {title}
         </h3>
         {badge && (
           <StatusPill tone={badge.tone}>{badge.text}</StatusPill>
         )}
       </div>
-      <div className="mt-1 space-y-2 text-body text-ink-muted">{children}</div>
+      <div className="mt-1 space-y-2 text-body text-ink-muted empty:hidden">{children}</div>
     </li>
   );
 }
 
 const KYC_COPY: Record<string, string> = {
-  verified: "Your business is verified.",
   submitted: "Your documents are with our review team.",
   in_review: "Your documents are with our review team.",
   rejected: "Not verified. See what to fix.",
@@ -179,8 +180,6 @@ const KYC_COPY: Record<string, string> = {
 const DETAILS_COPY: Record<string, string> = {
   none: "We send them for approval. Nothing for you to do.",
   submitted: "Being checked.",
-  accepted: "Approved.",
-  rejected: "Not approved.",
   needs_gst: "Needs your GST registration. Please contact us.",
   unknown: "Status unclear. We keep checking.",
 };
@@ -214,8 +213,8 @@ function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "tria
     stage === "trial"
       ? "Trial calls use a shared number. Add credit for yours."
       : status.trial === "ended"
-        ? "Your trial has ended. Add credit to get a number."
-        : "Add credit to get your own number.";
+        ? "Your trial has ended."
+        : null;
 
   return (
     <Section
@@ -227,7 +226,7 @@ function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "tria
       }
     >
       <div className="space-y-4">
-        <p className="text-body text-ink">{lead}</p>
+        {lead && <p className="text-body text-ink">{lead}</p>}
         <Link
           href={href(`/c/${session.orgSlug}/billing?tab=credits`)}
           className={`${PRIMARY_BUTTON} w-full justify-center sm:w-auto`}
@@ -245,7 +244,7 @@ function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "tria
                 </p>
               )}
             </StepRow>
-            <StepRow index={2} title="Business details for phone numbers" state="later">
+            <StepRow index={2} title="Business details" state="later">
               <p>We send them for approval.</p>
             </StepRow>
             <StepRow index={3} title="Buy a number" state="later">
@@ -282,6 +281,7 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
   const detailsStatus = status.business_status ?? "none";
   const detailsDone = detailsStatus === "accepted" && status.step !== "business_details";
   const ready = status.step === "ready";
+  const [hasBought, setHasBought] = useState(false);
   // The details are sent for the owner, so the owner has something to do only when the review needs
   // a correction or a GST registration from them; otherwise the step waits on us.
   const ownerActsOnDetails =
@@ -297,9 +297,9 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
             title="Verify your business"
             state={kycDone ? "done" : kycWithUs ? "waiting" : "now"}
           >
-            <p>{lookup(KYC_COPY, status.kyc_status) ?? KYC_COPY.not_started}</p>
+            {!kycDone && <p>{lookup(KYC_COPY, status.kyc_status) ?? KYC_COPY.not_started}</p>}
             {!kycDone && !kycWithUs && (
-              <Link href={verifyHref} className={SECONDARY_BUTTON_SM}>
+              <Link href={verifyHref} className={PRIMARY_BUTTON}>
                 Verify your business
               </Link>
             )}
@@ -307,22 +307,20 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
 
           <StepRow
             index={2}
-            title="Business details for phone numbers"
-            state={detailsDone ? "done" : ownerActsOnDetails ? "now" : "waiting"}
+            title="Business details"
+            state={detailsDone ? "done" : detailsStatus === "rejected" ? "refused" : ownerActsOnDetails ? "now" : "waiting"}
           >
             {!kycDone ? (
               <p>Starts after step 1.</p>
-            ) : (
+            ) : detailsDone ? null : (
               <>
-                <p>{detailsSentence(status)}</p>
+                {detailsStatus !== "rejected" && <p>{detailsSentence(status)}</p>}
                 {status.business_submitted_at && detailsStatus === "submitted" && (
                   <p className={FIELD_HINT}>Sent {formatIST(status.business_submitted_at)}.</p>
                 )}
                 {status.business_review_note && detailsStatus === "rejected" && (
-                    <NoticeBox tone="stop" title="What the review said">
-                      <p className="mt-1">{status.business_review_note}</p>
-                    </NoticeBox>
-                  )}
+                  <p className="max-w-prose text-ink">{status.business_review_note}</p>
+                )}
                 {/* The details sent are the verified ones, which Verify your business no
                     longer lets the owner change, so a correction goes through us. */}
                 {detailsStatus === "rejected" && (
@@ -345,7 +343,7 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
             )}
           </StepRow>
 
-          <StepRow index={3} title="Buy a number" state={ready ? "now" : "waiting"}>
+          <StepRow index={3} title="Buy a number" state={hasBought ? "done" : ready ? "now" : "waiting"}>
             {status.inr_per_month !== null && (
               <p>{formatPayableINR(status.inr_per_month)} a month per number.</p>
             )}
@@ -353,18 +351,21 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
               <p>Not on sale yet. We will tell you.</p>
             ) : !ready ? (
               <p>Opens after steps 1 and 2.</p>
-            ) : null}
+            ) : (
+              <>
+                <RestrictionNote reason={write.reason} />
+                <BuyOwnNumber
+                  onBought={() => setHasBought(true)}
+                  canBuy={write.allowed}
+                  unconfirmed={status.unconfirmed_number ?? null}
+                  inrPerMonth={status.inr_per_month}
+                />
+              </>
+            )}
           </StepRow>
         </ol>
 
-        <RestrictionNote reason={write.reason} />
-        {ready && (
-          <BuyOwnNumber
-            canBuy={write.allowed}
-            unconfirmed={status.unconfirmed_number ?? null}
-            inrPerMonth={status.inr_per_month}
-          />
-        )}
+        {!ready && <RestrictionNote reason={write.reason} />}
       </div>
     </Section>
   );
@@ -377,11 +378,13 @@ function BuyOwnNumber({
   canBuy,
   unconfirmed,
   inrPerMonth,
+  onBought,
 }: {
   canBuy: boolean;
   /** A number asked for and never confirmed: it may be ours already, so no search lists it. */
   unconfirmed: string | null;
   inrPerMonth: string | null;
+  onBought: () => void;
 }) {
   const { session, href } = useClientRealm();
   const cities = useOwnNumberCities(session, true);
@@ -405,6 +408,13 @@ function BuyOwnNumber({
   // The calling-numbers statement ticked on this purchase (D-1116), or null.
   const [declaring, setDeclaring] = useState<CallingNumbersAtPurchase | null>(null);
   const [boughtDeclaring, setBoughtDeclaring] = useState(false);
+  const boughtNotice = useRef<HTMLDivElement>(null);
+  // Bought from low in a long list, the notice is above the screen: focus brings it into view.
+  useEffect(() => {
+    if (!bought) return undefined;
+    const frame = window.requestAnimationFrame(() => boughtNotice.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [bought]);
 
   const creditsHref = href(`/c/${session.orgSlug}/billing?tab=credits`);
 
@@ -418,7 +428,7 @@ function BuyOwnNumber({
 
   if (cities.isLoading) return <Skeleton rows={2} label="Loading cities" />;
   if (cities.error || !cities.data) {
-    return <ProblemNotice error={cities.error ?? new Error("The list of cities did not load.")} onRetry={() => void cities.refetch()} />;
+    return <ProblemNotice what="The cities did not load." error={cities.error ?? new Error("The list of cities did not load.")} onRetry={() => void cities.refetch()} />;
   }
 
   const numbers = available.data?.numbers;
@@ -428,12 +438,9 @@ function BuyOwnNumber({
   const direction: OwnNumberDirection = chosenAgent?.direction === "outbound" ? "outbound" : "both";
 
   return (
-    <section aria-labelledby="buy-own-number" className="space-y-3 border-t border-line pt-4">
-      <h3 id="buy-own-number" className="text-body font-semibold text-ink">
-        Choose a number
-      </h3>
-
+    <div className="space-y-3 pt-1">
       {bought && (
+        <div ref={boughtNotice} tabIndex={-1} className="scroll-mt-24 rounded-card focus:outline-none">
         <NoticeBox
           tone="ok"
           title={`${formatPhone(bought.e164)} is yours`}
@@ -448,6 +455,7 @@ function BuyOwnNumber({
           )}
           {boughtTakesCalls && <BoughtNumberLine lineId={bought.inbound_line_id ?? null} />}
         </NoticeBox>
+        </div>
       )}
 
       {unconfirmed !== null && chosen === null && (
@@ -477,7 +485,7 @@ function BuyOwnNumber({
       ) : (
         <form
           noValidate
-          className="flex flex-wrap items-end gap-3"
+          className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
           onSubmit={(event) => {
             event.preventDefault();
             if (!city) return;
@@ -514,7 +522,7 @@ function BuyOwnNumber({
           </label>
           <ActionButton
             type="submit"
-            variant="secondary-sm"
+            variant="secondary"
             status={available.isFetching ? "pending" : "idle"}
             pendingLabel="Searching…"
             disabled={!city}
@@ -540,28 +548,24 @@ function BuyOwnNumber({
           <>
             <ul className="divide-y divide-line">
               {numbers.map((offer) => (
-                <li
-                  key={offer.number}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
-                >
-                  <div>
-                    <MonoValue className="text-ink">{formatPhone(offer.e164)}</MonoValue>
-                    {offer.city && <p className="mt-1 text-meta text-ink-muted">{offer.city}</p>}
+                <li key={offer.number} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold tabular-nums text-ink">{formatPhone(offer.e164)}</p>
+                    <p className="mt-0.5 text-meta tabular-nums text-ink-muted">
+                      {offer.city}
+                      {offer.city && offer.inr_per_month !== null ? " · " : null}
+                      {offer.inr_per_month !== null && `${formatPayableINR(offer.inr_per_month)} a month`}
+                    </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {offer.inr_per_month !== null && (
-                      <span className="text-body font-semibold tabular-nums text-ink">{formatPayableINR(offer.inr_per_month)} a month</span>
-                    )}
-                    <button
-                      type="button"
-                      className={SECONDARY_BUTTON_SM}
-                      disabled={!canBuy}
-                      aria-label={`Buy ${formatPhone(offer.e164)}`}
-                      onClick={() => open(offer)}
-                    >
-                      Buy
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className={SECONDARY_BUTTON_SM}
+                    disabled={!canBuy}
+                    aria-label={`Buy ${formatPhone(offer.e164)}`}
+                    onClick={() => open(offer)}
+                  >
+                    Buy
+                  </button>
                 </li>
               ))}
             </ul>
@@ -595,13 +599,14 @@ function BuyOwnNumber({
                   setBoughtTakesCalls(direction !== "outbound");
                   setBoughtDeclaring(declaring !== null);
                   setChosen(null);
+                  onBought();
                 },
               },
             )
           }
         >
           {chosen.inr_per_month !== null && (
-            <p className="text-ink">{formatPayableINR(chosen.inr_per_month)} a month while you keep it.</p>
+            <BuyPrice inrPerMonth={chosen.inr_per_month} />
           )}
           <p>Registered in your business&apos;s name.</p>
           <label className="block">
@@ -657,7 +662,26 @@ function BuyOwnNumber({
           )}
         </ConfirmDialog>
       )}
-    </section>
+    </div>
+  );
+}
+
+/**
+ * What pressing Buy costs. A prepaid account is debited the first month on the spot
+ * (`billing/number_rental.py`). An invoiced one is not, and neither is one whose old number this
+ * replaces, so they are told the monthly price alone.
+ */
+function BuyPrice({ inrPerMonth }: { inrPerMonth: string }) {
+  const { session } = useClientRealm();
+  const wallet = useShellWallet(session);
+  const replaces = (useNewNumber(session).data?.old_numbers.length ?? 0) > 0;
+  const price = formatPayableINR(inrPerMonth);
+  if (!wallet?.prepaid || replaces) return <p className="text-ink">{price} a month while you keep it.</p>;
+  return (
+    <>
+      <p className="text-ink">{price} from your credit now, then every month you keep it.</p>
+      <p>You have {formatINR(wallet.balance_inr)} of credit.</p>
+    </>
   );
 }
 
@@ -692,14 +716,19 @@ function BoughtNumberLine({ lineId }: { lineId: string | null }) {
 export function ReleaseOwnNumber({ numberId, e164 }: { numberId: string; e164: string }) {
   const { session } = useClientRealm();
   const release = useReleaseOwnNumber(session);
-  const releaseFeedback = useActionFeedback(release, { errorDisplay: "inline" });
+  // The row goes with the number, so the outcome is said in a toast.
+  const releaseFeedback = useActionFeedback(release, {
+    errorDisplay: "inline",
+    successToast: (out) =>
+      out.released ? `${formatPhone(e164)} is given up. Its monthly charge has stopped.` : null,
+  });
   const write = useWriteAccess(session, "org:manage", "give a phone number up");
   const [confirming, setConfirming] = useState(false);
 
   if (release.data?.released) {
     return (
       <p className="text-body text-ink-muted">
-        {formatPhone(e164)} is released. Its monthly charge has stopped.
+        {formatPhone(e164)} is given up. Its monthly charge has stopped.
       </p>
     );
   }
@@ -715,14 +744,14 @@ export function ReleaseOwnNumber({ numberId, e164 }: { numberId: string; e164: s
           setConfirming(true);
         }}
       >
-        Release this number
+        Give up this number
       </button>
       {confirming && (
         <ConfirmDialog
-          title={`Release ${formatPhone(e164)}`}
-          confirmLabel="Release it for good"
-          pendingLabel="Releasing…"
-          successLabel="Released"
+          title={`Give up ${formatPhone(e164)}?`}
+          confirmLabel="Give it up for good"
+          pendingLabel="Giving it up…"
+          successLabel="Given up"
           status={releaseFeedback.status}
           error={null}
           onCancel={() => setConfirming(false)}
@@ -730,13 +759,9 @@ export function ReleaseOwnNumber({ numberId, e164 }: { numberId: string; e164: s
             release.mutate(numberId, { onSuccess: () => setConfirming(false) })
           }
         >
-          <NoticeBox tone="warn">
-            <ul className="list-disc space-y-1 pl-4">
-              <li>Permanent. It stops ringing now.</li>
-              <li>Anyone may take it next. You cannot get it back.</li>
-              <li>No refund for this month. The monthly charge stops.</li>
-            </ul>
-          </NoticeBox>
+          <p className="text-ink">It stops ringing now, and you cannot get it back.</p>
+          <p>Anyone may take it next.</p>
+          <p>No refund for this month. The monthly charge stops.</p>
           <OwnNumberProblem error={release.error} />
         </ConfirmDialog>
       )}

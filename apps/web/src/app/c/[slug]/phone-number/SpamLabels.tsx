@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, ShieldAlert } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 
 import { Disclosure, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { Why } from "@/components/why";
@@ -43,18 +43,15 @@ export function SpamLabels() {
     <Disclosure
       title={SPAM_COPY.title}
       subtitle={SPAM_COPY.closed}
-      icon={<ShieldAlert className="h-4 w-4" />}
       headingLevel={2}
     >
       <ol className="list-decimal space-y-3 pl-5 text-body text-ink">
         <li>
-          {SPAM_COPY.save}
-          <Why>{SPAM_WHY.save}</Why>
+          {SPAM_COPY.save} <Why inline>{SPAM_WHY.save}</Why>
         </li>
         <li className="space-y-2">
-          <span>
-            {SPAM_COPY.register}
-            <Why>{SPAM_WHY.register}</Why>
+          <span className="block">
+            {SPAM_COPY.register} <Why inline>{SPAM_WHY.register}</Why>
           </span>
           <a
             href={HIYA_REGISTRATION_URL}
@@ -67,8 +64,7 @@ export function SpamLabels() {
           </a>
         </li>
         <li>
-          {SPAM_COPY.pause}
-          <Why>{SPAM_WHY.pause}</Why>
+          {SPAM_COPY.pause} <Why inline>{SPAM_WHY.pause}</Why>
         </li>
       </ol>
     </Disclosure>

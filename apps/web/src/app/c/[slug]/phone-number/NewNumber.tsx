@@ -15,7 +15,6 @@ import { Section } from "@/components/console/section";
 import { FileDrop } from "@/components/fileDrop";
 import {
   FIELD,
-  FIELD_LABEL,
   NoticeBox,
   PRIMARY_BUTTON,
   ProblemNotice,
@@ -53,15 +52,17 @@ const PLACE: Record<Exclude<NewNumber["step"], "not_started" | "done" | "waiting
   callers: 4,
 };
 
+const PLACE_NAMES = ["your papers", "the approval", "your number", "your callers"];
+
 export function NewNumberTask({ task }: { task: NewNumber }) {
   if (task.step === "not_started" || task.step === "done") return null;
   const place = task.step === "waiting" ? (task.e164 ? 3 : 2) : PLACE[task.step];
   return (
     <Section panel title="Your new number">
       <div className="space-y-4">
-        <p className="text-meta tabular-nums text-ink-muted">Step {place} of 4</p>
+        <p className="text-meta tabular-nums text-ink-muted">Step {place} of 4: {PLACE_NAMES[place - 1]}</p>
         {/* First: it says why we ask, which the form below it does not. */}
-        <FromUs note={task.note} />
+        <FromUs note={task.note} tone={task.step === "waiting" ? "neutral" : "warn"} />
         <Body task={task} />
       </div>
     </Section>
@@ -69,10 +70,10 @@ export function NewNumberTask({ task }: { task: NewNumber }) {
 }
 
 /** What we wrote to this business about its step. */
-function FromUs({ note }: { note: string | null }) {
+function FromUs({ note, tone = "neutral" }: { note: string | null; /** `warn` when this step waits on the business. */ tone?: "neutral" | "warn" }) {
   if (!note) return null;
   return (
-    <NoticeBox tone="neutral" title="From us">
+    <NoticeBox tone={tone} title="From us">
       <p className="mt-1 whitespace-pre-line">{note}</p>
     </NoticeBox>
   );
@@ -174,7 +175,7 @@ function Says({
 }) {
   return (
     <div className="space-y-3">
-      {number && <p className="font-mono text-heading tabular-nums text-ink">{formatPhone(number)}</p>}
+      {number && <p className="text-heading tabular-nums text-ink">{formatPhone(number)}</p>}
       <p className="max-w-prose text-body text-ink">{lead}</p>
       {children}
       {action}
@@ -211,12 +212,13 @@ function Certificate({ wanted }: { wanted: CertificateKind }) {
   const [sending, setSending] = useState<{ file: File; percent: number | null } | null>(null);
   return (
     <div className="space-y-3">
-      <p className="text-body text-ink">{CERTIFICATE_LEAD[wanted]}</p>
-      {wanted === "registration" && (
-        <label className="block max-w-xs">
-          <span className={FIELD_LABEL}>Which one</span>
+      {wanted === "gst" ? (
+        <p className="text-body text-ink">{CERTIFICATE_LEAD.gst}</p>
+      ) : (
+        <label className="block">
+          <span className="block text-body text-ink">{CERTIFICATE_LEAD.registration}</span>
           <select
-            className={FIELD}
+            className={`${FIELD} sm:max-w-80`}
             value={kind}
             onChange={(event) => setKind(event.target.value as typeof kind)}
           >
@@ -273,7 +275,7 @@ function Callers({ task }: { task: NewNumber }) {
     <div className="space-y-4">
       <Says number={task.e164} lead="Your new number is answering. Send your callers to it." />
       {still.length > 0 && forwarding.error != null && (
-        <ProblemNotice error={forwarding.error} onRetry={() => void forwarding.refetch()} />
+        <ProblemNotice what="Your existing number did not load." error={forwarding.error} onRetry={() => void forwarding.refetch()} />
       )}
       {still.length > 0 && forwarding.isLoading && <Skeleton rows={1} label="Loading your existing number" />}
       {still.length > 0 && newId && (
@@ -328,7 +330,9 @@ function Forwarded({ line, newId, canMove }: { line: ForwardedLine; newId: strin
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
       <div className="min-w-0">
-        <p className="text-body tabular-nums text-ink">{formatPhone(line.e164)}</p>
+        <p className="text-body text-ink">
+          Your number <span className="whitespace-nowrap tabular-nums">{formatPhone(line.e164)}</span>
+        </p>
         <p className="text-meta text-ink-muted">
           {moved ? "Dial the new code on that phone, then test it." : "Still goes to your old number."}
         </p>
@@ -371,12 +375,12 @@ export function AskForANumber() {
   const feedback = useActionFeedback(ask, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "ask for a number");
   return (
-    <NoticeBox
-      tone="neutral"
-      title="Get a number in your business's name"
-      action={
+    <Section panel title="Get a number in your business's name">
+      <div className="space-y-3">
+        <p className="text-body text-ink-muted">We get it for you and show each step here.</p>
+        <ProblemNotice error={ask.error} />
         <ActionButton
-          variant="primary-sm"
+          className="w-full sm:w-auto"
           status={feedback.status}
           pendingLabel="Asking…"
           successLabel="Asked"
@@ -385,10 +389,8 @@ export function AskForANumber() {
         >
           Ask for a number
         </ActionButton>
-      }
-    >
-      <p className="mt-1">We get it for you and show each step here.</p>
-      <ProblemNotice error={ask.error} />
-    </NoticeBox>
+        <RestrictionNote reason={write.reason} />
+      </div>
+    </Section>
   );
 }

@@ -49,7 +49,7 @@ function Statement({
       <label className="flex items-start gap-3 text-body text-ink touch:min-h-11">
         <input
           type="checkbox"
-          className="mt-0.5 h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5"
+          className="mt-0.5 shrink-0"
           checked={checked}
           disabled={disabled}
           onChange={(event) => onChange(event.target.checked)}
@@ -84,7 +84,7 @@ export function PurchaseCallingNumberTick({
   const numbers = confirmationList(data, e164);
   return (
     <fieldset className="space-y-2">
-      <legend className="text-body font-medium text-ink">Will your agents call out from it?</legend>
+      <legend className="text-body font-semibold text-ink">Will your agents call out from it?</legend>
       <Statement
         data={data}
         numbers={numbers}
@@ -115,7 +115,11 @@ export function ConfirmCallingNumber({ e164 }: { e164: string }) {
   const { session } = useClientRealm();
   const declaration = useCallingNumbers(session);
   const declare = useDeclareCallingNumbers(session);
-  const feedback = useActionFeedback(declare, { errorDisplay: "inline" });
+  // Confirming takes this notice off the page, so the outcome is said in a toast.
+  const feedback = useActionFeedback(declare, {
+    errorDisplay: "inline",
+    successToast: `${formatPhone(e164)} confirmed as a calling number`,
+  });
   const write = useWriteAccess(session, "org:manage", "confirm calling numbers");
   const [ticked, setTicked] = useState(false);
 
@@ -131,8 +135,7 @@ export function ConfirmCallingNumber({ e164 }: { e164: string }) {
         <ActionButton
           variant="secondary-sm"
           status={feedback.status}
-          disabled={!allowed}
-          waitingFor={allowed && !ticked ? "Tick the statement above first." : null}
+          disabled={!allowed || !ticked}
           pendingLabel="Confirming…"
           successLabel="Confirmed"
           onClick={() =>

@@ -21,8 +21,9 @@ export function AddCallLine({ session }: { session: Session }) {
   const write = useWriteAccess(session, "org:manage", "add calls at once");
   const feedback = useActionFeedback(add, {
     errorDisplay: "inline",
+    // Sent to our team, the line under the button says so and stays.
     successToast: (out) =>
-      out.outcome === "raised" ? `Added. You now have ${callsAtOnce(out.call_lines)}.` : "Sent to our team",
+      out.outcome === "raised" ? `Added. You now have ${callsAtOnce(out.call_lines)}.` : null,
   });
   const data = lines.data;
   if (!data || data.on_trial) return null;
@@ -39,7 +40,7 @@ export function AddCallLine({ session }: { session: Session }) {
           status={feedback.status}
           pendingLabel="Adding"
           successLabel={add.data?.outcome === "queued" ? "Sent" : "Added"}
-          disabled={!write.allowed}
+          disabled={!write.allowed || queued !== null}
           title={write.allowed ? undefined : (write.reason ?? undefined)}
           onClick={() => feedback.run(data.call_lines + 1)}
         >

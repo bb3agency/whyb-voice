@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { ToastProvider } from "@/components/arc/toast";
 import { firstPeriodSentence } from "@/app/c/[slug]/phone-number/OwnNumbers";
 import PhoneNumberPage from "@/app/c/[slug]/phone-number/page";
 import VerifyBusinessPage from "@/app/c/[slug]/verify-business/page";
@@ -170,7 +171,7 @@ describe("what the page shows for the account's state", () => {
     expect(await screen.findByRole("heading", { name: "Add credit to get your own phone number" })).toBeTruthy();
     expect(
       screen.getByText(
-        "Your trial has ended. Add credit to get a number.",
+        "Your trial has ended.",
       ),
     ).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "Add credit" })[0].getAttribute("href")).toContain(CREDITS_HREF);
@@ -570,26 +571,35 @@ describe("releasing a number", () => {
       }),
     );
     expect(await screen.findByText("+91 80123 45671")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Release this number" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Give up this number" })).toBeNull();
   });
 
   it("warns that it is permanent and this month is not refunded, then releases", async () => {
+    // The number leaves the list on success, so the words must outlive its row.
+    let numbers = held;
     const { calls } = await renderClientPage(
-      <PhoneNumberPage />,
+      <ToastProvider>
+        <PhoneNumberPage />
+      </ToastProvider>,
       routes(status(), {
-        "/v1/campaigns/numbers": held,
-        [`POST ${OWN_NUMBERS_PATHS.release(NUMBER_ID)}`]: { number_id: NUMBER_ID, released: true },
+        "/v1/campaigns/numbers": () => numbers,
+        [`POST ${OWN_NUMBERS_PATHS.release(NUMBER_ID)}`]: () => {
+          numbers = [];
+          return { number_id: NUMBER_ID, released: true };
+        },
       }),
     );
-    fireEvent.click(await enabledButton("Release this number"));
+    fireEvent.click(await enabledButton("Give up this number"));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Permanent. It stops ringing now./)).toBeTruthy();
+    expect(within(dialog).getByText(/It stops ringing now, and you cannot get it back/)).toBeTruthy();
     expect(within(dialog).getByText(/Anyone may take it next/)).toBeTruthy();
     expect(within(dialog).getByText(/No refund for this month\. The monthly charge stops\./)).toBeTruthy();
     expect(bodies(calls, OWN_NUMBERS_PATHS.release(NUMBER_ID))).toHaveLength(0);
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Release it for good" }));
-    expect(await screen.findByText(/is released\. Its monthly charge has stopped\./)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Give it up for good" }));
+    const said = /is given up\. Its monthly charge has stopped\./;
+    expect((await screen.findAllByText(said)).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getAllByText(said)).toHaveLength(1));
     expect(bodies(calls, OWN_NUMBERS_PATHS.release(NUMBER_ID))).toEqual([{ confirm: true }]);
   });
 });
@@ -648,7 +658,7 @@ describe("a held number (D-860)", () => {
       routes(status(), { "/v1/campaigns/numbers": [heldNumber] }),
     );
     expect(await screen.findByText("Calls stopped. Add credit to keep this number.")).toBeTruthy();
-    expect(screen.getByText("Released on Saturday, 7 November.")).toBeTruthy();
+    expect(screen.getByText("You lose it on Saturday, 7 November.")).toBeTruthy();
     expect(screen.getByText("Calls stopped")).toBeTruthy();
     const topUp = screen.getAllByRole("link", { name: "Add credit" });
     expect(topUp.some((link) => link.getAttribute("href") === CREDITS_HREF)).toBe(true);
@@ -663,7 +673,7 @@ describe("a held number (D-860)", () => {
       routes(status(), { "/v1/campaigns/numbers": [{ ...heldNumber, release_at: null }] }),
     );
     expect(await screen.findByText("Calls stopped. Add credit to keep this number.")).toBeTruthy();
-    expect(screen.getByText("Released soon.")).toBeTruthy();
+    expect(screen.getByText("You lose it soon.")).toBeTruthy();
   });
 });
 

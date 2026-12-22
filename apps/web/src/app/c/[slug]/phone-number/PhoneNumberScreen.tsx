@@ -8,11 +8,12 @@ import { AgentMark } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatCountOf, formatPhone } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatCountOf, formatPhone } from "@/components/ui";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { useAgents, type Agent } from "@/lib/api/agents";
 import { useCampaignNumbers, type CampaignNumber } from "@/lib/api/campaigns";
 import { callsAtOnce, useMyCallLines } from "@/lib/api/callLines";
+import { useCallerMessages } from "@/lib/api/callerMessages";
 import { useNewNumber } from "@/lib/api/newNumbers";
 import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientRealm } from "@/lib/api/session";
@@ -52,7 +53,7 @@ export function PhoneNumberScreen() {
         summary={
           <>
             The numbers your agents answer and call from.
-            {section === FROM_WHYB_SECTION ? <NumbersSentence /> : null}
+            <NumbersSentence />
           </>
         }
       />
@@ -84,11 +85,15 @@ function NumbersSentence() {
     (number) => numberState(number, agents.find((agent) => agent.id === number.agent_id), false).tone === "ok",
   ).length;
   const stopped = rows.filter((number) => number.held).length;
+  const idle = rows.filter(
+    (number) => numberState(number, agents.find((agent) => agent.id === number.agent_id), false) === NO_AGENT_YET,
+  ).length;
   return (
     <>
       {" "}
       <b>{formatCountOf(rows.length, "number")}</b>, {formatCount(ready)} ready
-      {stopped > 0 ? <>, {formatCount(stopped)} stopped</> : null}.{lines ? <> {callsAtOnce(lines.call_lines)}.</> : null}
+      {stopped > 0 ? <>, {formatCount(stopped)} stopped</> : null}
+      {idle > 0 ? <>, {formatCount(idle)} without an agent</> : null}.{lines ? <> {callsAtOnce(lines.call_lines)}.</> : null}
     </>
   );
 }
@@ -112,6 +117,8 @@ function WhybNumbers() {
   // get one, and buying one where its calls are leaving would be money spent on nothing. Where it
   // buys its own, choosing it is that one thing, so the buying screen stands in for the task.
   const newNumber = useNewNumber(session);
+  const callLines = useMyCallLines(session);
+  const messages = useCallerMessages(session);
   const buying =
     newNumber.data !== undefined && own.data?.available !== false && doneByBuying(newNumber.data);
   const moving =
@@ -140,8 +147,24 @@ function WhybNumbers() {
       <TrialLockNotice lock="numbers" />
     </Panel>
   ) : (
-    <Panel>{none || left ? <AskForANumber /> : <AskForAnother />}</Panel>
+    none || left ? <AskForANumber /> : <AskForAnother />
   );
+
+  // One outage is one notice: every read of this screen failing together is our service
+  // out of reach, and a list of what each would have shown says nothing more.
+  if (numbers.error && own.error && newNumber.error && callLines.error) {
+    return (
+      <Panel>
+        <ProblemNotice
+          what="Your phone numbers did not load."
+          error={numbers.error}
+          onRetry={() => {
+            for (const read of [numbers, own, newNumber, agents, callLines, messages]) void read.refetch();
+          }}
+        />
+      </Panel>
+    );
+  }
 
   return (
     <PageColumns
@@ -217,8 +240,8 @@ function WhybNumbers() {
 /** One more, where numbers are not picked and paid for on this screen: we add it when asked. */
 function AskForAnother() {
   return (
-    <NoticeBox
-      tone="neutral"
+    <Section
+      panel
       title="Need another number?"
       action={
         <a className={SECONDARY_BUTTON_SM} href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("A phone number")}`}>
@@ -226,8 +249,8 @@ function AskForAnother() {
         </a>
       }
     >
-      Tell us your city and we will add one here for you.
-    </NoticeBox>
+      <p className="text-body text-ink-muted">Tell us your city and we will add one here for you.</p>
+    </Section>
   );
 }
 
@@ -235,6 +258,8 @@ const SECTIONS: SegmentedOption[] = [
   { value: FROM_WHYB_SECTION, label: "From WHYB Voice" },
   { value: EXISTING_SECTION, label: "Your existing number" },
 ];
+
+const NO_AGENT_YET = { text: "No agent yet", tone: "neutral" } as const;
 
 /** A number's state in a word. `old`: calls no longer run where it is, so it waits for the new
  *  number and not for us. */
@@ -245,7 +270,7 @@ function numberState(
 ): { text: string; tone: "ok" | "warn" | "stop" | "neutral" } {
   if (number.held) return { text: "Calls stopped", tone: "stop" };
   if (!number.supplied_by_us && number.dlt_status !== "registered") return { text: "Registration in progress", tone: "neutral" };
-  if (agent === undefined || agent.status === "archived") return { text: "No agent yet", tone: "neutral" };
+  if (agent === undefined || agent.status === "archived") return NO_AGENT_YET;
   // Only a switched-on agent answers or calls (`engine_numbers.wanted_attachment` needs
   // `live`). An answering number is Ready only once the platform routes it (`answerable`);
   // until then it is still being set up, which is ours to finish, not the owner's.
@@ -300,7 +325,7 @@ function NumberCard({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {/* The client's OWN number, not a called party's (hard rule 6 is about those). */}
-        <p className="font-mono text-[19px] leading-7 font-semibold tabular-nums text-ink">{formatPhone(number.e164)}</p>
+        <p className="text-base font-semibold tabular-nums text-ink">{formatPhone(number.e164)}</p>
         <StatusPill tone={status.tone}>{status.text}</StatusPill>
       </div>
       {(doing !== null || (agent !== undefined && agent.status !== "live")) && (
@@ -323,7 +348,8 @@ function NumberCard({
         <p className="text-body text-ink-muted">To call out again, get a new number below.</p>
       )}
       <HeldNumberLine number={number} topUpHref={href(`/c/${session.orgSlug}/billing?tab=credits`)} />
-      <ConfirmCallingNumber e164={number.e164} />
+      {/* One notice at a time, the worst first: a held number loses its calls whatever is confirmed. */}
+      {!number.held && <ConfirmCallingNumber e164={number.e164} />}
       <NumberAssignment
         numberId={number.id}
         currentAgentId={number.agent_id ?? null}

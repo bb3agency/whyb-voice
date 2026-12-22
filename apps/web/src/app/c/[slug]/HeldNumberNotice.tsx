@@ -3,8 +3,17 @@
 import Link from "next/link";
 
 import { TEXT_ACTION } from "@/components/console/section";
-import { NoticeBox, formatISTDay } from "@/components/ui";
+import { NoticeBox, SECONDARY_BUTTON, formatISTDay } from "@/components/ui";
 import type { CampaignNumber } from "@/lib/api/campaigns";
+import { useWriteAccess } from "@/lib/api/hooks";
+import { useClientRealm } from "@/lib/api/session";
+
+/** The page the button opens is closed to staff, so they are told who can act instead. */
+const ASK_OWNER = "Ask the account owner to add credit.";
+
+function useCanAddCredit(): boolean {
+  return useWriteAccess(useClientRealm().session, "org:manage", "add credit").allowed;
+}
 
 /**
  * A HELD NUMBER (D-860): the account's credit has been below zero for too long, so calls to
@@ -23,6 +32,7 @@ export function HeldNumberNotice({
   numbers: CampaignNumber[];
   topUpHref: string;
 }) {
+  const canAddCredit = useCanAddCredit();
   const held = numbers.filter((number) => number.held);
   if (held.length === 0) return null;
   const days = held
@@ -38,13 +48,16 @@ export function HeldNumberNotice({
       role="alert"
       title={`Calls stopped. Add credit to keep your ${plural ? "numbers" : "number"}.`}
       action={
-        <Link href={topUpHref} className={TEXT_ACTION}>
-          Add credit
-        </Link>
+        canAddCredit ? (
+          <Link href={topUpHref} className={TEXT_ACTION}>
+            Add credit
+          </Link>
+        ) : undefined
       }
     >
       <p>{when}</p>
       <p>Nobody answers {plural ? "them" : "it"}, and no rent is charged.</p>
+      {canAddCredit ? null : <p>{ASK_OWNER}</p>}
       {/* Kept on screen, not behind a tap: a released number is lost for good. */}
       <p>Once released, we can&apos;t get it back.</p>
     </NoticeBox>
@@ -53,6 +66,7 @@ export function HeldNumberNotice({
 
 /** The same notice for one number, on its own card. */
 export function HeldNumberLine({ number, topUpHref }: { number: CampaignNumber; topUpHref: string }) {
+  const canAddCredit = useCanAddCredit();
   if (!number.held) return null;
   const day = formatISTDay(number.release_at);
   return (
@@ -61,12 +75,15 @@ export function HeldNumberLine({ number, topUpHref }: { number: CampaignNumber; 
       role="status"
       title="Calls stopped. Add credit to keep this number."
       action={
-        <Link href={topUpHref} className={TEXT_ACTION}>
-          Add credit
-        </Link>
+        canAddCredit ? (
+          <Link href={topUpHref} className={SECONDARY_BUTTON}>
+            Add credit
+          </Link>
+        ) : undefined
       }
     >
-      {day ? `Released on ${day}.` : "Released soon."}
+      <p>{day ? `You lose it on ${day}.` : "You lose it soon."}</p>
+      {canAddCredit ? null : <p>{ASK_OWNER}</p>}
     </NoticeBox>
   );
 }

@@ -85,7 +85,7 @@ export function NumberAssignment({
   }
   if (agents.isLoading) return <Skeleton rows={1} label="Loading your agents" />;
   if (agents.error || !agents.data) {
-    return <ProblemNotice error={agents.error ?? new Error("Your agents did not load.")} onRetry={() => agents.refetch()} />;
+    return <ProblemNotice what="Your agents did not load." error={agents.error ?? new Error("Your agents did not load.")} onRetry={() => agents.refetch()} />;
   }
 
   const offered = agents.data.filter((agent) => agent.status !== "archived");
@@ -104,7 +104,7 @@ export function NumberAssignment({
         <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
           <select
             id={`agent-${numberId}`}
-            className={`${FIELD} sm:max-w-md`}
+            className={`${FIELD} mt-0 sm:max-w-md`}
             value={agentId ?? NOBODY}
             disabled={!write.allowed}
             onChange={(event) => setChosen(event.target.value === NOBODY ? null : event.target.value)}
@@ -118,7 +118,8 @@ export function NumberAssignment({
             ))}
           </select>
           <ActionButton
-            variant="primary-sm"
+            variant="secondary"
+            className="self-start sm:self-auto"
             // A 200 whose binding the voice platform refused is a failure to the owner.
             status={assignFeedback.status === "success" && notConnected ? "error" : assignFeedback.status}
             disabled={!write.allowed || (agentId === currentAgentId && !notConnected)}

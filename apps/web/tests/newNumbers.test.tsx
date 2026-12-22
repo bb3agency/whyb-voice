@@ -334,7 +334,7 @@ describe("a business that buys its own number", () => {
         "/v1/numbers/own/cities": [{ name: "Hyderabad", available: 4 }],
       }),
     );
-    expect(await screen.findByRole("heading", { name: "Choose a number" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "3. Buy a number" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Hyderabad (4 free)" })).toBeTruthy();
     expect(screen.getByText("Pick a Hyderabad one.")).toBeTruthy();
   });
@@ -364,7 +364,7 @@ describe("the client's new number", () => {
     );
     fireEvent.click(await ready("Ask for a number"));
     expect(await screen.findByRole("link", { name: "Verify your business" })).toBeTruthy();
-    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 4: your papers")).toBeTruthy();
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Ask for a number" })).toBeNull();
   });
