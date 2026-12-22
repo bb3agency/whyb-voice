@@ -21,15 +21,18 @@ import { lineState } from "./lineStatus";
  * Used where an owner meets the line away from its own page: Go live, and a number just
  * bought. `onLive` refreshes whatever the caller shows about being live. `guide`: it is that
  * page's own step, so its buttons are full size and the page's heading says it is live, no toast.
+ * `quiet`: another line on the page already has the one filled button.
  */
 export function PutLineLive({
   line,
   onLive,
   guide = false,
+  quiet = false,
 }: {
   line: InboundLine;
   onLive?: () => void;
   guide?: boolean;
+  quiet?: boolean;
 }) {
   const { session, href } = useClientRealm();
   const write = useWriteAccess(session, "org:manage", "put a line live");
@@ -51,7 +54,7 @@ export function PutLineLive({
       <div className="flex flex-wrap items-center gap-2">
         {state === "not_live" ? (
           <ActionButton
-            variant={guide ? "primary" : "primary-sm"}
+            variant={guide ? (quiet ? "secondary" : "primary") : "primary-sm"}
             status={feedback.status}
             pendingLabel="Putting it live…"
             successLabel="Live"

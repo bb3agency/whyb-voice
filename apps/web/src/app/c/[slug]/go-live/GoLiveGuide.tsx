@@ -28,6 +28,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { FROM_GO_LIVE } from "@/lib/useBackToGoLive";
 
 import { GO_LIVE_STEPS, type GoLiveStepId } from "@/lib/goLiveSteps";
+import { lineState } from "../inbound/lineStatus";
 import { GuideTop, StepRail, StepScreen } from "../agents/first/shell";
 import { PutLineLive } from "../inbound/PutLineLive";
 import { GO_LIVE } from "../_ui/copy";
@@ -525,6 +526,7 @@ function WaitingLines({ lines }: { lines: ReturnType<typeof useInboundLines> }) 
   if (!lines.data) return <Skeleton rows={1} label="Getting your lines…" />;
   const waiting = lines.data.filter((line) => !line.live && line.numbers.length > 0);
   if (waiting.length === 0) return null;
+  const filled = waiting.find((line) => lineState(line) === "not_live")?.id;
   return (
     <section aria-labelledby="go-live-lines" className="space-y-2">
       <h3 id="go-live-lines" className="text-heading text-ink">
@@ -533,7 +535,7 @@ function WaitingLines({ lines }: { lines: ReturnType<typeof useInboundLines> }) 
       <ul className="divide-y divide-line">
         {waiting.map((line) => (
           <li key={line.id} className="py-3.5 first:pt-0 last:pb-0">
-            <PutLineLive line={line} guide />
+            <PutLineLive line={line} guide quiet={line.id !== filled} />
           </li>
         ))}
       </ul>
