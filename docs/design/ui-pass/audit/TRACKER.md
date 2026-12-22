@@ -3,7 +3,7 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**2787 faults: 63 A (broken or unreadable), 748 B (clearly wrong), 1976 C (polish).** 26 of 21 areas are in.
+**2813 faults: 63 A (broken or unreadable), 760 B (clearly wrong), 1990 C (polish).** 27 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
@@ -31,6 +31,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | [30-after-save-settings](30-after-save-settings.md) | After a save: client shell, dashboard and results, client settings | 3 | 30 | 27 |
 | [31-after-save-first-run](31-after-save-first-run.md) | First run and sign-in, after the save (areas 04-first-run and 20-auth, second round) | 1 | 13 | 18 |
 | [33-after-save-calls-leads](33-after-save-calls-leads.md) | After a save: Calls and Leads | 3 | 18 | 48 |
+| [35-after-save-integrations-billing](35-after-save-integrations-billing.md) | Integrations | 0 | 12 | 14 |
 | [36-after-save-admin-money](36-after-save-admin-money.md) | 36 After a save: admin main and admin money (second round) | 4 | 29 | 33 |
 | [39-keyboard-widths](39-keyboard-widths.md) | Keyboard, focus, odd widths, short windows, loading and print | 2 | 23 | 50 |
 
@@ -42,7 +43,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 02-4 | A | A drawer with a form: 1440 and 375 | Typing is thrown away without a word when the person presses Escape, taps beside the drawer, or drags the sheet down. | fixed ef25eb1 |
 | 03-1 | A | /c, staff, all widths | "Add credit" in Credit and spend is offered to staff, and leads to a page that only says "Only the account owner can see spending." The page head hide | open |
 | 03-2 | A | /performance, phone | Three tables lose a fact on a phone with nothing in its place: | fixed ff14e79 |
-| 03-5 | A | /c, pinned card, renaming | On a phone the name field is left 73px wide (28 high): | open |
+| 03-5 | A | /c, pinned card, renaming | On a phone the name field is left 73px wide (28 high): | fixed 62684e0 |
 | 04-116 | A | /setup (/settings/business?mode=steps), address, offer and staff steps | Long answers are cut inside one-line boxes and cannot be read back: | open |
 | 05-1 | A | Actions tab, 375, every row with its own settings (Tool 1, 2, 3), payi | "Has its own settings. | open |
 | 05-2 | A | Voice tab, How it sounds, Speed and Loudness, all widths, keyboard and | Arrow keys cannot move the slider off Normal. | open |
@@ -134,7 +135,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 02-13 | B | Pointer over any button, desktop | The arrow stays an arrow on all buttons, menus, tabs and chips, but turns into a hand on links with the same look. | fixed fdead54 |
 | 03-3 | B | /c, /attention, /improve, /performance, broken | A server failure reads "We could not load this. | open |
 | 03-4 | B | /improve, broken | Seven of the nine cards share one read, so one failure prints seven identical red notices (nine in all; the page is 2,178px long on a phone). | open |
-| 03-6 | B | /c pinned cards, wide | Up and down arrows move a card, but at 1440 the cards stand side by side, so "down" moves it right. | open |
+| 03-6 | B | /c pinned cards, wide | Up and down arrows move a card, but at 1440 the cards stand side by side, so "down" moves it right. | fixed 62684e0 |
 | 03-7 | B | /c, /performance, all widths | "vs the previous 7 days" is printed under every figure (4 on the dashboard, 6 on Performance). | open |
 | 03-8 | B | /c, Credit and spend, 1440 | "Calling credit left" then "About 171 to 240 minutes left" at 26px: | open |
 | 03-9 | B | /performance, wide and phone | Five charts are a panel with the chart inside it with its title hidden, which the HOW-TO tells us not to do. | open |
@@ -795,6 +796,18 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 33-19 | B | /lead-sources, Receiving switched off or on is refused, 375 | Nothing visible happens: | open |
 | 33-20 | B | /lead-sources, a source switched off | The toast says "New leads from it are turned away for now." while the row's chip says "Saved, not called". | open |
 | 33-21 | B | /lead-sources, Meta setup, Recover unread leads finds some | The button shows a tick and "Recovered" and the box a green bar when only 1 of 3 came back. | open |
+| 35-1 | B | WhatsApp: Edit details saved, New message and Edit message sent to Met | The drawer closes and nothing at all is said, though the words are written in the code ("Profile saved", "Sent to Meta") and can never appear. | open |
+| 35-2 | B | After these work, 1440 and 375: Add a key, Replace, Disconnect (key, a | Focus falls to the page body (recorded each time), so a keyboard or screen reader user is thrown to the top of a page that is over 3,000px long on a p | open |
+| 35-3 | B | Used on calls, set-up changed and saved, 1440 and 375 | The panel comes back looking exactly as before. | open |
+| 35-4 | B | Add an integration, saved, 1440 and 375 | The form turns into "Agents that may use it" with every agent off and no word that it saved, or that nothing uses it yet. | open |
+| 35-5 | B | Add destination, Google Sheet, added, 1440 and 375 | The form fills itself again with "Call results" and "Add sheet" comes back live beside "Sheet added". | open |
+| 35-6 | B | Add destination, LeadSquared, connected, 1440 and 375 | An end with no way on: | open |
+| 35-7 | B | Set-up saved with an agent switched off, 1440 and 375 | "It is now off for Lakshmi. | open |
+| 35-8 | B | Add destination, own system, finished, 1440 and 375 | Back at the top of the page with focus on Add destination. | open |
+| 35-9 | B | Add destination, own system, refused 409, 375 | The refusal is 208px above what is on screen (y -208). | open |
+| 35-22 | B | Auto top-up, "Approve a payment method" refused, 1440 and 375 | The refusal opens at the bottom of the card: | open |
+| 35-23 | B | Auto top-up, bank has not confirmed yet, 1440 and 375 | Corner message "Payment method approved. | open |
+| 35-24 | B | Low-credit email saved, 1440 and 375 | Save disappears the moment it works and "Use WHYB Voice's" slides under the pointer in its place (seen lit up as if pointed at); a second tap undoes t | open |
 | 36-4 | B | T/credits, Give credit, done / 375 | Same as above: | open |
 | 36-5 | B | T/credits: Record, Correct, Restate, Refund, Give, Re-price, Start tri | After the save works the keyboard place is lost: | open |
 | 36-6 | B | T/credits, Record a payment, recorded / 1440, 375 | The red warning "This puts real money on Sri Clinic's wallet · There is no undo" stays above the green receipt, and "Type the bank's reference first." | open |
@@ -941,7 +954,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-26 | C | All charts | Axis words are 11px, the hour words on the busy chart 10px and pale. | open |
 | 03-27 | C | Charts, "Show as table" | Numbers stand at the left of their column, headings bold; the tables elsewhere put numbers at the right. | open |
 | 03-28 | C | /c, This week | The Calls figure stands 2px lower than the three beside it (540 against 538), because of its small line. | open |
-| 03-29 | C | /c, pinned cards on a phone | The title's middle is 9px lower than the arrows and X beside it (350 against 341). | open |
+| 03-29 | C | /c, pinned cards on a phone | The title's middle is 9px lower than the arrows and X beside it (350 against 341). | fixed 62684e0 |
 | 03-30 | C | /c, Needs you | "Ready to book" chip, then "6 caller nouns at Ready to book": | open |
 | 03-31 | C | /c, Agents now | A line starts with a small letter: | open |
 | 03-32 | C | /c, notices | Rows in the notice panel start 34px in (coloured bar), every other panel 20; "Details" ends 3px before the buttons under it. | open |
@@ -2740,6 +2753,20 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 33-67 | C | /lead-sources, Meta setup, after Recover | "1 refused, see each row": | open |
 | 33-68 | C | /lead-sources, Meta setup, 375 | Both copy buttons drop to a line of their own under the thing they copy, 18px in from the edge; at 1440 they sit beside it | open |
 | 33-69 | C | /lead-sources, one source being switched | Every source's switch fades at once, and the one pressed goes on saying "On" with no sign of its own | open |
+| 35-10 | C | Set-up drawer, every agent switched on (one could not), then off again | "Not on for every agent / Lakshmi could not take it." stays after the owner switched every agent off | open |
+| 35-11 | C | "Every agent, new ones too", Messages to your callers, Top up automati | The switch only greys, in its old place, for the whole wait: | open |
+| 35-12 | C | Edit details, New message, Edit message, provider set-up, while saving | Waiting is a grey button "Saving…" or "Sending…" with no spinner, a different width, and focus lost. | open |
+| 35-13 | C | Connect and Reconnect, after the sign-in window has closed | The button still says "Opening sign-in…" while the account is being finished | open |
+| 35-14 | C | Connect WhatsApp, while Meta's window is open | "Waiting for Meta's window…" and "Meta's window did not open" side by side from the first moment, while the button spins with its old words | open |
+| 35-15 | C | Set-up drawer, "Run it during the call" and "Keep one" | The whole notice disappears with the button in it, so its own words "Moved" and "Done" are never seen | open |
+| 35-16 | C | Change what is sent, Renew, Send again, Put back to shared, corner mes | They repeat what the row already shows. | open |
+| 35-17 | C | "Use the shared settings", agent page against campaign and line page | The same action is silent on the agent page and speaks in a corner on the other two; the words differ too: | open |
+| 35-18 | C | Recent deliveries, a refused Resume or Send a test, 1440 and 375 | The notice touches what follows: | open |
+| 35-19 | C | Recent deliveries, after Resume and Send a test | "Resumed. | open |
+| 35-20 | C | WhatsApp, Set a new PIN done, 1440 and 375 | The page rightly scrolls to the new PIN, but focus stays on the button about 1,300px below (y 1798 against 471) and 2,640px at 375. | open |
+| 35-21 | C | WhatsApp messages, Send again done, 375 | The message name is squeezed to six short lines beside "0 of 2 approved" | open |
+| 35-25 | C | Low-credit email and Partner link, corner messages | "Saved" and "Link made" at the far bottom corner (at the top on a phone, over the search bar) say what the chip and the new link already show beside t | open |
+| 35-26 | C | Low-credit email, "Use WHYB Voice's" | The words stop short: | open |
 | 36-19 | C | Refused save, the same jump / 1440 | Button moves 98 px down in the drawers, 116 px on New client; Send proof lands at y=894 and Revoke at y=867 of 900, half cut. | open |
 | 36-22 | C | /admin/new, refused / 375 | The refusal pushes "Try again" to y=795 of 812 and Pip's round button lies on the notice's corner. | open |
 | 36-25 | C | /admin/new, /admin/calling-numbers, /admin/qa-sampling/<id>, leaving w | No guard: | open |
