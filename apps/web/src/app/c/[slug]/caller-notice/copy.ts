@@ -5,18 +5,21 @@
  * the short-line guard skips.
  */
 export const CALLER_NOTICE_COPY = {
-  description: "Your privacy notice for callers.",
+  description: "Give this to your callers.",
   copy: "Copy",
-  downloadTxt: "Download as text (.txt)",
+  download: "Download",
+  downloaded: "Downloaded",
+  notDownloaded: "Could not download it",
   downloadMd: "Download as Markdown (.md)",
   print: "Print or save as PDF",
   printTitle: "Privacy notice (draft)",
-  panelLabel: "Your blanks and announcements",
   fillHeading: "Fill the blanks",
   fill: "Fill in",
   edit: "Edit",
   localOnly: "Saved on this device only. Not sent to us.",
   clear: "Clear what I typed",
+  cleared: "What you typed is cleared",
+  undo: "Undo",
   nothingListed: "No caller details listed yet.",
   nothingListedWhy: "Each detail a live agent collects is added to the notice.",
   offHeading: "Not said at the start of a call",
@@ -31,8 +34,10 @@ export const SHORT_NOTICE_COPY = {
   heading: "Short notice for callers",
   languageLabel: "Language of the notice",
   loading: "Loading the short notice",
-  copy: "Copy short notice",
-  download: "Download short notice",
+  copy: "Copy",
+  download: "Download",
+  downloaded: "Downloaded",
+  notDownloaded: "Could not download it",
   share: "Share on WhatsApp",
 } as const;
 

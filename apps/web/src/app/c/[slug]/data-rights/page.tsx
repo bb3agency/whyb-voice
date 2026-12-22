@@ -2,15 +2,14 @@
 
 import { useState } from "react";
 
-import { Drawer } from "@/components/console/drawer";
 import { useActionFeedback } from "@/components/arc/feedback";
+import { FootedDrawer } from "@/components/formFoot";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
 import { PRIMARY_BUTTON, RestrictionNote, SECONDARY_BUTTON } from "@/components/ui";
 import { useDeletionRequests } from "@/lib/api/dataRights";
 import { useLogRightsRequest, useRightsDesk } from "@/lib/api/compliancePack";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
-import { Term } from "@/lib/glossary";
 import { useClientSession } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
@@ -21,7 +20,6 @@ import { Register } from "./Register";
 import { RememberedCallers } from "./RememberedCallers";
 import { LogForm, RightsDesk } from "./RightsDesk";
 import { SubjectExport } from "./SubjectExport";
-import { WhyTip } from "../agreements/_ui/WhyTip";
 import { DATA_RIGHTS_COPY as COPY } from "./copy";
 import { DESK_COPY } from "./deskCopy";
 
@@ -37,12 +35,14 @@ export default function DataRightsPage() {
   // declaration (below) covers every state, including loading and failed.
   const requests = useDeletionRequests(session);
   const desk = useRightsDesk(session);
-  const [task, setTask] = useState<"export" | "erase" | null>(null);
+  // `code` when the task answers a logged request: the number itself was never kept.
+  const [task, setTask] = useState<{ kind: "export" | "erase"; code?: string } | null>(null);
+  const [filed, setFiled] = useState<string | null>(null);
   const [logging, setLogging] = useState(false);
   // Held here, not in the form: the drawer closes on success and unmounts the form, and
   // "Logged" is said after it has gone.
   const log = useLogRightsRequest(session);
-  useActionFeedback(log, { errorDisplay: "inline", successToast: "Logged" });
+  useActionFeedback(log, { errorDisplay: "inline", successToast: "Request logged" });
   const exportAccess = useSubjectExportAccess(session);
   // The same act check the erasure form makes (D-587): `org:manage` alone would arm the
   // button for a view-as operator and let the typed ERASE end in a 403.
@@ -111,19 +111,13 @@ export default function DataRightsPage() {
             {desk.data && desk.data.items.length > 0 ? (
               <b>{DESK_COPY.counts(desk.data.open, desk.data.due_soon, desk.data.overdue)}</b>
             ) : null}
-            <WhyTip about="data rights" label="Why?" className="-my-2.5">
-              <p>{COPY.roleWhy}</p>
-              <p>
-                You are the <Term id="dataFiduciary" />.
-              </p>
-            </WhyTip>
           </span>
         }
         actions={
           <>
             <button
               type="button"
-              onClick={() => setTask("export")}
+              onClick={() => setTask({ kind: "export" })}
               disabled={!exportAccess.allowed}
               title={exportAccess.reason ?? undefined}
               className={SECONDARY_BUTTON}
@@ -133,7 +127,7 @@ export default function DataRightsPage() {
             {/* Never styled like the primary beside it: this one cannot be undone. */}
             <button
               type="button"
-              onClick={() => setTask("erase")}
+              onClick={() => setTask({ kind: "erase" })}
               disabled={!eraseAccess.allowed}
               title={eraseAccess.reason ?? undefined}
               className={`${SECONDARY_BUTTON} enabled:text-danger`}
@@ -142,7 +136,7 @@ export default function DataRightsPage() {
             </button>
             <button
               type="button"
-              className={PRIMARY_BUTTON}
+              className={`${PRIMARY_BUTTON} max-sm:order-first max-sm:w-full`}
               onClick={() => {
                 if (!log.isPending) log.reset();
                 setLogging(true);
@@ -156,8 +150,13 @@ export default function DataRightsPage() {
         }
       />
 
-      <RestrictionNote reason={exportAccess.reason} />
-      {eraseAccess.reason !== exportAccess.reason && <RestrictionNote reason={eraseAccess.reason} />}
+      <RestrictionNote
+        reason={
+          !eraseAccess.unknown && exportAccess.reason && eraseAccess.reason && exportAccess.reason !== eraseAccess.reason
+            ? COPY.staffOnly
+            : (exportAccess.reason ?? eraseAccess.reason)
+        }
+      />
 
       <PageColumns
         mixed
@@ -172,31 +171,38 @@ export default function DataRightsPage() {
             session={session}
             canWrite={deskAccess.allowed}
             writeReason={deskAccess.reason}
-            onExport={() => setTask("export")}
-            onErase={() => setTask("erase")}
+            onExport={(code) => setTask({ kind: "export", code })}
+            onErase={(code) => setTask({ kind: "erase", code })}
           />
         </InOrder>
         <InOrder place={3}>
-          <Register session={session} />
+          <Register session={session} filed={filed} />
         </InOrder>
       </PageColumns>
 
-      <Drawer open={logging} onClose={() => setLogging(false)} title={DESK_COPY.log} width="md">
+      <FootedDrawer open={logging} onClose={() => setLogging(false)} title={DESK_COPY.log} width="md">
         <LogForm log={log} onDone={() => setLogging(false)} />
-      </Drawer>
-      <Drawer open={task === "export"} onClose={() => setTask(null)} title={COPY.exportButton} width="md" dirty={false}>
-        <SubjectExport session={session} />
-      </Drawer>
-      <Drawer
-        open={task === "erase"}
+      </FootedDrawer>
+      <FootedDrawer open={task?.kind === "export"} onClose={() => setTask(null)} title={COPY.exportButton} width="md" dirty={false}>
+        <SubjectExport session={session} code={task?.code} />
+      </FootedDrawer>
+      <FootedDrawer
+        open={task?.kind === "erase"}
         onClose={() => setTask(null)}
         title={COPY.eraseButton}
         width="md"
       >
         {/* Filing does not answer a desk row: the server answers it when the erasure
             completes, so the 90-day clock keeps running while the data is still held. */}
-        <Erasure session={session} onFiled={() => setTask(null)} />
-      </Drawer>
+        <Erasure
+          session={session}
+          code={task?.code}
+          onFiled={(requestId) => {
+            setFiled(requestId);
+            setTask(null);
+          }}
+        />
+      </FootedDrawer>
     </PageStack>
   );
 }

@@ -70,5 +70,14 @@ export function useBlankValues(orgSlug: string, persist: boolean) {
     write({});
   }, [write]);
 
-  return { values, set, clear };
+  /** Undo for `clear`: the values it emptied, put back as they were. */
+  const restore = useCallback(
+    (before: BlankValues) => {
+      setValues(before);
+      write(before);
+    },
+    [write],
+  );
+
+  return { values, set, clear, restore };
 }

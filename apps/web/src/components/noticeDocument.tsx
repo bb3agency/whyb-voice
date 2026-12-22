@@ -35,10 +35,10 @@ export const NoticeDocument = forwardRef<
     <article
       ref={ref}
       aria-label="Draft privacy notice"
-      className="mx-auto w-full max-w-[46rem] rounded-sm border border-slate-200 bg-white px-5 py-8 font-serif text-[16px] leading-[1.7] text-slate-900 shadow-raised sm:px-12 sm:py-14 print:max-w-none print:border-0 print:p-0 print:shadow-none"
+      className="mx-auto w-full max-w-[46rem] rounded-card border border-slate-200 bg-white px-4 py-8 font-serif text-[16px] leading-[1.7] text-slate-900 sm:px-12 sm:py-14 print:max-w-none print:border-0 print:p-0"
     >
       <div aria-hidden className="mb-6 flex justify-end">
-        <p className="rotate-[-3deg] rounded-sm border-2 border-danger/70 px-2 py-0.5 font-sans text-[11px] font-semibold tracking-wide text-danger sm:text-[12px]">
+        <p className="rotate-[-3deg] rounded-sm border-2 border-danger/70 px-2 py-0.5 font-sans text-[12px] font-semibold tracking-wide text-danger">
           Draft for your advocate&rsquo;s review
         </p>
       </div>

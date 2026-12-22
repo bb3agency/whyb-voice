@@ -13,19 +13,21 @@ import { useState } from "react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { TypedConfirmation } from "@/components/typedConfirmation";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCountOf, formatISTDate } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useActAccess } from "@/lib/api/hooks";
 import { useForgetCaller, useRememberedCallers, type RememberedCaller } from "@/lib/api/rememberedCallers";
 import { outcomeLabel } from "@/lib/callReview";
 
-import { WhyTip } from "../agreements/_ui/WhyTip";
+import { ERASE_CONFIRMATION } from "./Erasure";
 
 export const REMEMBER_COPY = {
   title: "What your agents remember",
   description: "Callers your agents may remember from earlier calls.",
   why: "Listed from your own calls with agents whose memory is on. Forget erases what we hold about the person.",
   off: "Memory is off. Every call starts fresh.",
+  offWithPeople: "Memory is off. These people were remembered before.",
   empty: "Nobody yet.",
   more: "Showing the newest callers only.",
   forget: "Forget",
@@ -35,7 +37,7 @@ export const REMEMBER_COPY = {
   confirm: "Forget this caller",
   pending: "Filing…",
   done: "Erasure filed",
-  doneDetail: "It is on the erasure register below.",
+  doneDetail: "It is under Erasure requests.",
 } as const;
 
 export function callerName(caller: Pick<RememberedCaller, "lead_name" | "last4">): string {
@@ -52,29 +54,25 @@ export function RememberedCallers({ session }: { session: Session }) {
   });
   const access = useActAccess(session, "org:manage", "compliance.erasure_request", "forget a caller");
   const [asking, setAsking] = useState<RememberedCaller | null>(null);
+  // The same erasure as "Erase someone's data", so the same word is typed to file it.
+  const [typed, setTyped] = useState("");
 
   return (
     <Section
       panel
       title={REMEMBER_COPY.title}
-      description={
-        <span className="inline-flex flex-wrap items-center gap-x-1">
-          {REMEMBER_COPY.description}
-          <WhyTip about="what your agents remember" label="How?" className="-my-2.5 -ml-1.5">
-            <p>{REMEMBER_COPY.why}</p>
-          </WhyTip>
-        </span>
-      }
+      description={REMEMBER_COPY.description}
+      info={<p>{REMEMBER_COPY.why}</p>}
     >
       {list.isLoading ? (
         <Skeleton rows={3} label="Loading the callers your agents may remember" />
       ) : list.error || !list.data ? (
-        <ProblemNotice error={list.error ?? new Error("The list did not load.")} onRetry={() => void list.refetch()} />
+        <ProblemNotice error={list.error ?? new Error("The list did not load.")} what="What your agents remember" onRetry={() => void list.refetch()} />
       ) : list.data.callers.length === 0 ? (
         <p className="text-body text-ink-muted">{list.data.memory_on ? REMEMBER_COPY.empty : REMEMBER_COPY.off}</p>
       ) : (
         <>
-          {list.data.memory_on ? null : <p className="mb-2 text-body text-ink-muted">{REMEMBER_COPY.off}</p>}
+          {list.data.memory_on ? null : <p className="mb-2 text-body text-ink-muted">{REMEMBER_COPY.offWithPeople}</p>}
           <ul className="divide-y divide-line">
             {list.data.callers.map((caller) => {
               const outcome = outcomeLabel(caller.last_outcome);
@@ -83,13 +81,19 @@ export function RememberedCallers({ session }: { session: Session }) {
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{callerName(caller)}</span>
                     <span className="block text-meta text-ink-muted">
-                      {caller.agent_name} · {formatCountOf(caller.calls, "call")} · last {formatISTDate(caller.last_call_at)}
+                      {formatCountOf(caller.calls, "call")}, last {formatISTDate(caller.last_call_at)}
+                    </span>
+                    <span className="block text-meta text-ink-muted">
+                      {caller.agent_name}
                       {outcome ? ` · ${outcome}` : ""}
                     </span>
                   </span>
                   <button
                     type="button"
-                    onClick={() => setAsking(caller)}
+                    onClick={() => {
+                      setTyped("");
+                      setAsking(caller);
+                    }}
                     disabled={!access.allowed}
                     title={access.reason ?? undefined}
                     className={`${SECONDARY_BUTTON_SM} shrink-0 enabled:text-danger`}
@@ -109,6 +113,7 @@ export function RememberedCallers({ session }: { session: Session }) {
           confirmLabel={REMEMBER_COPY.confirm}
           pendingLabel={REMEMBER_COPY.pending}
           status={feedback.status}
+          confirmDisabled={typed !== ERASE_CONFIRMATION}
           error={feedback.error}
           onCancel={() => {
             feedback.reset();
@@ -121,6 +126,9 @@ export function RememberedCallers({ session }: { session: Session }) {
           }
         >
           <span className="block">{REMEMBER_COPY.confirmBody}</span>
+          <div className="mt-3">
+            <TypedConfirmation id="forget-confirmation" match="exact" phrase={ERASE_CONFIRMATION} value={typed} onChange={setTyped} />
+          </div>
         </ConfirmDialog>
       ) : null}
     </Section>

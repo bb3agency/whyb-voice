@@ -3,8 +3,12 @@
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { RadioGroup } from "@/components/arc/radio-group";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
+import { FormFoot } from "@/components/formFoot";
+import { useFormValidation } from "@/components/formValidation";
 import {
   FIELD,
   FIELD_HINT,
@@ -13,6 +17,7 @@ import {
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatISTDate,
+  istDateStamp,
   istDateToInstant,
   type NoticeTone,
 } from "@/components/ui";
@@ -26,9 +31,10 @@ import {
 } from "@/lib/api/compliancePack";
 import { type Session } from "@/lib/api/client";
 import { useDeletionRequests } from "@/lib/api/dataRights";
+import { Term } from "@/lib/glossary";
 import { lookup } from "@/lib/lookup";
 
-import { WhyTip } from "../agreements/_ui/WhyTip";
+import { DATA_RIGHTS_COPY } from "./copy";
 import { DESK_COPY as COPY, daysLeftLine } from "./deskCopy";
 import { wordsFor } from "@/lib/plainWords";
 
@@ -53,19 +59,24 @@ const CHANNELS: Record<Channel, string> = {
   other: "Other",
 };
 
+/** How a closed request ended, as its row and the notice say it. */
+const OUTCOMES: Record<Outcome, string> = {
+  exported: "Sent them their data",
+  erased: "Erased their data",
+  corrected: "Corrected it",
+  nominated: "Recorded who acts for them",
+  explained: "Replied to them",
+  identity_not_confirmed: "Can't confirm who they are",
+  not_held: "We hold nothing for them",
+};
+
 /** What "answered" means for each kind: the first is the usual answer. */
-const ANSWERS: Record<Kind, { outcome: Outcome; label: string }[]> = {
-  access: [
-    { outcome: "exported", label: "Sent them their data" },
-    { outcome: "not_held", label: "We hold nothing for them" },
-  ],
-  correction: [
-    { outcome: "corrected", label: "Corrected it" },
-    { outcome: "not_held", label: "We hold nothing for them" },
-  ],
-  erasure: [{ outcome: "not_held", label: "We hold nothing for them" }],
-  nomination: [{ outcome: "nominated", label: "Recorded who acts for them" }],
-  grievance: [{ outcome: "explained", label: "Replied to them" }],
+const ANSWERS: Record<Kind, Outcome[]> = {
+  access: ["exported", "not_held"],
+  correction: ["corrected", "not_held"],
+  erasure: ["not_held"],
+  nomination: ["nominated"],
+  grievance: ["explained"],
 };
 
 /**
@@ -88,9 +99,10 @@ export function RightsDesk({
   session: Session;
   canWrite: boolean;
   writeReason: string | null;
-  onExport: () => void;
-  /** Opens the erasure drawer. */
-  onErase: () => void;
+  /** Opens the export drawer for the request with this code. */
+  onExport: (code: string) => void;
+  /** Opens the erasure drawer for the request with this code. */
+  onErase: (code: string) => void;
 }) {
   // The erasure register, served from the cache `Register` fills. An open erasure row whose
   // person has an erasure running is waiting on that erasure, not on the owner: the server
@@ -108,18 +120,19 @@ export function RightsDesk({
   return (
     <Section
       panel
-      title={
+      title={COPY.heading}
+      info={
         <>
-          {COPY.heading}{" "}
-          <WhyTip about="the 90-day clock" label="Why?" className="-my-2.5 align-middle">
-            <p>{COPY.why}</p>
-            <p>{COPY.codeWhy}</p>
-          </WhyTip>
+          <p>
+            {DATA_RIGHTS_COPY.roleWhy} You are the <Term id="dataFiduciary" />.
+          </p>
+          <p>{COPY.why}</p>
+          <p>{COPY.codeWhy}</p>
         </>
       }
     >
       {desk.error ? (
-        <ProblemNotice error={desk.error} onRetry={() => void desk.refetch()} />
+        <ProblemNotice error={desk.error} what="Your customers' requests" onRetry={() => void desk.refetch()} />
       ) : !desk.data ? (
         <Skeleton rows={3} label={COPY.loading} />
       ) : desk.data.items.length === 0 ? (
@@ -163,29 +176,33 @@ function DeskRow({
   request: RightsRequest;
   canWrite: boolean;
   writeReason: string | null;
-  onExport: () => void;
+  onExport: (code: string) => void;
   /** An erasure for this person is running; the row is answered when it finishes. */
   erasing: boolean;
-  onErase: () => void;
+  onErase: (code: string) => void;
 }) {
   const close = useCloseRightsRequest(session);
-  useActionFeedback(close, { errorDisplay: "inline", successToast: "Saved" });
-  const answers = lookup(ANSWERS, request.kind) ?? [];
+  const closeFeedback = useActionFeedback(close, {
+    errorDisplay: "inline",
+    successToast: (_, sent) => COPY.closedAs(wordsFor(OUTCOMES, sent.body.outcome)),
+  });
+  const [closing, setClosing] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const outcomes: Outcome[] = [...(lookup(ANSWERS, request.kind) ?? []), "identity_not_confirmed"];
   const isOpen = request.status === "open";
-  const finish = (body: RightsRequestCloseIn) => close.mutate({ id: request.id, body });
-  // The answer being sent spins; the row's other answers hold until it lands.
-  const pressed = (outcome: Outcome) => close.isPending && close.variables?.body.outcome === outcome;
+  const code = request.subject_ref.slice(0, 8);
 
   return (
     <li className="space-y-2.5 py-4 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+      <div className="flex items-start justify-between gap-x-3">
         <div className="min-w-0">
           <span className="block text-body font-semibold text-ink">{wordsFor(KINDS, request.kind)}</span>
           <p className="flex flex-wrap gap-x-3 text-meta text-ink-muted">
             <span>
               {COPY.asked(wordsFor(CHANNELS, request.channel), formatISTDate(request.received_at) ?? "—")}
             </span>
-            <span title={COPY.codeWhy}>{COPY.code(request.subject_ref.slice(0, 8))}</span>
+            <span>{COPY.code(code)}</span>
+            {!isOpen && request.outcome ? <span>{wordsFor(OUTCOMES, request.outcome)}</span> : null}
           </p>
         </div>
         <StatusPill tone={clockTone(request)}>
@@ -196,39 +213,64 @@ function DeskRow({
       {isOpen && !erasing && (
         <div className="flex flex-wrap gap-2">
           {request.kind === "access" && (
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={onExport} disabled={!canWrite} title={writeReason ?? undefined}>
+            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onExport(code)} disabled={!canWrite} title={writeReason ?? undefined}>
               {COPY.export}
             </button>
           )}
           {request.kind === "erasure" && (
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={onErase} disabled={!canWrite} title={writeReason ?? undefined}>
+            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onErase(code)} disabled={!canWrite} title={writeReason ?? undefined}>
               {COPY.erase}
             </button>
           )}
-          {answers.map((answer) => (
-            <ActionButton
-              key={answer.outcome}
-              variant="secondary-sm"
-              status={pressed(answer.outcome) ? "pending" : "idle"}
-              disabled={!canWrite || (close.isPending && !pressed(answer.outcome))}
-              title={writeReason ?? undefined}
-              onClick={() => finish({ status: "answered", outcome: answer.outcome })}
-            >
-              {answer.label}
-            </ActionButton>
-          ))}
-          <ActionButton
-            variant="secondary-sm"
-            status={pressed("identity_not_confirmed") ? "pending" : "idle"}
-            disabled={!canWrite || (close.isPending && !pressed("identity_not_confirmed"))}
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_SM}
+            disabled={!canWrite}
             title={writeReason ?? undefined}
-            onClick={() => finish({ status: "refused", outcome: "identity_not_confirmed" })}
+            onClick={() => {
+              close.reset();
+              setOutcome(null);
+              setClosing(true);
+            }}
           >
-            {COPY.refuseIdentity}
-          </ActionButton>
+            {COPY.closeRequest}
+          </button>
         </div>
       )}
-      {close.error && <ProblemNotice error={close.error} />}
+      {closing ? (
+        <ConfirmDialog
+          title={COPY.closeTitle}
+          confirmLabel={COPY.closeRequest}
+          pendingLabel={COPY.closing}
+          tone="primary"
+          status={closeFeedback.status}
+          pending={close.isPending}
+          confirmDisabled={outcome === null}
+          error={close.error}
+          onCancel={() => setClosing(false)}
+          onConfirm={() => {
+            if (outcome === null) return;
+            close.mutate(
+              {
+                id: request.id,
+                body: { status: outcome === "identity_not_confirmed" ? "refused" : "answered", outcome },
+              },
+              { onSuccess: () => setClosing(false) },
+            );
+          }}
+        >
+          <p>{COPY.closeBody}</p>
+          <div className="mt-3">
+            <RadioGroup
+              label={COPY.closeQuestion}
+              name={`close-${request.id}`}
+              options={outcomes.map((value) => ({ value, label: OUTCOMES[value] }))}
+              value={outcome ?? ""}
+              onChange={(next) => setOutcome(outcomes.find((value) => value === next) ?? null)}
+            />
+          </div>
+        </ConfirmDialog>
+      ) : null}
     </li>
   );
 }
@@ -243,15 +285,19 @@ export function LogForm({
   const [kind, setKind] = useState<Kind>("access");
   const [channel, setChannel] = useState<Channel>("phone");
   const [phone, setPhone] = useState("");
-  const [asked, setAsked] = useState("");
+  const today = istDateStamp();
+  const [asked, setAsked] = useState(today);
+  const valid = useFormValidation();
+  const phoneField = valid.field("phone", COPY.phoneMissing, "rights-phone-hint");
+  const askedField = valid.field("asked", "Choose the day they asked.", "rights-asked-hint");
 
   const submit = () => {
-    if (!phone.trim()) return;
     const body: RightsRequestIn = {
       kind,
       channel,
       phone: phone.trim(),
-      received_at: asked ? istDateToInstant(asked) : null,
+      // Today is "now" to the server, not the midnight before it.
+      received_at: asked && asked !== today ? istDateToInstant(asked) : null,
     };
     log.mutate(body, {
       onSuccess: () => {
@@ -263,12 +309,10 @@ export function LogForm({
 
   return (
     <form
+      id="log-rights-request"
       noValidate
       className="space-y-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
+      onSubmit={valid.onSubmit(submit)}
     >
       <label className="block">
         <span className={FIELD_LABEL}>{COPY.kindField}</span>
@@ -290,31 +334,55 @@ export function LogForm({
           ))}
         </select>
       </label>
-      <label className="block">
-        <span className={FIELD_LABEL}>{COPY.phoneField}</span>
+      <div>
+        <label htmlFor={phoneField.id} className={FIELD_LABEL}>
+          {COPY.phoneField}
+        </label>
         <input
+          {...phoneField}
+          required
+          minLength={8}
+          maxLength={20}
           className={FIELD}
           inputMode="tel"
           autoComplete="off"
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
-          aria-required="true"
         />
-      </label>
-      <label className="block">
-        <span className={FIELD_LABEL}>{COPY.askedField}</span>
-        <input className={FIELD} type="date" value={asked} onChange={(event) => setAsked(event.target.value)} />
-        <span className={FIELD_HINT}>{COPY.askedHint}</span>
-      </label>
+        {valid.error("phone")}
+        <span id="rights-phone-hint" className={FIELD_HINT}>
+          {COPY.phoneHint}
+        </span>
+      </div>
+      <div>
+        <label htmlFor={askedField.id} className={FIELD_LABEL}>
+          {COPY.askedField}
+        </label>
+        <input
+          {...askedField}
+          required
+          max={today}
+          className={FIELD}
+          type="date"
+          value={asked}
+          onChange={(event) => setAsked(event.target.value)}
+        />
+        {valid.error("asked")}
+        <span id="rights-asked-hint" className={FIELD_HINT}>
+          {COPY.askedHint}
+        </span>
+      </div>
       {log.error && <ProblemNotice error={log.error} />}
-      <ActionButton
-        type="submit"
-        status={log.isPending ? "pending" : "idle"}
-        pendingLabel={COPY.logging}
-        disabled={!phone.trim()}
-      >
-        {COPY.logSubmit}
-      </ActionButton>
+      <FormFoot>
+        <ActionButton
+          type="submit"
+          form="log-rights-request"
+          status={log.isPending ? "pending" : "idle"}
+          pendingLabel={COPY.logging}
+        >
+          {COPY.logSubmit}
+        </ActionButton>
+      </FormFoot>
     </form>
   );
 }

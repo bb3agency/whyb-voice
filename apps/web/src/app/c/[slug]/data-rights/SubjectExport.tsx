@@ -13,14 +13,15 @@ import {
   formatIST,
   istDateStamp,
 } from "@/components/ui";
+import { FormFoot } from "@/components/formFoot";
 import { useFormValidation } from "@/components/formValidation";
+import { InfoTip } from "@/components/console/infoTip";
 import { downloadJson, useSubjectExport } from "@/lib/api/dataRights";
 import { type Session } from "@/lib/api/client";
 
 import { useSubjectExportAccess } from "./access";
-import { WhyTip } from "../agreements/_ui/WhyTip";
 import { CountChips } from "./_ui/CountChips";
-import { DATA_RIGHTS_COPY as COPY, audioHeld, erasedOn } from "./copy";
+import { DATA_RIGHTS_COPY as COPY, audioHeld, erasedOn, heldAsCode } from "./copy";
 import { Field } from "./fields";
 
 /**
@@ -41,7 +42,7 @@ import { Field } from "./fields";
  *   and in the POST body, and nowhere else — not in a URL, not in a heading, not in a
  *   filename (hard rule 6).
  */
-export function SubjectExport({ session }: { session: Session }) {
+export function SubjectExport({ session, code }: { session: Session; code?: string }) {
   const access = useSubjectExportAccess(session);
   const exportDocument = useSubjectExport(session);
   const exportFeedback = useActionFeedback(exportDocument, { errorDisplay: "inline" });
@@ -62,18 +63,20 @@ export function SubjectExport({ session }: { session: Session }) {
 
   return (
     <div>
-      <p className="flex flex-wrap items-center gap-x-1 text-body text-ink-muted">
-        {COPY.exportIntro}
-        <WhyTip about="the export file" label="What is in it?">
+      <p className="text-body text-ink-muted">
+        {COPY.exportIntro}{" "}
+        <InfoTip label="the export file">
           <p>{COPY.exportWhy}</p>
-        </WhyTip>
+        </InfoTip>
       </p>
+      {code ? <p className="mt-2 text-body text-ink">{heldAsCode(code)}</p> : null}
 
       <div className="mt-3">
         <RestrictionNote reason={access.reason} />
       </div>
 
       <form
+        id="subject-export"
         className="mt-3 space-y-3"
         noValidate
         onSubmit={valid.onSubmit(() => {
@@ -101,25 +104,30 @@ export function SubjectExport({ session }: { session: Session }) {
             inputMode="tel"
             autoComplete="off"
             disabled={!access.allowed}
-            className={`${FIELD} font-mono`}
+            className={FIELD}
           />
           {valid.error("phone")}
         </Field>
 
         {/* `ready` (eight digits) is not repeated in `disabled`: the field answers it in a
             sentence, and a dead button said nothing. */}
-        <ActionButton
-          type="submit"
-          status={exportFeedback.status}
-          title={access.reason ?? undefined}
-          disabled={!access.allowed}
-          pendingLabel={COPY.building}
-          successLabel={COPY.built}
-          className="max-sm:w-full max-sm:justify-center"
-        >
-          <FileDown aria-hidden className="h-4 w-4" />
-          {COPY.build}
-        </ActionButton>
+        <FormFoot>
+          <ActionButton
+            type="submit"
+            form="subject-export"
+            // Once the file is there, saving it is the step that matters.
+            variant={exportDocument.data === undefined ? "primary" : "secondary"}
+            status={exportFeedback.status}
+            title={access.reason ?? undefined}
+            disabled={!access.allowed}
+            pendingLabel={COPY.building}
+            successLabel={COPY.built}
+            className="max-sm:w-full max-sm:justify-center"
+          >
+            <FileDown aria-hidden className="h-4 w-4" />
+            {COPY.build}
+          </ActionButton>
+        </FormFoot>
       </form>
 
       {exportDocument.error != null && (
@@ -134,11 +142,11 @@ export function SubjectExport({ session }: { session: Session }) {
       {exportDocument.data !== undefined && exportDocument.error == null && (
         <div className="mt-4">
           <NoticeBox tone="ok" title={COPY.ready}>
-            <p className="flex flex-wrap items-center gap-x-1">
-              {COPY.readyBody}
-              <WhyTip about="an empty export" label="Why?">
+            <p>
+              {COPY.readyBody}{" "}
+              <InfoTip label="an empty export">
                 <p>{COPY.readyWhy}</p>
-              </WhyTip>
+              </InfoTip>
             </p>
             {/* Counts, and deliberately only counts: they let a client check the file
                 is about the person they meant before handing it over, and they are the
@@ -159,25 +167,25 @@ export function SubjectExport({ session }: { session: Session }) {
                 and whether any audio is still lawfully held. It is a fact about our
                 processing, not the person's data, so it belongs beside the counts. */}
             {exportDocument.data.erasure !== null && (
-              <div className="mt-3 space-y-0.5 text-xs text-ink-muted">
+              <div className="mt-3 space-y-0.5 text-meta text-ink-muted">
                 <p>{erasedOn(formatIST(exportDocument.data.erasure.completed_at, { year: true }))}</p>
-                {exportDocument.data.erasure.recordings_pending_destruction > 0 &&
-                  exportDocument.data.erasure.recordings_destroyed_by !== null && (
-                    <p>
-                      {audioHeld(
-                        formatCountOf(exportDocument.data.erasure.recordings_pending_destruction, "recording"),
-                        formatIST(exportDocument.data.erasure.recordings_destroyed_by, { year: true }),
-                      )}
-                    </p>
-                  )}
+                {exportDocument.data.erasure.recordings_pending_destruction > 0 && (
+                  <p>
+                    {audioHeld(
+                      formatCountOf(exportDocument.data.erasure.recordings_pending_destruction, "recording"),
+                      exportDocument.data.erasure.recordings_destroyed_by
+                        ? formatIST(exportDocument.data.erasure.recordings_destroyed_by, { year: true })
+                        : null,
+                    )}
+                  </p>
+                )}
               </div>
             )}
             <ActionButton
-              variant="secondary-sm"
               status={save.status}
               onClick={() => save.run()}
               successLabel={COPY.saved}
-              className="mt-3"
+              className="mt-3 max-sm:w-full"
             >
               <Download aria-hidden className="h-4 w-4" />
               {COPY.save}

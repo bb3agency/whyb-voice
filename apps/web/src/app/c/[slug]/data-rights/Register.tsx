@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
 
+import { InfoTip } from "@/components/console/infoTip";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
@@ -28,7 +29,6 @@ import { type Session } from "@/lib/api/client";
 
 import { CopyButton } from "@/components/interior/copy-button";
 
-import { WhyTip } from "../agreements/_ui/WhyTip";
 import { DATA_RIGHTS_COPY as COPY, filedLine } from "./copy";
 import { Fact } from "./fields";
 
@@ -53,7 +53,14 @@ import { Fact } from "./fields";
  * NOTHING that could be read as a register — no rows, no count, and not the empty-state
  * sentence either.
  */
-export function Register({ session }: { session: Session }) {
+export function Register({
+  session,
+  filed = null,
+}: {
+  session: Session;
+  /** The request just filed on this page. */
+  filed?: string | null;
+}) {
   const requests = useDeletionRequests(session);
   // Certificates are fetched per request, so the panels mount only when opened rather
   // than pulling every proof on the account across the wire to render an index.
@@ -71,12 +78,11 @@ export function Register({ session }: { session: Session }) {
       panel
       title={COPY.registerHeading}
       info={<p>{COPY.registerTip}</p>}
-      action={<span className="text-meta text-ink-muted">{COPY.registerSub}</span>}
     >
       {requests.isPending && <Skeleton rows={3} />}
 
       {requests.isError && (
-        <ProblemNotice error={requests.error} onRetry={() => void requests.refetch()} />
+        <ProblemNotice error={requests.error} what="Your erasure requests" onRetry={() => void requests.refetch()} />
       )}
 
       {requests.isSuccess &&
@@ -86,7 +92,12 @@ export function Register({ session }: { session: Session }) {
           <>
             <ul className="divide-y divide-line">
               {requests.data.map((request) => (
-                <li key={request.request_id} className="py-3 first:pt-0 last:pb-0">
+                <li
+                  key={request.request_id}
+                  className="py-3 first:pt-0 last:pb-0"
+                  // Filed from a drawer over the page: the row that answers it comes into view.
+                  ref={request.request_id === filed ? bringIntoView : undefined}
+                >
                   <RegisterRow
                     session={session}
                     request={request}
@@ -110,6 +121,11 @@ export function Register({ session }: { session: Session }) {
   );
 }
 
+/** `scrollIntoView` is missing where a browser is stood in for (tests), hence the check. */
+function bringIntoView(row: HTMLLIElement | null) {
+  row?.scrollIntoView?.({ block: "nearest" });
+}
+
 function RegisterRow({
   session,
   request,
@@ -129,12 +145,12 @@ function RegisterRow({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <StatusPill wrap tone={missingProof ? "warn" : done ? "ok" : "info"}>
-            {missingProof ? COPY.statusNoProof : done ? COPY.statusDone : COPY.statusWaiting}
-          </StatusPill>
           <p className="text-meta text-ink-muted">
             {filedLine(formatIST(request.requested_at, { year: true }), done ? formatIST(request.completed_at, { year: true }) : null)}
           </p>
+          <StatusPill wrap tone={missingProof ? "warn" : done ? "ok" : "info"}>
+            {missingProof ? COPY.statusNoProof : done ? COPY.statusDone : COPY.statusWaiting}
+          </StatusPill>
         </div>
         <button
           type="button"
@@ -161,11 +177,11 @@ function RegisterRow({
               </dd>
             </div>
             <div className="flex flex-wrap items-center gap-x-2">
-              <dt className="flex items-center text-ink-muted">
+              <dt className="flex items-center gap-1 text-ink-muted">
                 {COPY.numberCode}
-                <WhyTip about="the number code" label="Why?" className="-my-2">
+                <InfoTip label="the number code">
                   <p>{COPY.numberCodeWhy}</p>
-                </WhyTip>
+                </InfoTip>
               </dt>
               <dd className="min-w-0 break-all text-ink-muted">
                 <MonoValue>{request.subject_ref}</MonoValue>
@@ -265,7 +281,7 @@ function RequestDetail({ request }: { request: DeletionRequest }) {
  */
 function Certificate({ proof, requestId }: { proof: ErasureProof; requestId: string }) {
   return (
-    <div className="mt-3 rounded-md bg-surface-muted p-3">
+    <div className="mt-3 border-t border-line pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-body font-semibold text-ink">{COPY.certificateHeading}</h3>
         <button
@@ -283,13 +299,13 @@ function Certificate({ proof, requestId }: { proof: ErasureProof; requestId: str
 
       <dl className="mt-3 grid grid-cols-1 gap-2 text-meta sm:grid-cols-2">
         <Fact label="Calls covered" value={formatCount(proof.scope.calls.length)} />
-        <Fact label="CRM records covered" value={formatCount(proof.scope.leads.length)} />
+        <Fact label="Leads covered" value={formatCount(proof.scope.leads.length)} />
         <Fact
-          label="Transcript turns erased"
+          label="Lines of talk erased"
           value={formatCount(proof.scope.transcript_turns_erased)}
         />
         <Fact
-          label="Extracted records erased"
+          label="Details noted down, erased"
           value={formatCount(proof.scope.call_extractions_erased)}
         />
         {/* Only when the proof RECORDED it. Rendering `0` for a certificate that never
@@ -327,7 +343,7 @@ function Certificate({ proof, requestId }: { proof: ErasureProof; requestId: str
       <ul className="mt-1 divide-y divide-line border-y border-line text-meta">
         {proof.not_erased.map((limitation) => (
           <li key={limitation.what} className="py-2">
-            <p className="font-medium text-ink">{limitation.what}</p>
+            <p className="font-semibold text-ink">{limitation.what}</p>
             <p className="mt-0.5 text-ink-muted">{limitation.why}</p>
             <p className="mt-0.5 text-ink-muted">{limitation.authority}</p>
             {limitation.count !== null && (

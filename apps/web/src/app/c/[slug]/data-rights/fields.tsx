@@ -29,7 +29,7 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div className={className ?? "max-w-sm"}>
+    <div className={className}>
       <label htmlFor={id} className={FIELD_LABEL}>
         {label}
       </label>

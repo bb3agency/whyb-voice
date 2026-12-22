@@ -1,3 +1,6 @@
+/** Under a request kept as a code: the number itself must be asked for again. */
+export const heldAsCode = (code: string) => `Enter the number they gave. We keep only its code, ${code}.`;
+
 /**
  * The words this screen writes itself, one short line each (`tests/simpleCopyLegal.test.ts`).
  *
@@ -14,11 +17,10 @@ export const DATA_RIGHTS_COPY = {
 
   registerHeading: "Erasure requests",
   registerTip: "Numbers are never listed here. Each request has a one-way code instead.",
-  registerSub: "Newest first.",
   registerEmpty: "No erasure requests have been filed yet.",
   statusDone: "Erasure complete",
   statusNoProof: "Complete — no certificate recorded",
-  statusWaiting: "Submitted — waiting to run",
+  statusWaiting: "Waiting",
   showCertificate: "Show the certificate",
   showDetails: "Show details",
   hide: "Hide details",
@@ -37,7 +39,6 @@ export const DATA_RIGHTS_COPY = {
   vendorCopies: "Copies at the calling system",
 
   eraseTitle: "This cannot be undone",
-  whatIsKept: "What is kept?",
   eraseField: "Number to erase permanently",
   eraseHint: "Check it twice: there is no undo.",
   eraseFieldMissing: "Enter the number to erase.",
@@ -50,7 +51,11 @@ export const DATA_RIGHTS_COPY = {
   eraseSubmit: "Erase this person's data",
   filing: "Filing…",
   filed: "Filed",
+  filedToast: "Erasure filed",
+  filedWhere: "It is under Erasure requests.",
   alreadyOpen: "Already being erased, so nothing new was filed.",
+
+  staffOnly: "Only an account owner can export or erase data.",
 
   exportIntro: "One file with everything we hold for a number.",
   exportWhy: "Their calls, redacted transcripts, CRM record and consent history. Send the file to the person who asked.",
@@ -64,11 +69,11 @@ export const DATA_RIGHTS_COPY = {
   readyBody: "Save it and send it to the person who asked.",
   readyWhy: "If we hold nothing for that number, the file says so. That fully answers them.",
   save: "Save the file",
-  saved: "Saved",
+  saved: "Downloaded",
   saveFailed: "Could not save the file",
   calls: "Calls",
-  turns: "Transcript turns",
-  leads: "CRM records",
+  turns: "Lines of talk",
+  leads: "Leads",
   consents: "Consent records",
 } as const;
 
@@ -86,4 +91,5 @@ export const filedLine = (filed: string, completed: string | null): string =>
 
 export const erasedOn = (day: string): string => `Erased on ${day}, so the counts are low.`;
 
-export const audioHeld = (recordings: string, until: string): string => `${recordings} kept by law until ${until}.`;
+export const audioHeld = (recordings: string, until: string | null): string =>
+  until ? `${recordings} kept by law until ${until}.` : `${recordings} kept by law.`;

@@ -4,8 +4,10 @@ import { useMemo, useRef } from "react";
 import { Printer } from "lucide-react";
 
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
 import { RowMenu } from "@/components/arc/menu";
+import { useToast } from "@/components/arc/toast";
 import { CopyButton } from "@/components/interior/copy-button";
 import { NoticeDocument, printableClone } from "@/components/noticeDocument";
 import { PRIMARY_BUTTON, ProblemNotice, Skeleton, NOTICE_BAR, NOTICE_BASE } from "@/components/ui";
@@ -19,7 +21,7 @@ import { parseNotice } from "@/lib/noticeDraft/blocks";
 import { PRINT_FAILED, usePrintDocument } from "@/lib/printDocument";
 
 import { downloadText } from "./download";
-import { FillPanel } from "./FillPanel";
+import { AccountFacts, FillPanel } from "./FillPanel";
 import { ShortNotice } from "./ShortNotice";
 import { useBlankValues } from "./useBlankValues";
 import { CALLER_NOTICE_COPY as COPY } from "./copy";
@@ -85,7 +87,7 @@ export default function CallerNoticePage() {
         <PageTop summary={COPY.description} />
         <Panel>
           {notice.isError ? (
-            <ProblemNotice error={notice.error} onRetry={() => void notice.refetch()} />
+            <ProblemNotice error={notice.error} what="Your privacy notice" onRetry={() => void notice.refetch()} />
           ) : (
             <Skeleton rows={8} label={COPY.loading} />
           )}
@@ -101,13 +103,24 @@ function Draft({ notice }: { notice: CallerNotice }) {
   const me = useMe(session);
   // Not persisted until we know this is not a support session.
   const persist = me.data !== undefined && !me.data.impersonating;
-  const { values, set, clear } = useBlankValues(session.orgSlug, persist);
+  const { values, set, clear, restore } = useBlankValues(session.orgSlug, persist);
   const sheet = useRef<HTMLElement>(null);
   const printing = usePrintDocument();
+  const { toast } = useToast();
 
   const blocks = useMemo(() => parseNotice(notice.notice_markdown), [notice.notice_markdown]);
   const keys = useMemo(() => blankKeys(notice.notice_markdown), [notice.notice_markdown]);
   const filled = fill(notice.notice_markdown, values);
+
+  const download = useAsyncAction(() => downloadText(toPlainText(filled), "privacy-notice-draft.txt", "text/plain"), {
+    errorTitle: COPY.notDownloaded,
+  });
+
+  const clearTyped = () => {
+    const before = values;
+    clear();
+    toast({ kind: "success", title: COPY.cleared, action: { label: COPY.undo, onClick: () => restore(before) } });
+  };
 
   const print = () => {
     if (sheet.current) printing.print(printableClone(sheet.current, values), { title: COPY.printTitle });
@@ -134,10 +147,12 @@ function Draft({ notice }: { notice: CallerNotice }) {
         actions={
           <>
             <CopyButton value={filled} label={COPY.copy} variant="text" />
+            <ActionButton variant="secondary" status={download.status} successLabel={COPY.downloaded} onClick={() => download.run()}>
+              {COPY.download}
+            </ActionButton>
             <RowMenu
               label="the draft"
               items={[
-                { id: "txt", label: COPY.downloadTxt, onSelect: () => downloadText(toPlainText(filled), "privacy-notice-draft.txt", "text/plain") },
                 { id: "md", label: COPY.downloadMd, onSelect: () => downloadText(filled, "privacy-notice-draft.md", "text/markdown") },
               ]}
             />
@@ -156,17 +171,25 @@ function Draft({ notice }: { notice: CallerNotice }) {
       </p>
 
       <PageColumns
-        sideFirst
+        mixed
         stickySide
         side={
-          <aside aria-label={COPY.panelLabel} className="flex flex-col gap-(--panel-gap) empty:hidden">
-            <FillPanel notice={notice} keys={keys} values={values} onClear={clear} />
-          </aside>
+          <>
+            {/* On a phone only its one closed line stands before the document. */}
+            <InOrder place={1}>
+              <FillPanel keys={keys} values={values} onClear={clearTyped} />
+            </InOrder>
+            <InOrder place={3}>
+              <AccountFacts notice={notice} />
+            </InOrder>
+          </>
         }
       >
-        <div className="settings-enter">
-          <NoticeDocument ref={sheet} blocks={blocks} values={values} onChange={set} />
-        </div>
+        <InOrder place={2}>
+          <div className="settings-enter">
+            <NoticeDocument ref={sheet} blocks={blocks} values={values} onChange={set} />
+          </div>
+        </InOrder>
       </PageColumns>
 
       <ShortNotice session={session} values={values} />

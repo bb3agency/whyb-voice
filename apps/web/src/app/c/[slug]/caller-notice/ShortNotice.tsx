@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 
+import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import { CopyButton } from "@/components/interior/copy-button";
+import { SegmentedControl } from "@/components/interior/segmented-control";
 import { NOTICE_BAR, NOTICE_BASE, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useShortNotice, type NoticeLanguage } from "@/lib/api/compliancePack";
 import { type Session } from "@/lib/api/client";
@@ -39,25 +41,24 @@ export function ShortNotice({ session, values }: { session: Session; values: Bla
   }));
   const filled = notice.data ? toPlainText(fill(notice.data.notice_markdown, values)) : "";
 
+  const download = useAsyncAction(() => downloadText(filled, `privacy-notice-short-${language}.txt`, "text/plain"), {
+    errorTitle: COPY.notDownloaded,
+  });
+
   return (
     <Section panel title={COPY.heading}>
       <div className="space-y-4">
-        <div role="radiogroup" aria-label={COPY.languageLabel} className="flex flex-wrap gap-2">
-          {languages.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={language === option.value}
-              onClick={() => setLanguage(option.value)}
-              className={`${SECONDARY_BUTTON_SM} ${language === option.value ? "border-transparent! bg-brand-soft! text-brand-strong!" : ""}`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label={COPY.languageLabel}
+          options={languages}
+          value={language}
+          onValueChange={(next) => {
+            const chosen = languages.find((option) => option.value === next);
+            if (chosen) setLanguage(chosen.value);
+          }}
+        />
         {notice.error ? (
-          <ProblemNotice error={notice.error} onRetry={() => void notice.refetch()} />
+          <ProblemNotice error={notice.error} what="The short notice" onRetry={() => void notice.refetch()} />
         ) : !notice.data ? (
           <Skeleton rows={6} label={COPY.loading} />
         ) : (
@@ -67,13 +68,14 @@ export function ShortNotice({ session, values }: { session: Session; values: Bla
             </p>
             <div className="flex flex-wrap gap-2">
               <CopyButton value={filled} label={COPY.copy} variant="text" />
-              <button
-                type="button"
-                className={SECONDARY_BUTTON_SM}
-                onClick={() => downloadText(filled, `privacy-notice-short-${language}.txt`, "text/plain")}
+              <ActionButton
+                variant="secondary-sm"
+                status={download.status}
+                successLabel={COPY.downloaded}
+                onClick={() => download.run()}
               >
                 {COPY.download}
-              </button>
+              </ActionButton>
               <a
                 className={SECONDARY_BUTTON_SM}
                 href={`https://wa.me/?text=${encodeURIComponent(filled)}`}

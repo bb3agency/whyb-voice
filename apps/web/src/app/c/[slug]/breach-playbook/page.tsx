@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 
+import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { CopyButton } from "@/components/interior/copy-button";
-import { NOTICE_BAR, NOTICE_BASE, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { NOTICE_BAR, NOTICE_BASE, PRIMARY_BUTTON_SM, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
-import { WhyTip } from "../agreements/_ui/WhyTip";
 import { BREACH_COPY as COPY, BREACH_STEPS, CUSTOMER_MESSAGE, RECORD_SHEET } from "./copy";
 
 /**
@@ -27,6 +27,7 @@ import { BREACH_COPY as COPY, BREACH_STEPS, CUSTOMER_MESSAGE, RECORD_SHEET } fro
  */
 export default function BreachPlaybookPage() {
   const { session, href } = useClientRealm();
+  const supportEmail = resolvePlaceholders("{{SUPPORT_EMAIL}}");
 
   useCopilotSurface({
     route: "/c/{slug}/breach-playbook",
@@ -52,7 +53,7 @@ export default function BreachPlaybookPage() {
           {BREACH_STEPS.map((step, index) => (
             <li
               key={step.title}
-              className="flex flex-col items-start gap-y-2 py-4 first:pt-0 last:pb-0 @3xl:grid @3xl:grid-cols-[minmax(0,1fr)_18rem_16rem] @3xl:items-center @3xl:gap-x-5"
+              className="flex flex-col items-start gap-y-2 py-4 first:pt-0 last:pb-0 @2xl:grid @2xl:grid-cols-[minmax(0,1fr)_17rem] @2xl:items-center @2xl:gap-x-5 @4xl:grid-cols-[minmax(0,1fr)_18rem_16rem]"
             >
               <div className="min-w-0">
                 <h2 className="flex flex-wrap items-center gap-x-1 text-heading text-ink">
@@ -60,33 +61,43 @@ export default function BreachPlaybookPage() {
                     {index + 1}. {step.title}
                   </span>
                   {step.why && (
-                    <WhyTip about={step.title} label="Why?" className="-my-2.5">
+                    <InfoTip label={step.title}>
                       <p>{step.why}</p>
-                    </WhyTip>
+                    </InfoTip>
                   )}
                 </h2>
                 <p className="mt-0.5 text-body text-ink-muted">{step.line}</p>
               </div>
-              {step.when && (
-                <StatusPill wrap tone={step.when.startsWith("Now") ? "stop" : "warn"} className="@3xl:justify-self-start">
-                  {step.when}
-                </StatusPill>
-              )}
-              <div className="flex flex-wrap gap-2 empty:hidden @3xl:col-start-3 @3xl:justify-self-end">
-                {step.action === "record" && <CopyButton value={RECORD_SHEET} label={COPY.copyRecord} variant="text" />}
-                {step.action === "message" && (
-                  <CopyButton value={CUSTOMER_MESSAGE} label={COPY.copyMessage} variant="text" />
+              {/* One column beside the words, the deadline over its button, until there is room for two. */}
+              <div className="flex flex-col items-start gap-2 @4xl:contents">
+                {step.when && (
+                  <StatusPill wrap tone={step.when.startsWith("Now") ? "stop" : "warn"} className="@4xl:justify-self-start">
+                    {step.when}
+                  </StatusPill>
                 )}
-                {step.action === "rights" && (
-                  <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/data-rights`)}>
-                    {COPY.openRights}
-                  </Link>
-                )}
-                {step.action === "tell-us" && (
-                  <a className={SECONDARY_BUTTON_SM} href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=Possible%20data%20breach`}>
-                    {COPY.tellUs}
-                  </a>
-                )}
+                <div className="flex flex-wrap items-center gap-2 empty:hidden @4xl:col-start-3 @4xl:justify-end">
+                  {step.action === "record" && <CopyButton value={RECORD_SHEET} label={COPY.copyRecord} variant="text" />}
+                  {step.action === "message" && (
+                    <CopyButton value={CUSTOMER_MESSAGE} label={COPY.copyMessage} variant="text" />
+                  )}
+                  {step.action === "rights" && (
+                    <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/data-rights`)}>
+                      {COPY.openRights}
+                    </Link>
+                  )}
+                  {step.action === "stop" && (
+                    <>
+                      <Link className={PRIMARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/settings/team`)}>
+                        {COPY.openTeam}
+                      </Link>
+                      <a className={SECONDARY_BUTTON_SM} href={`mailto:${supportEmail}?subject=Possible%20data%20breach`}>
+                        {COPY.tellUs}
+                      </a>
+                      {/* The address itself, for a computer with no mail program set up. */}
+                      <CopyButton value={supportEmail} label={supportEmail} variant="text" />
+                    </>
+                  )}
+                </div>
               </div>
             </li>
           ))}

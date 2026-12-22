@@ -5,6 +5,8 @@ import { Trash2 } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FIELD, NoticeBox, ProblemNotice, RestrictionNote } from "@/components/ui";
+import { InfoTip } from "@/components/console/infoTip";
+import { FormFoot } from "@/components/formFoot";
 import { TypedConfirmation } from "@/components/typedConfirmation";
 import { useFormValidation } from "@/components/formValidation";
 import { useFileErasure, useSubjectExport } from "@/lib/api/dataRights";
@@ -13,12 +15,11 @@ import { type Session } from "@/lib/api/client";
 
 import { useSubjectExportAccess } from "./access";
 import { CountChips } from "./_ui/CountChips";
-import { WhyTip } from "../agreements/_ui/WhyTip";
-import { DATA_RIGHTS_COPY as COPY, DATA_RIGHTS_KEPT as KEPT } from "./copy";
+import { DATA_RIGHTS_COPY as COPY, DATA_RIGHTS_KEPT as KEPT, heldAsCode } from "./copy";
 import { Field } from "./fields";
 
 /** Typed to arm the erasure. Uppercase and unambiguous — nobody types this by accident. */
-const ERASE_CONFIRMATION = "ERASE";
+export const ERASE_CONFIRMATION = "ERASE";
 
 /**
  * Erasure (DPDP §12) — irreversible, so the control is shaped like one.
@@ -29,9 +30,12 @@ const ERASE_CONFIRMATION = "ERASE";
  */
 export function Erasure({
   session,
+  code,
   onFiled,
 }: {
   session: Session;
+  /** The code of the request this answers; the number behind it was never kept. */
+  code?: string;
   /** Called once a NEW request is filed, with its id; the register shows it from there. */
   onFiled?: (requestId: string) => void;
 }) {
@@ -49,7 +53,11 @@ export function Erasure({
     "file an erasure request",
   );
   const file = useFileErasure(session);
-  const fileFeedback = useActionFeedback(file, { errorDisplay: "inline" });
+  const fileFeedback = useActionFeedback(file, {
+    errorDisplay: "inline",
+    successToast: (result) => (result.already_open ? null : COPY.filedToast),
+    successDescription: COPY.filedWhere,
+  });
   // The TARGET check (ux-audit DR-1 🔒): the typed ERASE confirms intent, but a
   // transposed digit in a ten-digit mobile passes every check on this form and erases a
   // different real customer, irreversibly. This reuses the subject-export read — the
@@ -74,13 +82,13 @@ export function Erasure({
       <NoticeBox tone="stop" title={COPY.eraseTitle}>
         <ul className="mt-1 list-disc space-y-1 pl-4">
           <li>{KEPT.erased}</li>
-          <li className="font-medium text-ink">{KEPT.noRestore}</li>
+          <li className="font-semibold text-ink">{KEPT.noRestore}</li>
           <li>{KEPT.ownRecord}</li>
           <li>
             {KEPT.kept}{" "}
-            <WhyTip about="what an erasure keeps" label={COPY.whatIsKept} className="-my-2 align-middle">
+            <InfoTip label="what an erasure keeps">
               <p>{KEPT.keptList}</p>
-            </WhyTip>
+            </InfoTip>
           </li>
         </ul>
       </NoticeBox>
@@ -89,7 +97,10 @@ export function Erasure({
         <RestrictionNote reason={access.reason} />
       </div>
 
+      {code ? <p className="mt-3 text-body text-ink">{heldAsCode(code)}</p> : null}
+
       <form
+        id="erasure"
         className="mt-3 space-y-3"
         noValidate
         onSubmit={valid.onSubmit(() => {
@@ -133,7 +144,7 @@ export function Erasure({
             inputMode="tel"
             autoComplete="off"
             disabled={!access.allowed}
-            className={`${FIELD} font-mono`}
+            className={FIELD}
           />
           {valid.error("phone")}
         </Field>
@@ -192,19 +203,23 @@ export function Erasure({
           disabled={!access.allowed}
         />
 
-        <ActionButton
-          type="submit"
-          variant="danger"
-          status={fileFeedback.status}
-          title={access.reason ?? undefined}
-          disabled={!access.allowed || !armed}
-          pendingLabel={COPY.filing}
-          successLabel={COPY.filed}
-          className="max-sm:w-full max-sm:justify-center"
-        >
-          <Trash2 aria-hidden className="h-4 w-4" />
-          {COPY.eraseSubmit}
-        </ActionButton>
+        <FormFoot>
+          <ActionButton
+            type="submit"
+            form="erasure"
+            variant="danger"
+            // Someone already being erased files nothing new, so there is nothing to tick.
+            status={file.data?.already_open ? "idle" : fileFeedback.status}
+            title={access.reason ?? undefined}
+            disabled={!access.allowed || !armed}
+            pendingLabel={COPY.filing}
+            successLabel={COPY.filed}
+            className="max-sm:w-full max-sm:justify-center"
+          >
+            <Trash2 aria-hidden className="h-4 w-4" />
+            {COPY.eraseSubmit}
+          </ActionButton>
+        </FormFoot>
       </form>
 
       {file.error != null && (

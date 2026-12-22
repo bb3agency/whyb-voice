@@ -196,7 +196,8 @@ describe("what your agents remember", () => {
   it("lists callers by their last four digits", async () => {
     await renderClientPage(<DataRightsPage />, { ...base, "/v1/compliance/remembered-callers": LISTED });
     await screen.findByText("Caller ending 4321");
-    expect(screen.getByText(/Anjali · 3 calls/)).toBeTruthy();
+    expect(screen.getByText(/^3 calls, last /)).toBeTruthy();
+    expect(screen.getByText(/^Anjali/)).toBeTruthy();
   });
 
   it("forgets through the erasure path after a confirmation", async () => {
@@ -211,7 +212,11 @@ describe("what your agents remember", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Forget" }));
     const dialog = await screen.findByRole("dialog", { name: /Forget Caller ending 4321/ });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Forget this caller" }));
+    // As irreversible as "Erase someone's data", so it takes the same typed word.
+    const confirm = within(dialog).getByRole("button", { name: "Forget this caller" }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText(/Type ERASE to confirm/), { target: { value: "ERASE" } });
+    fireEvent.click(confirm);
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path.endsWith(`${CALLER.call_id}/forget`))).toBe(true),
     );

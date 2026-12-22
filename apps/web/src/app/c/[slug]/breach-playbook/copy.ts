@@ -9,12 +9,13 @@
  * market and technology edge/india_regulation.md` §3.
  */
 export const BREACH_COPY = {
-  description: "What to do if customer data leaks.",
+  description: "Six steps, in order.",
   notAdvice: "General steps, not legal advice. Call your advocate early.",
   copyRecord: "Copy the record sheet",
   copyMessage: "Copy the message to customers",
   openRights: "Open Data rights",
   tellUs: "Tell WHYB Voice",
+  openTeam: "Open Team",
 } as const;
 
 export type BreachStep = {
@@ -22,7 +23,7 @@ export type BreachStep = {
   line: string;
   when?: string;
   why?: string;
-  action?: "record" | "message" | "rights" | "tell-us";
+  action?: "record" | "message" | "rights" | "stop";
 };
 
 export const BREACH_STEPS: BreachStep[] = [
@@ -30,7 +31,7 @@ export const BREACH_STEPS: BreachStep[] = [
     title: "Stop it",
     line: "Change passwords. Remove access for anyone who should not have it.",
     when: "Now",
-    action: "tell-us",
+    action: "stop",
     why: "If the leak came through your WHYB Voice account, tell us at once so we can lock it down with you.",
   },
   {
@@ -51,12 +52,14 @@ export const BREACH_STEPS: BreachStep[] = [
     title: "Tell the Data Protection Board",
     line: "A short notice now, a full report later.",
     when: "Without delay; full report within 72 hours",
+    action: "record",
     why: "Reported reading of the DPDP Rules 2025 (Rule 7). The Board can allow more time on request. These duties start about 13 May 2027.",
   },
   {
     title: "Check if CERT-In must be told",
     line: "A cyber attack may need its own report.",
     when: "Within 6 hours, if it applies",
+    action: "record",
     why: "CERT-In's cyber-incident rule runs alongside data-protection law. Reported, not checked here; ask your advocate.",
   },
   {

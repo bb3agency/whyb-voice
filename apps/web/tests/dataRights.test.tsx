@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import DataRightsPage from "@/app/c/[slug]/data-rights/page";
@@ -212,7 +212,7 @@ describe("data rights — subject access export", () => {
     // The endpoint has a response model now, so the screen can state what it built. It
     // could not before: the document typed as an opaque JSON object, and saying anything
     // about it would have meant hand-writing a wire shape nothing checks.
-    expect(screen.getByText("Transcript turns")).toBeTruthy();
+    expect(screen.getByText("Lines of talk")).toBeTruthy();
     expect(screen.getByText("47")).toBeTruthy();
 
     const request = view.calls.find(
@@ -267,7 +267,7 @@ describe("data rights — filing an erasure", () => {
     expect((submit as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(submit);
 
-    expect(await screen.findByText(/Submitted — waiting to run/)).toBeTruthy();
+    expect(await screen.findByText("Waiting")).toBeTruthy();
 
     const filed = view.calls.find(
       (call) =>
@@ -384,6 +384,8 @@ describe("data rights — filing an erasure", () => {
     );
 
     expect(await screen.findByText(/Already being erased/)).toBeTruthy();
+    // Nothing was filed, so the button wears no tick.
+    expect(screen.queryByRole("button", { name: /Filed/ })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
 
     // The sentence was about that number; typing the next one takes it away.
@@ -454,7 +456,7 @@ describe("data rights — the erasure register", () => {
     // A client must never report that one to a data principal as finished, which is the
     // whole reason `has_certificate` rides the index instead of the certificate.
     expect(screen.getByText("Complete — no certificate recorded")).toBeTruthy();
-    expect(screen.getByText(/Submitted — waiting to run/)).toBeTruthy();
+    expect(screen.getByText("Waiting")).toBeTruthy();
 
     // The register is the one read that returns many subjects at once, so this is where
     // a number would leak in bulk. Neither the request nor the rendered rows carry one.
@@ -522,18 +524,62 @@ describe("data rights — the erasure register", () => {
   });
 });
 
+describe("data rights: closing a request", () => {
+  const REQUEST = {
+    id: "r1",
+    kind: "access",
+    channel: "phone",
+    status: "open",
+    received_at: "2026-11-10T04:00:00Z",
+    due_at: "2027-02-08T04:00:00Z",
+    days_left: 40,
+    due_soon: false,
+    overdue: false,
+    subject_ref: "abcdef0123456789",
+    outcome: null,
+    closed_at: null,
+    deletion_request_id: null,
+  };
+
+  it("asks how it ended before it closes, and the row then says how", async () => {
+    let closed = false;
+    const view = await render({
+      [DESK_PATH]: () => ({
+        ...EMPTY_DESK,
+        items: [closed ? { ...REQUEST, status: "answered", outcome: "exported" } : REQUEST],
+      }),
+      "POST /v1/compliance/rights-requests/r1/close": () => {
+        closed = true;
+        return { ...REQUEST, status: "answered", outcome: "exported" };
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Close this request" }));
+    const dialog = screen.getByRole("dialog");
+    const confirm = within(dialog).getByRole("button", { name: "Close this request" }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Sent them their data" }));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(closed).toBe(true));
+    const sent = view.calls.find((call) => call.path.endsWith("/r1/close"));
+    expect(JSON.parse(sent?.body ?? "{}")).toEqual({ status: "answered", outcome: "exported" });
+    expect(await screen.findByText("Sent them their data")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close this request" })).toBeNull();
+  });
+
+  it("says the number was never kept when a task is opened from a request", async () => {
+    await render({ [DESK_PATH]: { ...EMPTY_DESK, items: [REQUEST] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Export their data" }));
+    expect(await screen.findByText("Enter the number they gave. We keep only its code, abcdef01.")).toBeTruthy();
+  });
+});
+
 describe("data rights — permissions", () => {
   it("explains the refusal beside each disabled control for a staff session", async () => {
     await render({}, STAFF);
 
-    expect(
-      await screen.findByText(
-        /Only the account owner can export data/,
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(/Only an account owner can file an erasure request/),
-    ).toBeTruthy();
+    // Once for the page, not once per button.
+    expect(await screen.findByText("Only an account owner can export or erase data.")).toBeTruthy();
+    expect(screen.queryByText(/file an erasure request/)).toBeNull();
 
     expect(
       (

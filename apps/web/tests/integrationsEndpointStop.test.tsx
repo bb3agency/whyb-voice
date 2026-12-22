@@ -121,10 +121,10 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
     });
 
     await screen.findByText(URL_A);
-    // "Stop", not "Turn off": it deletes the destination, and there is no turning back on.
+    // "Stop sending events", not "Turn off": it deletes the destination, and there is no turning back on.
     expect(stopButtons().map((b) => b.textContent)).toEqual([
-      "Stop",
-      "Stop",
+      "Stop sending events",
+      "Stop sending events",
     ]);
     // …and each button's accessible name carries its own row, so two endpoints are two
     // distinct announcements.
