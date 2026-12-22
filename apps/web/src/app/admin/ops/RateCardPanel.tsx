@@ -1059,7 +1059,7 @@ function RecordCardForm({ card, onDone }: { card: RateCard; onDone: () => void }
         save.error && <WriteFailure error={save.error} actionLabel="Record card" />
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {voices.map((voice) => {
           const typed = draft[voice.voice_tier] ?? "";
           return (
