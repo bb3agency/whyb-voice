@@ -97,6 +97,19 @@ function Setup({
   const inUse = state.engines.find((other) => other.selected);
   // The button that opened the switch goes with it; the page's own top then says "In use".
   const { ref: top, arrive } = useArrivalFocus<HTMLDivElement>();
+  const beside = (
+    <>
+      <Panel>
+        <CheckNow engine={engine} />
+      </Panel>
+      {!engine.selected && inUse && (
+        <Panel>
+          <TryOneAgent engine={engine} inUse={inUse} moving={moving} />
+        </Panel>
+      )}
+      {!engine.selected && <EngineGone engine={engine} moving={moving} />}
+    </>
+  );
   return (
     <>
       <div
@@ -152,22 +165,11 @@ function Setup({
 
       </div>
 
-      <PageColumns
-        side={
-          <>
-            <Panel>
-              <CheckNow engine={engine} />
-            </Panel>
-            {!engine.selected && inUse && (
-              <Panel>
-                <TryOneAgent engine={engine} inUse={inUse} moving={moving} />
-              </Panel>
-            )}
-            {!engine.selected && <EngineGone engine={engine} moving={moving} />}
-          </>
-        }
-      >
-        {engine.checks.length > 0 && (
+      {engine.checks.length === 0 ? (
+        // No steps to list: the cards beside them are the page.
+        beside
+      ) : (
+        <PageColumns side={beside}>
           <Panel>
             <ol aria-label="Set-up steps" className="divide-y divide-line">
               {engine.checks.map((check, index) => (
@@ -214,8 +216,8 @@ function Setup({
               ))}
             </ol>
           </Panel>
-        )}
-      </PageColumns>
+        </PageColumns>
+      )}
 
       {switching && (
         <SwitchDrawer engine={engine} onClose={() => setSwitching(false)} onSwitched={arrive} />
