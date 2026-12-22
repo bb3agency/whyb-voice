@@ -533,6 +533,26 @@ switch them on. Sarvam still hears every caller and speaks if Koyal fails.
 | Alarm `voice_catalogue_empty` naming Koyal | Plivo did not give its list. The last one stands | Test the token; then Refresh |
 | Every Koyal call speaks in Sarvam | The switch is off and the account is not a test account, the token is gone, the agent's main language is not the voice's, or the loop running is older than this release | The Koyal card; then deploy the loop |
 
+## Hear a recorded call again
+
+One recorded call, heard by Plivo's Mayna and shown beside its transcript, to judge how well Mayna
+hears real callers (D-1175). Each side says who heard it. Where Mayna heard the call too, both sides can
+hold the same mistake: listen to the recording. It uses the Koyal account above, and only an operator
+sees it.
+
+1. Save the Plivo speech account and its token (Koyal, step 1).
+2. Engine minute prices: record what a minute of Mayna costs WITH GST. Plivo's page says ₹9 an hour,
+   which is ₹0.15 a minute, ₹0.177 with 18% (read 22 Dec 2026).
+3. Put the account on **Mayna's test accounts**: one we own, or one that agreed. Its callers' voices go
+   to Plivo.
+4. Open the client, a call with a recording, **Second hearing**, **Hear it again**, then **Compare**.
+
+| What you see | What it means | What to do |
+|---|---|---|
+| "never answered" | No words came in three hours. Words up to a day late still appear by themselves | Operations > Webhooks, **Plivo recordings heard again**: a refusal says why. Then ask again |
+| "cannot reach our recording store" | The recording store or our API has no public https address | Check `OBJECT_STORE_ENDPOINT` and `engine_actions_base_url` |
+| "out of credit" | Plivo's balance, or the sub-account's monthly limit | `service-balances.md` |
+
 ## Measure the delay
 
 How long the loop takes to answer, measured on the machine it runs on, with the providers, models,

@@ -43,6 +43,7 @@ import { CallMistakesCard } from "./CallMistakesCard";
 import { CallStepsCard, STEPS_TITLE } from "./CallStepsCard";
 import { CallTalkShare, TALK_TITLE } from "./CallTalkShare";
 import { CallEndingCard, ENDING_TITLE } from "./CallEndingCard";
+import { CallHearingCard, HEARING_TITLE } from "./CallHearingCard";
 import { CallQualityCard, QUALITY_TITLE } from "./CallQualityCard";
 import { CallVerdict } from "./CallVerdict";
 import { CapturedDetails } from "./CapturedDetails";
@@ -550,6 +551,11 @@ export function CallDetailScreen({
           {viewAsRequested && detail.ending && (
             <CardBoundary name={ENDING_TITLE}>
               <CallEndingCard ending={detail.ending} />
+            </CardBoundary>
+          )}
+          {viewAsRequested && detail.has_recording && (
+            <CardBoundary name={HEARING_TITLE}>
+              <CallHearingCard session={session} callId={callId} />
             </CardBoundary>
           )}
           <Sheet on={look}>
