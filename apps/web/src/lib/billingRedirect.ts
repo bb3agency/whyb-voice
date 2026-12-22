@@ -17,9 +17,8 @@ import { redirectWithin } from "./routeRedirect";
  *
  * ## Why a server redirect and not a `useEffect`
  *
- * No flash. A client component that navigates on mount renders SOMETHING first — an empty
- * shell, usually — and on a slow phone that is a screen that looks broken. `redirect()`
- * in a server component answers the request with the redirect itself.
+ * A client component that navigates on mount renders an empty shell first. The hop itself is made
+ * by `next.config.ts` (`MOVED`), before the route's loading screen is sent; this is the fallback.
  *
  * ## THE QUERY STRING IS CARRIED, AND THAT IS NOT COSMETIC
  *

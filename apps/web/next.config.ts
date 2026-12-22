@@ -162,6 +162,23 @@ function publicHost(): string {
   return host.replace(/\./g, "\\.");
 }
 
+/**
+ * Client addresses that moved, and where each one's reader goes. Answered before anything is
+ * drawn: a `redirect()` in the route's own file waits behind `app/c/[slug]/loading.tsx`, which has
+ * already been sent, so the reader saw an empty page first. The query rides along, and a parameter
+ * named here wins over the one the old link carried.
+ */
+const MOVED: Record<string, string> = {
+  credits: "billing?tab=credits",
+  usage: "billing?tab=usage",
+  spend: "billing?tab=usage",
+  invoice: "billing?tab=statements",
+  verification: "verify-business",
+  "settings/phone-numbers": "phone-number?section=existing",
+  "setup/existing-number": "phone-number/existing-number",
+  setup: "settings/business?mode=steps",
+};
+
 const nextConfig: NextConfig = {
   // No `X-Powered-By: Next.js` on any response (OWASP ASVS 4.0.3 14.3.3).
   poweredByHeader: false,
@@ -177,6 +194,13 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_APP_VERSION: appVersion(),
     NEXT_PUBLIC_APP_COMMIT: buildCommit(),
     NEXT_PUBLIC_APP_BUILT_AT: new Date().toISOString(),
+  },
+  async redirects() {
+    return Object.entries(MOVED).map(([from, to]) => ({
+      source: `/c/:slug/${from}`,
+      destination: `/c/:slug/${to}`,
+      permanent: false,
+    }));
   },
   async headers() {
     // The HTML and the version file are never served from a cache unchecked, so a reload always

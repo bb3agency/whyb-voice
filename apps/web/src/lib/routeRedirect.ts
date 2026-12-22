@@ -6,8 +6,8 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 /**
  * Where a retired client route sends its reader: `/c/{slug}{path}`, with every query
  * parameter the old link carried. The file of a retired route stays so a bookmark, an email
- * already sent or an old link still lands; a server `redirect()` rather than a client
- * navigation, so nothing paints before the hop.
+ * already sent or an old link still lands. `next.config.ts` (`MOVED`) answers these addresses
+ * first, before anything is drawn; this is what is left if an address is missing there.
  *
  * The query is carried because `view=admin` is what keeps an operator's view-as session on
  * the next page (`lib/api/session.tsx`); dropping it would hand the operator a client session
