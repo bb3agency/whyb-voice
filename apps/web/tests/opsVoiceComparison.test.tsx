@@ -153,7 +153,7 @@ describe("Ops > Voice comparison", () => {
     fireEvent.click(screen.getByLabelText(/Anushka/));
     fireEvent.click(screen.getByRole("button", { name: "Start the round" }));
     await screen.findByRole("region", { name: "Pair 1 of 1" });
-    expect(document.activeElement?.textContent).toBe("Telugu test");
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Telugu test"));
   });
 
   it("goes on to the next pair not rated yet, with the keyboard on its first voice", async () => {
@@ -176,7 +176,9 @@ describe("Ops > Voice comparison", () => {
     fireEvent.click(within(pair).getByLabelText("Voice A"));
     fireEvent.click(within(pair).getByRole("button", { name: "Save and next" }));
     const next = await screen.findByRole("region", { name: "Pair 3 of 3" });
-    expect(document.activeElement).toBe(within(next).getByRole("button", { name: "Play Voice A" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(next).getByRole("button", { name: "Play Voice A" })),
+    );
   });
 
   it("makes finishing the main button only once every pair is rated", async () => {
