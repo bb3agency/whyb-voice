@@ -80,7 +80,7 @@ export function FleetSpendScreen() {
     facts: data
       ? [
           { key: "month", label: "Month shown", value: data.month },
-          { key: "clients", label: "Live clients walked", value: String(data.clients) },
+          { key: "clients", label: "Live clients counted", value: String(data.clients) },
           { key: "revenue_inr", label: "Fleet revenue (₹)", value: data.revenue_inr },
           { key: "cost_inr", label: "What the fleet cost us (₹)", value: data.cost_inr },
           { key: "paid_cost_inr", label: "What the fleet's paid calls cost us (₹)", value: data.paid_cost_inr },

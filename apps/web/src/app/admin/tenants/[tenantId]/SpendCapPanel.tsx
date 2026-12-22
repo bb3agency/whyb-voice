@@ -1,14 +1,14 @@
 "use client";
 
-import { formatBillingMonth } from "@/lib/billingMonth";
-import { InfoTip } from "@/components/console/infoTip";
 import Link from "next/link";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { FormEnd, WriteReceipt } from "@/components/admin/writeEnd";
+import { InfoTip } from "@/components/console/infoTip";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { SettingRow, SettingRows } from "@/components/console/settingRow";
+import { Why } from "@/components/why";
 import {
   Disclosure,
   FIELD,
@@ -103,45 +103,38 @@ export function SpendCapPanel({
         <Skeleton rows={3} />
       ) : (
         <div className="space-y-4">
-          <NoticeBox
-            tone={data.capped ? "stop" : "ok"}
-            title={
-              data.capped
-                ? "Outbound calling is STOPPED for this client by the spend cap"
-                : "Not capped. The spend cap is not stopping this client"
-            }
-          >
-            <p className="mt-1">
-              {data.capped
-                ? "Outgoing calls are refused. Incoming calls carry on."
-                : "Other blockers are under Compliance, on Before their first call."}
+          {data.capped ? (
+            <NoticeBox tone="stop" title="Outbound calling is STOPPED for this client by the spend cap">
+              <p className="mt-1">Outgoing calls are refused. Incoming calls carry on.</p>
+            </NoticeBox>
+          ) : (
+            <p className="text-body text-ink-muted">
+              Other blockers are under Compliance, on Before their first call.
             </p>
-            {/* The two flags come from different predicates and CAN disagree; when they
-                do, the reason is almost always a row still stamped with a closed billing
-                month. Saying so turns a confusing screen into a diagnosis. */}
-            {directoryCapped !== data.capped && (
-              <p>
-                The client directory says {directoryCapped ? "capped" : "not capped"}, which disagrees.
-                Usually a row left from a closed month.{" "}
-                <InfoTip label="the directory badge">
-                  The badge reads the flag without checking its billing month; this panel applies
-                  the gate&apos;s month test. The recompute below writes nothing for such a row.
-                </InfoTip>
-              </p>
-            )}
-          </NoticeBox>
+          )}
+          {/* The two flags come from different predicates and CAN disagree; when they
+              do, the reason is almost always a row still stamped with a closed billing
+              month. Saying so turns a confusing screen into a diagnosis. */}
+          {directoryCapped !== data.capped && (
+            <NoticeBox tone="neutral">
+              The client directory says {directoryCapped ? "capped" : "not capped"}, which disagrees.
+              Usually a row left from a closed month.{" "}
+              <InfoTip label="the directory badge">
+                The badge reads the flag without checking its billing month; this panel applies
+                the gate&apos;s month test. Recomputing writes nothing for such a row.
+              </InfoTip>
+            </NoticeBox>
+          )}
 
           {/* MONEY AS STRINGS. Every rupee field here is an exact decimal the API sent as
               text (hard rule 7); `formatINRExact` groups the digits and never parses them. */}
-          <SettingRows>
+          <div>
+          <dl className="divide-y divide-line border-y border-line">
+            {/* The cap is always about the month we are in, whatever month the page shows. */}
             <CapFact
-              label={`Spent · ${formatBillingMonth(data.month)}`}
+              label="Spent this month"
               value={formatINRExact(data.spend_used_inr)}
-              note={
-                data.trial_active
-                  ? `${data.minutes_used} minutes, free trial: no rupees count against the cap`
-                  : `${data.minutes_used} minutes`
-              }
+              note={`${data.minutes_used} minutes`}
             />
             <CapFact
               label="Ceiling in force"
@@ -153,20 +146,16 @@ export function SpendCapPanel({
               }
             />
             <CapFact
-              label="Our ceiling (the plan's)"
+              label="Our ceiling"
               value={formatINRExact(data.plan_cap_spend_inr)}
               note={
                 data.plan_cap_minutes === null
                   ? "no minute ceiling"
                   : `${formatCount(data.plan_cap_minutes)} minutes`
               }
-              edit={{
-                href: `/admin/tenants/${tenantId}/commercials`,
-                label: "Change on Commercials",
-              }}
             />
             {/* Theirs, and only they can move it — the one line that decides whether this
-                button can help at all. NO edit link, deliberately: this column is the
+                button can help at all. No link to change it: this column is the
                 client's own instruction to stop them at a figure, and the operator
                 console has no route that writes it (see `billing/cap_routes.py`). A link
                 here would promise a control that does not exist. */}
@@ -179,14 +168,22 @@ export function SpendCapPanel({
                   : `${formatCount(data.client_cap_minutes)} minutes`
               }
             />
-          </SettingRows>
-
-          {recompute.error && <ProblemNotice error={recompute.error} />}
+          </dl>
+          {data.trial_active && (
+            <p className="mt-2 text-meta text-ink-muted">On a free trial, no rupees count against the cap.</p>
+          )}
+          {/* "Raise the ceiling first" says where. Only OUR ceiling is ours to move:
+              `PUT /v1/billing/caps` is client-realm and stays that way. */}
+          <Link href={`/admin/tenants/${tenantId}/commercials`} className={`${TEXT_ACTION} mt-1`}>
+            Change our ceiling
+          </Link>
+          </div>
 
           {/* The SERVER's before/after and the numbers that decided it. `capped: true`
               after a recompute is the route working, so it is rendered as an explanation
               rather than as a failure. */}
-          {recompute.data && (
+          {recompute.data ? (
+            <WriteReceipt againLabel="Check again" onAgain={recompute.reset}>
             <NoticeBox
               tone={recompute.data.capped ? "warn" : "ok"}
               title={
@@ -194,26 +191,32 @@ export function SpendCapPanel({
                   ? "Recomputed. This client is still capped"
                   : recompute.data.capped_before
                     ? "Recomputed. The cap is released"
-                    : "Recomputed. This client was not capped and still is not"
+                    : "Not capped. Calls can go out."
               }
             >
+              {recompute.data.capped ? (
               <p className="mt-1">
-                {recompute.data.capped
-                  ? `They have spent ${formatINRExact(recompute.data.spend_used_inr)} of ${formatINRExact(
+                {`They have spent ${formatINRExact(recompute.data.spend_used_inr)} of ${formatINRExact(
                       recompute.data.effective_cap_spend_inr,
-                    )} this month, so the ceiling in force is still the smaller number. Raise it (or ask them to raise theirs, if the effective ceiling is the client's) and run this again.`
-                  : "Their next dial is allowed. Campaigns pick up at the next dispatch tick."}
+                    )} this month, so the ceiling in force is still the smaller number. Raise it (or ask them to raise theirs, if the effective ceiling is the client's) and run this again.`}
               </p>
+              ) : (
+                <Why label="Details" className="mt-1">
+                  {recompute.data.capped_before
+                    ? "Their next call is allowed. Campaigns start again by themselves."
+                    : "They were not capped before this check either. Campaigns run as they did."}
+                </Why>
+              )}
             </NoticeBox>
-          )}
-
+            </WriteReceipt>
+          ) : (
           <Disclosure
             variant="inline"
             headingLevel={4}
             title="Recompute the cap"
             // Open where it can be the next step: a client this stops, or two flags that disagree.
             defaultOpen={data.capped || directoryCapped !== data.capped}
-            className="border-t border-line pt-1"
+            className="border-t border-line"
           >
           <form
             className="space-y-4"
@@ -231,12 +234,12 @@ export function SpendCapPanel({
             <div className="text-body">
               <div className="min-w-0">
                 <p className="text-body font-semibold text-ink">
-                  This client only — it re-derives the flag, it does not lift the cap
+                  This checks the cap again. It does not lift it.
                 </p>
                 <p className="mt-1 text-ink-muted">
                   Re-checks this month&apos;s metered usage against today&apos;s ceiling; a
-                  client still over it stays stopped, so raise the ceiling first. Never moves
-                  a counter, touches another client, and never affects inbound calls.
+                  client still over it stays stopped, so raise the ceiling first. This client
+                  only. It never moves a counter and never affects incoming calls.
                 </p>
               </div>
             </div>
@@ -247,12 +250,14 @@ export function SpendCapPanel({
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 disabled={!write.allowed}
-                placeholder="RECOMPUTE"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
                 className={`${FIELD} font-mono`}
               />
             </label>
 
-            <div>
+            <FormEnd error={recompute.error}>
               <ActionButton
                 type="submit"
                 variant="secondary"
@@ -260,14 +265,15 @@ export function SpendCapPanel({
                 pendingLabel="Recomputing…"
                 successLabel="Recomputed"
                 disabled={!write.allowed || !ready}
+                waitingFor={write.allowed && !ready ? "Type RECOMPUTE first." : null}
               >
                 Recompute this client&apos;s spend cap
               </ActionButton>
-            </div>
-
-            <RestrictionNote reason={write.reason} />
+              <RestrictionNote reason={write.reason} />
+            </FormEnd>
           </form>
           </Disclosure>
+          )}
         </div>
       )}
     </Section>
@@ -275,43 +281,16 @@ export function SpendCapPanel({
 }
 
 /** One cap figure with the minute ceiling that goes with it — rupees and minutes are two
- * ceilings, and `LEAST` is taken over each independently. */
-function CapFact({
-  label,
-  value,
-  note,
-  edit,
-}: {
-  label: string;
-  value: string;
-  note: string;
-  /**
-   * Where an operator changes this number, when it is one they may change.
-   *
-   * The panel already tells them to "raise the ceiling first if that is the fix" and
-   * never said WHERE — a dead end in the middle of the instruction. Only OUR ceiling
-   * gets one: the client's own is theirs to move (`PUT /v1/billing/caps` is client-realm
-   * and stays that way), and offering a link there would promise a control this console
-   * does not have.
-   */
-  edit?: { href: string; label: string };
-}) {
+ * ceilings, and `LEAST` is taken over each independently. The amounts end on one edge, so
+ * four of them read down as a column. */
+function CapFact({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <SettingRow
-      label={label}
-      value={
-        <span className="tabular-nums">
-          <span className="font-semibold">{value}</span>
-          <span className="ml-2 text-meta text-ink-muted">{note}</span>
-        </span>
-      }
-      action={
-        edit ? (
-          <Link href={edit.href} className={TEXT_ACTION}>
-            {edit.label}
-          </Link>
-        ) : undefined
-      }
-    />
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <dt className="min-w-0 text-body text-ink-muted">{label}</dt>
+      <dd className="shrink-0 text-right text-body tabular-nums text-ink">
+        <span className="font-semibold">{value}</span>
+        <span className="block text-meta text-ink-muted">{note}</span>
+      </dd>
+    </div>
   );
 }

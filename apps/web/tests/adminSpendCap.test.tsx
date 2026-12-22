@@ -168,7 +168,7 @@ async function arm(): Promise<HTMLButtonElement> {
     name: /Recompute this client's spend cap/,
   })) as HTMLButtonElement;
   await waitFor(() => expect(button.disabled).toBe(true));
-  fireEvent.change(screen.getByPlaceholderText("RECOMPUTE"), {
+  fireEvent.change(screen.getByLabelText("Type RECOMPUTE to confirm"), {
     target: { value: "RECOMPUTE" },
   });
   await waitFor(() => expect(button.disabled).toBe(false));
@@ -190,7 +190,7 @@ describe("the two ceilings, and which of them this console can move", () => {
     await render();
 
     const ours = await screen.findByRole("link", {
-      name: /change on commercials/i,
+      name: "Change our ceiling",
     });
     expect(ours.getAttribute("href")).toBe(
       `/admin/tenants/${TENANT}/commercials`,
@@ -198,7 +198,7 @@ describe("the two ceilings, and which of them this console can move", () => {
 
     // One link in the ceilings grid, not two.
     expect(
-      screen.getAllByRole("link", { name: /change on commercials/i }),
+      screen.getAllByRole("link", { name: /change our ceiling/i }),
     ).toHaveLength(1);
     expect(screen.getByText("Their own ceiling")).toBeTruthy();
   });
@@ -247,7 +247,7 @@ describe("the spend-cap panel's permission gate", () => {
     expect(container.textContent).toContain("Ask a superadmin");
 
     // Typing the word does not revive it, and the endpoint is never reached.
-    fireEvent.change(screen.getByPlaceholderText("RECOMPUTE"), {
+    fireEvent.change(screen.getByLabelText("Type RECOMPUTE to confirm"), {
       target: { value: "RECOMPUTE" },
     });
     expect(button.disabled).toBe(true);
@@ -264,7 +264,7 @@ describe("the spend-cap recompute", () => {
       name: /Recompute this client's spend cap/,
     })) as HTMLButtonElement;
     // A near-miss is not a confirmation.
-    fireEvent.change(screen.getByPlaceholderText("RECOMPUTE"), {
+    fireEvent.change(screen.getByLabelText("Type RECOMPUTE to confirm"), {
       target: { value: "recompute" },
     });
     await waitFor(() => {
@@ -283,12 +283,12 @@ describe("the spend-cap recompute", () => {
     });
     // The half that keeps this from being read as an "un-cap" button.
     expect(container.textContent).toContain(
-      "This client only — it re-derives the flag, it does not lift the cap",
+      "This checks the cap again. It does not lift it.",
     );
     expect(container.textContent).toContain(
       "so raise the ceiling first",
     );
-    expect(container.textContent).toContain("never affects inbound calls");
+    expect(container.textContent).toContain("never affects incoming calls");
   });
 
   it("sends the confirmation bound to THIS tenant, not to the verb", async () => {
@@ -341,6 +341,18 @@ describe("the spend-cap recompute", () => {
     await screen.findByText("Recomputed. The cap is released");
   });
 
+  it("puts the answer in the form's place, and offers the check again", async () => {
+    await render({ [RECOMPUTE_PATH]: recomputed({ capped_before: false, capped: false }) });
+
+    fireEvent.click(await arm());
+    await screen.findByText("Not capped. Calls can go out.");
+    expect(screen.queryByLabelText("Type RECOMPUTE to confirm")).toBeNull();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Result");
+
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByLabelText("Type RECOMPUTE to confirm")).toBeTruthy();
+  });
+
   it("does not report a release when the recompute FAILED", async () => {
     const { container } = await render({
       [RECOMPUTE_PATH]: problem(404, {
@@ -374,9 +386,7 @@ describe("which flag the panel believes", () => {
       [CAPS_PATH]: caps({ capped: false }),
     });
 
-    await screen.findByText(
-      "Not capped. The spend cap is not stopping this client",
-    );
+    await screen.findByText("Not capped");
     expect(container.textContent).toContain(
       "The client directory says capped",
     );
@@ -424,8 +434,8 @@ describe("the itemisation residual", () => {
       },
     });
 
-    const line = await screen.findByText(/a residual of/);
-    expect(line.textContent).toContain("(per-call rounding of wallet debits");
+    const line = await screen.findByText(/The breakdown accounts for/);
+    expect(line.textContent).toContain("per-call rounding of wallet debits");
     expect(line.textContent).not.toContain("prepaid_wallet_vs_panel");
   });
 });

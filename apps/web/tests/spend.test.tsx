@@ -824,7 +824,7 @@ describe("the operator's half", () => {
       ...TENANT_PAGE_READS,
       [TENANT_ROUTE]: TENANT_SPEND,
     });
-    await screen.findByText("Pip — cost we absorb");
+    await screen.findByText("A cost we absorb, not billed to the client.");
     const text = container.textContent ?? "";
     expect(text).toContain("₹412.50");
     expect(text).toContain("87 assists");
@@ -839,7 +839,7 @@ describe("the operator's half", () => {
     });
     await screen.findByText("₹7,20,899.00");
     expect(container.textContent).not.toContain(
-      "Pip — cost we absorb",
+      "A cost we absorb",
     );
   });
 
@@ -849,7 +849,7 @@ describe("the operator's half", () => {
       ...TENANT_PAGE_READS,
       [TENANT_ROUTE]: { ...TENANT_SPEND, margin_pct: null, paid_margin_pct: null },
     });
-    await screen.findByText("not billed yet");
+    await screen.findByText("Not billed yet");
     expect(container.textContent).not.toContain("0.00%");
   });
 
@@ -860,10 +860,9 @@ describe("the operator's half", () => {
       [TENANT_ROUTE]: TRIAL_SPEND,
     });
     await screen.findByText("Trial calls we cover");
-    expect(tileValue(container, "Trial calls we cover")).toBe("₹13.80");
+    expect(tileValue(container, "Trial calls we cover")).toContain("₹13.80");
     expect(tileValue(container, "Our cost of paid calls")).toBe("₹0.00");
-    expect(tileValue(container, "Margin")).toBe("₹0.00");
-    expect(tileValue(container, "Margin %")).toBe("Free trial");
+    expect(tileValue(container, "Margin")).toBe("₹0.00Free trial");
     const text = container.textContent ?? "";
     expect(text).not.toContain("Losing money");
     expect(text).not.toContain("not billed yet");
@@ -905,9 +904,9 @@ describe("the operator's half", () => {
     });
     await screen.findByText("Trial calls we cover");
     expect(tileValue(container, "Our cost of paid calls")).toBe("₹6.00");
-    expect(tileValue(container, "Trial calls we cover")).toBe("₹13.80");
-    expect(tileValue(container, "Margin")).toBe("₹12.00");
-    expect(tileValue(container, "Margin %")).toBe("66.7%");
+    expect(tileValue(container, "Trial calls we cover")).toContain("₹13.80");
+    // The percentage stands under the margin it belongs to.
+    expect(tileValue(container, "Margin")).toBe("₹12.0066.7%");
     expect(container.textContent).toContain("4 of them on a free trial");
     expect(container.textContent).not.toContain("Losing money");
   });

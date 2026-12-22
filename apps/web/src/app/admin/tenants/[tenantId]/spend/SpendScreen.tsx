@@ -1,11 +1,12 @@
 "use client";
 
-import { formatBillingMonth } from "@/lib/billingMonth";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useState } from "react";
 
+import { sentenceCase } from "@/components/admin/kit";
 import {
   FIELD_INLINE,
+  NoticeBox,
   ProblemNotice,
   Skeleton,
   formatCount,
@@ -16,10 +17,11 @@ import {
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
 import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { InOrder, PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { currentISTMonth } from "@/lib/api/invoice";
-import { planLabel, useTenant } from "@/lib/api/admin";
+import { planLabel, useTenant, viewAsSession } from "@/lib/api/admin";
+import { useCaps } from "@/lib/api/caps";
 import {
   CHARGE_BASIS_COPY,
   isZeroMoney,
@@ -36,6 +38,11 @@ import { FoldedPanel } from "../FoldedPanel";
 import { SpendCapPanel } from "../SpendCapPanel";
 
 import { Breakdown } from "./SpendBreakdown";
+
+/** `CHARGE_BASIS_COPY` speaks to the client; this is the same fact said about them. */
+const CHARGE_BASIS: Record<string, string> = {
+  wallet_debit: "What each call took off their balance",
+};
 
 /** `residual_reason` (`billing/attribution.ResidualReason`) for the operator; an unknown one prints as itself. */
 const RESIDUAL_REASON: Record<string, string> = {
@@ -167,18 +174,12 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
       <PageTop
         summary={
           <>
-            {data ? (
+            {data && data.paid_margin_pct !== null ? (
               <>
-                <b>{formatINRExact(data.revenue_inr)}</b> charged, <b>{formatINRExact(data.paid_cost_inr)}</b> cost to us
-                {data.paid_margin_pct === null ? null : (
-                  <>
-                    , margin <b>{marginPctLabel(data.paid_margin_pct, data.trial_in_month)}</b>
-                  </>
-                )}
-                .{" "}
+                Margin <b>{marginPctLabel(data.paid_margin_pct, data.trial_in_month)}</b>.{" "}
               </>
             ) : null}
-            What this client was charged, what it cost us, and the cap that can stop them.
+            {tenant ? <CapState slug={tenant.slug} /> : null}
           </>
         }
         actions={
@@ -241,6 +242,13 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
   );
 }
 
+/** Whether the cap is stopping this client, from the read the panel below makes its verdict on. */
+function CapState({ slug }: { slug: string }) {
+  const caps = useCaps(viewAsSession(slug)).data;
+  if (!caps) return null;
+  return caps.capped ? <b>Outgoing calls are stopped by the spend cap.</b> : <>The spend cap is not stopping calls.</>;
+}
+
 function Figures({ data }: { data: TenantSpend }) {
   // The margin on PAID calling: a free trial's calls are an acquisition cost shown on their
   // own line, never a loss (the server's subtraction, not the browser's).
@@ -249,35 +257,36 @@ function Figures({ data }: { data: TenantSpend }) {
 
   return (
     <Panel>
+      <PanelSections>
       {/* Three to a line: a lakh with its paise does not fit a quarter of this column. */}
+      <div>
       <MetricRow className="sm:[--figure-min:12rem]">
-        <Metric label={`Revenue · ${formatBillingMonth(data.month)}`} value={formatINRExact(data.revenue_inr)} />
+        <Metric label="Revenue" value={formatINRExact(data.revenue_inr)} />
         <Metric
           label={trialCost ? "Our cost of paid calls" : "Our cost of calls"}
           value={formatINRExact(data.paid_cost_inr)}
         />
-        {trialCost && (
-          <Metric
-            label="Trial calls we cover"
-            value={formatINRExact(data.trial_cost_inr)}
-            hint={`${formatCountOf(data.trial_calls, "free trial call")}, ${formatDecimal(data.trial_minutes)} minutes. An acquisition cost, not in the margin.`}
-          />
-        )}
         <Metric
           label="Margin"
           tone={negative ? "danger" : "default"}
-          hint={negative ? "Below cost this month" : undefined}
           // Colour is never the only signal that a month is losing money (F-18).
-          value={
-            <>
-              {negative && <span className="sr-only">Losing money: </span>}
-              {formatINRExact(data.paid_margin_inr)}
-            </>
-          }
+          status={negative ? { tone: "stop", label: "Losing money" } : undefined}
+          value={formatINRExact(data.paid_margin_inr)}
+          // null, not 0%: "nothing billed yet" and "we made nothing" are different facts.
+          hint={sentenceCase(marginPctLabel(data.paid_margin_pct, data.trial_in_month))}
         />
-        {/* null, not 0%: "nothing billed yet" and "we made nothing" are different facts. */}
-        <Metric label="Margin %" value={marginPctLabel(data.paid_margin_pct, data.trial_in_month)} />
       </MetricRow>
+      </div>
+      {trialCost && (
+        <div>
+          <Metric
+            label="Trial calls we cover"
+            value={formatINRExact(data.trial_cost_inr)}
+            hint={`${formatCountOf(data.trial_calls, "free trial call")}, ${formatDecimal(data.trial_minutes)} minutes. Not in the margin.`}
+          />
+        </div>
+      )}
+      </PanelSections>
     </Panel>
   );
 }
@@ -310,8 +319,11 @@ function HowMade({ data }: { data: TenantSpend }) {
         {data.retainer_inr === null
           ? ", no monthly fee"
           : `, plus a ${formatINRExact(data.retainer_inr)} monthly fee`}
-        . <strong className="font-semibold text-ink">{basis.label}</strong> — the client sees
-        the same per-call figures on their own spend screen.{" "}
+.
+      </p>
+      <p className="text-meta text-ink-muted">
+        <strong className="font-semibold text-ink">{lookup(CHARGE_BASIS, data.charge_basis) ?? basis.label}.</strong>{" "}
+        The client sees the same per-call figures on their own spend screen.{" "}
         {data.cost_currency_stated ? (
           <>
             Our cost is recorded in {data.cost_currency ?? "rupees"} at stated or attested
@@ -323,8 +335,8 @@ function HowMade({ data }: { data: TenantSpend }) {
             <InfoTip label="About the cost currency">
               At least one cost row converted a vendor figure whose currency the vendor&rsquo;s
               data did not name, so we treated it as{" "}
-              {data.cost_currency ?? "our configured default"} — a figure we chose, not one the
-              vendor stated. Rows marked * in the breakdown carry that assumption; no figure
+              {data.cost_currency ?? "our configured default"} . We chose that; the vendor did not
+              state it. Rows marked * in the breakdown carry that assumption; no figure
               the client sees does, because a client is priced off minutes at their own rate.
             </InfoTip>
           </>
@@ -332,29 +344,29 @@ function HowMade({ data }: { data: TenantSpend }) {
       </p>
 
       {data.residual_reason !== null && (
-        <div className="border-l-2 border-chart-warn pl-3 text-meta text-ink">
-          The rows below account for {formatINRExact(data.itemised_charge_inr)} of{" "}
-          {formatINRExact(data.period_charge_inr)} in calling charge — a residual of{" "}
-          {formatINRExact(data.itemisation_residual_inr)} (
-          {lookup(RESIDUAL_REASON, data.residual_reason) ?? data.residual_reason}).
-        </div>
+        <NoticeBox tone="warn">
+          The breakdown accounts for {formatINRExact(data.itemised_charge_inr)} of{" "}
+          {formatINRExact(data.period_charge_inr)} in calling charge. The other{" "}
+          {formatINRExact(data.itemisation_residual_inr)}:{" "}
+          {lookup(RESIDUAL_REASON, data.residual_reason) ?? data.residual_reason}.
+        </NoticeBox>
       )}
 
       {data.unpriced_rows > 0 && (
-        <div className="border-l-2 border-chart-warn pl-3 text-meta text-ink">
+        <NoticeBox tone="warn">
           {formatCount(data.unpriced_rows)} usage{" "}
           {data.unpriced_rows === 1 ? "row has" : "rows have"} no cost this month because a rate
           or fee was not recorded, so the cost above is a floor and the margin a ceiling.
-        </div>
+        </NoticeBox>
       )}
 
       {data.unattributed && (
-        <div className="border-l-2 border-line pl-3 text-meta text-ink-muted">
+        <NoticeBox tone="neutral">
           {formatINRExact(data.unattributed.cost_inr)} of cost this month belongs to no call
-          ({formatDecimal(data.unattributed.minutes)} minutes). The only unit that lands here is{" "}
-          <span className="font-mono">number_rental</span>: our cost of the phone numbers we
-          rent to this client. What they were charged for them is in the revenue above.
-        </div>
+          ({formatDecimal(data.unattributed.minutes)} minutes). It is our cost of the phone numbers we
+          rent to this client (<span className="font-mono">number_rental</span>). What they were
+          charged for them is in the revenue above.
+        </NoticeBox>
       )}
 
       </div>
@@ -372,16 +384,16 @@ function Absorbed({ data }: { data: TenantSpend }) {
   if (!data.ai_assist) return null;
   return (
     <Section
-      panel
       headingLevel={3}
-      title={`${ASSISTANT_NAME} — cost we absorb`}
+      title={ASSISTANT_NAME}
+      description="A cost we absorb, not billed to the client."
+      descriptionOnPhone
       action={<p className="text-heading tabular-nums text-ink">{formatINRExact(data.ai_assist.used_inr)}</p>}
     >
           <p className="text-meta text-ink-muted">
             {formatCount(data.ai_assist.requests)}{" "}
-            {data.ai_assist.requests === 1 ? "assist" : "assists"} this month —{" "}
-            <strong className="font-semibold text-ink">not billed to the client</strong> and not
-            part of the revenue, cost or margin above.{" "}
+            {data.ai_assist.requests === 1 ? "assist" : "assists"} this month, not part of the
+            revenue, cost or margin above.{" "}
             <InfoTip label="About absorbed AI cost">
               Copilot, re-summarise and script drafting. WHYB Voice absorbs this cost; the
               client sees their own AI usage on their AI-assistance screen, against a monthly
@@ -415,7 +427,7 @@ function Absorbed({ data }: { data: TenantSpend }) {
 function AllIn({ data }: { data: TenantSpend }) {
   if (!data.cost_all_in) return null;
   return (
-    <Section panel headingLevel={3} title="Cost to us this month, all in">
+    <Section headingLevel={3} title="Cost to us this month, all in">
           {data.ai_assist === null && (
             <p className="mb-2 text-meta text-ink-muted">This client used no AI this month.</p>
           )}
