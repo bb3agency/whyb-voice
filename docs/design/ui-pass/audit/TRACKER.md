@@ -3,13 +3,14 @@
 One row per fault, none left out. The number leads to its file: `02-7` is fault 7 in `02-kit.md`, with the measurement, the cause and the fix.
 Status: open, fixed (with the commit), not a fault (with the reason), or waiting (for whom). A row is never deleted.
 
-**2335 faults: 49 A (broken or unreadable), 602 B (clearly wrong), 1684 C (polish).** 20 of 21 areas are in.
+**2485 faults: 50 A (broken or unreadable), 635 B (clearly wrong), 1800 C (polish).** 21 of 21 areas are in.
 
 | File | Area | A | B | C |
 |---|---|---|---|---|
 | [01-client-shell](01-client-shell.md) | Client shell | 3 | 22 | 64 |
 | [02-kit](02-kit.md) | The shared kit (key 02-kit) | 1 | 11 | 22 |
 | [03-dashboard-results](03-dashboard-results.md) | Dashboard and results: /c/sri-clinic, /attention, /improve, /performance, /quality; components/improve, compon | 3 | 18 | 35 |
+| [04-first-run](04-first-run.md) | First run: a new owner's path from sign-up to a live agent (key 04-first-run) | 1 | 33 | 116 |
 | [05-agent-page](05-agent-page.md) | Agents list and one agent's page (05-agent-page) | 2 | 32 | 77 |
 | [06-script-knowledge](06-script-knowledge.md) | Script, test and knowledge (06-script-knowledge) | 0 | 24 | 107 |
 | [07-calls](07-calls.md) | Calls, call-backs, Follow-ups and Make a call | 1 | 31 | 68 |
@@ -37,6 +38,7 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-1 | A | /c, staff, all widths | "Add credit" in Credit and spend is offered to staff, and leads to a page that only says "Only the account owner can see spending." The page head hide | open |
 | 03-2 | A | /performance, phone | Three tables lose a fact on a phone with nothing in its place: | open |
 | 03-5 | A | /c, pinned card, renaming | On a phone the name field is left 73px wide (28 high): | open |
+| 04-116 | A | /setup (/settings/business?mode=steps), address, offer and staff steps | Long answers are cut inside one-line boxes and cannot be read back: | open |
 | 05-1 | A | Actions tab, 375, every row with its own settings (Tool 1, 2, 3), payi | "Has its own settings. | open |
 | 05-2 | A | Voice tab, How it sounds, Speed and Loudness, all widths, keyboard and | Arrow keys cannot move the slider off Normal. | open |
 | 07-1 | A | /callbacks, 1024, owner, default data | The Move and Cancel buttons sit past the right edge of the table: | open |
@@ -130,6 +132,39 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-19 | B | /improve and campaign / line Improve, phone and side column | When a card's small line wraps, its i jumps to the far right edge and hangs between the two lines, away from the words (4 of 9 cards at 375, two at 14 | open |
 | 03-20 | B | Fields in a row: What it knows chat, performance filters, answer forms | A field meant to have no top margin keeps 4px: | open |
 | 03-53 | B | What it knows and /knowledge, answering a question | One row of three buttons at three heights and two word sizes: | open |
+| 04-1 | B | /agents/first all steps, all widths | Progress is counted several ways at once and they disagree: | open |
+| 04-2 | B | /agents/first team step (also view-as), deleted agent | "Skip for now" still stands when there is nothing left to skip: | open |
+| 04-4 | B | /agents/first every step, 375 | The question starts 350-430px down an 812px screen: | open |
+| 04-5 | B | /agents/first step 2, after "Choose its voice", worst at 375 | Pressing the main button seems to do nothing: | open |
+| 04-6 | B | /agents/first step 3, writing failed | When Pip could not write the script the only way on is "Open it and write it", which leaves the guide. | open |
+| 04-10 | B | /agents/first a call that failed or was blocked, and the result | No Back. | open |
+| 04-11 | B | /agents/first step 3 opened when no test call is possible (limit used, | The number box, the opening line and the "Before it rings" ticks are still asked for though no call can be made. | open |
+| 04-16 | B | /agents/first step 1, 1024 | The job cards break: | open |
+| 04-21 | B | /agents/first step 1, recordings used up | Wrong words: | open |
+| 04-22 | B | /agents/first step 2 against /agents/new | The two name fields contradict each other: | open |
+| 04-33 | B | /agents/first team step against /go-live | The card lists 4 steps (Add credit, Verify, Choose your number, Put it live); the guide it leads to says "3 steps to real calls" and starts at Verify. | open |
+| 04-39 | B | /agents/first staff, and any failed read | Staff who may only read "Only an account owner can build an agent." still see a rail, a "Checking" bar that never ends and an empty agent card. | open |
+| 04-45 | B | /agents/new, "Set which way it calls and its longest call" | The name and language already typed are lost when this link is pressed, and lost again on the way back. | open |
+| 04-46 | B | /agents/new, longer flow, step 2 | The error for an empty name is one red line at the foot of the step, 250px below the field; the field is not marked or focused. | open |
+| 04-56 | B | /agents/new, done with the voice skipped | It says "Voice not chosen yet." but "Choose a voice" is the last of three loose links, while "New Inbound line" is filled. | open |
+| 04-61 | B | /go-live, finished | "You're live" stands under "3 steps to real calls. | open |
+| 04-62 | B | /go-live, staff | Staff see "Skip for now"; the server allows it only to an owner, so it is refused. | open |
+| 04-63 | B | /go-live, business being checked, agreements not accepted | "Nothing to do. | open |
+| 04-64 | B | /go-live, line not live | "Asha: | open |
+| 04-77 | B | /verify-business, details form empty | The button is grey and says only "Fill in each field above."; nothing marks which field is missing. | open |
+| 04-78 | B | /verify-business, numbers not confirmed | The page says opposite things side by side: | open |
+| 04-79 | B | /verify-business, refused | A refused certificate keeps a green tick and a green "Uploaded", and counts in "3 of 4 done". | open |
+| 04-81 | B | /verify-business, certificate uploaded, 375 | The file name is squeezed into about 92px and breaks over 8 lines, mid-word ("Venkateswar / a-Agro"), because "View" holds 106px beside it. | open |
+| 04-101 | B | /agreements, not accepted yet | "Accept 4 agreements" is grey with no reason; verify-business says "Tick the box above first." in the same case. | open |
+| 04-113 | B | /setup (/settings/business?mode=steps), some steps skipped | The numbers contradict each other: | open |
+| 04-114 | B | /setup (/settings/business?mode=steps), last page | Skipped steps wear the same green tick as answered ones ("Opening hours ✓ Skipped"), even one that calls need. | open |
+| 04-115 | B | /setup (/settings/business?mode=steps) | "Needed for calls" stands on the Address and People steps, but the list at the side marks only hours and offer as "Needed". | open |
+| 04-121 | B | /setup (/settings/business?mode=steps), 375 | The main button is the smallest thing at the foot: | open |
+| 04-129 | B | /phone-number/existing-number (/setup/existing-number), last step | "Save and show my codes" is bright while the box is unticked, and pressing it does nothing; only a grey "Tick the box to save." stands above. | open |
+| 04-130 | B | /phone-number/existing-number (/setup/existing-number), staff, 375 | The steps cover the whole screen, so the only line telling staff they may not do this is hidden behind them. | open |
+| 04-131 | B | /phone-number/existing-number (/setup/existing-number), step 1 | "Airtel" is already chosen as the network. | open |
+| 04-140 | B | /help/unknown topic | "Pick one from the list." with no list and no button; the title repeats the back link. | open |
+| 04-147 | B | Failed reads on /go-live, /agreements, /verify-business, /setup steps | "Try again in a minute." with no Try again button. | open |
 | 05-3 | B | Agent header, "Taking calls" switch, 1440 and 375 | One tap stops all calls and frees the agent's numbers with no question asked. | open |
 | 05-4 | B | Try it in the header and in every list row, 375 | Lands on What it knows showing Questions to answer; the Try it panel is about 1,500px further down the page. | open |
 | 05-5 | B | Tour, last step "Try it before callers do", 375 | The ring is drawn round the announcement banner at the top, not round Try it, which is scrolled away under the top bar | open |
@@ -802,6 +837,122 @@ Status: open, fixed (with the commit), not a fault (with the reason), or waiting
 | 03-54 | C | /c, trial, test call | Half a number (98765) is answered with "Tick that this number is your own.", not "Finish the number". | open |
 | 03-55 | C | /improve, Past weeks | "Past weeks" is offered with none to show; pressed, it says "No earlier weeks yet." 4px under the button. | open |
 | 03-56 | C | An Inbound line's Improve fold, 1440 | Cards side by side end at different heights: | open |
+| 04-3 | C | /agents/first team step and deleted agent, 375 | The phone line says "Step 3 of 3 · Hear it" on "Asha is on your team" and on the deleted-agent screen; at 1440 the rail stands there all ticked. | open |
+| 04-7 | C | /agents/first step 3, writing failed | The agent card ticks "Its first work" as done while it still says "Written when Pip writes its script." | open |
+| 04-8 | C | /agents/first steps 1 and 3 | Two looks for the same wait: | open |
+| 04-9 | C | /agents/first missed call | "The call didn't reach you" is said twice (title and stage). | open |
+| 04-12 | C | /agents/first blocked call | The heading still promises "Hear Asha on your phone. | open |
+| 04-13 | C | /agents/first agent card, step 1 and later | "Picked on the first step." stands on the very screen that asks for the work, and stays after that step is over. | open |
+| 04-14 | C | /agents/first step 3, 1440 | The opening line is shown twice at once: | open |
+| 04-15 | C | /agents/first step 1 against step 3 | The same two job cards are drawn two ways: | open |
+| 04-17 | C | /agents/first steps with "Why?"; also /setup steps and /phone-number/e | About 40px of empty space between "Why?" and the box or list under it, against 12-20 elsewhere. | open |
+| 04-18 | C | /agents/first and /go-live, 1440; /agents/new | In the row layout the rail's number tiles start 4px right of the panel's edge (24 against 20). | open |
+| 04-19 | C | /agents/first questions | Skip links differ: | open |
+| 04-20 | C | /agents/first step 2, empty name | Emptying the name greys the button with "Give it a name." at the foot; the field itself is not marked. | open |
+| 04-23 | C | /agents/first step 1 | One grey line mixes three things: | open |
+| 04-24 | C | /agents/first step 1, 375 | "Speaks first in [Telugu]" stands between the title and the title's own hint. | open |
+| 04-25 | C | /agents/first step 2 and /agents/new voice step | Wording: | open |
+| 04-26 | C | /agents/first step 2 and /agents/new voice step, 1440 | Voice cards stay in one 424px column while the right half of the panel is empty. | open |
+| 04-27 | C | /agents/first step 2 | The text says "The one ticked is its voice now" while no voice is ticked. | open |
+| 04-28 | C | /agents/first team step, agent card | The voice row reads "Chosen … Change" with no word "voice". | open |
+| 04-29 | C | /agents/first call stage | The agent is a round pale disc here and a solid square mark everywhere else. | open |
+| 04-30 | C | /agents/first call stage, opening player, agreement details | Grey bordered boxes inside a white box (box in a box). | open |
+| 04-31 | C | /agents/first team step, Go live card | A band of typed symbols (64-104px) opens the card and its characters run to the card's edges; it says nothing. | open |
+| 04-32 | C | /agents/first team step, 1440 | The only filled button on the screen, "Add credit", is the 28px small one and repeats its own row's label. | open |
+| 04-34 | C | /agents/first team step | "Ready for its first real callers." with a "Ready" chip contradicts "Until then, Asha only makes test calls to you." The hint is also hidden on a phon | open |
+| 04-35 | C | /agents/first team step | The agent and Go live cards are hand-made copies of the kit's panel; three trial chips float on the canvas under them. | open |
+| 04-36 | C | /agents/first result | "Make it yours" does not say what it does (it goes on to the last screen). | open |
+| 04-37 | C | /agents/first result | "Why?" hangs under a question ("Want it to say something different?") and "Company training" is not explained. | open |
+| 04-38 | C | /agents/first result | A captured date is shown raw: | open |
+| 04-40 | C | /agents/first 375 | The bottom tab bar comes and goes from step to step (hidden only when the step has a main button). | open |
+| 04-41 | C | /agents/first step 2, 375 | The agent card already says "Answers your calls and calls your leads" before a job is picked, and wraps to two lines. | open |
+| 04-42 | C | /agents/first deleted agent | "Bring it back" only opens the Agents list; the owner must find the agent there. | open |
+| 04-43 | C | /agents/first Pip chat | "Back to the steps" is a text link under the chat, below the fold on a phone, while every other step has Back at the top left. | open |
+| 04-44 | C | /agents/first all | Hand-set sizes outside the type scale: | open |
+| 04-47 | C | /agents/new, longer flow, "Check and build" | The longest call the owner set is not read back; only Does, Name, Speaks. | open |
+| 04-48 | C | /agents/new 1440 | The page stops at 896px with 228px empty at the right; every other screen uses the full width. | open |
+| 04-49 | C | /agents/new longer flow; existing-number guide | The step box has its own sizes (13, 12, 18, 14, 13px) and 24px side padding, so its words start 4px right of every other panel's (42 against 38). | open |
+| 04-50 | C | /agents/new longer flow; existing-number guide | The page title is said again in the box's head ("New agent" under "New agent", "Use your existing number" under itself). | open |
+| 04-51 | C | /agents/new longer flow; existing-number guide; /setup steps | Buttons in one row have unlike widths: | open |
+| 04-52 | C | /agents/new | The name's hint stands above the field in the short flow and below it in the longer one. | open |
+| 04-53 | C | /agents/new, "How this works" open, 1440 | Opening it pushes "Create agent" about 38px down the other column, because both columns stretch to one height. | open |
+| 04-54 | C | /agents/new | "What it says about itself" (4 lines, a shield icon, a fold) takes half of a two-field form; on a phone it stands between the language and the button. | open |
+| 04-55 | C | /agents/new, done | A bare tick stands beside the agent's mark, naming nothing; the page still says "Name it, pick a voice, then give it a job." | open |
+| 04-57 | C | /agents/new, done, two ways | The two flows end on two different screens ("is set up" with three links; "is created" with one). | open |
+| 04-58 | C | /agents/new, done, 375 | The three links wrap into two rows 48px apart, reading as scattered. | open |
+| 04-59 | C | /agents/new, staff | Staff can still type a name, pick a language and open the longer flow though Create is off. | open |
+| 04-60 | C | /agents/new, longer flow, step 1 | "What should it do?" is asked here though the job is given on the next screen ("Now give it a job"), so the owner is asked the same thing twice. | open |
+| 04-65 | C | /go-live, details refused | The refused check wears a grey "To do" chip, the same as one never started, and is the only open row with no button. | open |
+| 04-66 | C | /go-live, agreements left | "Read and accept" stands twice: | open |
+| 04-67 | C | /go-live, several agents | One filled "Switch on" per agent, so several main buttons. | open |
+| 04-68 | C | /go-live, you have your number | "Put it live" does not put anything live; it opens step 3, whose button is again "Put it live". | open |
+| 04-69 | C | /go-live, number locked | "Verify business first" is 37px with no line above; every other state's button is 48px under a line. | open |
+| 04-70 | C | /go-live, line waiting, 1440 | "Put it live" is 28px beside "Open the line" at 30px, and is the step's main action at the smallest size. | open |
+| 04-71 | C | /go-live, no agent, number on no line | These two states centre their words and button; every other state starts at the left edge. | open |
+| 04-72 | C | /go-live, all widths | The step is told twice: | open |
+| 04-73 | C | /go-live, 1024 | The rail is a 152px high box above the step, pushing the work down. | open |
+| 04-74 | C | /go-live, failed read | The rail shows step 1 as current though the page does not know where the owner is. | open |
+| 04-75 | C | /go-live, 375 | "Accept the pledge" drops under its row and starts at the tick's edge, while the other rows keep their button at the right. | open |
+| 04-76 | C | /go-live, waiting for a number | "We're getting your number" is one line with no idea of how long it takes and nothing else to do meanwhile. | open |
+| 04-80 | C | /verify-business, refused | "See the note at the top." points to a card at the side (1440). | open |
+| 04-82 | C | /verify-business, certificate or PAN uploaded | The "Replace" drop area stays open at full size (176px) under a file that is already fine. | open |
+| 04-83 | C | /verify-business, certificate step | Asked three times: | open |
+| 04-84 | C | /verify-business, steps not open yet | Each says its wait twice: | open |
+| 04-85 | C | /verify-business, saved details, 1440 | The legal name wraps to three lines in a 448px block while about 200px beside it is empty. | open |
+| 04-86 | C | /verify-business, saved details | The owner's name that was typed is not read back; only legal name, type and GSTIN. | open |
+| 04-87 | C | /verify-business, several steps open | Two filled buttons can stand at once (Accept the pledge, Confirm numbers, Send for review, Continue to DigiLocker). | open |
+| 04-88 | C | /verify-business, details form | "Fill in each field above." touches its button (about 2px); under "Accept the pledge" and "Confirm numbers" the gap is 12px. | open |
+| 04-89 | C | /verify-business, all done | The head still says "Finish these steps to make outgoing calls. | open |
+| 04-90 | C | /verify-business | The count is told twice in words (page head and panel head) over the coloured bar. | open |
+| 04-91 | C | /verify-business, summary card | The chip sits under the heading when the heading is long ("Outgoing calls open after these steps") and at its right otherwise. | open |
+| 04-92 | C | /verify-business | Folds on one page say "Open" (Change the details, How we use it, Details) and "Show" (About verification); "Open" is also a green status here. | open |
+| 04-93 | C | /verify-business, Calling numbers | Labels and hints are 12px while the numbers are 15; three grey lines in two sizes stand around the button; the amber warning has no icon. | open |
+| 04-94 | C | /verify-business, Calling numbers, changing | "Keep these numbers" means cancel but reads like confirm; it is 30px beside a 37px "Confirm numbers". | open |
+| 04-95 | C | /verify-business, no number yet | A boxed notice inside the white panel (words 34px in against 20). | open |
+| 04-96 | C | /verify-business, 375 | The words of a radio choice sit about 5px above the centre of their 24px circle. | open |
+| 04-97 | C | /verify-business, PAN wrong | The red message stands under a two-line hint, 32px below the field; the GSTIN's message touches its field. | open |
+| 04-98 | C | /verify-business, staff | "Only an account owner…" is said three times on one page, and greyed forms fill the rest. | open |
+| 04-99 | C | /verify-business, failed read, 1440 | Three identical red notices: | open |
+| 04-100 | C | /verify-business, PAN choice | Seven lines of small print stand between choosing PAN and the file box, plus a fold. | open |
+| 04-102 | C | /agreements, all accepted | The list is still called "Agreements to accept". | open |
+| 04-103 | C | /agreements, all accepted | The same good news up to nine times: | open |
+| 04-104 | C | /agreements | "These are drafts" / "These documents are drafts." says one thing twice (the second line comes from the server). | open |
+| 04-105 | C | /agreements | "More" is an icon and a word that opens a two-line tip; it does not say more of what. | open |
+| 04-106 | C | /agreements, 1440 | The panel's foot is about 33px against 18-22 at its top. | open |
+| 04-107 | C | /agreements, 375 | The hint under each heading turns into an ⓘ on a phone, so "Read each one, then accept below." and "Only the account owner can accept." are hidden beh | open |
+| 04-108 | C | /agreements, not accepted yet | "Review and accept →" has an arrow that means "another page" but only scrolls; at 1440 the list is already in view. | open |
+| 04-109 | C | /agreements, not accepted yet | Of the three things in the way only one has a link, and it stands loose under the list ("Verify your business →"). | open |
+| 04-110 | C | /agreements, staff | Rows say "Your move" to a person who may not act, and the refusal stands twice (hint and grey notice). | open |
+| 04-111 | C | /agreements, not accepted yet | Five red chips on one screen; nothing stands out. | open |
+| 04-112 | C | /agreements | The statement sits in a bordered box inside the panel; the accept button is at the right, while verify, go live and new agent keep theirs at the left. | open |
+| 04-117 | C | /setup (/settings/business?mode=steps), languages step; hours step | Tick boxes are the browser's own: | open |
+| 04-118 | C | /setup (/settings/business?mode=steps) rows of people, offers, places | The bin sits 19px above the fields' centre, level with the labels; a grey bar at the left of every row pushes fields 14px off the edge; 44px is kept f | open |
+| 04-119 | C | /setup (/settings/business?mode=steps), offer step | "Digits only. | open |
+| 04-120 | C | /setup (/settings/business?mode=steps), people step | The saved number shows raw as "+919000000999" in typewriter letters. | open |
+| 04-122 | C | /setup (/settings/business?mode=steps), 375 and 1024 | No list and no bar: | open |
+| 04-123 | C | /setup (/settings/business?mode=steps), last page | The same eight topics stand twice side by side, with two full bars. | open |
+| 04-124 | C | /setup (/settings/business?mode=steps), last page | A tick beside the heading pushes its words 32px off the panel's edge; the list below starts at the edge. | open |
+| 04-125 | C | /setup (/settings/business?mode=steps), last page, still something mis | A tick stands beside "Almost there". | open |
+| 04-126 | C | /setup (/settings/business?mode=steps), last page, 375 | "All steps seen" floats above the heading; skipped rows are 112px high with "Answer now" 8px right of the words. | open |
+| 04-127 | C | /setup (/settings/business?mode=steps), hours step | "Opens" and "Closes" are printed seven times; each day is 76px high. | open |
+| 04-128 | C | /setup (/settings/business?mode=steps), staff | Staff get all the greyed fields with Back and Skip working and Save off. | open |
+| 04-132 | C | /phone-number/existing-number (/setup/existing-number), step 1, number | The red line is under the network list, two fields below the number; the field keeps its grey hint. | open |
+| 04-133 | C | /phone-number/existing-number (/setup/existing-number), step 2 | "How long your phone rings first" shows before either choice is made, and stays under "Your agent answers every call" as "0 seconds: | open |
+| 04-134 | C | /phone-number/existing-number (/setup/existing-number), last step | The two numbers differ in form: | open |
+| 04-135 | C | /phone-number/existing-number (/setup/existing-number), 1440 | The steps are 768px wide while the notice above them is 1120. | open |
+| 04-136 | C | /phone-number/existing-number (/setup/existing-number) | "How it works" hangs under the head, pulled up 16px, with a 28px gap below; it belongs in the box. | open |
+| 04-137 | C | /phone-number/existing-number (/setup/existing-number), set up, or no  | The whole page is one thin notice in a panel (box in a box). | open |
+| 04-138 | C | /help, 1440 and 1024 | "Call us" is 35px beside "Talk to us on WhatsApp" at 37. | open |
+| 04-139 | C | /help/credits, leads, numbers, notices, your-data | Facts are numbered 1, 2, 3 as if they were steps to follow. | open |
+| 04-141 | C | /help/every topic, 1440 | Each topic is three or four short lines on a page of its own, about 85% empty, with no way to the next topic. | open |
+| 04-142 | C | /help/first-agent | "Open Agents" is offered, not the first-run guide that the four steps describe. | open |
+| 04-143 | C | /help, 375 | Three buttons in two rows (96px) stand before the list. | open |
+| 04-144 | C | /help, 1024 | Rows in one line do not match when one hint wraps: | open |
+| 04-145 | C | /help, Show me around, 1440 | The tour opens over the page's own heading and list and names the Dashboard while the owner is on Help; the rest is not dimmed. | open |
+| 04-146 | C | /help, Show me around, 375 | The tour's sheet says "How today went. | open |
+| 04-148 | C | /verify-business, /agreements, /phone-number/existing-number, /agents/ | Four looks for one tick box: | open |
+| 04-149 | C | /agreements, /verify-business staff, /agents/new staff, /help not foun | Notices with a side bar inside a white panel start their words 32-34px in against 20 (30 against 16 on a phone). | open |
+| 04-150 | C | Whole area | `font-medium` is asked for but draws as regular, so words meant to stand out do not: | open |
 | 05-11 | C | Settings, How it handles calls, staff | "Only an account owner can change how this agent ends its turn and its calls." sits in the middle of the list, after two rows, one of which staff may  | open |
 | 05-36 | C | Voice, Settings, header | One rate written several ways: | open |
 | 05-37 | C | Settings, Model cards Plus and Pro | The same amount twice, one line under the other | open |
