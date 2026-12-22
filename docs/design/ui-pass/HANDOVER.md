@@ -99,7 +99,7 @@ This replaces "one pull request, not merged" for this pass.
 1. Every fault in `audit/TRACKER.md` is fixed, completely and correctly, however small.
 2. Then it all goes to `main` and `production` (the push is the release). The founder gave the yes for this release, and asked not to
    wait for the test run: the tests run in the background after the push, and what they find is fixed and released.
-3. Then five more audit waves over the whole app. Each wave finds what is left, and it is fixed.
+3. Then three more audit waves over the whole app (the founder cut it from five on 23 Dec). Each wave finds what is left, and it is fixed.
 4. Then it is released again the same way.
 
 **No push to `main` or `production` until the founder says so again** (23 Dec 2026, with the one-price order below). Merge `origin/main` in first.
