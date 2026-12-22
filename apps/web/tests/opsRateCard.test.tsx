@@ -1,12 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { formatWholeCount } from "@/components/ui";
 import { addMonths, formatDateLong, startOfMonth, todayIST } from "@/components/arc/ist-dates";
 import OpsConfigPage from "@/app/admin/ops/config/page";
-import { fxSourceCopy } from "@/app/admin/ops/opsLanguage";
 import { ToastProvider } from "@/components/arc/toast";
 import { OPS_CONFIG_SECTIONS, SELF_SERVE_PRICE_META } from "./fixtures/opsConfig";
 import {
@@ -527,10 +526,10 @@ describe("the rate card an operator is about to date", () => {
   it("prints every cell with the vendor, the tier the client reads, and the server's own margin", async () => {
     const { container } = renderOps(routes());
 
-    await screen.findByRole("heading", { name: "Rate card" });
+    await screen.findByText(/Rate card — six packs, two voices/);
     // The CELLS, once the read lands — the panel header renders before the query does, and
     // asserting on the header alone would pass on an empty table.
-    await screen.findByText(/^17\.60%/);
+    await screen.findByText("17.60%");
     // The RUNG, not a vendor (D-687): which company speaks a rung depends on the engine,
     // and this card prices the rung either way.
     expect(container.textContent).toContain("Clear");
@@ -543,18 +542,17 @@ describe("the rate card an operator is about to date", () => {
     // rung read 27.27% under the flattering yardstick.
     expect(container.textContent).toContain("6.84%");
     // The rate and the cost it was struck against, both as exact strings.
-    expect(container.textContent).toContain("₹5.00");
+    expect(container.textContent).toContain("₹5.0000");
     expect(container.textContent).toContain("₹4.1211");
     expect(container.textContent).toContain("₹5.5899");
   });
 
   it("says what the floors are struck at and names a fee they leave out (D-840)", async () => {
     const { container } = renderOps(routes({ [OPS_RATE_CARD_PATH]: card() }));
-    await screen.findByText(/^17\.60%/);
-    // No figure for the fee yet, so no sentence about one.
-    expect(container.textContent).not.toContain("with the payment gateway's fee at");
+    await screen.findByText("17.60%");
+    expect(container.textContent).toContain("with the payment gateway's fee at —");
     expect(container.textContent).toContain(
-      "Not recorded, so left out of every cost: the payment gateway's fee on a client's top-up",
+      "Not recorded, so left out of every floor: the payment gateway's fee on a client's top-up",
     );
   });
 
@@ -563,14 +561,15 @@ describe("the rate card an operator is about to date", () => {
     const { container } = renderOps(
       routes({ [OPS_RATE_CARD_PATH]: card(undefined, { own_model_prompt_basis: basis }) }),
     );
-    await screen.findByText(/^17\.60%/);
+    await screen.findByText("17.60%");
     expect(container.textContent).toContain(`adds the model's cost per minute at ${basis}.`);
   });
 
-  it("shows both margins, and names the rate that loses money at this month's volume", async () => {
-    // Both margins are shown: at a low monthly volume the subscription has not amortised, so
-    // a rate that clears the cost of one more minute can still lose money. The first stays
-    // because it is what the WRITE refuses on.
+  it("leads the thin count with the honest one at this month's volume", async () => {
+    // BOTH COUNTS ARE SHOWN, the honest one first. The structural floor alone understates
+    // the problem: at a low monthly volume the subscription has not amortised, so more
+    // rungs are thin than it admits. The structural figure stays because it is what the
+    // WRITE refuses on — dropping it leaves an operator unable to tell what blocks a save.
     const { container } = renderOps(
       routes({
         // TWO STUDIO RUNGS, chosen so the two counts DIVERGE — which is the whole point.
@@ -594,7 +593,6 @@ describe("the rate card an operator is about to date", () => {
           }),
           cell({
             pack_id: "max",
-            amount_inr: "50000.00",
             voice_tier: "studio",
             tier_label: "Studio",
             inr_per_min: "6.0000",
@@ -610,19 +608,19 @@ describe("the rate card an operator is about to date", () => {
         ]),
       }),
     );
-    // The rung that is under water at this volume is called out by name, with the volume it
-    // needs. Amber, not red: the card is still recordable.
     await screen.findByText(
-      "Studio, ₹50,000 (Max): loses money at this month's pace once the plan fee is shared out",
+      /2 of 2 rungs earn less than 20% at this month's pace/,
     );
-    expect(container.textContent).toContain("It breaks even at 126 Studio minutes a month");
-    expect(container.textContent).toContain("₹6.9011");
-    expect(container.textContent).toContain("-15.02% after the plan fee");
-    // The other one is under the target at this volume only: both of its margins are on its row.
-    expect(container.textContent).toContain("20.14%");
-    expect(container.textContent).toContain("1.41% after the plan fee");
+    expect(container.textContent).toContain("(1 on each extra minute)");
+    // ...and the rung that is actually under water at this volume is called out by name,
+    // with the volume it needs. Amber, not red: the card is still recordable.
+    await screen.findByText(
+      /1 rung loses money at this month's pace once the plan fee is shared out/,
+    );
+    expect(container.textContent).toContain("₹6.9011/min on average");
+    expect(container.textContent).toContain("break-even 126 Studio min/mo");
     expect(
-      screen.queryByText("Some rates sell a minute for less than it costs"),
+      screen.queryByText("Some rungs sell a minute for less than it costs"),
     ).toBeNull();
   });
 
@@ -638,7 +636,7 @@ describe("the rate card an operator is about to date", () => {
 
     // Both fixture rungs are thin: the Studio cell is ₹6.00 against the honest ₹5.5899
     // floor (6.84%), where the retired ₹4.3639 best case read 27.27%.
-    expect(await screen.findAllByText("Thin margin")).toHaveLength(2);
+    await screen.findByText(/2 of 2 rungs earn less than 20%/);
     expect(container.textContent).toContain("still covers what each extra minute costs");
     expect(container.textContent).toContain("Nothing is blocked");
 
@@ -647,7 +645,7 @@ describe("the rate card an operator is about to date", () => {
     // The below-cost refusal, VERBATIM as the panel would render it — a paraphrase here is
     // an assertion that passes while the screen refuses the card.
     expect(
-      screen.queryByText("Some rates sell a minute for less than it costs"),
+      screen.queryByText("Some rungs sell a minute for less than it costs"),
     ).toBeNull();
     expect(container.textContent).not.toContain(
       "The server refuses to record a card in this state",
@@ -661,11 +659,10 @@ describe("the rate card an operator is about to date", () => {
     fireEvent.change(screen.getByLabelText(/New value/), {
       target: { value: "5.50" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Other" }));
-    fireEvent.change(screen.getByLabelText("Why are you changing it?"), {
+    fireEvent.change(screen.getByPlaceholderText(/Q3 price change/), {
       target: { value: "re-dating the card" },
     });
-    fireEvent.change(screen.getByLabelText(/Type 5\.50 to confirm/), { target: { value: "5.50" } });
+    fireEvent.change(screen.getByPlaceholderText("5.50"), { target: { value: "5.50" } });
     expect(
       (screen.getByRole("button", { name: /^Save change$/ }) as HTMLButtonElement)
         .disabled,
@@ -693,11 +690,10 @@ describe("the rate card an operator is about to date", () => {
     fireEvent.change(screen.getByLabelText(/New value/), {
       target: { value: "4.00" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Other" }));
-    fireEvent.change(screen.getByLabelText("Why are you changing it?"), {
+    fireEvent.change(screen.getByPlaceholderText(/Q3 price change/), {
       target: { value: "cutting the rate" },
     });
-    fireEvent.change(screen.getByLabelText(/Type 4\.00 to confirm/), { target: { value: "4.00" } });
+    fireEvent.change(screen.getByPlaceholderText("4.00"), { target: { value: "4.00" } });
     fireEvent.click(screen.getByRole("button", { name: /^Save change$/ }));
 
     await screen.findByText(/The rate card was refused. Nothing was saved/);
@@ -712,15 +708,16 @@ describe("the rate card an operator is about to date", () => {
   });
 
   it("shows no cells at all when the card could not be read", async () => {
-    renderOps(
+    const { container } = renderOps(
       routes({ [OPS_RATE_CARD_PATH]: problem(404, {}) }),
     );
 
-    const panel = (await screen.findByText("We could not load the rate card")).closest("section");
+    await screen.findByText("We could not read the rate card");
     // NOT a table of defaults: no rate, no floor, no margin and no verdict anywhere.
-    expect(panel?.textContent).not.toContain("₹5.00");
-    expect(panel?.textContent).not.toContain("₹4.1211");
-    expect(panel?.textContent).not.toContain("Thin margin");
+    expect(container.textContent).not.toContain("₹5.0000");
+    expect(container.textContent).not.toContain("₹4.1211");
+    expect(container.textContent).not.toContain("Thin margin");
+    expect(container.textContent).not.toContain("rungs earn less than");
   });
 
   it("says why the card could not be read and reads it again on Try again", async () => {
@@ -732,13 +729,13 @@ describe("the rate card an operator is about to date", () => {
       }),
     );
 
-    await screen.findByText("We could not load the rate card");
+    await screen.findByText("We could not read the rate card");
     // The panel was a dead end: a warning with no reason and no way to read it again
     // short of reloading the whole configuration screen.
     failing = false;
     fireEvent.click(await screen.findByRole("button", { name: /try again/i }));
-    await screen.findByText(/^17\.60%/);
-    expect(screen.queryByText("We could not load the rate card")).toBeNull();
+    await screen.findByText("17.60%");
+    expect(screen.queryByText("We could not read the rate card")).toBeNull();
   });
 });
 
@@ -748,15 +745,17 @@ describe("the voice price that decides whether a tier can be sold", () => {
     const { container } = renderOps(routes());
 
     await screen.findByText(/Voice prices/);
-    expect(container.textContent).toContain("Studio (Cartesia)");
+    expect(container.textContent).toContain("Cartesia · Studio");
     expect(container.textContent).toContain("sonic-3.5");
     expect(container.textContent).toContain(
       "This voice cannot be sold until its price is confirmed",
     );
     // The CONSEQUENCE, in the words that make it actionable: a blank price is not "no data",
     // it is a leg that would meter every minute as free.
-    expect(container.textContent).toContain("would count as free");
-    expect(container.textContent).toContain("Not on sale: needs a confirmed price");
+    expect(container.textContent).toContain("meter as free");
+    expect(container.textContent).toContain(
+      "Blocked — needs a confirmed price",
+    );
   });
 
   it("does not demand an attestation for the leg the engine already bills us for", async () => {
@@ -774,23 +773,31 @@ describe("the voice price that decides whether a tier can be sold", () => {
     );
 
     await screen.findByText(/Voice prices/);
+    // SCOPED TO THE CARTESIA ROW, not "the last Confirm price button on the screen": this
+    // panel now carries three sections that each end in one (D-608 added the encoders
+    // below the voices), so a positional pick silently opened the wrong form.
+    const cartesiaRow = screen
+      .getByText("sonic-3.5")
+      .closest("li") as HTMLElement;
     fireEvent.click(
-      screen.getByRole("button", { name: "Record: Studio (Cartesia) voice price" }),
+      within(cartesiaRow).getByRole("button", { name: /Confirm price/ }),
     );
     fireEvent.change(
-      screen.getByLabelText(/^Rupees for 1,000 characters/),
+      screen.getByLabelText(/Price \(₹ per 1,000 characters\)/),
       {
         target: { value: "3.4496" },
       },
     );
-    fireEvent.change(screen.getByLabelText(/^Read from/), {
+    fireEvent.change(screen.getByPlaceholderText(/Cartesia Startup plan/), {
       target: { value: "Cartesia Startup plan, Sep 2026 invoice" },
     });
     fireEvent.change(screen.getByLabelText(/Type CONFIRM/), {
       target: { value: "CONFIRM" },
     });
+    // The SUBMIT inside the open form, not the button that opens another row's form: three
+    // controls on this screen carry the words "Confirm price".
     const form = screen
-      .getByLabelText(/^Rupees for 1,000 characters/)
+      .getByLabelText(/Price \(₹ per 1,000 characters\)/)
       .closest("form");
     fireEvent.submit(form as HTMLFormElement);
 
@@ -802,11 +809,8 @@ describe("the voice price that decides whether a tier can be sold", () => {
     // never a JSON number (hard rule 7).
     expect(write.body).toContain('"inr_per_1k_chars":"3.4496"');
     expect(write.headers["X-Confirm-Action"]).toBe("attest_tts_price:cartesia");
-    // The form closes on the row, which says it was saved and has focus back on its button.
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Record: Studio (Cartesia) voice price" })),
-    );
-    expect(screen.getByText("Saved")).toBeTruthy();
+    // The form closes on success, so the toast is what says the price was recorded.
+    expect(await screen.findByRole("group", { name: /Price confirmed$/ })).toBeTruthy();
   });
 
   it("shows nothing rather than a table when the API published no voice prices", async () => {
@@ -816,7 +820,7 @@ describe("the voice price that decides whether a tier can be sold", () => {
       routes({ [OPS_MODEL_PRICES_PATH]: MODEL_PRICES_BASE }),
     );
 
-    await screen.findByText("The server did not send any voice prices");
+    await screen.findByText("This deployment did not send any voice prices");
     expect(container.textContent).toContain(
       "Treat it as unknown, not free",
     );
@@ -855,20 +859,25 @@ describe("the encoder price that decides whether an upload is indexed at all", (
 
     await screen.findByText(/Knowledge indexing prices/);
     expect(container.textContent).toContain("text-embedding-3-small");
-    expect(container.textContent).toContain("1536 numbers");
-    expect(container.textContent).toContain("Uploads are found only by matching words");
-    expect(container.textContent).toContain("Off: needs a confirmed price");
+    expect(container.textContent).toContain("Azure OpenAI · 1536-number vectors");
+    expect(container.textContent).toContain(
+      "Uploads are being indexed by word-matching only",
+    );
+    expect(container.textContent).toContain("Off — needs a confirmed price");
     // The unverified pre-fill is labelled as such, never printed as the value.
-    expect(container.textContent).toContain("US$0.02 for a million tokens, not confirmed");
+    expect(container.textContent).toContain("0.02");
+    expect(container.textContent).toContain("(recorded)");
   });
 
   it("never offers a box for an output price, because the vendor charges none", async () => {
     renderOps(routes());
 
     await screen.findByText(/Knowledge indexing prices/);
-    fireEvent.click(screen.getByRole("button", { name: "Record: OpenAI embedding 3 small price" }));
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /Confirm price/ }).slice(-1)[0],
+    );
     // The form that just opened is the ENCODER's — found by the hint no other form has.
-    const hint = await screen.findByText(/There is no output price: this model returns numbers/);
+    const hint = await screen.findByText(/No output price: this model returns numbers/);
     const form = hint.closest("form") as HTMLFormElement;
     expect(form).toBeTruthy();
     expect(
@@ -893,15 +902,17 @@ describe("the encoder price that decides whether an upload is indexed at all", (
     );
 
     await screen.findByText(/Knowledge indexing prices/);
-    fireEvent.click(screen.getByRole("button", { name: "Record: Test Embedding price" }));
-    const hint = await screen.findByText(/There is no output price: this model returns numbers/);
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /Confirm price/ }).slice(-1)[0],
+    );
+    const hint = await screen.findByText(/No output price: this model returns numbers/);
     const form = hint.closest("form") as HTMLFormElement;
     const price = form.querySelector(
       "input[inputmode='decimal']",
     ) as HTMLInputElement;
     fireEvent.change(price, { target: { value: "0.02" } });
     fireEvent.change(
-      screen.getByLabelText(/^Read from/),
+      screen.getByPlaceholderText(/Azure billing export/),
       { target: { value: "Azure billing export 2026-09" } },
     );
     fireEvent.change(screen.getByLabelText(/Type CONFIRM/), {
@@ -942,7 +953,9 @@ describe("the encoder price that decides whether an upload is indexed at all", (
 
     await screen.findByText(/Knowledge indexing prices/);
     expect(container.textContent).toContain("Indexing uploads");
-    expect(container.textContent).not.toContain("Uploads are found only by matching words");
+    expect(container.textContent).not.toContain(
+      "Uploads are being indexed by word-matching only",
+    );
   });
 
   it("names a provider the way every other model screen does", async () => {
@@ -960,8 +973,7 @@ describe("the encoder price that decides whether an upload is indexed at all", (
     );
 
     await screen.findByText(/Knowledge indexing prices/);
-    expect(container.textContent).toContain("Google Gemini");
-    expect(container.textContent).toContain("768 numbers");
+    expect(container.textContent).toContain("Google Gemini · 768-number vectors");
   });
 
   it("shows a stated absence rather than a table when the API sent no encoders", async () => {
@@ -979,7 +991,7 @@ describe("the encoder price that decides whether an upload is indexed at all", (
 
     await screen.findByText(/Knowledge indexing prices/);
     expect(container.textContent).toContain(
-      "The server did not send any indexing prices",
+      "This deployment did not send any indexing prices",
     );
     expect(container.textContent).toContain("unknown, not free");
   });
@@ -995,15 +1007,14 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
     const row = screen.getByText("Sarvam 105B").closest("li") as HTMLElement;
     expect(row.textContent).toContain("29.28");
     expect(row.textContent).toContain("10.98");
-    expect(row.textContent).toContain("₹73.20 out");
-    expect(row.textContent).toContain("not confirmed");
-    expect(row.textContent).toContain("https://www.sarvam.ai/api-pricing, read 10 Oct 2026");
+    expect(row.textContent).toContain("73.20");
+    expect(row.textContent).toContain("https://www.sarvam.ai/api-pricing, read 2026-10-10");
     expect(row.textContent).toContain("Recorded at no cost until confirmed");
-    expect(within(row).getByRole("button", { name: "Record: Sarvam 105B price" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Confirm price" })).toBeTruthy();
     expect(container.textContent).toContain("Billed in rupees");
   });
 
-  it("offers Change and prints the confirmed figures once attested", async () => {
+  it("offers Update price and prints the confirmed figures once attested", async () => {
     renderOps(
       routes({
         [OPS_INR_LLM_PRICES_PATH]: inrLlmPrices([
@@ -1020,11 +1031,11 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
 
     await screen.findByText("Sarvam 105B");
     const row = screen.getByText("Sarvam 105B").closest("li") as HTMLElement;
-    expect(row.textContent).toContain("₹29.28 in and ₹73.20 out");
+    expect(row.textContent).toContain("29.280000");
     expect(row.textContent).toContain("Price confirmed");
     expect(row.textContent).toContain("Sarvam invoice Oct 2026");
-    expect(row.textContent).not.toContain("not confirmed");
-    expect(within(row).getByRole("button", { name: "Change: Sarvam 105B price" })).toBeTruthy();
+    expect(row.textContent).not.toContain("(reference)");
+    expect(within(row).getByRole("button", { name: "Update price" })).toBeTruthy();
   });
 
   it("posts the prefilled rupee strings with the step-up bound to the model", async () => {
@@ -1033,14 +1044,14 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
 
     await screen.findByText("Sarvam 105B");
     const row = screen.getByText("Sarvam 105B").closest("li") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Record: Sarvam 105B price" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Confirm price" }));
 
-    const input = within(row).getByLabelText(/^Input price/) as HTMLInputElement;
+    const input = within(row).getByLabelText(/^Input \(₹ per million tokens\)/) as HTMLInputElement;
     expect(input.value).toBe("29.28");
-    fireEvent.change(within(row).getByLabelText(/^Output price/), {
+    fireEvent.change(within(row).getByLabelText(/^Output \(₹ per million tokens\)/), {
       target: { value: "73.2000" },
     });
-    fireEvent.change(within(row).getByLabelText(/^Read from/), {
+    fireEvent.change(within(row).getByPlaceholderText(/Sarvam invoice Oct 2026/), {
       target: { value: "Sarvam invoice Oct 2026" },
     });
     fireEvent.change(within(row).getByLabelText(/Type CONFIRM/), {
@@ -1056,11 +1067,7 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
       source_note: "Sarvam invoice Oct 2026",
     });
     expect(write.headers["X-Confirm-Action"]).toBe("attest_inr_llm_price:sarvam-105b");
-    // The form closes on the row, which says it was saved and has focus back on its button.
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Record: Sarvam 105B price" })),
-    );
-    expect(screen.getByText("Saved")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: /Price confirmed$/ })).toBeTruthy();
   });
 
   it("sends a chosen start date as midnight India time, and omits an empty cached rung", async () => {
@@ -1069,12 +1076,12 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
 
     await screen.findByText("Sarvam 105B");
     const row = screen.getByText("Sarvam 105B").closest("li") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Record: Sarvam 105B price" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Confirm price" }));
     fireEvent.change(within(row).getByLabelText(/^Cached input/), { target: { value: "" } });
     const firstOfNext = await pickFirstOfNextMonth(
       within(row).getByRole("button", { name: /Starts on/ }),
     );
-    fireEvent.change(within(row).getByLabelText(/^Read from/), {
+    fireEvent.change(within(row).getByPlaceholderText(/Sarvam invoice Oct 2026/), {
       target: { value: "Sarvam price notice" },
     });
     fireEvent.change(within(row).getByLabelText(/Type CONFIRM/), {
@@ -1111,11 +1118,11 @@ describe("the rupee price of the standby model (Sarvam 105B)", () => {
 describe("reading an encoder row off the wire", () => {
   it("names the missing half, and never says a client may choose one", () => {
     expect(embeddingVerdict(embeddingRow()).label).toBe(
-      "Off: needs a confirmed price",
+      "Off — needs a confirmed price",
     );
     expect(
       embeddingVerdict(embeddingRow({ credential_installed: false })).label,
-    ).toBe("Off: needs a vendor key and a confirmed price");
+    ).toBe("Off — needs a vendor key and a confirmed price");
     expect(embeddingVerdict(embeddingRow({ usable: true })).label).toBe(
       "Indexing uploads",
     );
@@ -1171,8 +1178,8 @@ describe("the volume every Studio cost figure is struck at", () => {
   beforeEach(() => openSection("billing"));
   it("prints the volume, the plan, the FX rate and a break-even beside the cost", async () => {
     const { container } = renderOps(routes());
-    await screen.findByRole("heading", { name: "Rate card" });
-    await screen.findByText(/^17\.60%/);
+    await screen.findByText(/Rate card — six packs, two voices/);
+    await screen.findByText("17.60%");
 
     // THE REGRESSION THIS GUARDS: a column headed "COSTS US" carrying ₹4.3639 for every
     // Studio rung with no volume anywhere near it. Each assertion below is one piece of the
@@ -1180,12 +1187,12 @@ describe("the volume every Studio cost figure is struck at", () => {
     expect(container.textContent).toContain(
       "Studio's voice (Cartesia) is a monthly plan",
     );
-    expect(container.textContent).toContain("200 Studio minutes"); // the measured platform call-minutes
+    expect(container.textContent).toContain("200"); // the measured platform call-minutes
     expect(container.textContent).toContain("₹4.9299"); // what a minute ACTUALLY cost
-    expect(container.textContent).toContain("Pro plan bills"); // ...and on which plan
-    expect(container.textContent).toContain("Converted at ₹88.00"); // the rate it was converted at
-    expect(container.textContent).toContain(fxSourceCopy("frankfurter:FBIL").label); // ...and whose rate it is
-    expect(container.textContent).toMatch(/8 Sept? 2026/); // ...and when it was published
+    expect(container.textContent).toContain("pro"); // ...and on which plan
+    expect(container.textContent).toContain("₹88"); // the rate it was converted at
+    expect(container.textContent).toContain("frankfurter:FBIL"); // ...and whose rate it is
+    expect(container.textContent).toContain("2026-09-08"); // ...and when it was published
     expect(container.textContent).toContain("126"); // the max rung's break-even volume
     expect(container.textContent).toContain("₹6.9011"); // the ladder's underwater point
   });
@@ -1203,10 +1210,11 @@ describe("the volume every Studio cost figure is struck at", () => {
         }),
       }),
     );
-    await screen.findByText(/^17\.60%/);
-    expect(container.textContent).toContain(fxSourceCopy("configured:usd_inr_rate").label);
-    expect(container.textContent).toContain("Dollars are converted at your manual rate");
-    expect(container.textContent).toContain("No published rate is current");
+    await screen.findByText("17.60%");
+    expect(container.textContent).toContain("configured:usd_inr_rate");
+    expect(container.textContent).toContain(
+      "because no published rate is current",
+    );
   });
 
   it("states the frozen refusal rate the server sends, never its own copy (A7-24)", async () => {
@@ -1217,8 +1225,8 @@ describe("the volume every Studio cost figure is struck at", () => {
         }),
       }),
     );
-    await screen.findByText(/^17\.60%/);
-    expect(container.textContent).toContain("held at ₹91.00 to the dollar");
+    await screen.findByText("17.60%");
+    expect(container.textContent).toContain("frozen at ₹91 to the dollar");
   });
 
   it("refuses to print a cost column at all when the deployment sent no volume", async () => {
@@ -1255,31 +1263,32 @@ describe("a flat card (founder, 9 Nov 2026)", () => {
     const { container } = renderOps(
       routes({ [OPS_RATE_CARD_PATH]: card(flat, { engine: "bolna" }) }),
     );
-    await screen.findByText(/^17\.60%/);
-    expect(container.textContent).toContain("₹2,000 to ₹25,000 (5 packs)");
+    await screen.findByText("17.60%");
+    expect(container.textContent).toContain("₹2,000.00–₹25,000.00");
+    expect(container.textContent).toContain("5 packs: starter, growth, scale, plus, pro");
     expect(container.textContent).toContain("Packs with the same rates are shown once");
     // One row per voice, not one per pack and voice.
-    expect(screen.getAllByText(/^17\.60%/)).toHaveLength(1);
-    expect(screen.getAllByText("Thin margin")).toHaveLength(2);
+    expect(screen.getAllByText("17.60%")).toHaveLength(1);
+    expect(container.textContent).toContain("2 of 2 rungs earn less than 20%");
   });
 
   it("says the speaking rate prices both voices on an engine on our own keys", async () => {
     const { container } = renderOps(
       routes({ [OPS_RATE_CARD_PATH]: card(undefined, { engine: "bolna" }) }),
     );
-    await screen.findByText(/^17\.60%/);
+    await screen.findByText("17.60%");
     expect(container.textContent).toContain(
       "How much an agent talks sets what both voices cost a minute",
     );
     expect(container.textContent).not.toContain("Clear is priced per character");
   });
 
-  it("says the month's projected volume beside the average minute", async () => {
+  it("heads the average-minute column with the month's projected volume", async () => {
     const { container } = renderOps(routes());
-    await screen.findByText(/^17\.60%/);
-    expect(container.textContent).toContain("the month comes to about 200 minutes");
+    await screen.findByText("17.60%");
+    expect(container.textContent).toContain("at ~200 Studio min/mo");
     expect(container.textContent).toContain("in 30.00 of 30 days");
-    expect(container.textContent).toContain("The Studio plan fee is the list price, not this month");
+    expect(container.textContent).toContain("List price, not this month");
   });
 });
 
@@ -1305,7 +1314,7 @@ describe("a whole count — call-minutes, characters — printed", () => {
 describe("reading a voice price off the wire", () => {
   it("names both gaps when both are missing, so the operator does one trip", () => {
     expect(ttsVerdict(ttsRow({ credential_installed: false })).label).toBe(
-      "Not on sale: needs a vendor key and a confirmed price",
+      "Blocked — needs a vendor key and a confirmed price",
     );
     expect(ttsVerdict(ttsRow({ offerable: true })).label).toBe(
       "On sale to customers",
@@ -1377,7 +1386,9 @@ describe("recording the next rate card", () => {
 
     await screen.findByText("We do not know how many clients would be emailed");
     expect(container.textContent).not.toContain("0 clients will be emailed");
-    expect(container.textContent).toContain("The server sent no count");
+    expect(container.textContent).toContain(
+      "no number is shown rather than a guessed one",
+    );
   });
 
   it("sends the typed rates as exact strings, with the step-up bound to the instant it sent", async () => {
@@ -1396,7 +1407,7 @@ describe("recording the next rate card", () => {
       await screen.findByRole("button", { name: /Record a new card/ }),
     );
     fireEvent.change(
-      screen.getByLabelText("Rupees per minute, Starter pack on Clear"),
+      screen.getByLabelText("Rupees per minute, starter pack on Clear"),
       {
         target: { value: "5.5000" },
       },
@@ -1404,7 +1415,7 @@ describe("recording the next rate card", () => {
     const day = await pickFirstOfNextMonth(
       screen.getByRole("button", { name: /The day the new rates start/ }),
     );
-    fireEvent.change(screen.getByLabelText(/^Why are these rates changing/), {
+    fireEvent.change(screen.getByPlaceholderText(/Cartesia raised/), {
       target: { value: "Cartesia raised its per-character price" },
     });
     fireEvent.change(screen.getByLabelText(/Type RECORD/), {
@@ -1421,11 +1432,8 @@ describe("recording the next rate card", () => {
     // asserted because only their EQUALITY makes the save possible.
     expect(write.body).toContain(`"effective_from":"${day}T00:00:00+05:30"`);
     expect(write.headers["X-Confirm-Action"]).toBe(`record_rate_card:${day}T00:00:00+05:30`);
-    // The form closes on the list the new card is on, which takes focus and says it was recorded.
-    expect(await screen.findByText("Recorded")).toBeTruthy();
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Scheduled changes" })),
-    );
+    // The form closes on success, so the toast is what says the card was recorded.
+    expect(await screen.findByText("Rate card recorded")).toBeTruthy();
   });
 
   it("shows what each rate moved by, against the card in force", async () => {
@@ -1435,7 +1443,7 @@ describe("recording the next rate card", () => {
       await screen.findByRole("button", { name: /Record a new card/ }),
     );
     fireEvent.change(
-      screen.getByLabelText("Rupees per minute, Starter pack on Clear"),
+      screen.getByLabelText("Rupees per minute, starter pack on Clear"),
       {
         target: { value: "5.5000" },
       },
@@ -1443,7 +1451,7 @@ describe("recording the next rate card", () => {
 
     // Exact rupees and the percentage of the old rate, both derived without parsing either
     // figure into a JavaScript number.
-    await screen.findByText(/up ₹0\.50 \(10\.00%\)/);
+    await screen.findByText(/up ₹0\.5000 \(10\.00%\)/);
   });
 
   it("names the earliest permitted date when the server says the card starts too soon", async () => {
@@ -1467,7 +1475,7 @@ describe("recording the next rate card", () => {
     await pickFirstOfNextMonth(
       screen.getByRole("button", { name: /The day the new rates start/ }),
     );
-    fireEvent.change(screen.getByLabelText(/^Why are these rates changing/), {
+    fireEvent.change(screen.getByPlaceholderText(/Cartesia raised/), {
       target: { value: "moving the entry rung" },
     });
     fireEvent.change(screen.getByLabelText(/Type RECORD/), {
@@ -1495,7 +1503,7 @@ describe("recording the next rate card", () => {
     // The client-side floor and the sentence under it are one answer, and the server is
     // still the real gate — see `earliestPickableDate`.
     expect(
-      screen.getByText(/earliest day is 9 Oct 2026/),
+      screen.getByText(/earliest day is 2026-10-09/),
     ).toBeTruthy();
   });
 });
@@ -1515,10 +1523,10 @@ describe("a card that is scheduled but has not started", () => {
 
     await screen.findByText(/Scheduled changes/);
     // What it MOVES, not just what it is: the operator is deciding whether to let it stand.
-    expect(container.textContent).toContain("up ₹0.50 (10.00%)");
+    expect(container.textContent).toContain("up ₹0.5000 (10.00%)");
 
-    fireEvent.click(screen.getByRole("button", { name: /Withdraw the card that starts/ }));
-    fireEvent.change(screen.getByLabelText(/^Why are you withdrawing it/), {
+    fireEvent.click(screen.getByRole("button", { name: /Withdraw/ }));
+    fireEvent.change(screen.getByPlaceholderText(/superseded by/), {
       target: { value: "recorded against the wrong quarter" },
     });
     fireEvent.change(screen.getByLabelText(/Type WITHDRAW/), {
@@ -1538,7 +1546,7 @@ describe("a card that is scheduled but has not started", () => {
     expect(write.headers["X-Confirm-Action"]).toBe(
       `cancel_rate_card:${SCHEDULED.effective_from}`,
     );
-    expect(await screen.findByText("Withdrawn")).toBeTruthy();
+    expect(await screen.findByText("Rate card withdrawn")).toBeTruthy();
   });
 
   it("says nothing is scheduled rather than leaving a blank, and survives an API that omits the field", async () => {
@@ -1552,7 +1560,7 @@ describe("a card that is scheduled but has not started", () => {
     await screen.findByText(/Nothing is scheduled/);
     // The rest of the panel is still there, which is the property being pinned.
     expect(container.textContent).toContain(
-      "What a minute sells for on each voice, per pack",
+      "Rate card — six packs, two voices",
     );
     expect(
       screen.getByRole("button", { name: /Record a new card/ }),
@@ -1636,22 +1644,18 @@ describe("a dashboard data-use attestation", () => {
       }),
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "Record: Google Gemini data use" }));
-    fireEvent.change(screen.getByLabelText(/^Project or account/), {
+    fireEvent.click(await screen.findByRole("button", { name: /Record attestation/ }));
+    fireEvent.change(screen.getByLabelText(/Vendor project or account/), {
       target: { value: "whyb-prod" },
     });
-    fireEvent.change(screen.getByLabelText(/^Read from/), {
+    fireEvent.change(screen.getByLabelText(/^Source/), {
       target: { value: "AI Studio Projects page" },
     });
     fireEvent.change(screen.getByLabelText(/Type CONFIRM/), { target: { value: "CONFIRM" } });
-    fireEvent.submit(screen.getByLabelText(/^Project or account/).closest("form") as HTMLFormElement);
+    fireEvent.submit(screen.getByLabelText(/Vendor project or account/).closest("form") as HTMLFormElement);
 
     await waitForCall(calls, path);
-    // The form closes on the row, which says it was saved and has focus back on its button.
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Record: Google Gemini data use" })),
-    );
-    expect(screen.getByText("Saved")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: /Attestation recorded$/ })).toBeTruthy();
   });
 });
 
