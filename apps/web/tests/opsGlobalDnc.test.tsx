@@ -134,7 +134,7 @@ describe("the platform-wide do-not-call list", () => {
     fireEvent.change(screen.getByPlaceholderText(/TRAI escalation/), {
       target: { value: "  TRAI escalation TR-4471  " },
     });
-    fireEvent.change(screen.getByPlaceholderText("SUPPRESS"), {
+    fireEvent.change(screen.getByLabelText("Type SUPPRESS to confirm"), {
       target: { value: "SUPPRESS" },
     });
     // One pasted number, one number named on the button: an operator confirming a bulk
@@ -183,7 +183,7 @@ describe("the platform-wide do-not-call list", () => {
     fireEvent.change(screen.getByPlaceholderText(/TRAI escalation/), {
       target: { value: "registrar instruction" },
     });
-    fireEvent.change(screen.getByPlaceholderText("SUPPRESS"), {
+    fireEvent.change(screen.getByLabelText("Type SUPPRESS to confirm"), {
       target: { value: "SUPPRESS" },
     });
     // The baseline first: a dead button proves nothing about the reason rule if it was
@@ -222,7 +222,7 @@ describe("the platform-wide do-not-call list", () => {
     fireEvent.change(screen.getByPlaceholderText(/TRAI escalation/), {
       target: { value: "registrar instruction" },
     });
-    fireEvent.change(screen.getByPlaceholderText("SUPPRESS"), {
+    fireEvent.change(screen.getByLabelText("Type SUPPRESS to confirm"), {
       target: { value: "SUPPRESS" },
     });
     await waitFor(() =>
@@ -236,6 +236,10 @@ describe("the platform-wide do-not-call list", () => {
     expect(document.body.textContent).toContain(
       "Totals, not which number went where",
     );
+    // The counts take the form's place, with a way on and a way out.
+    expect(screen.queryByPlaceholderText(/9876543210/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Suppress more numbers" }));
+    expect((await screen.findByPlaceholderText(/9876543210/)) as HTMLTextAreaElement).toHaveProperty("value", "");
     // The number typed in is gone from the form, and none came back from the server to
     // render — `GlobalSuppressOut` is three integers.
     expect(document.body.textContent).not.toContain(SUBMITTED_NUMBER);
@@ -306,6 +310,15 @@ describe("the platform-wide do-not-call list", () => {
     expect(RELEASE_GLOBALLY_CONFIRMATION).not.toBe(
       SUPPRESS_GLOBALLY_CONFIRMATION,
     );
+  });
+
+  it("asks before a pasted list is thrown away", async () => {
+    renderAdminPage(<GlobalDncPage />, routes());
+    await openSuppress();
+    fireEvent.change(screen.getByPlaceholderText(/9876543210/), { target: { value: SUBMITTED_NUMBER } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+    expect(await screen.findByText(/^Close without saving\?/)).toBeTruthy();
+    expect(screen.getByPlaceholderText(/9876543210/)).toHaveProperty("value", SUBMITTED_NUMBER);
   });
 
   it("does not carry a confirmation from one row to the next", async () => {
@@ -449,6 +462,10 @@ describe("the platform-wide do-not-call list", () => {
     expect(asked[0]?.method).toBe("POST");
     expect(JSON.parse(asked[0]?.body ?? "{}")).toEqual({ phone: "9812349999" });
 
+    // It is a row like any other, so it can be released from here.
+    await openRelease("+91 98123 49999");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
     // A new number clears the last answer rather than leaving it under the wrong number.
     found = false;
     fireEvent.change(search, { target: { value: "9812340000" } });
@@ -507,7 +524,7 @@ describe("the platform-wide do-not-call list", () => {
     fireEvent.change(screen.getByPlaceholderText(/TRAI escalation/), {
       target: { value: "registrar instruction" },
     });
-    fireEvent.change(screen.getByPlaceholderText("SUPPRESS"), {
+    fireEvent.change(screen.getByLabelText("Type SUPPRESS to confirm"), {
       target: { value: "SUPPRESS" },
     });
     await waitFor(() =>

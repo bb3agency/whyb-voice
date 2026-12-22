@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ListPlus, Lock, TriangleAlert, Undo2 } from "lucide-react";
 
 import type { useAdminAccess } from "@/app/admin/access";
@@ -8,14 +8,15 @@ import { MonoValue, dncSourceCopy } from "@/app/admin/ops/opsLanguage";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { useFormValidation } from "@/components/formValidation";
+import { WriteReceipt } from "@/components/admin/writeEnd";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric } from "@/components/console/metric";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  SECONDARY_BUTTON,
   formatCount,
+  formatCountOf,
   formatPhone,
 } from "@/components/ui";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
@@ -27,15 +28,14 @@ import type {
   useSuppressGlobally,
 } from "@/lib/api/opsDnc";
 import { Term } from "@/lib/glossary";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "../FormFoot";
 
 type Access = ReturnType<typeof useAdminAccess>;
 
 /** The order the two sources are offered in; their words live in `dncSourceCopy`. */
 const SOURCE_VALUES: GlobalDncSource[] = ["regulator", "platform_block"];
-
-/** The submit row, pinned to the bottom of the drawer's scrolling body. */
-const PINNED_ACTIONS =
-  "sticky bottom-0 -mx-4 -mb-4 mt-4 flex flex-wrap items-center gap-2 border-t border-line bg-surface px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:-mx-5 sm:px-5";
 
 /**
  * Suppress numbers for every client — the additive direction.
@@ -50,11 +50,16 @@ export function SuppressForm({
   access,
   mutation,
   status,
+  onDirty,
+  onClose,
 }: {
   access: Access;
   mutation: ReturnType<typeof useSuppressGlobally>;
   /** The suppression's state from the screen's `useActionFeedback`. */
   status: FeedbackStatus;
+  /** Whether closing now would throw typed words away. */
+  onDirty: (dirty: boolean) => void;
+  onClose: () => void;
 }) {
   const [paste, setPaste] = useState("");
   const [source, setSource] = useState<GlobalDncSource>("regulator");
@@ -69,11 +74,46 @@ export function SuppressForm({
   // The reason's rule lives on the control, so an empty reason SAYS so on submit. These are
   // the gates that are not answers on a control.
   const ready = parsed.length > 0 && !tooMany && confirmationMatches(confirm, "SUPPRESS", "exact");
+  const dirty = paste.trim() !== "" || reason.trim() !== "";
+  useUnsavedGuard(dirty);
+  useEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
+  const numbers = useRef<HTMLTextAreaElement>(null);
+
+  // Counts, and only counts: the API never echoes the numbers back. They take the form's
+  // place, so the answer is where the person was looking.
+  if (mutation.data) {
+    return (
+      <WriteReceipt
+        againLabel="Suppress more numbers"
+        onAgain={() => {
+          mutation.reset();
+          requestAnimationFrame(() => numbers.current?.focus());
+        }}
+        onClose={onClose}
+      >
+        <div className="grid grid-cols-3 items-end gap-3">
+          <Metric label="Suppressed" value={formatCount(mutation.data.added)} />
+          <Metric label="Already suppressed" value={formatCount(mutation.data.already_suppressed)} />
+          <Metric
+            label="Not a usable number"
+            value={formatCount(mutation.data.malformed)}
+            tone={mutation.data.malformed > 0 ? "warn" : "default"}
+          />
+        </div>
+        <p className="text-meta text-ink-muted">
+          Totals, not which number went where: a list of who must not be called is itself
+          personal data.
+        </p>
+      </WriteReceipt>
+    );
+  }
 
   return (
-    <div className="space-y-4">
       <form
-        className="space-y-4"
+        className={DRAWER_FORM}
         noValidate
         onSubmit={valid.onSubmit(() => {
           mutation.mutate(
@@ -88,6 +128,7 @@ export function SuppressForm({
           );
         })}
       >
+        <div className={DRAWER_FIELDS}>
         {/* What the button does, above the button: blast radius first, then what is NOT
             affected — an operator who reads only the first line has read the part that
             matters. */}
@@ -108,18 +149,14 @@ export function SuppressForm({
               — that is a separate per-campaign scrub, recorded against the campaign it
               covers.
             </p>
-            <p className="mt-1 text-meta text-ink-muted">
-              Give a reason below.
-            </p>
           </div>
         </div>
-
-        {mutation.error != null && <WriteFailure error={mutation.error} actionLabel="Suppress" />}
 
         <div>
           <label className="block">
             <span className={FIELD_LABEL}>Numbers</span>
             <textarea
+              ref={numbers}
               value={paste}
               onChange={(e) => setPaste(e.target.value)}
               rows={4}
@@ -206,7 +243,11 @@ export function SuppressForm({
           </p>
         )}
 
-        <div className={PINNED_ACTIONS}>
+        </div>
+        <FormFoot
+          problem={mutation.error != null && <WriteFailure error={mutation.error} actionLabel="Suppress" />}
+          onCancel={onClose}
+        >
           <ActionButton
             type="submit"
             status={status}
@@ -214,31 +255,14 @@ export function SuppressForm({
             disabled={!access.allowed || !ready}
             pendingLabel="Sending…"
             successLabel="Suppressed"
-            className="max-sm:w-full"
           >
-            <ListPlus aria-hidden className="h-4 w-4" />
-            {parsed.length === 1
-              ? "Suppress 1 number platform-wide"
-              : `Suppress ${formatCount(parsed.length)} numbers platform-wide`}
+            <ListPlus aria-hidden className="h-4 w-4 max-sm:hidden" />
+            Suppress {parsed.length === 0 ? "numbers" : formatCountOf(parsed.length, "number")}
+            {/* The drawer's title says "for every client"; a phone's half-width button has no room to. */}
+            <span className="max-sm:hidden"> platform-wide</span>
           </ActionButton>
-        </div>
+        </FormFoot>
       </form>
-
-      {/* Counts, and only counts — the API never echoes the numbers back. */}
-      {mutation.data && (
-        <section aria-label="Result" className="space-y-3 border-t border-line pt-4">
-          <div className="grid grid-cols-3 gap-3">
-            <Metric label="Suppressed" value={formatCount(mutation.data.added)} />
-            <Metric label="Already suppressed" value={formatCount(mutation.data.already_suppressed)} />
-            <Metric label="Not a usable number" value={formatCount(mutation.data.malformed)} />
-          </div>
-          <p className="text-meta text-ink-muted">
-            Totals, not which number went where: a list of who must not be called is itself
-            personal data.
-          </p>
-        </section>
-      )}
-    </div>
   );
 }
 
@@ -266,13 +290,18 @@ export function ReleaseConfirm({
   onReleased: () => void;
 }) {
   const [confirm, setConfirm] = useState("");
-  const releasing = status === "pending";
   const number = formatPhone(entry.phone_e164);
 
   return (
-    <div className="space-y-4">
-      {mutation.error != null && <WriteFailure error={mutation.error} actionLabel="Release" />}
-
+    <form
+      className={DRAWER_FORM}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (confirmationMatches(confirm, "RELEASE", "exact")) mutation.mutate(entry.id, { onSuccess: () => onReleased() });
+      }}
+    >
+      <div className={DRAWER_FIELDS}>
       <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
         <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
         <div className="min-w-0">
@@ -308,22 +337,22 @@ export function ReleaseConfirm({
         }
       />
 
-      <div className={PINNED_ACTIONS}>
-        <button type="button" disabled={releasing} onClick={onCancel} className={SECONDARY_BUTTON}>
-          Cancel
-        </button>
+      </div>
+      <FormFoot
+        problem={mutation.error != null && <WriteFailure error={mutation.error} actionLabel="Release" />}
+        onCancel={onCancel}
+      >
         <ActionButton
+          type="submit"
           variant="danger"
           status={status}
           disabled={!confirmationMatches(confirm, "RELEASE", "exact")}
           pendingLabel="Releasing…"
-          onClick={() => mutation.mutate(entry.id, { onSuccess: () => onReleased() })}
-          className="max-sm:flex-1"
         >
-          <Undo2 aria-hidden className="h-4 w-4" />
+          <Undo2 aria-hidden className="h-4 w-4 max-sm:hidden" />
           Release <MonoValue>{number}</MonoValue>
         </ActionButton>
-      </div>
-    </div>
+      </FormFoot>
+    </form>
   );
 }
