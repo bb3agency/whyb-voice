@@ -145,6 +145,7 @@ describe("search beyond the settings rows", () => {
     for (const [query, anchor] of [
       ["rate card", "config-panel-rate_card"],
       ["engine minute", "config-panel-engine_minute_price"],
+      ["koyal", "config-panel-engine_minute_price"],
       ["number price", "config-panel-number_price"],
       ["plan fee", "config-panel-tts_plan_fee"],
       ["data use", "config-panel-dashboard_data_use"],
