@@ -3,12 +3,13 @@ import { join } from "node:path";
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Checklist } from "@/components/console/checklist";
 import { Drawer, DrawerSubmit } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageHeader } from "@/components/console/pageHeader";
+import { InOrder, PageColumns } from "@/components/console/panel";
 import { RowMenu } from "@/components/arc/menu";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { SettingsLayout } from "@/components/console/settingsLayout";
@@ -45,6 +46,11 @@ describe("formatPhone", () => {
   it("groups an Indian mobile for reading and leaves anything else exactly as sent", () => {
     expect(formatPhone("+919876543210")).toBe("+91 98765 43210");
     expect(formatPhone("+14155550100")).toBe("+14155550100");
+    // Landlines, never split like a mobile: by the area code where it is two digits, else whole.
+    expect(formatPhone("+914023456789")).toBe("+91 40 2345 6789");
+    expect(formatPhone("+911204567890")).toBe("+91 1204567890");
+    // A business-calling number is not a landline.
+    expect(formatPhone("+911409000001")).toBe("+91 14090 00001");
     expect(formatPhone("+91402345678")).toBe("+91402345678");
     expect(formatPhone(null)).toBe("—");
   });
@@ -285,9 +291,17 @@ describe("StepFlow", () => {
     expect(screen.getByText("Step 1 of 3")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByRole("alert").textContent).toBe("Give it a name.");
+    // On the field it is about, which is marked, described by it and holds focus.
+    const field = screen.getByLabelText("Name");
+    expect(document.activeElement).toBe(field);
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(field.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
     expect(screen.getByText("Step 1 of 3")).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Diwali recall" } });
+    // Typing answers it.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(field.getAttribute("aria-invalid")).toBeNull();
     // Enter in the field is Next: each step is a form.
     fireEvent.submit(screen.getByLabelText("Name").closest("form")!);
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "When should it run?" }));
@@ -300,6 +314,39 @@ describe("StepFlow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(screen.getByRole("button", { name: "Create campaign" }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds no words of its own where the field already says what is wrong", () => {
+    render(
+      <StepFlow
+        label="New line"
+        steps={[
+          {
+            id: "number",
+            title: "Which number?",
+            content: <input aria-label="Number" aria-invalid defaultValue="12" />,
+            validate: () => false,
+          },
+        ]}
+        review={{ content: <p>Review</p> }}
+        submitLabel="Add line"
+        onSubmit={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Step 1 of 2")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText("Number"));
+  });
+
+  it("does not repeat the name of the drawer it is in", async () => {
+    render(
+      <Drawer open onClose={vi.fn()} title="New campaign">
+        <Flow onSubmit={vi.fn()} />
+      </Drawer>,
+    );
+    expect(await screen.findByText("Step 1 of 3")).toBeTruthy();
+    expect(screen.getAllByText("New campaign")).toHaveLength(1);
   });
 
   it("is full screen on a phone only when it has a way out", () => {
@@ -446,7 +493,8 @@ describe("Drawer", () => {
     fireEvent.click(opener);
     const dialog = await screen.findByRole("dialog", { name: "Lead" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    // On its first field, never on the close cross, where Enter would shut what was just opened.
+    expect(document.activeElement).toBe(screen.getByLabelText("Note"));
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(opener);
@@ -459,6 +507,53 @@ describe("Drawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open details" }));
     const scroller = (await screen.findByLabelText("Note")).closest(".overflow-y-auto");
     expect(scroller?.classList.contains("relative")).toBe(true);
+  });
+});
+
+describe("PageColumns mixed", () => {
+  const sizes: (() => void)[] = [];
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    sizes.length = 0;
+  });
+
+  it("is read in the order it is seen when folded, and keeps what was typed across the fold", () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(told: () => void) {
+          sizes.push(told);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1100);
+    const { container, unmount } = render(
+      <PageColumns mixed side={<InOrder place={2}><p>Needs you</p></InOrder>}>
+        <InOrder place={1}><input aria-label="Number" /></InOrder>
+        <InOrder place={3}><p>Calls</p></InOrder>
+      </PageColumns>,
+    );
+    const order = () => [...container.querySelectorAll("[data-place]")].map((block) => block.getAttribute("data-place"));
+    expect(order()).toEqual(["1", "3", "2"]);
+
+    const field = screen.getByLabelText<HTMLInputElement>("Number");
+    field.value = "98765";
+    field.focus();
+    width.mockReturnValue(700);
+    act(() => sizes.forEach((told) => told()));
+    expect(order()).toEqual(["1", "2", "3"]);
+    expect(screen.getByLabelText<HTMLInputElement>("Number").value).toBe("98765");
+    expect(document.activeElement).toBe(field);
+
+    width.mockReturnValue(1100);
+    act(() => sizes.forEach((told) => told()));
+    expect(order()).toEqual(["1", "3", "2"]);
+    unmount();
+    expect(container.childElementCount).toBe(0);
   });
 });
 

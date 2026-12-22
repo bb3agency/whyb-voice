@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useLook } from "@/lib/look";
 
@@ -81,10 +81,72 @@ const PLACE = {
 
 const MIXED_COLUMN = "contents @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-(--panel-gap,1.25rem)";
 
-/** One block of `PageColumns mixed`: its place when both columns are read as one. Leaves nothing
- *  behind, not even the gap, when what it holds draws nothing. */
+/** The one column of a folded `PageColumns mixed`: takes a block at its place, and gives back how to put it home. */
+type OneColumn = ((block: HTMLElement, place: number) => () => void) | null;
+const OneColumnContext = createContext<OneColumn>(null);
+
+// `useLayoutEffect` warns while the server renders; nothing has to run there.
+const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/** Where the columns stop standing side by side: `@4xl`, the container query below, in rem. */
+const FOLD_REM = 56;
+
+function useOneColumn(on: boolean) {
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [folded, setFolded] = useState(false);
+  useBrowserLayoutEffect(() => {
+    const element = box.current;
+    if (!on || !element || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setFolded(element.clientWidth > 0 && element.clientWidth < FOLD_REM * rem);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, [on]);
+  const column = useMemo<OneColumn>(
+    () =>
+      folded
+        ? (block, place) => {
+            const home = block.parentNode;
+            const held = block.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+            const after = [...(list.current?.children ?? [])].find(
+              (other) => Number((other as HTMLElement).dataset.place) > place,
+            );
+            list.current?.insertBefore(block, after ?? null);
+            // A moved element drops the focus it held.
+            held?.focus({ preventScroll: true });
+            return () => home?.appendChild(block);
+          }
+        : null,
+    [folded],
+  );
+  return { box, list, column };
+}
+
+/**
+ * One block of `PageColumns mixed`: its place when both columns are read as one. Leaves nothing
+ * behind, not even the gap, when what it holds draws nothing.
+ *
+ * Folded, the block's element itself moves into the one column, so Tab and a screen reader meet the
+ * blocks in the order they are seen; CSS `order` alone moves only the picture. The element moves
+ * rather than the React child, which would lose what is typed in it whenever the page crosses the
+ * fold. The outer element never moves: it is the one React adds and removes.
+ */
 export function InOrder({ place, children }: { place: keyof typeof PLACE; children: ReactNode }) {
-  return <div className={`w-full min-w-0 empty:hidden ${PLACE[place]} @4xl:order-none`}>{children}</div>;
+  const column = useContext(OneColumnContext);
+  const block = useRef<HTMLDivElement>(null);
+  useBrowserLayoutEffect(() => (column && block.current ? column(block.current, place) : undefined), [column, place]);
+  return (
+    <div className="contents">
+      <div ref={block} data-place={place} className={`w-full min-w-0 empty:hidden ${PLACE[place]} @4xl:order-none`}>
+        {children}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -98,8 +160,7 @@ export function InOrder({ place, children }: { place: keyof typeof PLACE; childr
  *
  * `mixed` is for a page whose two columns are not one after the other when read in one (the
  * dashboard: what needs you, then the chart, then the agents). Then EVERY block of both columns is
- * an `InOrder` with its place. `reading-flow` gives the keyboard the same order in the browsers
- * that know it; the others go through the main part first.
+ * an `InOrder` with its place, which the keyboard follows too.
  */
 export function PageColumns({
   side,
@@ -117,6 +178,7 @@ export function PageColumns({
   stickySide?: boolean;
   className?: string;
 }) {
+  const { box, list, column: one } = useOneColumn(mixed);
   const column = mixed ? MIXED_COLUMN : "flex min-w-0 flex-col gap-(--panel-gap,1.25rem)";
   const main = (
     <div key="main" className={`${column} ${sideFirst ? "@4xl:col-start-1 @4xl:row-start-1" : ""}`}>
@@ -129,12 +191,15 @@ export function PageColumns({
     </div>
   );
   return (
-    <div className={`@container ${className}`}>
-      <div
-        className={`${mixed ? "flex flex-col [reading-flow:flex-visual] @4xl:grid" : "grid grid-cols-1"} items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-[minmax(0,1fr)_23.25rem]`}
-      >
-        {sideFirst ? [aside, main] : [main, aside]}
-      </div>
+    <div ref={box} className={`@container ${className}`}>
+      <OneColumnContext.Provider value={one}>
+        <div
+          ref={list}
+          className={`${mixed ? "flex flex-col @4xl:grid" : "grid grid-cols-1"} items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-[minmax(0,1fr)_23.25rem]`}
+        >
+          {sideFirst ? [aside, main] : [main, aside]}
+        </div>
+      </OneColumnContext.Provider>
     </div>
   );
 }

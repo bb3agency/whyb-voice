@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
-import { PRIMARY_BUTTON } from "@/components/ui";
+import { FIELD_NOTE, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
+
+import { useInDrawer } from "./drawer";
+import { useUnderPageTop } from "./pageTop";
 
 export type FlowStep = {
   id: string;
@@ -14,12 +18,29 @@ export type FlowStep = {
   hint?: ReactNode;
   content: ReactNode;
   /**
-   * Runs when the reader presses Next. Return a sentence saying what to fix, or `null`
-   * to move on. Field-level messages stay on the fields (`formValidation`); this is the
-   * step's own gate.
+   * Runs when the reader presses Next: `null` moves on. A sentence saying what to fix is drawn
+   * under the field it is about, which is marked and takes focus: the first one the step itself
+   * marks `aria-invalid`, else the first outside its own limits, else the first still empty. With no such field it stands at the foot of
+   * the step. `false` when the field already says it in its own words.
    */
-  validate?: () => string | null;
+  validate?: () => string | false | null;
 };
+
+type TextField = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+function fieldToFix(step: HTMLElement | null): HTMLElement | null {
+  if (!step) return null;
+  const marked = step.querySelector<HTMLElement>('[aria-invalid="true"]');
+  if (marked) return marked;
+  const typed = step.querySelectorAll<TextField>(
+    "input:not([type=checkbox], [type=radio], [type=file], [type=hidden]), select, textarea",
+  );
+  const open = [...typed].filter((field) => !field.disabled);
+  // The field's own limits (`required`, `minLength`, `max`) before a blank one, which may be optional.
+  return open.find((field) => !field.validity.valid) ?? open.find((field) => field.value.trim() === "") ?? null;
+}
+
+const EDGE = "px-4 sm:px-(--panel-x,1.25rem)";
 
 /**
  * A SHORT CREATE FLOW, ONE QUESTION AT A TIME: progress, Back and Next, a check before
@@ -27,8 +48,10 @@ export type FlowStep = {
  *
  * - Each step is a `<form>`, so Enter in a field is Next (and Submit on the last step).
  * - Moving between steps puts focus on the new step's heading, so a keyboard or
- *   screen-reader user starts at the question; a refused Next keeps focus where it was
+ *   screen-reader user starts at the question; a refused Next puts it on the field to fix
  *   and announces the reason (`role="alert"`).
+ * - The flow draws its own name only where nothing else does: under a page's title or in a
+ *   `Drawer` the head is the step count alone, and in a drawer there is no frame either.
  * - On a phone the flow is full screen with the actions pinned to the bottom. That needs
  *   a way out, so it applies only when `onCancel` is given; without one the flow renders
  *   in place at every width.
@@ -67,7 +90,13 @@ export function StepFlow({
 }) {
   const all = [...steps, { id: "__review", title: review.title ?? "Check and confirm", content: review.content }];
   const [index, setIndex] = useState(0);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  // `at` counts the refusals, so the same sentence twice still sends focus back to its field.
+  const [refusal, setRefusal] = useState<{ words: string | false; at: number } | null>(null);
+  const [under, setUnder] = useState<HTMLElement | null>(null);
+  const refusalId = useId();
+  const body = useRef<HTMLDivElement>(null);
+  const inDrawer = useInDrawer();
+  const named = useUnderPageTop() || inDrawer;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   const step = all[index];
@@ -82,6 +111,26 @@ export function StepFlow({
     headingRef.current?.focus();
   }, [index]);
 
+  useEffect(() => {
+    if (!refusal) return;
+    const field = fieldToFix(body.current);
+    if (!field) return;
+    field.focus();
+    if (refusal.words === false) return;
+    setUnder(field.parentElement);
+    const was = { invalid: field.getAttribute("aria-invalid"), says: field.getAttribute("aria-describedby") };
+    field.setAttribute("aria-invalid", "true");
+    field.setAttribute("aria-describedby", [was.says, refusalId].filter(Boolean).join(" "));
+    return () => {
+      setUnder(null);
+      const put = (name: string, value: string | null) =>
+        value === null ? field.removeAttribute(name) : field.setAttribute(name, value);
+      put("aria-describedby", was.says);
+      // One the step marks itself is the step's to clear.
+      if (was.invalid !== "true") put("aria-invalid", was.invalid);
+    };
+  }, [refusal, refusalId]);
+
   const go = (to: number) => {
     moved.current = true;
     setRefusal(null);
@@ -95,12 +144,18 @@ export function StepFlow({
       return;
     }
     const problem = steps[index]?.validate?.() ?? null;
-    if (problem) {
-      setRefusal(problem);
+    if (problem !== null) {
+      setRefusal((was) => ({ words: problem, at: (was?.at ?? 0) + 1 }));
       return;
     }
     go(index + 1);
   };
+
+  const said = refusal?.words ? (
+    <span id={refusalId} role="alert" className={`mt-1 block font-emphasis text-danger ${FIELD_NOTE}`}>
+      {refusal.words}
+    </span>
+  ) : null;
 
   const pct = Math.round(((index + 1) / all.length) * 100);
 
@@ -110,12 +165,15 @@ export function StepFlow({
         fullScreen
           ? "fixed inset-0 z-drawer flex flex-col overflow-y-auto bg-surface sm:static sm:z-auto sm:overflow-visible"
           : ""
-      } sm:rounded-card sm:border sm:border-line sm:bg-surface ${className}`}
+      } ${inDrawer ? "-mb-4 flex min-h-[calc(100%+1rem)] flex-col" : "sm:rounded-card sm:border sm:border-line sm:bg-surface"} ${className}`}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-6">
+      <div className={`flex items-center justify-between gap-3 border-b border-line ${inDrawer ? "pb-2" : `${EDGE} py-3`}`}>
         <div className="min-w-0">
-          <p className="break-words text-[13px] font-emphasis text-ink">{label}</p>
-          <p className="text-[12px] tabular-nums text-ink-muted">
+          {/* Full screen on a phone it covers the page's title. */}
+          {named && !fullScreen ? null : (
+            <p className={`break-words text-body font-semibold text-ink ${named ? "sm:hidden" : ""}`}>{label}</p>
+          )}
+          <p className="text-meta tabular-nums text-ink-muted">
             Step {index + 1} of {all.length}
           </p>
         </div>
@@ -124,7 +182,7 @@ export function StepFlow({
             type="button"
             onClick={onCancel}
             aria-label={cancelLabel}
-            className="press flex h-9 w-9 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11"
+            className="press -my-1 -mr-3 flex h-9 w-9 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:-mr-4 touch:h-11 touch:w-11"
           >
             <X aria-hidden className="h-4 w-4" />
           </button>
@@ -145,32 +203,34 @@ export function StepFlow({
       </div>
 
       <form noValidate onSubmit={next} className="flex flex-1 flex-col">
-        <div key={step.id} className="settings-enter flex-1 space-y-4 px-4 py-6 sm:px-6">
+        {/* The next words typed answer the refusal. */}
+        <div
+          key={step.id}
+          ref={body}
+          onChange={() => setRefusal(null)}
+          className={`settings-enter flex-1 space-y-4 ${inDrawer ? "py-4" : `${EDGE} py-5`}`}
+        >
           <div>
-            <h2 ref={headingRef} tabIndex={-1} className="text-[18px] font-semibold tracking-tight text-ink focus-visible:outline-none">
+            <h2 ref={headingRef} tabIndex={-1} className="text-heading text-ink focus-visible:outline-none">
               {step.title}
             </h2>
             {"hint" in step && step.hint ? (
-              <p className="mt-1 text-[14px] text-ink-muted">{step.hint}</p>
+              <p className="mt-1 text-body text-ink-muted">{step.hint}</p>
             ) : null}
           </div>
           {step.content}
-          {refusal && (
-            <p role="alert" className="text-[13px] font-emphasis text-danger">
-              {refusal}
-            </p>
-          )}
+          {under && said ? createPortal(said, under) : said}
           {last && error}
         </div>
         <div
-          className={`flex items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3 sm:rounded-b-card sm:px-6 ${
-            fullScreen ? "sticky bottom-0 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:static sm:pb-3" : ""
-          }`}
+          className={`flex items-center justify-between gap-3 border-t border-line bg-surface py-3 ${
+            inDrawer ? "sticky -bottom-4 -mx-4 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:-mx-5 sm:px-5 sm:pb-3" : `${EDGE} sm:rounded-b-card`
+          } ${fullScreen && !inDrawer ? "sticky bottom-0 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:static sm:pb-3" : ""}`}
         >
           {index > 0 ? (
-            <ActionButton variant="secondary" onClick={() => go(index - 1)} disabled={busy}>
+            <button type="button" className={SECONDARY_BUTTON} onClick={() => go(index - 1)} disabled={busy}>
               Back
-            </ActionButton>
+            </button>
           ) : (
             <span />
           )}
@@ -179,7 +239,7 @@ export function StepFlow({
               {submitLabel}
             </ActionButton>
           ) : (
-            <button type="submit" className={PRIMARY_BUTTON}>
+            <button type="submit" className={`${PRIMARY_BUTTON} min-w-24`}>
               Next
             </button>
           )}

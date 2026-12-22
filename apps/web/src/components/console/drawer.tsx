@@ -26,7 +26,7 @@ import { X } from "lucide-react";
 
 import { DANGER_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
 import { SheetHandle, useSheetDrag } from "@/components/arc/bottom-sheet";
-import { useFocusTrap, type InitialFocus } from "@/lib/focusTrap";
+import { tabbablesWithin, useFocusTrap, type InitialFocus } from "@/lib/focusTrap";
 import { UnsavedRegistry, type UnsavedRegistryValue } from "@/lib/useUnsavedGuard";
 
 const WIDTHS = {
@@ -35,14 +35,25 @@ const WIDTHS = {
   lg: "sm:w-[min(44rem,calc(100vw-2rem))]",
 } as const;
 
+/** The buttons at the foot. On a phone they share its width, as a dialog's fill it: that is where the thumb is. */
+const FOOT =
+  "flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] max-sm:[&>:is(a,button)]:flex-auto sm:px-5 sm:pb-3";
+
+const InDrawer = createContext(false);
+
+/** True inside a `Drawer`, whose title and frame a piece must not draw a second time. */
+export function useInDrawer(): boolean {
+  return useContext(InDrawer);
+}
+
 /**
  * A SIDE SHEET: a record's detail or a short create form opened OVER the list it belongs
  * to, so the list keeps its place. A panel from the right on a tablet or desktop; a sheet
  * that rises from the bottom and fills the screen on a phone.
  *
- * Modal, with the same contract as `ConfirmDialog`: focus moves inside on open (to the
- * first control, or to the panel with `initialFocus="container"` when it opens on text to
- * read), Tab cycles within, Escape and the scrim close it, and focus returns to what opened
+ * Modal, with the same contract as `ConfirmDialog`: focus moves inside on open (to the field its
+ * body begins with, else to the panel, as with `initialFocus="container"` for one that opens on
+ * text to read; never to the close cross, where Enter would shut it), Tab cycles within, Escape and the scrim close it, and focus returns to what opened
  * it. It is rendered only while `open`, so its contents mount fresh each time.
  *
  * Use a page or a `StepFlow` instead when the thing has its own URL-worthy state or more
@@ -141,6 +152,7 @@ function DrawerPanel({
   dirty?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const keepEditing = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -177,7 +189,15 @@ function DrawerPanel({
     if (unsaved()) setAsking(true);
     else onClose();
   };
-  useFocusTrap(panel, true, requestClose, initialFocus);
+  useFocusTrap(panel, true, requestClose, "container");
+  // Not under a finger, where a field that takes focus brings the keyboard up over half the sheet.
+  const startInField = useRef(initialFocus === "first-tabbable").current;
+  useEffect(() => {
+    if (!startInField || document.activeElement !== panel.current) return;
+    if (window.matchMedia?.("(pointer: coarse)").matches) return;
+    const first = tabbablesWithin(body.current)[0];
+    if (first?.matches("input, textarea, select")) first.focus();
+  }, [startInField]);
   // On a phone the sheet drags down to close; with unsaved typing it springs back and asks.
   const drag = useSheetDrag(panel, {
     onDismiss: requestClose,
@@ -212,7 +232,7 @@ function DrawerPanel({
         <div className="pt-2 sm:hidden">
           <SheetHandle {...drag} />
         </div>
-        <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 max-sm:pt-1 sm:px-5">
+        <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 max-sm:pt-2 sm:px-5">
           <div className="min-w-0">
             <h2 id={titleId} className="text-heading font-semibold text-ink">
               {title}
@@ -227,7 +247,9 @@ function DrawerPanel({
             type="button"
             onClick={requestClose}
             aria-label={closeLabel}
-            className="press -mr-2 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-mr-3 touch:-mt-2.5 touch:h-11 touch:w-11"
+            // As tall as the title's own line whatever its target, so the two stand level and an
+            // empty strip is not left under a title; the cross itself ends on the content's edge.
+            className="press -my-1 -mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:-my-2.5 touch:-mr-4 touch:h-11 touch:w-11"
           >
             <X aria-hidden className="h-4 w-4" />
           </button>
@@ -236,16 +258,19 @@ function DrawerPanel({
             Without it that text is laid out against the panel, which then has room to scroll
             and carries the title off the top when something low in the body takes focus. */}
         <div
+          ref={body}
           onFocusCapture={typed.onFocusCapture}
           className="relative flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
         >
-          <UnsavedRegistry.Provider value={registry}>{children}</UnsavedRegistry.Provider>
+          <UnsavedRegistry.Provider value={registry}>
+            <InDrawer.Provider value={true}>{children}</InDrawer.Provider>
+          </UnsavedRegistry.Provider>
         </div>
         {asking ? (
           <div
             role="group"
             aria-label="Unsaved changes"
-            className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pb-3"
+            className={FOOT}
           >
             <p role="alert" className="basis-full text-meta text-ink">
               Close without saving? What you typed here will be lost.
@@ -259,7 +284,7 @@ function DrawerPanel({
           </div>
         ) : (
           footer && (
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pb-3">
+            <div className={FOOT}>
               <DrawerForm.Provider value={formId}>{footer}</DrawerForm.Provider>
             </div>
           )
