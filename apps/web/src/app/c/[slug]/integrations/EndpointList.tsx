@@ -57,9 +57,9 @@ export function EndpointList({
   /** The failed read's retry; defaults to asking for the destinations again. */
   onRetry?: () => void;
 }) {
-  // Rows without a menu keep its width, so every row's buttons share their edges.
-  const someMenu = endpoints.data?.some((e) => e.active && e.kind === "webhook") ?? false;
-  const columns: DataColumn<Endpoint>[] = [
+  /** `someMenu`: a row in the list has a menu, so rows without one keep its width and every row's
+   *  buttons share their edges. */
+  const columnsFor = (someMenu: boolean): DataColumn<Endpoint>[] => [
     {
       id: "url",
       header: "Destination",
@@ -192,7 +192,12 @@ export function EndpointList({
           onRetry={onRetry ?? (() => void endpoints.refetch())}
         />
       ) : endpoints.data.length ? (
-        <DataTable label="Your destinations" rows={endpoints.data} columns={columns} getRowId={(e) => e.id} />
+        <DataTable
+          label="Your destinations"
+          rows={endpoints.data}
+          columns={columnsFor(endpoints.data.some((e) => e.active && e.kind === "webhook"))}
+          getRowId={(e) => e.id}
+        />
       ) : (
         <EmptyState
           illustration={<EmptySketch kind="deliveries" />}
