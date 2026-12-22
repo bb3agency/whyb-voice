@@ -106,11 +106,11 @@ export default function TenantCallHandlingPage({
   return (
     <PageStack>
       <PageTop
-        summary="Defaults for agents without their own. Applies from the next call."
+        summary="For agents without their own settings, from the next call. A row with no note uses the WHYB Voice default."
       />
       {state.error != null && (
         <Panel>
-          <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />
+          <ProblemNotice what="The call handling did not load." error={state.error} onRetry={() => void state.refetch()} />
         </Panel>
       )}
       {state.isLoading ? (
