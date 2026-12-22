@@ -34,9 +34,9 @@ export function AskForMoreLines({ session }: { session: Session }) {
   const reasonId = useId();
   const data = lines.data;
 
-  // Before the account's lines are known there is nothing to ask against; the sentence
-  // stays, without a button that could only guess.
-  if (!data) return <span>Need more? Ask us.</span>;
+  // Before the account's lines are known there is nothing to ask against, and the same words
+  // without the button read as a link that does not work.
+  if (!data) return null;
   if (data.on_trial) return <span>Trial: one line. More once you pay.</span>;
 
   const request = data.request;

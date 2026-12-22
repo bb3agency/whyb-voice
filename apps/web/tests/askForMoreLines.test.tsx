@@ -145,4 +145,11 @@ describe("asking for more calls at once", () => {
     await screen.findByText("Trial: one line. More once you pay.");
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("shows nothing while the account's lines are not known", async () => {
+    const { calls } = await renderClientPage(<Tile />, { "/v1/me": OWNER, "/v1/call-lines": problem(503) });
+    await waitFor(() => expect(calls.some((call) => call.url.includes("/v1/call-lines"))).toBe(true));
+    expect(screen.queryByText(/Need more/)).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 });

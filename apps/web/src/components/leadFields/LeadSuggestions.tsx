@@ -257,7 +257,7 @@ function Row({
           <p className="mt-1 text-meta text-ink-muted">{evidence(s)}</p>
           <button
             type="button"
-            className="-mx-1 inline-flex min-h-6 items-center rounded-sm px-1 text-meta text-ink-muted underline decoration-line underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+            className="-mx-1 inline-flex min-h-6 items-center rounded-sm px-1 text-meta text-ink-muted underline decoration-line underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:min-w-11"
             aria-expanded={why}
             aria-controls={reasonId}
             onClick={() => setWhy((open) => !open)}
