@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
 import { BUSINESS_TYPES_PATH } from "@/lib/businessTypes";
 
-import { problem, stillLoading, stubApi, type ApiCall } from "./harness";
+import { noContent, problem, stillLoading, stubApi, type ApiCall } from "./harness";
 import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
 
 /**
@@ -64,7 +64,7 @@ function fill(): void {
   fireEvent.change(screen.getByLabelText("Your web address"), {
     target: { value: "sri-sai-dental" },
   });
-  fireEvent.change(screen.getByLabelText("Billing email"), {
+  fireEvent.change(screen.getByLabelText("Billing email (optional)"), {
     target: { value: "owner@srisai.example" },
   });
   // A required choice with no default (founder, REDESIGN-2).
@@ -182,50 +182,49 @@ describe("a refused signup", () => {
     expect(pageText()).not.toContain("Sri Sai Dental Care is set up");
   });
 
-  it("sends an unverified account to confirm its address, and keeps a way back", async () => {
+  it("confirms an unverified address on this page, and then sends the same answers again", async () => {
     /**
-     * `email_not_verified` is a STEP, not a fault, and it is the ORDINARY state of a
-     * brand-new account: `POST /v1/auth/signup` now requires `users.email_verified_at`
-     * (`tenancy/signup.py::assert_email_verified`), and D-185 deliberately leaves an
-     * account redeemed from an invitation unverified, because possession of a forwarded
-     * link is not proof of the mailbox.
-     *
-     * Rendered through `ProblemNotice` this would be a red "something went wrong" over a
-     * form the person can resubmit forever. What it must be instead is a signpost to the
-     * door that clears it — and a way back, because the fix happens in another tab.
+     * `email_not_verified` is a STEP, not a fault, and it is the ORDINARY state of an
+     * account redeemed from an invitation (D-185): `POST /v1/auth/signup` requires
+     * `users.email_verified_at` (`tenancy/signup.py::assert_email_verified`). So the code is
+     * asked for in the form's place, and nobody types their answers twice.
      */
-    await submit({
-      [SIGNUP]: problem(422, {
-        type: "https://whybvoice.com/problems/email_not_verified",
-        title: "Confirm your email address first",
-        detail: "Your email address has not been confirmed yet.",
-        remediation:
-          "Open your account settings and enter the code we send you.",
-      }),
+    let verified = false;
+    const calls = await submit({
+      [SIGNUP]: () =>
+        verified
+          ? CREATED
+          : problem(422, {
+              type: "https://whybvoice.com/problems/email_not_verified",
+              title: "Confirm your email address first",
+              detail: "Your email address has not been confirmed yet.",
+            }),
+      "POST /v1/auth/client/otp/request": noContent(),
+      "POST /v1/auth/client/otp/verify": () => {
+        verified = true;
+        return noContent();
+      },
     });
 
-    expect(
-      await screen.findByText("Confirm your email address first"),
-    ).toBeTruthy();
-    // The server's own instruction, not a second copy of the rule in this file.
-    expect(pageText()).toContain(
-      "Open your account settings and enter the code we send you.",
-    );
-    // The door, and the way back. Without the first this is a dead end; without the
-    // second the person retypes five fields after verifying in another tab.
-    const link = screen.getByRole("link", { name: /Confirm my address/ });
-    expect(link.getAttribute("href")).toBe("/auth/account");
-    expect(
-      screen.queryByRole("button", { name: "I have done that" }),
-    ).not.toBeNull();
-    // And it is not dressed as either of the other two closures, which have different
-    // lifetimes and different instructions.
+    const heading = await screen.findByRole("heading", { name: "Confirm your email address first" });
+    expect(document.activeElement).toBe(heading);
+    // Not dressed as either of the other two closures, which have different instructions.
     expect(pageText()).not.toContain("Signing up online is closed");
-    expect(pageText()).not.toContain("Sri Sai Dental Care is set up");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    });
+    await act(async () => {
+      fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "123456" } });
+    });
+
+    expect(await screen.findByText("Sri Sai Dental Care is set up")).toBeTruthy();
+    const sent = calls.filter((c) => c.path === SIGNUP).map((c) => c.body);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toBe(sent[0]);
   });
 
   it("offers a retry for load-shedding, because that closure clears by itself", async () => {
-    await submit({
+    const calls = await submit({
       [SIGNUP]: problem(503, {
         type: "https://whybvoice.com/problems/signup_load_shed",
         title: "Not now",
@@ -234,10 +233,63 @@ describe("a refused signup", () => {
     });
 
     expect(await screen.findByText("Not right now")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeNull();
     // The kill switch's copy must NOT be what a transient closure says: it would send a
     // business to support over a five-minute window.
     expect(pageText()).not.toContain("Signing up online is closed");
+    // "Try again" tries: the same answers go, without the form in between.
+    const before = calls.filter((c) => c.path === SIGNUP).length;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+    await vi.waitFor(() =>
+      expect(calls.filter((c) => c.path === SIGNUP).length).toBe(before + 1),
+    );
+    expect(screen.queryByLabelText("Business name")).toBeNull();
+  });
+});
+
+describe("what the form could not load", () => {
+  it("asks for the agreements again when the form is sent without them, and sends nothing", async () => {
+    let down = true;
+    const calls = stubApi({
+      [SIGNUP]: CREATED,
+      [SIGNUP_TERMS_PATH]: () =>
+        down ? problem(503, { title: "Down", detail: "Down.", retryable: true }) : SIGNUP_TERMS_FIXTURE,
+    });
+    await act(async () => {
+      render(<SignupPage />);
+    });
+    await screen.findByRole("option", { name: "Clinic or health" });
+    fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "Sri Sai Dental Care" } });
+    fireEvent.change(screen.getByLabelText("Kind of business"), { target: { value: "clinic" } });
+    down = false;
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Set up my business" }));
+    });
+    expect(await screen.findByRole("checkbox", { name: "I take this pledge for my business." })).toBeTruthy();
+    expect(calls.some((c) => c.path === SIGNUP)).toBe(false);
+  });
+
+  it("loads the kinds of business again without losing what was typed", async () => {
+    let down = true;
+    stubApi({
+      [BUSINESS_TYPES_PATH]: () =>
+        down
+          ? problem(503, { title: "Down", detail: "Down.", retryable: true })
+          : { choices: [{ value: "clinic", label: "Clinic or health" }] },
+    });
+    await act(async () => {
+      render(<SignupPage />);
+    });
+    fireEvent.change(await screen.findByLabelText("Business name"), { target: { value: "Sri Sai" } });
+    expect(await screen.findByText("The list did not load.", {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Not loaded" })).toBeTruthy();
+    down = false;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+    expect(await screen.findByRole("option", { name: "Clinic or health" })).toBeTruthy();
+    expect((screen.getByLabelText("Business name") as HTMLInputElement).value).toBe("Sri Sai");
   });
 });
 
@@ -268,11 +320,30 @@ describe("field-level refusals", () => {
       .map((id) => document.getElementById(id)?.textContent ?? "")
       .join(" ");
     expect(described).toContain("That name is already taken.");
+    expect(document.activeElement).toBe(input);
 
     // Said once. The summary points at the field rather than repeating it, so a client
     // reading the top of the page and a client tabbing the form get one message each.
     expect(pageText().split("That name is already taken.").length - 1).toBe(1);
     expect(pageText()).not.toContain("Sri Sai Dental Care is set up");
+  });
+
+  it("says an address taken since the check at the address, and nowhere else", async () => {
+    await submit({
+      [SIGNUP]: problem(409, {
+        type: "https://whybvoice.com/problems/slug_taken",
+        title: "That web address is taken",
+        detail: "Another account already uses /c/sri-sai-dental.",
+        remediation: "Choose another web address, for example 'sri-sai-dental-2'.",
+        fields: [{ field: "slug", rule: "unique", message: "Taken. Choose another web address." }],
+      }),
+    });
+    const input = screen.getByLabelText("Your web address") as HTMLInputElement;
+    await vi.waitFor(() => expect(document.activeElement).toBe(input));
+    expect(pageText()).toContain("That address is taken. Choose another web address, for example 'sri-sai-dental-2'.");
+    expect(pageText()).not.toContain("Another account already uses");
+    fireEvent.change(input, { target: { value: "sri-sai-dental-2" } });
+    expect(input.getAttribute("aria-invalid")).toBeNull();
   });
 
   it("never drops a message about a field this form does not render", async () => {
@@ -456,7 +527,7 @@ describe("a web address someone else holds (W1.8)", () => {
     const calls = stubApi({ [AVAILABILITY]: takenUnless("sri-sai-dental-2"), [SIGNUP]: CREATED });
     await mount();
     fill();
-    expect(await screen.findByText("Taken. Try sri-sai-dental-2.", {}, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByText("That address is taken.", {}, { timeout: 3000 })).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
     });

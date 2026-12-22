@@ -38,10 +38,9 @@
  * ## The code step
  *
  * The code submits itself when the last digit lands, through `submitOnce`, which a ref
- * guards so a paste, an autofill and a quick Enter cannot send the same code twice. A
- * refused code clears the boxes and shakes them, and focus stays in the field for the next
- * try. The resend countdown starts at the server's cooldown and, if the server refuses a
- * resend anyway, restarts from its `Retry-After`.
+ * guards so a paste, an autofill and a quick Enter cannot send the same code twice. The
+ * boxes and the focus are `codeEntry.tsx`'s. The resend countdown starts at the server's
+ * cooldown and, if the server refuses a resend anyway, restarts from its `Retry-After`.
  */
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -51,26 +50,23 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { AuthField, AuthProblemNotice } from "@/components/authn/fields";
-import { OtpInput } from "@/components/interior/otp-input";
-import { NoticeBox } from "@/components/ui";
-import {
-  SIGN_OUT_INCOMPLETE_PARAM,
-  SIGN_OUT_INCOMPLETE_VALUE,
-} from "@/components/authn/sidebarSignOut";
+import { AuthHeading } from "@/components/authPage";
+import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/authn/codeEntry";
+import { AUTH_BUTTON, AuthField, AuthProblemNotice } from "@/components/authn/fields";
+import { TEXT_ACTION } from "@/components/console/section";
+import { useFormValidation } from "@/components/formValidation";
 import { ApiProblem } from "@/lib/api/client";
 import { latestFailure } from "@/lib/api/latestOutcome";
-import { OTP_LENGTH, OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
+import { OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
 import { MAX_PASSWORD_CHARS } from "@/lib/authn/password";
-import { AUTHN_CODES, codeOf } from "@/lib/authn/problems";
+import { AUTHN_CODES, codeOf, codeWasRefused } from "@/lib/authn/problems";
 import type { AuthnSession, RealmAuthn } from "@/lib/authn/realm";
+import { SEND_NOW } from "@/lib/authn/sendNow";
+import { rememberTypedAddress } from "@/lib/authn/typedAddress";
 import { useCountdown } from "@/lib/authn/useCountdown";
 
-/** The full-width primary action an auth card ends with, on top of `ActionButton`'s look. */
-const SUBMIT = "w-full py-2.5";
-/** A quiet text action: the resend and the step back. */
-const TEXT_ACTION =
-  "inline-flex items-center gap-1.5 rounded-md text-body font-medium text-brand-strong underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:text-brand-bright touch:min-h-11";
+/** How long the button may say the console is opening before it is a button again. */
+const OPENING_MS = 15_000;
 
 export interface SignInFormProps {
   /** The realm this form signs into. A literal at every call site. */
@@ -87,21 +83,6 @@ export interface SignInFormProps {
   alternatives?: ReactNode;
 }
 
-/**
- * Did the sidebar's sign-out reach the server, or only this browser?
- *
- * Read from `window.location.search` on mount rather than through `useSearchParams`,
- * which in the App Router forces every page rendering this form into a Suspense boundary.
- */
-function useIncompleteSignOut(): boolean {
-  const [incomplete, setIncomplete] = useState(false);
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setIncomplete(params.get(SIGN_OUT_INCOMPLETE_PARAM) === SIGN_OUT_INCOMPLETE_VALUE);
-  }, []);
-  return incomplete;
-}
-
 type Step = "credentials" | "code";
 
 export function SignInForm({
@@ -113,43 +94,48 @@ export function SignInForm({
   alternatives,
 }: SignInFormProps) {
   const [step, setStep] = useState<Step>("credentials");
-  const signOutIncomplete = useIncompleteSignOut();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
-  const [shakes, setShakes] = useState(0);
+  const entry = useCodeEntry();
   const [resent, setResent] = useState(false);
   const [resendReadyAt, setResendReadyAt] = useState<number | null>(null);
   const cooldown = useCountdown(resendReadyAt);
-  const codeField = useRef<HTMLInputElement>(null);
+  const valid = useFormValidation();
   const emailField = useRef<HTMLInputElement>(null);
   const codeInFlight = useRef(false);
-  /**
-   * A step change unmounts the control that had focus, so focus is put somewhere — but
-   * only when the step CHANGES, never on first paint, where stealing focus would scroll a
-   * small screen past the heading and interrupt a screen reader mid-page.
-   */
-  const stepChanged = useRef(false);
-
+  // Coming back from the code step, whose own boxes take focus when it opens; never on first
+  // paint, where stealing focus would scroll a small screen past the heading and interrupt a
+  // screen reader mid-page.
+  const lastStep = useRef<Step>(step);
   useEffect(() => {
-    if (!stepChanged.current) {
-      stepChanged.current = true;
-      return;
-    }
-    if (step === "code") codeField.current?.focus();
-    else emailField.current?.focus();
+    if (lastStep.current === "code" && step === "credentials") emailField.current?.focus();
+    lastStep.current = step;
   }, [step]);
 
+  // Signed in, and the console is loading: the button goes on saying so. The limit is for a
+  // page that never comes, and for a browser that brings this one back with the Back button.
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    if (!opening) return undefined;
+    const timer = window.setTimeout(() => setOpening(false), OPENING_MS);
+    return () => window.clearTimeout(timer);
+  }, [opening]);
+  const open = (session: AuthnSession | null) => {
+    setOpening(true);
+    onSignedIn(session);
+  };
+
   const signIn = useMutation({
+    ...SEND_NOW,
     mutationFn: () => authn.signIn({ email: email.trim(), password }),
     onSuccess: (status) => {
       // §5.7 defect 5: the password's last use has happened.
       setPassword("");
       if (status === "authenticated") {
-        onSignedIn(null);
+        open(null);
         return;
       }
-      setCode("");
+      entry.type("");
       setResent(false);
       setResendReadyAt(Date.now() + OTP_RESEND_COOLDOWN_MS);
       setStep("code");
@@ -157,17 +143,15 @@ export function SignInForm({
   });
 
   const submitCode = useMutation({
+    ...SEND_NOW,
     mutationFn: (value: string) => authn.submitSecondFactor(value),
     onSuccess: (session) => {
-      setCode("");
-      onSignedIn(session);
+      entry.type("");
+      open(session);
     },
-    onError: () => {
-      // The refused code is gone from the boxes so the next try starts clean; focus never
-      // left the field (it is read-only, not disabled, while the check runs).
-      setCode("");
-      setShakes((n) => n + 1);
+    onError: (refused) => {
       codeInFlight.current = false;
+      if (codeWasRefused(refused)) entry.refuse();
     },
   });
 
@@ -179,25 +163,25 @@ export function SignInForm({
 
   const submitOnce = useCallback(
     (value: string) => {
-      if (codeInFlight.current || value.length !== OTP_LENGTH) return;
+      if (codeInFlight.current || !entry.isWhole(value)) return;
       codeInFlight.current = true;
       setResent(false);
       runSubmitCode(value);
     },
-    [runSubmitCode],
+    [entry, runSubmitCode],
   );
 
   const resend = useMutation({
+    ...SEND_NOW,
     // No arguments. The live session is the challenge — see the file docstring.
     mutationFn: () => authn.resendSecondFactor(),
     onSuccess: () => {
-      setCode("");
+      entry.restart();
       setResent(true);
       setResendReadyAt(Date.now() + OTP_RESEND_COOLDOWN_MS);
       // The previous refusal is about a code that no longer exists; left on screen it
       // reads as the resend having failed.
       submitCode.reset();
-      codeField.current?.focus();
     },
     onError: (error) => {
       // The server's own clock wins: a refusal inside its cooldown says how long is left.
@@ -207,6 +191,8 @@ export function SignInForm({
         error.retryAfterSeconds !== undefined
       ) {
         setResendReadyAt(Date.now() + error.retryAfterSeconds * 1000);
+        // The button they pressed turns into the countdown.
+        entry.field.current?.focus();
       }
     },
   });
@@ -221,92 +207,54 @@ export function SignInForm({
     });
     setStep("credentials");
     setPassword("");
-    setCode("");
+    entry.type("");
     setResent(false);
     setResendReadyAt(null);
     codeInFlight.current = false;
     signIn.reset();
     submitCode.reset();
     resend.reset();
-  }, [authn, signIn, submitCode, resend]);
+  }, [authn, entry, signIn, submitCode, resend]);
 
-  const onCredentials = (event: FormEvent) => {
-    event.preventDefault();
+  const onCredentials = valid.onSubmit(() => {
     // Single flight: Enter in a text field submits the form, and a second Enter before
     // React re-renders would otherwise dispatch a second sign-in.
-    if (signIn.isPending) return;
+    if (signIn.isPending || opening) return;
     signInFeedback.run();
-  };
+  });
 
   const onCode = (event: FormEvent) => {
     event.preventDefault();
-    submitOnce(code);
+    if (!opening) submitOnce(entry.code);
   };
 
   if (step === "code") {
-    const checking = submitCode.isPending;
-    const refused = submitCode.isError && code === "";
     return (
-      <form className="space-y-5" onSubmit={onCode} noValidate>
-        <div className="space-y-1.5">
-          <h1 className="text-balance text-2xl font-semibold tracking-tight text-ink">
-            Check your email
-          </h1>
-          {/* The address is NOT printed back, so a shoulder-surfed screenshot of this step
-              does not pair an address with the fact that it signs in here. */}
-          <p className="text-body text-ink-muted">
-            We emailed a {OTP_LENGTH}-digit code. Valid for 10 minutes.
-          </p>
-        </div>
+      <form className="flex flex-col gap-5" onSubmit={onCode} noValidate>
+        {/* The address is NOT printed back, so a shoulder-surfed screenshot of this step
+            does not pair an address with the fact that it signs in here. */}
+        <AuthHeading title="Check your email" lead="We emailed a six-digit code. Valid for 10 minutes." />
 
-        <OtpInput
-          label="Six-digit code"
-          length={OTP_LENGTH}
-          value={code}
-          onChange={(next) => {
-            setCode(next);
-            setResent(false);
-          }}
-          onComplete={submitOnce}
-          status={refused ? "error" : "idle"}
-          shakeKey={shakes}
-          readOnly={checking}
-          inputRef={codeField}
-        />
+        <CodeField entry={entry} onComplete={submitOnce} checking={submitCode.isPending || opening} />
 
-        <AuthProblemNotice error={latestFailure(submitCode, resend)} />
-
-        {/* Announced politely: the person asked for this and is not interrupted by it. */}
-        <p role="status" className="min-h-5 text-body text-ink-muted">
-          {checking ? "Checking the code…" : resent ? "A new code is on its way. It replaces the last one." : ""}
-        </p>
+        <AuthProblemNotice error={entry.short ? null : latestFailure(submitCode, resend)} />
+        <CodeResent resent={resent && !submitCode.isPending && !opening} />
 
         <ActionButton
           type="submit"
-          className={SUBMIT}
-          status={submitCodeFeedback.status}
-          disabled={!checking && code.length !== OTP_LENGTH}
+          className={AUTH_BUTTON}
+          status={opening ? "pending" : submitCodeFeedback.status}
+          pendingLabel={opening ? "Opening your console…" : "Checking the code…"}
         >
           Finish signing in
         </ActionButton>
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          {/* Only the pending face: the countdown that follows a send is the confirmation. */}
-          <ActionButton
-            variant="text"
-            status={resendFeedback.status === "pending" ? "pending" : "idle"}
-            pendingLabel="Sending…"
-            disabled={cooldown > 0}
-            onClick={() => resendFeedback.run()}
-          >
-            {cooldown > 0 ? (
-              <>
-                Send a new code in <span className="tabular-nums">{cooldown}s</span>
-              </>
-            ) : (
-              "Send a new code"
-            )}
-          </ActionButton>
+          <ResendCode
+            cooldown={cooldown}
+            status={resendFeedback.status}
+            onSend={() => resendFeedback.run()}
+          />
           <button type="button" className={TEXT_ACTION} onClick={startOver}>
             <ArrowLeft aria-hidden className="h-4 w-4" />
             Use a different email address
@@ -317,7 +265,7 @@ export function SignInForm({
   }
 
   return (
-    <form className="space-y-5" onSubmit={onCredentials} noValidate>
+    <form className="flex flex-col gap-5" onSubmit={onCredentials} noValidate>
       {heading}
       {alternatives}
       <AuthField
@@ -329,6 +277,8 @@ export function SignInForm({
         autoCorrect="off"
         spellCheck={false}
         enterKeyHint="next"
+        valid={valid}
+        ask="Enter your email address."
         inputRef={emailField}
         value={email}
         onChange={(event) => setEmail(event.target.value)}
@@ -340,6 +290,8 @@ export function SignInForm({
           name="password"
           autoComplete="current-password"
           enterKeyHint="go"
+          valid={valid}
+          ask="Enter your password."
           // The maximum only. NOT the minimum: an account whose password predates the
           // current floor still signs in, and refusing to SUBMIT it would lock out the
           // one person who cannot fix it from this screen.
@@ -350,31 +302,19 @@ export function SignInForm({
         {/* Under the field rather than beside its label, so the tab order runs email,
             password, Sign in without a detour. */}
         <div className="mt-1.5 flex justify-end">
-          <Link href={forgotPath} className={TEXT_ACTION}>
+          <Link href={forgotPath} className={TEXT_ACTION} onClick={() => rememberTypedAddress(email)}>
             Forgot your password?
           </Link>
         </div>
       </div>
 
-      {signOutIncomplete && (
-        <NoticeBox tone="warn" title="Signed out on this device only">
-          <p className="mt-1">
-            Other devices may stay signed in until they time out.
-          </p>
-          <p className="mt-1">
-            Sign in, then use &ldquo;Sign out everywhere&rdquo;.
-          </p>
-        </NoticeBox>
-      )}
-
       <AuthProblemNotice error={signIn.error} />
 
       <ActionButton
         type="submit"
-        className={SUBMIT}
-        status={signInFeedback.status}
-        pendingLabel="Signing in…"
-        disabled={signInFeedback.status !== "pending" && (email.trim() === "" || password === "")}
+        className={AUTH_BUTTON}
+        status={opening ? "pending" : signInFeedback.status}
+        pendingLabel={opening ? "Opening your console…" : "Signing in…"}
       >
         Sign in
       </ActionButton>

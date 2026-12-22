@@ -10,9 +10,10 @@ import type { SignupTerms } from "@/lib/api/signup";
 export const AGREEMENTS_TICK = "agreements";
 export const PLEDGE_TICK = "pledge";
 
-const TICK_CLASS = "mt-0.5 h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5";
+const TICK_CLASS =
+  "mt-0.5 h-4 w-4 shrink-0 rounded-sm accent-brand-strong aria-invalid:outline-2 aria-invalid:outline-offset-1 aria-invalid:outline-danger touch:h-5 touch:w-5";
 const LINK_CLASS =
-  "inline-flex min-h-8 items-center gap-1 text-meta font-medium text-brand-strong underline underline-offset-2 touch:min-h-11 dark:text-brand-bright";
+  "inline-flex min-h-8 items-center gap-1 text-meta font-emphasis text-brand-strong underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 dark:text-brand-bright";
 
 /**
  * THE TWO PROMISES A NEW OWNER MAKES, AS TWO TICKS (D-855: nothing hidden, nothing bundled).
@@ -59,7 +60,10 @@ export function SignupTicks({
           />
           <span>{terms.acceptance_statement}</span>
         </label>
-        <ul className="flex flex-wrap gap-x-3 pl-7">
+        <div className="pl-7 touch:pl-9">
+          {valid.error(AGREEMENTS_TICK) ?? <ServerMessage text={serverMessage(AGREEMENTS_TICK)} />}
+        </div>
+        <ul className="flex flex-wrap gap-x-3 pl-7 touch:pl-9">
           {terms.documents.map((doc) => (
             <li key={doc.slug}>
               <a href={doc.href} target="_blank" rel="noreferrer" className={LINK_CLASS}>
@@ -72,11 +76,10 @@ export function SignupTicks({
             </li>
           ))}
         </ul>
-        {valid.error(AGREEMENTS_TICK) ?? <ServerMessage text={serverMessage(AGREEMENTS_TICK)} />}
       </div>
 
       <div className="space-y-2">
-        <p className="text-body font-medium text-ink">The no-cold-calls pledge</p>
+        <p className="text-body font-semibold text-ink">The no-cold-calls pledge</p>
         {/* The server separates the pledge and the disclosure with a blank line (D-762). */}
         <blockquote className="max-w-prose whitespace-pre-line border-l-2 border-line pl-4 text-meta text-ink-muted">
           {terms.pledge_text}
@@ -92,7 +95,9 @@ export function SignupTicks({
           />
           <span>I take this pledge for my business.</span>
         </label>
-        {valid.error(PLEDGE_TICK) ?? <ServerMessage text={serverMessage(PLEDGE_TICK)} />}
+        <div className="pl-7 touch:pl-9">
+          {valid.error(PLEDGE_TICK) ?? <ServerMessage text={serverMessage(PLEDGE_TICK)} />}
+        </div>
       </div>
     </fieldset>
   );

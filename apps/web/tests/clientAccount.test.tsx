@@ -87,7 +87,7 @@ describe("your account in the console", () => {
   it("says what a verified address is for", async () => {
     await renderAccount({ "/v1/me": ME });
 
-    expect(await screen.findByText("Sign-in codes and password reset links only go here.")).toBeTruthy();
+    expect(await screen.findByText("We send codes here.")).toBeTruthy();
     expect(screen.getByText("Verified")).toBeTruthy();
   });
 });
@@ -138,20 +138,31 @@ describe("/auth/account", () => {
     expect(screen.queryByRole("button", { name: "Sign out everywhere" })).toBeNull();
   });
 
-  it("stays for a login with no business, with a way back that resolves itself", async () => {
-    const replace = await renderSignInAccount({ ...ME, role: null, organization: null });
+  it.each([
+    ["an answer without a business", { ...ME, role: null, organization: null }],
+    [
+      "the refusal a new login gets",
+      problem(403, { type: "urn:whyb:auth/forbidden", title: "No", detail: "No account.", kind: "auth" }),
+    ],
+  ])("offers a login with no business the way to set one up: %s", async (_, answer) => {
+    const replace = await renderSignInAccount(answer);
 
-    expect(await screen.findByText(/Not linked to an account yet/)).toBeTruthy();
+    expect(await screen.findByText("You have no business here yet")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Set up your business" }).getAttribute("href")).toBe("/signup");
     expect(screen.getByRole("button", { name: "Sign out everywhere" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Back to your console" }).getAttribute("href")).toBe("/c");
+    // There is no console to go back to.
+    expect(screen.queryByRole("link", { name: "Back to your console" })).toBeNull();
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("stays when the read fails, and can ask again", async () => {
+  it("stays when the read fails, says the address is not loaded, and can ask again", async () => {
     const replace = await renderSignInAccount(DOWN);
 
-    expect(await screen.findByText(/only the account details failed/)).toBeTruthy();
+    expect(await screen.findByText(/Your sign-in is fine/)).toBeTruthy();
+    expect(screen.getByText("Not loaded")).toBeTruthy();
+    expect(screen.queryByText("Verified")).toBeNull();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to your console" }).getAttribute("href")).toBe("/c");
     expect(replace).not.toHaveBeenCalled();
   });
 });

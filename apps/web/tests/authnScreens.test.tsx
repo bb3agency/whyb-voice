@@ -11,6 +11,7 @@ import AcceptInvitationPage from "@/app/(auth)/auth/accept-invitation/page";
 import AdminBootstrapPage from "@/app/(auth)/auth/admin/bootstrap/page";
 import AdminResetPasswordPage from "@/app/(auth)/auth/admin/reset-password/page";
 import AdminSignInPage from "@/app/(auth)/auth/admin/sign-in/page";
+import ClientSignInPage from "@/app/(auth)/auth/sign-in/page";
 import ClientForgotPasswordPage from "@/app/(auth)/auth/forgot-password/page";
 import ClientResetPasswordPage from "@/app/(auth)/auth/reset-password/page";
 import { SessionGate } from "@/components/authn/sessionGate";
@@ -416,10 +417,7 @@ describe("§5.7 defect 9 — a dropped connection and a dead session are differe
   it("offers RETRY and claims nothing about the credential when unreachable", () => {
     const view = gate("unreachable");
     expect(view.container.textContent).toContain(
-      "We could not check your session",
-    );
-    expect(view.container.textContent?.toLowerCase()).toContain(
-      "we do not know whether your session is still good",
+      "We could not check if you are still signed in",
     );
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
@@ -433,9 +431,7 @@ describe("§5.7 defect 9 — a dropped connection and a dead session are differe
   it("does not assert that the session survived, because it cannot know that", () => {
     const view = gate("unreachable");
     expect(view.container.textContent).not.toContain("has not been ended");
-    expect(view.container.textContent).toContain(
-      "Nothing on this screen has signed you out",
-    );
+    expect(view.container.textContent).not.toContain("signed out");
   });
 
   it("sends people to the door when signed out, instead of describing it", () => {
@@ -530,7 +526,7 @@ describe("the reset request tells you nothing either way", () => {
       target: { value: "someone@example.com" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Email me a reset link" }));
-    await screen.findByText(/then try another address/);
+    await screen.findByText(/try another address/);
 
     fireEvent.click(screen.getByRole("button", { name: "Try another address" }));
     const field = (await screen.findByLabelText("Email address")) as HTMLInputElement;
@@ -569,7 +565,7 @@ describe("the set-password forms carry the hasher's real bounds", () => {
 
     // No token in the URL, so the form does not render — assert the honest panel instead,
     // which says the LINK is short rather than that the reset is invalid.
-    await screen.findByText(/missing its code/);
+    await screen.findByText("Open the link in your email again");
     expect(view.container.textContent).not.toContain("invalid");
   });
 
@@ -746,7 +742,7 @@ describe("a reset link, end to end on each realm", () => {
 
   it.each(REALMS)("$realm: a used or expired link offers a new one", async (entry) => {
     await submit(entry, SPENT);
-    expect(await screen.findByText(/This reset link cannot be used/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "This link cannot be used" })).toBeTruthy();
     const link = screen.getByRole("link", { name: "Ask for a new reset link" });
     expect(link.getAttribute("href")).toBe(entry.forgot);
     // The dead link's form is gone: submitting it again could only fail again.
@@ -791,9 +787,105 @@ describe("an invitation link that was already used", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Accept and create my account" }));
     });
-    expect(await screen.findByText(/This invitation cannot be used/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "This link cannot be used" })).toBeTruthy();
     const link = screen.getByRole("link", { name: "Already joined? Sign in" });
     expect(link.getAttribute("href")).toBe("/auth/sign-in");
+    expect(screen.queryByLabelText("New password")).toBeNull();
+  });
+});
+
+describe("an invitation for a person who already has an account", () => {
+  const ACCEPT = "POST /v1/auth/client/invitations/accept";
+  const JOINED = { slug: "sri-clinic", business_name: "Sri Clinic", role: "staff" };
+
+  const open = async (routes: Routes) => {
+    window.history.replaceState(null, "", `/auth/accept-invitation?token=${"t".repeat(40)}`);
+    const view = await renderPage(<AcceptInvitationPage />, {
+      ...SIGNED_OUT,
+      "GET /v1/auth/client/sign-in-options": { google: false },
+      ...routes,
+    });
+    await screen.findByLabelText("New password");
+    return view;
+  };
+
+  it("asks for the password they use, once, where a phone can fill it in", async () => {
+    const view = await open({ [ACCEPT]: JOINED });
+    fireEvent.click(screen.getByRole("radio", { name: "I have an account" }));
+    const box = screen.getByLabelText("Password");
+    expect(box.getAttribute("autocomplete")).toBe("current-password");
+    expect(screen.queryByLabelText("Type it again")).toBeNull();
+    expect(screen.queryByLabelText("Your name (optional)")).toBeNull();
+    expect(screen.getByRole("link", { name: /Forgot your password/ }).getAttribute("href")).toBe(
+      "/auth/forgot-password",
+    );
+    fireEvent.change(box, { target: { value: "my old one" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Accept and join" }));
+    });
+    const heading = await screen.findByRole("heading", { name: "You joined Sri Clinic" });
+    expect(document.activeElement).toBe(heading);
+    const sent = view.calls.find((c) => c.path.endsWith("/invitations/accept"));
+    expect(JSON.parse(sent?.body ?? "{}")).toEqual({ token: "t".repeat(40), password: "my old one" });
+  });
+
+  it("moves there by itself when the server knows the address, and says why", async () => {
+    await open({
+      [ACCEPT]: problem(422, {
+        type: "urn:whyb:auth/invitation_existing_account_password",
+        title: "Enter the password of your existing account",
+        detail: "An account already exists.",
+        kind: "auth",
+      }),
+    });
+    const password = "x".repeat(MIN_PASSWORD_CHARS_BY_REALM.client);
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: password } });
+    fireEvent.change(screen.getByLabelText("Type it again"), { target: { value: password } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Accept and create my account" }));
+    });
+    expect(await screen.findByText(/You already have an account with this email/)).toBeTruthy();
+    const box = screen.getByLabelText("Password") as HTMLInputElement;
+    expect(box.value).toBe("");
+    await waitFor(() => expect(document.activeElement).toBe(box));
+  });
+});
+
+describe("what a sign-in form refuses by itself", () => {
+  it("names a malformed address at its field, and asks the server nothing", async () => {
+    const view = await renderPage(<ClientSignInPage />, SIGNED_OUT);
+    const email = await screen.findByLabelText("Email address");
+    fireEvent.change(email, { target: { value: "ravi" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Enter an email address, like name@example.com.")).toBeTruthy();
+    expect(screen.getByText("Enter your password.")).toBeTruthy();
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(email);
+    expect(view.calls.some((c) => c.method === "POST")).toBe(false);
+  });
+});
+
+/** An operator setup link that was used, or is too old, cannot be used by pressing again. */
+describe("an operator setup link that is used or expired", () => {
+  it("drops the form and offers the operator sign-in", async () => {
+    window.history.replaceState(null, "", `/auth/admin/bootstrap?token=${"t".repeat(40)}`);
+    await renderPage(<AdminBootstrapPage />, {
+      ...SIGNED_OUT,
+      "POST /v1/auth/admin/bootstrap/confirm": problem(422, {
+        type: "urn:whyb:auth/invalid_bootstrap_token",
+        title: "No",
+        detail: "No.",
+        kind: "business_rule",
+      }),
+    });
+    const password = "x".repeat(MIN_PASSWORD_CHARS_BY_REALM.admin);
+    fireEvent.change(await screen.findByLabelText("New password"), { target: { value: password } });
+    fireEvent.change(screen.getByLabelText("Type it again"), { target: { value: password } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Set the password" }));
+    });
+    expect(await screen.findByRole("heading", { name: "This link cannot be used" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to sign-in" })).toBeTruthy();
     expect(screen.queryByLabelText("New password")).toBeNull();
   });
 });

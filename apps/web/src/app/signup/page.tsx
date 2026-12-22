@@ -2,27 +2,28 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Check, CircleAlert, Mail, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 
 import { Providers } from "@/app/providers";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FIELD_FLUSH, Field } from "@/components/arc/field";
 import {
-  Card,
   FIELD,
   NoticeBox,
   PRIMARY_BUTTON,
   ProblemNotice,
-  SECONDARY_BUTTON,
   Skeleton,
 } from "@/components/ui";
-import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
+import { AuthCard, AuthFoot, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { AuthShowcase } from "@/components/authn/authShowcase";
 import { CreateAccountForm } from "@/components/authn/createAccountForm";
+import { EmailVerificationPanel } from "@/components/authn/emailVerificationPanel";
+import { AUTH_BUTTON, INLINE_LINK } from "@/components/authn/fields";
 import { useSignInOptions } from "@/components/authn/googleSignIn";
+import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import { ApiProblem } from "@/lib/api/client";
-import { CLIENT_ACCOUNT_PATH, CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
+import { CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
 import { ClientSessionProvider, useClientSession } from "@/lib/authn/clientSession";
 import { lookup } from "@/lib/lookup";
 import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
@@ -87,6 +88,10 @@ const FIELD_IDS = {
 } satisfies Record<string, string>;
 
 type ProblemField = NonNullable<ApiProblem["fields"]>[number];
+const NO_FIELDS: ProblemField[] = [];
+
+/** The web address went to somebody else between the check and the press (409). */
+const SLUG_TAKEN = "slug_taken";
 
 /** The server's message for one field, or nothing. A `find` rather than a table read —
  * the key here is OUR literal, so there is no dynamic index to make safe. */
@@ -153,18 +158,23 @@ function SignupOrAccount() {
   return session !== null ? (
     <SignupForm />
   ) : (
-    <AuthCard>
-      <CreateAccountForm onCreated={() => window.location.reload()} />
-      <p className="mt-6 text-center text-body text-ink-muted">
-        Already have an account?{" "}
-        <Link
-          href={CLIENT_SIGN_IN_PATH}
-          className="font-medium text-brand-strong underline underline-offset-2 dark:text-brand-bright"
-        >
-          Sign in
-        </Link>
-      </p>
-    </AuthCard>
+    <>
+      <AuthCard>
+        <CreateAccountForm onCreated={() => window.location.reload()} />
+      </AuthCard>
+      <SignInInstead />
+    </>
+  );
+}
+
+function SignInInstead() {
+  return (
+    <AuthFoot>
+      Already have an account?{" "}
+      <Link href={CLIENT_SIGN_IN_PATH} className={INLINE_LINK}>
+        Sign in
+      </Link>
+    </AuthFoot>
   );
 }
 
@@ -182,116 +192,98 @@ function SignupOrAccount() {
  * the route that does work — a human at WHYB Voice opening the account by hand, which is
  * how every account is opened today anyway.
  *
- * HONESTY FIX carried in with the design pass: this panel used to end "usually the same
- * day". Nothing measures that — there is no ops SLA for account setup anywhere in the
- * docs — so it was a turnaround promise made by a screen with no way to keep it. Removed
- * rather than restyled.
+ * It promises no turnaround time: nothing measures one.
  */
 function SignupClosed({
   deferred,
   remediation,
+  retrying = false,
   onRetry,
 }: {
   deferred: boolean;
   remediation?: string;
+  retrying?: boolean;
+  /** Sends the same answers again. Only where waiting can clear the refusal. */
   onRetry?: () => void;
 }) {
   return (
-    <AuthCard>
-      <AuthHeading title={deferred ? "Not right now" : "Signing up online is closed"} />
-        <div className="space-y-3 text-body text-ink-muted">
-          <p>
-            {deferred
-              ? "New accounts are paused. Nothing you entered was wrong."
-              : "Every business is set up by hand with you."}
+    <>
+      <AuthCard>
+        <AuthHeading
+          // Reached by pressing the form's button, which it replaces.
+          arrived={deferred}
+          title={deferred ? "Not right now" : "Signing up online is closed"}
+          lead={deferred ? "New accounts are paused. Nothing you entered was wrong." : undefined}
+        />
+        {/* The server's sentence wins when there is one; it knows why THIS request was
+            refused. The fallback is only for the closure read before any form, where no
+            request was made and so no server has spoken. */}
+        <p className="text-body text-ink-muted">
+          {remediation ??
+            (deferred
+              ? "Give it a few minutes and try again."
+              : "Talk to us and we will set your business up with you.")}
+        </p>
+        {!deferred && SIGNUP_CONTACT_EMAIL && (
+          <p className="text-body text-ink-muted">
+            Write to{" "}
+            <a className={`${INLINE_LINK} [overflow-wrap:anywhere]`} href={`mailto:${SIGNUP_CONTACT_EMAIL}`}>
+              {SIGNUP_CONTACT_EMAIL}
+            </a>
+            , or reply to whoever showed you the demo.
           </p>
-          {/* The server's sentence wins when there is one; it knows why THIS request was
-              refused. The fallback is only for the build-time closure, where no request
-              was made and so no server has spoken. */}
-          <p>
-            {remediation ??
-              (deferred
-                ? "Give it a few minutes and try again."
-                : "Talk to us and we will set your business up with you.")}
-          </p>
-          {!deferred && SIGNUP_CONTACT_EMAIL && (
-            <p className="flex items-start gap-1.5">
-              <Mail aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
-              <span>
-                Write to{" "}
-                <a
-                  className="font-medium text-brand-strong underline underline-offset-2 dark:text-brand-bright"
-                  href={`mailto:${SIGNUP_CONTACT_EMAIL}`}
-                >
-                  {SIGNUP_CONTACT_EMAIL}
-                </a>
-                , or reply to whoever showed you the demo.
-              </span>
-            </p>
-          )}
-          {!deferred && (
-            /* A button, not a path to type (e2e audit OB-21): sign-in opens the account. */
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-meta text-ink-muted">
-              <span>Already have an account?</span>
-              <Link href={CLIENT_SIGN_IN_PATH} className={SECONDARY_BUTTON}>
-                Sign in
-              </Link>
-            </p>
-          )}
-          {onRetry && (
-            <button type="button" onClick={onRetry} className={SECONDARY_BUTTON}>
-              Try again
-            </button>
-          )}
-        </div>
-    </AuthCard>
+        )}
+        {onRetry && (
+          <ActionButton
+            className={AUTH_BUTTON}
+            status={retrying ? "pending" : "idle"}
+            pendingLabel="Trying again…"
+            onClick={onRetry}
+          >
+            Try again
+          </ActionButton>
+        )}
+      </AuthCard>
+      {deferred ? (
+        // Not "Sign in": only a signed-in person gets this far, and signing in would bring
+        // them straight back here.
+        <AuthFoot>
+          <Link href="/" className={INLINE_LINK}>
+            Go to the homepage
+          </Link>
+        </AuthFoot>
+      ) : (
+        <SignInInstead />
+      )}
+    </>
   );
 }
 
 /**
- * "Confirm your email address first" — a step, rendered as a step.
- *
- * The account exists and the session is valid; what is missing is proof of the mailbox,
- * which `/auth/account` takes a code to establish (D-174). The two things this panel is
- * careful about are the two that would make it a dead end:
- *
- * **It links to the door.** `SignupClosed`'s sibling panel deliberately does not link
- * anywhere, because the thing it describes cannot be cleared by the person reading it.
- * This one can be, in under a minute, so not linking would be the failure the stranger's
- * panel above exists to avoid — sent one screen further with nothing to press.
- *
- * **It keeps the retry.** Coming back is the second half of the loop, and a person who
- * has just verified in another tab should not have to retype five fields —
- * `signup.reset()` clears the error and re-renders the form with its state intact,
- * because the form's state lives in `SignupForm` and this panel is rendered by it.
+ * "Confirm your email address first" — a step, done here and not on another page: the answers
+ * already typed are held by `SignupForm`, which renders this, and they are sent again as soon
+ * as the address is confirmed. The second button is for a person who confirmed it in another
+ * tab.
  */
-function ConfirmYourAddress({
-  remediation,
-  onRetry,
-}: {
-  remediation?: string;
-  onRetry: () => void;
-}) {
+function ConfirmYourAddress({ sending, onConfirmed }: { sending: boolean; onConfirmed: () => void }) {
   return (
     <AuthCard>
-      <AuthHeading title="Confirm your email address first" />
-        <div className="space-y-3 text-body text-ink-muted">
-          <p>
-            It takes one emailed code.
-          </p>
-          {/* The server's sentence when it gave one — it knows why THIS request was
-              refused. The fallback covers only the shape where none arrived. */}
-          <p>{remediation ?? "Open your account settings and confirm your address."}</p>
-          <div className="flex flex-wrap gap-2">
-            <Link href={CLIENT_ACCOUNT_PATH} className={PRIMARY_BUTTON}>
-              Confirm my address
-              <ArrowRight aria-hidden className="h-4 w-4" />
-            </Link>
-            <button type="button" onClick={onRetry} className={SECONDARY_BUTTON}>
-              I have done that
-            </button>
-          </div>
-        </div>
+      <AuthHeading
+        arrived
+        title="Confirm your email address first"
+        lead="Then we set up your business. Your answers are kept."
+      />
+      <EmailVerificationPanel authn={clientAuthn} onVerified={onConfirmed} />
+      <div className="border-t border-line pt-3">
+        <ActionButton
+          variant="text"
+          status={sending ? "pending" : "idle"}
+          pendingLabel="Setting up your business…"
+          onClick={onConfirmed}
+        >
+          I have confirmed it already
+        </ActionButton>
+      </div>
     </AuthCard>
   );
 }
@@ -315,7 +307,7 @@ function SlugFree({ shown }: { shown: boolean }) {
   return (
     <span
       role="status"
-      className="inline-flex items-center gap-1 text-meta font-medium text-brand-strong dark:text-brand-bright"
+      className="inline-flex items-center gap-1 text-meta font-emphasis text-brand-strong dark:text-brand-bright"
     >
       <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={2.5} />
       Free
@@ -328,6 +320,15 @@ function SignupForm() {
   // Every refusal is drawn on this page (beside its field, or as the panel that replaces
   // the form), so none is toasted.
   const signupFeedback = useActionFeedback(signup, { errorDisplay: "inline" });
+  // The refusal a panel below stands for, kept while the same answers are sent again: without
+  // it the form would flash back in the panel's place until the next answer.
+  const [held, setHeld] = useState<ApiProblem | null>(null);
+  const sendAgain = () => {
+    if (signup.isPending || signup.variables === undefined) return;
+    setHeld(signup.error instanceof ApiProblem ? signup.error : null);
+    signup.mutate(signup.variables, { onSettled: () => setHeld(null) });
+  };
+  const stopped = held ?? signup.error;
   const [businessName, setBusinessName] = useState("");
   const valid = useFormValidation();
   const [slug, setSlug] = useState("");
@@ -385,50 +386,54 @@ function SignupForm() {
     }
   }, [refused, slug]);
 
+  const problem = signup.error instanceof ApiProblem ? signup.error : null;
+  const fields = problem?.fields ?? NO_FIELDS;
+  // Taken between the check above and the press: said at the field until the address changes.
+  const sent = signup.variables;
+  const sameAddress =
+    sent !== undefined && (sent.slug ?? previewSlug(sent.business_name)) === candidate;
+  const justTaken = problem?.code === SLUG_TAKEN && sameAddress;
+  // A refusal about one answer moves focus to that answer, once its message is drawn.
+  const refusedField = problem?.code === SLUG_TAKEN ? "slug" : fields[0]?.field;
+  useEffect(() => {
+    const id = problem !== null && refusedField ? lookup(FIELD_IDS, refusedField) : undefined;
+    if (id) document.getElementById(id)?.focus();
+  }, [problem, refusedField]);
+
   // THE ONLY SOURCE OF A SUCCESS SCREEN. `signup.data` is set by TanStack Query only
   // after a 2xx that parsed, so there is no state this component can enter where it
   // reports an account without having been handed one.
   if (created) {
     return (
-      <div className="space-y-5">
-        <div>
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-soft text-brand-strong">
-            <ShieldCheck aria-hidden className="h-5 w-5" />
-          </span>
-          <h1 className="mt-3 text-2xl font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">
-            {created.name} is set up
-          </h1>
-          <p className="mt-2 text-body text-ink-muted">
-            Your business is at{" "}
-            {/* A slug runs to 40 monospace characters, wider than a 360px card; without a
-                break point it pushes the page sideways. */}
-            <code className="rounded bg-black/5 px-1 font-mono text-ink [overflow-wrap:anywhere] dark:bg-white/10">
-              /c/{created.slug}
-            </code>. You are its {created.role}.
-          </p>
-        </div>
-
-        <Card title="What happens next">
+      <AuthCard>
+        <AuthHeading
+          arrived
+          title={`${created.name} is set up`}
+          lead={
+            <>
+              You are its {created.role}. Your web address is{" "}
+              {/* A slug runs to 40 monospace characters, wider than a 360px card; without a
+                  break point it pushes the page sideways. */}
+              <code className="font-mono text-ink [overflow-wrap:anywhere]">/c/{created.slug}</code>.
+            </>
+          }
+        />
+        <div className="space-y-2">
+          <h2 className="text-heading text-ink">What happens next</h2>
           {/* The server's list, not ours: a second copy of these rules in the frontend
               would be a second copy to keep in step. */}
-          <ul className="space-y-2">
+          <ol className="list-decimal space-y-2 pl-5 text-body text-ink-muted">
             {created.next_steps.map((step) => (
-              <li key={step} className="flex gap-2.5 text-body text-ink-muted">
-                <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-                <span>{step}</span>
-              </li>
+              <li key={step}>{step}</li>
             ))}
-          </ul>
-          <p className="mt-3 text-meta text-ink-faint">
-            Nothing is charged during your free trial.
-          </p>
-        </Card>
-
-        <Link href={`/c/${created.slug}/agents/first`} className={PRIMARY_BUTTON}>
+          </ol>
+          <p className="text-meta text-ink-muted">Nothing is charged during your free trial.</p>
+        </div>
+        <Link href={`/c/${created.slug}/agents/first`} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
           Meet your agent
           <ArrowRight aria-hidden className="h-4 w-4" />
         </Link>
-      </div>
+      </AuthCard>
     );
   }
 
@@ -437,35 +442,37 @@ function SignupForm() {
   // an account redeemed from an invitation is unverified by design (D-185) — so this is
   // the ordinary path for a brand-new account, not an edge case. It replaces the form
   // for the same reason the two below do: nothing they type here can clear it.
-  if (isSignupUnverified(signup.error)) {
-    return <ConfirmYourAddress remediation={signup.error.remediation} onRetry={() => signup.reset()} />;
+  if (isSignupUnverified(stopped)) {
+    return <ConfirmYourAddress sending={signup.isPending} onConfirmed={sendAgain} />;
   }
 
   // The kill switch and the load-shed refusal are not errors the caller can fix by
   // correcting the form, so they replace it rather than sitting above it.
-  if (isSignupClosed(signup.error) || isSignupDeferred(signup.error)) {
-    const deferred = isSignupDeferred(signup.error);
+  if (isSignupClosed(stopped) || isSignupDeferred(stopped)) {
+    const deferred = isSignupDeferred(stopped);
     return (
       <SignupClosed
         deferred={deferred}
         // The server's own sentence when it gave one — it knows why it refused this
         // request and we do not.
-        remediation={signup.error.remediation}
-        onRetry={deferred ? () => signup.reset() : undefined}
+        remediation={stopped.remediation}
+        retrying={signup.isPending}
+        onRetry={deferred ? sendAgain : undefined}
       />
     );
   }
 
-  const problem = signup.error instanceof ApiProblem ? signup.error : null;
-  const fields = problem?.fields ?? [];
   const takenWords = refused
     ? refused.reason === "taken"
       ? refused.suggestion
-        ? `Taken. Try ${refused.suggestion}.`
-        : "Taken. Choose another web address."
+        ? "That address is taken."
+        : "That address is taken. Choose another."
       : (refused.message ?? "Choose another web address.")
-    : undefined;
-  const slugError = valid.message("slug") ?? takenWords ?? fieldMessage(fields, "slug");
+    : justTaken
+      ? `That address is taken. ${problem.remediation ?? "Choose another."}`
+      : undefined;
+  const slugError =
+    valid.message("slug") ?? takenWords ?? (sameAddress ? fieldMessage(fields, "slug") : undefined);
   const showSlug =
     mustChooseSlug || editingSlug || (slug !== "" && replaced === null) || slugError !== undefined;
   /**
@@ -479,63 +486,10 @@ function SignupForm() {
   );
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          Create your WHYB Voice workspace
-        </h1>
-        <p className="mt-2 text-body text-ink-muted">
-          You will be its owner.
-        </p>
-      </div>
-
-      {/*
-       * Two error surfaces, split by WHERE the answer is, not by taste.
-       *
-       * A problem with no field list is about the request as a whole — `ProblemNotice` is
-       * the repo's one way to render that, and it carries `remediation`, `retryable` and
-       * the trace ref support will ask for. A problem WITH a field list is about specific
-       * answers, and the accessible place for those is beside the inputs (`aria-invalid`
-       * + `aria-describedby` below), so the summary here only points at them.
-       */}
-      {stale ? (
-        <NoticeBox tone="stop" title="The agreements have just changed">
-          <p role="alert" className="mt-1">
-            Read them again below and tick both boxes.
-          </p>
-        </NoticeBox>
-      ) : (
-        problem && fields.length === 0 && <ProblemNotice error={signup.error} />
-      )}
-      {problem && fields.length > 0 && (
-        <NoticeBox
-          tone="stop"
-          title={problem.message}
-        >
-          <div role="alert" className="mt-1 space-y-1">
-            <p>Check the answers marked below.</p>
-            {problem.remediation && <p>{problem.remediation}</p>}
-            {unowned.length > 0 && (
-              <ul className="list-inside list-disc">
-                {unowned.map((f) => (
-                  <li key={f.field}>{f.message}</li>
-                ))}
-              </ul>
-            )}
-            {/* NO TRACE REFERENCE ON THIS BRANCH. This arm is reached only when the
-                server named specific answers to change, which is a refusal the person
-                can clear themselves — and a 32-character id printed beside "check the
-                answers marked below" competes with the only line that helps, and makes a
-                fixable form look like an outage. `ProblemNotice` (the branch above, for a
-                refusal that names nothing to fix) applies the same rule and still carries
-                the reference where it is genuinely ours to look up. */}
-          </div>
-        </NoticeBox>
-      )}
-
-      <Card>
+    <AuthCard>
+      <AuthHeading title="Tell us about your business" lead="You will be its owner." />
         <form
-          className="space-y-5"
+          className="flex flex-col gap-5"
           noValidate
           onSubmit={valid.onSubmit(() => {
             // A taken address is never sent: the field already says so, and what to try.
@@ -544,7 +498,11 @@ function SignupForm() {
               return;
             }
             // No account without both ticks; the server refuses one without them too.
-            if (!terms.data || !agreed || !pledged) return;
+            if (!terms.data) {
+              void terms.refetch();
+              return;
+            }
+            if (!agreed || !pledged) return;
             // Everything a prospect typed travels in the POST body. Nothing is ever put
             // in the path or a query string — hard rule 6: a URL lands in access logs,
             // proxy logs and the Referer header of the next request.
@@ -590,7 +548,6 @@ function SignupForm() {
                     setSlug("");
                   }
                 }}
-                placeholder="Your business name"
                 className={FIELD}
               />
             )}
@@ -604,7 +561,7 @@ function SignupForm() {
             derived && (
               /* A preview, never a promise: the server checks reserved names and
                  collisions, and may hand back a different one. */
-              <p className="flex flex-wrap items-baseline gap-x-2 text-meta text-ink-muted">
+              <p className="flex flex-wrap items-center gap-x-4 text-meta text-ink-muted">
                 <span>
                   Your web address:{" "}
                   <code className="font-mono text-ink [overflow-wrap:anywhere]">/c/{derived}</code>
@@ -612,7 +569,7 @@ function SignupForm() {
                 <SlugFree shown={answer?.available === true} />
                 <button
                   type="button"
-                  className="font-medium text-brand-strong underline underline-offset-2 touch:min-h-11 dark:text-brand-bright"
+                  className={TEXT_ACTION}
                   onClick={() => setEditingSlug(true)}
                 >
                   Change
@@ -623,12 +580,17 @@ function SignupForm() {
           <Field
             id={FIELD_IDS.slug}
             label="Your web address"
-            hint="It stays the same once your account is made."
+            hint={
+              <>
+                {mustChooseSlug ? "Use 3 to 40 small letters, numbers or hyphens. " : null}
+                It stays the same once your account is made.
+              </>
+            }
             error={slugError}
           >
             {(props) => (
               <div className="mt-1 flex items-center gap-1">
-                <span className="font-mono text-body text-ink-faint">/c/</span>
+                <span className="font-mono text-body text-ink-muted">/c/</span>
                 <input
                   {...props}
                   {...valid.track("slug", "Choose a web address for your business.")}
@@ -660,7 +622,7 @@ function SignupForm() {
             <p className="-mt-3">
               <button
                 type="button"
-                className="press inline-flex min-h-8 items-center rounded-md text-meta font-medium text-brand-strong underline underline-offset-2 touch:min-h-11 dark:text-brand-bright"
+                className={TEXT_ACTION}
                 onClick={() => setSlug(refused.suggestion ?? "")}
               >
                 Use {refused.suggestion}
@@ -671,11 +633,6 @@ function SignupForm() {
               <SlugFree shown />
             </p>
           ) : null}
-          {showSlug && mustChooseSlug ? (
-            <p className="-mt-3 text-meta text-ink-muted">
-              Use 3 to 40 small letters, numbers or hyphens.
-            </p>
-          ) : null}
 
           <Field
             id={FIELD_IDS.vertical_template}
@@ -684,9 +641,7 @@ function SignupForm() {
             error={
               valid.message("vertical_template") ??
               fieldMessage(fields, "vertical_template") ??
-              (businessTypes.isError
-                ? "Could not load the list. Reload the page."
-                : undefined)
+              (businessTypes.isError ? "The list did not load." : undefined)
             }
           >
             {(props) => (
@@ -699,7 +654,11 @@ function SignupForm() {
                 className={FIELD}
               >
                 <option value="" disabled>
-                  {businessTypes.data ? "Choose one" : "Loading the kinds of business…"}
+                  {businessTypes.data
+                    ? "Choose one"
+                    : businessTypes.isError
+                      ? "Not loaded"
+                      : "Loading the kinds of business…"}
                 </option>
                 {businessTypes.data?.choices.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -710,10 +669,23 @@ function SignupForm() {
             )}
           </Field>
 
+          {businessTypes.isError ? (
+            <div className="-mt-3">
+              <ActionButton
+                variant="text"
+                status={businessTypes.isFetching ? "pending" : "idle"}
+                pendingLabel="Loading…"
+                onClick={() => void businessTypes.refetch()}
+              >
+                Try again
+              </ActionButton>
+            </div>
+          ) : null}
+
           <Field
             id={FIELD_IDS.billing_email}
-            label="Billing email"
-            hint="Optional — where invoices go."
+            label="Billing email (optional)"
+            hint="Where invoices go."
             error={valid.message("billing_email") ?? fieldMessage(fields, "billing_email")}
           >
             {(props) => (
@@ -725,10 +697,9 @@ function SignupForm() {
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                enterKeyHint="done"
+                enterKeyHint="next"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="owner@example.com"
                 className={FIELD}
               />
             )}
@@ -736,8 +707,8 @@ function SignupForm() {
 
           <Field
             id={FIELD_IDS.partner_code}
-            label="Partner code"
-            hint="Optional — only if a partner sent you here."
+            label="Partner code (optional)"
+            hint="Only if a partner sent you here."
             error={fieldMessage(fields, "partner_code")}
           >
             {(props) => (
@@ -766,28 +737,75 @@ function SignupForm() {
               valid={valid}
               serverMessage={(name) => fieldMessage(fields, name)}
             />
-          ) : terms.isError ? (
-            <ProblemNotice error={terms.error} onRetry={() => void terms.refetch()} />
+          ) : terms.isError && !terms.isFetching ? (
+            <ProblemNotice
+              what="The agreements"
+              error={terms.error}
+              onRetry={() => void terms.refetch()}
+            />
           ) : (
             <Skeleton rows={3} label="Loading the agreements…" />
+          )}
+
+          {/*
+           * Beside the button, where the person is looking when the answer comes back.
+           *
+           * A problem with no field list is about the request as a whole — `ProblemNotice` is
+           * the repo's one way to render that, and it carries `remediation`, `retryable` and
+           * the trace ref support will ask for. A problem WITH a field list is about specific
+           * answers, and the accessible place for those is beside the inputs, so the notice
+           * here only points at them.
+           */}
+          {stale ? (
+            <NoticeBox tone="stop" title="The agreements have just changed">
+              <p role="alert" className="mt-1">
+                Read them again and tick both boxes.
+              </p>
+            </NoticeBox>
+          ) : (
+            problem &&
+            fields.length === 0 &&
+            problem.code !== SLUG_TAKEN && <ProblemNotice error={signup.error} />
+          )}
+          {problem && fields.length > 0 && problem.code !== SLUG_TAKEN && (
+            <NoticeBox tone="stop" title={problem.message}>
+              <div role="alert" className="mt-1 space-y-1">
+                <p>Check the answers marked above.</p>
+                {problem.remediation && <p>{problem.remediation}</p>}
+                {unowned.length > 0 && (
+                  <ul className="list-inside list-disc">
+                    {unowned.map((f) => (
+                      <li key={f.field}>{f.message}</li>
+                    ))}
+                  </ul>
+                )}
+                {/* No trace reference here: this is a refusal the person clears themselves,
+                    and a 32-character id beside "check the answers" makes a fixable form look
+                    like an outage. `ProblemNotice` above still carries it. */}
+              </div>
+            </NoticeBox>
           )}
 
           <div className="space-y-2">
             {/* Never disabled for the name rule: the field answers it in a sentence, and a
                 button dead at one character said nothing at all. */}
-            <ActionButton type="submit" status={signupFeedback.status} successLabel="Created">
+            <ActionButton
+              type="submit"
+              className={AUTH_BUTTON}
+              status={signupFeedback.status}
+              pendingLabel="Setting up your business…"
+              successLabel="Created"
+            >
               Set up my business
             </ActionButton>
-            <p className="text-meta text-ink-faint">
+            <p className="text-meta text-ink-muted">
               Free trial starts now, with test calls to your phone.
             </p>
-            <p className="text-meta text-ink-faint">
+            <p className="text-meta text-ink-muted">
               Calling customers opens after credit and verification.
             </p>
           </div>
         </form>
-      </Card>
-    </div>
+    </AuthCard>
   );
 }
-

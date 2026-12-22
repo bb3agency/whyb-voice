@@ -38,26 +38,41 @@
  * It is compared locally, on plain strings, which is the one comparison of this shape that
  * is legitimate — §5.7 defect 6 is a `===` comparing a credential against a stored SECRET
  * for authentication, and this compares two values the same person just typed, in their
- * own browser, deciding nothing but whether to enable a button. Nothing is authenticated
+ * own browser, deciding nothing but whether to send the form. Nothing is authenticated
  * here and there is no attacker to time.
+ *
+ * ## A person who already has an account
+ *
+ * An invitation can be for an address that has one. Then the password asked for is the one
+ * they already use: one box, marked for a phone to fill the saved one, with no rule for
+ * making a new one. Which of the two they are is theirs to say (`existing`), and the server's
+ * refusal of a new password for a known address moves them to the right side.
  */
 
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { AuthField, AuthProblemNotice } from "@/components/authn/fields";
-import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
+import { AuthHeading } from "@/components/authPage";
+import {
+  AUTH_BUTTON,
+  AuthField,
+  AuthProblemNotice,
+  INLINE_LINK,
+  NewPasswordHint,
+} from "@/components/authn/fields";
+import { useFormValidation } from "@/components/formValidation";
+import { SegmentedControl } from "@/components/interior/segmented-control";
+import { PRIMARY_BUTTON } from "@/components/ui";
 import {
   MAX_PASSWORD_CHARS,
   MIN_PASSWORD_CHARS_BY_REALM,
-  passwordProblem,
-  passwordRule,
   type AuthnRealm,
 } from "@/lib/authn/password";
-import { codeOf, passwordFieldMessage } from "@/lib/authn/problems";
+import { AUTHN_CODES, codeOf, passwordFieldMessage, signInMessage } from "@/lib/authn/problems";
+import { SEND_NOW } from "@/lib/authn/sendNow";
 import { useLinkToken } from "@/lib/authn/useLinkToken";
 
 export interface SetPasswordSubmission {
@@ -77,106 +92,160 @@ export interface SetPasswordFormProps<T> {
    * than the server's accepts a password the submit then refuses.
    */
   realm: AuthnRealm;
-  /** What the button says, and what the heading above the fields says. */
+  /** The screen's heading while there is something to fill in. */
+  title: string;
+  /** What the button says, and what it says while it works. */
   submitLabel: string;
-  /** Prose above the fields — what this link is and what using it does. A function
-   * receives the link's token (the invitation page hands it to "Accept with Google"). */
+  pendingLabel?: string;
+  /** What stands above the fields. A function receives the link's token (the invitation page
+   * hands it to "Accept with Google"). */
   intro: ReactNode | ((token: string) => ReactNode);
   /** Ask for a display name too. Invitation redemption only. */
   askForName?: boolean;
-  /** What to render once it has worked. Given the server's own answer. */
+  /** The link may be for a person who has an account; see the file docstring. */
+  existing?: { submitLabel: string; forgotPath: string };
+  /** The whole screen once it has worked, its own `AuthHeading arrived` included. */
   renderSuccess: (result: T) => ReactNode;
-  /** What to render when the link carried no token at all. */
+  /** The whole screen when the link carried no token at all. */
   renderMissingToken: ReactNode;
   /**
-   * Where to get a new link when the server refuses this one as used or expired. The form
-   * is replaced by the refusal and this way out, because re-submitting a dead link can
-   * only fail again.
+   * The way on when the server refuses this link as used or expired. The form is replaced by
+   * the refusal and this way out, because re-submitting a dead link can only fail again.
    */
-  deadLink?: { code: string; href: string; label: string };
+  deadLink: { codes: readonly string[]; href: string; label: string };
   onSubmit: (submission: SetPasswordSubmission) => Promise<T>;
 }
 
+const NEW_HERE = "new";
+const HAS_ACCOUNT = "existing";
+
 export function SetPasswordForm<T>({
   realm,
+  title,
   submitLabel,
+  pendingLabel = "Saving…",
   intro,
   askForName = false,
+  existing,
   renderSuccess,
   renderMissingToken,
   deadLink,
   onSubmit,
 }: SetPasswordFormProps<T>) {
   const { token, ready } = useLinkToken();
+  const valid = useFormValidation();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [name, setName] = useState("");
-  /** Shown only after a submit attempt, so the field is not red before it is touched. */
-  const [attempted, setAttempted] = useState(false);
+  const [known, setKnown] = useState(false);
+  /** The server, not the person, said there is an account: its sentence says why the form changed. */
+  const [moved, setMoved] = useState(false);
+  const passwordField = useRef<HTMLInputElement>(null);
+  const confirmationField = useRef<HTMLInputElement>(null);
 
   const submit = useMutation({
+    ...SEND_NOW,
     mutationFn: () =>
       onSubmit({
         token,
         password,
-        name: askForName ? name.trim() || undefined : undefined,
+        name: askForName && !known ? name.trim() || undefined : undefined,
       }),
     onSuccess: () => {
       // The credential's last use has happened. Held no longer than the request needed it.
       setPassword("");
       setConfirmation("");
     },
+    onError: (error) => {
+      if (!existing || codeOf(error) !== AUTHN_CODES.invitationExistingAccountPassword) return;
+      setMoved(!known);
+      setKnown(true);
+      setPassword("");
+      setConfirmation("");
+    },
   });
+  // After the form is drawn for the other kind of password: its field is a new one.
+  const asksOwnPassword =
+    codeOf(submit.error) === AUTHN_CODES.invitationExistingAccountPassword;
+  useEffect(() => {
+    if (asksOwnPassword) passwordField.current?.focus();
+  }, [asksOwnPassword]);
   // The refusal is drawn at the field or in the notice; the success replaces the form.
   const feedback = useActionFeedback(submit, { errorDisplay: "inline" });
 
-  const lengthProblem = passwordProblem(password, realm);
   /**
-   * The blocklist reason, when the last submit came back with one.
-   *
-   * It is shown AT THE FIELD rather than in the notice below, because that is where a
-   * person looking at a red input reads, and because `NoticeBox` renders a single
-   * sentence chosen by code — which cannot name a reason that depends on what was typed.
-   * When it is showing, `AuthProblemNotice` is suppressed: two sentences about one
-   * refusal, in two places, is how a person comes to believe two things went wrong.
-   * The generic guidance is not lost — it is the field's own hint, permanently.
+   * A refusal about the password itself is shown AT THE FIELD rather than in the notice below:
+   * that is where a person looking at a red input reads, and only the server can name the
+   * reason a new one is too easy to guess. `AuthProblemNotice` is then left out: two sentences
+   * about one refusal, in two places, is how a person comes to believe two things went wrong.
    */
-  const blocklistProblem = passwordFieldMessage(submit.error);
+  const passwordRefusal =
+    asksOwnPassword
+      ? moved
+        ? signInMessage(submit.error)
+        : "That is not this account's password."
+      : passwordFieldMessage(submit.error);
   const mismatch = confirmation !== "" && confirmation !== password;
-  const canSend = lengthProblem === null && !mismatch && confirmation !== "";
 
   if (submit.isSuccess) return <>{renderSuccess(submit.data)}</>;
   // `ready` gates this so a server render and the first client paint do not both claim the
   // link is broken before anything has looked at it.
   if (ready && token === "") return <>{renderMissingToken}</>;
-  if (deadLink && submit.isError && codeOf(submit.error) === deadLink.code) {
+  if (submit.isError && deadLink.codes.includes(codeOf(submit.error))) {
     return (
-      <div>
-        <div className="space-y-3">
-          <AuthProblemNotice error={submit.error} />
-          <Link href={deadLink.href} className={`${PRIMARY_BUTTON} w-full justify-center`}>
-            {deadLink.label}
-          </Link>
-        </div>
-      </div>
+      <>
+        <AuthHeading
+          arrived
+          title="This link cannot be used"
+          lead={signInMessage(submit.error) ?? "It was used or has expired."}
+        />
+        <Link href={deadLink.href} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
+          {deadLink.label}
+        </Link>
+      </>
     );
   }
 
   return (
-    <div>
+    <>
+      <AuthHeading title={title} />
       <form
-        className="space-y-4"
+        className="flex flex-col gap-4"
         noValidate
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          setAttempted(true);
-          if (submit.isPending || !canSend || token === "") return;
+        onSubmit={valid.onSubmit(() => {
+          if (submit.isPending || token === "") return;
+          if (!known && confirmation !== password) {
+            confirmationField.current?.focus();
+            return;
+          }
           feedback.run();
-        }}
+        })}
       >
-        <div className="space-y-2 text-body text-ink-muted">{typeof intro === "function" ? intro(token) : intro}</div>
+        <div className="space-y-2 text-body text-ink-muted">
+          {typeof intro === "function" ? intro(token) : intro}
+        </div>
 
-        {askForName && (
+        {existing && (
+          <SegmentedControl
+            label="Do you have an account already?"
+            fill
+            options={[
+              { value: NEW_HERE, label: "I am new here" },
+              { value: HAS_ACCOUNT, label: "I have an account" },
+            ]}
+            value={known ? HAS_ACCOUNT : NEW_HERE}
+            onValueChange={(value) => {
+              setKnown(value === HAS_ACCOUNT);
+              // What was typed or refused was for the other kind of password.
+              setPassword("");
+              setConfirmation("");
+              submit.reset();
+              valid.reset();
+            }}
+          />
+        )}
+
+        {askForName && !known && (
           <AuthField
             label="Your name (optional)"
             autoComplete="name"
@@ -189,12 +258,18 @@ export function SetPasswordForm<T>({
         )}
 
         <AuthField
-          label="New password"
+          // Its own box in each case, so a phone's password manager reads it afresh.
+          key={known ? HAS_ACCOUNT : NEW_HERE}
+          label={known ? "Password" : "New password"}
+          name="password"
           type="password"
-          reveals="new password"
-          autoComplete="new-password"
-          minLength={MIN_PASSWORD_CHARS_BY_REALM[realm]}
+          reveals={known ? "password" : "new password"}
+          autoComplete={known ? "current-password" : "new-password"}
+          minLength={known ? undefined : MIN_PASSWORD_CHARS_BY_REALM[realm]}
           maxLength={MAX_PASSWORD_CHARS}
+          valid={valid}
+          ask={known ? "Enter your password." : "Choose a password."}
+          inputRef={passwordField}
           value={password}
           onChange={(event) => {
             setPassword(event.target.value);
@@ -205,62 +280,69 @@ export function SetPasswordForm<T>({
             // the request needed it (see `onSuccess`).
             if (submit.isError) submit.reset();
           }}
-          hint={passwordRule(realm)}
-          error={attempted ? (lengthProblem ?? blocklistProblem) : null}
+          hint={known ? undefined : <NewPasswordHint password={password} realm={realm} />}
+          error={passwordRefusal}
         />
 
-        <AuthField
-          label="Type it again"
-          type="password"
-          // Distinct from the field above's, because two controls named "Show password"
-          // on one form are two controls a screen-reader user cannot tell apart.
-          reveals="the repeated password"
-          autoComplete="new-password"
-          maxLength={MAX_PASSWORD_CHARS}
-          value={confirmation}
-          onChange={(event) => setConfirmation(event.target.value)}
-          error={mismatch ? "These two do not match." : null}
-        />
+        {!known && (
+          <AuthField
+            label="Type it again"
+            name="password-again"
+            type="password"
+            // Distinct from the field above's, because two controls named "Show password"
+            // on one form are two controls a screen-reader user cannot tell apart.
+            reveals="the repeated password"
+            autoComplete="new-password"
+            maxLength={MAX_PASSWORD_CHARS}
+            valid={valid}
+            ask="Type the same password again."
+            inputRef={confirmationField}
+            value={confirmation}
+            onChange={(event) => setConfirmation(event.target.value)}
+            error={mismatch ? "These two do not match." : null}
+          />
+        )}
 
-        {blocklistProblem === null && <AuthProblemNotice error={submit.error} />}
+        {existing && known && (
+          // In a new tab: this page holds the invitation, which has left the address bar.
+          <Link
+            href={existing.forgotPath}
+            target="_blank"
+            className={`-mt-2 inline-flex items-center self-start text-body touch:min-h-11 ${INLINE_LINK}`}
+          >
+            Forgot your password?<span className="sr-only"> (opens in a new tab)</span>
+          </Link>
+        )}
+
+        {passwordRefusal === null && <AuthProblemNotice error={submit.error} />}
 
         <ActionButton
           type="submit"
-          className="w-full py-2.5"
+          className={AUTH_BUTTON}
           status={feedback.status}
-          pendingLabel="Saving…"
-          disabled={!canSend && feedback.status !== "pending"}
+          pendingLabel={pendingLabel}
         >
-          {submitLabel}
+          {existing && known ? existing.submitLabel : submitLabel}
         </ActionButton>
-
-        <p className="text-meta text-ink-faint">
-          The link works once. If this fails, ask for a new one.
-        </p>
       </form>
-    </div>
+    </>
   );
 }
 
-/** The panel every one of the three shows when its link arrived without its code. */
-export function MissingLinkCode({ what, remedy }: { what: string; remedy: ReactNode }) {
+/**
+ * What every one of the three shows when its page has no code: the end of the link was cut
+ * off on the way, or the page was reloaded after the code had left the address bar (a phone
+ * reloads a page by itself when it was left to copy a password). Opening the link again from
+ * the message is the way out of both, so the words blame neither.
+ */
+export function MissingLinkCode({ remedy }: { remedy: ReactNode }) {
   return (
-    <div>
-      <div className="space-y-3 text-body text-ink-muted">
-        {/* Not "this link is invalid": nothing has been checked. The likeliest cause is a
-            chat app or mail client wrapping a long URL across two lines, so the remedy is
-            about the LINK and is one the reader can act on without involving anybody. */}
-        <NoticeBox tone="warn" title={`This ${what} link is missing its code`}>
-          <p className="mt-1">
-            The end of the link got cut off. It may still be valid.
-          </p>
-        </NoticeBox>
-        <p>
-          Open it from the original message, or copy all of it.
-          {" "}
-          {remedy}
-        </p>
-      </div>
-    </div>
+    <>
+      <AuthHeading
+        title="Open the link in your email again"
+        lead="It still works if you have not used it."
+      />
+      <p className="text-body text-ink-muted">{remedy}</p>
+    </>
   );
 }

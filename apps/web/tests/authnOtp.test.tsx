@@ -200,6 +200,22 @@ describe("the sign-in code step", () => {
     expect(document.activeElement).toBe(field());
   });
 
+  it("says how many digits a code has when it is sent short, and sends nothing", async () => {
+    const calls = await reachCodeStep({});
+    fireEvent.change(field(), { target: { value: "123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Finish signing in" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Type all 6 digits.");
+    expect(document.activeElement).toBe(field());
+    expect(codeCalls(calls, OTP_PATH)).toHaveLength(0);
+  });
+
+  it("goes on saying the console is opening once the code is accepted", async () => {
+    vi.stubGlobal("location", { ...window.location, assign: vi.fn(), search: "" });
+    await reachCodeStep({ [OTP_PATH]: { realm: "admin", subject_id: "s", email_verified: true } });
+    fireEvent.change(field(), { target: { value: "123456" } });
+    expect(await screen.findByText("Opening your console…")).toBeTruthy();
+  });
+
   it("says an expired code has expired, and sends the person to a new one", async () => {
     await reachCodeStep({ [OTP_PATH]: refusal(401, AUTHN_CODES.codeExpired) });
     fireEvent.change(field(), { target: { value: "123456" } });
@@ -216,9 +232,9 @@ describe("the sign-in code step", () => {
 
   it("starts the resend countdown at the server's cooldown", async () => {
     await reachCodeStep({});
-    const resend = screen.getByRole("button", { name: /Send a new code in/ });
-    expect((resend as HTMLButtonElement).disabled).toBe(true);
-    expect(resend.textContent).toContain(`${OTP_RESEND_COOLDOWN_MS / 1000}s`);
+    // Plain words while the person waits, not a greyed button.
+    expect(screen.queryByRole("button", { name: /Send a new code/ })).toBeNull();
+    expect(screen.getByText(`Send a new code in ${OTP_RESEND_COOLDOWN_MS / 1000}s`)).toBeTruthy();
   });
 
   it("restarts the countdown from Retry-After when the server refuses a resend", async () => {
@@ -234,9 +250,9 @@ describe("the sign-in code step", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect((await screen.findByRole("alert")).textContent).toContain("We sent a code moments ago");
-    const resend = screen.getByRole("button", { name: /Send a new code in/ });
-    expect(resend.textContent).toMatch(/4[12]s/);
-    expect((resend as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/^Send a new code in 4[12]s$/)).toBeTruthy();
+    // The pressed button became that line, so focus is in the boxes.
+    expect(document.activeElement).toBe(field());
   });
 
   it("says why the new code was refused, not why the last code was", async () => {

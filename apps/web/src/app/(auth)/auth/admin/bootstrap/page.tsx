@@ -23,8 +23,9 @@ import Link from "next/link";
 
 import { Providers } from "@/app/providers";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
+import { AUTH_BUTTON } from "@/components/authn/fields";
 import { MissingLinkCode, SetPasswordForm } from "@/components/authn/setPasswordForm";
-import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/ui";
 import { ADMIN_SIGN_IN_PATH, confirmAdminBootstrap } from "@/lib/authn/adminAuthn";
 import { AUTHN_CODES } from "@/lib/authn/problems";
 
@@ -33,44 +34,41 @@ export default function AdminBootstrapPage() {
     <Providers>
       <AuthPageFrame realmLabel="Operator console">
         <AuthCard>
-          <AuthHeading title="Set up the first operator account" />
           <SetPasswordForm
             realm="admin"
+            title="Set up the first operator account"
             submitLabel="Set the password"
             intro={
               <>
                 <p>
                   Your password makes the linked address an operator.
                 </p>
-                <p className="text-xs text-ink-faint">
+                <p className="text-meta">
                   The address is fixed in the link. Wrong one? Get a new link.
                 </p>
               </>
             }
-            // The refusal says "Sign in instead"; the form could only be refused again.
+            // Used, expired, or the account has its password: the form could only be refused again.
             deadLink={{
-              code: AUTHN_CODES.alreadyBootstrapped,
+              codes: [AUTHN_CODES.alreadyBootstrapped, AUTHN_CODES.invalidBootstrapToken],
               href: ADMIN_SIGN_IN_PATH,
               label: "Go to sign-in",
             }}
             onSubmit={({ token, password }) => confirmAdminBootstrap({ token, password })}
             renderSuccess={() => (
-              <div>
-                <div className="space-y-3 text-body text-ink-muted">
-                  <NoticeBox tone="ok" title="The first operator account is ready">
-                    Sign in with this address and an emailed code.
-                  </NoticeBox>
-                  <Link href={ADMIN_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} w-full justify-center`}>
-                    Go to sign-in
-                  </Link>
-                </div>
-              </div>
+              <>
+                <AuthHeading
+                  arrived
+                  title="The first operator account is ready"
+                  lead="Sign in with this address and an emailed code."
+                />
+                <Link href={ADMIN_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
+                  Go to sign-in
+                </Link>
+              </>
             )}
             renderMissingToken={
-              <MissingLinkCode
-                what="setup"
-                remedy="Or run scripts/bootstrap_admin.py for a fresh link."
-              />
+              <MissingLinkCode remedy="Or ask whoever set up the server for a new link." />
             }
           />
         </AuthCard>

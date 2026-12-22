@@ -18,16 +18,15 @@
  * They are not "signed out"; they are simply not signed in, and announcing an event that
  * did not happen is worse than silence.
  *
- * ## Announced, then allowed to leave
+ * ## Announced, and left where it is
  *
  * `role="status"` + `aria-live="polite"` announces it once without stealing focus — this
  * is information, and a person's next action is to type a password. Deliberately NOT a
  * `role="alert"` or a focus trap: interrupting the form to say something the form is
  * already the answer to is the pattern this replaces.
  *
- * It auto-dismisses, and it is also dismissible by hand, because an auto-dismissing
- * message a person is still reading is its own small failure. `prefers-reduced-motion` is
- * honoured by having no entrance animation at all rather than a shorter one.
+ * It stays until it is dismissed or the page is left. Going by itself moved the form up
+ * under a finger already on its way to a field.
  */
 
 import { useEffect, useState } from "react";
@@ -35,9 +34,6 @@ import { useEffect, useState } from "react";
 import { ShieldAlert, X } from "lucide-react";
 
 import { takeSignedOut } from "@/lib/authn/signedOutNotice";
-
-/** Long enough to read two short lines without hurrying, short enough not to linger. */
-export const SIGNED_OUT_TOAST_MS = 6000;
 
 export interface SignedOutToastProps {
   /** The realm whose mark to consume — `"admin"` or `"client"`. */
@@ -63,15 +59,6 @@ export function SignedOutToast({ realm, realmLabel }: SignedOutToastProps) {
     setVisible(takeSignedOut(realm));
   }, [realm]);
 
-  useEffect(() => {
-    if (visible !== true) return;
-    const timer = window.setTimeout(
-      () => setVisible(false),
-      SIGNED_OUT_TOAST_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [visible]);
-
   if (visible !== true) return null;
 
   return (
@@ -79,14 +66,14 @@ export function SignedOutToast({ realm, realmLabel }: SignedOutToastProps) {
       role="status"
       aria-live="polite"
       data-testid="signed-out-toast"
-      className="mb-4 flex items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm"
+      className="mb-4 flex items-start gap-3 rounded-xl border border-line bg-surface py-3 pl-4 pr-2"
     >
       <ShieldAlert
         aria-hidden
         className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted"
       />
       <div className="min-w-0 flex-1 text-body">
-        <p className="font-medium text-ink">Your {realmLabel} session ended</p>
+        <p className="font-semibold text-ink">Your {realmLabel} session ended</p>
         <p className="mt-0.5 text-ink-muted">
           Sign in again to pick up where you left off.
         </p>
@@ -95,7 +82,7 @@ export function SignedOutToast({ realm, realmLabel }: SignedOutToastProps) {
         type="button"
         onClick={() => setVisible(false)}
         aria-label="Dismiss"
-        className="-m-1 rounded-lg p-1 text-ink-faint hover:bg-app hover:text-ink"
+        className="press -my-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-app hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:h-11 touch:w-11"
       >
         <X aria-hidden className="h-4 w-4" />
       </button>

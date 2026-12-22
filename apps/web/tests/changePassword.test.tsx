@@ -247,17 +247,11 @@ describe("the client realm's account screen", () => {
     const calls = await renderClientAccount(<ClientAccountPage />, {});
     // One short of the realm's floor (`authn/policy.MIN_CHARS_BY_REALM`).
     await fillAndSave("x".repeat(MIN_PASSWORD_CHARS_BY_REALM.client - 1));
-    expect(
-      (
-        screen.getByRole("button", {
-          name: "Save new password",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
     expect(calls.some((c) => c.path.endsWith("/password/change"))).toBe(false);
-    expect(
-      screen.getByText(new RegExp(`At least ${MIN_PASSWORD_CHARS_BY_REALM.client} characters`)),
-    ).toBeTruthy();
+    expect(fieldMessage("New password")).toContain(
+      `Use at least ${MIN_PASSWORD_CHARS_BY_REALM.client} characters.`,
+    );
+    expect(document.activeElement).toBe(screen.getByLabelText("New password"));
   });
 
   it("says too many attempts in the notice, where a 429 belongs", async () => {
@@ -280,8 +274,8 @@ describe("the client realm's account screen", () => {
     ).toBeTruthy();
   });
 
-  it("keeps the button unusable until the repeat matches", async () => {
-    await renderClientAccount(<ClientAccountPage />, {});
+  it("sends nothing until the repeat matches, and goes to the repeat", async () => {
+    const calls = await renderClientAccount(<ClientAccountPage />, {});
     await openPasswordForm();
     fireEvent.change(await screen.findByLabelText("Current password"), {
       target: { value: CURRENT },
@@ -292,14 +286,12 @@ describe("the client realm's account screen", () => {
     fireEvent.change(screen.getByLabelText("Type it again"), {
       target: { value: `${NEXT}x` },
     });
-    expect(
-      (
-        screen.getByRole("button", {
-          name: "Save new password",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save new password" }));
+    });
+    expect(calls.some((c) => c.path.endsWith("/password/change"))).toBe(false);
     expect(screen.getByText("These two do not match.")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText("Type it again"));
   });
 
   it("gives each password box its own reveal control", async () => {

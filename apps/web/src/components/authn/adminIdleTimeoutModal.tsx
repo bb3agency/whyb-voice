@@ -36,9 +36,10 @@
 
 import { useCallback, useRef, useState } from "react";
 
-import { LogOut, RefreshCw, Timer } from "lucide-react";
+import { LogOut, Timer } from "lucide-react";
 
-import { DANGER_BUTTON, MODAL_ACTIONS, MODAL_PANEL, MODAL_SCRIM, NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
+import { ActionButton } from "@/components/arc/feedback";
+import { MODAL_ACTIONS, MODAL_PANEL, MODAL_SCRIM, NoticeBox, SECONDARY_BUTTON } from "@/components/ui";
 import { useFocusTrap } from "@/lib/focusTrap";
 import { ADMIN_SIGN_IN_PATH, adminAuthn } from "@/lib/authn/adminAuthn";
 import { isSessionGone, isUnreachable } from "@/lib/authn/problems";
@@ -78,6 +79,13 @@ export function idleDurationLabel(idleTimeoutSeconds: number): string {
 /** Idle time before the warning, for a session the server lets idle `idleTimeoutSeconds`. */
 export function idleWarningAfterMs(idleTimeoutSeconds: number): number {
   return idleTimeoutSeconds * 1000 - ADMIN_IDLE_LOGOUT_MS;
+}
+
+/** The time left as a screen reader hears it: once a minute, then once at 30 seconds. */
+function timeLeftSaid(remaining: number): string {
+  if (remaining <= 30) return "30 seconds left.";
+  const minutes = Math.ceil(remaining / 60);
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"} left.`;
 }
 
 /**
@@ -216,12 +224,15 @@ export function AdminIdleTimeoutModal({ session }: { session: AuthnSession | nul
           <p>
             This operator console signs itself out after {idleDurationLabel(idleTimeoutSeconds)}{" "}
             without activity.{" "}
-            {/* `role="timer"` with a polite live region: a countdown that only changes
-                visually is a deadline a screen-reader user cannot see coming. */}
-            <span role="timer" aria-live="polite" className="font-semibold tabular-nums text-ink">
+            {/* The clock changes every second, so it is not a live region; the line below it
+                says the time left often enough for somebody who cannot see it. */}
+            <span role="timer" aria-live="off" className="font-semibold tabular-nums text-ink">
               {minutes}:{seconds}
             </span>{" "}
             remaining.
+          </p>
+          <p role="status" className="sr-only">
+            {timeLeftSaid(remaining)}
           </p>
           <p>Unsaved typing will be lost.</p>
           {failure !== null && (
@@ -238,14 +249,18 @@ export function AdminIdleTimeoutModal({ session }: { session: AuthnSession | nul
           )}
         </div>
         <div className={MODAL_ACTIONS}>
-          <button type="button" className={PRIMARY_BUTTON} disabled={extending} onClick={extend}>
-            <RefreshCw aria-hidden className="h-4 w-4" />
-            {extending ? <span className="text-shimmer">Extending…</span> : "Stay signed in"}
-          </button>
-          <button type="button" className={DANGER_BUTTON} disabled={extending} onClick={endSession}>
+          {/* The safe answer last here, which `MODAL_ACTIONS` puts at the top on a phone. */}
+          <button type="button" className={SECONDARY_BUTTON} disabled={extending} onClick={endSession}>
             <LogOut aria-hidden className="h-4 w-4" />
             Sign out now
           </button>
+          <ActionButton
+            status={extending ? "pending" : "idle"}
+            pendingLabel="Staying signed in…"
+            onClick={extend}
+          >
+            Stay signed in
+          </ActionButton>
         </div>
       </div>
     </div>

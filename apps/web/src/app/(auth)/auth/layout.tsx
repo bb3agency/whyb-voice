@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { BuildStamp } from "@/components/UpdateWatcher";
 import { LookMarker } from "@/components/lookMarker";
 import { SignInOptionsFromServer } from "@/components/authn/googleSignIn";
 import { readSignInOptionsOnServer } from "@/lib/authn/signInOptionsServer";
@@ -17,7 +16,6 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
     <SignInOptionsFromServer options={options}>
       <LookMarker />
       {children}
-      <BuildStamp className="py-4 text-center" />
     </SignInOptionsFromServer>
   );
 }

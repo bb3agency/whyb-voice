@@ -14,46 +14,34 @@
  * file IMPORTING either realm and deciding between them, which is why it takes `authn` as
  * a parameter and names no realm anywhere.
  *
- * A REFUSED SIGN-OUT STAYS ON SCREEN, and this was written the other way first. The
- * original navigated away on failure too, reasoning that `RealmAuthn.signOut` clears
- * local state in a `finally` before it re-raises, so the console was already sitting over
- * a dead session and had to move. `tests/surfaceStatesGuard.test.ts` — BUILD-LOG §52,
- * "failure is a refusal" — caught it, and it was right: `reset()` clears the realm's
- * internal caches and notifies NOBODY, so nothing re-renders and nothing bounces. Staying
- * is not only possible, it is the only way the person finds out. So a failure now states
- * itself where the click happened, with the one action that resolves it.
+ * A REFUSED SIGN-OUT STAYS ON THIS SCREEN and never says "signed out": the cookie is
+ * `HttpOnly`, so only the server's answer can end the session, and without one the next
+ * person at a shared computer is still signed in. Leaving for the sign-in page would hide
+ * that, since it sends anyone with a live session straight back in. The words say "may",
+ * because a lost reply can follow a sign-out that did go through; pressing again then gets
+ * "no session", which is the sign-out confirmed.
  *
- * "Signed out" and "signed out here only" are different facts and the second is the
- * person's to act on: this browser has stopped holding the session, but the server never
- * confirmed it ended, so it may still be open on another device until the 12-hour idle or
- * 14-day absolute bound retires it. The remedy is to sign in and use "Sign out
- * everywhere", which is why the refusal offers exactly that door and carries the reason
- * with it.
- *
- * THE COLLAPSED RAIL IS THE ONE EXCEPTION, because 72px cannot hold a sentence. There the
- * refusal travels instead of being stated — to the sign-in screen, as a query parameter
- * the shared `SignInForm` renders. The information is never dropped; only its location
- * depends on whether there is room to read it.
+ * The collapsed rail is 72px and cannot hold a sentence, so there the same words are a toast,
+ * which stays until it is dismissed.
  */
 
-import { useCallback, useEffect, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 import { LoaderCircle, LogOut } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { useToast } from "@/components/arc/toast";
 import { SIDEBAR_STRIP_BUTTON_CLASS } from "@/components/sidebarCollapse";
 import { TEXT_ACTION } from "@/components/console/section";
 import { NoticeBox } from "@/components/ui";
+import { isSessionGone } from "@/lib/authn/problems";
+import { SEND_NOW } from "@/lib/authn/sendNow";
 
-/**
- * The query parameter a sign-in screen can read to explain an incomplete sign-out.
- *
- * Exported so the screen that renders the notice and the button that causes it cannot
- * drift to two spellings — the defect class D-103/D-105 exist for, in one string.
- */
-export const SIGN_OUT_INCOMPLETE_PARAM = "signout";
-export const SIGN_OUT_INCOMPLETE_VALUE = "incomplete";
+const NOT_SIGNED_OUT = {
+  title: "You may still be signed in",
+  detail: "The sign-out did not go through.",
+} as const;
 
 export interface SidebarSignOutProps {
   /** The realm's session object. Only `signOut` is used; the realm is never named here. */
@@ -69,40 +57,37 @@ export interface SidebarSignOutProps {
 }
 
 export function SidebarSignOut({ authn, signInPath, isCollapsed, children, beside }: SidebarSignOutProps) {
-  const leave = useCallback(
-    (complete: boolean) => {
-      const url = complete
-        ? signInPath
-        : `${signInPath}?${SIGN_OUT_INCOMPLETE_PARAM}=${SIGN_OUT_INCOMPLETE_VALUE}`;
-      // `assign`, not the router: the whole point is to discard every cache and provider
-      // this console built while signed in. A client-side navigation would keep the React
-      // tree — and its TanStack cache of another account's data — alive across the change.
-      window.location.assign(url);
-    },
-    [signInPath],
-  );
+  // `assign`, not the router: the whole point is to discard every cache and provider this
+  // console built while signed in. A client-side navigation would keep the React tree, and
+  // its TanStack cache of another account's data, alive across the change.
+  const leave = () => window.location.assign(signInPath);
 
+  const button = useRef<HTMLButtonElement>(null);
+  const toasts = useToast();
   const signOut = useMutation({
+    ...SEND_NOW,
     mutationFn: () => authn.signOut(),
-    onSuccess: () => leave(true),
-    // NO `onError` that navigates. The refusal is rendered below instead -- see the
-    // module docstring for why staying is both possible and necessary. The collapsed rail
-    // is the exception, and it is handled where the refusal would otherwise be drawn.
+    onSuccess: leave,
+    onError: (error) => {
+      if (isSessionGone(error)) {
+        leave();
+      } else if (isCollapsed) {
+        toasts.toast({
+          id: "sign-out",
+          kind: "error",
+          title: NOT_SIGNED_OUT.title,
+          description: NOT_SIGNED_OUT.detail,
+          action: { label: "Try again", onClick: () => feedback.run() },
+        });
+      }
+    },
   });
 
-  // The refusal is the notice below (or the sign-in screen's, from the collapsed rail), so
-  // it is not toasted; a success leaves the console.
+  // The refusal is said above or in the notice below, in this screen's own words; a success
+  // leaves the console.
   const feedback = useActionFeedback(signOut, { errorDisplay: "inline" });
   const busy = feedback.status === "pending";
-  const refused = signOut.error != null;
-
-  // 72px of rail cannot state a refusal, so it carries one instead — to the sign-in
-  // screen, which has room. In an EFFECT, not in the render body: `leave` navigates, and a
-  // navigation fired while React is rendering is a side effect during render, which
-  // StrictMode double-invokes and which can re-enter before the assign settles.
-  useEffect(() => {
-    if (refused && isCollapsed) leave(false);
-  }, [refused, isCollapsed, leave]);
+  const refused = signOut.error != null && !isSessionGone(signOut.error);
 
   return (
     <div className="space-y-2">
@@ -110,11 +95,10 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed, children, besid
         <div className={`min-w-0 flex-1 ${isCollapsed ? "lg:w-full lg:flex-none" : ""}`}>{children}</div>
         {beside}
         <button
+          ref={button}
           type="button"
-          // Presses are ignored while in flight: a second click would issue a second POST against
-          // a session the first one is already revoking, and the second reliably 401s, turning a
-          // successful sign-out into the incomplete notice. `aria-disabled` rather than
-          // `disabled`, as `ActionButton` does, so focus stays on the pressed button.
+          // Presses are ignored while in flight. `aria-disabled` rather than `disabled`, as
+          // `ActionButton` does, so focus stays on the pressed button.
           aria-disabled={busy || undefined}
           aria-busy={busy || undefined}
           onClick={() => {
@@ -131,23 +115,31 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed, children, besid
           )}
         </button>
       </div>
-    {refused && !isCollapsed && (
-      // `role="alert"`, because this appears after an action the person took and a screen
-      // reader is otherwise never told the control did anything.
-      <NoticeBox
-        tone="warn"
-        role="alert"
-        title="Signed out on this device only"
-        className="text-meta"
-        action={
-          <button type="button" onClick={() => leave(false)} className={TEXT_ACTION}>
-            Go to sign-in to end it everywhere
-          </button>
-        }
-      >
-        We could not be reached. Other devices may stay signed in.
-      </NoticeBox>
-    )}
+      {refused && !isCollapsed && (
+        // `role="alert"`, because this appears after an action the person took and a screen
+        // reader is otherwise never told the control did anything.
+        <NoticeBox
+          tone="stop"
+          role="alert"
+          title={NOT_SIGNED_OUT.title}
+          className="text-meta"
+          action={
+            <button
+              type="button"
+              onClick={() => {
+                // This notice goes while it works, and focus would go with it.
+                button.current?.focus();
+                feedback.run();
+              }}
+              className={TEXT_ACTION}
+            >
+              Try again
+            </button>
+          }
+        >
+          {NOT_SIGNED_OUT.detail}
+        </NoticeBox>
+      )}
     </div>
   );
 }

@@ -9,7 +9,8 @@
 import Link from "next/link";
 
 import { Providers } from "@/app/providers";
-import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
+import { AuthCard, AuthFoot, AuthPageFrame } from "@/components/authPage";
+import { INLINE_LINK } from "@/components/authn/fields";
 import { ResetRequestForm } from "@/components/authn/resetRequestForm";
 import { ADMIN_SIGN_IN_PATH, adminAuthn } from "@/lib/authn/adminAuthn";
 
@@ -18,14 +19,13 @@ export default function AdminForgotPasswordPage() {
     <Providers>
       <AuthPageFrame realmLabel="Operator console">
         <AuthCard>
-          <AuthHeading title="Reset your operator password" />
-          <ResetRequestForm authn={adminAuthn} />
+          <ResetRequestForm title="Reset your operator password" authn={adminAuthn} />
         </AuthCard>
-        <p className="mt-6 text-center text-body text-ink-muted">
-          <Link href={ADMIN_SIGN_IN_PATH} className="inline-flex items-center text-brand-strong underline underline-offset-2 touch:min-h-11 dark:text-brand-bright">
+        <AuthFoot>
+          <Link href={ADMIN_SIGN_IN_PATH} className={`inline-flex items-center touch:min-h-11 ${INLINE_LINK}`}>
             Back to sign-in
           </Link>
-        </p>
+        </AuthFoot>
       </AuthPageFrame>
     </Providers>
   );

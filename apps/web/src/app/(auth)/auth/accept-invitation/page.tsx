@@ -27,13 +27,15 @@ import Link from "next/link";
 
 import { Providers } from "@/app/providers";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
+import { AUTH_BUTTON } from "@/components/authn/fields";
 import { GoogleSignIn } from "@/components/authn/googleSignIn";
 import { MissingLinkCode, SetPasswordForm } from "@/components/authn/setPasswordForm";
-import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
 import { ROLE_COPY } from "@/lib/api/members";
 import { AUTHN_CODES } from "@/lib/authn/problems";
 import {
+  CLIENT_FORGOT_PATH,
   CLIENT_SIGN_IN_PATH,
   acceptInvitation,
   type AcceptedInvitation,
@@ -44,45 +46,34 @@ export default function AcceptInvitationPage() {
     <Providers>
       <AuthPageFrame realmLabel="Client console">
         <AuthCard>
-          <AuthHeading title="Accept your invitation" />
           <SetPasswordForm<AcceptedInvitation>
             realm="client"
+            title="Accept your invitation"
             submitLabel="Accept and create my account"
+            pendingLabel="Joining…"
             askForName
+            existing={{ submitLabel: "Accept and join", forgotPath: CLIENT_FORGOT_PATH }}
             intro={(token) => (
               <>
-                <div className="mb-2">
-                  <GoogleSignIn
-                    invitationToken={token}
-                    label="Accept with Google"
-                    divider="or choose a password"
-                  />
-                </div>
-                <p>
-                  A password creates your account and joins the business.
-                </p>
-                <p>
-                  Already have an account? Enter its password.
-                </p>
-                <p className="text-xs text-ink-faint">
-                  Your email comes from the invitation.
-                </p>
+                <GoogleSignIn
+                  invitationToken={token}
+                  label="Accept with Google"
+                  divider="or use a password"
+                />
+                <p>You join with the email the invitation went to.</p>
               </>
             )}
             // A used link is most often this person's own earlier press (a second tab, the
             // email opened twice): they are a member already, so the way out is signing in.
             deadLink={{
-              code: AUTHN_CODES.invitationInvalid,
+              codes: [AUTHN_CODES.invitationInvalid],
               href: CLIENT_SIGN_IN_PATH,
               label: "Already joined? Sign in",
             }}
             onSubmit={({ token, password, name }) => acceptInvitation({ token, password, name })}
             renderSuccess={(result) => <Joined result={result} />}
             renderMissingToken={
-              <MissingLinkCode
-                what="invitation"
-                remedy="Or ask whoever invited you for a fresh link."
-              />
+              <MissingLinkCode remedy="Or ask whoever invited you for a new link." />
             }
           />
         </AuthCard>
@@ -93,28 +84,19 @@ export default function AcceptInvitationPage() {
 
 /** Done — and every word of it is the server's own answer. */
 function Joined({ result }: { result: AcceptedInvitation }) {
-  const role = lookup(ROLE_COPY, result.role);
   return (
-    <div>
-      <div className="space-y-3 text-body text-ink-muted">
-        <NoticeBox
-          tone="ok"
-          title={`You joined ${result.business_name ?? "the team"} as ${role?.label ?? result.role}`}
-        >
-          {role && <p className="mt-1">{role.can}</p>}
-        </NoticeBox>
-        <p>You are signed in. This invite link is now used up.</p>
-        <Link href={`/c/${result.slug}`} className={`${PRIMARY_BUTTON} w-full justify-center`}>
-          Open the dashboard
-        </Link>
-        <p className="text-meta text-ink-faint">
-          Next time,{" "}
-          <Link href={CLIENT_SIGN_IN_PATH} className="text-brand-strong underline underline-offset-2 dark:text-brand-bright">
-            sign in
-          </Link>{" "}
-          with the address the invitation was sent to.
-        </p>
-      </div>
-    </div>
+    <>
+      <AuthHeading
+        arrived
+        title={`You joined ${result.business_name ?? "the team"}`}
+        lead={lookup(ROLE_COPY, result.role)?.can}
+      />
+      <Link href={`/c/${result.slug}`} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
+        Open the dashboard
+      </Link>
+      <p className="text-meta text-ink-muted">
+        Next time, sign in with the email the invitation went to.
+      </p>
+    </>
   );
 }

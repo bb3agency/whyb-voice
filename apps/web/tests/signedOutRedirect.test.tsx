@@ -1,9 +1,8 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SessionGate } from "@/components/authn/sessionGate";
 import {
-  SIGNED_OUT_TOAST_MS,
   SignedOutToast,
 } from "@/components/authn/signedOutToast";
 import {
@@ -144,7 +143,7 @@ describe("whether the door says anything", () => {
     expect(takeSignedOut("admin")).toBe(false);
   });
 
-  it("leaves on its own", () => {
+  it("stays until it is dismissed, so the form does not move under a finger", () => {
     vi.useFakeTimers();
     try {
       rememberSession("admin");
@@ -152,8 +151,10 @@ describe("whether the door says anything", () => {
       render(<SignedOutToast realm="admin" realmLabel="operator console" />);
       expect(screen.getByTestId("signed-out-toast")).toBeTruthy();
       act(() => {
-        vi.advanceTimersByTime(SIGNED_OUT_TOAST_MS + 10);
+        vi.advanceTimersByTime(60_000);
       });
+      expect(screen.getByTestId("signed-out-toast")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
       expect(screen.queryByTestId("signed-out-toast")).toBeNull();
     } finally {
       vi.useRealTimers();

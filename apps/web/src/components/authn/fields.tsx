@@ -6,35 +6,44 @@
  * Presentation only — no realm, no session, no fetch. They exist so the six forms cannot
  * each invent their own label wiring, their own error placement or their own password
  * hint, which is how one of six comes to be the unlabelled one.
- *
- * `FIELD`, `FIELD_LABEL` and `FIELD_HINT` are imported from `components/ui.tsx` rather
- * than re-declared. That is CLAUDE.md's one-way-per-problem rule, and it also keeps these
- * inside the tap-target guarantee `tests/responsive.test.ts` enforces on those constants —
- * a private copy would be a second class string nobody re-measured at 320px.
  */
 
-import { useId, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 
-import { CircleAlert } from "lucide-react";
+import { Check, CircleAlert } from "lucide-react";
 
-import { FieldMessage } from "@/components/formValidation";
+import { Field } from "@/components/arc/field";
+import type { FormValidation } from "@/components/formValidation";
 import { PasswordInput } from "@/components/passwordInput";
-import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox, ProblemNotice } from "@/components/ui";
+import { FIELD, NoticeBox, ProblemNotice } from "@/components/ui";
+import {
+  MIN_PASSWORD_CHARS_BY_REALM,
+  passwordProblem,
+  passwordRule,
+  type AuthnRealm,
+} from "@/lib/authn/password";
 import { signInMessage } from "@/lib/authn/problems";
 
+/** The full-width button an auth card ends with, and the Google button above it: one height. */
+export const AUTH_BUTTON = "w-full min-h-11";
+
+/** A link in the middle of a sentence. */
+export const INLINE_LINK =
+  "rounded-sm text-brand-strong underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-brand-bright";
+
 /**
- * A labelled text input with an optional hint and an optional field-level message.
+ * The kit's `Field` round a text input or a `PasswordInput`.
  *
- * The label is a real `<label htmlFor>`, never a placeholder. `tests/a11y.ts` says at
- * length that axe PASSES an input whose only accessible name is its placeholder, so a
- * green sweep is not evidence of a labelled field — and a placeholder disappears the
- * moment somebody types, which is WCAG 3.3.2's whole complaint. The one gate that would
- * not catch this is the reason to be explicit about it here.
+ * With `valid` and `ask`, the field is one the form cannot be sent without: `ask` is the
+ * sentence said under it when it is empty, and `useFormValidation` says the rest (a shape, a
+ * length) and moves focus here. `error` is for what only the server knows.
  */
 export function AuthField({
   label,
   hint,
   error,
+  valid,
+  ask,
   inputRef,
   reveals,
   ...input
@@ -42,69 +51,64 @@ export function AuthField({
   label: string;
   hint?: ReactNode;
   error?: string | null;
+  valid?: FormValidation;
+  ask?: string;
   /**
-   * The noun the show/hide control names, on a `type="password"` field only.
-   *
-   * Ignored on every other type — there is nothing to reveal. It is a prop rather than a
-   * derivation from `label` because the labels do not read as nouns in that sentence:
+   * The noun the show/hide control names, on a `type="password"` field only. A prop rather
+   * than a derivation from `label` because the labels do not read as nouns in that sentence:
    * "Show type it again" is what the set-password form's second field would produce.
    */
   reveals?: string;
   /**
-   * For DELIBERATE focus management across a view change — the sign-in form moving to its
-   * code step, where the control that had focus has just unmounted and focus would
-   * otherwise fall to `<body>`. Not `autoFocus`, which `jsx-a11y/no-autofocus` refuses in
-   * this repo and which would also steal focus on first paint, where nothing changed.
+   * For DELIBERATE focus management across a view change, where the control that had focus has
+   * just unmounted. Not `autoFocus`, which `jsx-a11y/no-autofocus` refuses in this repo and
+   * which would also steal focus on first paint, where nothing changed.
    */
-  inputRef?: React.Ref<HTMLInputElement>;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
-  // `type` is pulled out of the rest rather than read off it, so the two branches below
-  // each receive exactly the props they accept — `PasswordInput` owns the type attribute
-  // (it is the thing the toggle changes) and must not be handed one.
+  // `type` is pulled out rather than read off the rest: `PasswordInput` owns the type
+  // attribute (it is what the toggle changes) and must not be handed one.
   const { type, ...rest } = input;
-  const id = useId();
-  const hintId = `${id}-hint`;
-  const errorId = `${id}-error`;
-  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ");
+  const name = input.name ?? label;
+  const tracked = valid && ask !== undefined ? valid.track(name, ask) : null;
+  const trackRef = tracked?.ref;
+  const attach = useCallback(
+    (el: HTMLInputElement | null) => {
+      trackRef?.(el);
+      if (inputRef) inputRef.current = el;
+    },
+    [trackRef, inputRef],
+  );
+  const own = {
+    ...rest,
+    required: ask !== undefined || undefined,
+    onInput: tracked?.onInput ?? rest.onInput,
+  };
 
   return (
-    <div>
-      <label htmlFor={id} className={FIELD_LABEL}>
-        {label}
-      </label>
-      {/* A password field is the same field with a reveal control beside it, so the aria
-          wiring below is written ONCE and handed to whichever renders it. The refusal
-          rendering — `aria-invalid`, `aria-describedby`, the `role="alert"` paragraph —
-          is a property of this component and is untouched by which branch is taken. */}
-      {type === "password" ? (
-        <PasswordInput
-          {...rest}
-          id={id}
-          inputRef={inputRef}
-          reveals={reveals}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy || undefined}
-        />
-      ) : (
-        <input
-          id={id}
-          ref={inputRef}
-          className={FIELD}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy || undefined}
-          type={type}
-          {...rest}
-        />
-      )}
-      {hint && (
-        <span id={hintId} className={FIELD_HINT}>
-          {hint}
-        </span>
-      )}
-      {error && (
-        <FieldMessage id={errorId}>{error}</FieldMessage>
-      )}
-    </div>
+    <Field label={label} hint={hint} error={valid?.message(name) ?? error}>
+      {(control) =>
+        type === "password" ? (
+          <PasswordInput {...own} {...control} inputRef={attach} reveals={reveals} />
+        ) : (
+          <input {...own} {...control} ref={attach} type={type} className={FIELD} />
+        )
+      }
+    </Field>
+  );
+}
+
+/** The rule for a new password, turning into "Long enough" as it is typed. */
+export function NewPasswordHint({ password, realm }: { password: string; realm: AuthnRealm }) {
+  if (password === "") return passwordRule(realm);
+  if (passwordProblem(password, realm) !== null) {
+    return `At least ${MIN_PASSWORD_CHARS_BY_REALM[realm]} characters · ${password.length} so far`;
+  }
+  return (
+    <span className="inline-flex items-center gap-1 text-brand-strong dark:text-brand-bright">
+      <Check aria-hidden className="h-3 w-3" />
+      Long enough
+    </span>
   );
 }
 
@@ -120,7 +124,14 @@ export function AuthField({
  * renderer for a failure nobody anticipated. Inventing a generic sentence here instead
  * would turn every unexpected failure into a confident claim about the credential.
  */
-export function AuthProblemNotice({ error }: { error: unknown }) {
+export function AuthProblemNotice({
+  error,
+  title = "That did not work",
+}: {
+  error: unknown;
+  /** What did not work, where the person did not just press a button that says it. */
+  title?: string;
+}) {
   if (!error) return null;
   const message = signInMessage(error);
   if (message === null) return <ProblemNotice error={error} />;
@@ -128,7 +139,7 @@ export function AuthProblemNotice({ error }: { error: unknown }) {
     <NoticeBox
       tone="stop"
       icon={<CircleAlert aria-hidden className="h-4 w-4" />}
-      title="That did not work"
+      title={title}
     >
       {/* `role="alert"` on the sentence, not on the box: the box's title is decoration
           that repeats on every failure, and announcing it adds noise before the part a

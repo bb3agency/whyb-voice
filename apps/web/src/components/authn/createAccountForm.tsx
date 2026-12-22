@@ -15,57 +15,74 @@ import { ArrowLeft } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { AuthField, AuthProblemNotice } from "@/components/authn/fields";
+import { AuthHeading } from "@/components/authPage";
+import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/authn/codeEntry";
+import {
+  AUTH_BUTTON,
+  AuthField,
+  AuthProblemNotice,
+  NewPasswordHint,
+} from "@/components/authn/fields";
 import { GoogleSignIn } from "@/components/authn/googleSignIn";
-import { OtpInput } from "@/components/interior/otp-input";
+import { TEXT_ACTION } from "@/components/console/section";
+import { useFormValidation } from "@/components/formValidation";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import { completeEmailSignup, startEmailSignup } from "@/lib/authn/clientAuthn";
-import { MAX_PASSWORD_CHARS, passwordProblem, passwordRule } from "@/lib/authn/password";
+import { OTP_LENGTH, OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
+import { MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS_BY_REALM } from "@/lib/authn/password";
+import { codeWasRefused, passwordFieldMessage } from "@/lib/authn/problems";
+import { SEND_NOW } from "@/lib/authn/sendNow";
 import { useCountdown } from "@/lib/authn/useCountdown";
 
-const OTP_LENGTH = 6;
-const RESEND_COOLDOWN_MS = 60_000;
-/** On top of `ActionButton`'s primary look. */
-const SUBMIT = "w-full py-2.5";
-const TEXT_ACTION =
-  "inline-flex items-center gap-1.5 rounded-md text-body font-medium text-brand-strong underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:text-brand-bright touch:min-h-11";
+type Step = "email" | "code";
 
 export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
+  const entry = useCodeEntry();
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [resendReadyAt, setResendReadyAt] = useState<number | null>(null);
   const [resent, setResent] = useState(false);
   const cooldown = useCountdown(resendReadyAt);
-  const firstField = useRef<HTMLInputElement>(null);
-  const moved = useRef(false);
+  const emailField = useRef<HTMLInputElement>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
+  const valid = useFormValidation();
 
   const start = useMutation({
+    ...SEND_NOW,
     mutationFn: () => startEmailSignup(email.trim()),
     onSuccess: () => {
-      setResendReadyAt(Date.now() + RESEND_COOLDOWN_MS);
+      setResendReadyAt(Date.now() + OTP_RESEND_COOLDOWN_MS);
       setStep("code");
     },
   });
   const resend = useMutation({
+    ...SEND_NOW,
     mutationFn: () => startEmailSignup(email.trim()),
     onSuccess: () => {
-      setResendReadyAt(Date.now() + RESEND_COOLDOWN_MS);
+      setResendReadyAt(Date.now() + OTP_RESEND_COOLDOWN_MS);
       setResent(true);
-      setCode("");
+      entry.restart();
+      finish.reset();
     },
   });
   const finish = useMutation({
+    ...SEND_NOW,
     mutationFn: () =>
       completeEmailSignup({
         email: email.trim(),
-        code,
+        code: entry.code,
         password,
         name: name.trim() || undefined,
       }),
     onSuccess: onCreated,
+    // A refused password is fixed at the password, with the code still good; any other
+    // refusal is about the code, which the server will not take twice.
+    onError: (refused) => {
+      if (passwordFieldMessage(refused) !== null) passwordField.current?.focus();
+      else if (codeWasRefused(refused)) entry.refuse();
+    },
   });
   // Every refusal is `AuthProblemNotice`'s generic sentence beside the form, never a toast
   // carrying the server's words: those must not say whether an address has an account.
@@ -73,39 +90,32 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
   const resendFeedback = useActionFeedback(resend, { errorDisplay: "inline" });
   const finishFeedback = useActionFeedback(finish, { errorDisplay: "inline" });
 
-  // Focus follows a step change (never first paint), so the next field is where you type.
+  // Coming back to the address, never on first paint; the code step focuses its own boxes.
+  const lastStep = useRef<Step>(step);
   useEffect(() => {
-    if (!moved.current) {
-      moved.current = true;
-      return;
-    }
-    firstField.current?.focus();
+    if (lastStep.current === "code" && step === "email") emailField.current?.focus();
+    lastStep.current = step;
   }, [step]);
 
-  const onEmail = (event: FormEvent) => {
-    event.preventDefault();
-    if (start.isPending || email.trim() === "") return;
-    startFeedback.run();
+  const onEmail = valid.onSubmit(() => {
+    if (!start.isPending) startFeedback.run();
+  });
+  const onFinish = (event: FormEvent<HTMLFormElement>) => {
+    valid.onSubmit(() => {
+      if (!finish.isPending && entry.code.length === OTP_LENGTH) finishFeedback.run();
+    })(event);
+    // After the other fields' own sentences: the code stands first, so focus ends there.
+    entry.isWhole(entry.code);
   };
-  const onFinish = (event: FormEvent) => {
-    event.preventDefault();
-    if (finish.isPending || code.length !== OTP_LENGTH || passwordProblem(password, "client")) {
-      return;
-    }
-    finishFeedback.run();
-  };
+  const passwordRefusal = passwordFieldMessage(finish.error);
 
   if (step === "email") {
     return (
-      <form className="space-y-5" onSubmit={onEmail} noValidate>
-        <div className="space-y-1.5">
-          <h1 className="text-balance text-2xl font-semibold tracking-tight text-ink">
-            Create your WHYB Voice account
-          </h1>
-          <p className="text-body text-ink-muted">
-            Your free trial starts once you add your business.
-          </p>
-        </div>
+      <form className="flex flex-col gap-5" onSubmit={onEmail} noValidate>
+        <AuthHeading
+          title="Create your WHYB Voice account"
+          lead="Your free trial starts once you add your business."
+        />
         <GoogleSignIn />
         <AuthField
           label="Work email"
@@ -116,16 +126,18 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="go"
+          valid={valid}
+          ask="Enter your email address."
+          inputRef={emailField}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
         <AuthProblemNotice error={start.error} />
         <ActionButton
           type="submit"
-          className={SUBMIT}
+          className={AUTH_BUTTON}
           status={startFeedback.status}
           pendingLabel="Sending a code…"
-          disabled={email.trim() === ""}
         >
           Email me a code
         </ActionButton>
@@ -134,39 +146,22 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
   }
 
   return (
-    <form className="space-y-5" onSubmit={onFinish} noValidate>
+    <form className="flex flex-col gap-5" onSubmit={onFinish} noValidate>
       {/* The address typed on the previous step, so a phone's password manager saves the
           new password against it rather than against no username (Chromium, "Create
           amazing password forms": a hidden autocomplete="username" field). */}
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-      <div className="space-y-1.5">
-        <h1 className="text-balance text-2xl font-semibold tracking-tight text-ink">
-          Check your email
-        </h1>
-        <p className="text-body text-ink-muted">
-          If this address is new, a {OTP_LENGTH}-digit code is on its way.
-        </p>
-        <p className="text-body text-ink-muted">
-          Already have an account? We emailed a sign-in link instead.
-        </p>
-      </div>
-      <OtpInput
-        label="Six-digit code"
-        length={OTP_LENGTH}
-        value={code}
-        onChange={(next) => {
-          setCode(next);
-          setResent(false);
-        }}
-        status={finish.isError && code === "" ? "error" : "idle"}
-        readOnly={finish.isPending}
-        inputRef={firstField}
-      />
+      <AuthHeading title="Check your email" lead="If this address is new, a six-digit code is on its way." />
+      <p className="-mt-3 text-body text-ink-muted">
+        Already have an account? We emailed a sign-in link instead.
+      </p>
+      <CodeField entry={entry} checking={finish.isPending} />
       <AuthField
-        label="Your name"
+        label="Your name (optional)"
         name="name"
         autoComplete="name"
         autoCapitalize="words"
+        enterKeyHint="next"
         maxLength={120}
         value={name}
         onChange={(event) => setName(event.target.value)}
@@ -177,51 +172,44 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
         name="new-password"
         autoComplete="new-password"
         reveals="password"
+        enterKeyHint="go"
+        minLength={MIN_PASSWORD_CHARS_BY_REALM.client}
         maxLength={MAX_PASSWORD_CHARS}
-        hint={passwordRule("client")}
+        valid={valid}
+        ask="Choose a password."
+        inputRef={passwordField}
+        hint={<NewPasswordHint password={password} realm="client" />}
+        error={passwordRefusal}
         value={password}
-        onChange={(event) => setPassword(event.target.value)}
+        onChange={(event) => {
+          setPassword(event.target.value);
+          // The refusal was about the password that was sent, not the one being typed now.
+          if (passwordRefusal !== null) finish.reset();
+        }}
       />
-      <AuthProblemNotice error={latestFailure(finish, resend)} />
-      <p role="status" className="min-h-5 text-body text-ink-muted">
-        {finish.isPending
-          ? "Creating your account…"
-          : resent
-            ? "A new code is on its way. It replaces the last one."
-            : ""}
-      </p>
+      {passwordRefusal === null && <AuthProblemNotice error={entry.short ? null : latestFailure(finish, resend)} />}
+      <CodeResent resent={resent && entry.code === "" && !finish.isPending} />
       <ActionButton
         type="submit"
-        className={SUBMIT}
+        className={AUTH_BUTTON}
         status={finishFeedback.status}
         pendingLabel="Creating your account…"
-        disabled={code.length !== OTP_LENGTH || passwordProblem(password, "client") !== null}
       >
         Create my account
       </ActionButton>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        {/* Only the pending face: the countdown that follows a send is the confirmation. */}
-        <ActionButton
-          variant="text"
-          status={resendFeedback.status === "pending" ? "pending" : "idle"}
-          pendingLabel="Sending…"
-          disabled={cooldown > 0}
-          onClick={() => resendFeedback.run()}
-        >
-          {cooldown > 0 ? (
-            <>
-              Send a new code in <span className="tabular-nums">{cooldown}s</span>
-            </>
-          ) : (
-            "Send a new code"
-          )}
-        </ActionButton>
+        <ResendCode
+          cooldown={cooldown}
+          status={resendFeedback.status}
+          onSend={() => resendFeedback.run()}
+        />
         <button
           type="button"
           className={TEXT_ACTION}
           onClick={() => {
             setStep("email");
-            setCode("");
+            entry.type("");
+            valid.reset();
             setPassword("");
             setResent(false);
             setResendReadyAt(null);

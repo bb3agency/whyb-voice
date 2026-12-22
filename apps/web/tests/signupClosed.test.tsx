@@ -76,6 +76,6 @@ describe("signup with the kill switch off", () => {
     expect(text).not.toContain("same day");
     expect(text).not.toMatch(/within \d/i);
     expect(text).not.toMatch(/\d+\s*(hours|hrs|minutes)/i);
-    expect(text).toContain("set up by hand with you");
+    expect(text).toContain("Talk to us and we will set your business up with you.");
   });
 });

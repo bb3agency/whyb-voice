@@ -36,9 +36,10 @@ import { createPortal } from "react-dom";
 
 import { KeyRound, LogOut, Mail, ShieldCheck } from "lucide-react";
 
+import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/authn/codeEntry";
 import { AuthProblemNotice } from "@/components/authn/fields";
-import { codeWasJustSent } from "@/lib/authn/problems";
-import { OtpInput } from "@/components/interior/otp-input";
+import { ApiProblem } from "@/lib/api/client";
+import { codeWasJustSent, codeWasRefused } from "@/lib/authn/problems";
 import { ActionButton } from "@/components/arc/feedback";
 import { MODAL_PANEL, MODAL_SCRIM, SECONDARY_BUTTON } from "@/components/ui";
 import {
@@ -54,7 +55,7 @@ import {
   requestClientStepUp,
 } from "@/lib/authn/clientAuthn";
 import { markSignedOut } from "@/lib/authn/signedOutNotice";
-import { OTP_LENGTH, OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
+import { OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
 import { useCountdown } from "@/lib/authn/useCountdown";
 import {
   completeStepUpPrompt,
@@ -64,8 +65,11 @@ import {
 } from "@/lib/authn/stepUpPrompt";
 import { useFocusTrap } from "@/lib/focusTrap";
 
-/** The modal scrim on the `z-reauth` layer (above `z-modal`). */
-const REAUTH_SCRIM = MODAL_SCRIM.replace("z-modal", "z-reauth");
+/**
+ * The modal scrim on the `z-reauth` layer (above `z-modal`). Held to a fixed top rather than
+ * centred, so a refusal that adds a line moves only what stands under it.
+ */
+const REAUTH_SCRIM = `${MODAL_SCRIM.replace("z-modal", "z-reauth").replace("sm:items-center", "sm:items-start")} sm:pt-[18svh]`;
 
 /**
  * How long a proved factor lasts, in minutes — `authn/stepup.REAUTH_MAX_AGE`.
@@ -103,21 +107,22 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
   const side = REALMS[realm];
   const prompt = useSyncExternalStore(subscribeToStepUpPrompt, readStepUpPrompt, readStepUpPrompt);
   const panel = useRef<HTMLDivElement>(null);
-  const [code, setCode] = useState("");
-  const [shakes, setShakes] = useState(0);
+  const entry = useCodeEntry();
   const [error, setError] = useState<unknown>(null);
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [sent, setSent] = useState(false);
+  const [resent, setResent] = useState(false);
   const [resendReadyAt, setResendReadyAt] = useState<number | null>(null);
   const cooldown = useCountdown(resendReadyAt);
 
   const reset = useCallback(() => {
-    setCode("");
+    entry.type("");
     setError(null);
-    setSentAt(null);
+    setSent(false);
+    setResent(false);
     setResendReadyAt(null);
-  }, []);
+  }, [entry]);
 
   const [leaving, setLeaving] = useState(false);
 
@@ -174,23 +179,29 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
     void side
       .request()
       .then(() => {
-        setSentAt(Date.now());
+        setResent(sent);
+        setSent(true);
+        entry.restart();
         setResendReadyAt(Date.now() + OTP_RESEND_COOLDOWN_MS);
       })
       .catch((refused: unknown) => {
         // Sent before this page was reloaded: the code is in their email and needs a box.
-        if (codeWasJustSent(refused)) setSentAt(Date.now());
+        if (codeWasJustSent(refused)) setSent(true);
+        if (refused instanceof ApiProblem && refused.retryAfterSeconds) {
+          setResendReadyAt(Date.now() + refused.retryAfterSeconds * 1000);
+          entry.field.current?.focus();
+        }
         setError(refused);
       })
       .finally(() => setSending(false));
-  }, [cooldown, sending, side]);
+  }, [cooldown, entry, sending, sent, side]);
 
   // `checkingRef` and not only the `checking` state: the last digit submits the code, and
   // an Enter or a paste in the same tick would otherwise read a stale `false`.
   const checkingRef = useRef(false);
   const submitCode = useCallback(
     (value: string) => {
-      if (checkingRef.current || value.length !== OTP_LENGTH) return;
+      if (checkingRef.current || !entry.isWhole(value)) return;
       checkingRef.current = true;
       setChecking(true);
       setError(null);
@@ -208,23 +219,22 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
         // for a keystroke, which is `problems.ts`'s §5.3 argument applied to this screen.
         .catch((caught: unknown) => {
           setError(caught);
-          setCode("");
-          setShakes((n) => n + 1);
+          if (codeWasRefused(caught)) entry.refuse();
         })
         .finally(() => {
           checkingRef.current = false;
           setChecking(false);
         });
     },
-    [reset, side, prompt],
+    [entry, reset, side, prompt],
   );
 
   const submit = useCallback(
     (event: React.FormEvent) => {
       event.preventDefault();
-      submitCode(code);
+      submitCode(entry.code);
     },
-    [code, submitCode],
+    [entry.code, submitCode],
   );
 
   // THE ONLY SUBSCRIBER LEAVING MEANS NOBODY CAN ANSWER. The shell unmounts on sign-out
@@ -272,60 +282,40 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
           <p>
             {/* The server's own words for what is waiting, not a sentence invented here —
                 the caller knows which action it is and this panel does not. */}
-            {prompt.action !== undefined ? (
-              <>{prompt.reason} This needs a code entered for it.</>
-            ) : (
-              <>
-                {prompt.reason} This needs a second factor proved in the last{" "}
-                {REAUTH_WINDOW_MINUTES} minutes.
-              </>
-            )}
+            {prompt.reason} Enter a code from your email.
+            {prompt.action === undefined ? ` It counts for ${REAUTH_WINDOW_MINUTES} minutes.` : null}
           </p>
 
-          <form className="space-y-3" onSubmit={submit} noValidate>
-            {sentAt === null ? (
-              <ActionButton status={sending ? "pending" : "idle"} pendingLabel="Sending…" onClick={send}>
-                <Mail aria-hidden className="h-4 w-4" />
-                Email me a code
-              </ActionButton>
+          <form className="min-h-52 space-y-3 sm:min-h-44" onSubmit={submit} noValidate>
+            {!sent ? (
+              <>
+                <AuthProblemNotice error={error} />
+                <ActionButton status={sending ? "pending" : "idle"} pendingLabel="Sending…" onClick={send}>
+                  <Mail aria-hidden className="h-4 w-4" />
+                  Email me a code
+                </ActionButton>
+              </>
             ) : (
               <>
                 {/* The address is not printed back, for the reason `SignInForm` gives:
                     a shoulder-surfed screen should not carry an operator's address. */}
                 <p>We emailed a six-digit code to this account&apos;s address.</p>
-                <OtpInput
-                  label="Six-digit code"
-                  length={OTP_LENGTH}
-                  value={code}
-                  onChange={setCode}
-                  onComplete={submitCode}
-                  status={error && code === "" ? "error" : "idle"}
-                  shakeKey={shakes}
-                  readOnly={checking}
-                />
-                <div className="flex flex-wrap gap-2">
+                <CodeField entry={entry} onComplete={submitCode} checking={checking} />
+                <AuthProblemNotice error={entry.short ? null : error} />
+                <CodeResent resent={resent && entry.code === "" && !checking && !error} />
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <ActionButton
                     type="submit"
                     status={checking ? "pending" : "idle"}
-                    disabled={code.length !== OTP_LENGTH}
+                    pendingLabel="Checking…"
                   >
                     <KeyRound aria-hidden className="h-4 w-4" />
                     Confirm
                   </ActionButton>
-                  <ActionButton
-                    variant="secondary"
-                    status={sending ? "pending" : "idle"}
-                    pendingLabel="Sending…"
-                    disabled={cooldown > 0}
-                    onClick={send}
-                  >
-                    {cooldown > 0 ? `Send a new code in ${cooldown}s` : "Send a new code"}
-                  </ActionButton>
+                  <ResendCode cooldown={cooldown} status={sending ? "pending" : "idle"} onSend={send} />
                 </div>
               </>
             )}
-
-            <AuthProblemNotice error={error} />
           </form>
 
           {/* THE OTHER EXIT, and the only one. Separated from the form by a rule because
@@ -343,9 +333,7 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
               <LogOut aria-hidden className="h-4 w-4" />
               {leaving ? "Signing out…" : "Sign out"}
             </button>
-            <p className="mt-2 text-meta text-ink-faint">
-              Not your session? Sign out. Nothing has been applied.
-            </p>
+            <p className="mt-2 text-meta text-ink-muted">Not you? Sign out. Nothing was changed.</p>
           </div>
         </div>
       </div>

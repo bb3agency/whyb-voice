@@ -51,7 +51,7 @@ function OwnAccount() {
       <PageStack>
         <PageColumns side={<YouPanel />}>
           <Section panel title="Sign-in">
-            <SettingRows className="-my-3.5">
+            <SettingRows>
               <EmailRow
                 authn={clientAuthn}
                 email={me.data?.email}
@@ -110,7 +110,7 @@ function YouPanel() {
         ) : undefined
       }
     >
-      <SettingRows className="-my-3.5">
+      <SettingRows>
         {name ? <SettingRow label="Name" value={name} /> : null}
         {organization ? <SettingRow label="Business" value={organization.name} /> : null}
         {seat ? (

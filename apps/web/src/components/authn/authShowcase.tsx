@@ -16,7 +16,7 @@ export function AuthShowcase() {
         <p className="text-balance text-xl font-semibold tracking-tight text-ink">
           Every call answered. Every lead written down.
         </p>
-        <p className="text-sm text-ink-muted">
+        <p className="text-balance text-body text-ink-muted">
           Answers in your customer&apos;s language. Notes every lead.
         </p>
       </div>

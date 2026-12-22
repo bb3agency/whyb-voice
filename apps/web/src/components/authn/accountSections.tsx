@@ -9,7 +9,7 @@
  * own sign-in path.
  */
 
-import { useCallback, useState } from "react";
+import { Fragment, useCallback, useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 
@@ -20,7 +20,29 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { StatusPill } from "@/components/console/statusPill";
+import { isSessionGone } from "@/lib/authn/problems";
 import type { RealmAuthn } from "@/lib/authn/realm";
+import { SEND_NOW } from "@/lib/authn/sendNow";
+
+/** An address that breaks after its "@" or a "." on a narrow screen, before any letter. */
+function EmailAddress({ address }: { address: string }) {
+  return (
+    <span className="[overflow-wrap:anywhere]">
+      {address.split(/(?<=[@.])/).map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 ? <wbr /> : null}
+          {part}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * A row with something under it (a form, a refusal), in a panel's list: it starts and ends on
+ * the panel's own padding, as a bare `SettingRow` does.
+ */
+export const ROW_BLOCK = "first:*:first:pt-0 last:*:last:pb-0";
 
 /**
  * The address on file: verified, or a way to verify it.
@@ -31,19 +53,24 @@ import type { RealmAuthn } from "@/lib/authn/realm";
 export function EmailRow({
   authn,
   email,
+  unread = false,
   verified,
   onVerified,
 }: {
   authn: RealmAuthn;
   email?: string | null;
+  /** The page shows the address and could not read it. */
+  unread?: boolean;
   verified: boolean;
   onVerified: () => void;
 }) {
   const [verifying, setVerifying] = useState(false);
   const value = (
-    <span className="inline-flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1">
-      {email ? <span className="[overflow-wrap:anywhere]">{email}</span> : null}
-      {verified ? (
+    <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      {email ? <EmailAddress address={email} /> : null}
+      {unread ? (
+        <span className="text-ink-muted">Not loaded</span>
+      ) : verified ? (
         <StatusPill tone="ok">Verified</StatusPill>
       ) : (
         <StatusPill tone="warn">Not verified</StatusPill>
@@ -56,13 +83,13 @@ export function EmailRow({
         label="Email address"
         // What rests on a verified address, which is why losing the mailbox matters:
         // `POST /otp/request` and `POST /password/reset/request` mail only this subject.
-        hint="Sign-in codes and password reset links only go here."
+        hint="We send codes here."
         value={value}
       />
     );
   }
   return (
-    <div>
+    <div className={ROW_BLOCK}>
       <SettingRow
         label="Email address"
         hint="Verify it so you can reset your password."
@@ -113,8 +140,17 @@ export function SessionsSection({
     window.location.assign(signInPath);
   }, [signInPath]);
 
-  const signOut = useMutation({ mutationFn: () => authn.signOut(), onSuccess: leave });
+  const signOut = useMutation({
+    ...SEND_NOW,
+    mutationFn: () => authn.signOut(),
+    onSuccess: leave,
+    // No session to end is the sign-out already done.
+    onError: (error) => {
+      if (isSessionGone(error)) leave();
+    },
+  });
   const signOutAll = useMutation({
+    ...SEND_NOW,
     mutationFn: () => authn.signOutEverywhere(),
     onSuccess: leave,
   });
@@ -125,23 +161,30 @@ export function SessionsSection({
   const busy = signOutFeedback.status === "pending" || signOutAllFeedback.status === "pending";
 
   return (
-    <Section panel title="Sessions" description={lifetime}>
-      <SettingRows className="-my-3.5">
-        <SettingRow
-          label="This browser"
-          action={
-            <ActionButton
-              variant="text"
-              status={signOutFeedback.status}
-              pendingLabel="Signing out…"
-              disabled={signOutAllFeedback.status === "pending"}
-              onClick={() => signOutFeedback.run()}
-              labelAt="end"
-            >
-              Sign out
-            </ActionButton>
-          }
-        />
+    <Section panel title="Where you are signed in" description={lifetime}>
+      <SettingRows>
+        <div className={ROW_BLOCK}>
+          <SettingRow
+            label="This browser"
+            action={
+              <ActionButton
+                variant="text"
+                status={signOutFeedback.status}
+                pendingLabel="Signing out…"
+                disabled={signOutAllFeedback.status === "pending"}
+                onClick={() => signOutFeedback.run()}
+                labelAt="end"
+              >
+                Sign out
+              </ActionButton>
+            }
+          />
+          {signOut.error != null && !isSessionGone(signOut.error) && (
+            <div className="pb-3.5">
+              <AuthProblemNotice title="You may still be signed in" error={signOut.error} />
+            </div>
+          )}
+        </div>
         <SettingRow
           label="Every device"
           hint={everywhereHint}
@@ -160,11 +203,6 @@ export function SessionsSection({
           }
         />
       </SettingRows>
-      {signOut.error != null && (
-        <div className="mt-6">
-          <AuthProblemNotice error={signOut.error} />
-        </div>
-      )}
 
       {confirming && (
         <ConfirmDialog
@@ -190,4 +228,4 @@ export function SessionsSection({
 
 /** The quiet way back to a console, above an account page's heading. */
 export const BACK_LINK =
-  "press inline-flex items-center gap-1.5 rounded-sm text-meta font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
+  "press inline-flex items-center gap-1.5 rounded-sm text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";

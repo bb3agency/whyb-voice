@@ -10,7 +10,8 @@
 import Link from "next/link";
 
 import { Providers } from "@/app/providers";
-import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
+import { AuthCard, AuthFoot, AuthPageFrame } from "@/components/authPage";
+import { INLINE_LINK } from "@/components/authn/fields";
 import { ResetRequestForm } from "@/components/authn/resetRequestForm";
 import { CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
 
@@ -19,14 +20,13 @@ export default function ClientForgotPasswordPage() {
     <Providers>
       <AuthPageFrame realmLabel="Client console">
         <AuthCard>
-          <AuthHeading title="Reset your password" />
-          <ResetRequestForm authn={clientAuthn} />
+          <ResetRequestForm title="Reset your password" authn={clientAuthn} />
         </AuthCard>
-        <p className="mt-6 text-center text-body text-ink-muted">
-          <Link href={CLIENT_SIGN_IN_PATH} className="inline-flex items-center text-brand-strong underline underline-offset-2 touch:min-h-11 dark:text-brand-bright">
+        <AuthFoot>
+          <Link href={CLIENT_SIGN_IN_PATH} className={`inline-flex items-center touch:min-h-11 ${INLINE_LINK}`}>
             Back to sign-in
           </Link>
-        </p>
+        </AuthFoot>
       </AuthPageFrame>
     </Providers>
   );

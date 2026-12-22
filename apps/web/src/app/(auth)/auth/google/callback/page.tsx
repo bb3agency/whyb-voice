@@ -17,13 +17,14 @@ import { useEffect, useRef, useState } from "react";
 
 import { Providers } from "@/app/providers";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
-import { AuthProblemNotice } from "@/components/authn/fields";
+import { AUTH_BUTTON, AuthProblemNotice } from "@/components/authn/fields";
 import { NoticeBox, PRIMARY_BUTTON, Skeleton } from "@/components/ui";
 import {
   CLIENT_CONSOLE_PATH,
   CLIENT_SIGN_IN_PATH,
   completeGoogleSignIn,
 } from "@/lib/authn/clientAuthn";
+import { AUTHN_CODES, codeOf } from "@/lib/authn/problems";
 import { safeNextPath } from "@/lib/authn/nextPath";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
@@ -69,44 +70,59 @@ export default function GoogleCallbackPage() {
       <AuthPageFrame realmLabel="Client console">
         <AuthCard>
           {view.kind === "working" && (
-            <div className="space-y-4">
+            <>
               <AuthHeading title="Signing you in" lead="Finishing your Google sign-in…" />
               <Skeleton rows={2} label="Finishing your Google sign-in…" />
-            </div>
+            </>
           )}
           {view.kind === "cancelled" && (
-            <div className="space-y-4">
+            <>
               <AuthHeading
                 title="Google sign-in was cancelled"
                 lead="Nothing was changed. Try again or use your email."
               />
-              <Link href={CLIENT_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} w-full justify-center`}>
+              <FromAnInvitation />
+              <Link href={CLIENT_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
                 Back to sign-in
               </Link>
-            </div>
+            </>
           )}
           {view.kind === "failed" && (
-            <div className="space-y-4">
-              <AuthHeading title="We could not sign you in" />
-              <AuthProblemNotice error={view.error} />
-              <Link href={CLIENT_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} w-full justify-center`}>
-                Back to sign-in
+            <>
+              {codeOf(view.error) === AUTHN_CODES.googleUnreachable ? (
+                <AuthHeading title="Google did not answer" lead="Try again, or use your email." />
+              ) : (
+                <>
+                  <AuthHeading title="We could not sign you in" />
+                  <AuthProblemNotice title="Google sign-in did not finish" error={view.error} />
+                </>
+              )}
+              <FromAnInvitation />
+              <Link href={CLIENT_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
+                {codeOf(view.error) === AUTHN_CODES.googleUnreachable ? "Try again" : "Back to sign-in"}
               </Link>
-            </div>
+            </>
           )}
           {view.kind === "mismatch" && (
-            <div className="space-y-4">
+            <>
               <AuthHeading title="You are signed in" />
               <NoticeBox tone="warn" title="The invitation was for another email address">
                 Not joined. Reopen it with the Google account it went to.
               </NoticeBox>
-              <a href={view.destination} className={`${PRIMARY_BUTTON} w-full justify-center`}>
+              <a href={view.destination} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
                 Continue
               </a>
-            </div>
+            </>
           )}
         </AuthCard>
       </AuthPageFrame>
     </Providers>
+  );
+}
+
+/** "Accept with Google" ends here too, and the invitation's code did not come back with it. */
+function FromAnInvitation() {
+  return (
+    <p className="text-body text-ink-muted">Came from an invitation? Open its link again.</p>
   );
 }

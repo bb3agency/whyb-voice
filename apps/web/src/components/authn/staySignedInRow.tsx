@@ -12,7 +12,9 @@
 import { useState } from "react";
 
 import { idleDurationLabel } from "@/components/authn/adminIdleTimeoutModal";
+import { ROW_BLOCK } from "@/components/authn/accountSections";
 import { AuthProblemNotice } from "@/components/authn/fields";
+import { SettingRow } from "@/components/console/settingRow";
 import { ToggleSwitch } from "@/components/ui";
 import { setAdminStaySignedIn } from "@/lib/authn/adminAuthn";
 import type { AuthnSession } from "@/lib/authn/realm";
@@ -35,6 +37,9 @@ export function sessionLifetime(session: AuthnSession | null): string {
     : `Ends after ${idle} idle, or 8 hours at most.`;
 }
 
+/** The switch without the gap its hidden words would leave beside it. */
+const BARE_SWITCH = "[&>label]:gap-0";
+
 export function StaySignedInRow({
   session,
   adopt,
@@ -46,6 +51,7 @@ export function StaySignedInRow({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
+  const label = `Stay signed in on this device for up to ${STAY_SIGNED_IN_DAYS} days`;
   const change = (next: boolean) => {
     setSaving(true);
     setError(null);
@@ -56,15 +62,25 @@ export function StaySignedInRow({
   };
 
   return (
-    <div className="space-y-3 py-3.5">
-      <ToggleSwitch
-        label={`Stay signed in on this device for up to ${STAY_SIGNED_IN_DAYS} days`}
+    <div className={ROW_BLOCK}>
+      <SettingRow
+        label={label}
         hint="Avoid on a shared device: anyone here can use your account."
-        checked={session.stay_signed_in}
-        disabled={saving}
-        onChange={change}
+        action={
+          <ToggleSwitch
+            className={BARE_SWITCH}
+            label={<span className="sr-only">{label}</span>}
+            checked={session.stay_signed_in}
+            status={saving ? "pending" : "idle"}
+            onChange={change}
+          />
+        }
       />
-      <AuthProblemNotice error={error} />
+      {error != null && (
+        <div className="pb-3.5">
+          <AuthProblemNotice error={error} />
+        </div>
+      )}
     </div>
   );
 }

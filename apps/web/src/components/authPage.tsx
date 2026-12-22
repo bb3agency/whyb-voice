@@ -17,14 +17,21 @@
  * field. Hence `flex-1 min-h-0 overflow-y-auto` on the outermost box.
  */
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import Link from "next/link";
 
+import { BuildStamp } from "@/components/UpdateWatcher";
 import { BrandWordmark } from "@/components/brand";
 import { LookMarker } from "@/components/lookMarker";
 import { VoiceWave } from "@/components/illustration/voiceWave";
 import { OfflineBanner } from "@/components/offline";
+
+/** Words that stand outside the card, on the moving field: a piece of the page's own ground
+ *  behind them, so no character of the field runs through them. */
+const GROUNDED = "w-fit rounded-md bg-app px-3 py-1";
+const FOOT_LINK =
+  "inline-flex items-center rounded-sm py-1 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
 
 export function AuthPageFrame({
   /** Names the realm under the wordmark, so an operator can see which door they are at. */
@@ -50,7 +57,9 @@ export function AuthPageFrame({
 }) {
   return (
     <div
-      className={`isolate flex min-h-0 flex-1 flex-col overflow-y-auto ${ground === "surface" ? "bg-(--page)" : "bg-app"}`}
+      // A scroll box takes focus by itself in Chrome, which drew the browser's black outline
+      // round the whole page.
+      className={`isolate flex min-h-0 flex-1 flex-col overflow-y-auto focus-visible:outline-none ${ground === "surface" ? "bg-(--page)" : "bg-app"}`}
     >
       {/* The public doors only: on `surface` the frame is a signed-in settings page that
           reads as part of the console, where a moving field is noise. `isolate` makes this
@@ -77,26 +86,30 @@ export function AuthPageFrame({
             >
               <BrandWordmark height={36} />
             </Link>
-            <span className="text-meta font-medium text-ink-muted">{realmLabel}</span>
+            <span className="text-meta font-emphasis text-ink-muted">{realmLabel}</span>
           </header>
           <main
             className={`mx-auto flex w-full flex-1 flex-col justify-start px-5 py-8 sm:justify-center sm:py-10 sm:px-8 ${
-              width === "wide" ? "max-w-xl" : "max-w-[25rem]"
+              width === "wide" ? "max-w-xl" : "max-w-[27rem]"
             }`}
           >
             {children}
           </main>
-          <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-5 pb-6 text-meta text-ink-muted">
-            <Link href="/legal/privacy" className="inline-flex items-center py-1 underline-offset-2 hover:underline touch:min-h-11">
-              Privacy
-            </Link>
-            <Link href="/legal/terms" className="inline-flex items-center py-1 underline-offset-2 hover:underline touch:min-h-11">
-              Terms
-            </Link>
+          <footer className="flex justify-center px-5 pb-6 text-meta text-ink-muted">
+            <div className={`flex flex-wrap items-center justify-center gap-x-4 ${ground === "app" ? GROUNDED : ""}`}>
+              <Link href="/legal/privacy" className={FOOT_LINK}>
+                Privacy
+              </Link>
+              <Link href="/legal/terms" className={FOOT_LINK}>
+                Terms
+              </Link>
+              <BuildStamp className="basis-full text-center" />
+            </div>
           </footer>
         </div>
         {aside ? (
-          <aside className="relative hidden min-w-0 overflow-hidden border-l border-line bg-brand-soft lg:flex lg:flex-col lg:justify-center">
+          // As tall as the window, not as a long form beside it, so what it shows stays in view.
+          <aside className="hidden min-w-0 overflow-hidden border-l border-line bg-brand-soft lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-center">
             {aside}
           </aside>
         ) : null}
@@ -105,20 +118,48 @@ export function AuthPageFrame({
   );
 }
 
+/** The one line under the card: the other way in, or the way back. */
+export function AuthFoot({ children }: { children: ReactNode }) {
+  return <p className={`mx-auto mt-4 text-center text-body text-ink-muted ${GROUNDED}`}>{children}</p>;
+}
+
 /** The card a form sits in: one hairline, generous padding, no shadow (a resting panel has none). */
 export function AuthCard({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-line bg-surface p-5 sm:p-7">
+    <div className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 sm:p-7">
       {children}
     </div>
   );
 }
 
-/** The screen's one heading and the sentence under it. */
-export function AuthHeading({ title, lead }: { title: string; lead?: ReactNode }) {
+/**
+ * The screen's one heading and the sentence under it.
+ *
+ * `arrived` for a heading that took the place of a form when it was answered: the control
+ * that had focus is gone, so focus comes here, which also reads the outcome out.
+ */
+export function AuthHeading({
+  title,
+  lead,
+  arrived = false,
+}: {
+  title: string;
+  lead?: ReactNode;
+  arrived?: boolean;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (arrived) heading.current?.focus();
+  }, [arrived]);
   return (
-    <div className="mb-6 space-y-1.5">
-      <h1 className="text-balance text-2xl font-semibold tracking-tight text-ink">{keepHyphenatedWhole(title)}</h1>
+    <div className="space-y-1.5">
+      <h1
+        ref={heading}
+        tabIndex={arrived ? -1 : undefined}
+        className="text-balance text-title text-ink [overflow-wrap:anywhere] focus:outline-none"
+      >
+        {keepHyphenatedWhole(title)}
+      </h1>
       {lead ? <p className="text-body text-ink-muted">{lead}</p> : null}
     </div>
   );

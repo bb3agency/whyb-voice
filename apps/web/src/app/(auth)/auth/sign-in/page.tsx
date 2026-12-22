@@ -19,8 +19,9 @@
 import Link from "next/link";
 
 import { Providers } from "@/app/providers";
-import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
+import { AuthCard, AuthFoot, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { AuthShowcase } from "@/components/authn/authShowcase";
+import { INLINE_LINK } from "@/components/authn/fields";
 import { GoogleSignIn, useSignInOptions } from "@/components/authn/googleSignIn";
 import { SignInForm } from "@/components/authn/signInForm";
 import { SignedOutToast } from "@/components/authn/signedOutToast";
@@ -58,15 +59,12 @@ export default function ClientSignInPage() {
             />
           </ClientGuestOnly>
         </AuthCard>
-        <p className="mt-6 text-center text-body text-ink-muted">
+        <AuthFoot>
           New to WHYB Voice?{" "}
-          <Link
-            href="/signup"
-            className="font-medium text-brand-strong underline underline-offset-2 dark:text-brand-bright"
-          >
+          <Link href="/signup" className={INLINE_LINK}>
             Get started
           </Link>
-        </p>
+        </AuthFoot>
       </AuthPageFrame>
     </Providers>
   );

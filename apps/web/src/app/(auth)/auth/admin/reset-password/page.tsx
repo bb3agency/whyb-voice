@@ -13,8 +13,9 @@ import Link from "next/link";
 
 import { Providers } from "@/app/providers";
 import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
+import { AUTH_BUTTON, INLINE_LINK } from "@/components/authn/fields";
 import { MissingLinkCode, SetPasswordForm } from "@/components/authn/setPasswordForm";
-import { NoticeBox, PRIMARY_BUTTON } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/ui";
 import { ADMIN_FORGOT_PATH, ADMIN_SIGN_IN_PATH, adminAuthn } from "@/lib/authn/adminAuthn";
 import { AUTHN_CODES } from "@/lib/authn/problems";
 import { useIdempotencyKey } from "@/lib/authn/useIdempotencyKey";
@@ -25,7 +26,6 @@ export default function AdminResetPasswordPage() {
     <Providers>
       <AuthPageFrame realmLabel="Operator console">
         <AuthCard>
-          <AuthHeading title="Choose a new operator password" />
           <AdminResetBody />
         </AuthCard>
       </AuthPageFrame>
@@ -42,16 +42,15 @@ function AdminResetBody() {
   return (
     <SetPasswordForm
       realm="admin"
+      title="Choose a new operator password"
       submitLabel="Set my new password"
       intro={
-        <>
-          <p>
-            Valid once, for 1 hour. Ends all operator sessions.
-          </p>
-        </>
+        <p>
+          Valid once, for 1 hour. Ends all operator sessions.
+        </p>
       }
       deadLink={{
-        code: AUTHN_CODES.invalidResetToken,
+        codes: [AUTHN_CODES.invalidResetToken],
         href: ADMIN_FORGOT_PATH,
         label: "Ask for a new reset link",
       }}
@@ -59,24 +58,23 @@ function AdminResetBody() {
         adminAuthn.confirmPasswordReset({ token: linkToken, password }, idempotencyKey)
       }
       renderSuccess={() => (
-        <div>
-          <div className="space-y-3 text-body text-ink-muted">
-            <NoticeBox tone="ok" title="Your password has been changed">
-              All sessions ended. Sign in with the new password and code.
-            </NoticeBox>
-            <Link href={ADMIN_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} w-full justify-center`}>
-              Go to sign-in
-            </Link>
-          </div>
-        </div>
+        <>
+          <AuthHeading
+            arrived
+            title="Your password has been changed"
+            lead="All sessions ended. Sign in with the new password and code."
+          />
+          <Link href={ADMIN_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
+            Go to sign-in
+          </Link>
+        </>
       )}
       renderMissingToken={
         <MissingLinkCode
-          what="reset"
           remedy={
             <>
               Or{" "}
-              <Link href={ADMIN_FORGOT_PATH} className="text-brand-strong underline underline-offset-2 dark:text-brand-bright">
+              <Link href={ADMIN_FORGOT_PATH} className={INLINE_LINK}>
                 ask for a new reset link
               </Link>
               .

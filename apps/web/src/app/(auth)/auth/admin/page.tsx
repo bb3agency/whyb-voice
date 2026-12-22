@@ -68,9 +68,11 @@ export default function AdminSessionPage() {
               </Link>
               <h1 className="text-title text-ink">Your operator account</h1>
             </header>
-            <AdminGate>
-              <AdminSessionBody />
-            </AdminGate>
+            <div className="mt-6">
+              <AdminGate>
+                <AdminSessionBody />
+              </AdminGate>
+            </div>
           </div>
         </AuthPageFrame>
       </AdminSessionProvider>
@@ -103,14 +105,14 @@ function AdminSessionBody() {
       <StepUpPrompt />
 
       {session?.mfa_complete ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <StatusPill tone="ok">Two-factor complete</StatusPill>
+        <div className="mb-4">
+          <StatusPill tone="ok">Signed in with an emailed code</StatusPill>
         </div>
       ) : null}
 
-      <div className="mt-6 flex flex-col gap-(--panel-gap,2.5rem)">
+      <div className="flex flex-col gap-(--panel-gap,2.5rem)">
         <Section panel title="Sign-in">
-          <SettingRows className="-my-3.5">
+          <SettingRows>
             <EmailRow
               authn={adminAuthn}
               email={me.data?.email}

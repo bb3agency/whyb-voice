@@ -18,12 +18,14 @@ import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/authn/codeEntry";
 import { AuthProblemNotice } from "@/components/authn/fields";
-import { OtpInput } from "@/components/interior/otp-input";
+import { ApiProblem } from "@/lib/api/client";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import type { RealmAuthn } from "@/lib/authn/realm";
-import { OTP_LENGTH, OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
-import { codeWasJustSent } from "@/lib/authn/problems";
+import { OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
+import { codeWasJustSent, codeWasRefused } from "@/lib/authn/problems";
+import { SEND_NOW } from "@/lib/authn/sendNow";
 import { useCountdown } from "@/lib/authn/useCountdown";
 
 export function EmailVerificationPanel({
@@ -34,37 +36,44 @@ export function EmailVerificationPanel({
   /** Re-read the session, so the page reflects the server's answer and not this one. */
   onVerified: () => void;
 }) {
-  const [code, setCode] = useState("");
-  const [shakes, setShakes] = useState(0);
+  const entry = useCodeEntry();
   const inFlight = useRef(false);
   const [resendReadyAt, setResendReadyAt] = useState<number | null>(null);
   /** State, not `requestCode.isSuccess`: a resend in flight must not fold the code field away. */
   const [sent, setSent] = useState(false);
+  /** How many codes were sent, so a second one is announced and the first is not. */
+  const [sends, setSends] = useState(0);
   const cooldown = useCountdown(resendReadyAt);
 
   const requestCode = useMutation({
+    ...SEND_NOW,
     mutationFn: () => authn.requestEmailCode(),
     onSuccess: () => {
-      setCode("");
+      entry.restart();
       setSent(true);
+      setSends((n) => n + 1);
       setResendReadyAt(Date.now() + OTP_RESEND_COOLDOWN_MS);
     },
     onError: (refused) => {
       if (codeWasJustSent(refused)) setSent(true);
+      if (refused instanceof ApiProblem && refused.retryAfterSeconds) {
+        setResendReadyAt(Date.now() + refused.retryAfterSeconds * 1000);
+        entry.field.current?.focus();
+      }
     },
   });
 
   const verify = useMutation({
+    ...SEND_NOW,
     mutationFn: (value: string) => authn.verifyEmailCode(value),
     onSuccess: () => {
-      setCode("");
+      entry.type("");
       setResendReadyAt(null);
       onVerified();
     },
-    onError: () => {
-      setCode("");
-      setShakes((n) => n + 1);
+    onError: (refused) => {
       inFlight.current = false;
+      if (codeWasRefused(refused)) entry.refuse();
     },
   });
 
@@ -75,7 +84,7 @@ export function EmailVerificationPanel({
   // One submission per code: the last digit submits it, and a paste, an autofill and an
   // Enter landing together must not send it twice.
   const submitOnce = (value: string) => {
-    if (inFlight.current || value.length !== OTP_LENGTH) return;
+    if (inFlight.current || !entry.isWhole(value)) return;
     inFlight.current = true;
     verifyFeedback.run(value);
   };
@@ -113,39 +122,22 @@ export function EmailVerificationPanel({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        submitOnce(code);
+        submitOnce(entry.code);
       }}
     >
-      <OtpInput
-        label="Six-digit code"
-        length={OTP_LENGTH}
-        value={code}
-        onChange={setCode}
-        onComplete={submitOnce}
-        status={verify.isError && code === "" ? "error" : "idle"}
-        shakeKey={shakes}
-        readOnly={verify.isPending}
-      />
-      <AuthProblemNotice error={latestFailure(verify, requestCode)} />
+      <CodeField entry={entry} onComplete={submitOnce} checking={verify.isPending} />
+      <AuthProblemNotice error={entry.short ? null : latestFailure(verify, requestCode)} />
+      <CodeResent resent={sends > 1 && entry.code === "" && !verify.isPending && !verify.isError} />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <ActionButton
           type="submit"
           status={verifyFeedback.status}
           pendingLabel="Checking…"
           successLabel="Verified"
-          disabled={code.length !== OTP_LENGTH && verifyFeedback.status !== "pending"}
         >
           Verify
         </ActionButton>
-        <ActionButton
-          variant="text"
-          status={requestFeedback.status === "pending" ? "pending" : "idle"}
-          pendingLabel="Sending…"
-          disabled={cooldown > 0}
-          onClick={resend}
-        >
-          {cooldown > 0 ? `Send another code in ${cooldown}s` : "Send another code"}
-        </ActionButton>
+        <ResendCode cooldown={cooldown} status={requestFeedback.status} onSend={resend} />
       </div>
     </form>
   );

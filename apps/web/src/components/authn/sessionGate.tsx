@@ -30,6 +30,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { PlugZap, ShieldAlert } from "lucide-react";
 
+import { BrandWordmark } from "@/components/brand";
 import { SessionWaitSkeleton } from "@/components/authn/skeletons";
 import { withNext } from "@/lib/authn/nextPath";
 import { markSignedOut } from "@/lib/authn/signedOutNotice";
@@ -101,14 +102,15 @@ export function SessionGate({
    * but a document with no level-one heading gives a screen-reader user no way to name
    * where they are, which is what `page-has-heading-one` is about.
    */
-  const frame = (body: ReactNode): ReactNode =>
+  const frame = (body: ReactNode, waiting = false): ReactNode =>
     landmark ? (
       <main
         id={MAIN_CONTENT_ID}
         tabIndex={-1}
-        className="mx-auto w-full max-w-lg flex-1 overflow-y-auto p-6"
+        className="mx-auto w-full max-w-lg flex-1 overflow-y-auto p-4"
       >
         <h1 className="sr-only">WHYB Voice {realmLabel}</h1>
+        {waiting ? null : <BrandWordmark height={36} className="mb-6" />}
         {body}
       </main>
     ) : (
@@ -116,7 +118,7 @@ export function SessionGate({
     );
 
   if (status === "restoring") {
-    return frame(<SessionWaitSkeleton label={`Checking your ${realmLabel} session…`} />);
+    return frame(<SessionWaitSkeleton label={`Checking your ${realmLabel} session…`} />, true);
   }
 
   if (status === "partial") {
@@ -147,32 +149,18 @@ export function SessionGate({
       <Card>
         <div className="space-y-3 text-body text-ink-muted">
           {/* NOT "you are signed out" — nothing here is evidence of that (see the file
-              docstring) — AND NOT "your session has not been ended" EITHER, WHICH IS WHAT
-              THIS SAID (D-539).
+              docstring) — AND NOT "your session has not been ended" EITHER (D-539).
 
-              That sentence was a claim about the SERVER, made by a browser that had just
-              failed to get an answer out of it. It is false exactly when it matters most:
-              a person whose session really had expired read "your session has not been
-              ended" under a heading blaming their connection, and went looking for a
-              network problem that did not exist. It was reported from the live console,
-              with a photograph of this panel.
-
-              What this browser can actually vouch for is narrower and is all that is
-              claimed now: THIS TAB has not signed anybody out, and we do not know what the
-              server would say. Both remedies stay on screen because either could be the
+              That is a claim about the SERVER, made by a browser that has just failed to get
+              an answer out of it, and it is false exactly when it matters most: for a person
+              whose session really had expired. So this says only that we could not find out,
+              names no cause, and keeps both remedies on screen because either could be the
               right one. */}
           <NoticeBox
             tone="warn"
             icon={<PlugZap aria-hidden className="h-4 w-4" />}
-            title="We could not check your session"
-          >
-            <p className="mt-1">
-              We do not know whether your session is still good.
-            </p>
-            <p className="mt-1">
-              Nothing on this screen has signed you out.
-            </p>
-          </NoticeBox>
+            title="We could not check if you are still signed in"
+          />
           <div className="flex flex-wrap gap-2">
             <button type="button" className={PRIMARY_BUTTON} onClick={onRetry}>
               Try again
@@ -214,7 +202,7 @@ function SignedOutRedirect({
 }: {
   realm: string;
   signInPath: string;
-  frame: (body: ReactNode) => ReactNode;
+  frame: (body: ReactNode, waiting?: boolean) => ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -251,6 +239,6 @@ function SignedOutRedirect({
   // The redirect is an effect, so one paint happens first. It gets the waiting copy
   // rather than a blank — and `role="status"` so a screen reader is not left on silence
   // during a navigation it did not ask for.
-  return frame(<SessionWaitSkeleton label="Taking you to sign in…" />);
+  return frame(<SessionWaitSkeleton label="Taking you to sign in…" />, true);
 }
 

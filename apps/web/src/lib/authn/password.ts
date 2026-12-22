@@ -39,13 +39,11 @@ export const MIN_PASSWORD_CHARS = Math.min(...Object.values(MIN_PASSWORD_CHARS_B
 /** Argon2id has no truncation point; this is the API's declared ceiling, not a hasher's. */
 export const MAX_PASSWORD_CHARS = 128;
 
-/** The one sentence shown under a password field, so the forms cannot drift.
- *
- * "Three or four unrelated words" rather than a bare character count: §3.1.1.2 requires
- * that verifiers "offer guidance to the subscriber to help the subscriber choose a strong
- * password", and a floor stated alone is the advice that produces `Password@12345`. */
+/** The one line shown with a new password's field. It names an easy way there as well as the
+ * floor: §3.1.1.2 requires verifiers to "offer guidance to the subscriber to help the
+ * subscriber choose a strong password", and a floor stated alone produces `Password@12345`. */
 export function passwordRule(realm: AuthnRealm): string {
-  return `At least ${MIN_PASSWORD_CHARS_BY_REALM[realm]} characters — three or four unrelated words is the easiest way there. Length is the only rule: no required symbols, digits or capitals.`;
+  return `At least ${MIN_PASSWORD_CHARS_BY_REALM[realm]} characters. A few unrelated words work well.`;
 }
 
 /**

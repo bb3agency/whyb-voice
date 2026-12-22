@@ -4,6 +4,8 @@
  * wait is one polite status whose words are for a screen reader; the bars are hidden.
  */
 
+import { Panel } from "@/components/console/panel";
+
 const BAR = "animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none";
 
 /** One bar. Widths are Tailwind classes so they stay on the token scale. */
@@ -21,34 +23,20 @@ export function RowBars({ value = "w-20" }: { value?: string }) {
   );
 }
 
-/** The header's identity line: an account name and a role pill. */
-export function IdentityBars() {
-  return (
-    <div aria-hidden className="mt-2 flex h-6 items-center gap-2">
-      <Bar className="h-4 w-40" />
-      <Bar className="h-5 w-14 rounded-full" />
-    </div>
-  );
-}
-
-/** Everything under the page heading, while the session itself is being checked. */
+/** Everything under the page heading, while the session itself is being checked: two panels. */
 export function AccountPageSkeleton() {
   return (
-    <div role="status" aria-live="polite">
+    <div role="status" aria-live="polite" className="flex flex-col gap-(--panel-gap,2.5rem)">
       <span className="sr-only">Checking your session…</span>
-      <IdentityBars />
-      <div className="mt-10 space-y-10">
-        {[2, 2, 2].map((rows, section) => (
-          <div key={section} aria-hidden>
-            <Bar className="mb-3 h-4 w-24" />
-            <div className="divide-y divide-line border-y border-line">
-              {Array.from({ length: rows }).map((_, row) => (
-                <RowBars key={row} />
-              ))}
-            </div>
+      {[0, 1].map((panel) => (
+        <Panel key={panel}>
+          <Bar className="h-4 w-24" />
+          <div aria-hidden className="-mb-3.5 mt-1 divide-y divide-line">
+            <RowBars />
+            <RowBars />
           </div>
-        ))}
-      </div>
+        </Panel>
+      ))}
     </div>
   );
 }

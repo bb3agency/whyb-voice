@@ -23,6 +23,7 @@
  */
 
 import { ApiProblem, TimeoutProblem } from "@/lib/api/client";
+import { MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS } from "@/lib/authn/password";
 import { lookup } from "@/lib/lookup";
 
 /**
@@ -139,12 +140,22 @@ export function needsReauthentication(error: unknown): boolean {
   return codeOf(error) === AUTHN_CODES.reauthenticationRequired;
 }
 
-/** A 429 from either budget — the failure budget (`too_many_attempts`) or the middleware. */
+/** The code itself was wrong or too old, so the one typed is no use again. */
+export function codeWasRefused(error: unknown): boolean {
+  const code = codeOf(error);
+  return (
+    code === AUTHN_CODES.invalidCode ||
+    code === AUTHN_CODES.invalidSecondFactor ||
+    code === AUTHN_CODES.codeExpired
+  );
+}
+
 /** A code asked for again inside the cooldown: the one sent before still works. */
 export function codeWasJustSent(error: unknown): boolean {
   return codeOf(error) === AUTHN_CODES.resendTooSoon;
 }
 
+/** A 429 from either budget — the failure budget (`too_many_attempts`) or the middleware. */
 export function isRateLimited(error: unknown): boolean {
   const code = codeOf(error);
   return code === AUTHN_CODES.tooManyAttempts || code === AUTHN_CODES.rateLimited;
@@ -176,7 +187,7 @@ const SIGN_IN_COPY: Record<string, string> = {
     "Blocked for your safety. Open WHYB Voice directly and try again.",
   [AUTHN_CODES.unauthorized]: "You are signed out. Sign in again.",
   [AUTHN_CODES.secondFactorRequired]: "This sign-in still needs its emailed code.",
-  [AUTHN_CODES.passwordLength]: "That password is the wrong length. See the rule below.",
+  [AUTHN_CODES.passwordLength]: `Use ${MIN_PASSWORD_CHARS} to ${MAX_PASSWORD_CHARS} characters.`,
   // The blocklist (NIST SP 800-63B-4 §3.1.1.2, `apps/api/authn/policy.py`). The server
   // sends the SPECIFIC reason in `fields[0].message` — that it is the service name, or a
   // keyboard run — and `passwordFieldMessage` below is what pulls it out, so
@@ -197,16 +208,16 @@ const SIGN_IN_COPY: Record<string, string> = {
   [AUTHN_CODES.passwordUnchanged]: "That is your current password. Choose a new one.",
   [AUTHN_CODES.mobileNumberInvalid]: MOBILE_NUMBER_INVALID,
   [AUTHN_CODES.invalidResetToken]:
-    "This reset link cannot be used. It was used or has expired. Request a new one.",
+    "This reset link was used or has expired. Ask for a new one.",
   [AUTHN_CODES.invalidBootstrapToken]:
-    "This setup link cannot be used. It was used or has expired.",
+    "This setup link was used or has expired. Sign in, or ask whoever set up the server for a new one.",
   [AUTHN_CODES.alreadyBootstrapped]: "This account already has a password. Sign in instead.",
   [AUTHN_CODES.invitationExistingAccountPassword]:
-    "You already have an account with this email. Enter its password to join, or reset it from sign-in and open this invitation again.",
+    "You already have an account with this email. Enter its password to join.",
   [AUTHN_CODES.invitationUseGoogle]:
     "This email already signs in with Google. Choose Accept with Google.",
   [AUTHN_CODES.invitationInvalid]:
-    "This invitation cannot be used. Ask whoever invited you for a new link.",
+    "This invitation was used or has expired. Ask whoever invited you for a new link.",
   // NOT the server's `detail`, which prints the two curl calls that clear it — correct for
   // an operator reading a log, wrong on a screen where the button is what does it. The
   // sentence says the session is intact, because the failure mode this copy exists to

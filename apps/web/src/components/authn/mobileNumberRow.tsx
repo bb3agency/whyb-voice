@@ -13,16 +13,18 @@
  * save refreshes that read rather than trusting the screen's own copy.
  */
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ROW_BLOCK } from "@/components/authn/accountSections";
 import { AuthField, AuthProblemNotice } from "@/components/authn/fields";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { SettingRow } from "@/components/console/settingRow";
+import { useFormValidation } from "@/components/formValidation";
 import { formatPhone } from "@/components/ui";
 import {
   MOBILE_NUMBER_ANCHOR,
@@ -32,6 +34,7 @@ import {
   setOwnMobileNumber,
   type MobileNumberChange,
 } from "@/lib/authn/mobileNumber";
+import { SEND_NOW } from "@/lib/authn/sendNow";
 
 type Step = "closed" | "typing" | "checking";
 
@@ -47,12 +50,17 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
   const [step, setStep] = useState<Step>("closed");
   const [typed, setTyped] = useState("");
   const [attempted, setAttempted] = useState(false);
+  const valid = useFormValidation();
   const [removing, setRemoving] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
 
+  // Into the field when it opens, and back to the button that opened it once that is drawn.
+  const lastStep = useRef<Step>(step);
   useEffect(() => {
     if (step === "typing") field.current?.focus();
+    else if (step === "closed" && lastStep.current !== "closed") openButton.current?.focus();
+    lastStep.current = step;
   }, [step]);
 
   // Arriving from "Add your mobile number" (Alerts, auto top-up): the row is drawn after
@@ -68,6 +76,7 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
   }, [phone]);
 
   const save = useMutation({
+    ...SEND_NOW,
     mutationFn: (next: string | null) => setOwnMobileNumber(next),
     onSuccess: async () => {
       // Every read that shows or depends on the number: who am I, and the alert state.
@@ -89,7 +98,7 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
     setStep("closed");
     setTyped("");
     setAttempted(false);
-    window.requestAnimationFrame(() => openButton.current?.focus());
+    valid.reset();
   }
 
   const value = phone ? (
@@ -99,7 +108,7 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
   );
 
   return (
-    <div ref={row} id={MOBILE_NUMBER_ANCHOR} className="scroll-mt-6">
+    <div ref={row} id={MOBILE_NUMBER_ANCHOR} className={`scroll-mt-6 ${ROW_BLOCK}`}>
       <SettingRow
         label="Mobile number"
         hint={
@@ -134,13 +143,13 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
       {step === "typing" && (
         <form
           aria-label="Your mobile number"
-          className="max-w-sm space-y-4 pb-5"
+          className="flex max-w-sm flex-col gap-4 pb-5"
           noValidate
-          onSubmit={(event: FormEvent) => {
-            event.preventDefault();
+          onSubmit={valid.onSubmit(() => {
             setAttempted(true);
             if (normalised !== null) setStep("checking");
-          }}
+            else field.current?.focus();
+          })}
         >
           <AuthField
             label="Mobile number"
@@ -149,6 +158,8 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
             autoComplete="tel"
             placeholder="98765 43210"
             maxLength={32}
+            valid={valid}
+            ask="Enter your mobile number."
             value={typed}
             inputRef={field}
             onChange={(event) => setTyped(event.target.value)}
@@ -156,17 +167,17 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
             hint="Ten digits. Add + and the country code if it is not Indian."
             error={fieldError}
           />
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <ActionButton type="submit" disabled={typed.trim() === ""}>
+          <div className="flex flex-wrap items-center gap-2">
+            <ActionButton type="submit">
               Next
             </ActionButton>
-            <button type="button" className={TEXT_ACTION} onClick={close}>
+            <button type="button" className={`${TEXT_ACTION} ms-1`} onClick={close}>
               Cancel
             </button>
             {phone && (
               <button
                 type="button"
-                className={TEXT_ACTION_DANGER}
+                className={`${TEXT_ACTION_DANGER} ms-auto`}
                 onClick={() => {
                   save.reset();
                   setRemoving(true);
@@ -189,7 +200,7 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
             </p>
           </div>
           <AuthProblemNotice error={removing ? null : save.error} />
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="flex flex-wrap items-center gap-2">
             <ActionButton
               status={removing ? "idle" : feedback.status}
               pendingLabel="Saving…"
