@@ -220,10 +220,10 @@ export function ClientSidebar({
       <SidebarLabel isCollapsed={isCollapsed}>
         {me.error != null ? (
           <>
-            <span className="block truncate text-sm font-semibold text-warn">
+            <span className="block truncate text-body font-semibold text-warn">
               Account not read
             </span>
-            <span className="block truncate text-xs text-ink-muted">
+            <span className="block truncate text-meta text-ink-muted">
               Reload to see whose account this is
             </span>
           </>
@@ -241,11 +241,11 @@ export function ClientSidebar({
                 on the collapsed rail: wrapped in no width, its height would push the footer up. */}
             <span
               title={me.data?.organization?.name ?? undefined}
-              className={`text-sm font-semibold text-ink ${isCollapsed ? "block truncate" : "block whitespace-normal [overflow-wrap:anywhere] lg:line-clamp-3"}`}
+              className={`text-body font-semibold text-ink ${isCollapsed ? "block truncate" : "block whitespace-normal [overflow-wrap:anywhere] lg:line-clamp-3"}`}
             >
               {me.data?.organization?.name ?? "—"}
             </span>
-            <span className="block truncate text-xs text-ink-muted">
+            <span className="block truncate text-meta text-ink-muted">
               {seatLabel(me.data) ?? "—"}
             </span>
           </>

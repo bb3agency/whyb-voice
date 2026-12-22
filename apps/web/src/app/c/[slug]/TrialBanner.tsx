@@ -258,7 +258,7 @@ export function TrialChipView({
         </button>
       }
     >
-      <div className="space-y-3 text-sm">
+      <div className="space-y-3 text-body">
         <p className="font-semibold text-ink">Your free trial</p>
         <dl className="space-y-2">
           <div className="flex items-baseline justify-between gap-3">
