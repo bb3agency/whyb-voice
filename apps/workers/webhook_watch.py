@@ -2,7 +2,8 @@
 
 Reads what `ops/webhook_status` shows and alarms on two states: several vendor-signed
 deliveries refused in a row, and a silence after something the vendor reports back on. Only
-where silence means something: every email we send is owed a report, so Resend's is timed here.
+where silence means something: every email we send is owed a report, and every recording sent to
+Plivo by address is owed its words, so those two are timed here.
 Payments have their own watch (`topup_settlement`, then the daily reconciliation), calls their
 sweeps (`carrier_reconcile`, the engine poller), complaints theirs (`carrier_complaints`), and a
 WhatsApp template's verdict its direct check (`whatsapp_meta.check_whatsapp_template`).
@@ -21,12 +22,13 @@ from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
 from apps.api.db.session import untenanted_session
 from apps.api.ops.webhook_status import REASONS, HookStatus, statuses
+from apps.api.reliability.heard_address import HEARD_PROVIDER
 
 log = get_logger(__name__)
 
 WATCH_MINUTES: Final = frozenset({9, 39})
 #: The hooks whose silence is timed here, so the only ones whose silence this may call over.
-TIMED: Final = frozenset({"resend"})
+TIMED: Final = frozenset({"resend", HEARD_PROVIDER})
 
 
 def _raise(status: HookStatus) -> str | None:
