@@ -155,6 +155,32 @@ class CallWorld:
     koyal_billed: int = 0
     koyal_sockets: int = 0
     koyal_queries: list[str] = field(default_factory=list)
+    #: What the Mayna double does, each consumed as it happens: the HTTP refusals (status and code),
+    #: and the streams it ends in the middle of a phrase: after how much of its sound, with which
+    #: close code and which error said first.
+    mayna_refuses: deque[tuple[int, str]] = field(default_factory=deque)
+    mayna_drops: deque[tuple[float, int, str]] = field(default_factory=deque)
+    #: The same, but with nobody speaking.
+    mayna_drops_quiet: deque[tuple[int, str]] = field(default_factory=deque)
+    #: It takes the sound and never says a word.
+    mayna_dumb: bool = False
+    #: Sent to it once, before the first words of a phrase.
+    mayna_garbage: deque[str | bytes] = field(default_factory=deque)
+    #: What Sarvam makes of the phrase a dropped stream leaves it; None is the phrase itself.
+    mayna_leaves: str | None = None
+    #: Sarvam's socket opens and finds no speech in anything.
+    deaf: bool = False
+    mayna_open_wait_s: float = 0.0
+    #: How much speech it ends a phrase at, 25 s at Plivo, and the final of a phrase it never sends.
+    mayna_cut_s: float = 25.0
+    mayna_no_final: bool = False
+    #: The languages of a phrase's words, in turn.
+    mayna_spoken: list[str] = field(default_factory=lambda: ["te"])
+    mayna_queries: list[dict[str, str]] = field(default_factory=list)
+    mayna_heard_s: list[float] = field(default_factory=list)
+    mayna_controls: list[str] = field(default_factory=list)
+    mayna_faults: list[str] = field(default_factory=list)
+    mayna_connected_s: list[float] = field(default_factory=list)
     #: A Sarvam voice socket opened again (after the caller cut in) is taken only after this.
     speech_reopen_wait_s: float = 0.0
     #: The first socket of each is taken only after this.
@@ -554,7 +580,7 @@ def build(world: World) -> FastAPI:
                     continue
                 pcm = base64.b64decode(message["audio"])
                 span = len(pcm) / (RATE * 2) * 1000
-                if loud(pcm):
+                if loud(pcm) and not call.deaf:
                     quiet = 0.0
                     heard_ms += span
                     if not speaking:
@@ -836,6 +862,140 @@ def build(world: World) -> FastAPI:
             return JSONResponse({"code": "unauthorized", "number": 4260}, status_code=401)
         call.spoken_http.append(body["text"])
         return Response(_said(body["text"], KOYAL_HERTZ), media_type="application/octet-stream")
+
+    # -- Mayna (plivo.com/docs/models/speech-to-text `api/realtime`, read 22 Dec 2026) ---------
+
+    _mayna_takes = {"model", "language", "mayna_languages", "encoding", "sample_rate"}
+    _mayna_takes |= {"interim_results", "endpointing", "vad_events", "mayna_punct_hold"}
+
+    @app.websocket("/mayna/{auth_id}")
+    async def mayna(ws: WebSocket, auth_id: str) -> None:
+        call = koyal_call(ws.headers, auth_id)
+        query = dict(ws.query_params)
+        status, code = 0, ""
+        if call is None:
+            status, code = 401, "unauthorized"
+        else:
+            call.mayna_queries.append(query)
+            if set(query) - _mayna_takes or query["encoding"] != "linear16":
+                status, code = 400, "invalid_request"
+            elif call.mayna_refuses:
+                status, code = call.mayna_refuses.popleft()
+        if status or call is None:
+            body = {"api_id": "a", "error": "no", "code": code, "number": 1}
+            await ws.send_denial_response(JSONResponse(body, status_code=status))
+            return
+        await asyncio.sleep(call.mayna_open_wait_s)
+        await ws.accept()
+        opened, position = time.monotonic(), 0.0
+        nth = len(call.mayna_heard_s)
+        call.mayna_heard_s.append(0.0)
+        quiet_ms = float(query["endpointing"])
+        speaking, quiet, words, heard_s, partial_at, began = False, 0.0, "", 0.0, 0.0, 0.0
+
+        async def results(
+            text: str, *, final: bool, over: bool = False, asked: bool = False
+        ) -> None:
+            langs = call.mayna_spoken
+            each = [
+                {"word": word, "punctuated_word": word, "language": langs[n % len(langs)]}
+                for n, word in enumerate(text.split())
+            ]
+            alternative = {"transcript": text, "confidence": 0.9 if text else 0, "words": each}
+            await ws.send_json(
+                {
+                    "type": "Results",
+                    "channel_index": [0, 1],
+                    "start": began,
+                    "duration": round(position - began, 3),
+                    "is_final": final,
+                    "speech_final": over,
+                    "from_finalize": asked,
+                    "channel": {"alternatives": [alternative]},
+                }
+            )
+
+        def put_back() -> None:
+            """No final covered the phrase, so it is still to be heard by whoever is sent it."""
+            nonlocal words
+            if speaking and words:
+                left = call.mayna_leaves
+                call.words.appendleft(words if left is None else left)
+            words = ""
+
+        async def leave(close: int, said: str) -> None:
+            put_back()
+            if said:
+                await ws.send_json({"type": "error", "code": said, "message": "no", "api_id": "a"})
+            await ws.close(code=close)
+
+        try:
+            while True:
+                try:
+                    message = await asyncio.wait_for(ws.receive(), 10)
+                except TimeoutError:
+                    await leave(1011, "invalid_request")
+                    return
+                if message["type"] == "websocket.disconnect":
+                    return
+                if message.get("text") is not None:
+                    kind = json.loads(message["text"])["type"]
+                    call.mayna_controls.append(kind)
+                    if kind == "Finalize" and not call.mayna_dumb:
+                        await results("", final=True, asked=True)
+                    continue
+                pcm = message["bytes"]
+                if not RATE // 25 <= len(pcm) <= RATE // 5:
+                    call.mayna_faults.append(f"{len(pcm)} bytes")
+                span = len(pcm) / (RATE * 2)
+                position += span
+                call.mayna_heard_s[nth] = position
+                if call.mayna_dumb:
+                    continue
+                if call.mayna_drops_quiet and not speaking and position > 0.3:
+                    await leave(*call.mayna_drops_quiet.popleft())
+                    return
+                if loud(pcm):
+                    quiet = 0.0
+                    heard_s += span
+                    if not speaking:
+                        speaking, heard_s, partial_at = True, span, 0.3
+                        began = position - span
+                        words = call.words.popleft() if call.words else world.default_words
+                        await ws.send_json({"type": "SpeechStarted", "timestamp": began})
+                        while call.mayna_garbage:
+                            thing = call.mayna_garbage.popleft()
+                            if isinstance(thing, bytes):
+                                await ws.send_bytes(thing)
+                            else:
+                                await ws.send_text(thing)
+                    if call.mayna_drops and heard_s >= call.mayna_drops[0][0]:
+                        _, close, said = call.mayna_drops.popleft()
+                        await leave(close, said)
+                        return
+                    if heard_s >= call.mayna_cut_s:
+                        await results(words, final=True)
+                        began, heard_s, partial_at = position, 0.0, 0.3
+                        words = call.words.popleft() if call.words else ""
+                    elif words and heard_s >= partial_at:
+                        partial_at += 0.3
+                        said_ = words.split()
+                        so_far = said_[: max(1, min(len(said_), int(heard_s / 0.25)))]
+                        await results(" ".join(so_far), final=False)
+                elif speaking:
+                    if not quiet and words:
+                        await results(words, final=False)
+                    quiet += span * 1000
+                    if quiet >= quiet_ms:
+                        speaking = False
+                        await ws.send_json({"type": "SpeechStopped", "timestamp": position})
+                        if not call.mayna_no_final:
+                            await results(words, final=True, over=True)
+        except (WebSocketDisconnect, RuntimeError):
+            return
+        finally:
+            put_back()
+            call.mayna_connected_s.append(time.monotonic() - opened)
 
     # -- Cartesia ------------------------------------------------------------------------------
 

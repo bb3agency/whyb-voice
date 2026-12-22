@@ -59,6 +59,7 @@ from fastapi import FastAPI, WebSocket
 from loguru import logger
 from pipecat.audio import g711
 from pipecat.processors.aggregators.llm_context import LLMContext
+from whyb_shared import mayna_hearing
 from whyb_shared.loop_knock import START_LIMIT_S
 from whyb_shared.voice_session import (
     MEASURE_PATH,
@@ -78,6 +79,7 @@ from voice_worker.measure_voices import characters, time_voices, voices_table
 from voice_worker.providers import (
     LINKED,
     _gemini,
+    asked_of_mayna,
     build_hearing,
     build_thinking,
     build_voice,
@@ -353,14 +355,24 @@ def what_is_sent(cfg: WorkerSettings, session: VoiceSession) -> dict[str, Any]:
     the services a call would run, keys left out. A service learns its sample rate when the
     pipeline starts, so the rate shown is the one the builders give it."""
     ledger = CallLedger(LLMContext())
-    hearing: Any = build_hearing(cfg, session.hearing, "-", ledger)
+    mayna = session.hearing.provider == mayna_hearing.PROVIDER
+    hearing: Any = None if mayna else build_hearing(cfg, session.hearing, "-", ledger)
     thinking: Any = build_thinking(cfg, session, ledger)
     voice: Any = build_voice(cfg, session, ledger)
     rate = {"sample_rate": SAMPLE_RATE}
     asked = thinking._build_generation_params()
     asked.pop("system_instruction", None)
     sent: dict[str, Any] = {
-        "hearing": {"url": cfg.hearing_url, "query": {**hearing._query_params(), **rate}},
+        "hearing": {
+            "url": cfg.mayna_hearing_url,
+            "query": mayna_hearing.stream_arguments(
+                asked_of_mayna(session) or {},
+                sample_rate=SAMPLE_RATE,
+                silence_ms=session.hearing.silence_ms,
+            ),
+        }
+        if mayna
+        else {"url": cfg.hearing_url, "query": {**hearing._query_params(), **rate}},
         "thinking": {
             "model": session.thinking.model,
             "generation": json.loads(json.dumps(asked, default=str)),
@@ -434,6 +446,7 @@ def targets(cfg: WorkerSettings) -> list[Target]:
         ("cartesia voice", cfg.cartesia_speech_url),
         ("gnani voice", cfg.gnani_speech_url),
         ("koyal voice", cfg.koyal_speech_url),
+        ("mayna hearing", cfg.mayna_hearing_url),
     ):
         host, port = _host_of(url)
         found.append(Target(name, host, port, True))
@@ -852,7 +865,7 @@ async def measure(cfg: WorkerSettings, options: Options, say: Say) -> dict[str, 
                 "voice_characters_for_lines": spend.voice_characters,
                 "voice_characters_side_by_side": spend.side_by_side_characters,
                 "voice_characters_by_agent": used.spoken_characters,
-                "hearing_seconds": round(used.heard_seconds, 1),
+                "hearing_seconds": round(used.heard_seconds + used.mayna_seconds, 1),
                 "input_tokens": used.input_tokens,
                 "cached_input_tokens": used.cached_input_tokens,
                 "output_tokens": used.output_tokens,

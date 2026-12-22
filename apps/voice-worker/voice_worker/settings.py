@@ -11,6 +11,7 @@ from typing import Final
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from whyb_shared import mayna_hearing
 
 #: Both carriers stream telephone audio at this rate, and so do we to every provider: a
 #: conversion in between would cost delay and sound for nothing.
@@ -49,6 +50,7 @@ class WorkerSettings(BaseSettings):
     #: `{auth_id}` is the account the session brings.
     koyal_speech_url: str = "wss://api.plivo.com/v1/Account/{auth_id}/TTS/Realtime/"
     koyal_speech_http_url: str = "https://api.plivo.com/v1/Account/{auth_id}/TTS/"
+    mayna_hearing_url: str = mayna_hearing.STREAM_URL
     #: Empty leaves Google's own.
     thinking_url: str = ""
 

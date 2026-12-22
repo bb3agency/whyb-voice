@@ -30,6 +30,7 @@ from whyb_shared.loop_places import shared_build
 from whyb_shared.voice_session import (
     CarrierName,
     CarrierSignature,
+    HearingProvider,
     OpenSession,
     SpeechProvider,
 )
@@ -189,6 +190,7 @@ def open_request(
             place="own_server" if signed is not None else "pipecat_cloud",
             build=shared_build(),
             voices=list(get_args(SpeechProvider)),
+            hearings=list(get_args(HearingProvider)),
         )
     except ValidationError as exc:
         raise NotACallError from exc

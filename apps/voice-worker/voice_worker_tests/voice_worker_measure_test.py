@@ -42,6 +42,7 @@ from whyb_shared.voice_session import MeasureRequest, TurnTiming, VoiceSession
 
 from voice_worker_tests.conftest import Stand, free_port, session_for, worker_settings
 from voice_worker_tests.doubles import Reply, tone
+from voice_worker_tests.voice_worker_mayna_test import MAYNA
 
 LINE = CallerLine("one two", "te-IN")
 LINES = [LINE, CallerLine("three four", "te-IN")]
@@ -587,3 +588,14 @@ def _about() -> dict[str, Any]:
 
 def test_a_line_lasts_as_long_as_its_sound() -> None:
     assert SpokenLine(LINE, bytes(BYTES_PER_SECOND), 2).seconds == 1.0
+
+
+async def test_hearing_is_timed_with_mayna_where_it_hears_the_calls(stand: Stand) -> None:
+    key, call = stand.call(hearing=MAYNA)
+    stand.world.measured = key
+    cfg = worker_settings(stand.doubles)
+    session = await m.fetch_session(cfg, MeasureRequest())
+    sent = m.what_is_sent(cfg, session)
+    assert sent["hearing"]["url"] == cfg.mayna_hearing_url
+    assert sent["hearing"]["query"]["model"] == "mayna-v1"
+    assert "speech-token" not in json.dumps(sent) and call.hearing_sockets == 0

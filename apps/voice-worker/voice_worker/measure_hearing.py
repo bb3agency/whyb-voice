@@ -36,13 +36,14 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Final, Literal
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 import websockets
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pydantic import SecretStr
 from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
+from whyb_shared import koyal_speech, mayna_hearing
 from whyb_shared.config import Settings
 from whyb_shared.voice_session import HearingConfig
 
@@ -61,10 +62,6 @@ from voice_worker.providers import build_hearing
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
 from voice_worker.tls import shared_tls
 
-MAYNA_URL: Final = "wss://api.plivo.com/v1/Account/{auth_id}/STT/Realtime/"
-MAYNA_MODEL: Final = "mayna-v1"
-#: The longest quiet Mayna can be told to wait for before it ends a phrase, and its default.
-MAYNA_QUIET_MS: Final = 192
 KEYS: Final = ("SARVAM_VOICE_API_KEY", "PLIVO_AUTH_ID", "PLIVO_AUTH_TOKEN")
 RESULTS: Final = Path(__file__).resolve().parents[1] / "hearing-test"
 
@@ -208,29 +205,26 @@ def sarvam(key: str, hearing: HearingConfig, url: str | None = None) -> Service:
     )
 
 
-def mayna(auth_id: str, auth_token: str, languages: Sequence[str], url: str = MAYNA_URL) -> Service:
-    """`languages`: one, or up to four that callers mix (its code-switching guide)."""
-    asked = {
-        "model": MAYNA_MODEL,
-        "encoding": "linear16",
-        "sample_rate": str(SAMPLE_RATE),
-        "endpointing": str(MAYNA_QUIET_MS),
-        # The closing mark with its phrase, and not as a final of its own a second later.
-        "mayna_punct_hold": "0",
-        **(
-            {"language": languages[0]}
-            if len(languages) == 1
-            else {"language": "multi", "mayna_languages": ",".join(languages)}
-        ),
-    }
-    login = base64.b64encode(f"{auth_id}:{auth_token}".encode()).decode("ascii")
+def mayna(
+    auth_id: str,
+    auth_token: str,
+    languages: Sequence[str],
+    url: str = mayna_hearing.STREAM_URL,
+) -> Service:
+    """As a call asks it. `languages`: one, or up to four that callers mix (its code-switching
+    guide)."""
+    asked = mayna_hearing.stream_arguments(
+        mayna_hearing.named_languages(languages),
+        sample_rate=SAMPLE_RATE,
+        silence_ms=mayna_hearing.QUIETS_MS[-1],
+    )
     return Service(
         name="Mayna",
-        url=f"{url.format(auth_id=quote(auth_id, safe=''))}?{urlencode(asked)}",
-        headers={"Authorization": f"Basic {login}"},
+        url=mayna_hearing.stream_url(url, auth_id, asked),
+        headers=koyal_speech.authorization(auth_id, auth_token),
         asked=asked,
         piece=lambda pcm: pcm,
-        finish=json.dumps({"type": "CloseStream"}),
+        finish=mayna_hearing.CLOSE_STREAM,
         read=_from_mayna,
     )
 
