@@ -153,6 +153,12 @@ def _start(work: Coroutine[Any, Any, None]) -> None:
     task.add_done_callback(done)
 
 
+async def _web_serves() -> None:
+    from apps.api.ops.service_hold import note_serving
+
+    await note_serving("brave")
+
+
 def _source_failed(kind: books.Kind, failure: SourceError) -> None:
     log.warning("public_lookup_source_failed", extra={"source": kind, "reason": failure.reason})
     if failure.reason == NO_CREDIT and kind == "web":
@@ -202,6 +208,8 @@ async def _web(tenant_id: UUID, agent_id: UUID, question: str, about: About) -> 
     except SourceError as failure:
         _source_failed("web", failure)
         return _answer("unavailable", UNAVAILABLE_SAY)
+    # Nothing else asks it whether it serves us, so an answer is what ends its "out of credit".
+    _start(_web_serves())
     today = datetime.now(UTC).astimezone(IST).date()
     facts = passages(pages, today=today, must_be_dated=newest is not None)
     if not facts:

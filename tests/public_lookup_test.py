@@ -28,6 +28,7 @@ from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.pipecat import PipecatEngine
 from apps.api.engine.pipecat_actions import PipecatActions
 from apps.api.ops.config_service import _gated_value
+from apps.api.ops.service_changes import refused_now
 from apps.api.public_lookup import http as lookup_http
 from apps.api.public_lookup import lookup as lookups
 from apps.api.public_lookup import offer
@@ -577,6 +578,23 @@ async def test_a_refused_key_is_told_to_an_operator_and_a_hiccup_is_not(
         await asyncio.gather(*lookups._finishing)
     assert answer["status"] == "unavailable" and "facts" not in answer
     assert raised == told
+
+
+async def test_a_web_source_that_answers_again_is_out_of_credit_no_more(
+    place: Place,  # noqa: F811
+    loop: httpx.AsyncClient,  # noqa: F811
+    switched_on: Outside,
+) -> None:
+    """It was paid at its own site and nobody typed so: the next answer ends the daily warning."""
+    await let_it_look_up(place)
+    call = (await rings(loop, place.e164))["engine_call_id"]
+    refused: list[bool] = []
+    for status in (402, 200):
+        switched_on.status = status
+        await ask(loop, place, call, question="when is diwali", about="other")
+        await asyncio.gather(*lookups._finishing)
+        refused.append("brave" in await refused_now())
+    assert refused == [True, False]
 
 
 async def test_an_answer_of_another_shape_is_no_answer(outside: Outside) -> None:
