@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { Check } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 
 import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/components/ui";
 import { asciiDigits } from "@/lib/phoneNumber";
@@ -46,12 +47,14 @@ export function confirmationMatches(
   phrase: string,
   match: ConfirmMatch = "loose",
 ): boolean {
-  if (match === "exact") return typed === phrase;
+  return asRead(typed, match) === asRead(phrase, match);
+}
+
+function asRead(text: string, match: ConfirmMatch): string {
+  if (match === "exact") return text;
   // A count typed on a Telugu or Hindi keyboard is the same count: digits in any script
   // read as ASCII before comparing.
-  const latin = (text: string) =>
-    text.replace(/\p{Nd}/gu, (digit) => asciiDigits(digit)).trim().toLowerCase();
-  return latin(typed) === latin(phrase);
+  return text.replace(/\p{Nd}/gu, (digit) => asciiDigits(digit)).trim().toLowerCase();
 }
 
 export interface TypedConfirmationProps {
@@ -68,7 +71,7 @@ export interface TypedConfirmationProps {
    * confirm" — the id is on screen already and is too long to read twice).
    */
   label?: string;
-  /** Shown in an empty field. Defaults to the phrase when the label prints it. */
+  /** Shown in an empty field. Never the phrase: an empty box would look filled in. */
   placeholder?: string;
   /** `numeric` when the phrase is a count, so a phone offers its number pad. */
   inputMode?: "text" | "numeric";
@@ -89,8 +92,13 @@ export function TypedConfirmation({
 }: TypedConfirmationProps) {
   const generated = useId();
   const inputId = id ?? generated;
-  const hintId = hint ? `${inputId}-hint` : undefined;
+  const [left, setLeft] = useState(false);
   const matched = value !== "" && phrase !== "" && confirmationMatches(value, phrase, match);
+  // Half of the phrase is not a mistake until the box is left.
+  const started = asRead(phrase, match).startsWith(asRead(value, match));
+  const wrong = value.trim() !== "" && phrase !== "" && !matched && (left || !started);
+  const hintId = hint ? `${inputId}-hint` : null;
+  const wrongId = wrong ? `${inputId}-wrong` : null;
   return (
     <div>
       <label htmlFor={inputId} className={FIELD_LABEL}>
@@ -100,23 +108,36 @@ export function TypedConfirmation({
           </>
         )}
       </label>
-      <input
-        id={inputId}
-        type="text"
-        inputMode={inputMode}
-        value={value}
-        disabled={disabled}
-        placeholder={placeholder ?? (label ? undefined : phrase)}
-        aria-describedby={hintId}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize={phrase === phrase.toUpperCase() ? "characters" : "off"}
-        spellCheck={false}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${FIELD} font-mono ${matched ? "border-brand" : ""}`}
-      />
+      <span className="relative block">
+        <input
+          id={inputId}
+          type="text"
+          inputMode={inputMode}
+          value={value}
+          disabled={disabled}
+          placeholder={placeholder}
+          aria-describedby={[wrongId, hintId].filter(Boolean).join(" ") || undefined}
+          aria-invalid={wrong || undefined}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize={phrase === phrase.toUpperCase() ? "characters" : "off"}
+          spellCheck={false}
+          onChange={(event) => onChange(event.target.value)}
+          onFocus={() => setLeft(false)}
+          onBlur={() => setLeft(true)}
+          className={`${FIELD} pr-10 font-mono ${matched ? "border-brand" : ""}`}
+        />
+        {matched ? (
+          <Check aria-hidden className="absolute bottom-0 right-3 top-1 my-auto h-4 w-4 text-brand-strong dark:text-brand-bright" />
+        ) : null}
+      </span>
+      {wrong ? (
+        <span id={wrongId ?? undefined} role="status" className="mt-1 block text-meta text-danger">
+          {label ? "This does not match yet." : `Type ${phrase} to go on.`}
+        </span>
+      ) : null}
       {hint ? (
-        <span id={hintId} className={FIELD_HINT}>
+        <span id={hintId ?? undefined} className={FIELD_HINT}>
           {hint}
         </span>
       ) : null}
