@@ -203,7 +203,15 @@ export interface RowEditing {
   edit: (leadId: string, edit: LeadEdit) => void;
   /** The failure THIS row's last edit met, or null. */
   errorFor: (leadId: string) => unknown;
+  /** Sends the refused edit again. */
+  retry: (leadId: string) => void;
+  /** Takes the failure off the row; the stored value stays. */
+  dismiss: (leadId: string) => void;
   pendingFor: (leadId: string) => boolean;
+  /** What this row is saving now, so a control shows the new value while it waits. */
+  savingFor: (leadId: string) => LeadEdit | null;
+  /** The edit `errorFor` is about, so the refusal can stand by the control it came from. */
+  refusedFor: (leadId: string) => LeadEdit | null;
 }
 
 /**
@@ -230,46 +238,60 @@ export interface RowEditing {
  */
 export function useLeadRowEdit(session: Session): RowEditing {
   const { mutateAsync } = useEditLead(session);
-  const [errors, setErrors] = useState<Record<string, unknown>>({});
-  const [inFlight, setInFlight] = useState<Record<string, number>>({});
+  const [errors, setErrors] = useState<Record<string, { error: unknown; patch: LeadEdit }>>({});
+  const [inFlight, setInFlight] = useState<Record<string, { count: number; patch: LeadEdit }>>({});
+
+  const dismiss = useCallback(
+    (leadId: string) =>
+      setErrors((prev) => {
+        // `Object.hasOwn`, not `in`: `in` walks the prototype chain, which is the
+        // defect `lib/lookup.ts` exists for and the lint rule forbids.
+        if (!Object.hasOwn(prev, leadId)) return prev;
+        const next = { ...prev };
+        delete next[leadId];
+        return next;
+      }),
+    [],
+  );
 
   const edit = useCallback(
     (leadId: string, patch: LeadEdit) => {
-      setInFlight((prev) => ({ ...prev, [leadId]: (prev[leadId] ?? 0) + 1 }));
+      setInFlight((prev) => ({
+        ...prev,
+        [leadId]: { count: (prev[leadId]?.count ?? 0) + 1, patch: { ...prev[leadId]?.patch, ...patch } },
+      }));
       mutateAsync({ leadId, edit: patch })
         .then(
-          () =>
-            setErrors((prev) => {
-              // `Object.hasOwn`, not `in`: `in` walks the prototype chain, which is the
-              // defect `lib/lookup.ts` exists for and the lint rule forbids.
-              if (!Object.hasOwn(prev, leadId)) return prev;
-              const next = { ...prev };
-              delete next[leadId];
-              return next;
-            }),
-          (error: unknown) => setErrors((prev) => ({ ...prev, [leadId]: error })),
+          () => dismiss(leadId),
+          (error: unknown) => setErrors((prev) => ({ ...prev, [leadId]: { error, patch } })),
         )
         .finally(() =>
           setInFlight((prev) => {
             const next = { ...prev };
-            const left = (prev[leadId] ?? 1) - 1;
-            if (left > 0) next[leadId] = left;
+            const left = (prev[leadId]?.count ?? 1) - 1;
+            if (left > 0) next[leadId] = { ...prev[leadId], count: left };
             else delete next[leadId];
             return next;
           }),
         );
     },
-    [mutateAsync],
+    [mutateAsync, dismiss],
   );
 
   return {
     edit,
+    dismiss,
+    retry: (leadId: string) => {
+      if (Object.hasOwn(errors, leadId)) edit(leadId, errors[leadId].patch);
+    },
     // `Object.hasOwn`, not `errors[leadId]`: `errors` is a plain object literal and a
     // lead id is a uuid, so the prototype chain cannot actually be reached here — but
     // `lib/lookup.ts` exists because this app has already shipped that bug once, and a
     // guarded read costs nothing.
-    errorFor: (leadId: string) => (Object.hasOwn(errors, leadId) ? errors[leadId] : null),
+    errorFor: (leadId: string) => (Object.hasOwn(errors, leadId) ? errors[leadId].error : null),
     pendingFor: (leadId: string) => Object.hasOwn(inFlight, leadId),
+    savingFor: (leadId: string) => (Object.hasOwn(inFlight, leadId) ? inFlight[leadId].patch : null),
+    refusedFor: (leadId: string) => (Object.hasOwn(errors, leadId) ? errors[leadId].patch : null),
   };
 }
 

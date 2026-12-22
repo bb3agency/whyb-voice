@@ -1,15 +1,16 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
-import { AddToCampaign } from "@/app/c/[slug]/leads/AddToCampaign";
-import { EMPTY_SELECTION, type BulkSelection } from "@/app/c/[slug]/leads/BulkActionBar";
+import { AddToCampaign, AddedNotice, type AddedToCampaign } from "@/app/c/[slug]/leads/AddToCampaign";
+import type { BulkSelection } from "@/app/c/[slug]/leads/BulkActionBar";
 import type { Session } from "@/lib/api/client";
 
 import { expectNoA11yViolations } from "./a11y";
 import { problem, renderClientPage } from "./harness";
 
 /**
- * The Leads screen's "Call these leads in a campaign" (D-893 lane L3): the table's selection or lens goes
+ * The Leads screen's "Add to a campaign" (D-893 lane L3): the table's selection or lens goes
  * to `POST …/contacts/from-leads` with the confirmed count, and the answer is the server's.
  */
 
@@ -32,32 +33,54 @@ function campaign(id: string, name: string, status: string) {
 const CAMPAIGNS = [campaign(DRAFT, "Diwali offers", "draft"), campaign(RUNNING, "Recall", "running")];
 
 function view(selection: BulkSelection, routes: Record<string, unknown>, onAdded = () => {}) {
+  /** The screen keeps the answer beside the bar, because the bar goes once the ticks are spent. */
+  function Bar() {
+    const [added, setAdded] = useState<AddedToCampaign | null>(null);
+    return (
+      <>
+        {added ? (
+          <AddedNotice
+            {...added}
+            slug="acme"
+            href={(path) => path}
+            onDismiss={() => setAdded(null)}
+            renderPlan={(planId) => <p>Plan {planId}</p>}
+          />
+        ) : null}
+        <AddToCampaign
+          session={SESSION}
+          slug="acme"
+          href={(path) => path}
+          selection={selection}
+          lens={{ status: "hot" }}
+          filteredTotal={3}
+          canAdd
+          addReason={null}
+          onAdded={(next) => {
+            setAdded(next);
+            onAdded();
+          }}
+        />
+      </>
+    );
+  }
   return renderClientPage(
-    <AddToCampaign
-      session={SESSION}
-      slug="acme"
-      href={(path) => path}
-      selection={selection}
-      lens={{ status: "hot" }}
-      filteredTotal={3}
-      canAdd
-      addReason={null}
-      renderPlan={(planId) => <p>Plan {planId}</p>}
-      onAdded={onAdded}
-    />,
+    <Bar />,
     { "/v1/campaigns": CAMPAIGNS, ...routes },
   );
 }
 
 describe("adding the selected leads to a campaign", () => {
   it("offers only campaigns that have not started, and is accessible", async () => {
-    const { container } = await view({ ids: ["a"], wholeQuery: false }, {});
-    const select = await screen.findByLabelText("Call these leads in a campaign");
+    await view({ ids: ["a"], wholeQuery: false }, {});
+    await screen.findByRole("option", { name: "Diwali offers" });
+    const select = screen.getByLabelText("Campaign");
     expect(Array.from((select as HTMLSelectElement).options).map((o) => o.text)).toEqual([
       "Diwali offers",
     ]);
-    expect(screen.getByRole("button", { name: "Add 1 lead" })).toBeTruthy();
-    await expectNoA11yViolations(container, "add-to-campaign");
+    expect(screen.getByRole("button", { name: "Add 1 person" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 person" }));
+    await expectNoA11yViolations(await screen.findByRole("dialog"), "add-to-campaign");
   });
 
   it("sends the table's lens with the count the person confirmed, and says what was added", async () => {
@@ -77,7 +100,7 @@ describe("adding the selected leads to a campaign", () => {
         added += 1;
       },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Add 3 leads" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 3 people" }));
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Add 3" }));
     });
@@ -99,7 +122,7 @@ describe("adding the selected leads to a campaign", () => {
         },
       },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Add 1 lead" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 1 person" }));
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Add 1" }));
     });
@@ -116,7 +139,7 @@ describe("adding the selected leads to a campaign", () => {
         }),
       },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Add 1 lead" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 1 person" }));
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Add 1" }));
     });
@@ -129,10 +152,5 @@ describe("adding the selected leads to a campaign", () => {
     expect(screen.getByRole("link", { name: "Create a campaign" }).getAttribute("href")).toBe(
       "/c/acme/campaigns/new",
     );
-  });
-
-  it("draws nothing with nothing selected", async () => {
-    const { container } = await view(EMPTY_SELECTION, {});
-    expect(container.textContent).toBe("");
   });
 });

@@ -129,11 +129,12 @@ export function NoteBody({
   const me = useMe(session);
   const write = useWriteAccess(session, "leads:write", "change a note");
   const edit = useEditNote(session);
-  const editing = useActionFeedback(edit, { errorTitle: "Could not change the note" });
+  const editing = useActionFeedback(edit, { errorTitle: "Could not change the note", successToast: "Note saved" });
   const remove = useRemoveNote(session);
   const removing = useActionFeedback(remove, { errorTitle: "Could not remove the note" });
   const [draft, setDraft] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const id = useId();
 
   const mine = me.data?.user_id != null && me.data.user_id === note.author_user_id;
@@ -144,8 +145,13 @@ export function NoteBody({
     if (!body || body.length > NOTE_MAX_CHARS || editing.status === "pending") return;
     edit.mutate(
       { leadId, noteId: note.id, body, expectedVersion: note.version },
-      { onSuccess: () => setDraft(null) },
+      { onSuccess: stopEditing },
     );
+  };
+
+  const stopEditing = () => {
+    setDraft(null);
+    setDiscarding(false);
   };
 
   if (draft !== null) {
@@ -170,7 +176,10 @@ export function NoteBody({
           autoFocus
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Escape") setDraft(null);
+            if (event.key === "Escape") {
+              if (draft === note.body) stopEditing();
+              else setDiscarding(true);
+            }
             else if (sendsOnKey(event)) {
               event.preventDefault();
               save();
@@ -179,7 +188,18 @@ export function NoteBody({
           aria-invalid={draft.length > NOTE_MAX_CHARS || undefined}
           className={`${FIELD} mt-0 min-h-16 resize-y [overflow-wrap:anywhere]`}
         />
-        <div className="flex flex-wrap items-center gap-2">
+        {discarding ? (
+          <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink">
+            <span className="basis-full">Throw away your change?</span>
+            <button type="button" className={TEXT_ACTION} onClick={stopEditing}>
+              Throw it away
+            </button>
+            <button type="button" className={TEXT_ACTION} onClick={() => setDiscarding(false)}>
+              Keep editing
+            </button>
+          </div>
+        ) : null}
+        <div className={discarding ? "hidden" : "flex flex-wrap items-center gap-2"}>
           <ActionButton
             type="submit"
             variant="secondary-sm"
@@ -190,7 +210,7 @@ export function NoteBody({
           >
             Save
           </ActionButton>
-          <button type="button" className={TEXT_ACTION} onClick={() => setDraft(null)}>
+          <button type="button" className={TEXT_ACTION} onClick={stopEditing}>
             Cancel
           </button>
           <CharsLeft text={draft} />
@@ -216,7 +236,7 @@ export function NoteBody({
         )}
         {mayChange && confirming && (
           <span role="group" aria-label="Remove this note?" className="flex flex-wrap items-center gap-2">
-            <span className="text-ink-muted">Remove this note?</span>
+            <span className="basis-full text-ink-muted">Remove this note?</span>
             <ActionButton
               variant="danger"
               className="min-h-8 px-2.5 text-meta"

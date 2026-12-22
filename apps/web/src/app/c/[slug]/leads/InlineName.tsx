@@ -2,12 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, Pencil } from "lucide-react";
+import { Check, LoaderCircle, Pencil, X } from "lucide-react";
 
+import { FIELD_INLINE } from "@/components/ui";
 import type { Lead } from "@/lib/api/leads";
 import { calledTimes, leadTitle } from "@/lib/leadLabels";
 import { isImeComposing } from "@/lib/imeEnter";
 import type { ReadAheadProps } from "@/lib/readAhead";
+
+const ICON =
+  "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:size-11";
 
 /**
  * The lead's name: a link to its screen, and — for anyone who may write — an inline edit.
@@ -63,8 +67,13 @@ export function InlineName({
   const [draft, setDraft] = useState(lead.name ?? "");
   const input = useRef<HTMLInputElement>(null);
 
+  /** The box closed on a key: the keyboard goes back to the pencil it opened from. */
+  const byKey = useRef(false);
+  const pencil = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (editing) input.current?.focus();
+    else if (byKey.current) pencil.current?.focus();
+    byKey.current = false;
   }, [editing]);
 
   // The stored value moving under an open editor means somebody else changed this lead;
@@ -81,9 +90,16 @@ export function InlineName({
     onCommit(next);
   };
 
+  const cancel = () => {
+    setDraft(lead.name ?? "");
+    setEditing(false);
+  };
+
   if (editing) {
     return (
-      <span className="block">
+      // Leaving the box saves, so cancelling needs a press that
+      // does not leave it first (`onMouseDown` keeps the focus where it is).
+      <span className="flex min-w-48 items-center gap-1">
         <input
           ref={input}
           value={draft}
@@ -96,19 +112,23 @@ export function InlineName({
             if (isImeComposing(e)) return;
             if (e.key === "Enter") {
               e.preventDefault();
+              byKey.current = true;
               commit();
             }
             if (e.key === "Escape") {
               e.preventDefault();
-              setDraft(lead.name ?? "");
-              setEditing(false);
+              byKey.current = true;
+              cancel();
             }
           }}
-          className="w-full rounded-md border border-line bg-surface px-1.5 py-0.5 text-sm text-ink"
+          className={`${FIELD_INLINE} w-full flex-1 px-2! font-normal`}
         />
-        <span className="mt-0.5 block text-meta font-normal text-ink-faint">
-          Enter to save, Escape to cancel
-        </span>
+        <button type="button" aria-label="Save the name" title="Save (Enter)" onMouseDown={(e) => e.preventDefault()} onClick={commit} className={ICON}>
+          <Check aria-hidden className="size-4" />
+        </button>
+        <button type="button" aria-label="Cancel" title="Cancel (Escape)" onMouseDown={(e) => e.preventDefault()} onClick={cancel} className={ICON}>
+          <X aria-hidden className="size-4" />
+        </button>
       </span>
     );
   }
@@ -123,7 +143,7 @@ export function InlineName({
             logs, so hard rule 6 is stricter for a link than for text. */}
         {/* The number stands in for a name nobody has given yet; "No name" told the
             owner nothing they could act on. */}
-        <Link href={href} {...readAhead} className={`hover:underline ${lead.name?.trim() ? "" : "whitespace-nowrap tabular-nums"}`}>
+        <Link href={href} {...readAhead} className={`min-w-0 hover:underline [overflow-wrap:anywhere] ${lead.name?.trim() ? "" : "whitespace-nowrap tabular-nums"}`}>
           {leadTitle(lead)}
         </Link>
         {canEdit && (
@@ -131,6 +151,7 @@ export function InlineName({
           // keeps the convention by hand: spins while the name it edited saves, and refuses
           // a press through `aria-disabled` so focus stays on it.
           <button
+            ref={pencil}
             type="button"
             aria-disabled={saving || undefined}
             aria-busy={saving || undefined}

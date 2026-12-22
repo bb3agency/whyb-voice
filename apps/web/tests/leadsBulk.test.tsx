@@ -192,7 +192,7 @@ async function lastCallTo(
 /** The batch's summary: one of several status lines on the screen, told apart by its words. */
 async function bulkSummary(): Promise<HTMLElement> {
   return vi.waitFor(() => {
-    const found = screen.getAllByRole("status").find((el) => / · of /.test(el.textContent ?? ""));
+    const found = screen.getAllByRole("status").find((el) => / changed/.test(el.textContent ?? ""));
     if (!found) throw new Error("no batch summary yet");
     return found;
   });
@@ -206,7 +206,7 @@ async function tick(name: string) {
 /** Walk the bar's two-step control: review, then apply. */
 async function review() {
   fireEvent.click(
-    await screen.findByRole("button", { name: /^Review$/ }),
+    await screen.findByRole("button", { name: /^Change (stage|owner)$/ }),
   );
 }
 
@@ -431,7 +431,7 @@ describe("the confirmation states the consequences before the click", () => {
     await review();
 
     const alert = await screen.findByRole("dialog", { name: /Set the stage to/ });
-    expect(alert.textContent).toContain("1 lead");
+    expect(alert.textContent).toContain("for 1 person?");
     expect(alert.textContent).toContain("The people you ticked.");
     // The `unchanged` bucket is promised BEFORE the run, so "3 were already there" in the
     // result is not a surprise the client reads as a fault.
@@ -511,18 +511,16 @@ describe("the result is the server's answer, and a partial failure reads as one"
 
     const summary = await bulkSummary();
     // Every number is the SERVER's, including the ones the screen never asked for.
-    expect(summary.textContent).toContain("1 lead changed");
-    expect(summary.textContent).toContain("2 failed");
-    expect(summary.textContent).toContain("of 3");
+    expect(summary.textContent).toContain("1 of 3 changed, 2 failed");
     // THE ROWS, BY NAME where we hold one — a filter-scoped batch can fail on a lead that
     // is not on this page, which is said in those words rather than by its id.
     const named = within(summary);
-    expect(named.getByText("Sita Devi")).toBeTruthy();
-    expect(named.getByText("A lead not on this page")).toBeTruthy();
+    expect(named.getByText("Sita Devi:")).toBeTruthy();
+    expect(named.getByText("Someone not on this page:")).toBeTruthy();
     expect(summary.textContent).not.toContain("lead-999");
     expect(summary.textContent).toContain("no longer on this account");
     // The one thing this must never be: a success.
-    expect(container.textContent).not.toContain("All 3 leads changed");
+    expect(container.textContent).not.toContain("3 people changed");
   });
 
   it("reports leads that were already there as a success, not a failure", async () => {
@@ -543,8 +541,7 @@ describe("the result is the server's answer, and a partial failure reads as one"
     fireEvent.click(await screen.findByRole("button", { name: /Apply to 1/ }));
 
     const summary = await bulkSummary();
-    expect(summary.textContent).toContain("7 leads changed");
-    expect(summary.textContent).toContain("3 already there");
+    expect(summary.textContent).toContain("7 of 10 changed, 3 already there");
     expect(summary.textContent).not.toContain("failed");
   });
 
@@ -566,7 +563,7 @@ describe("the result is the server's answer, and a partial failure reads as one"
     fireEvent.click(await screen.findByRole("button", { name: /Apply to 1/ }));
 
     expect((await bulkSummary()).textContent).toContain(
-      "of 140 matching",
+      "140 matching people changed",
     );
   });
 
@@ -619,7 +616,7 @@ describe("the result is the server's answer, and a partial failure reads as one"
   it("offers no owner change while the team list is missing, since only 'no owner' is left to pick", async () => {
     await renderClientPage(<LeadsPage />, routes({ "/v1/members": problem(503, { title: "Unavailable", detail: "Try later." }) }));
     await tick("Ramesh Kumar");
-    const go = () => screen.getByRole("button", { name: /^Review$/ }) as HTMLButtonElement;
+    const go = () => screen.getByRole("button", { name: /^Change (stage|owner)$/ }) as HTMLButtonElement;
     expect(go().disabled).toBe(false);
     fireEvent.change(screen.getByLabelText("Bulk action"), { target: { value: "assign" } });
     expect(go().disabled).toBe(true);
@@ -639,7 +636,7 @@ describe("inline edit says so on the row when it fails", () => {
       }),
     });
 
-    fireEvent.change(await screen.findByLabelText("Status for Ramesh Kumar"), {
+    fireEvent.change(await screen.findByLabelText("Stage for Ramesh Kumar"), {
       target: { value: "hot" },
     });
 
@@ -670,7 +667,7 @@ describe("inline edit says so on the row when it fails", () => {
       },
     });
 
-    fireEvent.change(await screen.findByLabelText("Status for Ramesh Kumar"), {
+    fireEvent.change(await screen.findByLabelText("Stage for Ramesh Kumar"), {
       target: { value: "hot" },
     });
     await vi.waitFor(() => {
@@ -682,7 +679,7 @@ describe("inline edit says so on the row when it fails", () => {
     });
 
     fail = false;
-    fireEvent.change(screen.getByLabelText("Status for Ramesh Kumar"), {
+    fireEvent.change(screen.getByLabelText("Stage for Ramesh Kumar"), {
       target: { value: "won" },
     });
     await vi.waitFor(() => {

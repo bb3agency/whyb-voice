@@ -169,7 +169,7 @@ describe("the actions that reach a person", () => {
       }),
     );
     await openMenuItem(/WhatsApp/);
-    const dialog = await screen.findByRole("dialog", { name: /Send a WhatsApp/ });
+    const dialog = await screen.findByRole("dialog", { name: "Send WhatsApp" });
     expect(await within(dialog).findByText("Connect your WhatsApp number first.")).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Send" })).toBeNull();
   });
@@ -200,11 +200,13 @@ describe("the actions that reach a person", () => {
       }),
     );
     await openMenuItem(/WhatsApp/);
-    const dialog = await screen.findByRole("dialog", { name: /Send a WhatsApp/ });
+    const dialog = await screen.findByRole("dialog", { name: "Send WhatsApp" });
     fireEvent.click(await within(dialog).findByRole("button", { name: "Send" }));
     expect(within(dialog).getAllByText("Fill this in before sending.")).toHaveLength(2);
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Ramesh" } });
     fireEvent.change(within(dialog).getByLabelText("Slot"), { target: { value: "Tue 10am" } });
+    // The message reads as it will arrive, not with its blanks.
+    expect(dialog.textContent).toContain("Hello Ramesh, your slot is Tue 10am.");
     fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/v1/leads/lead-a/whatsapp")).toBe(true));
     const sent = calls.find((c) => c.method === "POST" && c.path === "/v1/leads/lead-a/whatsapp");

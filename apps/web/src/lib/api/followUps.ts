@@ -84,10 +84,11 @@ function refresh(client: QueryClient, org: string): Promise<unknown> {
   return client.invalidateQueries({ queryKey: followUpKeys.all(org) });
 }
 
-export function useFollowUps(session: Session): UseQueryResult<FollowUpListOut> {
+export function useFollowUps(session: Session, enabled = true): UseQueryResult<FollowUpListOut> {
   return useQuery({
     queryKey: followUpKeys.list(session.orgSlug),
     queryFn: () => apiRequest<FollowUpListOut>(session, PATH),
+    enabled,
   });
 }
 
@@ -159,6 +160,39 @@ export function useEditFollowUp(
 }
 
 export type FollowUpMove = "publish" | "pause" | "resume" | "turn-off";
+
+/**
+ * Puts the draft back as it was before an edit (the Undo of "Step removed"). `after` is when the
+ * edit being undone was saved: a draft changed again since then is left alone, because putting
+ * back the older one would take that change with it.
+ */
+export function useRestoreFollowUpDraft(
+  session: Session,
+  id: string,
+): UseMutationResult<FollowUpOut, Error, { draft: FollowUpOut; after: string }> {
+  const client = useQueryClient();
+  const key = followUpKeys.one(session.orgSlug, id);
+  return useMutation({
+    mutationFn: async ({ draft, after }) => {
+      const now = await apiRequest<FollowUpOut>(session, `${PATH}/${id}`);
+      if (now.updated_at !== after) throw new Error("It was changed again since. Nothing was put back.");
+      return apiRequest<FollowUpOut>(session, `${PATH}/${id}/draft`, {
+        method: "PUT",
+        body: {
+          settings: draft.settings,
+          trigger: draft.trigger,
+          // `summary` is the server's line for showing a step; a step sent back may not carry it.
+          steps: draft.steps.map(({ summary, ...step }) => {
+            void summary;
+            return step;
+          }),
+        },
+      });
+    },
+    onSuccess: (data) => client.setQueryData(key, data),
+    onSettled: () => refresh(client, session.orgSlug),
+  });
+}
 
 /**
  * Publish, pause, resume or turn off. Publish carries the `updated_at` the person saw, so a

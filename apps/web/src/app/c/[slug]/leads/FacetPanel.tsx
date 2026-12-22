@@ -1,8 +1,12 @@
 "use client";
 
-import { Disclosure, ProblemNotice, Skeleton, formatCount } from "@/components/ui";
+import { FilterChip, ProblemNotice, Skeleton, formatCount } from "@/components/ui";
 import { TEXT_ACTION } from "@/components/console/section";
 import type { LeadFacets } from "@/lib/api/leads";
+import { capturedValue } from "@/lib/leadLabels";
+
+/** A choice in the words the table and the person's page print it in. */
+const choiceWords = (value: string) => capturedValue({ type: "enum", value }) ?? value;
 
 /**
  * The filter rail, built from the per-agent EXTRACTION SCHEMA (SURFACES §2).
@@ -32,10 +36,7 @@ export function FacetPanel({
   selected,
   onChange,
   onRetry,
-  bare = false,
 }: {
-  /** Inside another disclosure ("More filters"): the groups alone, with no second fold. */
-  bare?: boolean;
   facets: LeadFacets | undefined;
   loading: boolean;
   error: unknown;
@@ -68,10 +69,9 @@ export function FacetPanel({
   };
 
   const anySelected = Object.values(selected).some((v) => v.length);
-  const selectedCount = Object.values(selected).reduce((n, v) => n + v.length, 0);
 
-  const body = (
-      <div className="space-y-3">
+  return (
+    <div className="space-y-3">
       {anySelected && (
         <button
           type="button"
@@ -86,37 +86,24 @@ export function FacetPanel({
         <fieldset key={facet.key} className="space-y-1.5">
           {/* A PERSISTENT VISIBLE LABEL for the group. `<legend>` rather than an
               aria-label, so it is readable by everyone and not only by axe. */}
-          <legend className="text-meta font-medium text-ink">
+          <legend className="text-meta text-ink-muted">
             {facet.label}
           </legend>
           <div className="flex flex-wrap gap-1.5">
             {facet.values.map((value) => {
               const on = (selected[facet.key] ?? []).includes(value.value);
               return (
-                <label
+                <FilterChip
                   key={value.value}
-                  className={
-                    on
-                      ? "flex cursor-pointer items-center gap-1.5 rounded-full bg-brand-strong px-3 py-1 text-xs font-semibold text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 touch:min-h-11"
-                      : "flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-muted hover:bg-ink/[0.04] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand touch:min-h-11"
-                  }
-                >
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    onChange={() => toggle(facet.key, value.value)}
-                    className="h-3 w-3"
-                  />
-                  <span>{value.value}</span>
-                  {/* The count is the server's, over every OTHER filter — so it answers
-                      "what would this give me", which is the only reading that lets a
-                      person plan a click. */}
-                  <span className="tabular-nums opacity-70">{formatCount(value.count)}</span>
-                  {/* A value the data holds and the capture list no longer declares. Said
-                      out loud rather than hidden: it is filterable, it is just no longer
-                      something the agent is asked to capture. */}
-                  {!value.declared && <span className="opacity-70">· retired</span>}
-                </label>
+                  active={on}
+                  onClick={() => toggle(facet.key, value.value)}
+                  // A value the data holds and the capture list no longer declares. Said out
+                  // loud rather than hidden: it still filters, the agent just stopped asking.
+                  label={`${choiceWords(value.value)}${value.declared ? "" : " (no longer asked)"}`}
+                  // The count is the server's, over every OTHER filter, so it answers "what
+                  // would this give me" before the press.
+                  count={value.count}
+                />
               );
             })}
           </div>
@@ -129,23 +116,6 @@ export function FacetPanel({
           shown. Ask us to add one.
         </p>
       )}
-      </div>
-  );
-  if (bare) return body;
-
-  return (
-    /* DISCLOSED (UX-DOCTRINE §3): a filter used now and then, low consequence. Open by
-       itself whenever a value is chosen, so a filter in force is never out of sight, and
-       the closed state says how many fields it offers and how many are in use. */
-    <Disclosure
-      variant="inline"
-      title="Filter by what your agent captured"
-      subtitle={`${facets.facets.map((facet) => facet.label).join(", ")}${
-        anySelected ? ` · ${selectedCount} chosen` : ""
-      }`}
-      defaultOpen={anySelected}
-    >
-      {body}
-    </Disclosure>
+    </div>
   );
 }

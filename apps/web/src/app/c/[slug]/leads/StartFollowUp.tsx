@@ -1,19 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TypedConfirmation } from "@/components/typedConfirmation";
-import { FIELD_INLINE, FIELD_LABEL, NoticeBox, ProblemNotice, formatCount } from "@/components/ui";
+import { FIELD_INLINE, NoticeBox, formatCount } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import {
   FOLLOW_UP_START_MAX,
-  useFollowUps,
   useStartFollowUp,
+  type FollowUpListOut,
   type FollowUpStartOut,
   type FollowUpSummaryOut,
 } from "@/lib/api/followUps";
@@ -24,79 +23,51 @@ import { TYPED_CONFIRMATION_FROM, type BulkSelection } from "./BulkActionBar";
 /** The query parameter a Follow-up's "Start for leads" arrives with. */
 export const START_FOLLOW_UP_PARAM = "follow_up";
 
+/** The Follow-ups a person can start themselves: on, and started by hand. The others start alone. */
+export function startableByHand(list: FollowUpListOut | undefined): FollowUpSummaryOut[] {
+  return (list?.items ?? []).filter((item) => item.status === "live" && item.trigger.kind === "manual");
+}
+
+/** What a start came to, kept by the screen until dismissed. */
+export type StartedFollowUp = { followUp: FollowUpSummaryOut; result: FollowUpStartOut };
+
 /**
- * "Run a Follow-up" for the leads the table has selected (D-940): the same shape as
- * `AddToCampaign`, beside it rather than inside the bulk bar, because it starts something
- * that runs on each lead rather than changing a field. Only a Follow-up that is ON and is
- * started by hand is offered; the others start themselves. With none, the row is absent:
- * calling the picked leads is `AddToCampaign`'s "Call these leads", and a second calling
- * button with nothing behind it would only compete with it.
+ * "Run a Follow-up" in the bulk bar, for the people the table has selected (D-940). It starts
+ * something that runs on each person rather than changing a field, so it has its own
+ * confirmation and answer, as `AddToCampaign` has.
  *
- * The scope is the bulk bar's: ticked rows go as `lead_ids`, every matching lead goes as
+ * The scope is the bulk bar's: ticked rows go as `lead_ids`, everyone matching goes as
  * the table's lens with the count the person confirmed. More than one request takes comes
  * back as a plan, drawn with its own card.
  */
-interface StartFollowUpProps {
-  session: Session;
-  slug: string;
-  href: (path: string) => string;
-  selection: BulkSelection;
-  lens: LeadLens;
-  filteredTotal: number | undefined;
-  /** `leads:dispatch`. */
-  canStart: boolean;
-  startReason: string | null;
-  renderPlan: (planId: string, onDismiss: () => void) => ReactNode;
-  onStarted: () => void;
-}
-
-type Started = { followUp: FollowUpSummaryOut; result: FollowUpStartOut };
-
-export function StartFollowUp(props: StartFollowUpProps) {
-  const [result, setResult] = useState<Started | null>(null);
-  const params = useSearchParams();
-  const preselected = params.get(START_FOLLOW_UP_PARAM);
-  const active = props.selection.wholeQuery || props.selection.ids.length > 0;
-  return (
-    <>
-      {result && (
-        <StartedNotice
-          {...result}
-          slug={props.slug}
-          href={props.href}
-          renderPlan={props.renderPlan}
-          onDismiss={() => setResult(null)}
-        />
-      )}
-      {!active && preselected && !result && (
-        <NoticeBox tone="neutral" role="status">
-          Tick the leads to start the Follow-up for.
-        </NoticeBox>
-      )}
-      {/* Mounted only with a selection, so the Leads page reads no Follow-ups until then. */}
-      {active && <Chooser {...props} preselected={preselected} onResult={setResult} />}
-    </>
-  );
-}
-
-function Chooser({
+export function StartFollowUp({
   session,
+  startable,
   selection,
   lens,
   filteredTotal,
   canStart,
   startReason,
   onStarted,
-  preselected,
-  onResult,
-}: StartFollowUpProps & { preselected: string | null; onResult: (started: Started) => void }) {
-  const followUps = useFollowUps(session);
+  preselected = null,
+}: {
+  session: Session;
+  /** The Follow-ups on and started by hand (`startableByHand`), never empty. */
+  startable: FollowUpSummaryOut[];
+  selection: BulkSelection;
+  lens: LeadLens;
+  filteredTotal: number | undefined;
+  /** `leads:dispatch`. */
+  canStart: boolean;
+  startReason: string | null;
+  onStarted: (started: StartedFollowUp) => void;
+  preselected?: string | null;
+}) {
   const start = useStartFollowUp(session);
   const feedback = useActionFeedback(start, { errorDisplay: "inline" });
   const [chosenId, setChosenId] = useState(preselected ?? "");
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState("");
-  const selectId = useId();
 
   const resetStart = start.reset;
   useEffect(() => {
@@ -105,14 +76,11 @@ function Chooser({
     resetStart();
   }, [selection, resetStart]);
 
-  const startable = followUps.data
-    ? followUps.data.items.filter((item) => item.status === "live" && item.trigger.kind === "manual")
-    : [];
   const chosen = startable.find((item) => item.id === chosenId) ?? startable[0];
   const count = selection.wholeQuery ? filteredTotal : selection.ids.length;
   const needsTyping = count !== undefined && count >= TYPED_CONFIRMATION_FROM;
   const armed = count !== undefined && (!needsTyping || typed.trim() === String(count));
-  const noun = count === 1 ? "lead" : "leads";
+  const noun = count === 1 ? "person" : "people";
 
   // More than one request starts is not refused: the server approves a plan and a worker
   // starts them in batches, which the plan card below follows.
@@ -126,50 +94,35 @@ function Chooser({
         : { followUpId: chosen.id, leadIds: selection.ids },
       {
         onSuccess: (result) => {
-          onResult({ followUp: chosen, result });
           setConfirming(false);
-          onStarted();
+          onStarted({ followUp: chosen, result });
         },
       },
     );
   };
 
-  if (followUps.error != null) {
-    return <ProblemNotice error={followUps.error} onRetry={() => followUps.refetch()} />;
-  }
-  // Calling picked leads is "Call these leads" (a campaign); this row only exists for a live
-  // Follow-up that is started by hand, so it says nothing while loading or when there is none.
-  if (startable.length === 0) return null;
-
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-56">
-          <label htmlFor={selectId} className={FIELD_LABEL}>
-            Run a Follow-up
-          </label>
-          <select
-            id={selectId}
-            value={chosen?.id ?? ""}
-            onChange={(event) => setChosenId(event.target.value)}
-            className={`${FIELD_INLINE} mt-1 w-full touch:min-h-11`}
-          >
-            {startable.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <ActionButton
-          variant="secondary-sm"
-          disabled={!canStart || count === undefined || !chosen}
-          title={startReason ?? undefined}
-          onClick={() => setConfirming(true)}
-        >
-          {count === undefined ? "Start for these leads" : `Start for ${formatCount(count)} ${noun}`}
-        </ActionButton>
-      </div>
+    <>
+      <select
+        aria-label="Follow-up"
+        value={chosen?.id ?? ""}
+        onChange={(event) => setChosenId(event.target.value)}
+        className={`${FIELD_INLINE} max-w-56`}
+      >
+        {startable.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+          </option>
+        ))}
+      </select>
+      <ActionButton
+        variant="primary"
+        disabled={!canStart || count === undefined || !chosen}
+        title={startReason ?? undefined}
+        onClick={() => setConfirming(true)}
+      >
+        {count === undefined ? "Start for these people" : `Start for ${formatCount(count)} ${noun}`}
+      </ActionButton>
 
       {confirming && chosen && count !== undefined ? (
         <ConfirmDialog
@@ -183,35 +136,35 @@ function Chooser({
           onCancel={() => setConfirming(false)}
           onConfirm={run}
         >
-          <p className="font-medium text-ink">
-            {selection.wholeQuery ? "Every matching lead, not just this page." : "The leads you ticked."}
+          <p className="font-emphasis text-ink">
+            {selection.wholeQuery ? "Everyone matching, not just this page." : "The people you ticked."}
           </p>
           <p>Calls keep to your calling hours.</p>
-          <p>Leads already in it are skipped.</p>
+          <p>Anyone already in it is skipped.</p>
           {batched && <p>{`They start in batches of ${FOLLOW_UP_START_MAX}; you can follow them here.`}</p>}
           {needsTyping && (
             <TypedConfirmation phrase={String(count)} value={typed} onChange={setTyped} inputMode="numeric" />
           )}
         </ConfirmDialog>
       ) : null}
-    </div>
+    </>
   );
 }
 
-function StartedNotice({
+export function StartedNotice({
   followUp,
   result,
   slug,
   href,
   renderPlan,
   onDismiss,
-}: Started & {
+}: StartedFollowUp & {
   slug: string;
   href: (path: string) => string;
   renderPlan: (planId: string, onDismiss: () => void) => ReactNode;
   onDismiss: () => void;
 }) {
-  if (result.plan_id) return <div className="mt-1">{renderPlan(result.plan_id, onDismiss)}</div>;
+  if (result.plan_id) return <div>{renderPlan(result.plan_id, onDismiss)}</div>;
   return (
     <NoticeBox
       tone={result.started > 0 ? "ok" : "warn"}
@@ -228,7 +181,7 @@ function StartedNotice({
       }
     >
       Started “{followUp.name}” for {formatCount(result.started)}
-      {result.skipped > 0 ? ` · ${formatCount(result.skipped)} skipped` : ""}
+      {result.skipped > 0 ? ` · ${formatCount(result.skipped)} already in it or can’t start` : ""}
     </NoticeBox>
   );
 }

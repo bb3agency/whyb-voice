@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import LeadsPage from "@/app/c/[slug]/leads/page";
@@ -83,15 +83,18 @@ function routes(items: Lead[]) {
     "/v1/leads/facets": { facets: [], omitted_field_count: 0 },
     "/v1/leads/views": { items: [] },
     "/v1/lead-fields": LEAD_FIELDS_CORE_ONLY,
+    // Read once people are being chosen, for "Run a Follow-up".
+    "/v1/follow-ups": { items: [] },
   };
 }
 
-/** Make the phone media query match, as a 375px screen would. */
-function asPhone() {
+/** Answer the width queries as a screen this wide would. */
+function atWidth(px: number) {
   const original = window.matchMedia;
   window.matchMedia = ((query: string) =>
     ({
-      matches: query.includes("max-width: 767px") || query.includes("prefers-reduced-motion"),
+      matches:
+        query.includes("prefers-reduced-motion") || px <= Number(/max-width: (\d+)px/.exec(query)?.[1] ?? -1),
       media: query,
       onchange: null,
       addEventListener: () => undefined,
@@ -143,7 +146,7 @@ describe("the leads table", () => {
     const search = calls.find((c) => c.path === "/v1/leads/search");
     expect(JSON.parse(search?.body ?? "{}").columns).toBe("name,need,next_step,last_call,status");
     const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
-    expect(headers).toEqual(["", "Name", "What they want", "Next step", "Last call", "Status", "More"]);
+    expect(headers).toEqual(["", "Name", "What they want", "Next step", "Last call", "Stage", "More"]);
   });
 
   it("reads a row: the number for a nameless lead, called N times, the last call linked, who set the stage", async () => {
@@ -155,27 +158,53 @@ describe("the leads table", () => {
     expect(cells.getByText(/^Call back /)).toBeTruthy();
     const last = cells.getByRole("link", { name: "Asked for green chilli; wants a call back" });
     expect(last.getAttribute("href")).toContain("/calls/call-1");
-    expect(cells.getByText("Set after a call")).toBeTruthy();
+    expect(cells.getByTitle("Set after a call")).toBeTruthy();
     expect(row.textContent).not.toContain("repeat");
     expect(row.textContent).not.toContain("No name");
   });
 
-  it("keeps everything used now and then behind one closed 'More filters'", async () => {
-    await renderClientPage(<LeadsPage />, routes([lead()]));
-    const more = await screen.findByText("More filters");
-    expect(more.closest("details")?.hasAttribute("open")).toBe(false);
-    expect(within(more.closest("details")!).getByRole("button", { name: "Assigned to me" })).toBeTruthy();
+  it("keeps everything used now and then behind one closed 'Filters' button", async () => {
+    const { container } = await renderClientPage(<LeadsPage />, routes([lead()]));
+    const button = await screen.findByRole("button", { name: "Filters" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    const group = screen.getByRole("group", { name: "More filters" });
+    expect(within(group).getByRole("button", { name: "Assigned to me" })).toBeTruthy();
+    const region = container.querySelector(`#${CSS.escape(button.getAttribute("aria-controls")!.split(" ")[1])}`)!;
+    expect(region.className).toBe("hidden");
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(region.className).not.toContain("hidden");
+  });
+
+  it("offers a way to bring leads in, and nothing to filter, while nobody is here yet", async () => {
+    await renderClientPage(<LeadsPage />, routes([]));
+    const add = await screen.findByRole("link", { name: "Set up Leads & hours" });
+    expect(add.getAttribute("href")).toContain("/lead-sources");
+    expect(screen.queryByRole("button", { name: "Filters" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Filter by stage" })).toBeNull();
   });
 });
 
-describe("the leads table on a phone", () => {
-  it("stays a table, with the Name column pinned while the rest scrolls sideways", async () => {
-    restore = asPhone();
+describe("the leads list by width", () => {
+  it("is a table on a laptop, with the Name column pinned while the rest scrolls sideways", async () => {
+    restore = atWidth(1280);
     const { container } = await renderClientPage(<LeadsPage />, routes([lead({ name: "Lakshmi" })]));
     const name = await screen.findByRole("link", { name: "Lakshmi" });
     expect(container.querySelector("table")).not.toBeNull();
     expect(name.closest("td")?.className).toContain("sticky");
     // The scroller is the table's own named region, not the page.
     expect(name.closest("[role=region]")?.getAttribute("aria-label")).toBe("Leads");
+  });
+
+  it("is a list on a phone, and choosing people offers the same changes as the table", async () => {
+    restore = atWidth(375);
+    const { container } = await renderClientPage(<LeadsPage />, routes([lead({ name: "Lakshmi" }), lead({ id: "lead-b", name: "Ravi" })]));
+    fireEvent.click(await screen.findByRole("button", { name: "Choose people" }));
+    expect(container.querySelector("table")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Lakshmi" }));
+    expect(await screen.findByRole("button", { name: "Change stage" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("checkbox", { name: "Select Lakshmi" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change stage" })).toBeNull();
   });
 });

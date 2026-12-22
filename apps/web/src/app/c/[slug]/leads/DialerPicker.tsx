@@ -45,7 +45,7 @@ export function DialerPicker({
         <span className="font-semibold text-ink">{dialers?.[0]?.name}</span>
       )}
       {/* What every call from here is subject to: a compliance qualifier, never folded. */}
-      <span className="inline-flex basis-full items-center gap-1 sm:basis-auto">
+      <span className="inline-flex items-center gap-1">
         <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-brand-strong" />
         Checked first: do-not-call, hours, consent.
       </span>

@@ -363,7 +363,7 @@ describe("a lead's Call button (D-21, founder 5 Nov 2026)", () => {
       }),
     );
 
-    const links = await screen.findAllByRole("link", { name: /Call with AI/ });
+    const links = await screen.findAllByRole("link", { name: /Call now/ });
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/c/acme/make-a-call?lead=lead-a&agent=agent-1",
       "/c/acme/make-a-call?lead=lead-b&agent=agent-1",
@@ -416,7 +416,7 @@ describe("the counts come from the server or are not shown", () => {
         // term matches a phone number), so the route answers from what it was asked
         // rather than from a query string it no longer has.
         "POST /v1/leads/search": (call: ApiCall) =>
-          lensOf(call).status === "hot" ? HOT_PAGE : leadList([]),
+          lensOf(call).status === "hot" ? HOT_PAGE : leadList([lead()]),
         // The facet rail follows the same status chip, because it describes the same
         // table — one lens, three surfaces (`lib/api/leads.ts::lensBody`).
         "/v1/leads/facets?status=hot": { facets: [], omitted_field_count: 0 },
@@ -424,7 +424,7 @@ describe("the counts come from the server or are not shown", () => {
     );
     // The stage filter is a segmented control (D-655), so each stage is a radio whose
     // name carries the server's count after the label.
-    fireEvent.click(screen.getByRole("radio", { name: /^Goal reached/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Goal reached/ }));
     return rendered;
   }
 
@@ -888,7 +888,7 @@ describe("who owns a lead", () => {
     );
     // The status select is dead for the same reason and under the same sentence.
     expect(
-      (screen.getByLabelText(/Status for Ramesh Kumar/) as HTMLSelectElement)
+      (screen.getByLabelText(/Stage for Ramesh Kumar/) as HTMLSelectElement)
         .disabled,
     ).toBe(true);
   });
@@ -993,7 +993,7 @@ describe("who owns a lead", () => {
     // matches nothing — so the sentence is beside it rather than a dead control.
     const { container } = await renderClientPage(
       <LeadsPage />,
-      routes({ "/v1/me": { ...ME, impersonating: true } }),
+      routes({ "/v1/me": { ...ME, impersonating: true }, "POST /v1/leads/search": leadList([lead()]) }),
     );
 
     await screen.findByRole("button", { name: "Assigned to me" });
@@ -1019,7 +1019,7 @@ describe("who owns a lead", () => {
 });
 
 /**
- * The "Call with AI" control, and the two reads it stands on.
+ * The "Call now" control, and the two reads it stands on.
  *
  * `(agents.data ?? []).filter(canDial)` made an EMPTY dialer list out of a failed
  * `/v1/agents`, and `Boolean(me.data && me.data.permissions.includes("leads:dispatch")
@@ -1051,7 +1051,7 @@ describe("dispatching a call from the table, when a read did not answer", () => 
     expect(container.textContent).toContain(
       "Reload to call.",
     );
-    expect(screen.queryByRole("link", { name: /Call with AI/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Call now/ })).toBeNull();
     expect(container.textContent).not.toContain(
       "Calls go from",
     );
@@ -1073,7 +1073,7 @@ describe("dispatching a call from the table, when a read did not answer", () => 
     expect(container.textContent).toContain(
       "Couldn't check your sign-in.",
     );
-    expect(screen.queryByRole("link", { name: /Call with AI/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Call now/ })).toBeNull();
     // The owner filter goes with it, and the same sentence covers it — the chip used to
     // vanish on its own, which reads as "there is no such filter".
     expect(screen.queryByRole("button", { name: "Assigned to me" })).toBeNull();
@@ -1091,7 +1091,7 @@ describe("dispatching a call from the table, when a read did not answer", () => 
     );
 
     expect(
-      await screen.findByRole("link", { name: /Call with AI/ }),
+      await screen.findByRole("link", { name: /Call now/ }),
     ).toBeDefined();
     expect(container.textContent).toContain(
       "Calls go from",
@@ -1117,7 +1117,7 @@ describe("dispatching a call from the table, when a read did not answer", () => 
     );
 
     const select = (await screen.findByLabelText(
-      /Status for Ramesh Kumar/,
+      /Stage for Ramesh Kumar/,
     )) as HTMLSelectElement;
     expect(select.disabled).toBe(true);
     expect(

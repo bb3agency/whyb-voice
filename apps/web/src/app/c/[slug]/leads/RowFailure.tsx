@@ -1,5 +1,8 @@
 "use client";
 
+import { ApiProblem } from "@/lib/api/client";
+import type { RowEditing } from "@/lib/api/leads";
+
 /**
  * "This edit did not save", said in the row it happened to.
  *
@@ -33,21 +36,37 @@ export function errorSentence(error: unknown): string | null {
   // the API wrote for a person to read. A request that never reached the API (a dropped
   // connection, a sleeping laptop) has no `detail` at all, so it gets a sentence about
   // the connection rather than a blank cell.
-  if (error instanceof Error && error.message) return `Not saved — ${error.message}`;
+  if (error instanceof Error && error.message) return `Not saved. ${error.message}`;
   return "Not saved. Check your connection.";
 }
 
-export function RowFailure({ error }: { error: unknown }) {
+/** A rule the server refused on answers the same again, so only the rest offer another try. */
+const worthRetrying = (error: unknown) => !(error instanceof ApiProblem) || error.retryable || error.status >= 500;
+
+const ACTION =
+  "relative z-raised inline-flex items-center rounded-sm font-emphasis text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
+
+export function RowFailure({ row, leadId }: { row: Pick<RowEditing, "errorFor" | "retry" | "dismiss">; leadId: string }) {
+  const error = row.errorFor(leadId);
   const message = errorSentence(error);
   if (!message) return null;
   return (
-    // `role="alert"` because it appears after an action the person took, and a change
-    // that only exists as red text is a change a screen-reader user never learns about.
-    <span
-      role="alert"
-      className="mt-0.5 block text-meta font-normal text-danger"
-    >
-      {message}
+    <span className="mt-0.5 block text-meta font-normal">
+      {/* `role="alert"` because it appears after an action the person took, and a change
+          that only exists as red text is a change a screen-reader user never learns about. */}
+      <span role="alert" className="block text-danger">
+        {message}
+      </span>
+      <span className="flex gap-3">
+        {worthRetrying(error) ? (
+          <button type="button" className={ACTION} onClick={() => row.retry(leadId)}>
+            Try again
+          </button>
+        ) : null}
+        <button type="button" className={ACTION} onClick={() => row.dismiss(leadId)}>
+          Dismiss
+        </button>
+      </span>
     </span>
   );
 }

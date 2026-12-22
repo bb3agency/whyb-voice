@@ -4,7 +4,8 @@
  * the lead's own page read a lead the same way and a test drives it without a render.
  */
 
-import { formatIST, formatPhone } from "@/components/ui";
+import { formatDateShort, isISODate } from "@/components/arc/ist-dates";
+import { formatIST, formatPhone, istInputToInstant } from "@/components/ui";
 import type { Lead } from "@/lib/api/leads";
 import { plainWords, wordsFor } from "@/lib/plainWords";
 
@@ -69,9 +70,25 @@ export function capturedValue(field: { value?: unknown; type?: string }): string
   if (field.type === "enum" && typeof value === "string" && /^[a-z0-9]+(_[a-z0-9]+)+$/.test(value)) {
     return plainWords(value);
   }
-  if (Array.isArray(value)) return value.length ? value.map(String).join(", ") : null;
+  if (Array.isArray(value)) {
+    return value.map((part) => capturedValue({ value: part, type: field.type })).filter(Boolean).join(", ") || null;
+  }
+  if (typeof value === "string") return dateWords(value) ?? value;
   if (typeof value === "object") return objectWords(value as Record<string, unknown>);
   return String(value);
+}
+
+const WALL_CLOCK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
+
+/**
+ * A day or an instant in the form it is stored ("2026-12-19") as a person reads it ("19 Dec
+ * 2026"); `null` for anything else. A time with no zone is what the caller said, so it is India time.
+ */
+function dateWords(value: string): string | null {
+  if (isISODate(value)) return formatDateShort(value);
+  const at = WALL_CLOCK.test(value) ? istInputToInstant(value) : INSTANT.test(value) ? value : null;
+  return at === null || Number.isNaN(Date.parse(at)) ? null : formatIST(at, { year: true });
 }
 
 /** A detail captured as several parts ("Date: 4 Dec · Time: 5 pm"), never as JSON. */

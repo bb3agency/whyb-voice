@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type DragEvent } from "react";
 import { LoaderCircle } from "lucide-react";
 
-import { FIELD_INLINE, ProblemNotice, ScrollRegion, Skeleton, formatCount, formatPhone } from "@/components/ui";
+import { ProblemNotice, ScrollRegion, Skeleton, formatCount, formatPhone } from "@/components/ui";
 import { ResultChip } from "@/components/console/resultChip";
 import { TEXT_ACTION } from "@/components/console/section";
 import type { Session } from "@/lib/api/client";
@@ -24,7 +24,7 @@ import { cellValue } from "./leadsTable";
 /** How many people each stage lists before "See all in the table". */
 export const DESK_COLUMN_SIZE = 20;
 
-/** Below `sm` the desk is one stage at a time, picked above its cards. */
+/** Below `sm` the desk is one stage at a time. */
 const PHONE = "(max-width: 639px)";
 
 /** The drag payload: a lead id, under our own type so a dropped file or link is ignored. */
@@ -44,6 +44,8 @@ export type DeskProps = {
   hrefFor: (lead: Lead) => string;
   /** Opens the table on one stage. */
   onOpenStage: (stage: LeadStatus) => void;
+  /** The one stage a phone shows, from the screen's own stage picker. */
+  phoneStage: LeadStatus;
 };
 
 /**
@@ -54,39 +56,17 @@ export type DeskProps = {
  * moves with its "Stage" select, the same control and the same write as the table's row,
  * which keeps it usable by keyboard and screen reader; dragging a card onto another column
  * is a mouse shortcut for the same write, never the only way. On a phone, one stage shows
- * at a time under a stage picker, because six columns do not fit 375px.
+ * at a time, chosen in the same stage picker the list uses, because six columns do not fit 375px.
  */
 export function LeadDesk(props: DeskProps) {
-  const stageLabel = useStageLabel();
   const phone = useMediaQuery(PHONE);
-  const [stage, setStage] = useState<LeadStatus>("new");
   const nouns = useLeadNouns();
 
-  if (phone) {
-    return (
-      <div className="space-y-3">
-        <label className="flex items-center gap-2 text-meta text-ink-muted">
-          Stage
-          <select
-            value={stage}
-            onChange={(event) => setStage(event.target.value as LeadStatus)}
-            className={FIELD_INLINE}
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {stageLabel(s)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <DeskColumn {...props} stage={stage} />
-      </div>
-    );
-  }
+  if (phone) return <DeskColumn {...props} stage={props.phoneStage} />;
 
   return (
-    <ScrollRegion label={`${nouns.Leads} by stage`} className="overscroll-x-contain pb-2">
-      <div className="grid min-w-[93.75rem] auto-cols-[minmax(0,1fr)] grid-flow-col gap-3">
+    <ScrollRegion label={`${nouns.Leads} by stage`} className="relative overscroll-x-contain pb-2">
+      <div className="grid min-w-[70rem] auto-cols-[minmax(0,1fr)] grid-flow-col gap-3">
         {STATUSES.map((s) => (
           <DeskColumn key={s} {...props} stage={s} />
         ))}
@@ -199,7 +179,7 @@ function DeskCard({
   const outcome = lead.last_call_id
     ? outcomeWords({ outcome_tag: lead.last_call_outcome ?? null, business_outcome_label: lead.last_call_business_outcome_label })
     : null;
-  const need = cellValue(lead, needKey);
+  const need = cellValue(lead, { key: needKey });
   const next = leadNextStep(lead);
   const saving = rows.pendingFor(lead.id);
   return (
@@ -257,7 +237,7 @@ function DeskCard({
         )}
       </div>
       {readOnly && readOnlyReason ? <p className="sr-only">{readOnlyReason}</p> : null}
-      <RowFailure error={rows.errorFor(lead.id)} />
+      <RowFailure row={rows} leadId={lead.id} />
     </li>
   );
 }

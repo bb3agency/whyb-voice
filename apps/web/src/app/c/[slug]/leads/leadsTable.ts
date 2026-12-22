@@ -1,5 +1,5 @@
 import { stageLabel } from "@/lib/goalStage";
-import { leadNextStep, sourceLabel } from "@/lib/leadLabels";
+import { capturedValue, leadNextStep, sourceLabel } from "@/lib/leadLabels";
 import { lookup } from "@/lib/lookup";
 import { type Lead, type LeadColumn, type LeadLens } from "@/lib/api/leads";
 
@@ -38,7 +38,13 @@ import { STATUSES } from "./StatusSelect";
  * it is hovered. `tests/responsive.test.ts` pins it.
  */
 export const INLINE_EDIT =
-  "touch:min-h-11 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-xs text-ink";
+  "touch:min-h-11 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm text-ink";
+
+/**
+ * Below 1024px the leads are a swipeable list, not a table (different markup, so a query):
+ * beside the menu, five columns and the row's actions do not fit a tablet.
+ */
+export const LEADS_AS_LIST = "(max-width: 1023px)";
 
 /**
  * Rows per request, named because the bulk bar has to talk about it.
@@ -98,16 +104,20 @@ export function exportRefusal(
   return null;
 }
 
-export function cellValue(lead: Lead, key: string): string {
+/** A captured detail in the same words as the person's own page (`capturedValue`); "—" for none. */
+export function cellValue(lead: Lead, { key, type }: { key: string; type?: LeadColumn["type"] }): string {
   // `lookup`, not `data[key]`: `data` arrives from JSON.parse and therefore inherits
   // Object.prototype, so an extraction field keyed `constructor` — a client's own field
   // name, which nothing on our side constrains — would print
   // `function Object() { [native code] }` into the cell (src/lib/lookup.ts).
   const data: Record<string, unknown> = lead.data ?? {};
-  const value = lookup(data, key);
-  if (value === null || value === undefined || value === "") return "—";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  return String(value);
+  return capturedValue({ value: lookup(data, key), type }) ?? "—";
+}
+
+/** A column's name on screen. The server's label heads the CSV; here a stage is a "Stage", as it is
+ *  on every other part of the console. */
+export function columnName(column: Pick<LeadColumn, "key" | "kind" | "label">): string {
+  return column.kind === "fixed" && column.key === "status" ? "Stage" : column.label;
 }
 
 /** Per-column cell styling. A column's LOOK follows its kind, so a client who moves
@@ -124,7 +134,7 @@ export function cellClass(column: LeadColumn): string {
       return "tabular-nums text-ink-muted";
     case "created_at":
     case "updated_at":
-      return "whitespace-nowrap text-xs text-ink-faint";
+      return "whitespace-nowrap text-ink-muted";
     default:
       return "text-ink-muted";
   }
@@ -181,7 +191,10 @@ export function sortFor(
     default:
       return {
         value: (lead) => {
-          const shown = cellValue(lead, column.key);
+          // A day sorts by its stored form, which is in date order; its words are not.
+          const raw = lookup((lead.data ?? {}) as Record<string, unknown>, column.key);
+          if (typeof raw === "number" || (column.type === "date" && typeof raw === "string")) return raw;
+          const shown = cellValue(lead, column);
           return shown === "—" ? null : shown;
         },
         kind: "text",

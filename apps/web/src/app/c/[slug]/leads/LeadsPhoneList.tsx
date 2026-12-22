@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 import { ResultChip } from "@/components/console/resultChip";
+import { TEXT_ACTION } from "@/components/console/section";
 import { SwipeActions } from "@/components/arc/swipe-actions";
 import { MonoValue, formatIST, formatPhone } from "@/components/ui";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { outcomeWords } from "@/lib/callReview";
 import { leadNextStep } from "@/lib/leadLabels";
 import { useStageLabel } from "@/lib/api/leadStages";
+import type { Lead, LeadColumn } from "@/lib/api/leads";
 import { stageResult } from "@/lib/resultTone";
 
 import { LastCallChip } from "./LastCallChip";
@@ -21,59 +24,102 @@ import type { LeadRowKit } from "./leadRowKit";
  * when on the right, with the follow-up actions a swipe away (right: call now; left: mark,
  * call back later, WhatsApp). The row fits the screen, so a sideways swipe only ever means
  * the actions. The business's own captured fields follow as one quiet line; the full set
- * is on the lead's own screen. No select box: picking many is the wider table's job.
+ * is on the lead's own screen. "Choose people" puts a tick box on every row, for the same
+ * bulk bar as the table.
  */
-export function LeadsPhoneList({ kit }: { kit: LeadRowKit }) {
-  const { items, columns, rowFailure, hrefFor, readAhead, followUp, targetOf } = kit;
+export function LeadsPhoneList({ kit, choosePeople = false }: { kit: LeadRowKit; choosePeople?: boolean }) {
+  const { items, columns, rowFailure, hrefFor, readAhead, followUp, targetOf, maySelect, ticked, setTicked, toggleRow } = kit;
   const captured = columns.filter((column) => column.kind !== "fixed");
   const nouns = useLeadNouns();
+  const [choosing, setChoosing] = useState(choosePeople);
+  const done = () => {
+    setTicked(new Set());
+    setChoosing(false);
+  };
   return (
-    <ul aria-label={nouns.Leads} className="-mx-(--panel-x,1rem) divide-y divide-line">
-      {items.map((lead) => {
-        const target = targetOf(lead);
-        const { primary, secondary } = followUp.actionsFor(target);
-        const reason = lead.last_call_headline ?? leadNextStep(lead);
-        // A lead no call has reached yet is described by its stage instead.
-        const outcome = lead.last_call_id
-          ? outcomeWords({ outcome_tag: lead.last_call_outcome ?? null, business_outcome_label: lead.last_call_business_outcome_label })
-          : null;
-        const when = formatIST(lead.last_call_at ?? lead.created_at);
-        const details = captured
-          .map((column) => ({ label: column.label, value: cellValue(lead, column.key) }))
-          .filter((detail) => detail.value !== "—")
-          .map((detail) => `${detail.label}: ${detail.value}`)
-          .join(" · ");
-        return (
-          <li key={lead.id}>
-            <SwipeActions label={target.name} primary={primary} secondary={secondary}>
-              <Link
-                href={hrefFor(lead)}
-                {...readAhead?.(lead.id)}
-                className="block min-w-0 px-(--panel-x,1rem) py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
-              >
-                <span className="flex min-w-0 items-start justify-between gap-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{target.name}</span>
-                    {lead.name ? (
-                      <MonoValue className="block text-meta tabular-nums text-ink-faint">{formatPhone(lead.phone_e164)}</MonoValue>
-                    ) : null}
-                    {reason ? <span className="mt-0.5 block line-clamp-2 text-meta text-ink-muted">{reason}</span> : null}
-                    {details ? <span title={details} className="block truncate text-meta text-ink-faint">{details}</span> : null}
-                  </span>
-                  <span className="flex max-w-[46%] shrink-0 flex-col items-end gap-1 text-right">
-                    {outcome ? <LastCallChip lead={lead} /> : <StageWord stage={lead.status} />}
-                    <span className="text-meta tabular-nums text-ink-faint">{when}</span>
-                    {/* The stage as well once a call heads the column, so every row says it. */}
-                    {outcome ? <StageWord stage={lead.status} /> : null}
-                  </span>
-                </span>
-              </Link>
-              {rowFailure(lead)}
-            </SwipeActions>
-          </li>
-        );
-      })}
-    </ul>
+    <div>
+      {maySelect ? (
+        <div className="flex items-center justify-end gap-4 pb-1">
+          {choosing ? (
+            <button type="button" className={TEXT_ACTION} onClick={() => setTicked(new Set(items.map((lead) => lead.id)))}>
+              Choose all on this page
+            </button>
+          ) : null}
+          <button type="button" className={TEXT_ACTION} onClick={choosing ? done : () => setChoosing(true)}>
+            {choosing ? "Done" : "Choose people"}
+          </button>
+        </div>
+      ) : null}
+      <ul aria-label={nouns.Leads} className="-mx-(--panel-x,1rem) divide-y divide-line">
+        {items.map((lead) => {
+          const target = targetOf(lead);
+          if (choosing)
+            return (
+              <li key={lead.id}>
+                <label className="flex cursor-pointer items-start gap-3 px-(--panel-x,1rem) py-3">
+                  <input
+                    type="checkbox"
+                    checked={ticked.has(lead.id)}
+                    onChange={() => toggleRow(lead.id)}
+                    aria-label={`Select ${target.name}`}
+                    className="mt-0.5 size-4.5 shrink-0 accent-brand-strong"
+                  />
+                  <LeadCard lead={lead} name={target.name} captured={captured} />
+                </label>
+                {rowFailure(lead)}
+              </li>
+            );
+          const { primary, secondary } = followUp.actionsFor(target);
+          return (
+            <li key={lead.id}>
+              <SwipeActions label={target.name} primary={primary} secondary={secondary}>
+                <Link
+                  href={hrefFor(lead)}
+                  {...readAhead?.(lead.id)}
+                  className="block min-w-0 px-(--panel-x,1rem) py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+                >
+                  <LeadCard lead={lead} name={target.name} captured={captured} />
+                </Link>
+                {rowFailure(lead)}
+              </SwipeActions>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Who and why on the left; how the last call ended, when, and the stage on the right. */
+function LeadCard({ lead, name, captured }: { lead: Lead; name: string; captured: LeadColumn[] }) {
+  const reason = lead.last_call_headline ?? leadNextStep(lead);
+  // A lead no call has reached yet is described by its stage instead.
+  const outcome = lead.last_call_id
+    ? outcomeWords({ outcome_tag: lead.last_call_outcome ?? null, business_outcome_label: lead.last_call_business_outcome_label })
+    : null;
+  const details = captured
+    .map((column) => ({ label: column.label, value: cellValue(lead, column) }))
+    .filter((detail) => detail.value !== "—")
+    .map((detail) => `${detail.label}: ${detail.value}`)
+    .join(" · ");
+  return (
+    <span className="flex min-w-0 flex-1 items-start justify-between gap-3 max-[22.4375rem]:flex-col max-[22.4375rem]:gap-1">
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{name}</span>
+        {lead.name ? (
+          <MonoValue className="block text-meta tabular-nums text-ink-faint">{formatPhone(lead.phone_e164)}</MonoValue>
+        ) : null}
+        {reason ? <span className="mt-0.5 line-clamp-2 text-meta text-ink-muted">{reason}</span> : null}
+        {details ? <span title={details} className="block truncate text-meta text-ink-faint">{details}</span> : null}
+      </span>
+      {/* On the narrowest phones this column goes under the name: beside it, both broke word by word. */}
+      <span className="flex max-w-[46%] shrink-0 flex-col items-end gap-1 max-[22.4375rem]:max-w-full max-[22.4375rem]:flex-row max-[22.4375rem]:flex-wrap max-[22.4375rem]:items-center">
+        {outcome ? <LastCallChip lead={lead} /> : <StageWord stage={lead.status} />}
+        <span className="whitespace-nowrap text-meta tabular-nums text-ink-faint">{formatIST(lead.last_call_at ?? lead.created_at)}</span>
+        {/* The stage as well once a call heads the column, so every row says it. */}
+        {outcome ? <StageWord stage={lead.status} /> : null}
+      </span>
+    </span>
   );
 }
 

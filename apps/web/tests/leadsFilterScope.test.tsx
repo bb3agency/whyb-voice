@@ -99,18 +99,38 @@ function leadList(items: Lead[], over: Partial<LeadList> = {}): LeadList {
   };
 }
 
+const SOMEONE: Lead = {
+  id: "lead-1",
+  name: "Ramesh Kumar",
+  phone_e164: "+919876543210",
+  status: "new",
+  source: "inbound_call",
+  status_set_by: "system",
+  data: {},
+  schema_version: 1,
+  call_count: 1,
+  is_repeat_caller: false,
+  last_call_id: null,
+  created_at: "2026-08-10T06:00:00Z",
+  updated_at: "2026-08-10T06:00:00Z",
+  assigned_to: null,
+  assigned_to_name: null,
+};
+
 /**
- * The account this suite is about: the server answers every lens with ZERO rows, exactly
- * as it correctly would for a filter that matches nothing — while `status_counts` say the
- * account is far from empty. That gap is the whole subject: the screen must not turn a
- * filtered zero into "you have no leads".
+ * The account this suite is about holds someone, and the server answers every NARROWED lens
+ * with zero rows, as it correctly would for a filter that matches nothing. That gap is the
+ * whole subject: the screen must not turn a filtered zero into "you have no leads".
  */
+const UNNARROWED = new Set(["limit", "offset", "columns", "sort", "sort_dir"]);
+const answer = (call: ApiCall) =>
+  leadList(Object.keys(lensOf(call)).every((key) => UNNARROWED.has(key)) ? [SOMEONE] : []);
 function routes(over: Record<string, unknown> = {}) {
   return {
     "/v1/me": ME,
     "/v1/agents": [],
     "/v1/members": MEMBERS,
-    "POST /v1/leads/search": leadList([]),
+    "POST /v1/leads/search": answer,
     "/v1/leads/facets": { facets: [], omitted_field_count: 0 },
     "/v1/leads/views": { items: [] },
     "/v1/lead-fields": LEAD_FIELDS_CORE_ONLY,
@@ -152,13 +172,15 @@ describe("the empty state belongs to the filters, not to the business", () => {
     await screen.findByRole("button", { name: "Assigned to me" });
 
     await filterByOwner();
+    // The page before stays, dimmed, until the filtered answer lands.
+    await screen.findByText("No people match these filters.");
 
     // The defect, in the words a client read.
     expect(container.textContent).not.toContain("Nobody here yet");
     expect(container.textContent).not.toContain(
       "Each answered call adds the caller here.",
     );
-    expect(screen.getByText("No people match these filters")).toBeTruthy();
+    expect(screen.getByText("No people match these filters.")).toBeTruthy();
     // And the way out is OFFERED, not merely named (ux-audit F-18).
     expect(
       screen.getByRole("button", { name: "Clear the filters" }),
@@ -170,12 +192,13 @@ describe("the empty state belongs to the filters, not to the business", () => {
     await screen.findByLabelText("Find leads by what they asked for");
 
     await askQuestion("3BHK in Gachibowli");
+    await screen.findByText("No answers match that question.");
 
     // The question branch always had its own title; the HINT and the button below it
     // still fell through to the unfiltered arm, so a ranked empty table told the client
     // their leads were still on their way.
     expect(container.textContent).toContain(
-      "No answers match that question",
+      "No answers match that question.",
     );
     expect(container.textContent).not.toContain(
       "Each answered call adds the caller here.",
@@ -186,9 +209,9 @@ describe("the empty state belongs to the filters, not to the business", () => {
   });
 
   it("still says 'Nobody here yet' when nothing is filtering — the sentence is not deleted", async () => {
-    const { container } = await renderClientPage(<LeadsPage />, routes());
+    const { container } = await renderClientPage(<LeadsPage />, routes({ "POST /v1/leads/search": leadList([]) }));
 
-    expect(await screen.findByText("Nobody here yet")).toBeTruthy();
+    expect(await screen.findByText("Nobody here yet.")).toBeTruthy();
     expect(container.textContent).toContain(
       "Each answered call adds the caller here.",
     );
@@ -233,7 +256,7 @@ describe("'Clear the filters' clears the filters — all of them", () => {
     });
 
     // And the screen agrees with the request it just made.
-    expect(await screen.findByText("Nobody here yet")).toBeTruthy();
+    expect(await screen.findByText("Ramesh Kumar")).toBeTruthy();
   });
 
   it("puts down the saved view those filters came from, so it can be chosen again", async () => {
@@ -386,8 +409,8 @@ describe("the call filters (D-893) are server filters on the one lens", () => {
       }),
     );
     // Narrowed by calls, emptied by the filter: never "you have no leads".
-    expect(await screen.findByText("No people match these filters")).toBeTruthy();
-    expect(screen.getByText(/More filters · 3 in use/)).toBeTruthy();
+    expect(await screen.findByText("No people match these filters.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Filters/ }).textContent).toBe("Filters· 3");
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Clear the filters" }));

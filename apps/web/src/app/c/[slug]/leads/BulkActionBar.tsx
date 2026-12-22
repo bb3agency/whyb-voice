@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { SelectionBar } from "@/components/arc/filter-toolbar";
+import { TEXT_ACTION } from "@/components/console/section";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { FIELD_INLINE, formatCount, NOTICE_BAR, NOTICE_BASE } from "@/components/ui";
 import { TypedConfirmation } from "@/components/typedConfirmation";
@@ -82,6 +83,9 @@ export interface BulkSelection {
   wholeQuery: boolean;
 }
 
+/** What the bar does to the chosen people. The last two run on them rather than change a field. */
+type BulkAct = LeadBulkAction | "campaign" | "follow_up";
+
 export const EMPTY_SELECTION: BulkSelection = { ids: [], wholeQuery: false };
 
 export function BulkActionBar({
@@ -100,6 +104,9 @@ export function BulkActionBar({
   onRun,
   onDismissResult,
   renderPlan,
+  campaign,
+  followUp,
+  startWithFollowUp = false,
 }: {
   selection: BulkSelection;
   /** The server's `total` for the current lens — `undefined` while it is unknown. */
@@ -125,9 +132,17 @@ export function BulkActionBar({
    * carries its id instead of counts; the screen draws the plan's own card for it.
    */
   renderPlan: (planId: string) => ReactNode;
+  /** `AddToCampaign`'s picker and button, drawn in this bar when that act is chosen. */
+  campaign: ReactNode;
+  /** `StartFollowUp`'s, or null when no Follow-up is started by hand. */
+  followUp: ReactNode;
+  /** A Follow-up's "Start for leads" sent the person here, so that act comes first. */
+  startWithFollowUp?: boolean;
 }) {
   const stageLabel = useStageLabel();
-  const [action, setAction] = useState<LeadBulkAction>("status");
+  const [act, setAct] = useState<BulkAct>(startWithFollowUp ? "follow_up" : "status");
+  const chosenAct: BulkAct = act === "follow_up" && !followUp ? "status" : act;
+  const action: LeadBulkAction = chosenAct === "assign" ? "assign" : "status";
   const [status, setStatus] = useState<LeadStatus>("contacted");
   /** "" is the real "Unassigned" option, which the API takes as an explicit `null`. */
   const [assignTo, setAssignTo] = useState("");
@@ -155,7 +170,7 @@ export function BulkActionBar({
 
   const summary =
     result === null ? null : result.plan_id ? (
-      <div className="mt-3">{renderPlan(result.plan_id)}</div>
+      <div>{renderPlan(result.plan_id)}</div>
     ) : (
       <BulkResultSummary result={result} nameFor={nameFor} onDismiss={onDismissResult} />
     );
@@ -172,7 +187,6 @@ export function BulkActionBar({
       <div
         role="group"
         aria-label="Bulk actions"
-        className="border-y border-line py-3"
       >
         {summary}
       </div>
@@ -183,12 +197,13 @@ export function BulkActionBar({
   const armed =
     count !== undefined && (!needsTyping || typed.trim() === String(count)) && canWrite;
 
-  const verb =
+  const people = `${formatCount(count)} ${count === 1 ? "person" : "people"}`;
+  const question =
     action === "status"
-      ? `Set the stage to “${stageLabel(status)}”`
+      ? `Set the stage to “${stageLabel(status)}” for ${people}?`
       : assignTo === ""
-        ? "Remove the owner"
-        : `Give these to ${members?.find((m) => m.id === assignTo)?.name ?? "the chosen colleague"}`;
+        ? `Remove the owner for ${people}?`
+        : `Give ${people} to ${members?.find((m) => m.id === assignTo)?.name ?? "the chosen colleague"}?`;
 
   const run = () => {
     const body: LeadBulkBody = selection.wholeQuery
@@ -212,7 +227,7 @@ export function BulkActionBar({
           appears for a set the person can already see whole. Once taken, it says which
           set is chosen, because "1,240 leads selected" alone does not say which 1,240. */}
       {selection.wholeQuery && count !== undefined ? (
-        <p className="rounded-md bg-ink/[0.03] px-4 py-2.5 text-body text-ink-muted">
+        <p className="rounded-md border border-line bg-surface px-4 py-2.5 text-body text-ink-muted">
           All {formatCount(count)} matching {count === 1 ? "person" : "people"} selected (
           {formatCount(Math.max(count - pageSize, 0))} on other pages).
         </p>
@@ -220,7 +235,7 @@ export function BulkActionBar({
         filteredTotal !== undefined &&
         selection.ids.length === pageSize &&
         filteredTotal > pageSize ? (
-        <p className="rounded-md bg-ink/[0.03] px-4 py-2.5 text-body text-ink-muted">
+        <p className="rounded-md border border-line bg-surface px-4 py-2.5 text-body text-ink-muted">
           All {formatCount(pageSize)} on this page selected.{" "}
           <button
             type="button"
@@ -244,55 +259,65 @@ export function BulkActionBar({
       >
         <select
           aria-label="Bulk action"
-          value={action}
-          onChange={(e) => setAction(e.target.value as LeadBulkAction)}
-          className={`${FIELD_INLINE} touch:min-h-11`}
+          value={chosenAct}
+          onChange={(e) => setAct(e.target.value as BulkAct)}
+          className={FIELD_INLINE}
         >
-          <option value="status">Change the stage</option>
-          <option value="assign">Change the owner</option>
+          <option value="status">Change stage</option>
+          <option value="assign">Change owner</option>
+          <option value="campaign">Add to a campaign</option>
+          {followUp ? <option value="follow_up">Run a Follow-up</option> : null}
         </select>
-        {action === "status" ? (
-          <select
-            aria-label="New stage"
-            value={status}
-            onChange={(e) => setStatus(e.target.value as LeadStatus)}
-            className={`${FIELD_INLINE} touch:min-h-11`}
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {stageLabel(s)}
-              </option>
-            ))}
-          </select>
+        {chosenAct === "campaign" ? (
+          campaign
+        ) : chosenAct === "follow_up" ? (
+          followUp
         ) : (
-          <select
-            aria-label="New owner"
-            value={assignTo}
-            onChange={(e) => setAssignTo(e.target.value)}
-            className={`${FIELD_INLINE} touch:min-h-11`}
-            // No picker when the team list did not load: an empty dropdown would say
-            // "you have no colleagues", which is a claim about the business made from
-            // a request that never landed (BUILD-LOG §52).
-            disabled={!members}
-          >
-            <option value="">Unassigned</option>
-            {(members ?? []).map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.name ?? "Unnamed member"}
-              </option>
-            ))}
-          </select>
+          <>
+            {action === "status" ? (
+              <select
+                aria-label="New stage"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as LeadStatus)}
+                className={FIELD_INLINE}
+              >
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {stageLabel(s)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <select
+                aria-label="New owner"
+                value={assignTo}
+                onChange={(e) => setAssignTo(e.target.value)}
+                className={FIELD_INLINE}
+                // No picker when the team list did not load: an empty dropdown would say
+                // "you have no colleagues", which is a claim about the business made from
+                // a request that never landed (BUILD-LOG §52).
+                disabled={!members}
+              >
+                <option value="">Unassigned</option>
+                {(members ?? []).map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name ?? "Unnamed member"}
+                  </option>
+                ))}
+              </select>
+            )}
+            <ActionButton
+              variant="primary"
+              // Without the team list the owner picker holds only its blank, which is "remove
+              // the owner": nobody chose that.
+              disabled={!canWrite || count === undefined || (action === "assign" && !members)}
+              title={writeReason ?? undefined}
+              onClick={() => setConfirming(true)}
+            >
+              {action === "status" ? "Change stage" : "Change owner"}
+            </ActionButton>
+          </>
         )}
-        <ActionButton
-          variant="primary-sm"
-          // Without the team list the owner picker holds only its blank, which is "remove
-          // the owner": nobody chose that.
-          disabled={!canWrite || count === undefined || (action === "assign" && !members)}
-          title={writeReason ?? undefined}
-          onClick={() => setConfirming(true)}
-        >
-          Review
-        </ActionButton>
       </SelectionBar>
       {count === undefined ? (
         <p className="text-meta text-ink-muted">
@@ -305,7 +330,7 @@ export function BulkActionBar({
           button. */}
       {confirming && count !== undefined ? (
         <ConfirmDialog
-          title={`${verb} for ${formatCount(count)} ${count === 1 ? "lead" : "leads"}?`}
+          title={question}
           confirmLabel={`Apply to ${formatCount(count)}`}
           tone="primary"
           pendingLabel="Applying…"
@@ -315,11 +340,11 @@ export function BulkActionBar({
           onCancel={() => setConfirming(false)}
           onConfirm={run}
         >
-          <p className="font-medium text-ink">
+          <p className="font-emphasis text-ink">
             {selection.wholeQuery ? "Everyone matching, not just this page." : "The people you ticked."}
           </p>
-          <p>Saved in each lead&rsquo;s history.</p>
-          <p>{action === "status" ? "Leads already at that stage are skipped." : "Leads they already own are skipped."}</p>
+          <p>Saved in each person&rsquo;s history.</p>
+          <p>{action === "status" ? "Anyone already at that stage is skipped." : "Anyone they already have is skipped."}</p>
           {needsTyping && (
             <TypedConfirmation phrase={String(count)} value={typed} onChange={setTyped} inputMode="numeric" />
           )}
@@ -351,8 +376,6 @@ function BulkResultSummary({
   nameFor: (leadId: string) => string | null;
   onDismiss: () => void;
 }) {
-  const noun = (n: number) => (n === 1 ? "lead" : "leads");
-  const scope = result.scope === "filter" ? "matching" : "ticked";
   // THE COUNT COMES FROM THE INVARIANT, NOT FROM THE ARRAY'S LENGTH, and the generated
   // types are what forced the distinction into the open: `failures` is optional on the
   // wire (a server-side default), so reading `result.failures.length` would render an
@@ -361,6 +384,8 @@ function BulkResultSummary({
   // `changed + unchanged + len(failures) == requested`, so the count is derivable even
   // when the list is not, and a batch that failed silently still says so.
   const failures = result.failures ?? [];
+  // The server's scope, not the one asked for: everyone the filters match, or those ticked.
+  const matching = result.scope === "filter" ? " matching" : "";
   const failed = Math.max(result.requested - result.changed - result.unchanged, failures.length);
 
   return (
@@ -368,25 +393,27 @@ function BulkResultSummary({
       role="status"
       className={
         failed
-          ? `mt-3 ${NOTICE_BASE} ${NOTICE_BAR.warn}`
-          : `mt-3 ${NOTICE_BASE} ${NOTICE_BAR.ok}`
+          ? `${NOTICE_BASE} ${NOTICE_BAR.warn}`
+          : `${NOTICE_BASE} ${NOTICE_BAR.ok}`
       }
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="flex items-start gap-2 font-medium">
-          {/* Every number here is the SERVER's — including the scope, so this sentence
-              cannot claim a set the request did not run over. */}
+        <p className="flex items-start gap-2 font-emphasis">
+          {/* Every number here is the SERVER's, so this sentence cannot claim a set the request
+              did not run over. The total is said only when not everyone changed. */}
           <span>
-            {formatCount(result.changed)} {noun(result.changed)} changed
+            {result.changed === result.requested
+              ? `${formatCount(result.changed)}${matching} ${result.changed === 1 ? "person" : "people"} changed`
+              : `${formatCount(result.changed)} of ${formatCount(result.requested)}${matching} changed`}
             {result.unchanged > 0 && `, ${formatCount(result.unchanged)} already there`}
-            {failed > 0 && `, ${formatCount(failed)} failed`} · of {formatCount(result.requested)} {scope}
+            {failed > 0 && `, ${formatCount(failed)} failed`}
           </span>
         </p>
         <button
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss this result"
-          className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 shrink-0 text-xs font-medium underline touch:min-h-11"
+          className={`${TEXT_ACTION} shrink-0`}
         >
           Dismiss
         </button>
@@ -397,10 +424,10 @@ function BulkResultSummary({
             <li key={failure.lead_id}>
               {/* Named where we can name it. A filter-scoped batch can fail on a row that
                   is not on this page; it is said so rather than shown by its id. */}
-              <span className="font-medium">
-                {nameFor(failure.lead_id) ?? "A lead not on this page"}
+              <span className="font-emphasis">
+                {nameFor(failure.lead_id) ?? "Someone not on this page"}:
               </span>{" "}
-              — {failure.reason}
+              {failure.reason}
             </li>
           ))}
         </ul>

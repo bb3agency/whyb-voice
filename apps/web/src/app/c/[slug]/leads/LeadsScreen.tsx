@@ -1,11 +1,21 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import Link from "next/link";
+import { useEffect, useId, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { useFollowUpActions } from "@/components/calls/followUpActions";
-import { FIELD_INLINE, FilterChip, ProblemNotice, RestrictionNote, Skeleton, formatCount } from "@/components/ui";
+import {
+  FIELD_INLINE,
+  FilterChip,
+  NoticeBox,
+  ProblemNotice,
+  RestrictionNote,
+  SECONDARY_BUTTON,
+  Skeleton,
+  formatCount,
+} from "@/components/ui";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
@@ -15,6 +25,7 @@ import { PlanCard } from "@/components/copilot/PlanCard";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
+import { useFollowUps } from "@/lib/api/followUps";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useClientRealm } from "@/lib/api/session";
 import { useActAccess, useMe, useWriteAccess } from "@/lib/api/hooks";
@@ -35,11 +46,17 @@ import { useLeadFields } from "@/lib/api/leadFields";
 import { lookup } from "@/lib/lookup";
 import { stageDot } from "@/lib/resultTone";
 import { useReadAhead } from "@/lib/readAhead";
-import { useVerticalExamples } from "@/lib/useVerticalExamples";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useStageLabel } from "@/lib/api/leadStages";
 
-import { AddToCampaign } from "./AddToCampaign";
-import { StartFollowUp } from "./StartFollowUp";
+import { AddToCampaign, AddedNotice, type AddedToCampaign } from "./AddToCampaign";
+import {
+  START_FOLLOW_UP_PARAM,
+  StartFollowUp,
+  StartedNotice,
+  startableByHand,
+  type StartedFollowUp,
+} from "./StartFollowUp";
 import { BulkActionBar, EMPTY_SELECTION, type BulkSelection } from "./BulkActionBar";
 import { DialerPicker } from "./DialerPicker";
 import { LeadDesk } from "./LeadDesk";
@@ -49,12 +66,15 @@ import { ExportLeads, LeadsToolbar } from "./LeadsToolbar";
 import { MoreFilters, capturedFieldsOf } from "./MoreFilters";
 import { STATUSES } from "./StatusSelect";
 import { narrowedBeyondStatus } from "./leadFilters";
-import { PAGE_SIZE, exportRefusal, scopeLabel } from "./leadsTable";
+import { LEADS_AS_LIST, PAGE_SIZE, exportRefusal, scopeLabel } from "./leadsTable";
 import { useLeadRowKit } from "./useLeadRowKit";
 import { useLeadsCopilotSurface } from "./leadsCopilotSurface";
 import { useLeadsLens } from "./useLeadsLens";
 
 type LeadsView = "table" | "desk";
+
+/** Below `sm` the filters start folded. */
+const PHONE = "(max-width: 639px)";
 
 /** Which view this browser last chose, per account. Storage can be absent or refuse. */
 function viewKey(org: string): string {
@@ -82,11 +102,10 @@ function keepView(org: string, view: LeadsView): void {
  *
  * PRIMARY JOB (UX-DOCTRINE §10): *work the queue* — find a lead, move its stage, ring it.
  *
- * Above the rows there is ONE toolbar (search, the question box, columns, export), the
- * stage chips with their counts, and a closed "More filters" holding what is used now and
- * then (owner, captured-answer filters, saved views). On a phone only search and stage stay
- * out; the rest folds behind the toolbar's "Filters" button (`LeadsToolbar`), so the rows
- * start near the top of the screen. The table starts on five columns —
+ * Above the rows there is ONE toolbar (search, the question box, columns, Filters) and the
+ * stage chips with their counts. "Filters" opens what is used now and then (owner, call and
+ * captured-answer filters, saved views; `MoreFilters`), and on a phone the question box and
+ * columns with it, so the rows start near the top of the screen. The table starts on five columns —
  * who, what they want, what is next, the last call and the stage — and the business's own
  * fields wait in the column chooser. On a phone the table scrolls sideways inside its own
  * region with the Name column pinned, and the page itself never does (founder, 10 Oct 2026).
@@ -135,7 +154,6 @@ export function LeadsScreen() {
   const mayEditLead = useWriteAccess(session, "leads:write", "edit a lead");
   const mayDispatch = useWriteAccess(session, "leads:dispatch", "call a lead from this table");
   const me = useMe(session);
-  const eg = useVerticalExamples();
   /**
    * Saving a view asks TWO questions since D-587: `leads:write` is writable in a view-as
    * session, but the server refuses the act `leads.saved_view` there — a saved view is
@@ -144,7 +162,7 @@ export function LeadsScreen() {
   const mayApplyView = useActAccess(session, "leads:write", "leads.saved_view", "save a view");
   const exportAccess = useWriteAccess(session, "calls:read_raw", "export leads");
   const mayExport = exportAccess.allowed;
-  /** Derived once and shown twice (UX-DOCTRINE §4): on the button and on the screen. */
+  /** On the button; what a question refuses is also said beside the question. */
   const exportRefused = exportRefusal(f.askTerm, mayExport, exportAccess.reason);
   const agents = useAgents(session);
   const [agentId, setAgentId] = useState("");
@@ -157,6 +175,16 @@ export function LeadsScreen() {
     setSelection(EMPTY_SELECTION);
     setBulkResult(null);
   }, [f.currentLens]);
+  // These answers outlive the selection, which is cleared once its people are handled.
+  const [added, setAdded] = useState<AddedToCampaign | null>(null);
+  const [started, setStarted] = useState<StartedFollowUp | null>(null);
+  const rowsTop = useRef<HTMLDivElement>(null);
+  const picking = selection.wholeQuery || selection.ids.length > 0;
+  /** A Follow-up's "Start for leads" arrives with its id. */
+  const followUpId = params.get(START_FOLLOW_UP_PARAM);
+  const followUps = useFollowUps(session, picking || followUpId !== null);
+  const startable = startableByHand(followUps.data);
+  const startingName = startable.find((each) => each.id === followUpId)?.name;
 
   /*
    * A page that has lost its rows steps back to the last page that has some. Marking every
@@ -255,6 +283,9 @@ export function LeadsScreen() {
     readAhead,
   });
 
+  const plan = (planId: string, onDismiss: () => void) => (
+    <PlanCard session={session} planId={planId} onDismiss={onDismiss} />
+  );
   const nameFor = (leadId: string) => {
     const lead = items.find((row) => row.id === leadId);
     return lead ? (lead.name ?? lead.phone_e164) : null;
@@ -266,7 +297,12 @@ export function LeadsScreen() {
       : `${exportTotal === 1 ? "1 person" : `${formatCount(exportTotal)} people`}: name, full phone, then these columns.`;
 
   const { moreInUse } = f;
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const phone = useMediaQuery(PHONE);
+  const asList = useMediaQuery(LEADS_AS_LIST);
+  const [filtersChosen, setFiltersChosen] = useState<boolean | null>(null);
+  // Open by itself while a filter is in force, until someone closes it. A phone has no room for
+  // that: its button carries the count.
+  const filtersOpen = filtersChosen ?? (!phone && moreInUse > 0);
   const panelId = useId();
 
   // Table first on every render the server makes; the remembered view arrives after mount,
@@ -277,7 +313,10 @@ export function LeadsScreen() {
     setView(next);
     keepView(session.orgSlug, next);
   };
-  const desk = view === "desk";
+  /** The server said this account has nobody yet, filters or not: there is nothing to narrow. */
+  const nobodyYet = leads.data?.total === 0 && !f.filtered && !f.askTerm;
+  const desk = view === "desk" && !nobodyYet;
+  const [deskStage, setDeskStage] = useState<LeadStatus>("new");
   const needLabel = leads.data?.available_columns.find((column) => column.key === needKey)?.label ?? null;
 
   const interested = stageCount("interested") ?? 0;
@@ -324,6 +363,7 @@ export function LeadsScreen() {
           <>
             <AskAssistant
               size="md"
+              label="Who to call first"
               prompt={
                 selection.wholeQuery || selection.ids.length > 0
                   ? `Summarise the ${nouns.leads} I've ticked and tell me who to call first.`
@@ -344,212 +384,166 @@ export function LeadsScreen() {
           </>
         }
       />
-      <Panel className="space-y-2 empty:hidden">
-        <RestrictionNote reason={exportRefused} />
+      <div className="space-y-2 empty:hidden">
+        <RestrictionNote reason={exportAccess.reason} />
         <RestrictionNote reason={mayEditLead.reason} />
-      </Panel>
+      </div>
 
       <Panel className="space-y-3">
-        <LeadsToolbar
-          askExample={eg.leadSearch}
-          search={f.search}
-          onSearch={f.setSearch}
-          ask={f.ask}
-          onAsk={(value) => {
-            f.setAsk(value);
-            if (value === "") f.setAskTerm("");
-          }}
-          onAskSubmit={() => {
-            f.setAskTerm(f.ask.trim());
-            f.setOffset(0);
-          }}
-          leads={leads}
-          // What the table is SHOWING: the server's resolved list once it has answered, so a
-          // column the server dropped is not shown ticked.
-          chosenColumns={leads.data?.columns.map((c) => c.key) ?? lens.columns}
-          onColumns={f.setChosenColumns}
-          filtersOpen={filtersOpen}
-          onFiltersOpen={setFiltersOpen}
-          filtersInUse={(f.askTerm ? 1 : 0) + moreInUse}
-          filtersPanelIds={`${panelId}-find ${panelId}-more`}
-        />
-
-        {/* STAGE, with the server's count for each beside it — the one filter a client
-          uses most, and the stage tally in the same place. */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <SegmentedControl
-            label="Filter by status"
-            value={f.status ?? ""}
-            onValueChange={(next) => f.setStatus(next === "" ? undefined : next)}
-            options={[
-              { value: "", label: "All" },
-              ...STATUSES.map((s) => ({
-                value: s,
-                label: stageLabel(s),
-                dot: stageDot(s),
-                count: leads.data ? formatCount(stageCount(s)) : undefined,
-              })),
-            ]}
-            className={desk ? "hidden!" : "min-w-0 max-sm:hidden!"}
-          />
-          {/* L3-12: seven stages do not fit 375px, and a strip scrolled sideways hides the
-            stages a client looks for most. A phone gets the native picker instead, with
-            the same counts; `display: none` keeps only one of the two in the page. */}
-          <label className={desk ? "hidden" : "flex min-w-0 flex-1 basis-36 items-center gap-2 text-meta text-ink-muted sm:hidden"}>
-            Stage
-            <select
-              value={f.status ?? ""}
-              onChange={(e) => f.setStatus(e.target.value === "" ? undefined : e.target.value)}
-              className={`${FIELD_INLINE} w-full min-w-0`}
-            >
-              <option value="">All</option>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {stageLabel(s)}
-                  {leads.data ? ` (${formatCount(stageCount(s))})` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <SegmentedControl
-            label="Show as"
-            value={view}
-            onValueChange={(next) => chooseView(next === "desk" ? "desk" : "table")}
-            options={[
-              { value: "table", label: "Table" },
-              { value: "desk", label: "Desk" },
-            ]}
-          />
-        </div>
-
-        {f.campaignId && (
-          <div role="group" aria-label="Campaign filter" className="flex flex-wrap items-center gap-2">
-            <FilterChip label={`One campaign's ${nouns.leads}`} active onClick={() => f.setCampaignId(undefined)} />
-            <button type="button" className={TEXT_ACTION} onClick={() => f.setCampaignId(undefined)}>
-              Show all {nouns.leads}
-            </button>
-          </div>
-        )}
-
-        <div id={`${panelId}-more`} className={filtersOpen ? undefined : "hidden sm:block"}>
-          <MoreFilters
-            inUse={moreInUse}
-            myUserId={myUserId}
-            assignedToMe={f.assignedTo !== undefined}
-            onAssignedToMe={(on) => f.setAssignedTo(on ? myUserId : undefined)}
-            impersonating={me.data?.impersonating}
-            facets={facets}
-            facetValues={f.facetValues}
-            onFacetValues={f.setFacetValues}
-            calls={f.callFilters(capturedFieldsOf(leads.data))}
-            views={savedViews}
-            activeViewId={f.activeViewId}
-            canSaveView={mayApplyView.allowed}
-            saveViewReason={mayApplyView.reason}
-            onApplyView={(view) => f.applyView(view, myUserId)}
-            viewFilters={f.viewFilters}
-            columns={f.chosenColumns ?? null}
-          />
-        </div>
-
-        {/* WHAT THE ROWS ARE when a question is in force: a ranked table looks exactly like
-          a filtered one. `semantic_truncated` is the server's own "is this all of them". */}
-        {f.askTerm && leads.data && (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
-            <p className="min-w-0 [overflow-wrap:anywhere]">
-              Best matches for <span className="font-medium text-ink">&ldquo;{f.askTerm}&rdquo;</span>
-              {leads.data.semantic_truncated ? ". There may be more." : ""}
-            </p>
-            <InfoTip label="this ranking" align="start">
-              <p>Ranked by how closely each lead&rsquo;s answers match.</p>
-              <p>Names, numbers and dates aren&rsquo;t searched here.</p>
-              <p>Use the search box and filters for those.</p>
-            </InfoTip>
-            <button
-              type="button"
-              className={TEXT_ACTION}
-              onClick={() => {
-                f.setAsk("");
-                f.setAskTerm("");
+        {nobodyYet ? null : (
+          <>
+            <LeadsToolbar
+              search={f.search}
+              onSearch={f.setSearch}
+              ask={f.ask}
+              onAsk={(value) => {
+                f.setAsk(value);
+                if (value === "") f.setAskTerm("");
               }}
-            >
-              Clear question
-            </button>
-          </div>
+              onAskSubmit={() => {
+                f.setAskTerm(f.ask.trim());
+                f.setOffset(0);
+              }}
+              leads={leads}
+              // What the table is SHOWING: the server's resolved list once it has answered, so a
+              // column the server dropped is not shown ticked.
+              chosenColumns={leads.data?.columns.map((c) => c.key) ?? lens.columns}
+              onColumns={f.setChosenColumns}
+              columnsShown={!desk}
+              filtersOpen={filtersOpen}
+              onFiltersOpen={setFiltersChosen}
+              filtersInUse={(f.askTerm ? 1 : 0) + moreInUse}
+              filtersPanelIds={`${panelId}-find ${panelId}-more`}
+            />
+
+            {/* STAGE, with the server's count for each beside it — the one filter a client
+              uses most, and the stage tally in the same place. */}
+            <div className="flex items-start gap-3">
+              <SegmentedControl
+                label="Filter by stage"
+                value={f.status ?? ""}
+                onValueChange={(next) => f.setStatus(next === "" ? undefined : next)}
+                options={[
+                  { value: "", label: "All" },
+                  ...STATUSES.map((s) => ({
+                    value: s,
+                    label: stageLabel(s),
+                    dot: stageDot(s),
+                    count: leads.data ? formatCount(stageCount(s)) : undefined,
+                  })),
+                ]}
+                className={desk ? "hidden!" : "min-w-0 flex-1 max-sm:hidden!"}
+              />
+              {/* L3-12: seven stages do not fit 375px, and a strip scrolled sideways hides the
+                stages a client looks for most. A phone gets the native picker instead, with
+                the same counts; `display: none` keeps only one of the two in the page. */}
+              <label className="flex min-w-0 flex-1 items-center gap-2 text-meta text-ink-muted sm:hidden">
+                Stage
+                <select
+                  value={desk ? deskStage : (f.status ?? "")}
+                  onChange={(e) => {
+                    if (desk) setDeskStage(e.target.value as LeadStatus);
+                    else f.setStatus(e.target.value === "" ? undefined : e.target.value);
+                  }}
+                  className={`${FIELD_INLINE} w-full min-w-0`}
+                >
+                  {/* The desk shows one stage at a time on a phone, so there is no "All" there. */}
+                  {desk ? null : <option value="">All</option>}
+                  {STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {stageLabel(s)}
+                      {leads.data ? ` (${formatCount(stageCount(s))})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <SegmentedControl
+                className="ml-auto shrink-0"
+                label="Show as"
+                value={view}
+                onValueChange={(next) => chooseView(next === "desk" ? "desk" : "table")}
+                options={[
+                  { value: "table", label: asList ? "List" : "Table" },
+                  { value: "desk", label: "Desk" },
+                ]}
+              />
+            </div>
+
+            {f.campaignId && (
+              <div role="group" aria-label="Campaign filter" className="flex flex-wrap items-center gap-2">
+                <FilterChip label={`One campaign's ${nouns.leads}`} active onClick={() => f.setCampaignId(undefined)} />
+                <button type="button" className={TEXT_ACTION} onClick={() => f.setCampaignId(undefined)}>
+                  Show all {nouns.leads}
+                </button>
+              </div>
+            )}
+
+            <div id={`${panelId}-more`} className={filtersOpen ? undefined : "hidden"}>
+              <MoreFilters
+                myUserId={myUserId}
+                assignedToMe={f.assignedTo !== undefined}
+                onAssignedToMe={(on) => f.setAssignedTo(on ? myUserId : undefined)}
+                impersonating={me.data?.impersonating}
+                facets={facets}
+                facetValues={f.facetValues}
+                onFacetValues={f.setFacetValues}
+                calls={f.callFilters(capturedFieldsOf(leads.data))}
+                views={savedViews}
+                activeViewId={f.activeViewId}
+                canSaveView={mayApplyView.allowed}
+                saveViewReason={mayApplyView.reason}
+                onApplyView={(view) => f.applyView(view, myUserId)}
+                viewFilters={f.viewFilters}
+                columns={f.chosenColumns ?? null}
+              />
+            </div>
+
+            {/* WHAT THE ROWS ARE when a question is in force: a ranked table looks exactly like
+              a filtered one. `semantic_truncated` is the server's own "is this all of them". */}
+            {f.askTerm && leads.data && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
+                <p className="min-w-0 [overflow-wrap:anywhere]">
+                  Best matches for <span className="font-emphasis text-ink">&ldquo;{f.askTerm}&rdquo;</span>
+                  {leads.data.semantic_truncated ? ". There may be more." : ""}
+                  {/* Here rather than at the top of the page, which pushed the box being typed in down. */}
+                  {mayExport && exportRefused ? ` ${exportRefused}` : ""}
+                </p>
+                <InfoTip label="this ranking" align="start">
+                  <p>Ranked by how closely each lead&rsquo;s answers match.</p>
+                  <p>Names, numbers and dates aren&rsquo;t searched here.</p>
+                  <p>Use the search box and filters for those.</p>
+                </InfoTip>
+                <button
+                  type="button"
+                  className={TEXT_ACTION}
+                  onClick={() => {
+                    f.setAsk("");
+                    f.setAskTerm("");
+                  }}
+                >
+                  Clear question
+                </button>
+              </div>
+            )}
+
+            {/* Which agent rings a person from this table, and the checks every such call passes:
+              beside the rows it qualifies, and never folded away. */}
+            <DialerPicker
+              // Said once: with the list itself failed, its own notice is the one to act on.
+              unavailable={leads.error && !leads.data ? null : unavailable}
+              canCall={canCall}
+              dialers={dialers}
+              selectedAgentId={selectedAgentId}
+              onSelect={setAgentId}
+            />
+          </>
         )}
 
-        {/* Which agent rings a person from this table, and the checks every such call passes:
-          beside the rows it qualifies, and never folded away. */}
-        <DialerPicker
-          unavailable={unavailable}
-          canCall={canCall}
-          dialers={dialers}
-          selectedAgentId={selectedAgentId}
-          onSelect={setAgentId}
-        />
-
-        <BulkActionBar
-          selection={selection}
-          // `undefined` while unknown: the confirmation states how many rows it changes,
-          // and a manufactured 0 there is the one number nobody would question (§52).
-          filteredTotal={leads.data?.total}
-          pageSize={items.length}
-          members={members.data}
-          canWrite={mayEditLead.allowed}
-          writeReason={mayEditLead.reason}
-          runStatus={bulkRun.status}
-          error={bulk.error}
-          result={bulkResult}
-          nameFor={nameFor}
-          onSelectWholeQuery={() => setSelection({ ids: [], wholeQuery: true })}
-          onClear={() => setSelection(EMPTY_SELECTION)}
-          onDismissResult={() => setBulkResult(null)}
-          renderPlan={(planId) => (
-            <PlanCard session={session} planId={planId} onDismiss={() => setBulkResult(null)} />
-          )}
-          onRun={(body) =>
-            bulk.mutate(
-              { lens, body },
-              {
-                onSuccess: (result) => {
-                  setBulkResult(result);
-                  // The selection is spent; leaving it ticked invites a second run.
-                  setSelection(EMPTY_SELECTION);
-                },
-              },
-            )
-          }
-        />
-
-        <AddToCampaign
-          session={session}
-          slug={session.orgSlug}
-          href={href}
-          selection={selection}
-          lens={lens}
-          filteredTotal={leads.data?.total}
-          canAdd={mayDispatch.allowed}
-          addReason={mayDispatch.reason}
-          renderPlan={(planId, onDismiss) => (
-            <PlanCard session={session} planId={planId} onDismiss={onDismiss} />
-          )}
-          onAdded={() => setSelection(EMPTY_SELECTION)}
-        />
-
-        <StartFollowUp
-          session={session}
-          slug={session.orgSlug}
-          href={href}
-          selection={selection}
-          lens={lens}
-          filteredTotal={leads.data?.total}
-          canStart={mayDispatch.allowed}
-          startReason={mayDispatch.reason}
-          renderPlan={(planId, onDismiss) => (
-            <PlanCard session={session} planId={planId} onDismiss={onDismiss} />
-          )}
-          onStarted={() => setSelection(EMPTY_SELECTION)}
-        />
+        {!picking && followUpId && !started ? (
+          <NoticeBox tone="neutral" role="status">
+            {startingName ? `Tick the people for “${startingName}”.` : "Tick the people to start the Follow-up for."}
+          </NoticeBox>
+        ) : null}
 
         {leads.error && <ProblemNotice what={leads.data ? undefined : `Your ${nouns.leads} did not load.`} error={leads.error} onRetry={() => leads.refetch()} />}
         {/* The team list failing leaves the rows fine and only the owner picker dead. */}
@@ -560,22 +554,131 @@ export function LeadsScreen() {
         {desk ? null : leads.isLoading ? (
           <Skeleton rows={6} label={`Loading your ${nouns.leads}`} />
         ) : !leads.data ? null : (
+          // The page before stands in while the next one is read; it is dimmed, never passed off as it.
+          <div
+            ref={rowsTop}
+            aria-busy={leads.isPlaceholderData || undefined}
+            className={`scroll-mt-4 transition-opacity ${leads.isPlaceholderData ? "opacity-50" : ""}`}
+          >
           <LeadTable
             kit={kit}
+            choosePeople={followUpId !== null}
+            addSource={
+              <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={SECONDARY_BUTTON}>
+                Set up Leads &amp; hours
+              </Link>
+            }
             partialNote={
               leads.data.total > items.length
                 ? `Sorted within this page's ${formatCount(items.length)} leads.`
                 : undefined
             }
           />
+          </div>
         )}
+        {/* Under the rows and held at the foot of the screen, so ticking somebody moves no row. */}
+        <div className="sticky bottom-0 z-sticky space-y-2 empty:hidden">
+          {added ? (
+            <AddedNotice
+              {...added}
+              slug={session.orgSlug}
+              href={href}
+              onDismiss={() => setAdded(null)}
+              renderPlan={plan}
+            />
+          ) : null}
+          {started ? (
+            <StartedNotice
+              {...started}
+              slug={session.orgSlug}
+              href={href}
+              onDismiss={() => setStarted(null)}
+              renderPlan={plan}
+            />
+          ) : null}
+          {followUps.error != null && picking ? (
+            <ProblemNotice what="Your Follow-ups did not load." error={followUps.error} onRetry={() => followUps.refetch()} />
+          ) : null}
+          <BulkActionBar
+            selection={selection}
+            // `undefined` while unknown: the confirmation states how many rows it changes,
+            // and a manufactured 0 there is the one number nobody would question (§52).
+            filteredTotal={leads.data?.total}
+            pageSize={items.length}
+            members={members.data}
+            canWrite={mayEditLead.allowed}
+            writeReason={mayEditLead.reason}
+            runStatus={bulkRun.status}
+            error={bulk.error}
+            result={bulkResult}
+            nameFor={nameFor}
+            onSelectWholeQuery={() => setSelection({ ids: [], wholeQuery: true })}
+            onClear={() => setSelection(EMPTY_SELECTION)}
+            onDismissResult={() => setBulkResult(null)}
+            renderPlan={(planId) => plan(planId, () => setBulkResult(null))}
+            onRun={(body) =>
+              bulk.mutate(
+                { lens, body },
+                {
+                  onSuccess: (result) => {
+                    setBulkResult(result);
+                    // The selection is spent, and leaving it ticked invites a second run. Only
+                    // the ones that failed stay ticked, to be opened or tried again.
+                    const failed = new Set((result.failures ?? []).map((failure) => failure.lead_id));
+                    const ids = items.map((lead) => lead.id).filter((id) => failed.has(id));
+                    setSelection(ids.length > 0 ? { ids, wholeQuery: false } : EMPTY_SELECTION);
+                  },
+                },
+              )
+            }
+            campaign={
+              <AddToCampaign
+                session={session}
+                slug={session.orgSlug}
+                href={href}
+                selection={selection}
+                lens={lens}
+                filteredTotal={leads.data?.total}
+                canAdd={mayDispatch.allowed}
+                addReason={mayDispatch.reason}
+                onAdded={(next) => {
+                  setAdded(next);
+                  setSelection(EMPTY_SELECTION);
+                }}
+              />
+            }
+            startWithFollowUp={followUpId !== null}
+            followUp={
+              startable.length > 0 ? (
+                <StartFollowUp
+                  session={session}
+                  startable={startable}
+                  preselected={followUpId}
+                  selection={selection}
+                  lens={lens}
+                  filteredTotal={leads.data?.total}
+                  canStart={mayDispatch.allowed}
+                  startReason={mayDispatch.reason}
+                  onStarted={(next) => {
+                    setStarted(next);
+                    setSelection(EMPTY_SELECTION);
+                  }}
+                />
+              ) : null
+            }
+          />
+        </div>
+
         {!desk && (
           <LeadsFooter
             leads={leads}
             items={items}
             offset={f.offset}
             lens={lens}
-            onOffsetChange={f.setOffset}
+            onOffsetChange={(next) => {
+              f.setOffset(next);
+              rowsTop.current?.scrollIntoView?.({ block: "start" });
+            }}
           />
         )}
       </Panel>
@@ -590,6 +693,7 @@ export function LeadsScreen() {
           readOnlyReason={mayEditLead.reason}
           needKey={needKey}
           needLabel={needLabel}
+          phoneStage={deskStage}
           hrefFor={kit.hrefFor}
           onOpenStage={(stage) => {
             chooseView("table");

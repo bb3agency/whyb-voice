@@ -1,12 +1,12 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 
 import { DateRangePicker, type DateRange } from "@/components/arc/calendar";
 import { SavedViewBar } from "@/components/console/savedViewBar";
-import { TEXT_ACTION } from "@/components/console/section";
-import { Disclosure, FIELD, FIELD_INLINE, FIELD_LABEL, FilterChip, istDateStamp } from "@/components/ui";
+import { Field } from "@/components/arc/field";
+import { FIELD, FilterChip, SECONDARY_BUTTON, istDateStamp } from "@/components/ui";
 import {
   useDeleteView,
   useSaveView,
@@ -25,14 +25,12 @@ import { daysBetween } from "@/components/arc/ist-dates";
 import { FacetPanel } from "./FacetPanel";
 
 /**
- * EVERYTHING USED NOW AND THEN, behind one fold (UX-DOCTRINE §3: low consequence, touched
- * rarely): the owner filter, the filters over calls and captured answers, and saved views.
- * Its title says how many of them are narrowing the rows, and it opens by itself while one
- * is, so a filter in force is never out of sight. The stage chips stay outside it: they
- * are the filter a client uses most.
+ * EVERYTHING USED NOW AND THEN, behind the toolbar's "Filters" button (UX-DOCTRINE §3: low
+ * consequence, touched rarely): the owner filter, the filters over calls and captured
+ * answers, and saved views. The button says how many of them are narrowing the rows. The
+ * stage chips stay outside it: they are the filter a client uses most.
  */
 export function MoreFilters({
-  inUse,
   myUserId,
   assignedToMe,
   onAssignedToMe,
@@ -49,7 +47,6 @@ export function MoreFilters({
   columns,
   calls,
 }: {
-  inUse: number;
   /** The signed-in person's id; no id, no "Assigned to me". */
   myUserId: string | undefined;
   assignedToMe: boolean;
@@ -77,64 +74,55 @@ export function MoreFilters({
     (range): range is DateRange => range !== null && endsToday(range, today),
   );
   return (
-    <Disclosure
-      variant="inline"
-      headingLevel={2}
-      title={inUse > 0 ? `More filters · ${inUse} in use` : "More filters"}
-      defaultOpen={inUse > 0}
-      className="border-t border-line"
-    >
-      <div className="space-y-5 pb-4">
-        {myUserId && (
-          <div className="space-y-1">
-            <div role="group" aria-label="Filter by owner">
-              <FilterChip
-                label="Assigned to me"
-                active={assignedToMe}
-                onClick={() => onAssignedToMe(!assignedToMe)}
-              />
-            </div>
-            {/* An operator is a real person with a real id, so the chip works; it simply
-                cannot match, because leads are owned by the client's own team. */}
-            {impersonating && (
-              <p className="text-meta text-ink-muted">
-                Operator view: no leads are yours.
-              </p>
-            )}
+    <div role="group" aria-label="More filters" className="space-y-5 border-t border-line py-4">
+      {myUserId && (
+        <div className="space-y-1">
+          <div role="group" aria-label="Filter by owner">
+            <FilterChip
+              label="Assigned to me"
+              active={assignedToMe}
+              onClick={() => onAssignedToMe(!assignedToMe)}
+            />
           </div>
-        )}
-        <CallFilters {...calls} />
-        <FacetPanel
-          bare
-          facets={facets.data}
-          loading={facets.isLoading}
-          error={facets.error}
-          selected={facetValues}
-          onChange={onFacetValues}
-          onRetry={() => facets.refetch()}
-        />
-        <SavedViewBar<SavedView, SavedViewBody>
-          views={views.data}
-          error={views.error}
-          activeViewId={activeViewId}
-          canWrite={canSaveView}
-          writeReason={saveViewReason}
-          onApply={onApplyView}
-          bodyFor={(name, rolling) => ({ name, filters: viewFilters(rolling), columns })}
-          session={session}
-          useSave={useSaveView}
-          useRemove={useDeleteView}
-          allLabel="Everyone (no view)"
-          describe={(view) => describeLeadView(view.filters)}
-          notice={staleNotice}
-          rollingNote={
-            moving.length
-              ? `saved as the last ${moving.map((range) => daysBetween(range.start, range.end)).join(" and ")} days, so it stays up to date`
-              : null
-          }
-        />
-      </div>
-    </Disclosure>
+          {/* An operator is a real person with a real id, so the chip works; it simply
+              cannot match, because leads are owned by the client's own team. */}
+          {impersonating && (
+            <p className="text-meta text-ink-muted">
+              Operator view: no leads are yours.
+            </p>
+          )}
+        </div>
+      )}
+      <CallFilters {...calls} />
+      <FacetPanel
+        facets={facets.data}
+        loading={facets.isLoading}
+        error={facets.error}
+        selected={facetValues}
+        onChange={onFacetValues}
+        onRetry={() => facets.refetch()}
+      />
+      <SavedViewBar<SavedView, SavedViewBody>
+        views={views.data}
+        error={views.error}
+        activeViewId={activeViewId}
+        canWrite={canSaveView}
+        writeReason={saveViewReason}
+        onApply={onApplyView}
+        bodyFor={(name, rolling) => ({ name, filters: viewFilters(rolling), columns })}
+        session={session}
+        useSave={useSaveView}
+        useRemove={useDeleteView}
+        allLabel="Everyone (no view)"
+        describe={(view) => describeLeadView(view.filters)}
+        notice={staleNotice}
+        rollingNote={
+          moving.length
+            ? `saved as the last ${moving.map((range) => daysBetween(range.start, range.end)).join(" and ")} days, so it stays up to date`
+            : null
+        }
+      />
+    </div>
   );
 }
 
@@ -222,7 +210,7 @@ function CallFilters({
   const today = istDateStamp();
   return (
     <div className="space-y-3">
-      <div role="group" aria-label="Filter by when and by calls" className="flex flex-wrap items-end gap-3">
+      <div role="group" aria-label="Filter by when and by calls" className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
         <DateRangePicker
           label="Came in"
           value={created}
@@ -259,29 +247,33 @@ function CallFilters({
           options={FOLLOW_UP}
           onChange={(next) => onFollowUp(FOLLOW_UP.find((f) => f.value === next)?.value)}
         />
-        <label className="block min-w-0">
-          <span className="text-meta font-medium text-ink">Call-back</span>
-          <select
-            value={callbackOpen === undefined ? "" : String(callbackOpen)}
-            onChange={(e) => onCallbackOpen(e.target.value === "" ? undefined : e.target.value === "true")}
-            className={`${FIELD} w-auto max-w-full`}
-          >
-            <option value="">Any</option>
-            <option value="true">Waiting</option>
-            <option value="false">None waiting</option>
-          </select>
-        </label>
-        <label className="block min-w-0">
-          <span className="text-meta font-medium text-ink">Test calls</span>
-          <select
-            value={testCalls ? "include" : "leave_out"}
-            onChange={(e) => onTestCalls(e.target.value === "include")}
-            className={`${FIELD} w-auto max-w-full`}
-          >
-            <option value="include">Include</option>
-            <option value="leave_out">Leave out</option>
-          </select>
-        </label>
+        <Field label="Call-back">
+          {(control) => (
+            <select
+              {...control}
+              value={callbackOpen === undefined ? "" : String(callbackOpen)}
+              onChange={(e) => onCallbackOpen(e.target.value === "" ? undefined : e.target.value === "true")}
+              className={FIELD}
+            >
+              <option value="">Any</option>
+              <option value="true">Waiting</option>
+              <option value="false">None waiting</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Test calls">
+          {(control) => (
+            <select
+              {...control}
+              value={testCalls ? "include" : "leave_out"}
+              onChange={(e) => onTestCalls(e.target.value === "include")}
+              className={FIELD}
+            >
+              <option value="include">Include</option>
+              <option value="leave_out">Leave out</option>
+            </select>
+          )}
+        </Field>
       </div>
       <CapturedFilters captured={captured} onCaptured={onCaptured} fields={capturedFields} />
     </div>
@@ -300,21 +292,23 @@ function Choice({
   onChange: (next: string | undefined) => void;
 }) {
   return (
-    <label className="block min-w-0">
-      <span className="text-meta font-medium text-ink">{label}</span>
-      <select
-        value={value ?? ""}
-        onChange={(e) => onChange(e.target.value || undefined)}
-        className={`${FIELD} w-auto max-w-full`}
-      >
-        <option value="">Any</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Field label={label}>
+      {(control) => (
+        <select
+          {...control}
+          value={value ?? ""}
+          onChange={(e) => onChange(e.target.value || undefined)}
+          className={FIELD}
+        >
+          <option value="">Any</option>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
 
@@ -334,7 +328,6 @@ function CapturedFilters({
   onCaptured: (next: CapturedFilter[]) => void;
   fields: { key: string; label: string }[];
 }) {
-  const ids = useId();
   const [key, setKey] = useState("");
   const [value, setValue] = useState("");
   const labelOf = (k: string) => fields.find((f) => f.key === k)?.label ?? k.replaceAll("_", " ");
@@ -352,7 +345,7 @@ function CapturedFilters({
                 type="button"
                 onClick={() => onCaptured(captured.filter((_, i) => i !== index))}
                 aria-label={`Remove filter: ${labelOf(c.key)} contains ${c.value}`}
-                className="press inline-flex max-w-full items-center gap-1.5 rounded-full border border-ink bg-ink/[0.06] px-3 py-1.5 text-xs font-medium text-ink touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+                className="press inline-flex max-w-full items-center gap-1.5 rounded-full border border-ink bg-ink/[0.06] px-3 py-1.5 text-xs font-emphasis text-ink touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
                 <span className="min-w-0 text-left [overflow-wrap:anywhere]">
                   {labelOf(c.key)} {c.op === "equals" ? "is" : "contains"} “{c.value}”
@@ -366,7 +359,7 @@ function CapturedFilters({
       {fields.length > 0 && !full && (
         <form
           noValidate
-          className="flex flex-wrap items-end gap-2"
+          className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4"
           onSubmit={(e) => {
             e.preventDefault();
             const text = value.trim();
@@ -375,33 +368,30 @@ function CapturedFilters({
             setValue("");
           }}
         >
-          <label htmlFor={`${ids}-key`} className="block min-w-0">
-            <span className={FIELD_LABEL}>Detail</span>
-            <select
-              id={`${ids}-key`}
-              value={chosenKey}
-              onChange={(e) => setKey(e.target.value)}
-              className={`${FIELD_INLINE} mt-1 block max-w-full`}
-            >
-              {fields.map((f) => (
-                <option key={f.key} value={f.key}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label htmlFor={`${ids}-value`} className="block min-w-0">
-            <span className={FIELD_LABEL}>Contains</span>
-            <input
-              id={`${ids}-value`}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              maxLength={200}
-              autoComplete="off"
-              className={`${FIELD_INLINE} mt-1 block w-40 max-w-full`}
-            />
-          </label>
-          <button type="submit" disabled={!value.trim()} className={TEXT_ACTION}>
+          <Field label="Detail">
+            {(control) => (
+                <select {...control} value={chosenKey} onChange={(e) => setKey(e.target.value)} className={FIELD}>
+                  {fields.map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+            )}
+          </Field>
+          <Field label="Contains">
+            {(control) => (
+                <input
+                  {...control}
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                  maxLength={200}
+                  autoComplete="off"
+                  className={FIELD}
+                />
+            )}
+          </Field>
+          <button type="submit" disabled={!value.trim()} className={`${SECONDARY_BUTTON} justify-self-start`}>
             Add filter
           </button>
         </form>

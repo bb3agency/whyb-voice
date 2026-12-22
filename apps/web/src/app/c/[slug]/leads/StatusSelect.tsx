@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, LoaderCircle } from "lucide-react";
 
 import { RESULT_CHIP } from "@/components/console/resultChip";
 import type { LeadStatus } from "@/lib/api/leads";
@@ -61,7 +61,13 @@ export function StatusSelect({
  * still the native select: keyboard, screen reader and a phone's picker are unchanged. The marks
  * are `ResultChip`'s: hollow for a lead nobody has worked, a tick for one that is won.
  */
-export function StageChipSelect(props: Omit<Parameters<typeof StatusSelect>[0], "className">) {
+export function StageChipSelect({
+  saving = false,
+  ...props
+}: Omit<Parameters<typeof StatusSelect>[0], "className"> & {
+  /** The stage shown is on its way to the server. */
+  saving?: boolean;
+}) {
   const { family, mark } = stageResult(props.value);
   return (
     <span className="relative inline-flex max-w-full items-center">
@@ -76,7 +82,12 @@ export function StageChipSelect(props: Omit<Parameters<typeof StatusSelect>[0], 
             : RESULT_CHIP[family]
         }`}
       />
-      {props.disabled ? null : (
+      {saving ? (
+        <span role="status" className="pointer-events-none absolute right-1.5 flex">
+          <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
+          <span className="sr-only">Saving</span>
+        </span>
+      ) : props.disabled ? null : (
         <ChevronDown
           aria-hidden
           className={`pointer-events-none absolute right-1.5 size-3.5 ${mark === "hollow" ? "text-ink-muted" : RESULT_CHIP[family].split(" ")[1]}`}

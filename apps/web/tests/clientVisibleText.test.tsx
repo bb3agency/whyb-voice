@@ -9,6 +9,8 @@ import type { CallSummary, Me } from "@/lib/api/client";
 import { endingLabel, outcomeLabel, sentimentWord } from "@/lib/callReview";
 import { CATEGORY_LABEL } from "@/lib/callMoments";
 import { defaultStageLabel } from "@/lib/goalStage";
+import { cellValue, sortFor } from "@/app/c/[slug]/leads/leadsTable";
+import type { Lead } from "@/lib/api/leads";
 import { capturedValue, sourceLabel } from "@/lib/leadLabels";
 import { plainWords, wordsFor } from "@/lib/plainWords";
 
@@ -61,6 +63,22 @@ describe("a server key as words", () => {
       expectPlain(words);
     }
     expect(defaultStageLabel("hot")).toBe("Goal reached");
+  });
+
+  it("reads a captured day, time and list of choices as words", () => {
+    expect(capturedValue({ type: "date", value: "2026-12-19" })).toBe("19 Dec 2026");
+    expect(capturedValue({ type: "text", value: "2026-12-19T15:30:00+05:30" })).toMatch(/^19 Dec 2026, 3:30 pm$/i);
+    expect(capturedValue({ type: "text", value: "2026-12-19T15:30" })).toMatch(/^19 Dec 2026, 3:30 pm$/i);
+    expect(capturedValue({ type: "enum", value: ["site_visit", "Braces"] })).toBe("Site visit, Braces");
+    expect(capturedValue({ type: "text", value: "19-12 or 20-12" })).toBe("19-12 or 20-12");
+  });
+
+  it("shows the same words in the leads table as on the person's page, sorted by the day itself", () => {
+    const lead = { data: { visit: "site_visit", plan: { day: "4 Dec" }, on: "2026-12-19" } } as unknown as Lead;
+    expect(cellValue(lead, { key: "visit", type: "enum" })).toBe("Site visit");
+    expect(cellValue(lead, { key: "plan", type: "text" })).toBe("Day: 4 Dec");
+    expect(cellValue(lead, { key: "absent", type: "text" })).toBe("—");
+    expect(sortFor({ key: "on", label: "On", kind: "extraction", type: "date" }).value(lead)).toBe("2026-12-19");
   });
 
   it("names a lead source by its kind and day, not its id", () => {

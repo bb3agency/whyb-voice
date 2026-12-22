@@ -140,7 +140,7 @@ export function useLeadRowKit({
           <Link
             href={href(`/c/${session.orgSlug}/calls/${lead.last_call_id}`)}
             title={words}
-            className="block rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="-mx-1 block rounded-sm px-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             {said}
           </Link>
@@ -166,7 +166,11 @@ export function useLeadRowKit({
    * one failure at a time (one mutation, one error slot), so one place per row is the
    * honest number of places.
    */
-  const rowFailure = (lead: Lead) => <RowFailure error={rows.errorFor(lead.id)} />;
+  const stageShown = columns.some((column) => column.kind === "fixed" && column.key === "status");
+  const failure = (lead: Lead) => <RowFailure row={rows} leadId={lead.id} />;
+  /** A refused stage says so under its own chip while that column is on screen. */
+  const stageRefused = (lead: Lead) => stageShown && rows.refusedFor(lead.id)?.status !== undefined;
+  const rowFailure = (lead: Lead) => (stageRefused(lead) ? null : failure(lead));
 
   /**
    * ONE CELL, chosen by the server's column key.
@@ -190,7 +194,7 @@ export function useLeadRowKit({
             readAhead={readAhead?.(lead.id)}
             canEdit={mayEditLead.allowed}
             editReason={mayEditLead.reason}
-            saving={rows.pendingFor(lead.id)}
+            saving={rows.savingFor(lead.id)?.name !== undefined}
             onCommit={(name) => rows.edit(lead.id, { name })}
           />
         );
@@ -202,15 +206,16 @@ export function useLeadRowKit({
         return <MonoValue className="tabular-nums">{formatPhone(lead.phone_e164)}</MonoValue>;
       case "status":
         return (
-          <span className="block">
+          <span title={stageSetBy(lead.status_set_by)} className="block">
             <StageChipSelect
-              value={lead.status}
-              label={`Status for ${lead.name ?? lead.phone_e164}`}
+              value={rows.savingFor(lead.id)?.status ?? lead.status}
+              label={`Stage for ${lead.name ?? lead.phone_e164}`}
               labels={stageLabels}
               disabled={rows.pendingFor(lead.id) || readOnly}
+              saving={rows.savingFor(lead.id)?.status !== undefined}
               onChange={(next) => rows.edit(lead.id, { status: next })}
             />
-            <span className="mt-0.5 block text-meta text-ink-faint">{stageSetBy(lead.status_set_by)}</span>
+            {stageRefused(lead) ? failure(lead) : null}
           </span>
         );
       case "next_step":
@@ -231,7 +236,7 @@ export function useLeadRowKit({
       case "updated_at":
         return formatIST(lead.updated_at);
       default:
-        return <TwoLines words={cellValue(lead, column.key)} />;
+        return <TwoLines words={cellValue(lead, column)} />;
     }
   };
 
@@ -279,7 +284,7 @@ export function useLeadRowKit({
       <StatusSelect
         value={lead.status}
         labels={stageLabels}
-        label={`Status for ${lead.name ?? lead.phone_e164}`}
+        label={`Stage for ${lead.name ?? lead.phone_e164}`}
         disabled={rows.pendingFor(lead.id) || readOnly}
         onChange={(next) => rows.edit(lead.id, { status: next })}
         className={className}

@@ -26,9 +26,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Clock, MessageCircle, PhoneOutgoing, Tag } from "lucide-react";
+import { Clock, LoaderCircle, MessageCircle, PhoneOutgoing, Tag } from "lucide-react";
 
-import { ActionButton, problemToast, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, problemToast, retryCanCure, useActionFeedback } from "@/components/arc/feedback";
 import type { GroupAction } from "@/components/arc/button-group";
 import type { MenuItem } from "@/components/arc/menu";
 import type { SwipeAction } from "@/components/arc/swipe-actions";
@@ -50,6 +50,7 @@ import { ApiProblem, type Session } from "@/lib/api/client";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
 import { useWriteAccess } from "@/lib/api/hooks";
+import { useStageLabel } from "@/lib/api/leadStages";
 import { minuteOfDayWords } from "@/lib/clock";
 import {
   SWIPE_LEAD_STATUS,
@@ -82,11 +83,11 @@ export type FollowUpTarget = {
 
 export type Dialer = { id: string; name: string };
 
-/** The swipe's three lead outcomes, in the order offered. */
-const LEAD_MARKS: { status: LeadStatus; label: string; hint: string }[] = [
-  { status: SWIPE_LEAD_STATUS.won, label: "Won", hint: "They went ahead: the call did what it was for." },
-  { status: SWIPE_LEAD_STATUS.lost, label: "Lost", hint: "They are not going ahead." },
-  { status: SWIPE_LEAD_STATUS.followUp, label: "Interested", hint: "Not decided yet. Worth another call." },
+/** The swipe's three lead outcomes, in the order offered, each under the business's own stage name. */
+const LEAD_MARKS: { status: LeadStatus; hint: string }[] = [
+  { status: SWIPE_LEAD_STATUS.won, hint: "They went ahead: the call did what it was for." },
+  { status: SWIPE_LEAD_STATUS.lost, hint: "They are not going ahead." },
+  { status: SWIPE_LEAD_STATUS.followUp, hint: "Not decided yet. Worth another call." },
 ];
 
 const CALL_MARKS: { state: CallFollowUpState | null; label: string; hint: string }[] = [
@@ -99,10 +100,6 @@ export function followUpWords(state: string | null | undefined): string | null {
   if (state === "resolved") return "Marked done";
   if (state === "needs_you") return "Marked: needs you";
   return null;
-}
-
-function leadMarkWords(status: string): string {
-  return LEAD_MARKS.find((m) => m.status === status)?.label ?? status.charAt(0).toUpperCase() + status.slice(1);
 }
 
 function callMarkWords(state: CallFollowUpState | null): string {
@@ -161,7 +158,7 @@ function slotOf(at: string, today: ISODate): { day: ISODate; minutes: number } {
  * of controls, side by side from `sm`. Shared by "Call back later" and the Call-backs
  * screen's Move, so both offer the same times. `from` is the booked time being moved.
  */
-export function useCallbackWhen(from?: string): { fields: ReactNode; check: () => string | null } {
+export function useCallbackWhen(from?: string, hint?: string): { fields: ReactNode; check: () => string | null } {
   const today = todayIST();
   const [initial] = useState(() => (from ? slotOf(from, today) : defaultCallbackSlot(today)));
   const [day, setDay] = useState<ISODate | null>(initial.day);
@@ -184,6 +181,7 @@ export function useCallbackWhen(from?: string): { fields: ReactNode; check: () =
         min={today}
         max={addDays(today, MAX_DAYS_AHEAD)}
         error={dayError}
+        hint={hint}
       />
       <Field label="Time (India time)">
         {(control) => (
@@ -259,8 +257,12 @@ export function useFollowUpActions(
     void client.invalidateQueries({ queryKey: ["lead", session.orgSlug, leadId] });
     void client.invalidateQueries({ queryKey: ["lead-timeline", session.orgSlug, leadId] });
   };
+  const stageLabel = useStageLabel();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
+  /** Closed once its own answer is in, and never a dialog opened for somebody else meanwhile. */
+  const closeFor = (target: FollowUpTarget) =>
+    setDialog((open) => (open?.kind === "mark" && open.target.key === target.key ? null : open));
 
   const mayWrite = useWriteAccess(session, "leads:write", "mark calls and leads");
   const mayDispatch = useWriteAccess(session, "leads:dispatch", "call a lead or book a call back");
@@ -288,7 +290,11 @@ export function useFollowUpActions(
       });
       return;
     }
-    toasts.toast({ kind: "error", ...problemToast(error, fallback), action: { label: "Try again", onClick: retry } });
+    toasts.toast({
+      kind: "error",
+      ...problemToast(error, fallback),
+      action: retryCanCure(error) ? { label: "Try again", onClick: retry } : undefined,
+    });
   };
   const previousLead = useRef(new Map<string, string>());
 
@@ -296,7 +302,7 @@ export function useFollowUpActions(
   const undoLeadMutation = useMarkLeadStatus(session);
   const leadMark = useActionFeedback(markLead, {
     errorDisplay: "inline",
-    successToast: (_lead, vars) => `Marked as ${leadMarkWords(vars.status)}`,
+    successToast: (_lead, vars) => `Marked as ${stageLabel(vars.status)}`,
     undo: (_lead, vars) => {
       const before = previousLead.current.get(vars.leadId);
       if (!before) return;
@@ -306,7 +312,7 @@ export function useFollowUpActions(
   // An undo answers in its toast alone; there is no control of its own to show it on.
   useActionFeedback(undoLeadMutation, {
     errorDisplay: "inline",
-    successToast: (_lead, vars) => `Changed back to ${leadMarkWords(vars.status)}`,
+    successToast: (_lead, vars) => `Changed back to ${stageLabel(vars.status)}`,
   });
   const runUndoLead = (vars: { leadId: string; status: LeadStatus; expectedStatus: LeadStatus }) =>
     // mutateAsync, not mutate with per-call callbacks: TanStack drops an earlier call's
@@ -316,12 +322,17 @@ export function useFollowUpActions(
       .catch((error: unknown) => conflict(error, "Could not change it back", () => runUndoLead(vars)))
       .finally(() => refreshLead(vars.leadId));
 
+  /** Who each marked call was with: the mark is often made from a long list. */
+  const callNames = useRef(new Map<string, string>());
   const markCall = useMarkCallFollowUp(session);
   const undoCallMutation = useMarkCallFollowUp(session);
   const callMark = useActionFeedback(markCall, {
     errorDisplay: "inline",
-    successToast: (out) => (out.changed ? (out.state ? `${callMarkWords(out.state)}` : "Mark taken off") : null),
-    successDescription: (out) => (out.changed && out.state === "resolved" ? "This call is marked done." : undefined),
+    successToast: (out) => {
+      if (!out.changed) return null;
+      const who = callNames.current.get(out.call_id) ?? "This call";
+      return out.state ? `${who}: marked ${callMarkWords(out.state).toLowerCase()}` : `${who}: mark taken off`;
+    },
     undo: (out) => runUndoCall({ callId: out.call_id, state: out.previous_state, expectedState: out.state }),
   });
   useActionFeedback(undoCallMutation, {
@@ -337,20 +348,23 @@ export function useFollowUpActions(
     if (!target.leadId) return;
     const leadId = target.leadId;
     if (target.leadStatus) previousLead.current.set(leadId, target.leadStatus);
-    close();
     const vars = { leadId, status };
     void markLead
       .mutateAsync(vars)
       .catch((error: unknown) => conflict(error, "Could not mark this lead", () => chooseLeadMark(target, status)))
-      .finally(() => refreshLead(leadId));
+      .finally(() => {
+        closeFor(target);
+        refreshLead(leadId);
+      });
   };
   const chooseCallMark = (target: FollowUpTarget, state: CallFollowUpState | null) => {
     if (!target.callId) return;
-    close();
+    callNames.current.set(target.callId, target.name);
     const vars = { callId: target.callId, state };
     void markCall
       .mutateAsync(vars)
-      .catch((error: unknown) => conflict(error, "Could not mark this call", () => chooseCallMark(target, state)));
+      .catch((error: unknown) => conflict(error, "Could not mark this call", () => chooseCallMark(target, state)))
+      .finally(() => closeFor(target));
   };
 
   // --- WhatsApp ---
@@ -397,7 +411,8 @@ export function useFollowUpActions(
     const dispatchHint = !target.leadId ? leadless : !mayDispatch.allowed ? (mayDispatch.reason ?? undefined) : undefined;
     const laterAction: SwipeAction = {
       id: "later",
-      label: "Call back later",
+      // Two short words: the swipe's button is 76px wide. The menu and header say it in full.
+      label: "Call later",
       icon: <Clock className="h-4 w-4" />,
       disabled: dispatchHint !== undefined,
       hint: dispatchHint,
@@ -407,7 +422,7 @@ export function useFollowUpActions(
     };
     const whatsapp: SwipeAction = {
       id: "whatsapp",
-      label: "WhatsApp",
+      label: "Send WhatsApp",
       icon: <MessageCircle className="h-4 w-4" />,
       disabled: dispatchHint !== undefined,
       hint: dispatchHint,
@@ -423,9 +438,18 @@ export function useFollowUpActions(
     const a = forTarget(target);
     return { primary: a.callNow, secondary: [a.mark, a.laterAction, a.whatsapp] };
   };
-  const menuItems = (target: FollowUpTarget): MenuItem[] => {
+  /** Where there is room for a label's every word: the ⋯ menu and a record's header. */
+  const inFull = (target: FollowUpTarget): SwipeAction[] => {
     const a = forTarget(target);
-    return [a.callNow, { ...a.mark, label: target.callId ? "Mark this call" : "Mark this lead" }, a.laterAction, { ...a.whatsapp, label: "Send a WhatsApp" }].map(
+    return [
+      a.callNow,
+      { ...a.mark, label: target.callId ? "Mark this call" : "Mark this lead" },
+      { ...a.laterAction, label: "Call back later" },
+      a.whatsapp,
+    ];
+  };
+  const menuItems = (target: FollowUpTarget): MenuItem[] => {
+    return inFull(target).map(
       (action) => ({
         id: action.id,
         label: action.label,
@@ -437,8 +461,7 @@ export function useFollowUpActions(
     );
   };
   const groupActions = (target: FollowUpTarget): GroupAction[] => {
-    const a = forTarget(target);
-    return [a.callNow, { ...a.mark, label: target.callId ? "Mark this call" : "Mark" }, a.laterAction, { ...a.whatsapp, label: "Send WhatsApp" }].map(
+    return inFull(target).map(
       (action) => ({
         id: action.id,
         label: action.label,
@@ -455,6 +478,7 @@ export function useFollowUpActions(
     dialog.kind === "mark" ? (
       <MarkDialog
         target={dialog.target}
+        pending={markLead.isPending || markCall.isPending}
         onClose={close}
         onLead={(status) => chooseLeadMark(dialog.target, status)}
         onCall={(state) => chooseCallMark(dialog.target, state)}
@@ -501,16 +525,21 @@ const CHOICE =
 
 function MarkDialog({
   target,
+  pending,
   onClose,
   onLead,
   onCall,
 }: {
   target: FollowUpTarget;
+  /** The chosen mark is on its way: the dialog stays, with its spinner, until the answer. */
+  pending: boolean;
   onClose: () => void;
   onLead: (status: LeadStatus) => void;
   onCall: (state: CallFollowUpState | null) => void;
 }) {
+  const stageLabel = useStageLabel();
   const isCall = Boolean(target.callId);
+  const [chosen, setChosen] = useState<string | null>(null);
   const current = isCall ? (target.followUpState ?? null) : (target.leadStatus ?? null);
   const choices = isCall
     ? CALL_MARKS.filter((m) => m.state !== null || current !== null).map((m) => ({
@@ -522,7 +551,7 @@ function MarkDialog({
       }))
     : LEAD_MARKS.map((m) => ({
         id: m.status,
-        label: m.label,
+        label: stageLabel(m.status),
         hint: m.hint,
         current: m.status === current,
         pick: () => onLead(m.status),
@@ -532,7 +561,7 @@ function MarkDialog({
       title={isCall ? "Mark this call" : "Mark this lead"}
       description={
         <>
-          <span className="block break-words font-medium text-ink">{target.name}</span>
+          <span className="block break-words font-semibold text-ink">{target.name}</span>
           {isCall
             ? "For your team. It doesn't change how the call ended."
             : "Where does this lead stand? You can undo it."}
@@ -553,20 +582,48 @@ function MarkDialog({
               aria-current={choice.current || undefined}
               // Choosing what it already is changes nothing, so it is not offered as a change.
               disabled={choice.current}
-              onClick={choice.pick}
+              aria-disabled={pending || undefined}
+              aria-busy={(pending && chosen === choice.id) || undefined}
+              onClick={() => {
+                if (pending) return;
+                setChosen(choice.id);
+                choice.pick();
+              }}
               className={CHOICE}
             >
               <span>
-                <span className="block text-body font-medium text-ink">{choice.label}</span>
+                <span className="block text-body font-semibold text-ink">{choice.label}</span>
                 <span className="block text-meta text-ink-muted">{choice.hint}</span>
               </span>
-              {choice.current ? <span className="shrink-0 text-meta font-medium text-ink-muted">Now</span> : null}
+              {choice.current ? (
+                <span className="shrink-0 text-meta font-emphasis text-ink-muted">Now</span>
+              ) : pending && chosen === choice.id ? (
+                <span role="status" className="inline-flex shrink-0 items-center gap-1 text-meta text-ink-muted">
+                  <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
+                  Saving…
+                </span>
+              ) : null}
             </button>
           </li>
         ))}
       </ul>
     </ModalDialog>
   );
+}
+
+/** The message as it will arrive: each blank holds what was typed, or its own name until then. */
+export function filledMessage(
+  body: string,
+  variables: readonly { label?: string | null }[],
+  values: readonly string[],
+): string {
+  const seen: string[] = [];
+  return body.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_mark, name: string) => {
+    // Numbered blanks count from 1; named ones are taken in the order they first appear.
+    if (!seen.includes(name)) seen.push(name);
+    const index = /^\d+$/.test(name) ? Number(name) - 1 : seen.indexOf(name);
+    return values[index]?.trim() || `[${variables[index]?.label ?? `Blank ${index + 1}`}]`;
+  });
 }
 
 function WhatsAppDialog({
@@ -598,15 +655,19 @@ function WhatsAppDialog({
   const answered = result && result.status !== "sent";
   const canSend = options.data?.available === true && templates.length > 0;
 
+  const blanks = useRef<(HTMLInputElement | null)[]>([]);
   const submit = () => {
     setTried(true);
-    if (!template || missing.some(Boolean)) return;
+    if (!template || missing.some(Boolean)) {
+      blanks.current[missing.indexOf(true)]?.focus();
+      return;
+    }
     onSend(template.id, filled.map((v) => v.trim()));
   };
 
   let body: ReactNode;
   if (options.isLoading) body = <Skeleton rows={3} label="Checking whether a message can be sent" />;
-  else if (options.error) body = <ProblemNotice error={options.error} onRetry={() => void options.refetch()} />;
+  else if (options.error) body = <ProblemNotice what="Your WhatsApp messages did not load." error={options.error} onRetry={() => void options.refetch()} />;
   else if (!options.data) body = null;
   else if (!options.data.available)
     body = (
@@ -642,9 +703,9 @@ function WhatsAppDialog({
         {template ? (
           <>
             <div>
-              <p className="text-xs font-medium text-ink-muted">What they receive</p>
+              <p className="text-meta text-ink-muted">What they receive</p>
               <p className="mt-1 whitespace-pre-line break-words rounded-md bg-ink/[0.03] px-3 py-2 text-body text-ink">
-                {template.body}
+                {filledMessage(template.body, template.variables, filled)}
               </p>
             </div>
             {template.variables.map((variable, index) => (
@@ -656,6 +717,9 @@ function WhatsAppDialog({
                 {(control) => (
                   <input
                     {...control}
+                    ref={(box) => {
+                      blanks.current[index] = box;
+                    }}
                     value={filled[index] ?? ""}
                     placeholder={variable.example ?? undefined}
                     onChange={(event) =>
@@ -677,10 +741,10 @@ function WhatsAppDialog({
 
   return (
     <ModalDialog
-      title="Send a WhatsApp"
+      title="Send WhatsApp"
       description={
         <>
-          <span className="block break-words font-medium text-ink">{target.name}</span>
+          <span className="block break-words font-semibold text-ink">{target.name}</span>
           Approved messages only, from your WhatsApp number.
         </>
       }

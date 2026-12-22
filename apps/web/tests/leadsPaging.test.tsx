@@ -111,8 +111,8 @@ describe("the leads page keeps the owner on a page that exists", () => {
 
     await waitFor(() => expect(lastOffset(calls)).toBe(0));
     expect(await screen.findByText("Person 100")).toBeTruthy();
-    expect(screen.queryByText("No people match these filters")).toBeNull();
-    expect(screen.queryByText("Nobody here yet")).toBeNull();
+    expect(screen.queryByText("No people match these filters.")).toBeNull();
+    expect(screen.queryByText("Nobody here yet.")).toBeNull();
   });
 
   it("stays on the same page when a column is added", async () => {

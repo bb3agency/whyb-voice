@@ -16,7 +16,7 @@ export function CallControl({ href }: { href: string }) {
   return (
     <Link href={href} className={`${SECONDARY_BUTTON_SM} whitespace-nowrap`}>
       <PhoneOutgoing aria-hidden className="h-3.5 w-3.5 shrink-0" />
-      Call with AI
+      Call now
     </Link>
   );
 }

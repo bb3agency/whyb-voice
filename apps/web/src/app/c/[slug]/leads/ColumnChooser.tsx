@@ -3,8 +3,11 @@
 import { Columns3 } from "lucide-react";
 
 import { Popover } from "@/components/arc/popover";
-import { SECONDARY_BUTTON_SM } from "@/components/ui";
+import { TEXT_ACTION } from "@/components/console/section";
+import { SECONDARY_BUTTON } from "@/components/ui";
 import type { LeadColumn } from "@/lib/api/leads";
+
+import { columnName } from "./leadsTable";
 
 /**
  * Which columns this client is looking at — and, because the export takes the same
@@ -50,7 +53,7 @@ export function ColumnChooser({
         type="button"
         disabled
         title={unavailableReason ?? "Reading this table's columns…"}
-        className={SECONDARY_BUTTON_SM}
+        className={SECONDARY_BUTTON}
       >
         <Columns3 className="h-3.5 w-3.5" />
         Columns
@@ -76,8 +79,8 @@ export function ColumnChooser({
       trigger={
         <button
           type="button"
-          className={SECONDARY_BUTTON_SM}
-          aria-label={`Choose columns — ${selected.length} of ${available.length} shown`}
+          className={SECONDARY_BUTTON}
+          aria-label={`Choose columns, ${selected.length} of ${available.length} shown`}
         >
           <Columns3 className="h-3.5 w-3.5" />
           Columns
@@ -89,7 +92,8 @@ export function ColumnChooser({
     >
       <fieldset>
         <legend className="mb-2 text-meta font-semibold text-ink">Columns shown here and in the CSV</legend>
-        <div className="max-h-72 space-y-1 overflow-y-auto">
+        {/* The names fade out at the foot while more of them wait below it. */}
+        <div className="max-h-72 space-y-1 overflow-y-auto pb-4 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)]">
           {available.map((column) => (
             <label
               key={column.key}
@@ -99,24 +103,24 @@ export function ColumnChooser({
                 type="checkbox"
                 checked={selected.includes(column.key)}
                 onChange={() => toggle(column.key)}
-                className="h-3.5 w-3.5"
+                className="size-4 shrink-0 accent-brand-strong"
               />
-              <span>{column.label}</span>
+              <span>{columnName(column)}</span>
             </label>
           ))}
         </div>
-        <div className="mt-2 flex flex-wrap gap-x-4">
+        <div className="mt-3 flex flex-col items-start gap-3">
           <button
             type="button"
             onClick={() => onChange(available.map((c) => c.key))}
-            className="inline-flex items-center rounded-sm text-xs font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11 dark:text-brand-bright"
+            className={TEXT_ACTION}
           >
             Show every column
           </button>
           <button
             type="button"
             onClick={() => onChange(undefined)}
-            className="inline-flex items-center rounded-sm text-xs font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11 dark:text-brand-bright"
+            className={TEXT_ACTION}
           >
             Back to the usual columns
           </button>
