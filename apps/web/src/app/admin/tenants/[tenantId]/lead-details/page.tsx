@@ -6,11 +6,12 @@ import { useAdminAccess } from "@/app/admin/access";
 import type { JobNotesSource } from "@/app/c/[slug]/campaigns/CampaignNotes";
 import { campaignStatusWord } from "@/app/c/[slug]/campaigns/campaignStatus";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { SavedNote } from "@/components/admin/kit";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { ApplyToJobs, appliedSentence, useJobPicks } from "@/components/leadFields/ApplyToJobs";
-import { LEAD_DETAILS_LINE, LeadDetailsView } from "@/components/leadFields/LeadDetailsView";
+import { LeadDetailsView } from "@/components/leadFields/LeadDetailsView";
 import { FIELD, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
 import {
   businessTypeLabel,
@@ -127,8 +128,7 @@ export default function TenantLeadDetailsPage({
       <PageTop
         summary={
           <>
-            {LEAD_DETAILS_LINE} {fields.data ? <JobCount data={fields.data} /> : null}
-            What calls write down, per campaign and line. Past details stay as they are.
+            What each call writes down{fields.data ? <JobCount data={fields.data} /> : null}.
           </>
         }
       />
@@ -138,7 +138,7 @@ export default function TenantLeadDetailsPage({
         </Panel>
       ) : fields.isError ? (
         <Panel>
-          <ProblemNotice error={fields.error} onRetry={() => void fields.refetch()} />
+          <ProblemNotice what="The lead details did not load." error={fields.error} onRetry={() => void fields.refetch()} />
         </Panel>
       ) : (
         <>
@@ -154,7 +154,9 @@ export default function TenantLeadDetailsPage({
             side={
               write.allowed && fields.data.jobs.length > 0 && businessTypes.data ? (
                 <ReplaceWithType
-                  key={fields.data.jobs.map((job) => job.digest).join()}
+                  // Not by what they hold: a replace changes that, and its result would close with
+                  // the fold it stands in.
+                  key={fields.data.jobs.map((job) => job.id).join()}
                   data={fields.data}
                   types={businessTypes.data}
                   replace={replace}
@@ -169,14 +171,14 @@ export default function TenantLeadDetailsPage({
   );
 }
 
-/** "4 campaigns and 2 lines, Clinic or health details." from the list the page already read. */
+/** ", for 4 campaigns and 2 lines (Clinic or health details)", from the list the page already read. */
 function JobCount({ data }: { data: LeadFields }) {
   const campaigns = data.jobs.filter((job) => job.kind === "campaign").length;
   const lines = data.jobs.length - campaigns;
   return (
     <>
-      <b>{campaigns}</b> {campaigns === 1 ? "campaign" : "campaigns"} and <b>{lines}</b> {lines === 1 ? "line" : "lines"},{" "}
-      {data.business_type_label} details.{" "}
+      , for <b>{campaigns}</b> {campaigns === 1 ? "campaign" : "campaigns"} and <b>{lines}</b> {lines === 1 ? "line" : "lines"} (
+      {data.business_type_label} details)
     </>
   );
 }
@@ -229,12 +231,10 @@ function ReplaceWithType({
           disabled={replace.isPending || picks.refs.length === 0}
           onClick={() => setConfirming(true)}
         >
-          Replace on {picks.refs.length}
+          {picks.refs.length === 0 ? "Replace" : `Replace on ${picks.refs.length}`}
         </ActionButton>
         {replace.data && !confirming && (
-          <p role="status" className="text-body text-ink-muted">
-            {appliedSentence(replace.data)}
-          </p>
+          <SavedNote>{appliedSentence(replace.data)}</SavedNote>
         )}
       </div>
       {confirming && (

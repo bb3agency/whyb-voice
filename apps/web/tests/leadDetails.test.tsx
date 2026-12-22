@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { ADMIN_ME_PATH } from "@/app/admin/access";
+import TenantLeadDetailsPage from "@/app/admin/tenants/[tenantId]/lead-details/page";
 import { StatusSelect } from "@/app/c/[slug]/leads/StatusSelect";
 import { LeadDetailsScreen } from "@/app/c/[slug]/settings/lead-details/LeadDetailsScreen";
 import { ToastProvider } from "@/components/arc/toast";
@@ -12,6 +14,7 @@ import { businessTypeLabel } from "@/lib/businessTypes";
 import { goalReachedWords, stageLabel } from "@/lib/goalStage";
 import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launcher";
 
+import { renderAdminRoute, routeParams } from "./adminRoute";
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
 import { PLATFORM_LEAD_STAGES, problem, renderClientPage } from "./harness";
 
@@ -123,6 +126,40 @@ const SHOP = {
   starting_fields: [field("product", "Product", true)],
 };
 
+
+describe("the operator's page for one client", () => {
+  it("lists each line as one closed row, and opens what it notes in a drawer", async () => {
+    const base = "/v1/admin/tenants/t1";
+    await renderAdminRoute(<TenantLeadDetailsPage params={routeParams({ tenantId: "t1" })} />, {
+      [ADMIN_ME_PATH]: { realm: "admin", user_id: "op-1", role: "operator", permissions: ["org:read", "admin:tenants"] },
+      [`${base}/lead-fields`]: leadFields({ jobs: [line({ fields: [field("produce", "Produce")] })] }),
+      [`${base}/inbound-lines/l1/notes`]: notes([field("produce", "Produce")]),
+      [`${base}/inbound-lines/l1/lead-suggestions`]: {
+        state: "done",
+        checked_at: null,
+        suggestions: [
+          {
+            id: "00112233445566aa",
+            kind: "remove_fields",
+            field_key: "",
+            field_label: "Not in your request's details",
+            values: ["Phone Type"],
+            field_type: null,
+            reason: "",
+            source: "purpose",
+            callers: 0,
+          },
+        ],
+      },
+    });
+    const row = await screen.findByRole("button", { name: /Front desk.*Anjali, 1 detail/ });
+    await waitFor(() => expect(row.textContent).toContain("1 change suggested"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(row);
+    const drawer = await screen.findByRole("dialog", { name: "Front desk" });
+    expect(await within(drawer).findByText("Produce")).toBeTruthy();
+  });
+});
 
 describe("the business types", () => {
   it("are one list that does not start with a clinic", () => {

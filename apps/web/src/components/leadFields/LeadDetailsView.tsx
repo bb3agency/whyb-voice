@@ -18,7 +18,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Lock, Pencil, Plus } from "lucide-react";
+import { ChevronRight, Lock, Pencil, Plus } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import {
@@ -27,12 +27,14 @@ import {
   lineNotesTakeEffect,
   notesTakeEffect,
   type JobNotesSource,
+  type OfferedSet,
 } from "@/app/c/[slug]/campaigns/CampaignNotes";
 import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
+import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
@@ -128,6 +130,7 @@ export function LeadDetailsView({
       defaults={data.core_default_labels}
       canWrite={canWrite}
       rename={writes.nameCore}
+      audience={audience}
     />
   );
   const lists = (
@@ -149,6 +152,7 @@ export function LeadDetailsView({
           writeReason={writeReason}
           links={links}
           audience={audience}
+          source={source}
         />
         <JobList
           kind="line"
@@ -158,6 +162,7 @@ export function LeadDetailsView({
           writeReason={writeReason}
           links={links}
           audience={audience}
+          source={source}
         />
       </JobNotesSourceProvider>
     </>
@@ -207,10 +212,12 @@ function CoreFields({
   defaults,
   canWrite,
   rename,
+  audience,
 }: {
   fields: LeadField[];
   defaults: Record<string, string>;
   canWrite: boolean;
+  audience: "client" | "operator";
   rename: UseMutationResult<LeadFields, Error, CoreLabelsIn>;
 }) {
   const [names, setNames] = useState<Record<string, string> | null>(null);
@@ -235,7 +242,7 @@ function CoreFields({
     <Section
       panel
       title="Always captured"
-      description="On every call. Name them in your own words."
+      description={audience === "client" ? "On every call. Name them in your own words." : "On every call, by the names they use."}
       action={
         canWrite && !editing ? (
           <button type="button" className={TEXT_ACTION} onClick={start}>
@@ -346,7 +353,7 @@ function StartingSet({
   audience: "client" | "operator";
 }) {
   const status = data.draft?.status;
-  if (status === "queued" || status === "running") return <Drafting />;
+  if (status === "queued" || status === "running") return <Drafting audience={audience} />;
   const noFieldsAnywhere = data.jobs.every((job) => job.fields.length === 0) && data.starting_fields.length === 0;
   const offering = data.can_draft && noFieldsAnywhere;
   return (
@@ -370,11 +377,11 @@ function StartingSet({
   );
 }
 
-function Drafting() {
+function Drafting({ audience }: { audience: "client" | "operator" }) {
   return (
     <div className="space-y-3">
       <p role="status" aria-live="polite" className="text-sm text-ink-muted">
-        Drafting your details. About a minute.
+        {audience === "client" ? "Drafting your details." : "Drafting their details."} About a minute.
       </p>
       <Skeleton rows={4} label="Drafting the business details" />
     </div>
@@ -683,6 +690,7 @@ function JobList({
   writeReason,
   links,
   audience,
+  source,
 }: {
   kind: JobKind;
   jobs: LeadFieldsJob[];
@@ -691,6 +699,7 @@ function JobList({
   writeReason: string | null;
   links: JobLinks | null;
   audience: "client" | "operator";
+  source: JobNotesSource;
 }) {
   const copy = LIST_COPY[kind];
   const offered = data.starting_fields.length
@@ -712,6 +721,8 @@ function JobList({
             ) : undefined
           }
         />
+      ) : audience === "operator" ? (
+        <JobRows source={source} jobs={jobs} canWrite={canWrite} refusal={writeReason ?? undefined} offered={offered} />
       ) : (
         <Jobs many={jobs.length > 1}>
           {jobs.map((job) => (
@@ -731,6 +742,83 @@ function JobList({
         </Jobs>
       )}
     </Section>
+  );
+}
+
+/**
+ * The operator's list: a client can have dozens of these, so each is one row that opens its
+ * list in a drawer, where the client's own page draws the coloured card its campaigns have.
+ */
+function JobRows({
+  source,
+  jobs,
+  canWrite,
+  refusal,
+  offered,
+}: {
+  source: JobNotesSource;
+  jobs: LeadFieldsJob[];
+  canWrite: boolean;
+  refusal?: string;
+  offered: OfferedSet | null;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = jobs.find((job) => job.id === openId);
+  return (
+    <>
+      <ul className="-my-3 divide-y divide-line">
+        {jobs.map((job) => (
+          <li key={job.id}>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setOpenId(job.id)}
+              className="group -mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-3 rounded-md px-2 py-3 text-left transition-colors duration-(--duration-fast) hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold text-ink [overflow-wrap:anywhere]">{job.name}</span>
+                <span className="block text-meta text-ink-muted">
+                  {job.agent_name}, {job.fields.length === 1 ? "1 detail" : `${job.fields.length} details`}
+                  <Waiting source={source} job={job} />
+                </span>
+              </span>
+              <JobStatusPill job={job} />
+              <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink-faint group-hover:text-ink" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {open && (
+        <Drawer
+          open
+          width="lg"
+          onClose={() => setOpenId(null)}
+          title={open.name}
+          description={`What its calls write down, in ${open.agent_name}'s voice.`}
+        >
+          <JobNotes
+            bare
+            kind={open.kind}
+            jobId={open.id}
+            canWrite={canWrite}
+            refusal={refusal}
+            offered={offered}
+            takeEffect={(now) => (open.kind === "campaign" ? notesTakeEffect(now, open.status) : lineNotesTakeEffect(now))}
+          />
+        </Drawer>
+      )}
+    </>
+  );
+}
+
+/** ", 2 changes suggested" for a closed row, which otherwise hides them until it is opened. */
+function Waiting({ source, job }: { source: JobNotesSource; job: LeadFieldsJob }) {
+  const count = source.useSuggestions(job.kind, job.id).query.data?.suggestions.length ?? 0;
+  if (count === 0) return null;
+  return (
+    <>
+      , <b className="font-semibold text-ink">{count === 1 ? "1 change" : `${count} changes`} suggested</b>
+    </>
   );
 }
 
